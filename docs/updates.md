@@ -40,8 +40,8 @@ On a terminal, the download and the archive check show a spinner with the elapse
 time instead of the `Downloading` line. When standard error is not a terminal,
 the plain lines above are printed.
 
-`sudo` asks for your password on the same terminal. The "Update Open Trestle"
-item on the home screen (`trestle` in a terminal) runs the same command.
+`sudo` asks for your password on the same terminal. `U` in the
+[terminal app](terminal-app.md) runs the same command.
 
 | Command | What it does |
 | --- | --- |
@@ -269,8 +269,8 @@ shows one line after the review:
   Update available: 0.2.0 (you have 0.1.0). Run trestle update.
 ```
 
-The home screen (`trestle` in a terminal) shows it as the card's last row,
-`Update … available: 0.2.0 (you have 0.1.0)`, with `-> trestle update` beneath
+The [terminal app](terminal-app.md) shows it as the setup's last row,
+`Update ! available: 0.2.0 (you have 0.1.0)`, with `→ trestle update` beneath
 it. `trestle status` and `trestle doctor` show the same notice from the cache and
 never ask for a new one.
 

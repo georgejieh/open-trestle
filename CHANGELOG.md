@@ -6,6 +6,10 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Added
 
+- `trestle` in a terminal opens a full-screen terminal app in place of the numbered home screen:
+  the setup with anything that needs fixing, the repository's recent reviews, a review with live
+  progress, the findings next to their code with keys to open the file or copy the fix, and the
+  doctor checks. See [terminal app](docs/terminal-app.md).
 - `trestle review` and the first review of `trestle init` end by printing how long the review took,
   for example `Review took 2m 14s.`, on standard error. Standard output is unchanged.
 - `trestle update` shows a spinner with the elapsed time while it downloads and verifies a release.
@@ -20,6 +24,8 @@ All notable changes to released versions of Open Trestle will be documented in t
 - A review reads the project's own intent documents, such as `.trestle/scope.md` or `PRD.md`, from
   the base tree, and the `drift_auditor` specialist compares the change with them. See
   [project intent documents](docs/local-model-review.md#project-intent-documents).
+- `trestle review` keeps each finished review in the repository's review history, the 50 newest
+  in the setup folder's `reviews` folder. See [environment and files](docs/environment-and-files.md).
 
 ### Changed
 

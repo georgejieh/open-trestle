@@ -70,13 +70,10 @@ trestle review: this repository has no Open Trestle setup yet (looked in ~/.loca
 
 ### `trestle`
 
-In a terminal, `trestle` shows this repository's setup, key, spending and last
-review, with numbered next actions. A row that needs action starts with its
-mark and has the command that fixes it beneath it, and a known update is the
-last row. See [getting started](getting-started.md#running-it-again). Outside
-a Git repository, it says so and exits `0`. It prints the usage and exits `2`
-when standard input or output is not a terminal, or when `NO_COLOR` or
-`TERM=dumb` is set.
+In a terminal, `trestle` opens the [terminal app](terminal-app.md): this
+repository's setup, its recent reviews, a review with live progress and the
+findings next to their code. It prints the usage and exits `2` when standard
+input or output is not a terminal, or when `NO_COLOR` or `TERM=dumb` is set.
 
 ### `trestle review`
 
@@ -109,10 +106,10 @@ reviews a local fixture file instead.
 trestle status [--json]
 ```
 
-Prints the home screen's card without the actions: repository, setup folder,
+Prints the setup card of the terminal app's home: repository, setup folder,
 models, where reviews run, key, this month's spending, last review and any
 known update. It reads local files only and sends nothing. The update row
-comes from the home screen's cached notice.
+comes from the cached update notice.
 
 On a terminal it prints the card. Without a terminal it prints one
 `Label:  value` line per row, and a row that needs action ends with

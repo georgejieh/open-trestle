@@ -600,7 +600,7 @@ func runLocalModelReviewMember(ctx, execution context.Context, options localMode
 	}
 	progress := reviewProgressOf(ctx)
 	progress.startMember(name)
-	sessionOptions.Progress = progress.memberEvents()
+	sessionOptions.Progress = progress.memberEvents(name)
 	var session *localreview.Session
 	if options.investigation != "" {
 		session, err = localreview.NewInvestigationSession(sessionOptions, inputs.investigationPolicy)

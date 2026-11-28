@@ -1,0 +1,178 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+
+	"github.com/georgejieh/open-trestle/internal/reviewapp"
+)
+
+// appRows is rows in the shared model.
+func appRows(rows []healthRow) []reviewapp.Row {
+	out := make([]reviewapp.Row, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, reviewapp.Row{Label: row.Label, Value: row.Value, State: string(row.State), Next: row.Next})
+	}
+	return out
+}
+
+// appHome is the home of the repository in the current directory, from the
+// same rows `trestle status` prints.
+func appHome(ctx context.Context) reviewapp.Home {
+	title, rows, ready := statusOfCurrentDirectory(ctx, true)
+	home := reviewapp.Home{Title: title, Ready: ready, Rows: appRows(rows), History: []reviewapp.Record{}}
+	checkout, err := findRepositoryCheckout(ctx)
+	if err != nil {
+		return home
+	}
+	if ready {
+		dir := discoverSetupDirectory(ctx, checkout)
+		home.History = readReviewHistory(dir)
+		if allowed, decided := readChecksConsent(dir, checksRepository(ctx, checkout)); decided {
+			home.Checks = "denied"
+			if allowed {
+				home.Checks = "allowed"
+			}
+		}
+	}
+	head := "HEAD"
+	base, label := initDefaultMergeBase(ctx, checkout, head)
+	if base == "" {
+		return home
+	}
+	summary := initSummarizeChange(ctx, checkout, base, head)
+	change := "HEAD (" + label + ")"
+	if summary.currentLabel != "" {
+		change = summary.currentLabel + " → " + initDefaultBranchName(ctx, checkout)
+	}
+	if summary.commits >= 0 {
+		change += fmt.Sprintf(" · %d commit%s", summary.commits, initPlural(summary.commits))
+	}
+	if summary.shortstat != "" {
+		change += " · " + summary.shortstat
+	}
+	home.Change = change
+	return home
+}
+
+// appDoctor is the sections of `trestle doctor`.
+func appDoctor(ctx context.Context, live bool) []reviewapp.Section {
+	sections := doctorSections(ctx, live)
+	out := make([]reviewapp.Section, 0, len(sections))
+	for _, section := range sections {
+		out = append(out, reviewapp.Section{Title: section.Title, Rows: appRows(section.Rows)})
+	}
+	return out
+}
+
+// terminalBackend is what the terminal app asks of trestle, for the
+// repository at checkout (empty outside a Git checkout).
+type terminalBackend struct{ checkout string }
+
+func (b terminalBackend) Home(ctx context.Context) reviewapp.Home { return appHome(ctx) }
+
+func (b terminalBackend) StartReview(ctx context.Context, request reviewapp.ReviewRequest) *reviewapp.Run {
+	return startServiceReview(ctx, b.checkout, request)
+}
+
+func (b terminalBackend) Source(ctx context.Context, commit, path string) ([]string, error) {
+	return gitFileLines(ctx, b.checkout, commit, path)
+}
+
+func (b terminalBackend) Doctor(ctx context.Context) []reviewapp.Section {
+	return appDoctor(ctx, false)
+}
+
+func (b terminalBackend) Editor(path string, line uint32) (*exec.Cmd, error) {
+	return editorCommand(b.checkout, path, line, os.Getenv)
+}
+
+// Command runs another trestle command, such as init, in this terminal.
+func (b terminalBackend) Command(args ...string) *exec.Cmd {
+	self, err := os.Executable()
+	if err != nil {
+		self = "trestle"
+	}
+	command := exec.Command(self, args...)
+	command.Dir = b.checkout
+	return command
+}
+
+// maxSourceBytes bounds a file the app shows beside a finding.
+const maxSourceBytes = 2 << 20
+
+// gitFileLines reads path at commit from the repository's objects, never
+// from the working tree, and returns its lines made safe to show.
+func gitFileLines(ctx context.Context, checkout, commit, path string) ([]string, error) {
+	if !lastReviewCommit.MatchString(commit) || path == "" || strings.ContainsRune(path, 0) || strings.HasPrefix(path, "/") {
+		return nil, errors.New("the finding names no file of the change")
+	}
+	content, truncated, err := initGitLimit(ctx, checkout, maxSourceBytes, "cat-file", "blob", commit+":"+path)
+	if err != nil {
+		return nil, errors.New("the file is not in that commit")
+	}
+	if truncated {
+		return nil, errors.New("the file is too large to show")
+	}
+	lines := strings.Split(content, "\n")
+	for index, line := range lines {
+		lines[index] = appText(strings.TrimSuffix(line, "\r"))
+	}
+	return lines, nil
+}
+
+// editorCommand opens path at line in $VISUAL or $EDITOR, or a common
+// editor, without a shell. path must name a file inside the checkout.
+func editorCommand(checkout, path string, line uint32, getenv func(string) string) (*exec.Cmd, error) {
+	local := filepath.FromSlash(path)
+	if checkout == "" || !filepath.IsLocal(local) {
+		return nil, errors.New("the finding's file is not inside this repository")
+	}
+	target := filepath.Join(checkout, local)
+	resolved, err := filepath.EvalSymlinks(target)
+	if err != nil {
+		return nil, errors.New("the finding's file is not in the working tree")
+	}
+	root, err := filepath.EvalSymlinks(checkout)
+	if err != nil {
+		return nil, err
+	}
+	if inside, err := filepath.Rel(root, resolved); err != nil || !filepath.IsLocal(inside) {
+		return nil, errors.New("the finding's file is not inside this repository")
+	}
+	words := strings.Fields(getenv("VISUAL"))
+	if len(words) == 0 {
+		words = strings.Fields(getenv("EDITOR"))
+	}
+	if len(words) == 0 {
+		for _, name := range []string{"nano", "vi", "notepad"} {
+			if found, err := exec.LookPath(name); err == nil {
+				words = []string{found}
+				break
+			}
+		}
+	}
+	if len(words) == 0 {
+		return nil, errors.New("no editor found: set EDITOR")
+	}
+	name := strings.TrimSuffix(strings.ToLower(filepath.Base(words[0])), ".exe")
+	args := append([]string(nil), words[1:]...)
+	switch name {
+	case "vi", "vim", "nvim", "nano", "emacs", "micro", "hx", "helix", "kak":
+		args = append(args, fmt.Sprintf("+%d", max(line, 1)), target)
+	case "code", "codium", "code-insiders":
+		args = append(args, "--goto", fmt.Sprintf("%s:%d", target, max(line, 1)))
+	case "subl", "zed":
+		args = append(args, fmt.Sprintf("%s:%d", target, max(line, 1)))
+	default:
+		args = append(args, target)
+	}
+	command := exec.Command(words[0], args...)
+	command.Dir = checkout
+	return command, nil
+}

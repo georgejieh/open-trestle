@@ -39,7 +39,7 @@ func runStatus(ctx context.Context, args []string, stdout, stderr io.Writer) int
 		writeStatusUsage(stderr)
 		return 2
 	}
-	title, rows, ready := statusOfCurrentDirectory(ctx)
+	title, rows, ready := statusOfCurrentDirectory(ctx, false)
 	code := 0
 	if !ready {
 		code = 1
@@ -75,8 +75,10 @@ func runStatus(ctx context.Context, args []string, stdout, stderr io.Writer) int
 }
 
 // statusOfCurrentDirectory is the card's title and rows for the repository
-// in the current directory, and whether it has a usable setup.
-func statusOfCurrentDirectory(ctx context.Context) (string, []healthRow, bool) {
+// in the current directory, and whether it has a usable setup. fetchUpdate
+// lets the update notice check for a release, at most once a day; without
+// it only the saved answer is read.
+func statusOfCurrentDirectory(ctx context.Context, fetchUpdate bool) (string, []healthRow, bool) {
 	checkout, err := findRepositoryCheckout(ctx)
 	if err != nil {
 		return "Open Trestle", []healthRow{{Label: "Repository", Value: "none: this folder is not inside a Git checkout, or git is not installed", State: healthFail, Next: []string{"cd REPOSITORY && trestle status"}}}, false
@@ -94,7 +96,7 @@ func statusOfCurrentDirectory(ctx context.Context) (string, []healthRow, bool) {
 	if !sameCheckout(repo.templateCheckout, checkout) {
 		return title, []healthRow{where, {Label: "Setup", Value: initDisplayPath(dir) + " is for " + initDisplayPath(repo.templateCheckout), State: healthFail, Next: []string{"trestle init"}}}, false
 	}
-	return title, withUpdate(statusRows(ctx, repo), updateNoticeFrom(ctx, false)), true
+	return title, withUpdate(statusRows(ctx, repo), updateNoticeFrom(ctx, fetchUpdate)), true
 }
 
 // statusRows is the card of a usable setup.

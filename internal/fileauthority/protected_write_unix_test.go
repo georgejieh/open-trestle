@@ -77,7 +77,7 @@ func TestWriteNewProtectedFileRefusesBeforeCreateForInvalidRequest(t *testing.T)
 		"empty content":      {context.Background(), filepath.Join(dir, "empty.json"), nil, 1, ErrProtectedWriteRefused},
 		"zero limit":         {context.Background(), filepath.Join(dir, "zero.json"), []byte("x"), 0, ErrProtectedWriteRefused},
 		"over limit":         {context.Background(), filepath.Join(dir, "over.json"), []byte("xx"), 1, ErrProtectedWriteRefused},
-		"over max limit":     {context.Background(), filepath.Join(dir, "max.json"), []byte("x"), 65537, ErrProtectedWriteRefused},
+		"over max limit":     {context.Background(), filepath.Join(dir, "max.json"), []byte("x"), MaxProtectedWriteBytes + 1, ErrProtectedWriteRefused},
 		"missing parent":     {context.Background(), filepath.Join(dir, "missing", "x.json"), []byte("x"), 1, ErrProtectedWriteRefused},
 		"dot base":           {context.Background(), filepath.Join(dir, "."), []byte("x"), 1, ErrProtectedWriteRefused},
 		"parent base":        {context.Background(), filepath.Join(dir, ".."), []byte("x"), 1, ErrProtectedWriteRefused},

@@ -1,0 +1,127 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"time"
+
+	"github.com/georgejieh/open-trestle/internal/fileauthority"
+	"github.com/georgejieh/open-trestle/internal/reviewapp"
+)
+
+// The review history of a setup is the reviews folder in the setup folder:
+// one protected 0600 file per finished review, holding the review as a
+// person reads it (the findings' titles, claims, fixes and locations, the
+// test regressions and any kept model-written test), never source, prompts,
+// model replies or keys. The newest maxReviewHistory reviews are kept.
+
+const (
+	reviewRecordContract = "open-trestle/review-record"
+	maxReviewRecordBytes = fileauthority.MaxProtectedWriteBytes
+	maxReviewHistory     = 50
+)
+
+var reviewRecordName = regexp.MustCompile(`^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{12}\.json$`)
+
+type reviewRecordFile struct {
+	Contract string           `json:"contract"`
+	Version  int              `json:"schema_version"`
+	Record   reviewapp.Record `json:"record"`
+}
+
+// recordReviewHistory saves a finished review and drops the oldest beyond
+// maxReviewHistory. It returns the record's ID.
+func recordReviewHistory(ctx context.Context, dir string, review *reviewapp.Review) (string, error) {
+	if review == nil || !lastReviewCommit.MatchString(review.Head) {
+		return "", errors.New("the review has no head commit")
+	}
+	folder := filepath.Join(dir, "reviews")
+	if err := ensurePrivateFolder(folder); err != nil {
+		return "", err
+	}
+	at := spendingNow().UTC().Truncate(time.Second)
+	id := at.Format("20060102T150405Z") + "-" + review.Head[:12]
+	encoded, err := json.Marshal(reviewRecordFile{Contract: reviewRecordContract, Version: 1, Record: reviewapp.Record{ID: id, RecordedAt: at, Review: *review}})
+	if err != nil {
+		return "", err
+	}
+	if len(encoded)+1 > maxReviewRecordBytes {
+		return "", errors.New("the review is too large to keep")
+	}
+	if err := replaceProtectedFileLimit(context.WithoutCancel(ctx), filepath.Join(folder, id+".json"), append(encoded, '\n'), maxReviewRecordBytes); err != nil {
+		return "", err
+	}
+	names := reviewRecordNames(folder)
+	for len(names) > maxReviewHistory {
+		_ = os.Remove(filepath.Join(folder, names[len(names)-1]))
+		names = names[:len(names)-1]
+	}
+	return id, nil
+}
+
+// ensurePrivateFolder creates folder, or checks that it is a private folder
+// of this account.
+func ensurePrivateFolder(folder string) error {
+	info, err := os.Lstat(folder)
+	if errors.Is(err, os.ErrNotExist) {
+		return fileauthority.MkdirPrivate(folder)
+	}
+	if err != nil || !fileauthority.PrivateDirectory(folder, info) {
+		return errors.New("the reviews folder is not a private folder")
+	}
+	return nil
+}
+
+// reviewRecordNames lists the record files of folder, newest first.
+func reviewRecordNames(folder string) []string {
+	entries, err := os.ReadDir(folder)
+	if err != nil {
+		return nil
+	}
+	var names []string
+	for _, entry := range entries {
+		if entry.Type().IsRegular() && reviewRecordName.MatchString(entry.Name()) {
+			names = append(names, entry.Name())
+		}
+	}
+	slices.Sort(names)
+	slices.Reverse(names)
+	return names
+}
+
+// readReviewHistory returns the saved reviews of a setup, newest first. A
+// record that cannot be read is left out.
+func readReviewHistory(dir string) []reviewapp.Record {
+	folder := filepath.Join(dir, "reviews")
+	if info, err := os.Lstat(folder); err != nil || !fileauthority.PrivateDirectory(folder, info) {
+		return nil
+	}
+	records := []reviewapp.Record{}
+	for _, name := range reviewRecordNames(folder) {
+		if record, ok := readReviewRecord(filepath.Join(folder, name)); ok && record.ID+".json" == name {
+			records = append(records, record)
+		}
+	}
+	return records
+}
+
+func readReviewRecord(path string) (reviewapp.Record, bool) {
+	content, err := readProtectedFile(path, maxReviewRecordBytes)
+	if err != nil {
+		return reviewapp.Record{}, false
+	}
+	var file reviewRecordFile
+	decoder := json.NewDecoder(bytes.NewReader(content))
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(&file) != nil || decoder.Decode(&struct{}{}) != io.EOF || file.Contract != reviewRecordContract || file.Version != 1 {
+		return reviewapp.Record{}, false
+	}
+	return file.Record, true
+}

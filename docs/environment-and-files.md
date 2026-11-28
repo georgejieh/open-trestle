@@ -12,7 +12,7 @@ shell or a secret manager, never in a file in the repository.
 | Variable | Secret | Read by | Meaning |
 | --- | --- | --- | --- |
 | `OPEN_TRESTLE_PROVIDER_<NAME>` | yes | `trestle review`, `init`, `keys`, `local-git model-review` | An API key for a remote provider. You choose the name, such as `OPEN_TRESTLE_PROVIDER_OPENROUTER`, and the setup records which variable each route uses. A key in the environment wins over a saved key. See [API keys](keys.md). |
-| `OPEN_TRESTLE_UPDATE_CHECK` | no | the home screen and `trestle review` | `off`, `0`, `false` or `no` turns off the once-a-day update notice. See [updates](updates.md). |
+| `OPEN_TRESTLE_UPDATE_CHECK` | no | the terminal app and `trestle review` | `off`, `0`, `false` or `no` turns off the once-a-day update notice. See [updates](updates.md). |
 
 Other variables that change behavior:
 
@@ -24,7 +24,7 @@ Other variables that change behavior:
 | `HOME` | The base for the defaults below when an XDG variable is unset or not absolute. |
 | `USERPROFILE` | On Windows, the base for the scan cache when `XDG_CACHE_HOME` is unset or not absolute. |
 | `TMPDIR` | Where `trestle update` makes its private working folder and the check sandbox keeps its scratch and Go seed folders. |
-| `NO_COLOR`, `TERM=dumb` | Turn color off and, like a missing terminal, turn the home screen off. `COLORTERM=truecolor` or `24bit` selects 24-bit color. |
+| `NO_COLOR`, `TERM=dumb` | Turn color off and, like a missing terminal, turn the terminal app off. `COLORTERM=truecolor` or `24bit` selects 24-bit color. |
 | `HTTPS_PROXY` | Used by the update check and the update download. |
 
 ## For the daemon and operators
@@ -74,7 +74,8 @@ The setup folder holds:
 | `routes.json`, `policy-template.json`, `policy.json` | The protected route inventory, the runtime policy template and the bound runtime policy. |
 | `review-intent.json` | The saved review command. |
 | `runs/setup/plan.json` and its `.lock`, `.receipts` and `.next` companions | The setup plan and its check receipts. |
-| `last-review.json` | The time, status, finding count and two commits of the last review, for the home screen. |
+| `last-review.json` | The time, status, finding count and two commits of the last review, for `trestle status`. |
+| `reviews/` | The review history: one file for each of the 50 newest reviews that `trestle review` ran. Each holds the review as you read it: its status, the confirmed findings with their titles, claims, fixes and locations, the test regressions, any kept model-written test, and the cost. It holds no source, prompt, model reply or key. |
 | `checks.json` | Whether reviews may run the [repository checks](repository-checks.md), and when that was answered. |
 | `NEXT-STEPS.txt` | The commands to run next. It never holds a key. |
 | `index/` | The [repository index](repository-index.md): its private segment and snapshot files and, on Linux, the compiled grammar modules. |

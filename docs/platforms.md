@@ -22,7 +22,7 @@ adds.
 | Repository index (`trestle index`) | Yes | Yes | Yes |
 | [Repository checks](repository-checks.md) sandbox | Yes, where unprivileged user namespaces are allowed | Same | Yes; Go checks cannot run unless an administrator opens the `NUL` device to sandboxed apps |
 | `trestle update` | Yes | Refused | Refused |
-| Home screen | Yes | Yes | Untested |
+| Terminal app | Yes | Yes | Untested |
 
 The cells mean the following:
 

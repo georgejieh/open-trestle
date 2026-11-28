@@ -150,39 +150,6 @@ func TestUpdateNoticeForALocalBuild(t *testing.T) {
 	}
 }
 
-func TestHomeShowsTheUpdateNoticeAndAction(t *testing.T) {
-	checkout := latestChangeCheckout(t)
-	latestChangeSetup(t, checkout)
-	useInteractiveHome(t)
-	f := useUpdateFakes(t, "0.1.0")
-	useNoticeClock(t)
-	f.release("0.2.0", false)
-	code, out, _ := runHomeScript(t, checkout, "\n")
-	if code != 0 {
-		t.Fatalf("exit=%d\n%s", code, out)
-	}
-	initAssertWidth(t, out)
-	for _, want := range []string{
-		"Update … available: 0.2.0 (you have 0.1.0) -> trestle update",
-		"5) Read the guides docs/getting-started.md",
-		"6) Update Open Trestle trestle update",
-		"Choose 1-6, or Enter to quit:",
-	} {
-		if !initHas(out, want) {
-			t.Fatalf("home screen lacks %q:\n%s", want, out)
-		}
-	}
-	if strings.Index(out, "available: 0.2.0") > strings.Index(out, "1) Review the latest change") {
-		t.Fatalf("the notice is not above the actions:\n%s", out)
-	}
-	// Two steps: trestle, then 6, installs it after the usual question.
-	f.upgradeTo = "0.2.0"
-	code, out, _ = runHomeScript(t, checkout, "6\ny\n")
-	if code != 0 || len(f.installed) != 1 || !initHas(out, "Open Trestle is now 0.2.0") {
-		t.Fatalf("update from home: exit=%d installed=%v\n%s", code, f.installed, out)
-	}
-}
-
 func TestReviewShowsTheUpdateNoticeOnlyOnATerminal(t *testing.T) {
 	checkout := latestChangeCheckout(t)
 	latestChangeSetup(t, checkout)

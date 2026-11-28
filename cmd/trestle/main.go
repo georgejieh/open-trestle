@@ -346,7 +346,7 @@ func writeUsage(w io.Writer) {
 	fmt.Fprintln(w, "\nStart here:")
 	fmt.Fprintln(w, "  trestle init      Set up this repository, then review")
 	fmt.Fprintln(w, "  trestle review    Review the latest committed change")
-	fmt.Fprintln(w, "  trestle           Status and next actions (in a terminal)")
+	fmt.Fprintln(w, "  trestle           The terminal app: reviews and findings (in a terminal)")
 	for _, group := range trestleCommandGroups {
 		fmt.Fprintf(w, "\n%s:\n", group.name)
 		for _, command := range group.commands {

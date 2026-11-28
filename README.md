@@ -54,7 +54,7 @@ a branch:
 ```sh
 trestle init      # guided setup: where the two models run, and an API key if needed
 trestle review    # review your branch against the default branch
-trestle           # home screen: setup, spending and the last review
+trestle           # the terminal app: setup, reviews and findings
 ```
 
 The current releases are unsigned pre-releases. [Install](docs/install.md)

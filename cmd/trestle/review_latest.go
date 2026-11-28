@@ -397,6 +397,29 @@ func missingReviewKeys(setup initSetup) []string {
 // it, or --stop-on-stdin-close watches it. Tests replace it.
 var reviewChecksInput io.Reader = os.Stdin
 
+// setupProblem is why a review cannot start: the exit code, what is wrong,
+// and the commands that fix it.
+type setupProblem struct {
+	code int
+	text string
+	next []string
+}
+
+// reviewSetup loads the setup in dir for a review of checkout.
+func reviewSetup(ctx context.Context, checkout, dir string) (repositorySetup, *setupProblem) {
+	if !setupExists(dir) {
+		return repositorySetup{}, &setupProblem{3, fmt.Sprintf("this repository has no Open Trestle setup yet (looked in %s). Nothing was sent.", initDisplayPath(dir)), []string{"trestle init"}}
+	}
+	repo, err := loadRepositorySetup(ctx, checkout, dir)
+	if err != nil {
+		return repositorySetup{}, &setupProblem{4, fmt.Sprintf("the setup in %s cannot be used (%s). Nothing was sent.", initDisplayPath(dir), err), []string{"trestle doctor", "trestle init"}}
+	}
+	if !sameCheckout(repo.templateCheckout, checkout) {
+		return repositorySetup{}, &setupProblem{2, fmt.Sprintf("the setup in %s is for %s, not this repository. Nothing was sent.", initDisplayPath(dir), initDisplayPath(repo.templateCheckout)), []string{"cd " + updateShellLine([]string{repo.templateCheckout}) + " && trestle review", "trestle init"}}
+	}
+	return repo, nil
+}
+
 // runLatestReview is `trestle review` without a fixture path.
 func runLatestReview(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	options, code, done := parseLatestReviewFlags(args, stdout, stderr)
@@ -423,15 +446,9 @@ func runLatestReview(ctx context.Context, args []string, stdout, stderr io.Write
 			return 2
 		}
 	}
-	if !setupExists(dir) {
-		return commandFail(stderr, 3, "review", fmt.Sprintf("this repository has no Open Trestle setup yet (looked in %s). Nothing was sent.", initDisplayPath(dir)), "trestle init")
-	}
-	repo, err := loadRepositorySetup(ctx, checkout, dir)
-	if err != nil {
-		return commandFail(stderr, 4, "review", fmt.Sprintf("the setup in %s cannot be used (%s). Nothing was sent.", initDisplayPath(dir), err), "trestle doctor", "trestle init")
-	}
-	if !sameCheckout(repo.templateCheckout, checkout) {
-		return commandFail(stderr, 2, "review", fmt.Sprintf("the setup in %s is for %s, not this repository. Nothing was sent.", initDisplayPath(dir), initDisplayPath(repo.templateCheckout)), "cd "+updateShellLine([]string{repo.templateCheckout})+" && trestle review", "trestle init")
+	repo, problem := reviewSetup(ctx, checkout, dir)
+	if problem != nil {
+		return commandFail(stderr, problem.code, "review", problem.text, problem.next...)
 	}
 	printer := latestReviewPrinter(ctx, stderr, checkout)
 	code, ran := reviewLatestChange(ctx, printer, repo, options, stdout, stderr)
@@ -449,11 +466,29 @@ func runLatestReview(ctx context.Context, args []string, stdout, stderr io.Write
 // (standard error for `trestle review`), so the result on stdout stays one
 // document in every format. ran reports whether a review was started.
 func reviewLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, options latestReviewOptions, stdout, stderr io.Writer) (code int, ran bool) {
+	run := runLatestChange(ctx, w, repo, options, stdout, stderr)
+	return run.code, run.ran
+}
+
+// latestChangeRun is how reviewLatestChange ended: the exit code, whether a
+// review started, its outcome, and the two commits it compared.
+type latestChangeRun struct {
+	code       int
+	ran        bool
+	outcome    modelReviewOutcome
+	base, head string
+	// recordID names the review in the history, when it was kept.
+	recordID string
+}
+
+func runLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, options latestReviewOptions, stdout, stderr io.Writer) (run latestChangeRun) {
+	code, ran := 0, false
+	defer func() { run.code, run.ran = code, ran }()
 	w.say("%s", w.style.paint(initToneHeading, "Open Trestle · review the latest change"))
 	base, label, head, source, code, problem := latestChange(ctx, w, options)
 	if problem != "" {
 		w.say("  %s %s", w.wait, strings.ToUpper(problem[:1])+problem[1:])
-		return code, false
+		return
 	}
 	w.printSelection(base, label, head, source, initSummarizeChange(ctx, w.checkout, source.base, source.head))
 	if missing := missingReviewKeys(repo.setup); len(missing) != 0 {
@@ -462,7 +497,8 @@ func reviewLatestChange(ctx context.Context, w *initWizard, repo repositorySetup
 			w.sayVerbatim("    trestle keys set " + name)
 			w.sayVerbatim("    read -rs " + name + " && export " + name)
 		}
-		return 3, false
+		code = 3
+		return
 	}
 	w.say("  A review sends the selected source to %s.", repo.setup.destination())
 	command := latestReviewCommand(repo.template, source.base, source.head, options)
@@ -479,7 +515,8 @@ func reviewLatestChange(ctx context.Context, w *initWizard, repo repositorySetup
 		}
 	} else if options.modelChecks {
 		w.say("  %s --model-checks needs the repository checks, which are off for this review. Nothing was sent. Pass --checks too, or run trestle checks on.", w.bad)
-		return 2, false
+		code = 2
+		return
 	}
 	if _, _, _, _, err := parseLocalModelReview(command[3:]); err != nil {
 		var unknown errUnknownModelReviewProfile
@@ -488,7 +525,8 @@ func reviewLatestChange(ctx context.Context, w *initWizard, repo repositorySetup
 		} else {
 			w.say("  %s These flags cannot be combined with this setup's review (for example --profile with --specialists, or a --timeout over 15m). Nothing was sent.", w.bad)
 		}
-		return 2, false
+		code = 2
+		return
 	}
 	w.say("  Running the review. This can take several minutes; press Ctrl-C to stop.")
 	// On a terminal a person reads the view, which starts with the verdict;
@@ -501,6 +539,7 @@ func reviewLatestChange(ctx context.Context, w *initWizard, repo repositorySetup
 	}
 	var outcome modelReviewOutcome
 	code = runLocalGitModelReviewObserved(ctx, command[3:], out, stderr, func(result modelReviewOutcome) { outcome = result })
+	run.outcome, run.base, run.head = outcome, source.base, source.head
 	if viewed {
 		if outcome.view == nil {
 			_, _ = stdout.Write(document.Bytes())
@@ -510,8 +549,16 @@ func reviewLatestChange(ctx context.Context, w *initWizard, repo repositorySetup
 	}
 	if outcome.status != "" {
 		recordLastReview(ctx, repo.directory, lastReview{Status: outcome.status, Findings: outcome.findings, Base: source.base, Head: source.head})
+		if outcome.view != nil {
+			id, err := recordReviewHistory(ctx, repo.directory, appReview(outcome.view, source.base, source.head))
+			if err != nil {
+				w.say("  %s The review could not be kept in this repository's review history (%v).", w.wait, err)
+			}
+			run.recordID = id
+		}
 		if viewed && outcome.view != nil {
-			return code, true
+			ran = true
+			return
 		}
 		if outcome.regressions > 0 {
 			w.say("  %s The repository's own tests show %d regression%s: tests that passed on base fail on head. The result lists them under check regressions.", w.bad, outcome.regressions, initPlural(outcome.regressions))
@@ -521,7 +568,8 @@ func reviewLatestChange(ctx context.Context, w *initWizard, repo repositorySetup
 			w.say("  %s Not finished: %s. The result covers only the reviewers that finished.", w.wait, strings.Join(outcome.unfinished, ", "))
 		}
 	}
-	return code, true
+	ran = true
+	return
 }
 
 // latestReviewFormat is the output format of a review command line.

@@ -1,0 +1,164 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"io"
+	"strings"
+	"sync"
+	"unicode"
+
+	"github.com/georgejieh/open-trestle/diagnostics"
+	"github.com/georgejieh/open-trestle/internal/reviewapp"
+)
+
+// Reviews for the terminal app and the local web UI run the same path as
+// `trestle review`: the same setup checks, consent, spending limits and
+// sandbox. Progress arrives as events, the lines `trestle review` prints on
+// standard error arrive as notices, and the result as a reviewapp.Review.
+
+// startServiceReview starts a review of checkout and returns at once; the
+// run's events and result follow.
+func startServiceReview(parent context.Context, checkout string, request reviewapp.ReviewRequest) *reviewapp.Run {
+	ctx, cancel := context.WithCancel(parent)
+	run := reviewapp.NewRun(cancel)
+	go func() {
+		defer cancel()
+		run.Finish(serviceReview(ctx, checkout, request, run))
+	}()
+	return run
+}
+
+func serviceReview(ctx context.Context, checkout string, request reviewapp.ReviewRequest, run *reviewapp.Run) reviewapp.Result {
+	repo, problem := reviewSetup(ctx, checkout, discoverSetupDirectory(ctx, checkout))
+	if problem != nil {
+		return reviewapp.Result{Code: problem.code, Problem: problem.text, Hint: strings.Join(problem.next, "\n")}
+	}
+	notices := &noticeWriter{emit: run.Emit}
+	defer notices.flush()
+	ctx = withReviewProgress(ctx, eventReviewProgress(run.Emit))
+	options := latestReviewOptions{base: request.Base, head: request.Head, format: "json", checks: request.Checks == "run", noChecks: request.Checks == "skip", modelChecks: request.ModelChecks}
+	var document bytes.Buffer
+	latest := runLatestChange(ctx, latestReviewPrinter(ctx, notices, checkout), repo, options, &document, notices)
+	result := reviewapp.Result{Code: latest.code, RecordID: latest.recordID}
+	if latest.outcome.view == nil {
+		notices.flush()
+		result.Problem = notices.last()
+		return result
+	}
+	result.Review = appReview(latest.outcome.view, latest.base, latest.head)
+	return result
+}
+
+// appReview is the view of a finished review in the shared model. Text from
+// the models and the repository is made safe for a terminal here, once, so
+// that no front end shows a control character.
+func appReview(view *reviewView, base, head string) *reviewapp.Review {
+	out := &reviewapp.Review{Status: view.status, CI: view.ci, Finished: view.finished, Failure: view.failure, FailureHint: view.hint, Base: base, Head: head, Reviewers: view.reviewers, Omitted: view.omitted, Findings: []reviewapp.Finding{}, CostMicroUSD: view.costMicroUSD, CostKnown: view.costKnown}
+	for _, member := range view.unfinished {
+		out.Unfinished = append(out.Unfinished, member.member+": "+member.text)
+	}
+	for _, group := range view.ranked {
+		finding := group.Finding
+		item := reviewapp.Finding{
+			Rank: group.Rank, Identity: finding.Identity, Severity: appSeverity(finding.Severity),
+			Title: reviewViewText(finding.Title), Claim: appText(finding.Claim), Category: finding.Category, Fix: appText(finding.Fix),
+			Path: reviewViewText(finding.Path), Side: finding.Side.String(), StartLine: finding.StartLine, EndLine: finding.EndLine, HeadLine: finding.HeadLine,
+			PreExisting: group.PreExisting(), UnprovenOrigin: group.UnprovenOrigin(), Blocking: group.Blocking(), Reviewers: group.OriginLabels(),
+		}
+		for _, other := range group.AlsoReportedAs() {
+			item.AlsoReportedAs = append(item.AlsoReportedAs, reviewViewText(other.Title))
+		}
+		out.Findings = append(out.Findings, item)
+	}
+	if view.regressions != nil {
+		for _, test := range view.regressions.Tests {
+			out.Regressions = append(out.Regressions, reviewapp.Regression{Check: reviewViewText(test.Check), Test: reviewViewText(test.Test)})
+		}
+	}
+	if view.modelChecks != nil {
+		for _, check := range view.modelChecks.Kept {
+			out.ModelChecks = append(out.ModelChecks, reviewapp.ModelCheck{Finding: check.FindingIdentity, Status: check.Status, Path: check.Path, Content: appText(check.Content), Tests: check.Tests})
+		}
+	}
+	return out
+}
+
+// appText makes model and repository text safe to show, as reviewViewText
+// does, but keeps line breaks and tabs, which a claim, a fix or a test file
+// may need.
+func appText(text string) string {
+	var out strings.Builder
+	for _, character := range text {
+		if character != '\n' && character != '\t' && (unicode.IsControl(character) || unicode.In(character, unicode.Cf)) {
+			character = '?'
+		}
+		out.WriteRune(character)
+	}
+	return out.String()
+}
+
+// appSeverity names a finding's severity. Diagnostics keep high and
+// critical as one level, so "high" covers both.
+func appSeverity(severity diagnostics.Severity) string {
+	switch severity {
+	case diagnostics.SeverityError:
+		return "high"
+	case diagnostics.SeverityWarning:
+		return "medium"
+	case diagnostics.SeverityInformation:
+		return "low"
+	}
+	return "hint"
+}
+
+// noticeWriter turns the lines a review prints into notice events.
+type noticeWriter struct {
+	mu      sync.Mutex
+	emit    func(reviewapp.Event)
+	partial []byte
+	final   string
+}
+
+var _ io.Writer = (*noticeWriter)(nil)
+
+func (n *noticeWriter) Write(b []byte) (int, error) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	n.partial = append(n.partial, b...)
+	for {
+		index := bytes.IndexByte(n.partial, '\n')
+		if index < 0 {
+			return len(b), nil
+		}
+		n.sendLocked(string(n.partial[:index]))
+		n.partial = n.partial[index+1:]
+	}
+}
+
+// flush sends a last line that has no newline.
+func (n *noticeWriter) flush() {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if len(n.partial) > 0 {
+		n.sendLocked(string(n.partial))
+		n.partial = nil
+	}
+}
+
+func (n *noticeWriter) sendLocked(line string) {
+	line = strings.TrimSpace(terminalText(line, 2000))
+	if line == "" {
+		return
+	}
+	n.final = line
+	n.emit(reviewapp.Event{Kind: reviewapp.EventNotice, Text: line})
+}
+
+// last is the last notice, which says why a review that did not run
+// stopped.
+func (n *noticeWriter) last() string {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.final
+}

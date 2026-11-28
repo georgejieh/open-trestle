@@ -131,10 +131,11 @@ func TestStatusCardKeepsItsFrameWithColor(t *testing.T) {
 	}
 }
 
-func TestHomeCardMarksRowsThatNeedActionAndShowsTheUpdate(t *testing.T) {
+// The home the terminal app shows marks rows that need action, with the
+// command that fixes each, and the update.
+func TestHomeRowsMarkWhatNeedsActionAndTheUpdate(t *testing.T) {
 	checkout := latestChangeCheckout(t)
 	latestChangeSetup(t, checkout)
-	useInteractiveHome(t)
 	f := useUpdateFakes(t, "0.1.0")
 	f.release("0.2.0", false)
 	t.Setenv("OPEN_TRESTLE_PROVIDER_REMOTE_TEST", "")
@@ -144,22 +145,28 @@ func TestHomeCardMarksRowsThatNeedActionAndShowsTheUpdate(t *testing.T) {
 	if err := store.Append(t.Context(), entry); err != nil {
 		t.Fatal(err)
 	}
-	code, out, _ := runHomeScript(t, checkout, "\n")
-	if code != 0 {
-		t.Fatalf("exit=%d\n%s", code, out)
+	t.Chdir(checkout)
+	home := appHome(t.Context())
+	if !home.Ready || home.Change != "review → main · 1 commit · 1 file changed, 1 insertion(+), 1 deletion(-)" {
+		t.Fatalf("home %+v", home)
 	}
-	initAssertWidth(t, out)
-	assertInOrder(t, out,
-		"Key ✗ OPEN_TRESTLE_PROVIDER_REMOTE_TEST (not set) -> trestle keys set OPEN_TRESTLE_PROVIDER_REMOTE_TEST",
-		"Spending ✗ $12.00 of your $10.00 monthly limit", "-> trestle usage",
-		"Update … available: 0.2.0 (you have 0.1.0) -> trestle update",
-		"1) Review the latest change", "Update Open Trestle trestle update",
-	)
-	if strings.Contains(out, "Update available:") {
-		t.Fatalf("the update notice is printed outside the card:\n%s", out)
+	want := map[string][3]string{
+		"Key":      {"fail", "OPEN_TRESTLE_PROVIDER_REMOTE_TEST (not set)", "trestle keys set OPEN_TRESTLE_PROVIDER_REMOTE_TEST"},
+		"Spending": {"fail", "$12.00 of your $10.00 monthly limit", "trestle usage"},
+		"Update":   {"attention", "available: 0.2.0 (you have 0.1.0)", "trestle update"},
+		"Models":   {"ok", "finder gemma4:31b", ""},
 	}
-	// Rows that need nothing carry no mark.
-	if !initHas(out, "Models finder gemma4:31b") {
-		t.Fatalf("a row without a problem has a mark:\n%s", out)
+	for _, row := range home.Rows {
+		expect, ok := want[row.Label]
+		if !ok {
+			continue
+		}
+		delete(want, row.Label)
+		if row.State != expect[0] || !strings.Contains(row.Value, expect[1]) || expect[2] != "" && (len(row.Next) == 0 || row.Next[0] != expect[2]) {
+			t.Fatalf("row %+v, want %q", row, expect)
+		}
+	}
+	if len(want) != 0 {
+		t.Fatalf("rows %+v lack %v", home.Rows, want)
 	}
 }
