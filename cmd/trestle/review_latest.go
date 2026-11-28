@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/georgejieh/open-trestle/internal/review"
 	"github.com/georgejieh/open-trestle/localreview"
 )
 
@@ -207,6 +208,9 @@ type latestReviewOptions struct {
 	// stopOnStdinClose cancels the review when standard input reaches end of
 	// file, as Ctrl-C does.
 	stopOnStdinClose bool
+	// note is the reviewer's note from --note or --note-file, as
+	// review.ReviewerNoteText returns it; noteFile is the --note-file path.
+	note, noteFile string
 }
 
 // latestReviewCommand is the saved review command with fresh commits and the
@@ -260,11 +264,47 @@ func latestReviewCommand(template []string, base, head string, options latestRev
 	if options.verbose {
 		args = append(args, "--verbose")
 	}
+	if options.note != "" {
+		args = append(args, "--note", options.note)
+	}
 	return append([]string{"trestle", "local-git", "model-review"}, args...)
 }
 
+// maxNoteFileBytes bounds how much of a --note-file is read; the note itself
+// is at most 4 KiB after trimming.
+const maxNoteFileBytes = 64 << 10
+
+// readReviewNote is the note of --note or --note-file, checked as it will be
+// sent.
+func readReviewNote(text, path string) (string, error) {
+	if path == "" {
+		note, err := review.ReviewerNoteText(text)
+		if err != nil {
+			return "", fmt.Errorf("--note: %w", err)
+		}
+		return note, nil
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return "", fmt.Errorf("--note-file: %w", err)
+	}
+	defer file.Close()
+	content, err := io.ReadAll(io.LimitReader(file, maxNoteFileBytes+1))
+	if err != nil {
+		return "", fmt.Errorf("--note-file: %w", err)
+	}
+	if len(content) > maxNoteFileBytes {
+		return "", fmt.Errorf("--note-file: %w", review.ErrReviewerNoteTooLong)
+	}
+	note, err := review.ReviewerNoteText(strings.TrimPrefix(string(content), string(rune(0xfeff))))
+	if err != nil {
+		return "", fmt.Errorf("--note-file: %w", err)
+	}
+	return note, nil
+}
+
 func writeLatestReviewUsage(w io.Writer) {
-	fmt.Fprintln(w, "usage: trestle review [--format text|json|sarif|markdown] [--all] [--verbose] [--timeout DURATION] [--profile ID | --specialists auto|none|ID[,ID...] [--max-specialists N]] [--exit-code-policy default|findings|strict|always-zero] [--base REF] [--head REF] [--checks|--no-checks] [--model-checks] [--directory PATH] [--stop-on-stdin-close]")
+	fmt.Fprintln(w, "usage: trestle review [--format text|json|sarif|markdown] [--all] [--verbose] [--timeout DURATION] [--profile ID | --specialists auto|none|ID[,ID...] [--max-specialists N]] [--exit-code-policy default|findings|strict|always-zero] [--base REF] [--head REF] [--checks|--no-checks] [--model-checks] [--note TEXT | --note-file PATH] [--directory PATH] [--stop-on-stdin-close]")
 	fmt.Fprintln(w, "       review the latest change (HEAD against its merge base with the default branch) with the setup trestle init made; see docs/getting-started.md")
 	fmt.Fprintln(w, "       trestle review <path>   (review a local fixture file)")
 }
@@ -274,7 +314,7 @@ func parseLatestReviewFlags(args []string, stdout, stderr io.Writer) (latestRevi
 	var options latestReviewOptions
 	flags := flag.NewFlagSet("trestle review", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
-	for name, target := range map[string]*string{"directory": &options.directory, "base": &options.base, "head": &options.head, "format": &options.format, "timeout": &options.timeout, "profile": &options.profile, "specialists": &options.specialists, "max-specialists": &options.maxSpecialists, "exit-code-policy": &options.exitPolicy} {
+	for name, target := range map[string]*string{"directory": &options.directory, "base": &options.base, "head": &options.head, "format": &options.format, "timeout": &options.timeout, "profile": &options.profile, "specialists": &options.specialists, "max-specialists": &options.maxSpecialists, "exit-code-policy": &options.exitPolicy, "note": &options.note, "note-file": &options.noteFile} {
 		flags.StringVar(target, name, "", name)
 	}
 	flags.BoolVar(&options.all, "all", false, "all")
@@ -319,6 +359,16 @@ func parseLatestReviewFlags(args []string, stdout, stderr io.Writer) (latestRevi
 		fmt.Fprintln(stderr, "trestle review: --format must be text, json, sarif or markdown.")
 		return options, 2, true
 	}
+	if seen["note"] && seen["note-file"] {
+		fmt.Fprintln(stderr, "trestle review: give --note or --note-file, not both.")
+		return options, 2, true
+	}
+	note, err := readReviewNote(options.note, options.noteFile)
+	if err != nil {
+		fmt.Fprintf(stderr, "trestle review: %v. Nothing was sent.\n", err)
+		return options, 2, true
+	}
+	options.note = note
 	return options, 0, false
 }
 
@@ -550,7 +600,9 @@ func runLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, o
 	if outcome.status != "" {
 		recordLastReview(ctx, repo.directory, lastReview{Status: outcome.status, Findings: outcome.findings, Base: source.base, Head: source.head})
 		if outcome.view != nil {
-			id, err := recordReviewHistory(ctx, repo.directory, appReview(outcome.view, source.base, source.head))
+			kept := appReview(outcome.view, source.base, source.head)
+			kept.Note = options.note
+			id, err := recordReviewHistory(ctx, repo.directory, kept)
 			if err != nil {
 				w.say("  %s The review could not be kept in this repository's review history (%v).", w.wait, err)
 			}

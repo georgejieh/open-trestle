@@ -150,6 +150,8 @@ type Review struct {
 	// CostMicroUSD is the cost the provider reported, when CostKnown.
 	CostMicroUSD uint64 `json:"cost_micro_usd"`
 	CostKnown    bool   `json:"cost_known"`
+	// Note is the reviewer's note the review sent, if any.
+	Note string `json:"note,omitempty"`
 }
 
 // Record is a review kept in the repository's review history.
@@ -201,12 +203,14 @@ type ModelCheck struct {
 // ReviewRequest is what a front end asks for. Base and Head are empty for
 // the latest change: HEAD against its merge base with the default branch.
 // Checks is "run" or "skip", or empty for the answer saved with `trestle
-// checks`.
+// checks`. Note is the reviewer's note for both models: at most 4 KiB of
+// text after trimming, or empty for none.
 type ReviewRequest struct {
 	Base        string `json:"base,omitempty"`
 	Head        string `json:"head,omitempty"`
 	Checks      string `json:"checks,omitempty"`
 	ModelChecks bool   `json:"model_checks,omitempty"`
+	Note        string `json:"note,omitempty"`
 }
 
 // Row is one line of a status card: State is "ok", "optional", "attention"

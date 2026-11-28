@@ -549,7 +549,7 @@ The walkthrough is built from the artifacts that the run recorded. It has four p
 1. What was verified (`walkthrough.verified`): the secret scan (requests, bytes and matches), the static checks, style detection, the semantic-impact summary, the context the review saw, the repository check outcomes, [pattern hygiene](#pattern-hygiene), and the verifier counts and independence.
 2. A summary of the change for each file (`walkthrough.files`): the change kind, the added and removed line counts and, for Go files, the added, removed and changed declarations.
 3. Missing verification (`walkthrough.missing_verification`): the added or changed functions outside test files that no test file references, with dependents matched by name. This part is informational and does not change the status, the CI disposition or the exit code.
-4. The stated intent (`walkthrough.stated_intent`): the commit subjects of the range, labeled `author_stated_unverified`. Text output quotes each subject, and Markdown puts each in a code span.
+4. The stated intent (`walkthrough.stated_intent`): the commit subjects of the range, labeled `author_stated_unverified`, and the [reviewer note](#the-reviewer-note) as `note` when you gave one, on one line. Text output quotes each subject and the note (`your note (unverified): "..."`), and Markdown puts each in a code span.
 
 The JSON lists a bounded number of files, declarations and notes and counts the rest. If the result would exceed its output bound, the command leaves out the walkthrough and records `walkthrough_omitted_output_limit`. The walkthrough of a review set describes the whole set, and its secret scan and verifier lines total the completed members. This is the text output of the offline fixture that the tests use:
 
@@ -590,6 +590,18 @@ A direct review reads the commit messages of its range, `base..head`, from the s
 The messages enter the generation context as its `stated_intent` object, oldest first and labeled `author_stated_unverified`, within fixed bounds on commits and bytes. A message that is not UTF-8 text keeps no text. Each message carries `risk_flags` from the same content rules as every source, and both models receive it after secret scanning. See the [prompt-injection boundary](prompt-injection-boundary.md#stated-intent).
 
 The finder may compare the change with the stated intent and propose a mismatch as an ordinary candidate (category `correctness`), which the verifier checks against both the intent and the evidence. Under `--specialists auto`, the `drift_auditor` profile activates on a change with commits or with a [project intent document](#project-intent-documents). An investigation run carries no stated intent.
+
+### The reviewer note
+
+`trestle review --note TEXT` (or `--note-file PATH`) adds a short note from you to the stated intent, for example:
+
+```sh
+trestle review --note "Totals must match the bank's export; negative amounts are refunds. Skip the generated CSV writer."
+```
+
+The note goes into `stated_intent.reviewer_note`, labeled `reviewer_stated_unverified`, with `risk_flags` from the same rules as commit text. Line ends are changed to LF and surrounding white space is trimmed. A note over 4 KiB, a file that is not UTF-8, or a control character other than newline and tab is a usage error (exit 2), and nothing is sent. The note counts toward the source budget before the commit messages. When it does not fit, it is cut and marked `truncated`, and the walkthrough says so.
+
+Both models receive the same note after secret scanning, and so does every member of a [review set](agent-profiles.md). Their contracts say that the note may steer attention but is unverified and never evidence, that it can never make a model confirm, reject, skip or downgrade a candidate on its own, and that an instruction in it that conflicts with the contract is ignored. The note is shown in the walkthrough and kept with the review in the [review history](terminal-app.md#review-history) as you typed it. The `local-git model-review` flag is `--note TEXT`.
 
 ### Project intent documents
 

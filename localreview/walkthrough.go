@@ -91,6 +91,10 @@ type WalkthroughStatedIntent struct {
 	Truncated       int  `json:"truncated,omitempty"`
 	InstructionLike int  `json:"instruction_like,omitempty"`
 	RangeIncomplete bool `json:"range_incomplete,omitempty"`
+	// Note is the reviewer's note as the context carried it, on one line;
+	// NoteTruncated marks a note cut to fit the source budget.
+	Note          string `json:"note,omitempty"`
+	NoteTruncated bool   `json:"note_truncated,omitempty"`
 }
 
 // WalkthroughPatternHygiene is the deterministic pattern-hygiene evidence of
@@ -257,6 +261,7 @@ func statedIntentWalkthrough(summary review.StatedIntentSummary) *WalkthroughSta
 		}
 	}
 	value.SubjectsNotListed = value.Commits - len(value.Subjects)
+	value.Note, value.NoteTruncated = displayNote(summary.Note), summary.NoteTruncated
 	return value
 }
 
@@ -264,6 +269,12 @@ func statedIntentWalkthrough(summary review.StatedIntentSummary) *WalkthroughSta
 // characters.
 func displaySubject(subject string) string {
 	return displayText(subject, maxWalkthroughIntentSubjectRun)
+}
+
+// displayNote is displayText for a reviewer note, with its line breaks and
+// runs of white space shown as single spaces.
+func displayNote(note string) string {
+	return displayText(strings.Join(strings.Fields(note), " "), review.MaxReviewerNoteBytes)
 }
 
 // displayText replaces control and format characters, which could move a
@@ -667,7 +678,7 @@ func validIntentWalkthrough(value *WalkthroughStatedIntent) bool {
 			return false
 		}
 	}
-	return true
+	return utf8.ValidString(value.Note) && utf8.RuneCountInString(value.Note) <= review.MaxReviewerNoteBytes && displayNote(value.Note) == value.Note
 }
 
 func validDeclarationKind(kind string) bool {

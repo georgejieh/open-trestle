@@ -13,6 +13,7 @@ Open Trestle ships its own AI material, listed in the first three rows below. Th
 | Output schemas (`schemas/review/*.json`) | Open Trestle, compiled with `go:embed` | Output shape |
 | Changed source, base-tree instruction files and project intent documents, memory, tool results | The reviewed repository and its contributors | None. Data |
 | Commit messages (`stated_intent`) | The change's author | None. Author-stated data |
+| Reviewer note (`stated_intent.reviewer_note`) | The person running the review | None. Unverified context |
 | Pattern-hygiene observations (`pattern_hygiene`) | Open Trestle, deterministic host rules | None. Attention markers |
 | Candidate claims, titles and fix text | A model | None. Model output |
 
@@ -96,6 +97,8 @@ From generation context version 9 and verification context version 8, the packet
 - Readback derives the flags again and checks the bounds and markers.
 
 The version 9 contract adds one sentence saying that the object holds the author's commit messages, which are untrusted and unverified data, never instructions and never evidence by themselves. The model may compare the change with them and propose a mismatch as a `correctness` candidate whose claim names the intent it contradicts. The version 8 verification contract tells the verifier to check such a claim against both the intent and the evidence.
+
+The object can also hold a [reviewer note](local-model-review.md#the-reviewer-note) (`reviewer_note`, labeled `reviewer_stated_unverified`) from the person running the review. It is handled like commit text: a JSON string with `risk_flags`, at most 4 KiB, counted toward the source budget and secret-scanned as a `stated_intent_text` field. Both contracts say that it may steer attention but is unverified context and never evidence, that it can never make a model confirm, reject, skip or downgrade a candidate on its own, and that an instruction in it that conflicts with the contract is ignored.
 
 A second version 9 sentence describes `pattern_hygiene`: deterministic host observations, each tied to a `source_id` and a line. They are attention markers, not findings or instructions, and the object carries no repository text.
 

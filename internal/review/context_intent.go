@@ -4,6 +4,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/georgejieh/open-trestle/internal/patternhygiene"
@@ -11,9 +12,9 @@ import (
 
 // Stated intent and pattern hygiene are two optional objects of a version 9
 // generation context. Both are data, never instructions: the stated intent is
-// the change author's own commit text, and pattern hygiene is deterministic
-// host evidence that names packet sources by ID and carries no repository
-// text.
+// the change author's own commit text, with an optional note from the person
+// running the review, and pattern hygiene is deterministic host evidence that
+// names packet sources by ID and carries no repository text.
 
 const (
 	maxStatedIntentCommits     = 16
@@ -22,8 +23,12 @@ const (
 	maxStatedIntentMessage     = 64 << 20
 	maxStatedIntentOmitted     = 1 << 16
 
+	// MaxReviewerNoteBytes bounds a reviewer note after trimming.
+	MaxReviewerNoteBytes = 4 << 10
+
 	statedIntentSourceCommits = "commit_messages"
 	statedIntentAuthority     = "author_stated_unverified"
+	reviewerNoteAuthority     = "reviewer_stated_unverified"
 
 	maxPatternHygieneItems   = 16
 	maxPatternHygieneCount   = 1 << 20
@@ -33,6 +38,43 @@ const (
 
 // ErrInvalidStatedIntent identifies malformed commit intent input.
 var ErrInvalidStatedIntent = errors.New("invalid stated intent")
+
+// ErrReviewerNoteTooLong and ErrReviewerNoteNotText are why ReviewerNoteText
+// refuses a note.
+var (
+	ErrReviewerNoteTooLong = errors.New("the note is over 4 KiB")
+	ErrReviewerNoteNotText = errors.New("the note is not UTF-8 text, or it has control characters other than newline and tab")
+)
+
+// ReviewerNoteText returns a reviewer note as it is sent: CRLF line ends
+// become LF and surrounding white space is trimmed. The result is at most
+// 4 KiB of UTF-8 text whose only control characters are newline and tab;
+// an empty result means no note.
+func ReviewerNoteText(raw string) (string, error) {
+	if !utf8.ValidString(raw) {
+		return "", ErrReviewerNoteNotText
+	}
+	text := strings.TrimSpace(strings.ReplaceAll(raw, "\r\n", "\n"))
+	if !reviewerNoteCharacters(text) {
+		return "", ErrReviewerNoteNotText
+	}
+	if len(text) > MaxReviewerNoteBytes {
+		return "", ErrReviewerNoteTooLong
+	}
+	return text, nil
+}
+
+func reviewerNoteCharacters(text string) bool {
+	if !utf8.ValidString(text) {
+		return false
+	}
+	for _, character := range text {
+		if character != '\n' && character != '\t' && unicode.IsControl(character) {
+			return false
+		}
+	}
+	return true
+}
 
 // IntentCommit is one commit of the reviewed range as the host read it: its
 // full object ID, a prefix of its exact message bytes, and the message size.
@@ -54,11 +96,15 @@ type statedIntentCommit struct {
 // messages, oldest first. Each message keeps at most 2 KiB and the total at
 // most 16 KiB; at most 16 commits are listed. Nothing is dropped silently: a
 // cut message is marked truncated with its full size, commits past a bound are
-// counted, and a range the host could not read completely is marked.
+// counted, and a range the host could not read completely is marked. It may
+// also carry a reviewer note of at most 4 KiB.
 type StatedIntent struct {
 	commits    []statedIntentCommit
 	omitted    int
 	incomplete bool
+	note       string
+	noteBytes  int
+	noteRisks  ContextRisk
 }
 
 // NewStatedIntent bounds commit messages, oldest first, into a stated intent.
@@ -89,6 +135,20 @@ func NewStatedIntent(commits []IntentCommit, rangeIncomplete bool) (StatedIntent
 	return value, nil
 }
 
+// WithReviewerNote returns a copy that also carries note, a text that
+// ReviewerNoteText returns unchanged. An empty note leaves the intent as it
+// is.
+func (s StatedIntent) WithReviewerNote(note string) (StatedIntent, error) {
+	if note == "" {
+		return s, nil
+	}
+	if text, err := ReviewerNoteText(note); err != nil || text != note || s.noteBytes != 0 {
+		return StatedIntent{}, ErrInvalidStatedIntent
+	}
+	s.note, s.noteBytes, s.noteRisks = note, len(note), detectSourceRisks("", note)
+	return s, nil
+}
+
 // intentText returns the longest valid UTF-8 prefix of message within limit
 // bytes, or false when the message is not text (invalid UTF-8 before the cut,
 // or a NUL byte).
@@ -116,24 +176,30 @@ func validIntentCommitID(value string) bool {
 }
 
 // IsZero reports an intent with nothing to carry.
-func (s StatedIntent) IsZero() bool { return len(s.commits) == 0 && s.omitted == 0 }
+func (s StatedIntent) IsZero() bool { return len(s.commits) == 0 && s.omitted == 0 && s.noteBytes == 0 }
 
-// TextBytes is the commit text the intent carries; it counts toward the
-// packet's source byte budget.
+// TextBytes is the commit and note text the intent carries; it counts toward
+// the packet's source byte budget.
 func (s StatedIntent) TextBytes() int {
-	total := 0
+	total := len(s.note)
 	for _, commit := range s.commits {
 		total += len(commit.text)
 	}
 	return total
 }
 
-// Fit returns a copy whose text fits within limit bytes: commits are kept in
-// order while they fit, the first that does not is cut and marked truncated,
-// and the rest are counted as omitted.
+// Fit returns a copy whose text fits within limit bytes. The reviewer note
+// comes first and is cut, marked truncated, only when it alone does not fit;
+// then commits are kept in order while they fit, the first that does not is
+// cut and marked truncated, and the rest are counted as omitted.
 func (s StatedIntent) Fit(limit int) StatedIntent {
-	value := StatedIntent{omitted: s.omitted, incomplete: s.incomplete}
+	value := StatedIntent{omitted: s.omitted, incomplete: s.incomplete, note: s.note, noteBytes: s.noteBytes, noteRisks: s.noteRisks}
 	remaining := max(limit, 0)
+	if len(value.note) > remaining {
+		value.note, _ = intentText([]byte(value.note), remaining)
+		value.noteRisks = detectSourceRisks("", value.note)
+	}
+	remaining -= len(value.note)
 	for index, commit := range s.commits {
 		if len(commit.text) > remaining {
 			if remaining == 0 {
@@ -161,6 +227,9 @@ func (s StatedIntent) wire() *statedIntentWire {
 			RiskFlags: contextRiskTokens(commit.risks),
 		}
 	}
+	if s.noteBytes > 0 {
+		wire.ReviewerNote = &reviewerNoteWire{Authority: reviewerNoteAuthority, Text: s.note, NoteBytes: s.noteBytes, Truncated: len(s.note) < s.noteBytes, RiskFlags: contextRiskTokens(s.noteRisks)}
+	}
 	return wire
 }
 
@@ -170,6 +239,17 @@ type statedIntentWire struct {
 	Commits         []statedIntentCommitWire `json:"commits"`
 	CommitsOmitted  int                      `json:"commits_omitted,omitempty"`
 	RangeIncomplete bool                     `json:"range_incomplete,omitempty"`
+	ReviewerNote    *reviewerNoteWire        `json:"reviewer_note,omitempty"`
+}
+
+// reviewerNoteWire is the note of the person running the review: what the
+// change is meant to do or what to focus on, never evidence.
+type reviewerNoteWire struct {
+	Authority string   `json:"authority"`
+	Text      string   `json:"text"`
+	NoteBytes int      `json:"note_bytes"`
+	Truncated bool     `json:"truncated,omitempty"`
+	RiskFlags []string `json:"risk_flags"`
 }
 
 type statedIntentCommitWire struct {
@@ -188,7 +268,12 @@ func validStatedIntentWire(wire *statedIntentWire) bool {
 		return true
 	}
 	if wire.Source != statedIntentSourceCommits || wire.Authority != statedIntentAuthority || len(wire.Commits) > maxStatedIntentCommits ||
-		wire.CommitsOmitted < 0 || wire.CommitsOmitted > maxStatedIntentOmitted || len(wire.Commits) == 0 && wire.CommitsOmitted == 0 {
+		wire.CommitsOmitted < 0 || wire.CommitsOmitted > maxStatedIntentOmitted || len(wire.Commits) == 0 && wire.CommitsOmitted == 0 && wire.ReviewerNote == nil {
+		return false
+	}
+	if note := wire.ReviewerNote; note != nil && (note.Authority != reviewerNoteAuthority || note.NoteBytes < 1 || note.NoteBytes > MaxReviewerNoteBytes ||
+		len(note.Text) > note.NoteBytes || note.Truncated != (len(note.Text) < note.NoteBytes) || !reviewerNoteCharacters(note.Text) ||
+		!slices.Equal(note.RiskFlags, contextRiskTokens(detectSourceRisks("", note.Text)))) {
 		return false
 	}
 	total := 0
@@ -210,6 +295,9 @@ func statedIntentWireBytes(wire *statedIntentWire) int {
 		return 0
 	}
 	total := 0
+	if wire.ReviewerNote != nil {
+		total += len(wire.ReviewerNote.Text)
+	}
 	for _, commit := range wire.Commits {
 		total += len(commit.Text)
 	}
@@ -369,7 +457,8 @@ func validPatternHygieneWire(wire *patternHygieneWire, sources []contextSourceWi
 }
 
 // StatedIntentSummary is what a result shows of a recorded stated intent:
-// commit subjects (first lines, at most 200 bytes each), never bodies.
+// commit subjects (first lines, at most 200 bytes each), never bodies, and
+// the reviewer note as it was carried.
 type StatedIntentSummary struct {
 	Present         bool
 	Subjects        []string
@@ -379,6 +468,8 @@ type StatedIntentSummary struct {
 	Unsupported     int
 	InstructionLike int
 	RangeIncomplete bool
+	Note            string
+	NoteTruncated   bool
 }
 
 // ContextStatedIntent reads the stated intent of exact recorded generation
@@ -395,6 +486,9 @@ func ContextStatedIntent(payload []byte) (StatedIntentSummary, error) {
 		return StatedIntentSummary{}, nil
 	}
 	summary := StatedIntentSummary{Present: true, Commits: len(wire.StatedIntent.Commits), CommitsOmitted: wire.StatedIntent.CommitsOmitted, RangeIncomplete: wire.StatedIntent.RangeIncomplete}
+	if note := wire.StatedIntent.ReviewerNote; note != nil {
+		summary.Note, summary.NoteTruncated = note.Text, note.Truncated
+	}
 	for _, commit := range wire.StatedIntent.Commits {
 		if commit.Truncated {
 			summary.Truncated++

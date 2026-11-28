@@ -10,6 +10,10 @@ All notable changes to released versions of Open Trestle will be documented in t
   the setup with anything that needs fixing, the repository's recent reviews, a review with live
   progress, the findings next to their code with keys to open the file or copy the fix, and the
   doctor checks. See [terminal app](docs/terminal-app.md).
+- `trestle review --note TEXT` and `--note-file PATH` give both models a short note from you, such
+  as what the change must do or what to focus on. The note is unverified context, never evidence,
+  and is secret-scanned before it is sent. See
+  [the reviewer note](docs/local-model-review.md#the-reviewer-note).
 - `trestle review` and the first review of `trestle init` end by printing how long the review took,
   for example `Review took 2m 14s.`, on standard error. Standard output is unchanged.
 - `trestle update` shows a spinner with the elapsed time while it downloads and verifies a release.
