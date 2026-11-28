@@ -21,9 +21,9 @@ const (
 	// verified high/critical finding or check regression exists; it keeps the
 	// historical code when one exists or the review could not run to completion.
 	ExitPolicyFindings ExitPolicy = "findings"
-	// ExitPolicyStrict exits 0 only when the review ran to completion with no
-	// candidates at all, no verified findings of any severity, no check
-	// regression and no coverage gap.
+	// ExitPolicyStrict exits 0 only when the review ran to completion as
+	// no_candidates (nothing proposed, or every proposal rejected), with no
+	// check regression.
 	ExitPolicyStrict ExitPolicy = "strict"
 	// ExitPolicyAlwaysZero exits 0 whenever a valid terminal result was produced,
 	// including refused and failed runs. It is for advisory-only steps.
