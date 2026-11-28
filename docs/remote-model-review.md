@@ -404,7 +404,9 @@ and Open Trestle refuses any other address. It also refuses
 refuses a model that your daemon runs locally. For such a model, use the
 [local-first bootstrap](local-first-bootstrap.md).
 
-In `trestle init`, choose "Ollama on this machine, signed in to Ollama Cloud".
+In `trestle init`, choose Ollama Cloud and then "Through the Ollama app on this
+machine". The wizard asks that second question only when the Ollama app answers
+on this machine.
 The wizard checks that the `ollama` command is installed, reads the daemon's
 model list and offers only its Ollama Cloud models. If you agree, it checks the
 sign-in by sending one fixed test message, "Reply with OK", to the finder model.

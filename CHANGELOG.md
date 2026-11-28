@@ -29,6 +29,9 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Changed
 
+- `trestle init` offers Ollama Cloud once. When the Ollama app answers on this machine, it then
+  asks whether to use an Ollama Cloud API key or the app, signed in with `ollama signin`;
+  otherwise it uses an API key. The menu has four choices instead of five.
 - `trestle keys` on a terminal prints each variable name on its own row with its state beneath it,
   so a long name no longer pushes the state off a narrow terminal.
 - `trestle review --model-checks` says why each test it ran was discarded, for example

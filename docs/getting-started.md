@@ -10,7 +10,7 @@ and the [documentation index](README.md) lists every page.
 
 Every review scans each request for secrets with the secret scan helper before
 sending it, whether the models run on this machine or with a remote provider
-(OpenRouter, Ollama Cloud, OpenCode Go, or Ollama signed in to Ollama Cloud). A
+(OpenRouter, Ollama Cloud or OpenCode Go). A
 binary built with a plain `go build` pins no helper, so it refuses to run any
 review. The [install scripts](install.md) install a release that includes the
 helper. [Platforms](platforms.md) says what works on each system today, and
@@ -39,14 +39,13 @@ You need three things.
    and `HEAD`, which is the commit a pull request is compared against.
 2. Somewhere to run two models. One model looks for problems, and a different
    model double-checks them. You can use any of these:
-   - OpenRouter, Ollama Cloud or OpenCode Go. You need an account and an API
-     key.
+   - OpenRouter or OpenCode Go. You need an account and an API key.
+   - Ollama Cloud, with an API key or through the Ollama app on this machine
+     signed in with `ollama signin`. Through the app you need no key, but the
+     models still run on Ollama Cloud and your source is sent there. See
+     [Ollama signed in to Ollama Cloud](remote-model-review.md#ollama-signed-in-to-ollama-cloud).
    - A model server on this machine: Ollama, llama.cpp, vLLM or LM Studio (any
      OpenAI-compatible server on `127.0.0.1`).
-   - Ollama on this machine, signed in to Ollama Cloud with `ollama signin`.
-     This needs no API key, but it is still a remote provider. The models run
-     on Ollama Cloud, and your source is sent there when you run a review. See
-     [Ollama signed in to Ollama Cloud](remote-model-review.md#ollama-signed-in-to-ollama-cloud).
 3. A `trestle` binary with its secret scan helper. Install a release with one
    command:
 
@@ -90,7 +89,7 @@ only the OpenRouter key check sends a key:
 - It may fetch a public evidence page that you name, after you confirm.
 - With a local Ollama, it reads that Ollama's model list (`/api/tags` on
   `127.0.0.1`).
-- For the Ollama Cloud sign-in option, it can send one fixed test message, but
+- For Ollama Cloud through the Ollama app, it can send one fixed test message, but
   only if you agree.
 
 Your source goes to the models only when you agree to run a review. See
@@ -133,12 +132,10 @@ The wizard runs in five steps:
   Choose
   ↑↓ move · Enter select · Esc back · q quit
   › 1) OpenRouter (remote, needs an API key)
-    2) Ollama Cloud (remote, needs an API key)
+    2) Ollama Cloud (remote)
     3) OpenCode Go (remote, needs an API key)
     4) A model server on this machine (Ollama, llama.cpp,
        vLLM, LM Studio)
-    5) Ollama on this machine, signed in to Ollama Cloud
-       (remote)
 ```
 
 ### Answering
@@ -156,7 +153,7 @@ uses the console's own key and escape-sequence modes, but only Linux terminals
 have been tested (see [platforms](platforms.md)).
 
 Without such a terminal, each choice is a numbered list with a default, for
-example `Choose (1-5) [1]:`, and Enter takes the default. Typing `b` or `back`
+example `Choose (1-4) [1]:`, and Enter takes the default. Typing `b` or `back`
 at any prompt goes back, unless that text is a valid answer there. If input
 ends (Ctrl-D or a closed pipe), the wizard stops without writing anything.
 
@@ -174,8 +171,10 @@ here only when it cannot find a default branch. To review other commits, pass
 
 ### Step 2: where the models run
 
-Choose OpenRouter, Ollama Cloud, OpenCode Go, a model server on this machine,
-or "Ollama on this machine, signed in to Ollama Cloud".
+Choose OpenRouter, Ollama Cloud, OpenCode Go or a model server on this
+machine. For Ollama Cloud, when the Ollama app answers on this machine, the
+wizard asks whether to use an Ollama Cloud API key or the app, signed in with
+`ollama signin`. Otherwise it uses an API key.
 
 ### Step 3: the two models
 
@@ -226,9 +225,9 @@ What happens next depends on the provider:
   the server lists one) and a 4096-token output. Start both servers with that
   context, as
   [named local runtimes](named-local-runtimes.md#context-length) describes. The
-  wizard refuses a model that the local Ollama relays to Ollama Cloud, so
-  choose the sign-in option for cloud models.
-- With Ollama signed in to Ollama Cloud, the wizard uses the local daemon at
+  wizard refuses a model that the local Ollama relays to Ollama Cloud. For
+  those, choose Ollama Cloud and then the Ollama app.
+- With Ollama Cloud through the Ollama app, the wizard uses the local daemon at
   `http://127.0.0.1:11434/v1` (or `--endpoint`) and offers only the models that
   the daemon relays to `https://ollama.com`. It offers to send one fixed test
   message, "Reply with OK", and sends it only if you agree. It can also run
@@ -343,7 +342,7 @@ What you confirm depends on the provider:
   machine (see [privacy](privacy.md#other-network-requests) for what the fetch
   sends). It does not fetch account evidence, so save a copy of your own
   account page and give its path.
-- For Ollama signed in to Ollama Cloud, you confirm the
+- For Ollama Cloud through the Ollama app, you confirm the
   [sign-in declaration](remote-model-review.md#ollama-signed-in-to-ollama-cloud),
   which says that your source is sent to Ollama Cloud under your signed-in
   account.

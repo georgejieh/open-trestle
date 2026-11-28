@@ -58,10 +58,56 @@ type initProviderInfo struct {
 
 var initProviders = []initProviderInfo{
 	{key: "openrouter", label: "OpenRouter (remote, needs an API key)", short: "OpenRouter", credentialProposal: "OPEN_TRESTLE_PROVIDER_OPENROUTER", example: "vendor/model-name, exactly as listed at https://openrouter.ai/models", docs: "docs/remote-model-review.md#openrouter"},
-	{key: "ollama-cloud", label: "Ollama Cloud (remote, needs an API key)", short: "Ollama Cloud", credentialProposal: "OPEN_TRESTLE_PROVIDER_OLLAMA_CLOUD", catalog: &modelcatalog.Source{ID: "ollama-cloud", Kind: "ollama_tags", URL: "https://ollama.com/api/tags"}, example: "name:tag", docs: "docs/remote-model-review.md#ollama-cloud"},
+	{key: "ollama-cloud", label: "Ollama Cloud with an API key (remote)", short: "Ollama Cloud", credentialProposal: "OPEN_TRESTLE_PROVIDER_OLLAMA_CLOUD", catalog: &modelcatalog.Source{ID: "ollama-cloud", Kind: "ollama_tags", URL: "https://ollama.com/api/tags"}, example: "name:tag", docs: "docs/remote-model-review.md#ollama-cloud"},
 	{key: "opencode-go", label: "OpenCode Go (remote, needs an API key)", short: "OpenCode Go", credentialProposal: "OPEN_TRESTLE_PROVIDER_OPENCODE_GO", catalog: &modelcatalog.Source{ID: "opencode-go", Kind: "openai_models", URL: "https://opencode.ai/inference/go/v1/models"}, example: "model-name", docs: "docs/remote-model-review.md#opencode-go"},
 	{key: "local", label: "A model server on this machine (Ollama, llama.cpp, vLLM, LM Studio)", short: "your local model server", docs: "docs/local-first-bootstrap.md"},
-	{key: ollamaSigninProvider, label: "Ollama on this machine, signed in to Ollama Cloud (remote)", short: "Ollama Cloud through your signed-in local Ollama", example: "name:tag-cloud", docs: "docs/remote-model-review.md#ollama-signed-in-to-ollama-cloud"},
+	{key: ollamaSigninProvider, label: "Ollama Cloud through the Ollama app on this machine (remote, no API key)", short: "Ollama Cloud through your signed-in local Ollama", example: "name:tag-cloud", docs: "docs/remote-model-review.md#ollama-signed-in-to-ollama-cloud"},
+}
+
+// initProviderChoices is the provider menu. It offers Ollama Cloud once; how
+// to reach it is the next question (chooseOllamaCloudRoute).
+func initProviderChoices() ([]initProviderInfo, []string) {
+	menu, labels := []initProviderInfo{}, []string{}
+	for _, p := range initProviders {
+		switch p.key {
+		case ollamaSigninProvider:
+			continue
+		case "ollama-cloud":
+			labels = append(labels, "Ollama Cloud (remote)")
+		default:
+			labels = append(labels, p.label)
+		}
+		menu = append(menu, p)
+	}
+	return menu, labels
+}
+
+// chooseOllamaCloudRoute asks how to reach Ollama Cloud: with an API key, or
+// through the local Ollama app signed in with `ollama signin`. It asks only
+// when an Ollama app answers on this machine; otherwise the key route is
+// used. previous is the provider chosen before, which sets the default.
+func (w *initWizard) chooseOllamaCloudRoute(previous string) error {
+	signin := initProviders[slices.IndexFunc(initProviders, func(p initProviderInfo) bool { return p.key == ollamaSigninProvider })]
+	endpoint := ollamaSigninDefaultBaseURL
+	if value := w.flags["endpoint"]; value != "" {
+		endpoint = value
+	}
+	if _, answered, _ := ollamaReadTags(w.ctx, endpoint); !answered {
+		w.say("  Ollama Cloud with an API key. To use the Ollama app on this machine instead, start it, sign in with ollama signin and run trestle init again.")
+		return nil
+	}
+	current := 0
+	if previous == ollamaSigninProvider {
+		current = 1
+	}
+	index, err := w.prompt.choose("How should Open Trestle reach Ollama Cloud?", []string{"With an Ollama Cloud API key", "Through the Ollama app on this machine, signed in with ollama signin (no API key)"}, current)
+	if err != nil {
+		return err
+	}
+	if index == 1 {
+		w.a.provider = signin
+	}
+	return nil
 }
 
 // Listener addresses from docs/named-local-runtimes.md; they are offered as
@@ -769,10 +815,10 @@ func (w *initWizard) stepProvider() error {
 		w.explainScannerBlock(block)
 	}
 	keys := []string{}
-	labels := []string{}
 	for _, p := range initProviders {
-		keys, labels = append(keys, p.key), append(labels, p.label)
+		keys = append(keys, p.key)
 	}
+	menu, labels := initProviderChoices()
 	if raw, ok := w.flags["provider"]; ok {
 		// openrouter-zdr is OpenRouter with zero data retention required.
 		if raw == "openrouter-zdr" {
@@ -789,11 +835,25 @@ func (w *initWizard) stepProvider() error {
 	} else {
 		chosen := false
 		for range initMaxTries {
-			index, err := w.prompt.choose("Choose", labels, max(0, slices.Index(keys, w.a.provider.key)))
+			previous := w.a.provider.key
+			current := previous
+			if current == ollamaSigninProvider {
+				current = "ollama-cloud"
+			}
+			index, err := w.prompt.choose("Choose", labels, max(0, slices.IndexFunc(menu, func(p initProviderInfo) bool { return p.key == current })))
 			if err != nil {
 				return err
 			}
-			w.a.provider = initProviders[index]
+			w.a.provider = menu[index]
+			if w.a.provider.key == "ollama-cloud" {
+				// Back from this question returns to the provider menu.
+				if err := w.chooseOllamaCloudRoute(previous); errors.Is(err, errInitBack) {
+					w.a.provider = initProviders[slices.IndexFunc(initProviders, func(p initProviderInfo) bool { return p.key == "ollama-cloud" })]
+					continue
+				} else if err != nil {
+					return err
+				}
+			}
 			if block == "" {
 				chosen = true
 				break
@@ -967,7 +1027,7 @@ func (w *initWizard) pickModel(flagName, question string, models []modelcatalog.
 		if w.a.provider.key == "local" {
 			// A model the local Ollama relays to Ollama Cloud is refused here, not warned about.
 			if err := ollamaLocalModelError(w.ctx, w.modelEndpoint, value); err != nil {
-				return "", fmt.Errorf("%v. Choose a model that runs on this machine, or run trestle init again and choose \"Ollama on this machine, signed in to Ollama Cloud\".", err)
+				return "", fmt.Errorf("%v. Choose a model that runs on this machine, or run trestle init again, choose Ollama Cloud and then \"Through the Ollama app on this machine\".", err)
 			}
 		}
 		if w.a.provider.key == ollamaSigninProvider && !slices.ContainsFunc(models, func(m modelcatalog.Model) bool { return m.Selector == value }) {

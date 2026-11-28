@@ -471,7 +471,8 @@ func TestInitOllamaSigninNotSignedInThenConsentedSigninRechecks(t *testing.T) {
 	checkout := remoteBootstrapCheckout(t)
 	dir := filepath.Join(t.TempDir(), "setup")
 	result := runInitScript(t, checkout, []string{"--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review", "--endpoint", daemon.endpoint()},
-		"5",           // Ollama on this machine, signed in to Ollama Cloud
+		"2",           // Ollama Cloud
+		"2",           // through the Ollama app on this machine
 		"1",           // finder: the first listed cloud model
 		"llama3.2:3b", // a local model is not offered: must re-prompt
 		"2",           // checker
@@ -548,8 +549,8 @@ func TestInitOllamaSigninReportsProviderRefusals(t *testing.T) {
 		script []string
 		want   []string
 	}{
-		{"payment required", http.StatusPaymentRequired, []string{"5", "1", "2", "y", "n"}, []string{"Ollama Cloud refused the test message for billing (HTTP 402):", payment, "Add credit or a subscription to your Ollama account. Then run `trestle init` again, or continue now and add it before the first review."}},
-		{"model retired", http.StatusGone, []string{"5", "1", "2", "y"}, []string{"Ollama Cloud does not serve " + ollamaTestGenerator + " (HTTP 410):", retired}},
+		{"payment required", http.StatusPaymentRequired, []string{"2", "2", "1", "2", "y", "n"}, []string{"Ollama Cloud refused the test message for billing (HTTP 402):", payment, "Add credit or a subscription to your Ollama account. Then run `trestle init` again, or continue now and add it before the first review."}},
+		{"model retired", http.StatusGone, []string{"2", "2", "1", "2", "y"}, []string{"Ollama Cloud does not serve " + ollamaTestGenerator + " (HTTP 410):", retired}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			daemon := newOllamaFakeDaemon(t, ollamaFixtureTags(), nil)
@@ -588,7 +589,7 @@ func TestInitOllamaSigninSendsNothingWithoutConsent(t *testing.T) {
 	checkout := remoteBootstrapCheckout(t)
 	dir := filepath.Join(t.TempDir(), "setup")
 	result := runInitScript(t, checkout, []string{"--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review", "--endpoint", daemon.endpoint()},
-		"5", "1", "2",
+		"2", "2", "1", "2",
 		"n", // do not send the test message
 	)
 	if result.code != initExitUsage || !initHas(result.stdout, "The ollama command was not found on PATH") || !initHas(result.stdout, "Not checked.") {

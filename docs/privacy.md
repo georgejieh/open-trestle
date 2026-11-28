@@ -41,7 +41,7 @@ Where the source goes depends on the route that your setup saved:
 | OpenRouter with zero data retention (the default when both models have such endpoints) | OpenRouter, with zero data retention required on every request. |
 | OpenRouter without it (`--without-zdr`) | OpenRouter, with zero data retention not required by Open Trestle. The text output says so on every review: your OpenRouter account settings decide. |
 | Ollama Cloud, OpenCode Go | The provider's endpoint, over HTTPS. |
-| Ollama on this machine, signed in to Ollama Cloud (`ollama-signin`) | Your local Ollama relays the request to Ollama Cloud. It is a remote provider. |
+| Ollama Cloud through the Ollama app on this machine (`ollama-signin`) | Your local Ollama relays the request to Ollama Cloud. It is a remote provider. |
 
 What a provider keeps is set by its terms and your account, beyond the
 zero-data-retention requirement that Open Trestle puts in an OpenRouter
