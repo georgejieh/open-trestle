@@ -81,6 +81,12 @@ func readLastReview(dir string) (lastReview, bool) {
 // regular 0600 file owned by this account, such as a symbolic link, is
 // refused.
 func replaceProtectedFile(ctx context.Context, path string, content []byte) error {
+	return replaceProtectedFileLimit(ctx, path, content, 65536)
+}
+
+// replaceProtectedFileLimit is replaceProtectedFile for content of at most
+// limit bytes.
+func replaceProtectedFileLimit(ctx context.Context, path string, content []byte, limit int) error {
 	if info, err := os.Lstat(path); err == nil && !fileauthority.PrivateFile(path, info) {
 		return errors.New("not a protected file")
 	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -91,7 +97,7 @@ func replaceProtectedFile(ctx context.Context, path string, content []byte) erro
 		return err
 	}
 	temporary := filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+"."+hex.EncodeToString(suffix)+".tmp")
-	if err := fileauthority.WriteNewProtectedFile(ctx, temporary, content, 65536); err != nil {
+	if err := fileauthority.WriteNewProtectedFile(ctx, temporary, content, limit); err != nil {
 		_ = os.Remove(temporary)
 		return err
 	}

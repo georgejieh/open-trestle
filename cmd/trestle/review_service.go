@@ -48,7 +48,7 @@ func serviceReview(ctx context.Context, checkout string, request serviceReviewRe
 	options := latestReviewOptions{base: request.base, head: request.head, format: "json", checks: request.checks == "run", noChecks: request.checks == "skip", modelChecks: request.modelChecks}
 	var document bytes.Buffer
 	latest := runLatestChange(ctx, latestReviewPrinter(ctx, notices, checkout), repo, options, &document, notices)
-	result := reviewapp.Result{Code: latest.code}
+	result := reviewapp.Result{Code: latest.code, RecordID: latest.recordID}
 	if latest.outcome.view == nil {
 		notices.flush()
 		result.Problem = notices.last()
@@ -62,7 +62,7 @@ func serviceReview(ctx context.Context, checkout string, request serviceReviewRe
 // the models and the repository is made safe for a terminal here, once, so
 // that no front end shows a control character.
 func appReview(view *reviewView, base, head string) *reviewapp.Review {
-	out := &reviewapp.Review{Status: view.status, CI: view.ci, Finished: view.finished, Failure: view.failure, FailureHint: view.hint, Base: base, Head: head, Reviewers: view.reviewers, Omitted: view.omitted, Findings: []reviewapp.Finding{}}
+	out := &reviewapp.Review{Status: view.status, CI: view.ci, Finished: view.finished, Failure: view.failure, FailureHint: view.hint, Base: base, Head: head, Reviewers: view.reviewers, Omitted: view.omitted, Findings: []reviewapp.Finding{}, CostMicroUSD: view.costMicroUSD, CostKnown: view.costKnown}
 	for _, member := range view.unfinished {
 		out.Unfinished = append(out.Unfinished, member.member+": "+member.text)
 	}

@@ -75,6 +75,7 @@ The setup folder holds:
 | `review-intent.json` | The saved review command. |
 | `runs/setup/plan.json` and its `.lock`, `.receipts` and `.next` companions | The setup plan and its check receipts. |
 | `last-review.json` | The time, status, finding count and two commits of the last review, for the home screen. |
+| `reviews/` | The review history: one file for each of the 50 newest reviews that `trestle review` ran. Each holds the review as you read it: its status, the confirmed findings with their titles, claims, fixes and locations, the test regressions, any kept model-written test, and the cost. It holds no source, prompt, model reply or key. |
 | `checks.json` | Whether reviews may run the [repository checks](repository-checks.md), and when that was answered. |
 | `NEXT-STEPS.txt` | The commands to run next. It never holds a key. |
 | `index/` | The [repository index](repository-index.md): its private segment and snapshot files and, on Linux, the compiled grammar modules. |

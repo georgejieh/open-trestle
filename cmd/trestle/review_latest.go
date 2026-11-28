@@ -477,6 +477,8 @@ type latestChangeRun struct {
 	ran        bool
 	outcome    modelReviewOutcome
 	base, head string
+	// recordID names the review in the history, when it was kept.
+	recordID string
 }
 
 func runLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, options latestReviewOptions, stdout, stderr io.Writer) (run latestChangeRun) {
@@ -547,6 +549,13 @@ func runLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, o
 	}
 	if outcome.status != "" {
 		recordLastReview(ctx, repo.directory, lastReview{Status: outcome.status, Findings: outcome.findings, Base: source.base, Head: source.head})
+		if outcome.view != nil {
+			id, err := recordReviewHistory(ctx, repo.directory, appReview(outcome.view, source.base, source.head))
+			if err != nil {
+				w.say("  %s The review could not be kept in this repository's review history (%v).", w.wait, err)
+			}
+			run.recordID = id
+		}
 		if viewed && outcome.view != nil {
 			ran = true
 			return

@@ -13,6 +13,9 @@ var (
 	ErrProtectedWriteIncomplete = errors.New("protected write incomplete")
 )
 
+// MaxProtectedWriteBytes is the largest limit a protected write accepts.
+const MaxProtectedWriteBytes = 4 << 20
+
 // WriteNewProtectedFile creates path with descriptor-relative exclusive create
 // beneath an already trusted parent and writes content durably. It never removes
 // an output file after create; on ErrProtectedWriteIncomplete a partial or
@@ -24,7 +27,7 @@ func WriteNewProtectedFile(ctx context.Context, path string, content []byte, lim
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if limit <= 0 || limit > 65536 || len(content) == 0 || len(content) > limit {
+	if limit <= 0 || limit > MaxProtectedWriteBytes || len(content) == 0 || len(content) > limit {
 		return ErrProtectedWriteRefused
 	}
 	parent, base, err := protectedWriteTarget(path)

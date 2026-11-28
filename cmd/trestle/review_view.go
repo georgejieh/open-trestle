@@ -30,6 +30,9 @@ type reviewView struct {
 	set         bool
 	omitted     uint32
 	zdrOff      bool
+	// costMicroUSD is the reported cost of every reviewer, when costKnown.
+	costMicroUSD uint64
+	costKnown    bool
 }
 
 // reviewViewMember is a reviewer of a set that did not finish or did not run.
@@ -47,21 +50,24 @@ func singleReviewView(report localreview.Report) *reviewView {
 		view.omitted = report.SourceOmitted
 	}
 	view.zdrOff = slices.Contains(report.Limitations, localreview.LimitationOpenRouterZDRNotRequired)
+	view.costMicroUSD, view.costKnown = report.ActualCostMicroUSD, report.UsageKnown
 	return view
 }
 
 func setReviewView(set modelReviewSetWire) *reviewView {
-	view := &reviewView{status: set.Status, ci: set.CI, selected: set.Summary.MembersSelected, regressions: set.CheckRegressions, modelChecks: set.ModelWrittenChecks, finished: set.Complete, ranked: set.rankedGroups(), set: true}
+	view := &reviewView{status: set.Status, ci: set.CI, selected: set.Summary.MembersSelected, regressions: set.CheckRegressions, modelChecks: set.ModelWrittenChecks, finished: set.Complete, ranked: set.rankedGroups(), set: true, costKnown: true}
 	if set.Walkthrough != nil {
 		view.walkthrough = &set.Walkthrough.Walkthrough
 	}
 	for _, member := range set.Members {
 		view.zdrOff = view.zdrOff || slices.Contains(member.Limitations, localreview.LimitationOpenRouterZDRNotRequired)
-		switch {
-		case !member.Launched:
+		if !member.Launched {
 			view.unfinished = append(view.unfinished, reviewViewMember{member: member.Member, text: notLaunchedText(member.NotLaunchedReason)})
 			continue
-		case member.RunStatus != "succeeded":
+		}
+		view.costMicroUSD += member.ActualCostMicroUSD
+		view.costKnown = view.costKnown && member.UsageKnown
+		if member.RunStatus != "succeeded" {
 			text := member.Status
 			if member.Failure != "" {
 				text += ": " + localreview.FailureLine(member.Failure, member.FailureTask, member.FailureDetail)

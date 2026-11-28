@@ -121,10 +121,12 @@ func (r *Run) Cancel() {
 // a setup, with Hint naming the command that fixes it. Review is set when a
 // review ran.
 type Result struct {
-	Code    int     `json:"code"`
-	Problem string  `json:"problem,omitempty"`
-	Hint    string  `json:"hint,omitempty"`
-	Review  *Review `json:"review,omitempty"`
+	Code int `json:"code"`
+	// RecordID names the review in the history, when it was saved.
+	RecordID string  `json:"record_id,omitempty"`
+	Problem  string  `json:"problem,omitempty"`
+	Hint     string  `json:"hint,omitempty"`
+	Review   *Review `json:"review,omitempty"`
 }
 
 // Review is a finished review as a person reads it.
@@ -145,6 +147,16 @@ type Review struct {
 	Regressions []Regression `json:"regressions,omitempty"`
 	ModelChecks []ModelCheck `json:"model_checks,omitempty"`
 	Omitted     uint32       `json:"omitted,omitempty"`
+	// CostMicroUSD is the cost the provider reported, when CostKnown.
+	CostMicroUSD uint64 `json:"cost_micro_usd"`
+	CostKnown    bool   `json:"cost_known"`
+}
+
+// Record is a review kept in the repository's review history.
+type Record struct {
+	ID         string    `json:"id"`
+	RecordedAt time.Time `json:"recorded_at"`
+	Review     Review    `json:"review"`
 }
 
 // Finding is one confirmed problem. Its text is model output and may quote

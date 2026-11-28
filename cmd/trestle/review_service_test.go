@@ -70,6 +70,9 @@ func TestServiceReviewReportsEventsAndTheFindings(t *testing.T) {
 			t.Fatalf("events %q lack %q", kinds, want)
 		}
 	}
+	if records := readReviewHistory(defaultSetupDirectory(resolved)); result.RecordID == "" || len(records) != 1 || records[0].ID != result.RecordID || len(records[0].Review.Findings) != 1 {
+		t.Fatalf("history %+v, record %q", records, result.RecordID)
+	}
 	joined := strings.Join(notices, "\n")
 	if !strings.Contains(joined, "A review sends the selected source to Ollama Cloud") || strings.Contains(joined, remoteTestKey) {
 		t.Fatalf("notices:\n%s", joined)
@@ -114,5 +117,28 @@ func TestRunKeepsEventsForLateReaders(t *testing.T) {
 	run.Finish(reviewapp.Result{Code: 1})
 	if !canceled || run.Result().Code != 4 {
 		t.Fatalf("canceled %v, result %+v", canceled, run.Result())
+	}
+}
+
+// Each finished review is kept in the history, newest first, and only the
+// newest maxReviewHistory are kept.
+func TestReviewHistoryKeepsTheNewestReviews(t *testing.T) {
+	dir := t.TempDir()
+	previous := spendingNow
+	t.Cleanup(func() { spendingNow = previous })
+	start := time.Date(2026, 11, 1, 9, 0, 0, 0, time.UTC)
+	head := strings.Repeat("ab", 20)
+	for index := range maxReviewHistory + 2 {
+		spendingNow = func() time.Time { return start.Add(time.Duration(index) * time.Minute) }
+		if _, err := recordReviewHistory(context.Background(), dir, &reviewapp.Review{Status: "no_candidates", Head: head, Findings: []reviewapp.Finding{}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	records := readReviewHistory(dir)
+	if len(records) != maxReviewHistory || !records[0].RecordedAt.Equal(start.Add(time.Duration(maxReviewHistory+1)*time.Minute)) || !records[len(records)-1].RecordedAt.Equal(start.Add(2*time.Minute)) {
+		t.Fatalf("%d records, newest %v, oldest %v", len(records), records[0].RecordedAt, records[len(records)-1].RecordedAt)
+	}
+	if _, err := recordReviewHistory(context.Background(), dir, &reviewapp.Review{Head: "HEAD"}); err == nil {
+		t.Fatal("a review without a head commit was kept")
 	}
 }

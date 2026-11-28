@@ -20,6 +20,8 @@ All notable changes to released versions of Open Trestle will be documented in t
 - A review reads the project's own intent documents, such as `.trestle/scope.md` or `PRD.md`, from
   the base tree, and the `drift_auditor` specialist compares the change with them. See
   [project intent documents](docs/local-model-review.md#project-intent-documents).
+- `trestle review` keeps each finished review in the repository's review history, the 50 newest
+  in the setup folder's `reviews` folder. See [environment and files](docs/environment-and-files.md).
 
 ### Changed
 

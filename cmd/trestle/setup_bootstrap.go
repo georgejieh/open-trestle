@@ -562,6 +562,11 @@ func ensureSetupBootstrapFile(ctx context.Context, path string, content []byte) 
 }
 
 func readSetupBootstrapFile(path string) ([]byte, error) {
+	return readProtectedFile(path, 65536)
+}
+
+// readProtectedFile reads a private regular file of at most limit bytes.
+func readProtectedFile(path string, limit int) ([]byte, error) {
 	file, err := fileauthority.OpenReadOnly(path)
 	if err != nil {
 		return nil, err
@@ -571,8 +576,8 @@ func readSetupBootstrapFile(path string) ([]byte, error) {
 	if err != nil || !fileauthority.PrivateOpenFile(file, info) {
 		return nil, errors.New("unsafe bootstrap file")
 	}
-	content, err := io.ReadAll(io.LimitReader(file, 65537))
-	if err != nil || len(content) > 65536 {
+	content, err := io.ReadAll(io.LimitReader(file, int64(limit)+1))
+	if err != nil || len(content) > limit {
 		return nil, errors.New("invalid bootstrap file")
 	}
 	return content, nil
