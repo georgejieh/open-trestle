@@ -39,7 +39,7 @@ under every policy, so exit `0` is only a pipeline decision.
 | --- | --- | --- |
 | `default` (when the flag is absent) | never | `4`, `3`, `2` or `1` as above |
 | `findings` | the run succeeded, no verified finding that is not pre-existing has high or critical severity, and there is no check regression | the default code |
-| `strict` | the run succeeded with no candidates at all and no check regression | the default code, so any verified finding or check regression fails the step |
+| `strict` | the run succeeded with status `no_candidates` (nothing proposed, or every proposal rejected) and no check regression | the default code, so any verified finding or check regression fails the step |
 | `always-zero` | a valid result was written, including a refused or failed run (for a review set, the general review must have succeeded) | `1` if the result could not be written, `2` for invalid usage |
 
 Under `findings`, a run with no candidates, with only medium or low findings, or

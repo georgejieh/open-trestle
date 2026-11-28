@@ -88,7 +88,8 @@ and fails on the head, so a person can run it and see the defect. But the model
 wrote both the claim and the test, and the test's output comes from code the
 model chose. So the host keeps a test only when it builds, gives the same
 answer twice on each side and shows the regression. It refuses tests that
-reach for the source tree, processes or the network, because such a test could
-fake that answer. Even a kept test changes nothing about the status, the CI
+plainly reach for the source tree, processes or the network, because such a
+test could fake that answer, but a determined test can get past those lists.
+Even a kept test changes nothing about the status, the CI
 disposition or the exit code. Only the repository's own tests can block a
 change.

@@ -51,16 +51,20 @@ type ModelWrittenCheck struct {
 
 var modelCheckName = regexp.MustCompile(`^(trestle_check_[1-9][0-9]*_test\.go|test_trestle_check_[1-9][0-9]*\.py)$`)
 
-// NewModelWrittenChecks bounds the kept checks for a result: the path and
-// test IDs as the walkthrough shows repository text, at most 16 test IDs
-// each. It is nil when the checker wrote no check.
+// NewModelWrittenChecks bounds the kept checks for a result: at most 16 test
+// IDs each, shown as the walkthrough shows repository text. A check whose
+// path the walkthrough would have to cut or change is counted as discarded.
+// It is nil when the checker wrote no check.
 func NewModelWrittenChecks(kept []ModelWrittenCheck, discarded int) *ModelWrittenChecks {
 	if len(kept) == 0 && discarded == 0 {
 		return nil
 	}
 	value := &ModelWrittenChecks{Source: ModelWrittenChecksSource, Kept: []ModelWrittenCheck{}, Discarded: discarded}
 	for _, check := range kept {
-		check.Path = displayText(check.Path, maxWalkthroughCheckTestRunes)
+		if displayText(check.Path, maxWalkthroughCheckTestRunes) != check.Path {
+			value.Discarded++
+			continue
+		}
 		tests := []string{}
 		for _, test := range check.Tests[:min(len(check.Tests), maxModelCheckTests)] {
 			tests = append(tests, displayText(test, maxWalkthroughCheckTestRunes))

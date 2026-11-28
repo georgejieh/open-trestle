@@ -246,8 +246,11 @@ func (m *rmModelEndpoint) serve(t *testing.T, w http.ResponseWriter, r *http.Req
 				t.Error("verification did not receive actual candidate/evidence identities")
 			}
 			outcome, severity := "verified", "high"
-			if m.mode == "inconclusive" {
+			switch m.mode {
+			case "inconclusive":
 				outcome, severity = "inconclusive", "none"
+			case "rejected":
+				outcome, severity = "rejected", "none"
 			}
 			id := candidate.ID
 			if m.mode == "wrong_candidate" {

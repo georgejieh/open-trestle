@@ -278,3 +278,60 @@ func TestRejectedStructuredRequestIsSentOnceMoreWithoutTheSchema(t *testing.T) {
 		}
 	}
 }
+
+type statusSequenceTransport struct {
+	statuses []int
+	bodies   [][]byte
+}
+
+func (s *statusSequenceTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	body, _ := io.ReadAll(request.Body)
+	s.bodies = append(s.bodies, body)
+	status := s.statuses[min(len(s.bodies), len(s.statuses))-1]
+	answer := `{"error":"refused"}`
+	if status == http.StatusOK {
+		answer = chatResponse("model")
+	}
+	return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(answer)), Header: http.Header{"Content-Type": []string{"application/json"}}}, nil
+}
+
+// Only a 400 or a 422 to a request with the schema is resent, once, and the
+// answer to the resent request is used.
+func TestStructuredRequestResendDependsOnTheStatus(t *testing.T) {
+	for _, test := range []struct {
+		statuses []int
+		requests int
+		failure  gateway.RouteFailureClass
+	}{
+		{[]int{http.StatusBadRequest, http.StatusOK}, 2, 0},
+		{[]int{http.StatusUnprocessableEntity, http.StatusUnprocessableEntity}, 2, gateway.RouteFailureRequestRejected},
+		{[]int{http.StatusInternalServerError}, 1, gateway.RouteFailureProviderServer},
+		{[]int{http.StatusTooManyRequests}, 1, gateway.RouteFailureRateLimited},
+	} {
+		config := localStructuredConfig(t)
+		config.LocalStructuredOutput = true
+		transport := &statusSequenceTransport{statuses: test.statuses}
+		config.HTTPClient = &http.Client{Transport: transport}
+		config.HTTPClientIdentity = strings.Repeat("b", 64)
+		a, err := New(config)
+		if err != nil {
+			t.Fatal(err)
+		}
+		request := testModelRequest(t)
+		declared, err := provider.NewModelCostBudget(1, 100, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		budget, err := review.ModelRequestBudgetForTransport(request, declared, review.ModelRequestTransportLocalStructuredOutput)
+		if err != nil {
+			t.Fatal(err)
+		}
+		result := a.executeWithDispatchProof(context.Background(), testRoute(t, "model", ""), 100, request, "", modelhandler.SanitizedDispatchProof{}, budget)
+		if result.Failure() != test.failure || len(transport.bodies) != test.requests {
+			t.Fatalf("%v: failure %v after %d requests", test.statuses, result.Failure(), len(transport.bodies))
+		}
+		if test.requests == 2 && bytes.Contains(transport.bodies[1], []byte(`"response_format"`)) {
+			t.Fatalf("%v: the resent request carried the schema", test.statuses)
+		}
+	}
+}

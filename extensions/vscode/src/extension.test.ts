@@ -178,13 +178,18 @@ describe("review command", () => {
       cwd: { scheme: "file", fsPath: "/repo/sub" },
     });
   });
-  it("opens trestle doctor in a terminal without a shell string", async () => {
-    await h.commands.get("openTrestle.checkSetup")!();
-    expect(vscode.window.createTerminal).toHaveBeenCalledWith({
-      name: "Open Trestle check",
-      shellPath: "trestle",
-      shellArgs: ["doctor"],
-      cwd: { scheme: "file", fsPath: "/repo/sub" },
-    });
+  it("runs trestle doctor without a shell and keeps its report", async () => {
+    const done = h.commands.get("openTrestle.checkSetup")!();
+    await vi.waitFor(() => expect(h.runs).toHaveLength(1));
+    h.runs[0]!.finish(ended("ok  install\nok  setup\n"));
+    await done;
+    expect(startRun).toHaveBeenCalledWith(
+      expect.objectContaining({
+        command: "trestle",
+        args: ["doctor"],
+        cwd: "/repo/sub",
+      }),
+    );
+    expect(vscode.window.createTerminal).not.toHaveBeenCalled();
   });
 });

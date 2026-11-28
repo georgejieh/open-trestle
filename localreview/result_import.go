@@ -116,7 +116,10 @@ func parseCompletedResult(encoded []byte, observe bool) (Result, error) {
 		}
 		expected = "blocked"
 	}
-	if wire.Status != status || wire.CI != expected && !(observe && wire.CheckRegressions == nil && recordedRelaxation(wire, set.Findings(), ci)) || !wire.UsageKnown && wire.ActualCostMicroUSD != 0 {
+	// Version 0.1.0-alpha.1 recorded a result whose every candidate was
+	// rejected as incomplete; such a capture still imports.
+	allRejected := status == "no_candidates" && set.CandidateCount() > 0 && wire.Status == "incomplete"
+	if wire.Status != status && !allRejected || wire.CI != expected && !(observe && wire.CheckRegressions == nil && recordedRelaxation(wire, set.Findings(), ci)) || !wire.UsageKnown && wire.ActualCostMicroUSD != 0 {
 		return Result{}, ErrInvalidResult
 	}
 	if wire.ModelWrittenChecks != nil && (wire.Version != tokenUsageResultVersion || !wire.ModelWrittenChecks.valid(func(id string) bool {

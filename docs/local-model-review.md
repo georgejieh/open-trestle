@@ -123,7 +123,7 @@ A review can take several minutes, so standard error shows what it is doing. On 
 
 When a review reaches its last stage, the progress line is replaced by one closing line with the total time, `Review took 2m 14s.`, whether the result is findings, a refusal or a failure. A review that stops before its last stage prints no closing line.
 
-The stages are indexing the repository, the repository checks, preparing the secret scanner (first use only), preparing the review, finding problems, checking findings and finishing. A request that is sent again after a failure or an unusable answer shows as `(retrying)`. In a specialist review, each line names the reviewer and its place, and reviewers that run at the same time share one line: `Reviewing · 2 of 4 reviewers done · 2m 03s`. The counts are the only measure of progress, with no percentage, because the time a model takes is not known. The repository checks run as one stage, without a count of tests.
+The stages are indexing the repository, the repository checks, preparing the secret scanner (first use only), preparing the review, finding problems, checking findings, the model-written checks (with `--model-checks`) and finishing. A request that is sent again after a failure or an unusable answer shows as `(retrying)`. In a specialist review, each line names the reviewer and its place, and reviewers that run at the same time share one line: `Reviewing · 2 of 4 reviewers done · 2m 03s`. The counts are the only measure of progress, with no percentage, because the time a model takes is not known. The repository checks run as one stage, without a count of tests.
 
 When the locale is set and is not UTF-8, the spinner cycles through `|`, `/`, `-` and `\`, and a finished stage starts with `[ok]`. `NO_COLOR` removes the colors. When standard error is not a terminal (in CI or a pipe, for example) or `TERM` is `dumb`, each stage prints one plain line when it starts, with no control characters:
 
@@ -212,7 +212,7 @@ Titles, claims, fix text, paths and declaration names are escaped, so they canno
 
 ### Exit-code policy
 
-By default the exit status is never 0 (see [Exit codes](#exit-codes)). A CI step that must pass on a completed review without blocking findings can opt in with `--exit-code-policy`. With `findings`, a successful run exits with 0 when no verified finding is high or critical and there is no check regression. With `strict`, it does so only when there are also no candidates at all. With `always-zero`, the command exits with 0 whenever a valid result was written. The flag changes only the process exit status, and the output is identical under every policy. [Exit-code policy](exit-codes.md#exit-code-policy) gives the exact conditions and explains why `always-zero` needs the SARIF or JSON status beside it.
+By default the exit status is never 0 (see [Exit codes](#exit-codes)). A CI step that must pass on a completed review without blocking findings can opt in with `--exit-code-policy`. With `findings`, a successful run exits with 0 when no verified finding is high or critical and there is no check regression. With `strict`, it does so only when the status is also `no_candidates`: nothing was proposed, or the checker rejected every proposal. With `always-zero`, the command exits with 0 whenever a valid result was written. The flag changes only the process exit status, and the output is identical under every policy. [Exit-code policy](exit-codes.md#exit-code-policy) gives the exact conditions and explains why `always-zero` needs the SARIF or JSON status beside it.
 
 ### Shallow and pull-request checkouts
 
@@ -407,7 +407,7 @@ The exit-code policies apply to the merged set:
 
 - `default` maps `blocked` to 4, `inconclusive` to 3 and `error` to 1.
 - `findings` exits with 0 only when every member completed, no introduced merged finding is high or critical, and there is no check regression.
-- `strict` exits with 0 only when every member completed with no candidates and there is no check regression.
+- `strict` exits with 0 only when every member completed as `no_candidates` and there is no check regression.
 - `always-zero` exits with 0 when the general review completed, even if a specialist was refused or failed.
 
 ## Snapshot investigation (opt-in)
@@ -522,10 +522,10 @@ When the model review did not finish, the result keeps its failure lines and add
 With `--model-checks`, the result lists the tests that the checker wrote and the sandbox kept (see [model-written checks](repository-checks.md#model-written-checks)):
 
 ```json
-"model_written_checks": {"source": "model_written_check", "kept": [{"finding_identity": "…", "status": "regression", "framework": "go_test", "path": "calc/trestle_check_1_test.go", "content": "package calc\n…", "tests": ["example.com/calc.TestTrestleDivide"]}], "discarded": 1}
+"model_written_checks": {"source": "model_written_check", "kept": [{"finding_identity": "…", "status": "regression", "framework": "go_test", "path": "calc/trestle_check_1_test.go", "content": "package calc\n…", "tests": ["TestTrestleDivide"]}], "discarded": 1}
 ```
 
-`finding_identity` is the diagnostic finding that the test demonstrates. In a review set, it is the member's finding, as `contributors` name it. `status` is `regression` or `fails_on_head`, `tests` are the test IDs that failed on head, and `discarded` counts every other check the checker wrote. The block never changes `status`, `ci_disposition` or the exit code. Text and Markdown name the finding and the test's path and point to the JSON for the test's content, and the terminal view shows one line per kept test under its finding. SARIF does not carry the block.
+`finding_identity` is the diagnostic finding that the test demonstrates. In a review set, it is the member's finding, as `contributors` name it. `status` is `regression` or `fails_on_head`, `tests` are the names, as the test file declares them, of the tests that failed on head, and `discarded` counts every other check the checker wrote. The block never changes `status`, `ci_disposition` or the exit code. Text and Markdown name the finding and the test's path and point to the JSON for the test's content, and the terminal view shows one line per kept test under its finding. SARIF does not carry the block.
 
 ### Review context
 

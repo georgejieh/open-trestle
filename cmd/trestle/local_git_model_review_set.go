@@ -592,7 +592,7 @@ func runLocalModelReviewSet(ctx, execution context.Context, options localModelRe
 			checks, lost := pendingModelChecks(member.result, member.authored)
 			pending, dropped = append(pending, checks...), dropped+lost+member.authoredDropped
 		}
-		modelChecks = runModelWrittenChecks(ctx, options.objects, inputs.base, inputs.head, pending, dropped, stderr)
+		modelChecks = runModelWrittenChecks(execution, options.objects, inputs.base, inputs.head, pending, dropped, stderr)
 	}
 	progress.finish()
 	set := buildModelReviewSet(selection, members, notLaunched, options, concurrency, sequentialReason)
@@ -971,8 +971,8 @@ func (f setFindingWire) contributorLabels() []string {
 //   - findings: 0 when every member completed, no merged finding is error
 //     severity (verified high/critical) and no check regression exists;
 //     otherwise the default code.
-//   - strict: 0 only when every member completed with no candidates and no
-//     check regression exists.
+//   - strict: 0 only when every member completed as no_candidates (nothing
+//     proposed, or every proposal rejected) and no check regression exists.
 //   - always-zero: 0 when the general review completed, even if a specialist
 //     member was refused or failed; when the general review did not complete,
 //     the default code (so a refused general review exits 4).
