@@ -492,7 +492,7 @@ func runLocalModelReviewSet(ctx, execution context.Context, options localModelRe
 		if general.partialCheckout {
 			fmt.Fprintln(stderr, partialCheckoutHint)
 		}
-		progress.memberDone()
+		progress.memberDone("")
 	}
 	var selected []review.ContextSpecialist
 	switch {
@@ -560,7 +560,7 @@ func runLocalModelReviewSet(ctx, execution context.Context, options localModelRe
 				memberExecution, cancel := context.WithTimeout(ctx, options.timeout)
 				defer cancel()
 				wave[slot], launched[slot] = runLocalModelReviewMember(ctx, memberExecution, options, inputs, specialist, false)
-				progress.memberDone()
+				progress.memberDone(memberLabel(specialist))
 			}(index-start, selected[index])
 		}
 		group.Wait()

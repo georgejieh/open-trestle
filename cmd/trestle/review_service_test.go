@@ -1,0 +1,118 @@
+package main
+
+import (
+	"context"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/georgejieh/open-trestle/internal/reviewapp"
+)
+
+// waitRun waits for a service review and returns its events and result.
+func waitRun(t *testing.T, run *reviewapp.Run) ([]reviewapp.Event, reviewapp.Result) {
+	t.Helper()
+	select {
+	case <-run.Done():
+	case <-time.After(2 * time.Minute):
+		t.Fatal("the review did not finish")
+	}
+	events, _ := run.Events(0)
+	return events, run.Result()
+}
+
+// A front end's review runs the path of `trestle review`, reports its
+// stages as events and its lines as notices, and ends with the findings in
+// the shared model.
+func TestServiceReviewReportsEventsAndTheFindings(t *testing.T) {
+	checkout := latestChangeCheckout(t)
+	latestChangeSetup(t, checkout)
+	transport := latestFixtureTransport(t)
+	resolved, err := filepath.EvalSymlinks(checkout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	events, result := waitRun(t, startServiceReview(context.Background(), resolved, serviceReviewRequest{checks: "skip"}))
+	if result.Code != 4 || result.Review == nil || len(transport.requests) != 2 {
+		t.Fatalf("result %+v, %d requests", result, len(transport.requests))
+	}
+	review := result.Review
+	if review.Status != "findings" || review.CI != "blocked" || !review.Finished || len(review.Findings) != 1 || review.Base == "" || review.Head == "" {
+		t.Fatalf("review %+v", review)
+	}
+	finding := review.Findings[0]
+	if finding.Rank != 1 || finding.Severity != "high" || finding.Path != "a.go" || finding.Side != "head" || !finding.Blocking || finding.Title == "" {
+		t.Fatalf("finding %+v", finding)
+	}
+	var kinds []reviewapp.EventKind
+	var stages, notices []string
+	for _, event := range events {
+		kinds = append(kinds, event.Kind)
+		switch event.Kind {
+		case reviewapp.EventStage:
+			stages = append(stages, event.Stage)
+		case reviewapp.EventNotice:
+			notices = append(notices, event.Text)
+		}
+		if event.At.IsZero() {
+			t.Fatalf("event without a time: %+v", event)
+		}
+	}
+	for _, want := range []string{"Preparing the review", "Finding problems", "Checking findings", "Finishing"} {
+		if !slices.Contains(stages, want) {
+			t.Fatalf("stages %q lack %q", stages, want)
+		}
+	}
+	for _, want := range []reviewapp.EventKind{reviewapp.EventReviewerStarted, reviewapp.EventRequest, reviewapp.EventStageDone} {
+		if !slices.Contains(kinds, want) {
+			t.Fatalf("events %q lack %q", kinds, want)
+		}
+	}
+	joined := strings.Join(notices, "\n")
+	if !strings.Contains(joined, "A review sends the selected source to Ollama Cloud") || strings.Contains(joined, remoteTestKey) {
+		t.Fatalf("notices:\n%s", joined)
+	}
+}
+
+// Without a setup no review starts, and the result says what to run.
+func TestServiceReviewWithoutASetupNamesTheFix(t *testing.T) {
+	checkout := latestChangeCheckout(t)
+	t.Setenv("HOME", t.TempDir())
+	resolved, err := filepath.EvalSymlinks(checkout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, result := waitRun(t, startServiceReview(context.Background(), resolved, serviceReviewRequest{}))
+	if result.Code != 3 || result.Review != nil || !strings.Contains(result.Problem, "no Open Trestle setup") || result.Hint != "trestle init" {
+		t.Fatalf("result %+v", result)
+	}
+}
+
+// A run keeps its events for a late reader, wakes a waiting reader, and
+// keeps only its first result.
+func TestRunKeepsEventsForLateReaders(t *testing.T) {
+	canceled := false
+	run := reviewapp.NewRun(func() { canceled = true })
+	_, wake := run.Events(0)
+	run.Emit(reviewapp.Event{Kind: reviewapp.EventStage, Stage: "Indexing the repository"})
+	select {
+	case <-wake:
+	default:
+		t.Fatal("an event did not wake the reader")
+	}
+	run.Emit(reviewapp.Event{Kind: reviewapp.EventStageDone, Stage: "Indexing the repository"})
+	if events, _ := run.Events(1); len(events) != 1 || events[0].Kind != reviewapp.EventStageDone {
+		t.Fatalf("events from 1: %+v", events)
+	}
+	if events, _ := run.Events(99); len(events) != 0 {
+		t.Fatalf("events past the end: %+v", events)
+	}
+	run.Cancel()
+	run.Finish(reviewapp.Result{Code: 4})
+	run.Finish(reviewapp.Result{Code: 1})
+	if !canceled || run.Result().Code != 4 {
+		t.Fatalf("canceled %v, result %+v", canceled, run.Result())
+	}
+}

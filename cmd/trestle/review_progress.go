@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/georgejieh/open-trestle/internal/reviewapp"
 	"github.com/georgejieh/open-trestle/localreview"
 )
 
@@ -57,6 +58,32 @@ type reviewProgress struct {
 	stopped bool
 	quit    chan struct{}
 	exited  chan struct{}
+
+	// emit, when set, receives each step as an event for a front end.
+	emit func(reviewapp.Event)
+}
+
+// eventReviewProgress reports progress only as events, for a front end
+// that draws its own view.
+func eventReviewProgress(emit func(reviewapp.Event)) *reviewProgress {
+	return &reviewProgress{out: io.Discard, style: newInitStyle(io.Discard, false), width: initWidth, now: time.Now, emit: emit}
+}
+
+// eventLocked passes an event on; the caller holds the lock.
+func (p *reviewProgress) eventLocked(event reviewapp.Event) {
+	if p.emit != nil {
+		event.At = p.now()
+		p.emit(event)
+	}
+}
+
+// reviewerName names a reviewer in events: a single review's reviewer has
+// no label and is the general review.
+func reviewerName(name string) string {
+	if name == "" {
+		return "general"
+	}
+	return name
 }
 
 type progressKey struct{}
@@ -184,6 +211,7 @@ func (p *reviewProgress) beginLocked(label string, announced bool) {
 	if p.started.IsZero() {
 		p.started = p.since
 	}
+	p.eventLocked(reviewapp.Event{Kind: reviewapp.EventStage, Stage: label, Reviewer: p.name})
 	if !p.live {
 		if !announced {
 			fmt.Fprintln(p.out, p.textLocked())
@@ -197,6 +225,7 @@ func (p *reviewProgress) endLocked() {
 	if p.label == "" {
 		return
 	}
+	p.eventLocked(reviewapp.Event{Kind: reviewapp.EventStageDone, Stage: p.label, Reviewer: p.name, Seconds: p.now().Sub(p.since).Seconds()})
 	if p.live {
 		p.clearLocked()
 		mark, _, _, _ := p.style.marks()
@@ -275,6 +304,7 @@ func (p *reviewProgress) startMember(name string) {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.eventLocked(reviewapp.Event{Kind: reviewapp.EventReviewerStarted, Reviewer: reviewerName(name)})
 	if p.concurrent {
 		return
 	}
@@ -283,38 +313,40 @@ func (p *reviewProgress) startMember(name string) {
 	p.beginLocked("Preparing the review", false)
 }
 
-// memberEvents returns the session hook that moves the stage with each model
-// request, or nil without progress.
-func (p *reviewProgress) memberEvents() func(localreview.ProgressEvent) {
+// memberEvents returns the session hook of the reviewer name that moves the
+// stage with each model request, or nil without progress.
+func (p *reviewProgress) memberEvents(name string) func(localreview.ProgressEvent) {
 	if p == nil {
 		return nil
 	}
 	return func(event localreview.ProgressEvent) {
-		label := "Reviewing"
+		label, request := "Reviewing", "model"
 		switch event.Stage {
 		case localreview.ProgressFinder:
-			label = "Finding problems"
+			label, request = "Finding problems", "finder"
 		case localreview.ProgressChecker:
-			label = "Checking findings"
+			label, request = "Checking findings", "checker"
 		}
 		if event.Retry {
 			label += " (retrying)"
 		}
 		p.mu.Lock()
 		defer p.mu.Unlock()
+		p.eventLocked(reviewapp.Event{Kind: reviewapp.EventRequest, Reviewer: reviewerName(name), Request: request, Retry: event.Retry})
 		if !p.concurrent && label != p.label {
 			p.beginLocked(label, false)
 		}
 	}
 }
 
-// memberDone counts a finished reviewer and ends its stage.
-func (p *reviewProgress) memberDone() {
+// memberDone counts the finished reviewer name and ends its stage.
+func (p *reviewProgress) memberDone(name string) {
 	if p == nil {
 		return
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.eventLocked(reviewapp.Event{Kind: reviewapp.EventReviewerDone, Reviewer: reviewerName(name)})
 	if !p.concurrent {
 		p.endLocked()
 	}
@@ -329,6 +361,7 @@ func (p *reviewProgress) setReviewers(total int) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.total = total
+	p.eventLocked(reviewapp.Event{Kind: reviewapp.EventReviewers, Total: total})
 }
 
 // beginWave and endWave bracket reviewers that run at once.

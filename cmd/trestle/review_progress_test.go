@@ -131,14 +131,14 @@ func TestReviewProgressReviewerCounts(t *testing.T) {
 	p, buf, _ := testProgress(false, false, 60)
 	p.setReviewers(4)
 	p.startMember("general")
-	p.memberDone()
+	p.memberDone("")
 	p.startMember("bug_hunter")
-	p.memberEvents()(testEvent(true, false))
-	p.memberEvents()(testEvent(false, true))
-	p.memberDone()
+	p.memberEvents("")(testEvent(true, false))
+	p.memberEvents("")(testEvent(false, true))
+	p.memberDone("")
 	p.beginWave()
-	p.memberEvents()(testEvent(true, false))
-	p.memberDone()
+	p.memberEvents("")(testEvent(true, false))
+	p.memberDone("")
 	p.endWave()
 	p.finish()
 	want := "Preparing the review · general (1 of 4 reviewers)\n" +
@@ -155,12 +155,12 @@ func TestReviewProgressReviewerCounts(t *testing.T) {
 func TestReviewProgressWaveIsOneLine(t *testing.T) {
 	p, buf, clock := testProgress(true, false, 60)
 	p.setReviewers(4)
-	p.memberDone()
+	p.memberDone("")
 	p.beginWave()
 	p.startMember("backend")
-	p.memberEvents()(testEvent(true, false))
+	p.memberEvents("")(testEvent(true, false))
 	*clock = clock.Add(123 * time.Second)
-	p.memberDone()
+	p.memberDone("")
 	p.tick()
 	p.endWave()
 	want := "\r⠋ Reviewing · 1 of 4 reviewers done · 0s\x1b[K" +
@@ -205,7 +205,7 @@ func TestReviewProgressNeedsAFile(t *testing.T) {
 	p.end()
 	p.finish()
 	p.stop()
-	if p.memberEvents() != nil || reviewProgressOf(nil) != nil || reviewProgressOf(context.Background()) != nil {
+	if p.memberEvents("") != nil || reviewProgressOf(nil) != nil || reviewProgressOf(context.Background()) != nil {
 		t.Fatal("nil progress is not inert")
 	}
 }
