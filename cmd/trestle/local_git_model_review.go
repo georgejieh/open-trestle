@@ -386,7 +386,7 @@ func runLocalGitModelReviewObserved(ctx context.Context, args []string, stdout, 
 	result := localreview.WithCheckRegressions(member.result, checks)
 	if options.modelChecks {
 		pending, dropped := pendingModelChecks(member.result, member.authored)
-		result = localreview.WithModelWrittenChecks(result, runModelWrittenChecks(ctx, options.objects, inputs.base, inputs.head, pending, dropped+member.authoredDropped, stderr))
+		result = localreview.WithModelWrittenChecks(result, runModelWrittenChecks(execution, options.objects, inputs.base, inputs.head, pending, dropped+member.authoredDropped, stderr))
 	}
 	reviewProgressOf(ctx).finish()
 	if member.partialCheckout {

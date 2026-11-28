@@ -51,8 +51,8 @@ type Authored struct {
 
 // AuthoredResult is one model-written check's outcome. Status is
 // AuthoredRegression, AuthoredFailsOnHead, or "" when the check was
-// discarded, with Reason saying why. Tests are the test IDs that failed on
-// head.
+// discarded, with Reason saying why. Tests are the names of the tests that
+// failed on head, as the check's text declares them.
 type AuthoredResult struct {
 	Status, Path, Reason string
 	Tests                []string
@@ -95,31 +95,92 @@ func runAuthoredWith(ctx context.Context, input AuthoredInput, machine host) Aut
 	seeds := &goSeeds{homes: map[string]string{}}
 	defer seeds.close()
 	for index, authored := range input.Checks {
-		result := AuthoredResult{}
-		check, name, err := authoredCheck(trees.head, index+1, authored)
-		if err == nil {
-			result.Path = name
-			err = errors.Join(writeAuthored(trees.base, name, authored.Content), writeAuthored(trees.head, name, authored.Content))
-		}
-		if err != nil {
-			result.Reason = err.Error()
-			report.Results = append(report.Results, result)
-			continue
-		}
-		spec, reason := sandboxSpec(ctx, machine, input.Limits, check, trees, seeds)
-		if reason != "" {
-			result.Reason = reason
-			report.Results = append(report.Results, result)
-			continue
-		}
-		base, _, baseProblem := runSide(ctx, run, spec, check, trees, trees.base)
-		head, _, headProblem := runSide(ctx, run, spec, check, trees, trees.head)
-		if result.Status, result.Tests = classifyAuthored(base, head, baseProblem, headProblem); result.Status == "" {
-			result.Reason = discardReason(baseProblem, headProblem)
-		}
-		report.Results = append(report.Results, result)
+		report.Results = append(report.Results, runOneAuthored(ctx, machine, input.Limits, run, trees, seeds, index+1, authored))
 	}
 	return report
+}
+
+// runOneAuthored writes the n-th check into both trees, runs it and removes
+// it again, so that no check sees the files of another.
+func runOneAuthored(ctx context.Context, machine host, limits checksandbox.Limits, run Runner, trees trees, seeds *goSeeds, n int, authored Authored) AuthoredResult {
+	result := AuthoredResult{}
+	check, name, err := authoredCheck(trees.head, n, authored)
+	if err != nil {
+		result.Reason = err.Error()
+		return result
+	}
+	result.Path = name
+	for _, tree := range []string{trees.base, trees.head} {
+		if err := writeAuthored(tree, name, authored.Content); err != nil {
+			result.Reason = err.Error()
+			return result
+		}
+		defer removeAuthored(tree, name)
+	}
+	spec, reason := sandboxSpec(ctx, machine, limits, check, trees, seeds)
+	if reason != "" {
+		result.Reason = reason
+		return result
+	}
+	base, _, baseProblem := runSide(ctx, run, spec, check, trees, trees.base)
+	head, _, headProblem := runSide(ctx, run, spec, check, trees, trees.head)
+	result.Status, result.Tests = classifyAuthored(base, head, baseProblem, headProblem)
+	if result.Status == "" {
+		result.Reason = discardReason(baseProblem, headProblem)
+		return result
+	}
+	// A test's ID comes from the run, which can read repository files that
+	// the model never saw; only the names the check's text declares are
+	// reported.
+	if result.Tests = declaredFailures(authored, result.Tests); len(result.Tests) == 0 {
+		result.Status, result.Reason = "", "its failing tests are not ones its text declares"
+	}
+	return result
+}
+
+var declaredTestNames = map[string]*regexp.Regexp{
+	"go_test":  regexp.MustCompile(`(?m)^func\s+(Test\w*)\s*\(`),
+	"pytest":   regexp.MustCompile(`(?m)^[ 	]*(?:async[ 	]+)?def[ 	]+(test\w*)[ 	]*\(`),
+	"unittest": regexp.MustCompile(`(?m)^[ 	]*(?:async[ 	]+)?def[ 	]+(test\w*)[ 	]*\(`),
+}
+
+// declaredFailures maps failed test IDs to the test names that the check's
+// text declares, sorted and without duplicates. A failure that names no
+// declared test, such as one under a name built at run time, is left out.
+func declaredFailures(authored Authored, failed []string) []string {
+	pattern := declaredTestNames[authored.Framework]
+	if pattern == nil {
+		return nil
+	}
+	var names []string
+	for _, match := range pattern.FindAllStringSubmatch(authored.Content, -1) {
+		names = append(names, match[1])
+	}
+	var tests []string
+	for _, id := range failed {
+		for _, name := range names {
+			if namesTest(id, name) && !slices.Contains(tests, name) {
+				tests = append(tests, name)
+			}
+		}
+	}
+	slices.Sort(tests)
+	return tests
+}
+
+// namesTest reports whether id is the result of the test name: the name
+// itself, after a package, module or class, with nothing after it but a
+// subtest or a parameter list.
+func namesTest(id, name string) bool {
+	for _, separator := range []string{".", "::"} {
+		if index := strings.LastIndex(id, separator+name); index >= 0 {
+			rest := id[index+len(separator)+len(name):]
+			if rest == "" || strings.HasPrefix(rest, "/") || strings.HasPrefix(rest, "[") {
+				return true
+			}
+		}
+	}
+	return id == name
 }
 
 // discardReason says why a check was not kept: the problem that stopped a
@@ -171,12 +232,23 @@ func classifyAuthored(base, head [2]map[string]Outcome, baseProblem, headProblem
 	switch {
 	case passed && !slices.ContainsFunc(failed, func(id string) bool { return before[id] != Pass }):
 		return AuthoredRegression, failed
-	case !built:
-		// Base reported only failures of its own, such as a package that
-		// does not build.
+	case !built && holdsTests(before, failed):
+		// Base reported only failures of the package, module or file
+		// that holds the head's failed tests, as when it does not build.
 		return AuthoredFailsOnHead, failed
 	}
 	return "", nil
+}
+
+// holdsTests reports whether every result of base names the package,
+// module or file of one of the failed tests.
+func holdsTests(base map[string]Outcome, failed []string) bool {
+	for id := range base {
+		if !slices.ContainsFunc(failed, func(test string) bool { return within(test, id) }) {
+			return false
+		}
+	}
+	return true
 }
 
 // authoredCheck validates a check and returns the command that runs only
@@ -218,13 +290,16 @@ func authoredCheck(head string, n int, authored Authored) (Check, string, error)
 // The sandbox already keeps a check from the network and the host; these
 // lists keep it honest instead. A test that reads the source tree, starts
 // processes or writes its own output could report a regression it did not
-// show, so a check that reaches for those is refused before it runs.
+// show, so a check that plainly reaches for those is refused before it runs.
+// The lists are best effort: Python especially has other ways in, which is
+// why a kept check never changes a result and only declared test names are
+// reported.
 var (
 	deniedGoImports      = []string{"os", "os/exec", "io/ioutil", "io/fs", "path/filepath", "text/template", "html/template", "embed", "unsafe", "plugin", "C"}
-	deniedGoImportTrees  = []string{"go", "runtime", "syscall", "net", "debug"}
+	deniedGoImportTrees  = []string{"go", "runtime", "syscall", "net", "debug", "archive"}
 	deniedGoDirectives   = []string{"//go:build", "// +build", "//go:embed", "//go:linkname"}
 	deniedGoFunctions    = []string{"init", "TestMain"}
-	deniedPython         = regexp.MustCompile(`\b(open|__file__|__import__|inspect|subprocess|os|socket|importlib|pathlib|pytest_plugins|conftest)\b`)
+	deniedPython         = regexp.MustCompile(`\b(open|exec|eval|__file__|__import__|__builtins__|builtins|inspect|subprocess|os|posix|shutil|glob|socket|ctypes|importlib|pathlib|pytest_plugins|conftest)\b`)
 	errGoCheckUnreadable = errors.New("it does not parse as Go")
 )
 
@@ -321,4 +396,14 @@ func writeAuthored(tree, name, content string) error {
 	}
 	_, err = file.WriteString(content)
 	return errors.Join(err, file.Close())
+}
+
+// removeAuthored deletes a check's file from a tree, if it is there.
+func removeAuthored(tree, name string) {
+	root, err := os.OpenRoot(tree)
+	if err != nil {
+		return
+	}
+	defer root.Close()
+	_ = root.Remove(filepath.FromSlash(name))
 }

@@ -105,6 +105,7 @@ func TestClassifyAuthored(t *testing.T) {
 	pass := map[string]Outcome{"m/a.TestX": Pass}
 	fail := map[string]Outcome{"m/a.TestX": Fail}
 	build := map[string]Outcome{"m/a": Fail}
+	other := map[string]Outcome{"m/a.TestX[1]": Fail}
 	for _, test := range []struct {
 		name                     string
 		base, head               [2]map[string]Outcome
@@ -120,6 +121,7 @@ func TestClassifyAuthored(t *testing.T) {
 		{"both fail", runs(fail, fail), runs(fail, fail), nil, nil, ""},
 		{"both pass", runs(pass, pass), runs(pass, pass), nil, nil, ""},
 		{"base timed out", runs(nil, nil), runs(fail, fail), &problem{headFailure: "timed out"}, nil, ""},
+		{"base failed other tests", runs(other, other), runs(fail, fail), nil, nil, ""},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			got, tests := classifyAuthored(test.base, test.head, test.baseProblem, test.headProblem)
@@ -150,25 +152,29 @@ func TestRunAuthoredWritesTheFileAndRunsOnlyItsTests(t *testing.T) {
 	if len(report.Results) != 2 {
 		t.Fatalf("results %+v", report.Results)
 	}
-	if kept := report.Results[0]; kept.Status != AuthoredRegression || kept.Path != "a/trestle_check_1_test.go" || !slices.Equal(kept.Tests, []string{"m/a.TestTrestle"}) {
+	if kept := report.Results[0]; kept.Status != AuthoredRegression || kept.Path != "a/trestle_check_1_test.go" || !slices.Equal(kept.Tests, []string{"TestTrestle"}) {
 		t.Fatalf("kept %+v", kept)
 	}
 	if refused := report.Results[1]; refused.Status != "" || refused.Reason == "" {
 		t.Fatalf("refused %+v", refused)
 	}
 	for _, tree := range []string{base, head} {
-		if data, err := os.ReadFile(filepath.Join(tree, "a", "trestle_check_1_test.go")); err != nil || string(data) != content {
-			t.Fatalf("written file %q %v", data, err)
+		if _, err := os.Stat(filepath.Join(tree, "a", "trestle_check_1_test.go")); !os.IsNotExist(err) {
+			t.Fatalf("the check's file was left in %s: %v", tree, err)
 		}
 	}
 	if fake.calls["base"+strings.Join(append([]string{"go"}, "test", "-json", "-count=1", "-run", "^(TestTrestle)$", "./a"), " ")] != 2 {
 		t.Fatalf("calls %v", fake.calls)
 	}
-	// The host never overwrites a file: a second run of the same check finds
-	// it there and discards it.
+	// The host never overwrites a file: a check whose file is already in the
+	// tree is discarded, and the file is left as it was.
+	existing := filepath.Join(head, "a", "trestle_check_1_test.go")
+	if err := os.WriteFile(existing, []byte("package a\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	again := runAuthoredWith(context.Background(), AuthoredInput{BaseTree: base, HeadTree: head, Runner: fake.run, Checks: []Authored{{Framework: "go_test", Dir: "a", Content: content}}}, fakeHost(t))
-	if again.Results[0].Status != "" {
-		t.Fatalf("an existing file was replaced: %+v", again.Results[0])
+	if data, err := os.ReadFile(existing); again.Results[0].Status != "" || err != nil || string(data) != "package a\n" {
+		t.Fatalf("an existing file was replaced: %+v %q %v", again.Results[0], data, err)
 	}
 }
 
@@ -193,7 +199,48 @@ func TestEndToEndModelWrittenGoCheck(t *testing.T) {
 	if cannotRunHere(result.Reason) {
 		t.Skipf("the check could not run here: %s", result.Reason)
 	}
-	if result.Status != AuthoredRegression || !slices.Equal(result.Tests, []string{"example.com/calc/calc.TestTrestleAdd"}) {
+	if result.Status != AuthoredRegression || !slices.Equal(result.Tests, []string{"TestTrestleAdd"}) {
 		t.Fatalf("result %+v", result)
+	}
+}
+
+func TestRunAuthoredRunsEachCheckWithoutTheOthersFiles(t *testing.T) {
+	files := map[string]string{"go.mod": "module m\n", "a/a.go": "package a\n"}
+	base, head := writeTree(t, files), writeTree(t, files)
+	fake := &fakeRunner{base: base, calls: map[string]int{}, answers: func(string, int, checksandbox.Spec) (checksandbox.Result, error) {
+		for _, tree := range []string{base, head} {
+			if isFile(filepath.Join(tree, "a", "trestle_check_1_test.go")) && isFile(filepath.Join(tree, "a", "trestle_check_2_test.go")) {
+				t.Errorf("both checks are in %s", tree)
+			}
+		}
+		return checksandbox.Result{Stdout: goEvents(map[string]string{"TestTrestle": "pass"})}, nil
+	}}
+	content := "package a\n\nimport \"testing\"\n\nfunc TestTrestle(t *testing.T) {}\n"
+	runAuthoredWith(context.Background(), AuthoredInput{
+		BaseTree: base, HeadTree: head, Limits: checksandbox.DefaultLimits(), Runner: fake.run,
+		Checks: []Authored{{Framework: "go_test", Dir: "a", Content: content}, {Framework: "go_test", Dir: "a", Content: content}},
+	}, fakeHost(t))
+}
+
+func TestDeclaredFailuresReportOnlyNamesTheCheckDeclares(t *testing.T) {
+	python := "import unittest\n\nclass T(unittest.TestCase):\n    def test_divide(self):\n        pass\n"
+	got := declaredFailures(Authored{Framework: "unittest", Content: python}, []string{
+		"calc.test_trestle_check_1.T.test_divide",
+		"calc.test_trestle_check_1.T.test_sk_live_0123456789",
+	})
+	if !slices.Equal(got, []string{"test_divide"}) {
+		t.Fatalf("unittest: got %q", got)
+	}
+	goContent := "package a\n\nimport \"testing\"\n\nfunc TestDivide(t *testing.T) {}\n"
+	got = declaredFailures(Authored{Framework: "go_test", Content: goContent}, []string{"m/a.TestDivide", "m/a.TestDivide/token_abc", "m/a.TestDivideMore"})
+	if !slices.Equal(got, []string{"TestDivide"}) {
+		t.Fatalf("go: got %q", got)
+	}
+	pytest := "def test_parse(value):\n    assert value\n"
+	if got := declaredFailures(Authored{Framework: "pytest", Content: pytest}, []string{"calc.test_trestle_check_1::test_parse[secret]"}); !slices.Equal(got, []string{"test_parse"}) {
+		t.Fatalf("pytest: got %q", got)
+	}
+	if got := declaredFailures(Authored{Framework: "pytest", Content: pytest}, []string{"calc.test_trestle_check_1::test_built_at_run_time"}); len(got) != 0 {
+		t.Fatalf("an undeclared name was reported: %q", got)
 	}
 }
