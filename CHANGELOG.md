@@ -9,11 +9,13 @@ All notable changes to released versions of Open Trestle will be documented in t
 - `trestle review` and the first review of `trestle init` end by printing how long the review took,
   for example `Review took 2m 14s.`, on standard error. Standard output is unchanged.
 - `trestle update` shows a spinner with the elapsed time while it downloads and verifies a release.
-- **Open Trestle: Check Setup** in the VS Code extension runs `trestle doctor` in a terminal. See
+- **Open Trestle: Check Setup** in the VS Code extension runs `trestle doctor` and shows its report
+  in the output channel. See
   [VS Code](docs/vscode.md).
 - `trestle review --model-checks` lets the checker write a test for a verified finding. The test
   runs in the sandbox against the base and the head, and a kept test is listed with its finding
-  without changing the status or exit code. See
+  without changing the status or exit code. Each test runs on its own, and only the test names
+  its text declares are reported. See
   [repository checks](docs/repository-checks.md#model-written-checks).
 - A review reads the project's own intent documents, such as `.trestle/scope.md` or `PRD.md`, from
   the base tree, and the `drift_auditor` specialist compares the change with them. See
@@ -25,8 +27,8 @@ All notable changes to released versions of Open Trestle will be documented in t
   so a long name no longer pushes the state off a narrow terminal.
 - `trestle review --model-checks` says why each test it ran was discarded, for example
   `Check 1 was discarded: it did not show a regression.`
-- The setup summary of `trestle init` also shows the most a review can cost with its specialist
-  reviews, not only the cost of the general review.
+- The setup summary of `trestle init` shows the most a review can cost with answer retries and with
+  its specialist reviews, not only the cost of the general review's two requests.
 
 ### Fixed
 
@@ -36,7 +38,9 @@ All notable changes to released versions of Open Trestle will be documented in t
   structured output but not the review's output schema. A request rejected with HTTP 400 or 422
   is sent once more without `response_format`.
 - A review in which the checker rejected every proposed problem now ends as `no_candidates`
-  instead of `incomplete`. `incomplete` remains for omitted source and inconclusive verdicts.
+  instead of `incomplete`, and `--exit-code-policy strict` exits `0` for it. `incomplete` remains
+  for omitted source and inconclusive verdicts. Results that 0.1.0-alpha.1 recorded as
+  `incomplete` for this case still import.
 - A specialist review no longer lists one defect once per reviewer. Findings at one place that
   different reviewers worded differently now merge, and the other wordings stay listed under
   `also reported as:`. See

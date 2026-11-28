@@ -319,11 +319,13 @@ func (w *initWizard) changeLimits() error {
 }
 
 // initCostBound words the most one request and one review can cost. A review
-// sends two requests, and each specialist review is a review of its own.
+// sends two requests, each sent once more when its answer is not usable, and
+// each specialist review is a review of its own.
 func initCostBound(limit uint64, specialists bool) string {
-	bound := "up to " + initFormatUSD(limit) + " a request and " + initFormatUSD(2*limit) + " a review"
+	review := 4 * limit
+	bound := "up to " + initFormatUSD(limit) + " a request and " + initFormatUSD(review) + " a review with retries"
 	if specialists {
-		bound += fmt.Sprintf(", or %s with %d specialist reviews", initFormatUSD(2*limit*(1+defaultMaxSpecialists)), defaultMaxSpecialists)
+		bound += fmt.Sprintf(", or %s with %d specialist reviews", initFormatUSD(review*(1+defaultMaxSpecialists)), defaultMaxSpecialists)
 	}
 	return bound
 }
