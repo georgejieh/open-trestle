@@ -75,6 +75,18 @@ repository's setup, its recent reviews, a review with live progress and the
 findings next to their code. It prints the usage and exits `2` when standard
 input or output is not a terminal, or when `NO_COLOR` or `TERM=dumb` is set.
 
+### `trestle ui`
+
+```text
+trestle ui [--port N] [--no-open]
+```
+
+Opens the [web UI](web-ui.md) in your browser for the repository in the current
+directory. It listens on `127.0.0.1` only, on a free port unless `--port`
+names one, and prints the address, which carries a key for this session.
+`--no-open` prints the address without opening the browser. It runs until
+Ctrl-C, and exits `2` for a bad flag and `1` when it cannot listen.
+
 ### `trestle review`
 
 Reviews the latest committed change with the setup that `trestle init` made.

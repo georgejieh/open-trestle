@@ -1,0 +1,64 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"io"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+)
+
+// `trestle ui` prints the address with its token, opens it, and serves the
+// page and the API on 127.0.0.1 until it is stopped.
+func TestUIServesThePageAndTheAPIOnLoopback(t *testing.T) {
+	checkout := latestChangeCheckout(t)
+	latestChangeSetup(t, checkout)
+	t.Chdir(checkout)
+	opened := make(chan string, 1)
+	previous := uiOpenBrowser
+	uiOpenBrowser = func(address string) error { opened <- address; return nil }
+	t.Cleanup(func() { uiOpenBrowser = previous })
+	ctx, cancel := context.WithCancel(context.Background())
+	var stdout, stderr bytes.Buffer
+	done := make(chan int, 1)
+	go func() { done <- runUI(ctx, nil, &stdout, &stderr) }()
+	var address string
+	select {
+	case address = <-opened:
+	case <-time.After(30 * time.Second):
+		t.Fatalf("the browser was not opened: %s %s", stdout.String(), stderr.String())
+	}
+	base, token, found := strings.Cut(address, "/#token=")
+	if !found || !strings.HasPrefix(base, "http://127.0.0.1:") || len(token) != 64 {
+		t.Fatalf("address %q", address)
+	}
+	page, err := http.Get(base + "/")
+	if err != nil || page.StatusCode != http.StatusOK {
+		t.Fatalf("page: %v %v", page, err)
+	}
+	page.Body.Close()
+	request, _ := http.NewRequest(http.MethodGet, base+"/api/home", nil)
+	request.Header.Set("Authorization", "Bearer "+token)
+	home, err := http.DefaultClient.Do(request)
+	if err != nil || home.StatusCode != http.StatusOK {
+		t.Fatalf("home: %v %v", home, err)
+	}
+	body, _ := io.ReadAll(home.Body)
+	home.Body.Close()
+	if !strings.Contains(string(body), `"ready":true`) {
+		t.Fatalf("home %s", body)
+	}
+	cancel()
+	if code := <-done; code != 0 || !strings.Contains(stdout.String(), "Open Trestle is running at "+address) {
+		t.Fatalf("exit=%d\n%s\n%s", code, stdout.String(), stderr.String())
+	}
+}
+
+func TestUIRefusesBadFlags(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	if code := runUI(context.Background(), []string{"--port", "70000"}, &stdout, &stderr); code != 2 || !strings.HasPrefix(stderr.String(), "usage: trestle ui") {
+		t.Fatalf("exit=%d %s", code, stderr.String())
+	}
+}

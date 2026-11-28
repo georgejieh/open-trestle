@@ -1,0 +1,196 @@
+package webui
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"github.com/georgejieh/open-trestle/internal/reviewapp"
+)
+
+type fakeBackend struct {
+	requests []reviewapp.ReviewRequest
+	runs     []*reviewapp.Run
+}
+
+func (f *fakeBackend) Home(context.Context) reviewapp.Home {
+	return reviewapp.Home{Title: "calc", Ready: true, Rows: []reviewapp.Row{}, History: []reviewapp.Record{}}
+}
+
+func (f *fakeBackend) StartReview(_ context.Context, request reviewapp.ReviewRequest) *reviewapp.Run {
+	f.requests = append(f.requests, request)
+	run := reviewapp.NewRun(func() {})
+	f.runs = append(f.runs, run)
+	return run
+}
+
+func (f *fakeBackend) Source(_ context.Context, commit, path string) ([]string, error) {
+	if path != "calc.go" {
+		return nil, errors.New("the file is not in that commit")
+	}
+	return []string{"package calc"}, nil
+}
+
+func (f *fakeBackend) Doctor(context.Context) []reviewapp.Section {
+	return []reviewapp.Section{{Title: "Install", Rows: []reviewapp.Row{}}}
+}
+
+var testFiles = fstest.MapFS{
+	"index.html":          {Data: []byte("<!doctype html><title>Open Trestle</title>")},
+	"favicon.svg":         {Data: []byte("<svg/>")},
+	"assets/index-abc.js": {Data: []byte("console.log(1)")},
+}
+
+func newTestServer(t *testing.T) (*Server, *fakeBackend, string) {
+	t.Helper()
+	backend := &fakeBackend{}
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	server, address, err := Listen(ctx, backend, 0, testFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server.listener.Close()
+	if !strings.HasPrefix(address, "http://127.0.0.1:") || !strings.Contains(address, "/#token="+server.token) || len(server.token) != 64 {
+		t.Fatalf("address %q", address)
+	}
+	return server, backend, server.token
+}
+
+func do(t *testing.T, server *Server, method, path, token, body string, edit func(*http.Request)) *httptest.ResponseRecorder {
+	t.Helper()
+	request := httptest.NewRequest(method, "http://"+server.host+path, strings.NewReader(body))
+	request.Host = server.host
+	if token != "" {
+		request.Header.Set("Authorization", "Bearer "+token)
+	}
+	if edit != nil {
+		edit(request)
+	}
+	recorder := httptest.NewRecorder()
+	server.ServeHTTP(recorder, request)
+	return recorder
+}
+
+func TestRequestsNeedTheTokenAndTheLoopbackHost(t *testing.T) {
+	server, _, token := newTestServer(t)
+	if got := do(t, server, http.MethodGet, "/api/home", "", "", nil); got.Code != http.StatusUnauthorized {
+		t.Fatalf("without a token: %d", got.Code)
+	}
+	if got := do(t, server, http.MethodGet, "/api/home", strings.Repeat("0", 64), "", nil); got.Code != http.StatusUnauthorized {
+		t.Fatalf("with a wrong token: %d", got.Code)
+	}
+	rebound := do(t, server, http.MethodGet, "/api/home", token, "", func(r *http.Request) { r.Host = "attacker.example:" + strings.Split(server.host, ":")[1] })
+	if rebound.Code != http.StatusMisdirectedRequest {
+		t.Fatalf("another host name: %d", rebound.Code)
+	}
+	home := do(t, server, http.MethodGet, "/api/home", token, "", nil)
+	if home.Code != http.StatusOK || !strings.Contains(home.Body.String(), `"title":"calc"`) || home.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("home: %d %s", home.Code, home.Body.String())
+	}
+	if csp := home.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "default-src 'none'") || !strings.Contains(csp, "frame-ancestors 'none'") {
+		t.Fatalf("csp %q", csp)
+	}
+}
+
+func TestAReviewStartsFromTheUIsOwnPageOnly(t *testing.T) {
+	server, backend, token := newTestServer(t)
+	foreign := do(t, server, http.MethodPost, "/api/reviews", token, `{"checks":"run"}`, func(r *http.Request) { r.Header.Set("Origin", "https://attacker.example") })
+	if foreign.Code != http.StatusUnauthorized || len(backend.requests) != 0 {
+		t.Fatalf("a request from another origin: %d", foreign.Code)
+	}
+	for _, body := range []string{`{"checks":"always"}`, `{"checks":"run","extra":1}`, `not json`} {
+		if got := do(t, server, http.MethodPost, "/api/reviews", token, body, nil); got.Code != http.StatusBadRequest {
+			t.Fatalf("%s: %d", body, got.Code)
+		}
+	}
+	started := do(t, server, http.MethodPost, "/api/reviews", token, `{"checks":"run","model_checks":true}`, func(r *http.Request) { r.Header.Set("Origin", "http://"+server.host) })
+	var created struct{ ID string }
+	if started.Code != http.StatusCreated || json.Unmarshal(started.Body.Bytes(), &created) != nil || len(created.ID) != 16 || backend.requests[0] != (reviewapp.ReviewRequest{Checks: "run", ModelChecks: true}) {
+		t.Fatalf("start: %d %s %+v", started.Code, started.Body.String(), backend.requests)
+	}
+	if again := do(t, server, http.MethodPost, "/api/reviews", token, `{}`, nil); again.Code != http.StatusConflict {
+		t.Fatalf("a second review while one runs: %d", again.Code)
+	}
+	if current := do(t, server, http.MethodGet, "/api/reviews/current", token, "", nil); !strings.Contains(current.Body.String(), created.ID) {
+		t.Fatalf("current: %s", current.Body.String())
+	}
+	backend.runs[0].Finish(reviewapp.Result{Code: 0})
+	if next := do(t, server, http.MethodPost, "/api/reviews", token, `{}`, nil); next.Code != http.StatusCreated {
+		t.Fatalf("a review after the first finished: %d", next.Code)
+	}
+}
+
+func TestEventsArriveInOrderAndEndWithTheResult(t *testing.T) {
+	server, backend, token := newTestServer(t)
+	var created struct{ ID string }
+	_ = json.Unmarshal(do(t, server, http.MethodPost, "/api/reviews", token, `{}`, nil).Body.Bytes(), &created)
+	run := backend.runs[0]
+	go func() {
+		time.Sleep(20 * time.Millisecond)
+		run.Emit(reviewapp.Event{Kind: reviewapp.EventStage, Stage: "Repository checks"})
+	}()
+	var first struct {
+		Events []reviewapp.Event
+		Next   int
+		Done   bool
+	}
+	got := do(t, server, http.MethodGet, "/api/reviews/"+created.ID+"/events?from=0", token, "", nil)
+	if json.Unmarshal(got.Body.Bytes(), &first) != nil || len(first.Events) != 1 || first.Next != 1 || first.Done {
+		t.Fatalf("first events: %s", got.Body.String())
+	}
+	run.Finish(reviewapp.Result{Code: 3, Problem: "the spending limit is reached"})
+	last := do(t, server, http.MethodGet, "/api/reviews/"+created.ID+"/events?from=1", token, "", nil)
+	if !strings.Contains(last.Body.String(), `"done":true`) || !strings.Contains(last.Body.String(), "the spending limit is reached") {
+		t.Fatalf("last events: %s", last.Body.String())
+	}
+	if bad := do(t, server, http.MethodGet, "/api/reviews/"+created.ID+"/events?from=-1", token, "", nil); bad.Code != http.StatusBadRequest {
+		t.Fatalf("a negative index: %d", bad.Code)
+	}
+	if missing := do(t, server, http.MethodGet, "/api/reviews/0123456789abcdef/events?from=0", token, "", nil); missing.Code != http.StatusNotFound {
+		t.Fatalf("an unknown review: %d", missing.Code)
+	}
+	if cancel := do(t, server, http.MethodPost, "/api/reviews/"+created.ID+"/cancel", token, "", nil); cancel.Code != http.StatusAccepted {
+		t.Fatalf("cancel: %d", cancel.Code)
+	}
+}
+
+func TestSourceNeedsACommitAndAFile(t *testing.T) {
+	server, _, token := newTestServer(t)
+	commit := strings.Repeat("a", 40)
+	if got := do(t, server, http.MethodGet, "/api/source?commit="+commit+"&path=calc.go", token, "", nil); got.Code != http.StatusOK || !strings.Contains(got.Body.String(), "package calc") {
+		t.Fatalf("source: %d %s", got.Code, got.Body.String())
+	}
+	for _, query := range []string{"commit=HEAD&path=calc.go", "commit=" + commit, "commit=" + commit + "&path=other.go"} {
+		if got := do(t, server, http.MethodGet, "/api/source?"+query, token, "", nil); got.Code == http.StatusOK {
+			t.Fatalf("%s: %d", query, got.Code)
+		}
+	}
+}
+
+func TestOnlyThePageAndItsAssetsAreServed(t *testing.T) {
+	server, _, _ := newTestServer(t)
+	page := do(t, server, http.MethodGet, "/", "", "", nil)
+	body, _ := io.ReadAll(page.Body)
+	if page.Code != http.StatusOK || !strings.Contains(string(body), "Open Trestle") || page.Header().Get("Content-Type") != "text/html; charset=utf-8" {
+		t.Fatalf("page: %d %q", page.Code, body)
+	}
+	if asset := do(t, server, http.MethodGet, "/assets/index-abc.js", "", "", nil); asset.Code != http.StatusOK || !strings.HasPrefix(asset.Header().Get("Content-Type"), "text/javascript") {
+		t.Fatalf("asset: %d", asset.Code)
+	}
+	for _, path := range []string{"/assets/other.js", "/index.html", "/../go.mod", "/api"} {
+		if got := do(t, server, http.MethodGet, path, "", "", nil); got.Code == http.StatusOK {
+			t.Fatalf("%s was served", path)
+		}
+	}
+	if post := do(t, server, http.MethodPost, "/", "", "", nil); post.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("post to the page: %d", post.Code)
+	}
+}

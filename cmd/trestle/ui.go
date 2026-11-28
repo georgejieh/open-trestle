@@ -1,0 +1,64 @@
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"io"
+	"os/exec"
+	"runtime"
+
+	"github.com/georgejieh/open-trestle/internal/webui"
+)
+
+// `trestle ui` serves the local web UI for the repository in the current
+// directory and opens it in the browser. It listens only on 127.0.0.1, and
+// the address it opens carries a token that every API request must send.
+
+func writeUIUsage(w io.Writer) {
+	fmt.Fprintln(w, "usage: trestle ui [--port N] [--no-open]")
+	fmt.Fprintln(w, "  Opens the local web UI in your browser: the setup, reviews with live progress, and the findings with their code.")
+	fmt.Fprintln(w, "  --port N    listen on 127.0.0.1:N instead of a free port")
+	fmt.Fprintln(w, "  --no-open   print the address without opening the browser")
+}
+
+// uiOpenBrowser opens address in the default browser. Tests replace it.
+var uiOpenBrowser = func(address string) error {
+	var command *exec.Cmd
+	switch runtime.GOOS {
+	case "windows":
+		command = exec.Command("rundll32", "url.dll,FileProtocolHandler", address)
+	case "darwin":
+		command = exec.Command("open", address)
+	default:
+		command = exec.Command("xdg-open", address)
+	}
+	return command.Start()
+}
+
+func runUI(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("ui", flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	port := flags.Int("port", 0, "")
+	noOpen := flags.Bool("no-open", false, "")
+	if err := flags.Parse(args); err != nil || flags.NArg() != 0 || *port < 0 || *port > 65535 {
+		writeUIUsage(stderr)
+		return 2
+	}
+	checkout, _ := findRepositoryCheckout(ctx)
+	server, address, err := webui.Listen(ctx, terminalBackend{checkout: checkout}, *port, webui.Files())
+	if err != nil {
+		return commandFail(stderr, 1, "ui", "the local web UI could not listen on 127.0.0.1 ("+err.Error()+").", "trestle ui --port N")
+	}
+	fmt.Fprintln(stdout, "Open Trestle is running at "+address)
+	fmt.Fprintln(stdout, "The address includes a key for this session; do not share it. Press Ctrl-C to stop.")
+	if !*noOpen {
+		if err := uiOpenBrowser(address); err != nil {
+			fmt.Fprintln(stderr, "The browser could not be opened ("+err.Error()+"). Open the address above yourself.")
+		}
+	}
+	if err := server.Serve(); err != nil {
+		return commandFail(stderr, 1, "ui", "the local web UI stopped: "+err.Error()+".")
+	}
+	return 0
+}

@@ -3,7 +3,7 @@ Copyright 2026 George Jieh
 
 Open Trestle is distributed under the license in LICENSE.
 
-Binary and web-console distributions include third-party components under their own licenses. Complete license texts are provided in THIRD_PARTY_LICENSES.
+Binary, web UI and web-console distributions include third-party components under their own licenses. Complete license texts are provided in THIRD_PARTY_LICENSES.
 
 Runtime components:
 

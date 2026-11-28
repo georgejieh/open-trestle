@@ -95,7 +95,7 @@ second model should come from another family.
 | 🔒 **Private by default** | The source in every review request is scanned for secrets twice before it is sent. No telemetry. See [privacy](docs/privacy.md). |
 | 💸 **Spending limits** | Set a limit per API key. Open Trestle warns as you approach it and refuses a review once the recorded spend reaches it. The limit is best effort. See [spending limits](docs/spending-limits.md). |
 | 📄 **Output for people and tools** | Text in the terminal, or JSON, SARIF and Markdown. See [review output](docs/local-model-review.md). |
-| 🧩 **Where you work** | [VS Code](docs/vscode.md) shows findings in the Problems panel, and a [GitHub Actions example](examples/github-actions/README.md) reviews each pull request. |
+| 🧩 **Where you work** | The [terminal app](docs/terminal-app.md) and the [web UI](docs/web-ui.md) start reviews and show the findings with their code. [VS Code](docs/vscode.md) shows findings in the Problems panel, and a [GitHub Actions example](examples/github-actions/README.md) reviews each pull request. |
 
 ## Languages
 

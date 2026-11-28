@@ -1,0 +1,126 @@
+// The JSON the trestle ui server sends, as internal/reviewapp defines it.
+// Every string in it is model output or repository text: it is shown as
+// plain text only.
+
+export type RowState = "ok" | "optional" | "attention" | "fail";
+
+export interface Row {
+  label: string;
+  value: string;
+  state: RowState;
+  next?: string[];
+}
+
+export interface Section {
+  title: string;
+  rows: Row[];
+}
+
+export interface Finding {
+  rank: number;
+  identity: string;
+  severity: "high" | "medium" | "low" | "hint";
+  title: string;
+  claim: string;
+  category?: string;
+  fix?: string;
+  path: string;
+  side: "head" | "base";
+  start_line: number;
+  end_line: number;
+  head_line?: number;
+  pre_existing?: boolean;
+  unproven_origin?: boolean;
+  blocking: boolean;
+  reviewers?: string[];
+  also_reported_as?: string[];
+}
+
+export interface Regression {
+  check: string;
+  test: string;
+}
+
+export interface ModelCheck {
+  finding: string;
+  status: string;
+  path: string;
+  content: string;
+  tests: string[];
+}
+
+export interface Review {
+  status: string;
+  ci: string;
+  finished: boolean;
+  failure?: string;
+  failure_hint?: string;
+  base: string;
+  head: string;
+  reviewers?: string[];
+  unfinished?: string[];
+  findings: Finding[];
+  regressions?: Regression[];
+  model_checks?: ModelCheck[];
+  omitted?: number;
+  cost_micro_usd: number;
+  cost_known: boolean;
+  note?: string;
+}
+
+export interface HistoryRecord {
+  id: string;
+  recorded_at: string;
+  review: Review;
+}
+
+export interface Home {
+  title: string;
+  ready: boolean;
+  checks?: "allowed" | "denied" | "";
+  change?: string;
+  rows: Row[];
+  history: HistoryRecord[];
+}
+
+export type EventKind =
+  | "stage"
+  | "stage_done"
+  | "reviewers"
+  | "reviewer_started"
+  | "reviewer_done"
+  | "request"
+  | "notice";
+
+export interface ReviewEvent {
+  kind: EventKind;
+  at: string;
+  stage?: string;
+  reviewer?: string;
+  request?: "finder" | "checker" | "model";
+  retry?: boolean;
+  total?: number;
+  seconds?: number;
+  text?: string;
+}
+
+export interface Result {
+  code: number;
+  record_id?: string;
+  problem?: string;
+  hint?: string;
+  review?: Review;
+}
+
+export interface EventsPage {
+  events: ReviewEvent[];
+  next: number;
+  done: boolean;
+  result?: Result;
+}
+
+export interface ReviewRequest {
+  checks: "run" | "skip";
+  model_checks: boolean;
+  note?: string;
+}
