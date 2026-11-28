@@ -182,7 +182,27 @@ function inTerminal(name: string, args: string[]) {
     .show();
 }
 const setUp = () => inTerminal("Open Trestle setup", ["init"]);
-const checkSetup = () => inTerminal("Open Trestle check", ["doctor"]);
+// checkSetup runs trestle doctor and shows its report in the output
+// channel, which stays after the command exits.
+async function checkSetup() {
+  const chosen = target();
+  if (!chosen) return;
+  output?.show(true);
+  output?.appendLine("trestle doctor");
+  const result = await startRun({
+    command: chosen.executable,
+    args: ["doctor"],
+    cwd: chosen.folder.uri.fsPath,
+    env: childEnvironment(process.env),
+    onStderrLine: (line) => output?.appendLine(line),
+  }).result;
+  for (const line of result.stdout.replace(/\r?\n$/, "").split(/\r?\n/))
+    output?.appendLine(line);
+  if (result.error)
+    void vscode.window.showErrorMessage(
+      `trestle could not be started: ${result.error.message}`,
+    );
+}
 export function activate(context: vscode.ExtensionContext) {
   output = vscode.window.createOutputChannel("Open Trestle");
   findings = vscode.languages.createDiagnosticCollection("open-trestle");

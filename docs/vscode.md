@@ -26,7 +26,8 @@ and fails when it differs from the committed copy.
 
 1. Install the `trestle` CLI, and set up the repository once with
    `trestle init`. **Open Trestle: Set Up Repository** runs `trestle init` in a
-   terminal, and **Open Trestle: Check Setup** runs `trestle doctor` in one.
+   terminal, and **Open Trestle: Check Setup** runs `trestle doctor` and shows
+   its report in the **Open Trestle** output channel.
 2. Open a local folder of the repository as a trusted workspace. A subfolder
    works too.
 3. Commit your change, then run **Open Trestle: Review Current Branch**.
