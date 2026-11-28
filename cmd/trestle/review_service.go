@@ -17,17 +17,9 @@ import (
 // sandbox. Progress arrives as events, the lines `trestle review` prints on
 // standard error arrive as notices, and the result as a reviewapp.Review.
 
-// serviceReviewRequest is what a front end asks for. base and head are empty
-// for the latest change. checks is "run", "skip" or "" for the stored answer.
-type serviceReviewRequest struct {
-	base, head  string
-	checks      string
-	modelChecks bool
-}
-
 // startServiceReview starts a review of checkout and returns at once; the
 // run's events and result follow.
-func startServiceReview(parent context.Context, checkout string, request serviceReviewRequest) *reviewapp.Run {
+func startServiceReview(parent context.Context, checkout string, request reviewapp.ReviewRequest) *reviewapp.Run {
 	ctx, cancel := context.WithCancel(parent)
 	run := reviewapp.NewRun(cancel)
 	go func() {
@@ -37,7 +29,7 @@ func startServiceReview(parent context.Context, checkout string, request service
 	return run
 }
 
-func serviceReview(ctx context.Context, checkout string, request serviceReviewRequest, run *reviewapp.Run) reviewapp.Result {
+func serviceReview(ctx context.Context, checkout string, request reviewapp.ReviewRequest, run *reviewapp.Run) reviewapp.Result {
 	repo, problem := reviewSetup(ctx, checkout, discoverSetupDirectory(ctx, checkout))
 	if problem != nil {
 		return reviewapp.Result{Code: problem.code, Problem: problem.text, Hint: strings.Join(problem.next, "\n")}
@@ -45,7 +37,7 @@ func serviceReview(ctx context.Context, checkout string, request serviceReviewRe
 	notices := &noticeWriter{emit: run.Emit}
 	defer notices.flush()
 	ctx = withReviewProgress(ctx, eventReviewProgress(run.Emit))
-	options := latestReviewOptions{base: request.base, head: request.head, format: "json", checks: request.checks == "run", noChecks: request.checks == "skip", modelChecks: request.modelChecks}
+	options := latestReviewOptions{base: request.Base, head: request.Head, format: "json", checks: request.Checks == "run", noChecks: request.Checks == "skip", modelChecks: request.ModelChecks}
 	var document bytes.Buffer
 	latest := runLatestChange(ctx, latestReviewPrinter(ctx, notices, checkout), repo, options, &document, notices)
 	result := reviewapp.Result{Code: latest.code, RecordID: latest.recordID}

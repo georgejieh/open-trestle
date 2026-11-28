@@ -1,0 +1,43 @@
+// Package tui is the full-screen terminal app that `trestle` opens on a
+// terminal: a home screen, a review with live progress, the findings with
+// their code, and the doctor checks. The trestle command supplies the
+// Backend; this package draws and reads keys, and never touches the
+// network, keys or the review pipeline itself.
+package tui
+
+import (
+	"context"
+	"errors"
+	"io"
+	"os/exec"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/georgejieh/open-trestle/internal/reviewapp"
+)
+
+// Backend is what the app asks the trestle command for.
+type Backend interface {
+	// Home is the repository's home: setup rows, change and history.
+	Home(ctx context.Context) reviewapp.Home
+	// StartReview starts a review; its events and result follow on the run.
+	StartReview(ctx context.Context, request reviewapp.ReviewRequest) *reviewapp.Run
+	// Source returns the lines of path at commit.
+	Source(ctx context.Context, commit, path string) ([]string, error)
+	// Doctor runs the checks of `trestle doctor`.
+	Doctor(ctx context.Context) []reviewapp.Section
+	// Editor is the command that opens path at line in the user's editor.
+	Editor(path string, line uint32) (*exec.Cmd, error)
+	// Command is `trestle args...`, run in this terminal, such as init.
+	Command(args ...string) *exec.Cmd
+}
+
+// Run shows the app until the user quits.
+func Run(ctx context.Context, backend Backend, in io.Reader, out io.Writer) error {
+	program := tea.NewProgram(newApp(ctx, backend), tea.WithContext(ctx), tea.WithInput(in), tea.WithOutput(out))
+	_, err := program.Run()
+	if errors.Is(err, tea.ErrProgramKilled) && ctx.Err() != nil {
+		return nil
+	}
+	return err
+}

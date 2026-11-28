@@ -570,66 +570,22 @@ where the source goes before it sends anything.
   (`trestle keys set NAME`). In each case, `trestle review` says so and exits
   `3`.
 
-`trestle init`, `trestle review` and the home screen use the most recently
+`trestle init`, `trestle review` and the terminal app use the most recently
 saved setup for this repository in `~/.local/state/open-trestle`, whether it is
 in the folder that setup proposes or in another folder beside it. A setup made
 with `--directory` in that location needs no flag later, but a setup saved
 anywhere else needs the same `--directory PATH` every time.
 
-### The home screen
+### The terminal app
 
-Running `trestle` on its own in a terminal shows a status card and numbered
-next actions, each two steps away (`trestle`, then the number):
-
-```text
-┌─ project ────────────────────────────────────────────────┐
-│ Repository  ~/src/project (on branch feature)            │
-│ Setup       ~/.local/state/open-trestle/project-1a2b3c4d │
-│ Models      finder vendor/finder-model · checker         │
-│             other/checker-model                          │
-│ Runs on     OpenRouter (https://openrouter.ai/api/v1),   │
-│             zero data retention required on every        │
-│             request                                      │
-│ Key         OPEN_TRESTLE_PROVIDER_OPENROUTER (saved in   │
-│             ~/.config/open-trestle/credentials)          │
-│ Spending    $0.60 of your $10.00 monthly limit this      │
-│             month (6%), alerts at 80% and 100% (an       │
-│             upper-bound estimate, not a bill)            │
-│ Last run    1 confirmed finding · 14 Nov 10:32 UTC ·     │
-│             1a2b3c4d5e6f → 7f8e9d0c1b2a                  │
-└──────────────────────────────────────────────────────────┘
-
-  1) Review the latest change  trestle review
-  2) See spending              trestle usage
-  3) Change the API key        trestle keys
-  4) Re-run setup              trestle init
-  5) Read the guides           docs/getting-started.md
-  Choose 1-5, or Enter to quit:
-```
-
-The card reads only local files: the setup folder, the usage folder and the
-credential store. The `Last run` row comes from `last-review.json` in the setup
-folder, a small record of the time, the status, the number of confirmed
-findings and the two commits. `trestle review`, the home screen and
-`trestle init` write it after each review, but a review that you run directly
-with `trestle local-git model-review` is not recorded. In a repository without
-a setup, the only action is `trestle init`.
-
-A row that needs action starts with `✗` or `…`, and the command that fixes it
-appears beneath it, inside the card:
-
-```text
-│ Key         ✗ OPEN_TRESTLE_PROVIDER_OPENROUTER (not set) │
-│             -> trestle keys set                          │
-│             OPEN_TRESTLE_PROVIDER_OPENROUTER             │
-```
-
-On the packaged install, the home screen also offers a last action, "Update
-Open Trestle", which runs `trestle update`. When a newer version is available,
-the card's last row is `Update`, marked `…` (see [updating](#updating)).
-[`trestle status`](commands.md#trestle-status) prints the same card without the
-actions, and [`trestle`](commands.md#trestle) covers the cases without a
-terminal.
+Running `trestle` on its own in a terminal opens the
+[terminal app](terminal-app.md). It shows the setup with anything that needs
+fixing, this repository's recent reviews, a review you can start and watch, and
+the findings next to their code. It reads only local files: the setup folder,
+the usage folder and the credential store. Each review is kept in the setup
+folder's `reviews` folder, and `last-review.json` records the last one for
+[`trestle status`](commands.md#trestle-status). A review that you run directly
+with `trestle local-git model-review` is not recorded.
 
 ### Check your setup
 
@@ -670,7 +626,7 @@ only about the one you pick, proposing its current value:
   (`<repository>-<8 hex characters>-2`, then `-3`). It goes through steps 1 to
   5 and the same consent as a first setup, proposing the current provider and
   models. The earlier folder stays as it was, and from then on `trestle review`,
-  the home screen and `trestle init` use the newest setup.
+  the terminal app and `trestle init` use the newest setup.
 - **API key.** It asks for the new key (one `*` per character), checks it as a
   first setup does, and saves it in the credential store at once. Enter on an
   empty line keeps the current key. A key exported in the shell still takes
@@ -690,7 +646,7 @@ everyday use:
 ```text
 Next commands
     trestle review          review your latest change
-    trestle                 status and next actions
+    trestle                 the terminal app
     trestle keys set NAME   replace the API key
     trestle usage           spending and limits
     trestle init            change a setting

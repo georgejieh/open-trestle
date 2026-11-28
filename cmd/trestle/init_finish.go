@@ -372,7 +372,7 @@ func (w *initWizard) sayNextCommands(keyed bool) {
 	if !w.onTerminal {
 		return
 	}
-	rows := [][2]string{{w.latestCommand(), "review your latest change"}, {"trestle", "status and next actions"}}
+	rows := [][2]string{{w.latestCommand(), "review your latest change"}, {"trestle", "the terminal app: reviews and findings"}}
 	if keyed {
 		rows = append(rows, [2]string{"trestle keys set NAME", "replace the API key"}, [2]string{"trestle usage", "spending and limits"})
 	}
@@ -896,7 +896,7 @@ func (w *initWizard) finish(setup initSetup, outcome initOutcome) (int, error) {
 	}
 	w.say("\n%s", w.style.paint(initToneHeading, "Ready for the first review"))
 	w.say("%s", w.style.paint(initToneRule, strings.Repeat("─", 26)))
-	w.say("  From now on, review your latest change with one command, run in this repository (or run trestle on its own for status and next actions):")
+	w.say("  From now on, review your latest change with one command, run in this repository (or run trestle on its own for the terminal app, with reviews and their findings):")
 	w.sayVerbatim("    " + w.latestCommand())
 	run := w.bools["run-review"]
 	if w.prompt != nil && !run {
@@ -1059,7 +1059,7 @@ func (w *initWizard) writeNextSteps(setup initSetup, outcome initOutcome) {
 		fmt.Fprintf(&b, "API key variable: %s (export it in the shell that runs the review, or save it once with `trestle keys set NAME`; the key is never written to this folder)\n", strings.Join(setup.credentials, ", "))
 	}
 	fmt.Fprintf(&b, "\nReview the latest change (HEAD against its merge base with the default branch), run in the repository:\n    %s\nA review sends the selected source to %s.\n", w.latestCommand(), setup.destination())
-	fmt.Fprintf(&b, "\nStatus and next actions: run trestle with no arguments in the repository.\n")
+	fmt.Fprintf(&b, "\nThe terminal app, with reviews and their findings: run trestle with no arguments in the repository.\n")
 	fmt.Fprintf(&b, "\nRe-run the setup checks: run `trestle init` again in the repository, or\n")
 	check := []string{"trestle", "setup", "bootstrap", "check", "--directory", dir}
 	if !setup.remote {

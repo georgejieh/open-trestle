@@ -640,9 +640,9 @@ def build_root_binaries(
 
 
 def _verify_go_mod_pins(repository: Path) -> None:
-    for directory in (".", SCANNER_DIRECTORY, GUEST_DIRECTORY):
+    for directory, language in ((".", "1.26.7"), (SCANNER_DIRECTORY, "1.25.0"), (GUEST_DIRECTORY, "1.25.0")):
         go_mod = (repository / directory / "go.mod").read_text(encoding="utf-8")
-        if "\ngo 1.25.0\n" not in go_mod or f"\ntoolchain {GO_TOOLCHAIN}\n" not in go_mod:
+        if f"\ngo {language}\n" not in go_mod or f"\ntoolchain {GO_TOOLCHAIN}\n" not in go_mod:
             raise ValueError(f"Go toolchain pin changed: {directory}/go.mod")
 
 

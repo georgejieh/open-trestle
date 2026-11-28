@@ -34,7 +34,7 @@ func TestServiceReviewReportsEventsAndTheFindings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	events, result := waitRun(t, startServiceReview(context.Background(), resolved, serviceReviewRequest{checks: "skip"}))
+	events, result := waitRun(t, startServiceReview(context.Background(), resolved, reviewapp.ReviewRequest{Checks: "skip"}))
 	if result.Code != 4 || result.Review == nil || len(transport.requests) != 2 {
 		t.Fatalf("result %+v, %d requests", result, len(transport.requests))
 	}
@@ -87,7 +87,7 @@ func TestServiceReviewWithoutASetupNamesTheFix(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, result := waitRun(t, startServiceReview(context.Background(), resolved, serviceReviewRequest{}))
+	_, result := waitRun(t, startServiceReview(context.Background(), resolved, reviewapp.ReviewRequest{}))
 	if result.Code != 3 || result.Review != nil || !strings.Contains(result.Problem, "no Open Trestle setup") || result.Hint != "trestle init" {
 		t.Fatalf("result %+v", result)
 	}

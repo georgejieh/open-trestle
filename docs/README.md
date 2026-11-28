@@ -14,6 +14,7 @@ what is out of scope.
 
 ## Use
 
+- [Terminal app](terminal-app.md): run `trestle` to start a review, watch it and read the findings next to their code.
 - [API keys](keys.md): save, list and remove provider keys.
 - [Spending limits](spending-limits.md): per-key limits and `trestle usage`.
 - [Review output and options](local-model-review.md): text, JSON, SARIF and Markdown results, ranking, the walkthrough and specialists.

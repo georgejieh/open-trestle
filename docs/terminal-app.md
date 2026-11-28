@@ -1,0 +1,122 @@
+# Terminal app
+
+Run `trestle` on its own, in a terminal, inside the Git repository you want
+reviewed. It opens a full-screen app with this repository's setup, its recent
+reviews and a review you can start and watch, and it lets you read each
+finding next to its code. Press `q` to quit.
+
+Without a terminal, or when `NO_COLOR` or `TERM=dumb` is set, `trestle` prints
+the usage text and exits `2` instead, so scripts are not affected. Every
+screen is also a command: `trestle review`, `trestle status`, `trestle doctor`,
+`trestle init`, `trestle keys` and `trestle usage`.
+
+## Home
+
+The home screen shows the setup, with the models, where reviews run, the key,
+this month's spending and any newer release. A row that needs action is marked
+`✗` or `!`, with the command that fixes it beneath it. Beside the setup are the
+recent reviews of this repository, newest first, with their result and cost.
+
+| Key | Action |
+| --- | --- |
+| `r` | Review this branch (see [starting a review](#starting-a-review)). |
+| `f` | Open the findings of the last review. |
+| `↑` `↓`, `Enter` | Choose a recent review and open its findings. |
+| `s` | Run `trestle init` to set up or check this repository. |
+| `k` | Run `trestle keys`. |
+| `u` | Run `trestle usage`. |
+| `d` | Run the [doctor](#doctor) checks. |
+| `U` | Run `trestle update`, when a newer release is available. |
+| `q`, `Esc` | Quit. |
+
+The commands that `s`, `k`, `u` and `U` run take over the terminal until they
+finish. Press Enter afterwards to return to the app.
+
+## Starting a review
+
+Before a review starts, a screen shows what it will do. A review always
+compares the committed changes of this branch with its merge base on the
+default branch, as `trestle review` does, and uncommitted changes are not
+included.
+
+| Key | Action |
+| --- | --- |
+| `c` | Turn the [repository checks](repository-checks.md) on or off for this review. They start on when you have allowed them with `trestle checks on`, and off otherwise. |
+| `m` | Turn the [model-written checks](repository-checks.md#model-written-checks) on or off. They need the repository checks. |
+| `Enter` | Start the review. |
+| `Esc` | Go back without starting. |
+
+The screen also says where the source is sent. A choice made here applies to
+this review only; `trestle checks` saves one.
+
+## A review in progress
+
+While a review runs, the app shows each stage with the time it took, each
+reviewer of a [specialist review](agent-profiles.md) with what it is doing, and
+the lines that `trestle review` prints, such as a spending warning.
+
+| Key | Action |
+| --- | --- |
+| `h` | Go back to the home screen. The review keeps running. |
+| `Esc` | Stop the review. The app asks first; `y` stops it. |
+
+When the review ends, its findings open. If you went back to the home screen,
+the app stays there and the last line says that the review finished.
+
+## Findings
+
+The findings are listed by rank, with their severity, title and place. The
+selected finding shows its claim, where it comes from, the reviewers that found
+it, its code, the suggested fix and any model-written test that proves it. The
+test regressions that the repository's own checks found are listed below the
+findings.
+
+The code comes from the reviewed commit in the repository's objects, not from
+your working tree, with the finding's lines highlighted. A finding on removed
+lines shows the base commit's lines.
+
+| Key | Action |
+| --- | --- |
+| `↑` `↓`, `j` `k` | Choose a finding. |
+| `o` | Open the file at the finding's line in your editor. |
+| `c` | Copy the suggested fix to the clipboard. |
+| `t` | Show or hide the model-written test. |
+| `Esc` | Go back to the home screen. |
+
+`o` uses `VISUAL`, then `EDITOR`, and otherwise the first of `nano`, `vi` and
+`notepad` that is installed. It starts the editor directly, without a shell,
+and opens only a file inside this repository. For `vi`, `vim`, `nvim`, `nano`,
+`emacs`, `micro`, `hx`, `kak`, `code`, `codium`, `subl` and `zed` it opens the
+finding's line. A finding on removed lines has nothing to open.
+
+`c` copies through the terminal (OSC 52). Some terminals do not allow it, or
+ask first.
+
+The text of a finding is model output, and it may quote the repository. The app
+shows it as plain text and never runs or applies it. Check a fix against the
+source before you use it.
+
+## Doctor
+
+`d` runs the checks of [`trestle doctor`](commands.md#trestle-doctor) without
+the live network checks, and lists each problem with the command that fixes
+it.
+
+| Key | Action |
+| --- | --- |
+| `↑` `↓`, `PgUp` `PgDn` | Scroll. |
+| `r` | Run the checks again. |
+| `s` | Run `trestle init`. |
+| `Esc` | Go back to the home screen. |
+
+## Review history
+
+Every review that `trestle review` or the app runs is kept in the setup
+folder's `reviews` folder, the 50 newest of them. Each record holds the review
+as you read it, never source, prompts, model replies or keys. See
+[environment and files](environment-and-files.md).
+
+## Colors
+
+The app asks the terminal for its background color and uses a dark or a light
+palette to match. Colors that mark severity also differ in lightness.

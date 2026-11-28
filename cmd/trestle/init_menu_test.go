@@ -324,7 +324,7 @@ func TestInitMenusGoBackToEarlierAnswers(t *testing.T) {
 	if n := strings.Count(result.stdout, "› 1) OpenRouter"); n != 1 {
 		t.Fatalf("after back the provider menu did not start on the earlier choice (%d frames on OpenRouter)", n)
 	}
-	initAssertOutput(t, result, "Enter accepts the highlighted answer; Esc goes back.", "Choose: Ollama Cloud (remote, needs an API key)", "Next commands", "trestle review --directory", "status and next actions", "trestle keys set NAME   replace the API key", "trestle init --directory")
+	initAssertOutput(t, result, "Enter accepts the highlighted answer; Esc goes back.", "Choose: Ollama Cloud (remote, needs an API key)", "Next commands", "trestle review --directory", "the terminal app: reviews and findings", "trestle keys set NAME   replace the API key", "trestle init --directory")
 	if strings.Contains(result.stdout, "(1-5)") {
 		t.Fatal("numbered line prompts were shown beside the menus")
 	}

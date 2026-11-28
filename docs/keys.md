@@ -129,10 +129,10 @@ of printable ASCII without spaces, at most 4096 bytes.
 
 `remove` deletes only the saved file. A variable set in the shell is still
 used. The other exit codes are in
-[exit codes](exit-codes.md#keys-usage-and-the-home-screen).
+[exit codes](exit-codes.md#keys-usage-and-the-terminal-app).
 
-From the [home screen](getting-started.md#running-it-again), "Change the API
-key" runs `trestle keys set` for the setup's key variable.
+In the [terminal app](terminal-app.md), `k` runs `trestle keys`, and a key
+row that needs action names the `trestle keys set` command to run.
 
 ## Where keys are stored
 

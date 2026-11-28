@@ -29,7 +29,7 @@ Every change includes focused tests for its behavior and its boundary conditions
 
 ## Building and testing
 
-The root module declares Go 1.25.0 and a `toolchain go1.26.11` line, which CI pins with `GOTOOLCHAIN=go1.26.11`. Set `GOWORK=off` so that a local workspace file cannot change the build. From the repository root:
+The root module declares Go 1.26.7 and a `toolchain go1.26.11` line, which CI pins with `GOTOOLCHAIN=go1.26.11`. Set `GOWORK=off` so that a local workspace file cannot change the build. From the repository root:
 
 ```sh
 GOWORK=off go build -o trestle ./cmd/trestle
@@ -68,7 +68,7 @@ Make one coherent change per commit. A commit should normally add or change one 
 
 A new dependency needs an explicit review of its license, maintenance, security and supply chain. Pin dependencies through the native package manager. Do not add a library only to replace a small standard-library capability.
 
-The root runtime declares Go 1.25.0, is built with Go 1.26.11 and does not import Betterleaks. The scanner module in `workers/secret-scanner` also declares Go 1.25.0 and uses Go 1.26.11. It pins these things:
+The root runtime declares Go 1.26.7, is built with Go 1.26.11 and does not import Betterleaks. The scanner module in `workers/secret-scanner` declares Go 1.25.0 and also uses Go 1.26.11. It pins these things:
 
 - Betterleaks v1.8.1 at commit `5eab48332cc48565864514e3bc6de89df091a7c4`;
 - the embedded config hash of its 417 rules;

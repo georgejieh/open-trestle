@@ -4,7 +4,7 @@ This page is for operators who build, package, install and recover Open Trestle 
 
 ## Build
 
-The root module and the isolated secret-scanner module both declare Go 1.25.0 and are built with Go 1.26.11. Keep the two toolchains separate, and turn off workspace discovery for both:
+The root module declares Go 1.26.7 and the isolated secret-scanner module Go 1.25.0, and both are built with Go 1.26.11. Keep the two toolchains separate, and turn off workspace discovery for both:
 
 ```sh
 GOWORK=off GOTOOLCHAIN=go1.26.11 go mod verify

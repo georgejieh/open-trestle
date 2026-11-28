@@ -18,6 +18,11 @@ import (
 // fetches or replace objects. Output is bounded; a larger answer is truncated
 // and reported, never streamed.
 func initGit(ctx context.Context, directory string, args ...string) (string, bool, error) {
+	return initGitLimit(ctx, directory, 16384, args...)
+}
+
+// initGitLimit is initGit keeping at most limit bytes of output.
+func initGitLimit(ctx context.Context, directory string, limit int, args ...string) (string, bool, error) {
 	git, err := exec.LookPath("git")
 	if err != nil {
 		return "", false, errors.New("git is not installed or not on PATH")
@@ -34,7 +39,7 @@ func initGit(ctx context.Context, directory string, args ...string) (string, boo
 	}
 	command.Stderr = io.Discard
 	command.WaitDelay = time.Second
-	output := &initGitOutput{limit: 16384}
+	output := &initGitOutput{limit: limit}
 	command.Stdout = output
 	if err := command.Run(); err != nil {
 		return "", false, err

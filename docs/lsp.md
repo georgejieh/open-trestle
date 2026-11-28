@@ -1,6 +1,6 @@
 # Read-only LSP diagnostics
 
-The daemon and the surfaces that depend on it are frozen: no new work is planned, and they may be removed. For reviews, use `trestle review`, the `trestle` home screen or the [VS Code command](vscode.md).
+The daemon and the surfaces that depend on it are frozen: no new work is planned, and they may be removed. For reviews, use `trestle review`, the `trestle` terminal app or the [VS Code command](vscode.md).
 
 `trestle lsp` is a Language Server Protocol 3.17 server that shows Open Trestle's verified review findings as diagnostics in an editor. It is read-only, so it cannot start a review, edit files or publish anything. It serves the findings of existing reviews through the protocol's pull-diagnostic interface.
 

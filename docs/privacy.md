@@ -83,7 +83,7 @@ line saying so. See
 | `trestle init` and `trestle keys set`, OpenRouter | One GET `/api/v1/key` to check a new key | The key as a bearer credential. No source. It costs nothing. |
 | `trestle init`, if you give an evidence page | One HTTPS GET of the public page you name, after you confirm. It follows up to two redirects, goes only to public addresses, and is limited to 8 MiB and 20 seconds. | No key, cookie, repository content or query string. Only its SHA-256 is kept. |
 | `trestle init`, Ollama | One GET `/api/tags` to your local Ollama, and with your agreement one fixed test message | Loopback only. |
-| The home screen and `trestle review`, packaged install | One GET `https://api.github.com/repos/georgejieh/open-trestle/releases?per_page=20`, at most once a day, cached in the state folder | No credential or identifier, and a fixed `User-Agent: open-trestle-update`. GitHub sees your address. Turn it off with `OPEN_TRESTLE_UPDATE_CHECK=off`. |
+| The terminal app and `trestle review`, packaged install | One GET `https://api.github.com/repos/georgejieh/open-trestle/releases?per_page=20`, at most once a day, cached in the state folder | No credential or identifier, and a fixed `User-Agent: open-trestle-update`. GitHub sees your address. Turn it off with `OPEN_TRESTLE_UPDATE_CHECK=off`. |
 | `trestle update` | The same release list, then the build you choose from GitHub's asset hosts | Nothing about you. |
 
 On a development install, the update check reads only a local folder and makes

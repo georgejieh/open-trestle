@@ -177,21 +177,3 @@ func readUpdateCache(path string) (updateCheckCache, bool) {
 	}
 	return cache, true
 }
-
-// startUpdateNotice checks in the background while the caller prints.
-func startUpdateNotice(ctx context.Context) <-chan string {
-	notice := make(chan string, 1)
-	go func() { notice <- updateNotice(ctx) }()
-	return notice
-}
-
-// sayUpdateNotice prints the notice once it is known.
-func sayUpdateNotice(ctx context.Context, w *initWizard, notice <-chan string) {
-	select {
-	case line := <-notice:
-		if line != "" {
-			w.say("\n  %s", line)
-		}
-	case <-ctx.Done():
-	}
-}

@@ -197,3 +197,43 @@ type ModelCheck struct {
 	Content string   `json:"content"`
 	Tests   []string `json:"tests"`
 }
+
+// ReviewRequest is what a front end asks for. Base and Head are empty for
+// the latest change: HEAD against its merge base with the default branch.
+// Checks is "run" or "skip", or empty for the answer saved with `trestle
+// checks`.
+type ReviewRequest struct {
+	Base        string `json:"base,omitempty"`
+	Head        string `json:"head,omitempty"`
+	Checks      string `json:"checks,omitempty"`
+	ModelChecks bool   `json:"model_checks,omitempty"`
+}
+
+// Row is one line of a status card: State is "ok", "optional", "attention"
+// or "fail", and Next names the commands that fix it.
+type Row struct {
+	Label string   `json:"label"`
+	Value string   `json:"value"`
+	State string   `json:"state"`
+	Next  []string `json:"next,omitempty"`
+}
+
+// Section is a titled group of rows, as `trestle doctor` prints them.
+type Section struct {
+	Title string `json:"title"`
+	Rows  []Row  `json:"rows"`
+}
+
+// Home is what a front end shows first for a repository: its name, whether
+// it has a usable setup, the change a review would cover, the status rows
+// of `trestle status`, and the review history.
+type Home struct {
+	Title string `json:"title"`
+	Ready bool   `json:"ready"`
+	// Checks is the saved answer for the repository checks: "allowed",
+	// "denied", or empty when it was never given.
+	Checks  string   `json:"checks,omitempty"`
+	Change  string   `json:"change,omitempty"`
+	Rows    []Row    `json:"rows"`
+	History []Record `json:"history"`
+}

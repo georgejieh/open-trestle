@@ -292,7 +292,8 @@ class ReleasePackageTest(unittest.TestCase):
             return {**self.binding, "verified_source": "changed" if changed else "stable"}
 
         go_mod = b"module example.org/test\n\ngo 1.25.0\ntoolchain go1.26.11\n"
-        for relative in ("go.mod", f"{SCANNER}/go.mod", f"{GUEST}/go.mod"):
+        _write(root, "go.mod", go_mod.replace(b"go 1.25.0", b"go 1.26.7"))
+        for relative in (f"{SCANNER}/go.mod", f"{GUEST}/go.mod"):
             _write(root, relative, go_mod)
         for relative in ("THIRD_PARTY_LICENSES/secret-scanner/MODULES.json", "tools/model_catalog.py", "LICENSE", "NOTICE"):
             _write(root, relative, b"{}")
@@ -362,7 +363,8 @@ class DevelopmentBuildTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             go_mod = b"module example.org/test\n\ngo 1.25.0\ntoolchain go1.26.11\n"
-            for relative in ("go.mod", f"{SCANNER}/go.mod", f"{GUEST}/go.mod"):
+            _write(root, "go.mod", go_mod.replace(b"go 1.25.0", b"go 1.26.7"))
+            for relative in (f"{SCANNER}/go.mod", f"{GUEST}/go.mod"):
                 _write(root, relative, go_mod)
             go = _FakeGo(self)
             go.helper_target = "GOARCH=amd64\n\tbuild\tGOOS=windows"
@@ -403,7 +405,8 @@ class DevelopmentBuildTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             go_mod = b"module example.org/test\n\ngo 1.25.0\ntoolchain go1.26.11\n"
-            for relative in ("go.mod", f"{SCANNER}/go.mod", f"{GUEST}/go.mod"):
+            _write(root, "go.mod", go_mod.replace(b"go 1.25.0", b"go 1.26.7"))
+            for relative in (f"{SCANNER}/go.mod", f"{GUEST}/go.mod"):
                 _write(root, relative, go_mod)
             go = _FakeGo(self, binding={**binding, "version": "0.1.0-alpha.1"})
             build_helper, _ = _FakeGo.build_helper()
@@ -426,7 +429,8 @@ class DevelopmentBuildTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             go_mod = b"module example.org/test\n\ngo 1.25.0\ntoolchain go1.26.11\n"
-            for relative in ("go.mod", f"{SCANNER}/go.mod", f"{GUEST}/go.mod"):
+            _write(root, "go.mod", go_mod.replace(b"go 1.25.0", b"go 1.26.7"))
+            for relative in (f"{SCANNER}/go.mod", f"{GUEST}/go.mod"):
                 _write(root, relative, go_mod)
             build_helper, _ = _FakeGo.build_helper()
             with patch.multiple(package_secret_scanner, build_helper=build_helper, _run=_FakeGo(self).run):
@@ -612,18 +616,20 @@ class ReleaseEvidenceTest(unittest.TestCase):
 class ReleaseContractTest(unittest.TestCase):
     def test_root_go_dependency_and_legal_closure_is_pinned(self):
         go_mod = (REPOSITORY / "go.mod").read_text()
-        self.assertIn("\ngo 1.25.0\n", go_mod)
+        self.assertIn("\ngo 1.26.7\n", go_mod)
         self.assertIn("\ntoolchain go1.26.11\n", go_mod)
         for dependency in (
             "github.com/tetratelabs/wazero v1.12.0",
-            "golang.org/x/sys v0.44.0",
+            "golang.org/x/sys v0.47.0",
+            "charm.land/bubbletea/v2 v2.1.1",
+            "charm.land/lipgloss/v2 v2.1.0",
         ):
             self.assertIn(dependency, go_mod)
         for absent in ("golang.org/x/crypto", "github.com/jackc/pgx", "github.com/aws/"):
             self.assertNotIn(absent, go_mod)
 
         expected_licenses = {
-            "golang-x-sys-v0.44.0-BSD-3-Clause.txt",
+            "golang-x-sys-v0.47.0-BSD-3-Clause.txt",
             "lucide-react-1.39.0-ISC.txt",
             "react-family-19.2.8-MIT.txt",
             "wazero-v1.12.0-Apache-2.0.txt",
@@ -632,10 +638,14 @@ class ReleaseContractTest(unittest.TestCase):
         self.assertEqual({path.name for path in license_root.iterdir() if path.is_file()}, expected_licenses)
         self.assertEqual(
             {path.name for path in license_root.iterdir() if path.is_dir()},
-            {"secret-scanner", "syntax-analysis"},
+            {"secret-scanner", "syntax-analysis", "terminal-app"},
         )
+        terminal_app = {path.name for path in (license_root / "terminal-app").iterdir()}
+        self.assertEqual(len(terminal_app), 16)
+        self.assertIn("bubbletea-v2.1.1-MIT.txt", terminal_app)
         notice = (REPOSITORY / "NOTICE").read_text()
         self.assertIn("golang.org/x/sys, BSD-3-Clause", notice)
+        self.assertIn("THIRD_PARTY_LICENSES/terminal-app", notice)
         for absent in ("golang.org/x/crypto", "pgx", "AWS SDK"):
             self.assertNotIn(absent, notice)
         self.assertNotIn("launcher", notice)
