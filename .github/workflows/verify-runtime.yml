@@ -67,6 +67,9 @@ jobs:
           npm test --prefix ui
           npm run check --prefix ui
           npm run build --prefix ui
+          npm run lint:css --prefix ui
+          (cd ui && npx playwright install --with-deps chromium)
+          npm run e2e --prefix ui
           diff -r "$RUNNER_TEMP/open-trestle-webui-dist" internal/webui/dist
       - name: Verify VS Code extension
         run: |
