@@ -251,6 +251,27 @@ func TestDiscussionOfPastAndJustFinishedReviews(t *testing.T) {
 	}
 }
 
+// A review that names its branch shows it in the titles, and an older one its
+// commits only.
+func TestTitlesNameTheBranch(t *testing.T) {
+	backend := &fakeBackend{home: readyHome()}
+	a := newTestApp(t, backend)
+	named := review()
+	named.Branch = "fix/rounding"
+	a.openFindings(reviewapp.Record{ID: "20261127T091200Z-222222222222", Review: named})
+	if got := view(a); !strings.Contains(got, "Findings · fix/rounding") {
+		t.Fatalf("findings:\n%s", got)
+	}
+	a.Update(press("a"))
+	if got := view(a); !strings.Contains(got, "review of fix/rounding") {
+		t.Fatalf("discussion:\n%s", got)
+	}
+	a.openFindings(reviewapp.Record{ID: "20261126T091200Z-222222222222", Review: review()})
+	if got := view(a); strings.Contains(got, "Findings ·") {
+		t.Fatalf("an older review:\n%s", got)
+	}
+}
+
 func TestAnUnsavedReviewCannotBeDiscussed(t *testing.T) {
 	backend := &fakeBackend{home: readyHome()}
 	a := newTestApp(t, backend)

@@ -45,6 +45,8 @@ func main() {
 	}
 	if len(os.Args) >= 2 && os.Args[1] == "ui" {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		// The first signal stops it and waits; a second one ends it at once.
+		context.AfterFunc(ctx, stop)
 		code := runUI(ctx, os.Args[2:], os.Stdout, os.Stderr)
 		stop()
 		os.Exit(code)

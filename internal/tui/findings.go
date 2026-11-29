@@ -136,7 +136,11 @@ func (a *app) findingsView() string {
 		return a.screen(a.header("Findings", ""), "", a.footer([]key{{"esc", "back"}}, a.status))
 	}
 	verdict, color := reviewOutcome(*review, a.theme)
-	header := a.header("Findings", a.theme.fg(color).Render(verdict)+a.muted(strings.TrimRight("  "+short(review.Base)+" → "+short(review.Head)+"  "+cost(*review), " ")))
+	title := "Findings"
+	if review.Branch != "" {
+		title += " · " + review.Branch
+	}
+	header := a.header(title, a.theme.fg(color).Render(verdict)+a.muted(strings.TrimRight("  "+short(review.Base)+" → "+short(review.Head)+"  "+cost(*review), " ")))
 	keys := []key{{"↑↓", "finding"}, {"a", "discuss"}, {"o", "open"}, {"c", "copy fix"}, {"t", "test"}, {"pgdn", "scroll"}, {"?", "help"}, {"esc", "back"}}
 	if len(review.Findings) == 0 {
 		keys = []key{{"pgdn", "scroll"}, {"?", "help"}, {"esc", "back"}}

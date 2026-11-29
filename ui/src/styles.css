@@ -554,7 +554,8 @@ kbd {
     padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2);
   }
 
-  .live-detail {
+  .live-detail,
+  .live-row ~ .live-row {
     display: none;
   }
 
@@ -1488,18 +1489,35 @@ kbd {
 .findings-layout {
   display: grid;
   flex: 1;
-  grid-template-areas:
-    "list detail"
-    "list aside";
+  grid-template-areas: "list detail";
   grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
-  grid-template-rows: auto 1fr;
 }
 
+/* Wide windows: the list, the finding and its discussion scroll on their own. */
 @media (min-width: 1200px) {
+  .findings {
+    display: grid;
+    grid-template-rows: auto minmax(520px, 1fr);
+    height: 100vh;
+  }
+
   .findings-layout {
     grid-template-areas: "list detail aside";
-    grid-template-columns: 300px minmax(0, 1fr) 248px;
-    grid-template-rows: auto;
+    grid-template-columns: 256px minmax(0, 1fr) 312px;
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .findings-list,
+  .finding-detail,
+  .chat-log {
+    overflow-y: auto;
+  }
+}
+
+@media (min-width: 1440px) {
+  .findings-layout {
+    grid-template-columns: 300px minmax(0, 1fr) 360px;
   }
 }
 
@@ -1670,6 +1688,10 @@ kbd {
   padding: var(--space-5) var(--gutter) var(--space-6);
 }
 
+.finding-detail > * {
+  flex: none;
+}
+
 .drill-back {
   display: none;
 }
@@ -1742,20 +1764,13 @@ kbd {
 .findings-aside {
   grid-area: aside;
   min-width: 0;
-  padding: 0 var(--gutter) var(--space-6);
-}
-
-@media (min-width: 1200px) {
-  .findings-aside {
-    padding: var(--space-5) var(--space-5) var(--space-6);
-    border-left: 1px solid var(--separator);
-  }
+  min-height: 0;
 }
 
 .about dl {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-6);
 }
 
 .about dt {
@@ -1776,15 +1791,185 @@ kbd {
   gap: var(--space-1);
 }
 
+/* The discussion of a finding */
+
+.chat {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+}
+
+.chat-head,
+.chat-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+}
+
+.chat-head {
+  gap: var(--space-1);
+  border-bottom: 1px solid var(--separator);
+}
+
+.chat-form {
+  border-top: 1px solid var(--separator);
+}
+
+.chat-head .back-link {
+  align-self: flex-start;
+}
+
+.chat-log {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-height: 0;
+  padding: var(--space-4);
+}
+
+.chat-log:focus-visible {
+  outline-offset: -2px;
+}
+
+.chat-turn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.chat-asked,
+.chat-answer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  max-width: 72ch;
+}
+
+.chat-asked {
+  align-items: flex-end;
+  align-self: flex-end;
+  gap: var(--space-1);
+  max-width: 88%;
+}
+
+.chat-message {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background-color: var(--accent-soft);
+  color: var(--accent-soft-text);
+}
+
+.chat-verdict {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: var(--text-dense);
+  font-weight: 600;
+  line-height: var(--leading-dense);
+}
+
+.chat-verdict .numeric {
+  font-weight: 400;
+}
+
+.chat-log > .callout {
+  flex: none;
+}
+
+.chat-form > .callout {
+  padding: var(--space-2) var(--space-3);
+}
+
+.chat-other {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+}
+
+.chat-actions {
+  justify-content: flex-end;
+}
+
+.chat-box {
+  min-height: 76px;
+}
+
+.chat-box[aria-invalid="true"] {
+  border-color: var(--high);
+}
+
+.note::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+@media (pointer: coarse) {
+  .keys-hint {
+    display: none;
+  }
+}
+
+@media (min-width: 1200px) {
+  .findings-aside {
+    border-left: 1px solid var(--separator);
+    background-color: var(--surface);
+  }
+
+  .chat-back,
+  .chat-about,
+  .chat-open {
+    display: none;
+  }
+}
+
+/* Below 1200px the discussion takes the place of the finding. */
+@media (max-width: 1199px) {
+  .findings-aside {
+    grid-area: detail;
+  }
+
+  .findings-layout:not(.is-chatting) .findings-aside,
+  .findings-layout.is-chatting .finding-detail {
+    display: none;
+  }
+
+  .chat {
+    max-width: 920px;
+  }
+
+  .chat-head > .label {
+    font-size: var(--text-headline);
+    line-height: var(--leading-headline);
+  }
+
+  .chat-head,
+  .chat-log,
+  .chat-form {
+    padding-right: var(--gutter);
+    padding-left: var(--gutter);
+  }
+}
+
 /* The list and a finding are one drill-down below 1024px. */
 @media (max-width: 1023px) {
   .findings-layout {
     grid-template-areas:
       "list"
-      "detail"
-      "aside";
+      "detail";
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto;
+    grid-template-rows: auto 1fr;
+  }
+
+  /* A discussion needs the room of the verdict. */
+  .findings.is-chatting .verdict,
+  .findings.is-chatting .findings-head > .callout {
+    display: none;
   }
 
   .findings-list {
@@ -1809,6 +1994,12 @@ kbd {
 
   .keys {
     display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .findings {
+    min-height: calc(100vh - var(--header-room));
   }
 }
 

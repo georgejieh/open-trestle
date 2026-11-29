@@ -39,7 +39,7 @@ func TestServiceReviewReportsEventsAndTheFindings(t *testing.T) {
 		t.Fatalf("result %+v, %d requests", result, len(transport.requests))
 	}
 	review := result.Review
-	if review.Status != "findings" || review.CI != "blocked" || !review.Finished || len(review.Findings) != 1 || review.Base == "" || review.Head == "" {
+	if review.Status != "findings" || review.CI != "blocked" || !review.Finished || len(review.Findings) != 1 || review.Base == "" || review.Head == "" || review.Branch != "review" {
 		t.Fatalf("review %+v", review)
 	}
 	finding := review.Findings[0]
@@ -70,7 +70,7 @@ func TestServiceReviewReportsEventsAndTheFindings(t *testing.T) {
 			t.Fatalf("events %q lack %q", kinds, want)
 		}
 	}
-	if records := readReviewHistory(defaultSetupDirectory(resolved)); result.RecordID == "" || len(records) != 1 || records[0].ID != result.RecordID || len(records[0].Review.Findings) != 1 {
+	if records := readReviewHistory(defaultSetupDirectory(resolved)); result.RecordID == "" || len(records) != 1 || records[0].ID != result.RecordID || len(records[0].Review.Findings) != 1 || records[0].Review.Branch != "review" {
 		t.Fatalf("history %+v, record %q", records, result.RecordID)
 	}
 	joined := strings.Join(notices, "\n")
@@ -117,6 +117,43 @@ func TestRunKeepsEventsForLateReaders(t *testing.T) {
 	run.Finish(reviewapp.Result{Code: 1})
 	if !canceled || run.Result().Code != 4 {
 		t.Fatalf("canceled %v, result %+v", canceled, run.Result())
+	}
+}
+
+// A review is named by the branch it covers, made safe to show, and by none
+// when it covers no branch.
+func TestReviewedBranch(t *testing.T) {
+	checkout := latestChangeCheckout(t)
+	commit := gitRevParse(t.Context(), checkout, "HEAD")
+	for head, want := range map[string]string{"HEAD": "review", "refs/heads/base": "base", "refs/tags/v1": "", commit: ""} {
+		if got := reviewedBranch(t.Context(), checkout, head); got != want {
+			t.Errorf("%s: %q, want %q", head, got, want)
+		}
+	}
+	if got := reviewedBranch(t.Context(), checkout, "refs/heads/a\u202eb"+strings.Repeat("x", 300)); !strings.HasPrefix(got, "a?b") || len(got) > maxBranchCharacters+3 {
+		t.Errorf("unsafe name %q", got)
+	}
+	checkoutGit(t, checkout, "checkout", "-q", "--detach")
+	if got := reviewedBranch(t.Context(), checkout, "HEAD"); got != "" {
+		t.Errorf("detached: %q", got)
+	}
+}
+
+// A record saved before branch names were kept still loads.
+func TestARecordWithoutABranchLoads(t *testing.T) {
+	dir := t.TempDir()
+	head := strings.Repeat("ab", 20)
+	if _, err := recordReviewHistory(t.Context(), dir, &reviewapp.Review{Status: "no_candidates", Head: head, Findings: []reviewapp.Finding{}}); err != nil {
+		t.Fatal(err)
+	}
+	id := "20261101T090000Z-abababababab"
+	old := `{"contract":"open-trestle/review-record","schema_version":1,"record":{"id":"` + id + `","recorded_at":"2026-11-01T09:00:00Z","review":{"status":"no_candidates","ci":"pass","finished":true,"base":"","head":"` + head + `","findings":[],"cost_micro_usd":0,"cost_known":false}}}` + "\n"
+	if err := replaceProtectedFileLimit(t.Context(), filepath.Join(dir, "reviews", id+".json"), []byte(old), maxReviewRecordBytes); err != nil {
+		t.Fatal(err)
+	}
+	records := readReviewHistory(dir)
+	if len(records) != 2 || records[1].ID != id || records[1].Review.Branch != "" {
+		t.Fatalf("records %+v", records)
 	}
 }
 

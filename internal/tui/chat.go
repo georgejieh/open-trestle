@@ -21,9 +21,10 @@ type chatKey struct{ record, finding string }
 // chat is the discussion of a finding: its turns, the message being written,
 // and what the last turn reported.
 type chat struct {
-	key       chatKey
-	finding   reviewapp.Finding
-	commit    string
+	key     chatKey
+	finding reviewapp.Finding
+	// review names the reviewed branch, or its commit.
+	review    string
 	turns     []chatTurn
 	withdrawn bool
 	message   textBox
@@ -89,7 +90,7 @@ func (a *app) openChat() {
 	key := chatKey{a.findings.recordID, finding.Identity}
 	c, ok := a.chats[key]
 	if !ok {
-		c = &chat{key: key, finding: finding, commit: commitOf(a.findings.review, finding), message: textBox{limit: maxMessageBytes}}
+		c = &chat{key: key, finding: finding, review: reviewName(a.findings.review, finding), message: textBox{limit: maxMessageBytes}}
 		a.chats[key] = c
 	}
 	if discussion := discussionOf(a.findings.discussions, finding.Identity); discussion != nil && len(discussion.Turns) > c.keptTurns() {
@@ -97,6 +98,15 @@ func (a *app) openChat() {
 	}
 	c.scroll = 0
 	a.chat, a.current = c, screenChat
+}
+
+// reviewName names a review by its branch, or by the commit of the finding's
+// lines.
+func reviewName(review *reviewapp.Review, finding reviewapp.Finding) string {
+	if review.Branch != "" {
+		return review.Branch
+	}
+	return short(commitOf(review, finding))
 }
 
 func (c *chat) keptTurns() int {
@@ -295,7 +305,7 @@ func (a *app) chatView() string {
 	if waiting {
 		keys = []key{{"ctrl+c", "stop the answer"}, {"pgup", "scroll"}, {"esc", "back (the checker keeps answering)"}}
 	}
-	return a.screen(a.header("Discussion", "review of "+short(c.commit)), body, a.footer(keys, a.status))
+	return a.screen(a.header("Discussion", "review of "+c.review), body, a.footer(keys, a.status))
 }
 
 // sentLines say what a message sends and where, before it is sent.

@@ -74,12 +74,13 @@ opens its findings.
 
 ## Findings
 
-The findings are listed by rank, with their severity, title and place. The
-selected finding shows its claim, where it comes from, the reviewers that found
-it, its code, the suggested fix and any model-written test that proves it. What
-else the review says follows: why it did not finish, reviewers that stopped, the
-test regressions that the repository's own checks found, and your note. An
-advisory finding and one withdrawn by its discussion are marked in the list.
+The top line names the reviewed branch, when the review kept it. The findings
+are listed by rank, with their severity, title and place. The selected finding
+shows its claim, where it comes from, the reviewers that found it, its code, the
+suggested fix and any model-written test that proves it. What else the review
+says follows: why it did not finish, reviewers that stopped, the test
+regressions that the repository's own checks found, and your note. An advisory
+finding and one withdrawn by its discussion are marked in the list.
 
 The code comes from the reviewed commit in the repository's objects, not from
 your working tree, with a bar beside the finding's lines. A finding on removed

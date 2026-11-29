@@ -135,12 +135,15 @@ type Review struct {
 	CI     string `json:"ci"`
 	// Finished is false when the run stopped before the end; Failure and
 	// FailureHint then say why.
-	Finished    bool     `json:"finished"`
-	Failure     string   `json:"failure,omitempty"`
-	FailureHint string   `json:"failure_hint,omitempty"`
-	Base        string   `json:"base"`
-	Head        string   `json:"head"`
-	Reviewers   []string `json:"reviewers,omitempty"`
+	Finished    bool   `json:"finished"`
+	Failure     string `json:"failure,omitempty"`
+	FailureHint string `json:"failure_hint,omitempty"`
+	Base        string `json:"base"`
+	Head        string `json:"head"`
+	// Branch is the branch that held Head when the review ran, as text safe
+	// to show. It is empty for a review of no branch, and in older records.
+	Branch    string   `json:"branch,omitempty"`
+	Reviewers []string `json:"reviewers,omitempty"`
 	// Unfinished names reviewers that did not finish, with why.
 	Unfinished  []string     `json:"unfinished,omitempty"`
 	Findings    []Finding    `json:"findings"`
