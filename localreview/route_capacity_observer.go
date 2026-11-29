@@ -2,6 +2,7 @@ package localreview
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/georgejieh/open-trestle/audit"
@@ -96,9 +97,12 @@ type observedDiscussionAuthorizer struct {
 	observer *routeFailureObserver
 }
 
-func (a observedDiscussionAuthorizer) AuthorizeDiscussion(ctx context.Context, scope audit.ReviewScope, request provider.Request, finder gateway.RouteAttemptAuthorization) (gateway.RouteAttemptAuthorization, error) {
+func (a observedDiscussionAuthorizer) AuthorizeDiscussion(ctx context.Context, scope audit.ReviewScope, request provider.Request, finder gateway.RouteAttemptAuthorization, recorded []gateway.RecordedRoute) (gateway.RouteAttemptAuthorization, error) {
 	a.observer.setStage(ProgressChecker)
-	authorization, err := a.DiscussionAuthorizer.AuthorizeDiscussion(ctx, scope, request, finder)
+	authorization, err := a.DiscussionAuthorizer.AuthorizeDiscussion(ctx, scope, request, finder, recorded)
 	a.observer.refused(err)
+	if errors.Is(err, modelhandler.ErrCheckerProposedFinding) {
+		a.observer.recordProposer()
+	}
 	return authorization, err
 }

@@ -216,7 +216,8 @@ func (m *rmModelEndpoint) serve(t *testing.T, w http.ResponseWriter, r *http.Req
 			caller = source
 		}
 	}
-	if changed.ID == "" || caller.ID == "" || changed.Stage != "changed_hunk" || caller.Stage != "direct_reference" || !strings.Contains(changed.Content, "return 10 / x") || !strings.Contains(caller.Content, "Changed(0)") || changed.Start > 2 || changed.End < 2 {
+	// A discussion's sources are its finding's, which need not be these.
+	if packet.Task != "finding_discussion" && (changed.ID == "" || caller.ID == "" || changed.Stage != "changed_hunk" || caller.Stage != "direct_reference" || !strings.Contains(changed.Content, "return 10 / x") || !strings.Contains(caller.Content, "Changed(0)") || changed.Start > 2 || changed.End < 2) {
 		t.Error("source-to-model path omitted exact changed code or its unchanged caller")
 		http.Error(w, "missing source", http.StatusBadRequest)
 		return
@@ -243,9 +244,11 @@ func (m *rmModelEndpoint) serve(t *testing.T, w http.ResponseWriter, r *http.Req
 		}
 		verdicts := []any{}
 		for _, candidate := range packet.Candidates {
-			// A discussion's saved finding cites the source that holds it.
-			if candidate.ID == "" || !slices.Contains(candidate.Evidence, changed.ID) || packet.Task == "candidate_verification" && !slices.Contains(candidate.Evidence, caller.ID) {
+			if candidate.ID == "" || packet.Task == "candidate_verification" && (!slices.Contains(candidate.Evidence, changed.ID) || !slices.Contains(candidate.Evidence, caller.ID)) {
 				t.Error("verification did not receive actual candidate/evidence identities")
+			}
+			if packet.Task == "finding_discussion" {
+				evidenceIDs = candidate.Evidence
 			}
 			outcome, severity := "verified", "high"
 			switch m.mode {
@@ -770,6 +773,15 @@ func (rmIndexSource) ContextPlan(context.Context, evidence.RepositoryIdentity, e
 		Items:    []review.ContextPlanItem{{Stage: review.ContextStageDirectReference, Path: "caller.go", StartLine: 2, EndLine: 2, Rank: 1, Depth: 1}},
 		Changed:  []review.ContextPlanDefinition{{Path: "a.go", StartLine: 2, EndLine: 2, Dependents: 1}},
 	}, nil
+}
+
+// FocusedContextPlan is ContextPlan for a.go, and nothing for other files.
+func (s rmIndexSource) FocusedContextPlan(ctx context.Context, repository evidence.RepositoryIdentity, base, head evidence.RevisionIdentity, paths []string) (review.ContextPlan, error) {
+	plan, err := s.ContextPlan(ctx, repository, base, head)
+	if !slices.Contains(paths, "a.go") {
+		plan.Items, plan.Changed = nil, nil
+	}
+	return plan, err
 }
 
 func rmRevisions(t *testing.T, f *rmModelFixture) (evidence.RevisionIdentity, evidence.RevisionIdentity) {

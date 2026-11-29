@@ -200,7 +200,8 @@ type Discussion struct {
 // DiscussionResult is how a turn ended. Code is the exit code `trestle
 // discuss` returns. Problem and Hint say why no answer came, as Result's do.
 // Turn is the turn when the checker answered, and Discussion the finding's
-// whole conversation once the turn was kept. Notices are the lines `trestle
+// whole conversation once the turn was kept. When the checker answered but
+// the turn could not be kept, Code is 1 and Problem is set beside Turn. Notices are the lines `trestle
 // discuss` prints on standard error, such as a spending warning.
 type DiscussionResult struct {
 	Code       int             `json:"code"`
@@ -233,6 +234,23 @@ type Finding struct {
 	Blocking       bool     `json:"blocking"`
 	Reviewers      []string `json:"reviewers,omitempty"`
 	AlsoReportedAs []string `json:"also_reported_as,omitempty"`
+	// Finders are the routes whose models proposed the finding, and Evidence
+	// the IDs of the sources its verdict cites. A discussion needs both; a
+	// review saved without them keeps neither.
+	Finders  []Route  `json:"finders,omitempty"`
+	Evidence []string `json:"evidence,omitempty"`
+}
+
+// Route names a model route a review used, as the setup declared it. Record
+// is the identity of the route's registry record.
+type Route struct {
+	Record       string `json:"record"`
+	Zone         string `json:"zone"`
+	Provider     string `json:"provider"`
+	Adapter      string `json:"adapter"`
+	Connection   string `json:"connection"`
+	Model        string `json:"model"`
+	ModelVersion string `json:"model_version,omitempty"`
 }
 
 // Regression is a test that passed on base and fails on head.

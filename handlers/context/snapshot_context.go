@@ -27,11 +27,11 @@ const (
 // boundedSnapshotContextPlan is snapshotContextPlan within its share of the
 // review's time. A plan that runs out of it is abandoned, and the review
 // keeps the changed lines and what it already selected.
-func (h *Handler) boundedSnapshotContextPlan(ctx context.Context, scope audit.ReviewScope, at time.Time, base sourceoutput.Snapshot, change changecodec.Result, contents map[string][]byte, expires *time.Time) (review.ContextPlan, controlplane.RunFailure) {
+func (h *Handler) boundedSnapshotContextPlan(ctx context.Context, scope audit.ReviewScope, at time.Time, base sourceoutput.Snapshot, change changecodec.Result, seeds []string, contents map[string][]byte, expires *time.Time) (review.ContextPlan, controlplane.RunFailure) {
 	bounded, cancel := review.WithContextPlanDeadline(ctx)
 	defer cancel()
 	planExpires := *expires
-	plan, failure := h.snapshotContextPlan(bounded, scope, at, base, change, contents, &planExpires)
+	plan, failure := h.snapshotContextPlan(bounded, scope, at, base, change, seeds, contents, &planExpires)
 	if failure != 0 && review.ContextPlanAbandoned(ctx, bounded) {
 		return review.UnavailableContextPlan(review.ContextIndexOverBudget), 0
 	}
@@ -43,8 +43,9 @@ func (h *Handler) boundedSnapshotContextPlan(ctx context.Context, scope audit.Re
 // already loaded, analysing their Go files in process: the head's Go files
 // and the base versions of the changed files; other languages need the
 // repository index's worker processes. It serves a review without a
-// repository index, or whose index could not be used.
-func (h *Handler) snapshotContextPlan(ctx context.Context, scope audit.ReviewScope, at time.Time, base sourceoutput.Snapshot, change changecodec.Result, contents map[string][]byte, expires *time.Time) (review.ContextPlan, controlplane.RunFailure) {
+// repository index, or whose index could not be used. With seeds it plans for
+// the changes to those files alone.
+func (h *Handler) snapshotContextPlan(ctx context.Context, scope audit.ReviewScope, at time.Time, base sourceoutput.Snapshot, change changecodec.Result, seeds []string, contents map[string][]byte, expires *time.Time) (review.ContextPlan, controlplane.RunFailure) {
 	analyzer, err := semanticimpact.NewGoSyntaxAnalyzer(syntaxanalysis.DefaultLimits())
 	if err != nil {
 		return review.ContextPlan{}, controlplane.RunFailureInternal
@@ -98,7 +99,12 @@ func (h *Handler) snapshotContextPlan(ctx context.Context, scope audit.ReviewSco
 		changes = append(changes, repoindex.ChangeOf(headPath, basePath, baseContent, headContent))
 	}
 	repoindex.SortChanges(changes)
-	plan, err := reviewcontext.Plan(ctx, headGraph, baseGraph, changes, reviewcontext.DefaultLimits())
+	var plan review.ContextPlan
+	if len(seeds) > 0 {
+		plan, err = reviewcontext.PlanFiles(ctx, headGraph, baseGraph, changes, seeds, reviewcontext.DefaultLimits())
+	} else {
+		plan, err = reviewcontext.Plan(ctx, headGraph, baseGraph, changes, reviewcontext.DefaultLimits())
+	}
 	if err != nil {
 		return review.ContextPlan{}, controlplane.RunFailureCanceled
 	}
