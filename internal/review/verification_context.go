@@ -152,6 +152,9 @@ type verificationContextWire struct {
 	// check_runs, unchanged.
 	CheckRuns  *checkRunsWire              `json:"check_runs,omitempty"`
 	Candidates []verificationCandidateWire `json:"candidates"`
+	// Discussion exists only on a finding discussion request, whose task is
+	// finding_discussion; absent, it leaves verification bytes unchanged.
+	Discussion *discussionWire `json:"discussion,omitempty"`
 }
 
 type verificationCandidateWire struct {

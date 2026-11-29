@@ -47,6 +47,9 @@ const (
 	// FieldRoleCheckRunText is one run name, reason or test ID of a
 	// check_runs object (generation version 11, verification version 10).
 	FieldRoleCheckRunText FieldRole = "check_run_text"
+	// FieldRoleDiscussionText is the message, or an earlier message or answer,
+	// of a finding discussion request's discussion object.
+	FieldRoleDiscussionText FieldRole = "discussion_text"
 )
 
 func (role FieldRole) valid() bool {
@@ -54,7 +57,7 @@ func (role FieldRole) valid() bool {
 	case FieldRoleSourcePath, FieldRoleSourceContent, FieldRoleSourceOmissionPath,
 		FieldRoleMemoryPath, FieldRoleMemorySymbol, FieldRoleMemoryText,
 		FieldRoleCandidateTitle, FieldRoleCandidateClaim, FieldRoleCandidatePath,
-		FieldRoleStatedIntentText, FieldRoleCheckRunText:
+		FieldRoleStatedIntentText, FieldRoleCheckRunText, FieldRoleDiscussionText:
 		return true
 	default:
 		return false

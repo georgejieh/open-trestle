@@ -23,10 +23,12 @@ import (
 // numbers, so they add no scanned field. Each check_runs run name, reason,
 // regression ID, new-failure ID and stopped-running ID is repository text,
 // scanned as check_run_text; its source, authority, commit IDs, scope,
-// states, counts and test_authoring are host-derived.
+// states, counts and test_authoring are host-derived. A discussion's message
+// and each earlier message and answer are scanned as discussion_text; its
+// authority, request, verdicts, risk flags and count are host-derived.
 const (
 	generationSanitizableWireShapeIdentity   = "59841d54cf9474ebf0f1f2c95c07eb7d79e02c0dc53e15c3b9f72334c6563dae"
-	verificationSanitizableWireShapeIdentity = "82ee19efd9e8210974cd8d480ae0398fc01e4bd2c607dabd9635626d876ec507"
+	verificationSanitizableWireShapeIdentity = "117feb49f90aa4b17a290bf7f5ea51541581ef307ef9630d16feca159c97a5c7"
 )
 
 func wireShapeIdentity(root reflect.Type) string {
@@ -106,7 +108,7 @@ func parseSanitizableRequest(request provider.Request, reviewScopeIdentity strin
 			return sanitizedRequestDocument{}, ErrInvalidSanitizedModelRequest
 		}
 		wire, err := decodeVerificationContextWire(request.Payload())
-		if err != nil || wire.SchemaVersion != modelVerificationContextVersion || wire.Task != "candidate_verification" {
+		if err != nil || wire.SchemaVersion != modelVerificationContextVersion || !validVerificationTask(wire) {
 			return sanitizedRequestDocument{}, ErrInvalidSanitizedModelRequest
 		}
 		document := sanitizedRequestDocument{verification: &wire}
@@ -121,6 +123,7 @@ func parseSanitizableRequest(request provider.Request, reviewScopeIdentity strin
 				sanitizedFieldReference{FieldRoleCandidatePath, &candidate.Path},
 			)
 		}
+		document.fields = appendDiscussionFieldReferences(document.fields, wire.Discussion)
 		return document, nil
 	default:
 		return sanitizedRequestDocument{}, ErrInvalidSanitizedModelRequest
@@ -184,6 +187,20 @@ func appendCheckRunsFieldReferences(fields []sanitizedFieldReference, runs *chec
 				fields = append(fields, sanitizedFieldReference{FieldRoleCheckRunText, &ids[idIndex]})
 			}
 		}
+	}
+	return fields
+}
+
+// appendDiscussionFieldReferences adds the message, then each earlier turn's
+// message and answer, oldest first.
+func appendDiscussionFieldReferences(fields []sanitizedFieldReference, discussion *discussionWire) []sanitizedFieldReference {
+	if discussion == nil {
+		return fields
+	}
+	fields = append(fields, sanitizedFieldReference{FieldRoleDiscussionText, &discussion.Message})
+	for index := range discussion.EarlierTurns {
+		turn := &discussion.EarlierTurns[index]
+		fields = append(fields, sanitizedFieldReference{FieldRoleDiscussionText, &turn.Message}, sanitizedFieldReference{FieldRoleDiscussionText, &turn.Answer})
 	}
 	return fields
 }

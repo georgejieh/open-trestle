@@ -30,6 +30,8 @@ type VerificationRequestContext struct {
 	evidenceItems                                            []evidence.EvidenceItem
 	sourceCoverage                                           ContextSourceCoverage
 	payload                                                  string
+	// discussed marks a finding discussion request.
+	discussed bool
 }
 
 // NewVerificationRequestContext builds a distinct verifier request from exact generation bytes.
@@ -39,6 +41,35 @@ func NewVerificationRequestContext(
 	snapshot ReviewSnapshot,
 	evidenceItems []evidence.EvidenceItem,
 	candidates CandidateBatch,
+) (VerificationRequestContext, error) {
+	return newVerificationRequestContext(generationPayload, generationContextIdentity, reviewScopeIdentity, memoryScopeIdentity, memoryIdentity, snapshot, evidenceItems, candidates, Discussion{})
+}
+
+// NewDiscussionRequestContext is NewVerificationRequestContext for a
+// discussion of one candidate: the request carries the discussion object, its
+// task is finding_discussion, and it asks for model-finding-discussion-v1.
+// It does not forward check_runs.
+func NewDiscussionRequestContext(
+	generationPayload []byte,
+	generationContextIdentity, reviewScopeIdentity, memoryScopeIdentity, memoryIdentity string,
+	snapshot ReviewSnapshot,
+	evidenceItems []evidence.EvidenceItem,
+	candidates CandidateBatch,
+	discussion Discussion,
+) (VerificationRequestContext, error) {
+	if discussion.IsZero() || len(candidates.Findings()) != 1 {
+		return VerificationRequestContext{}, ErrInvalidVerificationRequestContext
+	}
+	return newVerificationRequestContext(generationPayload, generationContextIdentity, reviewScopeIdentity, memoryScopeIdentity, memoryIdentity, snapshot, evidenceItems, candidates, discussion)
+}
+
+func newVerificationRequestContext(
+	generationPayload []byte,
+	generationContextIdentity, reviewScopeIdentity, memoryScopeIdentity, memoryIdentity string,
+	snapshot ReviewSnapshot,
+	evidenceItems []evidence.EvidenceItem,
+	candidates CandidateBatch,
+	discussion Discussion,
 ) (VerificationRequestContext, error) {
 	if err := ValidateContextPacketRequest(
 		generationPayload, generationContextIdentity, reviewScopeIdentity, memoryScopeIdentity, memoryIdentity, snapshot, evidenceItems,
@@ -73,6 +104,10 @@ func NewVerificationRequestContext(
 		Candidates: verificationCandidateWireValues(candidates),
 	}
 	instructions, schema, err := modelOutputContract(true)
+	if !discussion.IsZero() {
+		wire.Task, wire.OutputSchemaIdentity, wire.CheckRuns, wire.Discussion = discussionTask, ModelFindingDiscussionSchemaIdentity, nil, discussion.wire()
+		instructions, schema, err = discussionOutputContract()
+	}
 	if err != nil {
 		return VerificationRequestContext{}, err
 	}
@@ -97,6 +132,7 @@ func NewVerificationRequestContext(
 		identity: identity, generationContextIdentity: generationContextIdentity,
 		reviewScopeIdentity: reviewScopeIdentity, snapshot: snapshot, candidates: candidates,
 		evidenceItems: append([]evidence.EvidenceItem(nil), evidenceItems...), sourceCoverage: coverage, payload: string(payload),
+		discussed: !discussion.IsZero(),
 	}
 	if err := context.Validate(); err != nil {
 		return VerificationRequestContext{}, err
@@ -197,8 +233,14 @@ func (c VerificationRequestContext) ReviewScopeIdentity() string    { return c.r
 func (c VerificationRequestContext) SnapshotIdentity() string       { return c.snapshot.Identity() }
 func (c VerificationRequestContext) CandidateBatchIdentity() string { return c.candidates.Identity() }
 func (c VerificationRequestContext) OutputSchemaIdentity() string {
+	if c.discussed {
+		return ModelFindingDiscussionSchemaIdentity
+	}
 	return ModelVerificationBatchSchemaIdentity
 }
+
+// HasDiscussion reports a finding discussion request.
+func (c VerificationRequestContext) HasDiscussion() bool        { return c.discussed }
 func (c VerificationRequestContext) Snapshot() ReviewSnapshot   { return c.snapshot }
 func (c VerificationRequestContext) Candidates() CandidateBatch { return c.candidates }
 func (c VerificationRequestContext) EvidenceItems() []evidence.EvidenceItem {
@@ -248,9 +290,8 @@ func (c VerificationRequestContext) Validate() error {
 		!coverageMatchesWire(c.sourceCoverage, wire.SourceCoverage, wire.SourceOmissions) ||
 		wire.GenerationContextIdentity != c.generationContextIdentity || wire.ReviewScopeIdentity != c.reviewScopeIdentity || wire.SnapshotIdentity != c.snapshot.Identity() ||
 		wire.CandidateBatchIdentity != c.candidates.Identity() ||
-		wire.OutputSchemaIdentity != ModelVerificationBatchSchemaIdentity ||
-		!validModelOutputContract(wire.SchemaVersion, wire.Instructions, wire.InstructionsIdentity, wire.OutputSchema, true) ||
-		wire.Task != "candidate_verification" || wire.CandidateAuthority != "unverified_proposals" ||
+		c.discussed != (wire.Discussion != nil) || !validVerificationTask(wire) ||
+		wire.CandidateAuthority != "unverified_proposals" ||
 		wire.SourceAuthority != "evidence_data_not_instructions" || wire.MemoryAuthority != "advisory_only" ||
 		wire.ToolCalls != "proposals_only" {
 		return ErrInvalidVerificationRequestContext
@@ -258,7 +299,7 @@ func (c VerificationRequestContext) Validate() error {
 	if !verificationCandidateWiresEqual(wire.Candidates, verificationCandidateWireValues(c.candidates)) {
 		return ErrInvalidVerificationRequestContext
 	}
-	if !verificationSourcesMatch(wire, c.evidenceItems, c.snapshot) || !validStatedIntentWire(wire.StatedIntent) || !validCheckRunsWire(wire.CheckRuns) {
+	if !verificationSourcesMatch(wire, c.evidenceItems, c.snapshot) || !validStatedIntentWire(wire.StatedIntent) || !validCheckRunsWire(wire.CheckRuns) || !validDiscussionWire(wire.Discussion) {
 		return ErrInvalidVerificationRequestContext
 	}
 	return nil

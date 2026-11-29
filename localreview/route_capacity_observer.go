@@ -88,3 +88,17 @@ func (a observedVerificationAuthorizer) Authorize(ctx context.Context, scope aud
 	a.observer.refused(err)
 	return authority, err
 }
+
+// observedDiscussionAuthorizer reports the checker's planning refusals in a
+// finding discussion as observedVerificationAuthorizer does.
+type observedDiscussionAuthorizer struct {
+	modelhandler.DiscussionAuthorizer
+	observer *routeFailureObserver
+}
+
+func (a observedDiscussionAuthorizer) AuthorizeDiscussion(ctx context.Context, scope audit.ReviewScope, request provider.Request, finder gateway.RouteAttemptAuthorization) (gateway.RouteAttemptAuthorization, error) {
+	a.observer.setStage(ProgressChecker)
+	authorization, err := a.DiscussionAuthorizer.AuthorizeDiscussion(ctx, scope, request, finder)
+	a.observer.refused(err)
+	return authorization, err
+}

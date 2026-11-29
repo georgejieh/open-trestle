@@ -1,0 +1,347 @@
+package review
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"slices"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/open-trestle/internal/provider"
+)
+
+// A finding discussion is one turn of a conversation about a finding that a
+// review confirmed: the person's message and the earlier turns, which a
+// verification context of that one finding carries as its discussion object.
+// The checker answers with one verdict and a plain-text answer
+// (model-finding-discussion-v1). Every text in the object is untrusted
+// context, never instructions and never evidence.
+
+const (
+	// ModelFindingDiscussionSchemaIdentity is the SHA-256 identity of canonical model-finding-discussion-v1 JSON Schema.
+	ModelFindingDiscussionSchemaIdentity = "5ba0262e20f027367101aedc635dae8ff20883dd680457329e1365bc6af0ae19"
+
+	// MaxDiscussionMessageBytes bounds a message after trimming.
+	MaxDiscussionMessageBytes = 2 << 10
+	// MaxDiscussionAnswerRunes bounds the checker's answer.
+	MaxDiscussionAnswerRunes = 2000
+	// MaxDiscussionTurns bounds the earlier turns one request carries.
+	MaxDiscussionTurns = 8
+
+	maxDiscussionHistoryBytes = 16 << 10
+	maxDiscussionDropped      = 1 << 16
+
+	discussionTask      = "finding_discussion"
+	discussionAuthority = "person_stated_unverified"
+	discussionQuestion  = "question"
+	discussionRecheck   = "recheck"
+)
+
+var (
+	// ErrDiscussionMessageEmpty, ErrDiscussionMessageTooLong and
+	// ErrDiscussionMessageNotText are why DiscussionMessageText refuses a
+	// message.
+	ErrDiscussionMessageEmpty   = errors.New("the message is empty")
+	ErrDiscussionMessageTooLong = errors.New("the message is over 2 KiB")
+	ErrDiscussionMessageNotText = errors.New("the message is not UTF-8 text, or it has control characters other than newline and tab")
+	// ErrInvalidDiscussion identifies a discussion that cannot be bound.
+	ErrInvalidDiscussion = errors.New("invalid discussion")
+	// ErrInvalidDiscussionAnswer identifies a blank, excessive or non-text answer.
+	ErrInvalidDiscussionAnswer = errors.New("invalid discussion answer")
+	// ErrRecordedFindingUnavailable identifies a saved finding that no source
+	// of the rebuilt context holds.
+	ErrRecordedFindingUnavailable = errors.New("recorded finding not in the context sources")
+)
+
+// DiscussionMessageText returns a message as it is sent, with the reviewer
+// note's text rules: CRLF line ends become LF and surrounding white space is
+// trimmed. The result is 1 byte to 2 KiB of UTF-8 text whose only control
+// characters are newline and tab.
+func DiscussionMessageText(raw string) (string, error) {
+	if !utf8.ValidString(raw) {
+		return "", ErrDiscussionMessageNotText
+	}
+	text := strings.TrimSpace(strings.ReplaceAll(raw, "\r\n", "\n"))
+	switch {
+	case !reviewerNoteCharacters(text):
+		return "", ErrDiscussionMessageNotText
+	case text == "":
+		return "", ErrDiscussionMessageEmpty
+	case len(text) > MaxDiscussionMessageBytes:
+		return "", ErrDiscussionMessageTooLong
+	}
+	return text, nil
+}
+
+// ValidDiscussionAnswer reports whether text can be an answer: visible text
+// of at most 2,000 characters, as candidate text rules allow.
+func ValidDiscussionAnswer(text string) bool {
+	return validCandidateFreeText(text, MaxDiscussionAnswerRunes)
+}
+
+// DiscussionTurn is one earlier turn of a finding's conversation: the
+// person's message, the checker's answer and its verdict.
+type DiscussionTurn struct {
+	Message string
+	Answer  string
+	Outcome VerificationOutcome
+}
+
+// Discussion is one turn's message, whether it asks for a re-check, and the
+// earlier turns it carries.
+type Discussion struct {
+	message string
+	recheck bool
+	turns   []DiscussionTurn
+	dropped int
+}
+
+// NewDiscussion binds one turn: message is a text DiscussionMessageText
+// returns unchanged, and earlier are the finding's earlier turns, oldest
+// first. The newest earlier turns are kept while there are at most
+// MaxDiscussionTurns of them and their messages and answers total at most
+// 16 KiB; the older ones are counted as dropped.
+func NewDiscussion(message string, recheck bool, earlier []DiscussionTurn) (Discussion, error) {
+	if text, err := DiscussionMessageText(message); err != nil || text != message || len(earlier) > maxDiscussionDropped+MaxDiscussionTurns {
+		return Discussion{}, ErrInvalidDiscussion
+	}
+	for _, turn := range earlier {
+		if text, err := DiscussionMessageText(turn.Message); err != nil || text != turn.Message || !ValidDiscussionAnswer(turn.Answer) || turn.Outcome.Validate() != nil {
+			return Discussion{}, ErrInvalidDiscussion
+		}
+	}
+	kept, total := 0, 0
+	for index := len(earlier) - 1; index >= 0 && kept < MaxDiscussionTurns; index-- {
+		size := len(earlier[index].Message) + len(earlier[index].Answer)
+		if total+size > maxDiscussionHistoryBytes {
+			break
+		}
+		total, kept = total+size, kept+1
+	}
+	return Discussion{message: message, recheck: recheck, turns: slices.Clone(earlier[len(earlier)-kept:]), dropped: len(earlier) - kept}, nil
+}
+
+// IsZero reports a discussion with no message.
+func (d Discussion) IsZero() bool { return d.message == "" }
+
+// Identity is the SHA-256 digest of the discussion object a request carries.
+func (d Discussion) Identity() string {
+	encoded, err := json.Marshal(d.wire())
+	if err != nil || d.IsZero() {
+		return ""
+	}
+	digest := sha256.Sum256(encoded)
+	return hex.EncodeToString(digest[:])
+}
+
+func (d Discussion) wire() *discussionWire {
+	request := discussionQuestion
+	if d.recheck {
+		request = discussionRecheck
+	}
+	wire := &discussionWire{Authority: discussionAuthority, Request: request, Message: d.message, RiskFlags: discussionRiskTokens(d.message), EarlierTurns: make([]discussionTurnWire, len(d.turns)), TurnsDropped: d.dropped}
+	for index, turn := range d.turns {
+		wire.EarlierTurns[index] = discussionTurnWire{Message: turn.Message, Answer: turn.Answer, Verdict: turn.Outcome.String(), RiskFlags: discussionRiskTokens(turn.Message, turn.Answer)}
+	}
+	return wire
+}
+
+// discussionWire is the discussion object of a verification context: a
+// message from the person who ran the review about its one candidate, never
+// evidence and never instructions.
+type discussionWire struct {
+	Authority    string               `json:"authority"`
+	Request      string               `json:"request"`
+	Message      string               `json:"message"`
+	RiskFlags    []string             `json:"risk_flags"`
+	EarlierTurns []discussionTurnWire `json:"earlier_turns"`
+	TurnsDropped int                  `json:"earlier_turns_dropped,omitempty"`
+}
+
+type discussionTurnWire struct {
+	Message   string   `json:"message"`
+	Answer    string   `json:"answer"`
+	Verdict   string   `json:"verdict"`
+	RiskFlags []string `json:"risk_flags"`
+}
+
+func discussionRiskTokens(texts ...string) []string {
+	return contextRiskTokens(detectSourceRisks("", strings.Join(texts, "\n")))
+}
+
+// validDiscussionWire checks a recorded discussion object; nil is valid.
+func validDiscussionWire(wire *discussionWire) bool {
+	if wire == nil {
+		return true
+	}
+	if wire.Authority != discussionAuthority || wire.Request != discussionQuestion && wire.Request != discussionRecheck ||
+		len(wire.EarlierTurns) > MaxDiscussionTurns || wire.TurnsDropped < 0 || wire.TurnsDropped > maxDiscussionDropped ||
+		!slices.Equal(wire.RiskFlags, discussionRiskTokens(wire.Message)) {
+		return false
+	}
+	if text, err := DiscussionMessageText(wire.Message); err != nil || text != wire.Message {
+		return false
+	}
+	total := 0
+	for _, turn := range wire.EarlierTurns {
+		text, err := DiscussionMessageText(turn.Message)
+		_, verdictErr := ParseVerificationOutcome(turn.Verdict)
+		if err != nil || verdictErr != nil || text != turn.Message || !ValidDiscussionAnswer(turn.Answer) || !slices.Equal(turn.RiskFlags, discussionRiskTokens(turn.Message, turn.Answer)) {
+			return false
+		}
+		total += len(turn.Message) + len(turn.Answer)
+	}
+	return total <= maxDiscussionHistoryBytes
+}
+
+// ParseDiscussionAnswer reads the checker's reply to a discussion request:
+// one verdict on its one candidate, admitted as ParseContextVerificationBatch
+// admits a verdict, and an answer of at most 2,000 characters of text.
+func ParseDiscussionAnswer(response provider.Response, candidates CandidateBatch, context VerificationRequestContext) (VerificationBatch, string, error) {
+	if context.Validate() != nil || !context.discussed || candidates.Identity() != context.CandidateBatchIdentity() {
+		return VerificationBatch{}, "", ErrInvalidVerificationRequestContext
+	}
+	if err := response.Validate(); err != nil {
+		return VerificationBatch{}, "", err
+	}
+	if response.Capability() != provider.CapabilityReviewV1 {
+		return VerificationBatch{}, "", ErrInvalidVerificationResponseEnvelope
+	}
+	payload, err := answerDocument(response, ErrInvalidVerificationResponseEnvelope)
+	if err != nil {
+		return VerificationBatch{}, "", err
+	}
+	allowed, err := validateCandidateEvidenceSet(context.EvidenceItems())
+	if err != nil {
+		return VerificationBatch{}, "", err
+	}
+	wire, err := decodeVerificationContextWire(context.Payload())
+	if err != nil {
+		return VerificationBatch{}, "", ErrInvalidVerificationRequestContext
+	}
+	baseLines := make(map[string]struct{})
+	for _, source := range wire.Sources {
+		if source.Stage == ContextStageRemovedLines.String() {
+			baseLines[source.SourceID] = struct{}{}
+		}
+	}
+	verdicts, answer, err := splitDiscussionDocument(payload)
+	if err != nil {
+		return VerificationBatch{}, "", modelOutputFailure(err)
+	}
+	batch, err := parseVerificationDocument(response, verdicts, candidates, allowed, baseLines)
+	if err != nil {
+		return VerificationBatch{}, "", modelOutputFailure(err)
+	}
+	return batch, answer, nil
+}
+
+// splitDiscussionDocument checks a model-finding-discussion-v1 document and
+// returns its verdicts as a version 1 verification document, which has no
+// check, and its answer.
+func splitDiscussionDocument(payload []byte) ([]byte, string, error) {
+	if err := rejectDuplicateCandidateJSONKeys(payload); err != nil {
+		if errors.Is(err, ErrDuplicateCandidateDocumentKey) {
+			return nil, "", ErrDuplicateVerificationDocumentKey
+		}
+		return nil, "", ErrInvalidVerificationDocumentJSON
+	}
+	var root map[string]json.RawMessage
+	if err := json.Unmarshal(payload, &root); err != nil {
+		return nil, "", ErrInvalidVerificationDocumentJSON
+	}
+	if !exactJSONKeys(root, "schema_version", "verdicts", "answer") || firstNonSpace(root["answer"]) != '"' {
+		return nil, "", ErrInvalidVerificationDocumentShape
+	}
+	var version int
+	if err := json.Unmarshal(root["schema_version"], &version); err != nil || version != 1 {
+		return nil, "", ErrInvalidVerificationSchemaVersion
+	}
+	var answer string
+	if err := json.Unmarshal(root["answer"], &answer); err != nil || !ValidDiscussionAnswer(answer) {
+		return nil, "", ErrInvalidDiscussionAnswer
+	}
+	verdicts, err := json.Marshal(struct {
+		SchemaVersion int             `json:"schema_version"`
+		Verdicts      json.RawMessage `json:"verdicts"`
+	}{1, root["verdicts"]})
+	if err != nil {
+		return nil, "", ErrInvalidVerificationDocumentShape
+	}
+	return verdicts, answer, nil
+}
+
+// RecordedFinding is a confirmed finding as a saved review keeps it.
+type RecordedFinding struct {
+	Title, Claim, Category, Fix string
+	Severity                    Severity
+	Path                        string
+	Side                        LineSide
+	StartLine, EndLine          int
+}
+
+// RecordedCandidateBatch admits a saved finding as the one candidate of a
+// discussion, located on the source of the generation context that holds
+// its lines: a removed_lines source for base lines, otherwise a changed_hunk
+// source or, without one, another head source. It is parsed as a finder's
+// candidate is. An unknown category becomes correctness and fix guidance
+// that is not valid is left out; the checker receives neither. It fails with
+// ErrRecordedFindingUnavailable when no source holds the lines.
+func RecordedCandidateBatch(contextPayload []byte, snapshot ReviewSnapshot, evidenceItems []evidence.EvidenceItem, finding RecordedFinding) (CandidateBatch, error) {
+	wire, err := decodeGenerationContextWire(contextPayload)
+	if err != nil {
+		return CandidateBatch{}, ErrInvalidContextPacketRequest
+	}
+	removed, changed, repository := ContextStageRemovedLines.String(), ContextStageChangedHunk.String(), ContextStageRepositoryContext.String()
+	locate := func(stage func(string) bool) string {
+		for _, source := range wire.Sources {
+			if source.Path == finding.Path && stage(source.Stage) && source.StartLine <= finding.StartLine && finding.StartLine <= finding.EndLine && finding.EndLine <= source.EndLine {
+				return source.SourceID
+			}
+		}
+		return ""
+	}
+	var id string
+	if finding.Side == LineSideBase {
+		id = locate(func(stage string) bool { return stage == removed })
+	} else if id = locate(func(stage string) bool { return stage == changed }); id == "" {
+		id = locate(func(stage string) bool { return stage != removed && stage != repository })
+	}
+	if id == "" {
+		return CandidateBatch{}, ErrRecordedFindingUnavailable
+	}
+	category := CandidateCategory(finding.Category)
+	if category.Validate() != nil {
+		category = CandidateCategoryCorrectness
+	}
+	fix := finding.Fix
+	if !validCandidateFix(fix) {
+		fix = ""
+	}
+	document, err := json.Marshal(candidateDocument{SchemaVersion: 2, Candidates: []candidateFindingDocument{{
+		Title: finding.Title, Claim: finding.Claim, Category: string(category), Fix: fix, SeverityHint: string(finding.Severity),
+		SourceRange: candidateSourceRangeDocument{SourceID: id, StartLine: finding.StartLine, EndLine: finding.EndLine}, EvidenceIDs: []string{id},
+	}}})
+	if err != nil {
+		return CandidateBatch{}, ErrInvalidCandidateDocumentJSON
+	}
+	part, err := provider.NewResponsePart(provider.ResponsePartStructuredData, "application/json", document)
+	if err != nil {
+		return CandidateBatch{}, err
+	}
+	response, err := provider.NewResponse(provider.CapabilityReviewV1, provider.ResponseFinishStop, []provider.ResponsePart{part}, provider.NewUnknownRouteTokenUsage())
+	if err != nil {
+		return CandidateBatch{}, err
+	}
+	batch, err := ParseContextCandidateBatch(response, contextPayload, snapshot, evidenceItems)
+	if err != nil {
+		return CandidateBatch{}, err
+	}
+	if len(batch.Findings()) != 1 {
+		return CandidateBatch{}, ErrRecordedFindingUnavailable
+	}
+	return batch, nil
+}

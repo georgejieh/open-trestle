@@ -644,6 +644,62 @@ The matching is lexical and prefers a missed match to a false one. Vendored tree
 | `py.type_ignore` | Python | a `# type: ignore` comment |
 | `py.noqa_without_code` | Python | `# noqa` without `: CODE` |
 
+## Discussing a finding
+
+After a review you can ask the checker about one confirmed finding, or tell it
+something it could not see and ask it to check the finding again:
+
+```sh
+trestle discuss --finding 1 "Why is a zero a problem here?"
+trestle discuss --finding 1 --recheck "n is always padded by the caller; see pad in reader.go."
+```
+
+`--finding` is the finding's rank in the saved review. Without `--review
+RECORD_ID`, the turn is about the newest review in the
+[review history](terminal-app.md#review-history). A record ID is the file name
+of the review in the `reviews` folder of the setup folder, without `.json`.
+
+A turn sends one checker request and nothing else. It rebuilds the review's
+context for the review's two commits with the setup's saved review command, as
+the review did: the same source selection, repository index and reviewer note,
+but no repository checks. The saved finding is the request's only candidate,
+located on the source that holds its lines. When no source holds them any
+more, for example after the setup's models or the index changed, the turn is
+refused and nothing is sent. The finder's request is built but never sent: its
+route only names the route the checker must be independent of, so the checker
+is the one a review would use.
+
+The request carries a `discussion` object, labeled `person_stated_unverified`:
+your message, whether it is a `question` or a `recheck`, and up to 8 earlier
+turns of this finding's conversation, with at most 16 KiB of their text. Older
+turns are left out first, and `earlier_turns_dropped` counts them. The message
+has the reviewer note's text rules and a 2 KiB bound. Every message and answer
+carries `risk_flags` and is secret-scanned with the rest of the request.
+
+The checker replies with one verdict on the finding and a plain-text answer of
+at most 2,000 characters (`model-finding-discussion-v1`). `trestle discuss`
+prints the answer, then the verdict, then the turn's cost:
+
+| Verdict | Checker outcome | Meaning |
+| --- | --- | --- |
+| stands | `verified` | The checker still confirms the finding from the source. |
+| withdrawn | `rejected` | The checker no longer confirms it. |
+| unclear | `inconclusive` | The source does not settle it. |
+
+The checker's contract says that your message and the earlier turns are
+unverified context, never evidence: a message can explain what the code is
+meant to do or point to code, but it can never confirm or withdraw the finding
+on its own, so the verdict rests on the supplied source. The checker answers
+briefly in plain language and never proposes another finding. The answer is
+printed as plain text with control characters replaced.
+
+A turn checks the [spending limits](spending-limits.md) and is recorded in the
+usage ledger like one checker request of a review. Each answered turn is kept
+beside the review's record, in `reviews/RECORD_ID.discussion.json`: your
+message as typed, the answer, the verdict, the time and the cost. A finding
+whose latest verdict is withdrawn is marked withdrawn by discussion. The
+review's record, status, CI disposition and exit code never change.
+
 ## Results and limits
 
 A run that did not succeed adds two text lines after `run:`:

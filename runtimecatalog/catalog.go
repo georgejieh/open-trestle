@@ -32,6 +32,11 @@ func NewPipelineCatalog(mode controlplane.ReviewRunMode, handlers []controlplane
 	if mode == controlplane.ReviewRunLocal && len(handlers) == 3 {
 		expected = expected[:3]
 	}
+	// A local finding discussion ends with the checker's answer, so it has no
+	// publication readiness task.
+	if mode == controlplane.ReviewRunLocal && len(handlers) == 7 {
+		expected = expected[:7]
+	}
 	if mode == controlplane.ReviewRunRequired {
 		expected = append(expected, controlplane.TaskPublishResult)
 	}

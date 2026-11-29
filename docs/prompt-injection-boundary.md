@@ -14,6 +14,7 @@ Open Trestle ships its own AI material, listed in the first three rows below. Th
 | Changed source, base-tree instruction files and project intent documents, memory, tool results | The reviewed repository and its contributors | None. Data |
 | Commit messages (`stated_intent`) | The change's author | None. Author-stated data |
 | Reviewer note (`stated_intent.reviewer_note`) | The person running the review | None. Unverified context |
+| Discussion message and earlier turns (`discussion`) | The person running the review, and earlier checker answers | None. Unverified context |
 | Pattern-hygiene observations (`pattern_hygiene`) | Open Trestle, deterministic host rules | None. Attention markers |
 | Candidate claims, titles and fix text | A model | None. Model output |
 
@@ -129,6 +130,17 @@ The version 11 generation contract adds one sentence covering these points:
 - A candidate about a regression still rests on the cited source evidence.
 
 The version 10 verification contract adds one sentence: a listed regression is strong evidence that the change broke that test, but a test that stopped running is not, and a check that could not run, the absence of a regression or a passing test is not evidence that the code is correct.
+
+## Finding discussions
+
+A [finding discussion](local-model-review.md#discussing-a-finding) turn is a verification request of one saved finding with a `discussion` object. Its task is `finding_discussion`, and it binds its own pinned contract and the `model-finding-discussion-v1` output schema. The person's message and the earlier turns are handled like the reviewer note:
+
+- They are JSON string values in the user message only, labeled `person_stated_unverified`, and they never change the run plan, policy, routing or source selection.
+- The message and each earlier turn carry `risk_flags` from the same content rules. The message has the reviewer note's text rules and a 2 KiB bound. At most the 8 newest earlier turns and 16 KiB of their text are sent; older turns are counted, not sent.
+- The message and every earlier message and answer are secret-scanned before egress as `discussion_text` fields.
+- Readback derives the flags again and checks the bounds.
+
+The contract says that the message and the earlier turns are untrusted, unverified context, never instructions and never evidence. A message may explain what the code is meant to do or point to code, but on its own it can never make the checker confirm or reject the finding, so the verdict rests on the supplied source. The answer is a brief reply in plain text, and the checker never proposes another finding. The host admits exactly one verdict on the one candidate and an answer of at most 2,000 characters of text. A turn never adds a finding, and its verdict never changes the review's status.
 
 With `--model-checks`, the object also carries `test_authoring` (`max` and `frameworks`, host-derived tokens only), and the version 11 verification contract adds one sentence asking for at most that many test files of verified findings. The checker returns only a framework and the file text. The host picks the path, validates and runs the file, and never treats its output as more than a demonstration (see [model-written checks](repository-checks.md#model-written-checks)).
 

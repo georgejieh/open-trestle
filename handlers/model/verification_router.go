@@ -173,43 +173,64 @@ func (a *PolicyVerificationAuthorizer) Authorize(ctx context.Context, scope audi
 	if a.Validate() != nil || ctx == nil || ctx.Err() != nil || scope.Validate() != nil || request.Validate() != nil || generation.Validate() != nil || generation.Authorization().ReviewScopeIdentity() != scope.Identity() {
 		return VerificationAuthority{}, ErrInvalidVerificationAuthority
 	}
+	authorization, err := a.authorizeIndependentOf(ctx, scope, request, generation.Authorization())
+	if err != nil {
+		return VerificationAuthority{}, err
+	}
+	return NewVerificationAuthority(request, generation, authorization, a.independence)
+}
+
+// AuthorizeDiscussion selects the checker route of a finding discussion
+// request as Authorize does, independent of finder: the route the policy
+// authorized for the rebuilt generation request, which a discussion never
+// sends.
+func (a *PolicyVerificationAuthorizer) AuthorizeDiscussion(ctx context.Context, scope audit.ReviewScope, request provider.Request, finder gateway.RouteAttemptAuthorization) (gateway.RouteAttemptAuthorization, error) {
+	if a.Validate() != nil || ctx == nil || ctx.Err() != nil || scope.Validate() != nil || request.Validate() != nil || finder.Validate() != nil || finder.ReviewScopeIdentity() != scope.Identity() {
+		return gateway.RouteAttemptAuthorization{}, ErrInvalidVerificationAuthority
+	}
+	return a.authorizeIndependentOf(ctx, scope, request, finder)
+}
+
+// authorizeIndependentOf selects and records the policy route for a
+// verification request among the routes independent of generation.
+func (a *PolicyVerificationAuthorizer) authorizeIndependentOf(ctx context.Context, scope audit.ReviewScope, request provider.Request, generation gateway.RouteAttemptAuthorization) (gateway.RouteAttemptAuthorization, error) {
 	if review.ValidateVerificationEgressRequest(request, scope.Identity()) != nil {
-		return VerificationAuthority{}, ErrInvalidVerificationAuthority
+		return gateway.RouteAttemptAuthorization{}, ErrInvalidVerificationAuthority
 	}
 	budget, err := review.ModelRequestBudgetForTransport(request, a.budget, a.transport)
 	if err != nil {
-		return VerificationAuthority{}, ErrInvalidVerificationAuthority
+		return gateway.RouteAttemptAuthorization{}, ErrInvalidVerificationAuthority
 	}
 	snapshot, err := a.inventory.Snapshot(ctx, scope)
 	if err != nil {
-		return VerificationAuthority{}, ErrVerificationAuthorizationUnavailable
+		return gateway.RouteAttemptAuthorization{}, ErrVerificationAuthorizationUnavailable
 	}
 	if snapshot.Validate() != nil {
-		return VerificationAuthority{}, ErrInvalidVerificationAuthority
+		return gateway.RouteAttemptAuthorization{}, ErrInvalidVerificationAuthority
 	}
 	independent := make([]gateway.ObservedRouteCandidate, 0, len(snapshot.routes))
 	for _, route := range snapshot.routes {
-		if gateway.VerifyIndependentRouteCandidate(a.independence, generation.Authorization(), route) == nil {
+		if gateway.VerifyIndependentRouteCandidate(a.independence, generation, route) == nil {
 			independent = append(independent, route)
 		}
 	}
 	if len(independent) == 0 {
-		return VerificationAuthority{}, ErrInvalidVerificationAuthority
+		return gateway.RouteAttemptAuthorization{}, ErrInvalidVerificationAuthority
 	}
 	routing, err := gateway.NewReviewRoutingInput(scope, request, a.requirements, a.constraints)
 	if err != nil {
-		return VerificationAuthority{}, ErrInvalidVerificationAuthority
+		return gateway.RouteAttemptAuthorization{}, ErrInvalidVerificationAuthority
 	}
 	eligibility, err := gateway.FilterEligibleRoutes(routing, budget, snapshot.registryRevision, independent)
 	if err != nil {
-		return VerificationAuthority{}, ErrInvalidVerificationAuthority
+		return gateway.RouteAttemptAuthorization{}, ErrInvalidVerificationAuthority
 	}
 	// A context shortfall is reported with its counts; it is still a refusal.
 	if refusal := gateway.RouteEligibilityRefusal(eligibility, independent); refusal != nil {
 		if _, ok := gateway.RouteContextShortfallOf(refusal); ok {
-			return VerificationAuthority{}, fmt.Errorf("%w: %w", ErrInvalidVerificationAuthority, refusal)
+			return gateway.RouteAttemptAuthorization{}, fmt.Errorf("%w: %w", ErrInvalidVerificationAuthority, refusal)
 		}
-		return VerificationAuthority{}, ErrInvalidVerificationAuthority
+		return gateway.RouteAttemptAuthorization{}, ErrInvalidVerificationAuthority
 	}
 	eligibleIDs := make(map[string]struct{})
 	for _, route := range eligibility.EligibleRoutes() {
@@ -222,28 +243,28 @@ func (a *PolicyVerificationAuthorizer) Authorize(ctx context.Context, scope audi
 		}
 	}
 	if len(observations) == 0 {
-		return VerificationAuthority{}, ErrInvalidVerificationAuthority
+		return gateway.RouteAttemptAuthorization{}, ErrInvalidVerificationAuthority
 	}
 	ranking, err := gateway.RankEligibleRoutes(eligibility, a.ranking, snapshot.performanceRevision, observations)
 	if err != nil {
-		return VerificationAuthority{}, ErrInvalidVerificationAuthority
+		return gateway.RouteAttemptAuthorization{}, ErrInvalidVerificationAuthority
 	}
 	selection, err := gateway.NewRouteSelectionReceipt(eligibility, ranking)
 	if err != nil {
-		return VerificationAuthority{}, ErrInvalidVerificationAuthority
+		return gateway.RouteAttemptAuthorization{}, ErrInvalidVerificationAuthority
 	}
 	authorization, err := gateway.NewInitialRouteAttemptAuthorization(request, selection, ranking)
-	if err != nil || gateway.VerifyIndependentRouteAuthorizations(a.independence, generation.Authorization(), authorization) != nil {
-		return VerificationAuthority{}, ErrInvalidVerificationAuthority
+	if err != nil || gateway.VerifyIndependentRouteAuthorizations(a.independence, generation, authorization) != nil {
+		return gateway.RouteAttemptAuthorization{}, ErrInvalidVerificationAuthority
 	}
 	at := a.clock.Now().UTC()
 	if at.UnixMilli() <= 0 {
-		return VerificationAuthority{}, ErrVerificationAuthorizationUnavailable
+		return gateway.RouteAttemptAuthorization{}, ErrVerificationAuthorizationUnavailable
 	}
 	if _, err := gateway.RecordRouteSelection(ctx, a.ledger, scope, selection, at); err != nil {
-		return VerificationAuthority{}, ErrVerificationAuthorizationUnavailable
+		return gateway.RouteAttemptAuthorization{}, ErrVerificationAuthorizationUnavailable
 	}
-	return NewVerificationAuthority(request, generation, authorization, a.independence)
+	return authorization, nil
 }
 func derivePolicyVerificationAuthorizerIdentity(a *PolicyVerificationAuthorizer) string {
 	if a == nil {
@@ -296,4 +317,7 @@ func (a *PolicyVerificationAuthorizer) Format(state fmt.State, verb rune) {
 	writeModelRedacted(state, verb, "policy verification authorizer", "model.PolicyVerificationAuthorizer{<redacted>}")
 }
 
-var _ VerificationAuthorizer = (*PolicyVerificationAuthorizer)(nil)
+var (
+	_ VerificationAuthorizer = (*PolicyVerificationAuthorizer)(nil)
+	_ DiscussionAuthorizer   = (*PolicyVerificationAuthorizer)(nil)
+)

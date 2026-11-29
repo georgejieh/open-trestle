@@ -2,14 +2,15 @@
 
 This page says what leaves your machine, when it leaves, and where it goes. It
 covers the commands that a person runs: `trestle init`, `trestle review`,
-`trestle update` and `trestle keys`. A deployed daemon and its GitHub webhook
+`trestle discuss`, `trestle update` and `trestle keys`. A deployed daemon and its GitHub webhook
 ingress make further requests, which [operations](operations.md) and the GitHub
 pages linked from the [docs index](README.md#operate) describe.
 
 ## The short version
 
-- Your source goes to a model only when you run a review, and only to the
-  provider your setup names. `trestle init` asks before it runs the first one.
+- Your source goes to a model only when you run a review or discuss one of its
+  findings, and only to the provider your setup names. `trestle init` asks
+  before it runs the first review.
 - With a model server on your machine, a review sends your source only to that
   server.
 - Open Trestle scans every model request for secrets twice in the secret scan
@@ -52,6 +53,19 @@ request. Read your provider's terms.
 
 The result, the setup folder and the usage ledger stay on your machine. The
 ledger holds amounts, not a key, source, prompt or reply.
+
+## What a discussion turn sends
+
+[`trestle discuss`](local-model-review.md#discussing-a-finding) sends one
+request, to the provider of the checker model only. It holds the checker's
+instructions, the same source and context that the review of those two commits
+sends, with the review's note, and the finding you ask about. It also holds
+your message and the earlier messages and answers of that finding's
+discussion, at most 8 of them. The finder's provider receives nothing. The
+whole request passes the same secret scan as a review's requests, so a secret
+in your message or in an earlier turn is masked, or the request is refused and
+nothing is sent. Your messages and the checker's answers are kept in the
+setup folder beside the review, on your machine.
 
 ## Secret scanning
 

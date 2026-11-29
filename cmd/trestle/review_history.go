@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/georgejieh/open-trestle/internal/fileauthority"
@@ -20,8 +21,10 @@ import (
 // one protected 0600 file per finished review, holding the review as a
 // person reads it (the findings' titles, claims, fixes and locations, the
 // test regressions, any kept model-written test and the reviewer's note as
-// typed), never source, prompts, model replies or keys. The newest
-// maxReviewHistory reviews are kept.
+// typed), never source, prompts, model replies or keys. Beside a record, its
+// discussion file keeps the discussions of its findings: each message as
+// typed, the checker's answer and verdict, and the turn's cost. The newest
+// maxReviewHistory reviews are kept, with their discussions.
 
 const (
 	reviewRecordContract = "open-trestle/review-record"
@@ -61,7 +64,9 @@ func recordReviewHistory(ctx context.Context, dir string, review *reviewapp.Revi
 	}
 	names := reviewRecordNames(folder)
 	for len(names) > maxReviewHistory {
-		_ = os.Remove(filepath.Join(folder, names[len(names)-1]))
+		oldest := names[len(names)-1]
+		_ = os.Remove(filepath.Join(folder, oldest))
+		_ = os.Remove(reviewDiscussionPath(dir, strings.TrimSuffix(oldest, ".json")))
 		names = names[:len(names)-1]
 	}
 	return id, nil
@@ -97,8 +102,9 @@ func reviewRecordNames(folder string) []string {
 	return names
 }
 
-// readReviewHistory returns the saved reviews of a setup, newest first. A
-// record that cannot be read is left out.
+// readReviewHistory returns the saved reviews of a setup, newest first, with
+// their discussions. A record that cannot be read is left out, and so is a
+// discussion file that cannot be read.
 func readReviewHistory(dir string) []reviewapp.Record {
 	folder := filepath.Join(dir, "reviews")
 	if info, err := os.Lstat(folder); err != nil || !fileauthority.PrivateDirectory(folder, info) {
@@ -107,6 +113,7 @@ func readReviewHistory(dir string) []reviewapp.Record {
 	records := []reviewapp.Record{}
 	for _, name := range reviewRecordNames(folder) {
 		if record, ok := readReviewRecord(filepath.Join(folder, name)); ok && record.ID+".json" == name {
+			record.Discussions, _, _ = readReviewDiscussions(dir, record.ID)
 			records = append(records, record)
 		}
 	}

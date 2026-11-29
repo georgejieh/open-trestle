@@ -132,6 +132,9 @@ type Session struct {
 	lastInvestigationResult          Result
 	routeFailures                    *routeFailureObserver
 	authored                         *authoredChecks
+	// discussing marks a finding discussion session, whose runs Discuss
+	// reads.
+	discussing bool
 }
 
 // authoredChecks collects the checks the verifier wrote.
@@ -161,7 +164,7 @@ func (s *Session) AuthoredChecks() ([]review.AuthoredCheck, int) {
 
 // NewSession transfers root ownership only on success and never starts work.
 func NewSession(o SessionOptions) (*Session, error) {
-	return newSession(o, nil, review.ContextSpecialist{})
+	return newSession(o, nil, review.ContextSpecialist{}, nil)
 }
 
 // NewSpecialistSession is NewSession with one packaged specialist profile. Its
@@ -173,10 +176,30 @@ func NewSpecialistSession(o SessionOptions, specialist review.ContextSpecialist)
 	if specialist.IsZero() {
 		return nil, ErrInvalidSession
 	}
-	return newSession(o, nil, specialist)
+	return newSession(o, nil, specialist, nil)
 }
 
-func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolicy, specialist review.ContextSpecialist) (*Session, error) {
+// discussionTurn is the saved finding and the discussion of a finding
+// discussion session.
+type discussionTurn struct {
+	finding    review.RecordedFinding
+	discussion review.Discussion
+}
+
+// NewDiscussionSession is NewSession for one turn of a finding's discussion.
+// Its run rebuilds the review's context for the prepared commits as a review
+// run does, admits finding as the one candidate, and sends the checker one
+// verification request of it that carries discussion, on the route a
+// review's checker would use, independent of the finder's; the generation
+// request is never sent. Read the turn with Discuss. It refuses check runs.
+func NewDiscussionSession(o SessionOptions, finding review.RecordedFinding, discussion review.Discussion) (*Session, error) {
+	if discussion.IsZero() || o.CheckRuns != nil {
+		return nil, ErrInvalidSession
+	}
+	return newSession(o, nil, review.ContextSpecialist{}, &discussionTurn{finding: finding, discussion: discussion})
+}
+
+func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolicy, specialist review.ContextSpecialist, turn *discussionTurn) (*Session, error) {
 	if o.RetainedMemoryInput != nil && (investigationPolicy != nil || o.Egress != EgressLocalOnly) {
 		return nil, ErrInvalidSession
 	}
@@ -410,11 +433,6 @@ func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolic
 				return nil, ErrInvalidSession
 			}
 		}
-		generation, err := modelhandler.NewGenerationHandler(store, dispatchers, ledger, o.Clock, sanitizer.ExpectedBinaryDigests())
-		if err != nil {
-			return nil, ErrInvalidSession
-		}
-		generation = generation.WithAnswerRejectionObserver(routeFailures.recordAnswerProblem)
 		var retry modelhandler.AnswerRetryGate
 		if o.AnswerRetry != nil {
 			retry = func(reserved uint64) bool {
@@ -424,31 +442,60 @@ func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolic
 				routeFailures.recordAnswerRetry()
 				return true
 			}
-			generation = generation.WithAnswerRetry(retry)
 		}
 		verificationSanitizer := o.VerificationSanitizer
 		if verificationSanitizer == nil {
 			verificationSanitizer = review.NewFixedVerificationRequestSanitizer(o.Scanner)
 		}
-		verification, err := modelhandler.NewVerificationHandler(store, dispatchers, ledger, verificationAuthority, o.Clock, verificationSanitizer)
-		if err != nil {
-			return nil, ErrInvalidSession
-		}
-		verification = verification.WithAnswerRejectionObserver(routeFailures.recordAnswerProblem)
-		if retry != nil {
-			verification = verification.WithAnswerRetry(retry)
-		}
-		if o.CheckRuns != nil && len(o.CheckRuns.TestFrameworks()) > 0 {
-			authored = &authoredChecks{}
-			verification = verification.WithAuthoredChecksObserver(authored.record)
-		}
-		readiness, err := publicationhandler.NewReadinessHandler(store, diagnosticStore, o.Clock, o.Policy.ReviewPolicyIdentity(), o.Policy.Publication(), publicationScanner)
-		if err != nil {
-			return nil, ErrInvalidSession
-		}
-		catalog, err = runtimecatalog.NewPipelineCatalog(controlplane.ReviewRunLocal, []controlplane.TaskHandler{sourceHandler, change, analysis, memory, assembly, generation, verification, readiness})
-		if err != nil {
-			return nil, ErrInvalidSession
+		if turn != nil {
+			// The saved finding stands in for the finder's answer, so the
+			// generation request is never sent; the checker's route is chosen
+			// independent of the route the context stage authorized for it.
+			candidates, err := modelhandler.NewRecordedCandidateHandler(store, o.Clock, turn.finding)
+			if err != nil {
+				return nil, ErrInvalidSession
+			}
+			discussion, err := modelhandler.NewDiscussionHandler(store, dispatchers, ledger, observedDiscussionAuthorizer{policyVerificationAuthority, routeFailures}, o.Clock, verificationSanitizer, turn.discussion)
+			if err != nil {
+				return nil, ErrInvalidSession
+			}
+			discussion = discussion.WithAnswerRejectionObserver(routeFailures.recordAnswerProblem)
+			if retry != nil {
+				discussion = discussion.WithAnswerRetry(retry)
+			}
+			catalog, err = runtimecatalog.NewPipelineCatalog(controlplane.ReviewRunLocal, []controlplane.TaskHandler{sourceHandler, change, analysis, memory, assembly, candidates, discussion})
+			if err != nil {
+				return nil, ErrInvalidSession
+			}
+		} else {
+			generation, err := modelhandler.NewGenerationHandler(store, dispatchers, ledger, o.Clock, sanitizer.ExpectedBinaryDigests())
+			if err != nil {
+				return nil, ErrInvalidSession
+			}
+			generation = generation.WithAnswerRejectionObserver(routeFailures.recordAnswerProblem)
+			if retry != nil {
+				generation = generation.WithAnswerRetry(retry)
+			}
+			verification, err := modelhandler.NewVerificationHandler(store, dispatchers, ledger, verificationAuthority, o.Clock, verificationSanitizer)
+			if err != nil {
+				return nil, ErrInvalidSession
+			}
+			verification = verification.WithAnswerRejectionObserver(routeFailures.recordAnswerProblem)
+			if retry != nil {
+				verification = verification.WithAnswerRetry(retry)
+			}
+			if o.CheckRuns != nil && len(o.CheckRuns.TestFrameworks()) > 0 {
+				authored = &authoredChecks{}
+				verification = verification.WithAuthoredChecksObserver(authored.record)
+			}
+			readiness, err := publicationhandler.NewReadinessHandler(store, diagnosticStore, o.Clock, o.Policy.ReviewPolicyIdentity(), o.Policy.Publication(), publicationScanner)
+			if err != nil {
+				return nil, ErrInvalidSession
+			}
+			catalog, err = runtimecatalog.NewPipelineCatalog(controlplane.ReviewRunLocal, []controlplane.TaskHandler{sourceHandler, change, analysis, memory, assembly, generation, verification, readiness})
+			if err != nil {
+				return nil, ErrInvalidSession
+			}
 		}
 	}
 	journal := controlplane.NewMemoryRunJournal()
@@ -466,7 +513,7 @@ func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolic
 	}
 	// This nonce binds a live opened root capability, not a pathname or Git origin.
 	rootID := digest("open-trestle/local-root-session/v1:" + hex.EncodeToString(nonce))
-	session := &Session{options: o, rootID: rootID, adapter: source.Identity(), objectStore: objects, classification: classification, catalog: catalog, store: store, diagnostics: diagnosticStore, ledger: ledger, journal: journal, coordinator: coordinator, finalizer: finalizer, issued: map[string]bool{}, admitted: map[string]bool{}, specialist: specialist, routeFailures: routeFailures, authored: authored}
+	session := &Session{options: o, rootID: rootID, adapter: source.Identity(), objectStore: objects, classification: classification, catalog: catalog, store: store, diagnostics: diagnosticStore, ledger: ledger, journal: journal, coordinator: coordinator, finalizer: finalizer, issued: map[string]bool{}, admitted: map[string]bool{}, specialist: specialist, routeFailures: routeFailures, authored: authored, discussing: turn != nil}
 	if investigationPolicy != nil {
 		profile, err := runtimecatalog.NewInvestigationProfileFromRuntimePolicy(o.Policy, o.Inventory, *investigationPolicy, dispatchers.Identity())
 		if err != nil {

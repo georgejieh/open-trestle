@@ -17,6 +17,13 @@ All notable changes to released versions of Open Trestle will be documented in t
   as what the change must do or what to focus on. The note is unverified context, never evidence,
   and is secret-scanned before it is sent. See
   [the reviewer note](docs/local-model-review.md#the-reviewer-note).
+- `trestle discuss --finding RANK MESSAGE` asks the checker about one confirmed finding of a saved
+  review, or gives it context and asks it to check the finding again (`--recheck`). A turn is one
+  checker request of that finding on the review's own source, secret-scanned and counted against
+  spending limits like a review's. The checker answers in plain text and says whether the finding
+  stands, is withdrawn or is unclear; it never adds a finding. Turns are kept beside the review in
+  its history, and the review's own result never changes. See
+  [discussing a finding](docs/local-model-review.md#discussing-a-finding).
 - `trestle review` and the first review of `trestle init` end by printing how long the review took,
   for example `Review took 2m 14s.`, on standard error. Standard output is unchanged.
 - `trestle update` shows a spinner with the elapsed time while it downloads and verifies a release.

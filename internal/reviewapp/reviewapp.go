@@ -154,11 +154,61 @@ type Review struct {
 	Note string `json:"note,omitempty"`
 }
 
-// Record is a review kept in the repository's review history.
+// Record is a review kept in the repository's review history, with the
+// discussions of its findings.
 type Record struct {
-	ID         string    `json:"id"`
-	RecordedAt time.Time `json:"recorded_at"`
-	Review     Review    `json:"review"`
+	ID          string       `json:"id"`
+	RecordedAt  time.Time    `json:"recorded_at"`
+	Review      Review       `json:"review"`
+	Discussions []Discussion `json:"discussions,omitempty"`
+}
+
+// DiscussionRequest is one turn of the discussion of a confirmed finding:
+// a message about the finding with identity Finding of the saved review
+// RecordID. Message is at most 2 KiB of text after trimming. Recheck asks the
+// checker to check the finding again with the message in mind; without it
+// the message is a question. The checker gives its verdict either way.
+type DiscussionRequest struct {
+	RecordID string `json:"record_id"`
+	Finding  string `json:"finding"`
+	Message  string `json:"message"`
+	Recheck  bool   `json:"recheck,omitempty"`
+}
+
+// DiscussionTurn is one message and the checker's reply. Verdict is
+// "stands", "withdrawn" or "unclear". Answer is model output: a front end
+// shows it, and Message, as plain text, never as markup.
+type DiscussionTurn struct {
+	At           time.Time `json:"at"`
+	Message      string    `json:"message"`
+	Recheck      bool      `json:"recheck,omitempty"`
+	Answer       string    `json:"answer"`
+	Verdict      string    `json:"verdict"`
+	CostMicroUSD uint64    `json:"cost_micro_usd"`
+	CostKnown    bool      `json:"cost_known"`
+}
+
+// Discussion is the conversation about one finding of a saved review, oldest
+// turn first. Withdrawn is set while its latest verdict is "withdrawn"; the
+// review's status, CI disposition and exit code stay as they were.
+type Discussion struct {
+	Finding   string           `json:"finding"`
+	Withdrawn bool             `json:"withdrawn,omitempty"`
+	Turns     []DiscussionTurn `json:"turns"`
+}
+
+// DiscussionResult is how a turn ended. Code is the exit code `trestle
+// discuss` returns. Problem and Hint say why no answer came, as Result's do.
+// Turn is the turn when the checker answered, and Discussion the finding's
+// whole conversation once the turn was kept. Notices are the lines `trestle
+// discuss` prints on standard error, such as a spending warning.
+type DiscussionResult struct {
+	Code       int             `json:"code"`
+	Problem    string          `json:"problem,omitempty"`
+	Hint       string          `json:"hint,omitempty"`
+	Turn       *DiscussionTurn `json:"turn,omitempty"`
+	Discussion *Discussion     `json:"discussion,omitempty"`
+	Notices    []string        `json:"notices,omitempty"`
 }
 
 // Finding is one confirmed problem. Its text is model output and may quote

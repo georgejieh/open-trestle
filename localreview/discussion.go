@@ -1,0 +1,95 @@
+package localreview
+
+import (
+	"context"
+
+	"github.com/georgejieh/open-trestle/artifact"
+	"github.com/georgejieh/open-trestle/controlplane"
+	modelhandler "github.com/georgejieh/open-trestle/handlers/model"
+	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/open-trestle/runtimecatalog"
+)
+
+// The statuses of a finding discussion turn.
+const (
+	DiscussionAnswered = "answered"
+	// DiscussionUnavailable is a saved finding whose lines no source of the
+	// rebuilt context holds, for example after the setup's models or the
+	// repository index changed.
+	DiscussionUnavailable = "unavailable"
+	DiscussionRefused     = "refused"
+	DiscussionFailed      = "failed"
+	DiscussionCanceled    = "canceled"
+)
+
+// DiscussionResult is how one finding discussion turn ended. Only an
+// answered turn has an outcome, a rationale and an answer, which are the
+// checker's model text. Detail names a known cause of a refusal or failure,
+// such as FailureDetailRouteContextInsufficient.
+type DiscussionResult struct {
+	Status    string
+	Detail    string
+	Outcome   review.VerificationOutcome
+	Rationale string
+	Answer    string
+}
+
+// Discuss runs the prepared turn of a session NewDiscussionSession made and
+// reads the checker's answer from the run's own records.
+func (s *Session) Discuss(ctx context.Context, prepared runtimecatalog.PreparedReviewRun) (DiscussionResult, error) {
+	if s == nil || !s.discussing {
+		return DiscussionResult{Status: DiscussionFailed}, ErrInvalidSession
+	}
+	result, err := s.Run(ctx, prepared)
+	if err != nil {
+		return DiscussionResult{Status: DiscussionFailed}, err
+	}
+	if result.wire.RunStatus == "not_opened" {
+		switch result.wire.Status {
+		case "canceled":
+			return DiscussionResult{Status: DiscussionCanceled}, nil
+		case "refused":
+			return DiscussionResult{Status: DiscussionRefused}, nil
+		}
+		return DiscussionResult{Status: DiscussionFailed}, nil
+	}
+	cleanup, stop := context.WithTimeout(context.Background(), localReadbackTimeout(s.options.Timeout))
+	defer stop()
+	plan, state, err := s.coordinator.Resume(cleanup, prepared.Plan().Scope())
+	if err != nil || plan.Identity() != prepared.Plan().Identity() {
+		return DiscussionResult{Status: DiscussionFailed}, ErrInvalidResult
+	}
+	switch state.Status() {
+	case controlplane.ReviewRunSucceeded:
+		task, ok := state.Task("verification")
+		if !ok || task.Status() != controlplane.TaskRuntimeSucceeded {
+			return DiscussionResult{Status: DiscussionFailed}, ErrInvalidResult
+		}
+		value, err := s.store.Get(cleanup, prepared.Plan().Scope(), task.OutputIdentity(), s.options.Clock.Now())
+		if err != nil || value.Protection() != artifact.ProtectionProcessPrivate || value.Classification() != s.classification {
+			return DiscussionResult{Status: DiscussionFailed}, ErrInvalidResult
+		}
+		answer, err := modelhandler.ParseDiscussionResultArtifact(value)
+		if err != nil {
+			return DiscussionResult{Status: DiscussionFailed}, ErrInvalidResult
+		}
+		return DiscussionResult{Status: DiscussionAnswered, Outcome: answer.Outcome, Rationale: answer.Rationale, Answer: answer.Answer}, nil
+	case controlplane.ReviewRunCanceled:
+		return DiscussionResult{Status: DiscussionCanceled}, nil
+	}
+	if task, ok := state.Task("candidates"); ok && task.Status() == controlplane.TaskRuntimeFailed && task.Failure() == controlplane.RunFailureInvalidInput {
+		return DiscussionResult{Status: DiscussionUnavailable}, nil
+	}
+	turn := DiscussionResult{Status: DiscussionFailed}
+	if state.Failure() == controlplane.RunFailurePolicy || state.Failure() == controlplane.RunFailureResourceLimit {
+		turn.Status = DiscussionRefused
+	}
+	if task, ok := state.Task("verification"); ok && task.Status() == controlplane.TaskRuntimeFailed && task.FailureReason() == controlplane.TaskFailureReasonModelOutputInvalid {
+		turn.Detail = FailureDetailModelOutputInvalid
+	} else if _, ok := s.routeFailures.contextShortfall(); ok {
+		turn.Detail = FailureDetailRouteContextInsufficient
+	} else if detail, ok := s.routeFailures.providerRefusal(state.Failure()); ok {
+		turn.Detail = detail
+	}
+	return turn, nil
+}

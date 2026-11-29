@@ -16,7 +16,7 @@ Before they accept readiness, the setup-plan parsers replay the embedded checker
 
 The runtime-status schemas constrain years to 1970 through 9999 and allow only valid Gregorian leap days. The runtime-status parsers also enforce rules that the schemas cannot express completely: calendar-valid UTC millisecond timestamps, the repository projection, unique and sorted handler kinds and components, backend compatibility, and conditional review, route, worker and publication rules.
 
-The executable review-context packet is generation context version 11, and the verification-context packet is version 11. A verification context asks for `model-verification-batch-v2`, whose verdicts may carry an optional `check`, and a version 1 answer is still read. The verification-context packet labels its candidates `c1`, `c2` and so on in `candidates[].candidate_id`, in candidate batch order. A verdict names its candidate by that label, and the host maps each label back to the candidate identity before the verdict checks. Counted source omissions are part of the request identities and coverage equations of both packets. Both may carry the optional `check_runs` object, the bounded outcomes of the repository's own checks (see [repository checks](repository-checks.md)), and the sanitized-egress receipt names those scanned fields with the role `check_run_text`.
+The executable review-context packet is generation context version 11, and the verification-context packet is version 11. A verification context asks for `model-verification-batch-v2`, whose verdicts may carry an optional `check`, and a version 1 answer is still read. The verification-context packet labels its candidates `c1`, `c2` and so on in `candidates[].candidate_id`, in candidate batch order. A verdict names its candidate by that label, and the host maps each label back to the candidate identity before the verdict checks. Counted source omissions are part of the request identities and coverage equations of both packets. Both may carry the optional `check_runs` object, the bounded outcomes of the repository's own checks (see [repository checks](repository-checks.md)), and the sanitized-egress receipt names those scanned fields with the role `check_run_text`. A verification context with a `discussion` object is a finding discussion turn: its task is `finding_discussion`, it has exactly one candidate and no `check_runs`, and it asks for `model-finding-discussion-v1`, one verdict and a plain-text `answer`. The receipt names the discussion's scanned messages and answers with the role `discussion_text`.
 
 Routing, policy, provider, and review schemas:
 
@@ -31,6 +31,7 @@ Routing, policy, provider, and review schemas:
 - `schemas/review/model-investigation-output-v1.schema.json`
 - `schemas/review/model-verification-batch-v1.schema.json`
 - `schemas/review/model-verification-batch-v2.schema.json` (adds the optional `check` of a verified verdict, see [model-written checks](repository-checks.md#model-written-checks))
+- `schemas/review/model-finding-discussion-v1.schema.json` (one verdict and a plain-text `answer`, for a [finding discussion](local-model-review.md#discussing-a-finding) turn)
 - `schemas/review/local-git-inspect-result-v1.schema.json`
 - `schemas/review/local-git-change-result-v2.schema.json`
 - `schemas/review/local-git-review-result-v2.schema.json`
@@ -97,7 +98,7 @@ The `run` member of the API response v1 envelope is the canonical receipt v1, v2
 
 The run-progress response v1 is a separate read-only HTTP envelope with exactly `contract`, `schema_version`, `request_id`, `run` and `progress`. It references the canonical receipt v1, v2 or v3. Its four axes are `change`, `deterministic`, `context` and `verification`. Each axis has a bounded state, an optional immutable artifact identity and only its declared count fields.
 
-The schema inventory contains 111 documents. The native client also validates the scope, the completed-task binding, the output identities other than context, the count equations and the checked-versus-applicable bounds. Schema validation cannot establish artifact lineage or consistency with the receipt head.
+The schema inventory contains 112 documents. The native client also validates the scope, the completed-task binding, the output identities other than context, the count equations and the checked-versus-applicable bounds. Schema validation cannot establish artifact lineage or consistency with the receipt head.
 
 The delivery-refusal response v1 is another read-only envelope, with exactly `contract`, `schema_version`, `request_id` and `refusal`. The `refusal` member is the canonical `open-trestle/webhook-delivery-refusal` v1 record, which describes an accepted webhook delivery that intake refused instead of opening its run. It holds the tenant, repository, source, deduplication key, delivery and planner identities, the reason token and the refusal time, but no delivery content. Errors use the api-response envelope.
 

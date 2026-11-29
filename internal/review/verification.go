@@ -324,7 +324,7 @@ func ParseVerificationBatch(response provider.Response, candidates CandidateBatc
 // cited, but never shows that a verified verdict's evidence covers the
 // candidate's head lines, because its line numbers are base coordinates.
 func ParseContextVerificationBatch(response provider.Response, candidates CandidateBatch, context VerificationRequestContext) (VerificationBatch, error) {
-	if context.Validate() != nil || candidates.Identity() != context.CandidateBatchIdentity() {
+	if context.Validate() != nil || context.discussed || candidates.Identity() != context.CandidateBatchIdentity() {
 		return VerificationBatch{}, ErrInvalidVerificationRequestContext
 	}
 	wire, err := decodeVerificationContextWire(context.Payload())
