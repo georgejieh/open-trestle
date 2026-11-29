@@ -78,8 +78,8 @@ The app runs the first of these that exists:
    `OPEN_TRESTLE_INSTALL_ROOT` and `XDG_DATA_HOME` are honoured;
 3. on Linux, `/usr/local/bin/trestle` from the packaged install.
 
-It starts `trestle ui --no-open --port 0` in the repository and reads the
-address from the first line `trestle ui` prints.
+It starts `trestle ui --no-open --port 0 --stop-on-eof` in the repository and
+reads the address from the first line `trestle ui` prints.
 
 ## How it is protected
 
@@ -96,7 +96,8 @@ address from the first line `trestle ui` prints.
   not log it or write it to disk, and the window runs in the private mode of
   the system's web view. WebKitGTK still creates a few small files of its own
   in `~/.local/share/dev.georgejieh.opentrestle`.
-- `trestle ui` stops when you switch repository, close the window or quit. On
-  Linux the app stops it with everything it started, and if the app ends
-  without cleaning up, the system asks `trestle ui` to stop. On Windows it runs in a job object
-  that ends it and everything it started when the app ends in any way.
+- `trestle ui` stops when you switch repository, close the window or quit. It
+  first has up to 16 seconds to finish a request it has sent, so that the cost
+  is recorded, and then everything it started is ended. If the app ends without
+  cleaning up, Linux asks `trestle ui` to stop, and on Windows it runs in a job
+  object that ends it with everything it started.

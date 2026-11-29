@@ -14,6 +14,7 @@ mod trestle;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, mpsc};
+use std::thread::JoinHandle;
 
 use serde::Serialize;
 use tauri::menu::{MenuBuilder, MenuItemBuilder, SubmenuBuilder};
@@ -82,6 +83,8 @@ struct Desktop {
     /// the running `trestle ui`. The navigation handler reads it.
     allowed: Arc<Mutex<Url>>,
     session: Mutex<Session>,
+    /// The threads that stop a `trestle ui`.
+    stopping: Mutex<Vec<JoinHandle<()>>>,
 }
 
 #[derive(Default)]
@@ -265,12 +268,12 @@ async fn start(app: &AppHandle, folder: &Path, generation: u64) -> Result<(), Pr
     let mut session = lock(&desktop.session);
     if session.generation != generation {
         // The window was switched back to the bundled page meanwhile.
-        std::thread::spawn(move || server.stop());
+        stop(app, server);
         return Ok(());
     }
     if let Some(error) = session.ended.take() {
         drop(session);
-        std::thread::spawn(move || server.stop());
+        stop(app, server);
         return Err(ended_problem(error));
     }
     session.server = Some(server);
@@ -360,6 +363,12 @@ fn take_server(app: &AppHandle) -> Option<Server> {
     session.server.take()
 }
 
+/// Stops server on its own thread. The app waits for it before it ends.
+fn stop(app: &AppHandle, server: Server) {
+    let thread = std::thread::spawn(move || server.stop());
+    lock(&app.state::<Desktop>().stopping).push(thread);
+}
+
 fn on_menu(app: &AppHandle, id: &str) {
     match id {
         RELOAD => {
@@ -376,10 +385,16 @@ fn on_menu(app: &AppHandle, id: &str) {
             let server = take_server(app);
             show(app, &app.state::<Desktop>().picker);
             if let Some(server) = server {
-                std::thread::spawn(move || server.stop());
+                stop(app, server);
             }
         }
-        QUIT => app.exit(0),
+        // Closed first, so it is gone while a `trestle ui` stops.
+        QUIT => match app.get_webview_window(WINDOW) {
+            Some(window) => {
+                let _ = window.close();
+            }
+            None => app.exit(0),
+        },
         _ => {}
     }
 }
@@ -393,6 +408,7 @@ fn main() {
             picker,
             allowed,
             session: Mutex::default(),
+            stopping: Mutex::default(),
         })
         .invoke_handler(tauri::generate_handler![
             list_recent,
@@ -433,16 +449,20 @@ fn main() {
             if let WindowEvent::Destroyed = event
                 && let Some(server) = take_server(window.app_handle())
             {
-                server.stop();
+                stop(window.app_handle(), server);
             }
         })
         .build(tauri::generate_context!())
         .expect("the app could not start");
     app.run(|app, event| {
-        if let RunEvent::Exit = event
-            && let Some(server) = take_server(app)
-        {
-            server.stop();
+        if let RunEvent::Exit = event {
+            if let Some(server) = take_server(app) {
+                stop(app, server);
+            }
+            let stopping = std::mem::take(&mut *lock(&app.state::<Desktop>().stopping));
+            for thread in stopping {
+                let _ = thread.join();
+            }
         }
     });
 }

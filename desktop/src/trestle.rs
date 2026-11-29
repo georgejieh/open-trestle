@@ -11,7 +11,7 @@ use std::process::{Child, ChildStderr, ChildStdout, Command, Stdio};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tauri::Url;
 
@@ -19,6 +19,9 @@ use tauri::Url;
 const READY: &str = "Open Trestle is running at ";
 /// How long `trestle ui` may take to print its address.
 const READY_WAIT: Duration = Duration::from_secs(30);
+/// How long `trestle ui` has to finish once its input ends. It waits up to 15
+/// seconds for a request it has sent, so that its cost is recorded.
+const STOP_WAIT: Duration = Duration::from_secs(16);
 /// How much of the end of its error output is kept to show.
 const ERROR_TAIL: usize = 4096;
 
@@ -160,9 +163,9 @@ impl Server {
     pub fn spawn(program: &Path, folder: &Path) -> io::Result<(Server, ChildStdout, ChildStderr)> {
         let mut command = Command::new(program);
         command
-            .args(["ui", "--no-open", "--port", "0"])
+            .args(["ui", "--no-open", "--port", "0", "--stop-on-eof"])
             .current_dir(folder)
-            .stdin(Stdio::null())
+            .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         #[cfg(unix)]
@@ -215,29 +218,44 @@ impl Server {
             Ok(Some(line)) => match parse_address(&line) {
                 Some(address) => Ok((self, address)),
                 None => {
-                    self.stop();
+                    self.kill();
                     Err(Failure::NoAddress)
                 }
             },
             Ok(None) | Err(mpsc::RecvTimeoutError::Disconnected) => {
                 let message = tail_text(&tail);
-                self.stop();
+                self.kill();
                 Err(Failure::Exited(message))
             }
             Err(mpsc::RecvTimeoutError::Timeout) => {
-                self.stop();
+                self.kill();
                 Err(Failure::NoAddress)
             }
         }
     }
 
-    /// Stops `trestle ui` and everything it started, and waits for it.
+    /// Ends the input of `trestle ui`, which tells it to stop, waits a while
+    /// for it, then ends what is left of what it started.
     pub fn stop(mut self) {
+        drop(self.child.stdin.take());
+        let deadline = Instant::now() + STOP_WAIT;
+        while !self.ended() && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(50));
+        }
+        self.kill();
+    }
+
+    /// Ends `trestle ui` and everything it started at once.
+    fn kill(mut self) {
         #[cfg(unix)]
-        unix::stop(&mut self.child);
+        unix::kill(&self.child);
         #[cfg(windows)]
         self.job.terminate();
         let _ = self.child.wait();
+    }
+
+    fn ended(&mut self) -> bool {
+        !matches!(self.child.try_wait(), Ok(None))
     }
 }
 
@@ -245,11 +263,6 @@ impl Server {
 mod unix {
     use std::os::unix::process::CommandExt;
     use std::process::{Child, Command};
-    use std::thread;
-    use std::time::{Duration, Instant};
-
-    /// How long trestle ui has to finish after it is asked to stop.
-    const STOP_WAIT: Duration = Duration::from_secs(3);
 
     /// Puts the child in its own process group, so stopping it reaches what
     /// it started, and has it stop when this app ends without cleaning up.
@@ -273,20 +286,10 @@ mod unix {
         }
     }
 
-    /// Asks trestle ui to stop, as Ctrl-C would, then ends what is left of
-    /// its process group.
-    pub fn stop(child: &mut Child) {
-        let group = child.id() as libc::pid_t;
-        if matches!(child.try_wait(), Ok(None)) {
-            // SAFETY: a plain system call on the child, which is not reaped yet.
-            unsafe { libc::kill(group, libc::SIGTERM) };
-        }
-        let deadline = Instant::now() + STOP_WAIT;
-        while matches!(child.try_wait(), Ok(None)) && Instant::now() < deadline {
-            thread::sleep(Duration::from_millis(50));
-        }
-        // SAFETY: as above, for the group the child leads.
-        unsafe { libc::kill(-group, libc::SIGKILL) };
+    /// Ends what is left of the process group of the child.
+    pub fn kill(child: &Child) {
+        // SAFETY: a plain system call on the group the child leads.
+        unsafe { libc::kill(-(child.id() as libc::pid_t), libc::SIGKILL) };
     }
 }
 
@@ -451,7 +454,7 @@ mod tests {
         std::fs::create_dir_all(&folder).unwrap();
         let fake = folder.join("trestle");
         let script = format!(
-            "#!/bin/sh\n[ \"$1\" = ui ] || exit 2\necho '{READY}http://127.0.0.1:5555/#token={TOKEN}'\nexec sleep 30\n"
+            "#!/bin/sh\n[ \"$1\" = ui ] || exit 2\necho '{READY}http://127.0.0.1:5555/#token={TOKEN}'\ncat >/dev/null\nsleep 0.3\necho finished >stopped\n"
         );
         std::fs::write(&fake, script).unwrap();
         let failing = folder.join("failing");
@@ -476,6 +479,10 @@ mod tests {
         server.stop();
         exit.recv_timeout(Duration::from_secs(5))
             .expect("on_exit runs when the server stops");
+        assert_eq!(
+            std::fs::read_to_string(folder.join("stopped")).unwrap(),
+            "finished\n"
+        );
 
         let (server, stdout, stderr) = Server::spawn(&failing, &folder).unwrap();
         match server.address(stdout, stderr, |_| {}) {
