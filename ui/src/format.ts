@@ -1,31 +1,105 @@
-import type { Finding, Review } from "./types";
+import type { Finding, Review, Section } from "./types";
+
+// problemCount counts the doctor rows that fail.
+export function problemCount(sections: Section[]): number {
+  return sections.reduce(
+    (count, section) =>
+      count + section.rows.filter((row) => row.state === "fail").length,
+    0,
+  );
+}
 
 export type Tone = "high" | "medium" | "ok" | "muted";
 
-// outcome words a review's result in a few words, as the terminal app does.
-export function outcome(review: Review): { text: string; tone: Tone } {
-  const findings = review.findings.length;
+export interface Verdict {
+  word: string;
+  detail: string;
+  tone: Tone;
+}
+
+// severityName is the one name of a severity, in the list, the detail and
+// the filters.
+export function severityName(severity: Finding["severity"]): string {
+  return severity.charAt(0).toUpperCase() + severity.slice(1);
+}
+
+function problems(findings: Finding[]): string {
+  const first = findings[0]?.severity;
+  if (first === "hint" && findings.every((item) => item.severity === first)) {
+    return plural(findings.length, "hint", "hints");
+  }
+  if (first && findings.every((item) => item.severity === first)) {
+    return plural(findings.length, `${first} problem`, `${first} problems`);
+  }
+  return plural(findings.length, "problem", "problems");
+}
+
+// verdict words a review's result: a word such as Blocked and the counts
+// behind it.
+export function verdict(review: Review): Verdict {
+  const blocking = review.findings.filter((item) => item.blocking).length;
   const regressions = review.regressions?.length ?? 0;
-  if (review.status === "findings" && review.ci === "blocked") {
-    return { text: `${findings} confirmed`, tone: "high" };
-  }
-  if (review.status === "findings") {
-    return { text: `${findings} advisory`, tone: "medium" };
-  }
-  if (review.status === "no_candidates" && regressions > 0) {
+  const regressionText = plural(
+    regressions,
+    "test regression",
+    "test regressions",
+  );
+  const flagged =
+    review.status === "findings" ||
+    (review.status === "no_candidates" && regressions > 0);
+  if (flagged && review.ci === "blocked") {
     return {
-      text: `${regressions} ${regressions === 1 ? "regression" : "regressions"}`,
+      word: "Blocked",
+      detail:
+        blocking > 0
+          ? plural(blocking, "confirmed problem", "confirmed problems")
+          : regressionText,
       tone: "high",
     };
   }
+  if (review.status === "findings") {
+    return {
+      word: "Advisory",
+      detail: problems(review.findings),
+      tone: "medium",
+    };
+  }
+  if (review.status === "no_candidates" && regressions > 0) {
+    return { word: "Regressions", detail: regressionText, tone: "high" };
+  }
   if (review.status === "no_candidates") {
-    return { text: "Nothing found", tone: "ok" };
+    return { word: "Nothing confirmed", detail: "", tone: "ok" };
   }
   const words = review.status.replaceAll("_", " ");
   return {
-    text: words.charAt(0).toUpperCase() + words.slice(1),
+    word: words.charAt(0).toUpperCase() + words.slice(1),
+    detail: "",
     tone: "muted",
   };
+}
+
+export function verdictLine(result: Verdict): string {
+  return result.detail === ""
+    ? result.word
+    : `${result.word}: ${result.detail}`;
+}
+
+// splitChange turns "fix/rounding → main · 3 commits · ..." into the branch
+// and the rest.
+export function splitChange(change: string): [string, string] {
+  const [first = "", ...rest] = change.split(" · ");
+  return [first, rest.join(" · ")];
+}
+
+// modifierName is the name of the key that goes with shortcuts: Cmd on a
+// Mac, Ctrl elsewhere.
+export function modifierName(): string {
+  const platform =
+    (navigator as Navigator & { userAgentData?: { platform?: string } })
+      .userAgentData?.platform ??
+    navigator.platform ??
+    "";
+  return /mac|iphone|ipad/i.test(platform) ? "Cmd" : "Ctrl";
 }
 
 export function cost(review: Review): string {
@@ -128,16 +202,10 @@ export function joinNames(names: string[]): string {
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
-export function proofText(status: string): string {
-  if (status === "fails_on_head") {
-    return "does not build on base and fails on head";
-  }
-  return "passes on base and fails on head";
-}
-
-export function severityLabel(finding: Finding): string {
-  const label = finding.severity.toUpperCase();
-  return finding.blocking ? label : `${label} · ADVISORY`;
+// proofBase is what a model-written test did on the base commit; on head it
+// fails.
+export function proofBase(status: string): string {
+  return status === "fails_on_head" ? "Does not build" : "Passes";
 }
 
 // commitOf is the commit a finding's lines belong to.

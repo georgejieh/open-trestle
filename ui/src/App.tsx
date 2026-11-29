@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   ApiError,
   cancelReview,
@@ -12,10 +18,19 @@ import {
 } from "./api";
 import { Doctor, SetupInfo } from "./Doctor";
 import { Findings } from "./Findings";
-import { recordedWhen } from "./format";
+import { recordedWhen, splitChange, verdict } from "./format";
 import { HomeScreen } from "./Home";
-import { Diamond, RunningIcon } from "./Icons";
-import { ReviewProgress, type RunState } from "./ReviewProgress";
+import {
+  Diamond,
+  DoctorIcon,
+  HomeIcon,
+  ProgressRing,
+  ReviewsIcon,
+  SetupIcon,
+} from "./Icons";
+import { Skeleton } from "./parts";
+import { readEvents, type Plan } from "./progress";
+import { endOf, ReviewProgress, type RunState } from "./ReviewProgress";
 import { StartReview } from "./StartReview";
 import type {
   HistoryRecord,
@@ -67,9 +82,13 @@ export function App({ hasToken }: { hasToken: boolean }) {
   const [starting, setStarting] = useState(false);
   const [startProblem, setStartProblem] = useState("");
   const [conflict, setConflict] = useState(false);
-  const [shown, setShown] = useState<{ review: Review; when: string } | null>(
-    null,
-  );
+  const [shown, setShown] = useState<{
+    review: Review;
+    when: string;
+    title: string;
+  } | null>(null);
+  const changeRef = useRef("");
+  changeRef.current = splitChange(home?.change ?? "")[0];
   const screenRef = useRef(screen);
   screenRef.current = screen;
   const mainRef = useRef<HTMLElement>(null);
@@ -104,10 +123,11 @@ export function App({ hasToken }: { hasToken: boolean }) {
       .finally(() => setChecking(false));
   }, [fail]);
 
-  const attach = useCallback((id: string, note: string) => {
+  const attach = useCallback((id: string, note: string, plan: Plan) => {
     setRun({
       id,
       note,
+      plan,
       startedAt: Date.now(),
       events: [],
       done: false,
@@ -121,6 +141,7 @@ export function App({ hasToken }: { hasToken: boolean }) {
       return;
     }
     loadHome();
+    loadDoctor();
     currentReview().then(
       (id) => {
         if (id !== "") {
@@ -130,6 +151,7 @@ export function App({ hasToken }: { hasToken: boolean }) {
               : {
                   id,
                   note: "",
+                  plan: {},
                   startedAt: Date.now(),
                   events: [],
                   done: false,
@@ -143,7 +165,7 @@ export function App({ hasToken }: { hasToken: boolean }) {
         fail(error);
       },
     );
-  }, [hasToken, loadHome, fail]);
+  }, [hasToken, loadHome, loadDoctor, fail]);
 
   // The events loop: long polls the run's events until it is done.
   const runId = run?.id ?? "";
@@ -187,7 +209,11 @@ export function App({ hasToken }: { hasToken: boolean }) {
           );
           if (result) {
             if (result.review) {
-              setShown({ review: result.review, when: "Just now" });
+              setShown({
+                review: result.review,
+                when: "Just now",
+                title: changeRef.current,
+              });
               if (screenRef.current === "review") {
                 setScreen("findings");
               }
@@ -234,6 +260,27 @@ export function App({ hasToken }: { hasToken: boolean }) {
     window.scrollTo?.(0, 0);
   }, [screen]);
 
+  // Escape goes back from starting a review.
+  useEffect(() => {
+    if (screen !== "start") {
+      return undefined;
+    }
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target;
+      if (
+        event.key === "Escape" &&
+        !(
+          target instanceof HTMLElement &&
+          ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)
+        )
+      ) {
+        setScreen("home");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [screen]);
+
   const go = (next: Screen) => {
     if (next === "doctor") {
       loadDoctor();
@@ -255,7 +302,10 @@ export function App({ hasToken }: { hasToken: boolean }) {
     startReview(request)
       .then(
         (id) => {
-          attach(id, request.note ?? "");
+          attach(id, request.note ?? "", {
+            checks: request.checks === "run",
+            modelChecks: request.model_checks,
+          });
           setScreen("review");
         },
         (error: unknown) => {
@@ -278,7 +328,7 @@ export function App({ hasToken }: { hasToken: boolean }) {
           return;
         }
         if (run?.id !== id) {
-          attach(id, "");
+          attach(id, "", {});
         }
         setScreen("review");
       },
@@ -304,7 +354,11 @@ export function App({ hasToken }: { hasToken: boolean }) {
   };
 
   const openRecord = (record: HistoryRecord) => {
-    setShown({ review: record.review, when: recordedWhen(record.recorded_at) });
+    setShown({
+      review: record.review,
+      when: recordedWhen(record.recorded_at),
+      title: "",
+    });
     setScreen("findings");
   };
 
@@ -321,13 +375,68 @@ export function App({ hasToken }: { hasToken: boolean }) {
   }
 
   const running = run !== null && !run.done;
-  const change = home?.change?.split(" · ")[0] ?? "";
-  const nav: { screen: Screen; label: string; action: () => void }[] = [
-    { screen: "home", label: "Home", action: () => go("home") },
-    { screen: "findings", label: "Reviews", action: openFindings },
-    { screen: "setup", label: "Setup", action: () => go("setup") },
-    { screen: "doctor", label: "Doctor", action: () => go("doctor") },
+  const change = changeRef.current;
+  const nav: {
+    screen: Screen;
+    label: string;
+    icon: ReactNode;
+    action: () => void;
+  }[] = [
+    {
+      screen: "home",
+      label: "Home",
+      icon: <HomeIcon />,
+      action: () => go("home"),
+    },
+    {
+      screen: "findings",
+      label: "Reviews",
+      icon: <ReviewsIcon />,
+      action: openFindings,
+    },
+    {
+      screen: "setup",
+      label: "Setup",
+      icon: <SetupIcon />,
+      action: () => go("setup"),
+    },
+    {
+      screen: "doctor",
+      label: "Doctor",
+      icon: <DoctorIcon />,
+      action: () => go("doctor"),
+    },
   ];
+
+  let live = null;
+  if (run) {
+    const end = endOf(run);
+    const progress = readEvents(run.events, run.plan, end);
+    const result = run.result?.review ? verdict(run.result.review).word : "";
+    live = (
+      <button
+        type="button"
+        className="live-row"
+        aria-current={screen === "review" ? "page" : undefined}
+        onClick={() => setScreen("review")}
+      >
+        <ProgressRing
+          value={progress.passed / Math.max(progress.steps.length, 1)}
+          running={running}
+        />
+        <span className="live-text">
+          <span className="live-title">
+            {running ? "Review running" : "Latest review"}
+          </span>
+          <span className="live-detail">
+            {running
+              ? `${progress.passed} of ${progress.steps.length} steps`
+              : result || "Did not run"}
+          </span>
+        </span>
+      </button>
+    );
+  }
 
   let body;
   switch (screen) {
@@ -343,7 +452,9 @@ export function App({ hasToken }: { hasToken: boolean }) {
           onWatch={watchCurrent}
         />
       ) : (
-        <p className="muted">Loading…</p>
+        <div className="page">
+          <Skeleton label="Loading" lines={3} />
+        </div>
       );
       break;
     case "review":
@@ -356,13 +467,16 @@ export function App({ hasToken }: { hasToken: boolean }) {
           onFindings={() => setScreen("findings")}
         />
       ) : (
-        <p className="muted">No review is running.</p>
+        <div className="page">
+          <p className="muted">No review is running.</p>
+        </div>
       );
       break;
     case "findings":
       body = (
         <Findings
           review={shown?.review ?? null}
+          title={shown?.title ?? ""}
           when={shown?.when ?? ""}
           onHome={() => go("home")}
           onUnauthorized={onUnauthorized}
@@ -388,6 +502,8 @@ export function App({ hasToken }: { hasToken: boolean }) {
           home={home}
           error={homeError}
           running={running}
+          doctor={doctorError === "" ? doctor : null}
+          checking={checking}
           onRetry={loadHome}
           onStart={() => go("start")}
           onWatch={() => setScreen("review")}
@@ -403,28 +519,16 @@ export function App({ hasToken }: { hasToken: boolean }) {
       <a className="skip-link" href="#main">
         Skip to content
       </a>
-      <header className="topbar">
-        <p className="brand">
-          <Diamond /> Open Trestle
-        </p>
-        {home && <p className="topbar-repo">{home.title}</p>}
-      </header>
-      <div className="frame">
-        <nav aria-label="Main" className="sidebar">
+      <header className="sidebar">
+        <div className="sidebar-head">
+          <p className="brand">
+            <Diamond /> Open Trestle
+          </p>
+          {home && <p className="sidebar-repo">{home.title}</p>}
+        </div>
+        {live}
+        <nav aria-label="Main" className="nav">
           <ul>
-            {run && (
-              <li>
-                <button
-                  type="button"
-                  className="nav-item"
-                  aria-current={screen === "review" ? "page" : undefined}
-                  onClick={() => setScreen("review")}
-                >
-                  {running ? <RunningIcon /> : null}
-                  {running ? "Review running" : "Last review run"}
-                </button>
-              </li>
-            )}
             {nav.map((item) => (
               <li key={item.screen}>
                 <button
@@ -438,21 +542,22 @@ export function App({ hasToken }: { hasToken: boolean }) {
                   }
                   onClick={item.action}
                 >
-                  {item.label}
+                  {item.icon}
+                  <span>{item.label}</span>
                 </button>
               </li>
             ))}
           </ul>
         </nav>
-        <main
-          id="main"
-          ref={mainRef}
-          tabIndex={-1}
-          className={screen === "findings" ? "main main-wide" : "main"}
-        >
-          {body}
-        </main>
-      </div>
+      </header>
+      <main
+        id="main"
+        ref={mainRef}
+        tabIndex={-1}
+        className={screen === "findings" ? "main main-wide" : "main"}
+      >
+        {body}
+      </main>
     </div>
   );
 }

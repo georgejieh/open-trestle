@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { StateIcon } from "./Icons";
-import type { Row } from "./types";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { severityName, verdict, type Tone } from "./format";
+import { AlertIcon, CheckIcon, CrossIcon, DashIcon, StateIcon } from "./Icons";
+import type { Finding, Review, Row } from "./types";
 
 // CopyButton copies text with the clipboard API and says whether it worked.
 export function CopyButton({
@@ -24,7 +25,7 @@ export function CopyButton({
     timer.current = window.setTimeout(() => setSaid(""), 2000);
   };
   return (
-    <button type="button" className="link-button" onClick={copy}>
+    <button type="button" className="button button-small" onClick={copy}>
       <span aria-live="polite">{said || label}</span>
     </button>
   );
@@ -95,8 +96,8 @@ export function ErrorCard({
   retry?: () => void;
 }) {
   return (
-    <div className="card card-problem" role="alert">
-      <p className="problem-title">Something went wrong</p>
+    <div className="callout tone-box-high" role="alert" data-align="page">
+      <p className="callout-title">Something went wrong</p>
       <p>{message}</p>
       {retry && (
         <div>
@@ -105,6 +106,104 @@ export function ErrorCard({
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+function ToneIcon({ tone }: { tone: Tone }) {
+  if (tone === "high") {
+    return <CrossIcon />;
+  }
+  if (tone === "medium") {
+    return <AlertIcon />;
+  }
+  if (tone === "ok") {
+    return <CheckIcon />;
+  }
+  return <DashIcon />;
+}
+
+// VerdictBanner says what a review found, in the words of its verdict, with
+// the counts behind it on one quiet line.
+export function VerdictBanner({
+  review,
+  action,
+  align = "page",
+}: {
+  review: Review;
+  action?: ReactNode;
+  align?: string;
+}) {
+  const result = verdict(review);
+  const blocking = review.findings.filter((item) => item.blocking).length;
+  const advisory = review.findings.length - blocking;
+  const regressions = review.regressions?.length ?? 0;
+  const counts: string[] = [];
+  if (blocking > 0 && advisory > 0) {
+    counts.push(`${advisory} advisory`);
+  }
+  if (regressions > 0 && blocking > 0) {
+    counts.push(
+      `${regressions} ${regressions === 1 ? "test regression" : "test regressions"}`,
+    );
+  }
+  return (
+    <section
+      className={`verdict tone-box-${result.tone}`}
+      aria-label="Verdict"
+      data-align={align}
+    >
+      <span className="verdict-icon">
+        <ToneIcon tone={result.tone} />
+      </span>
+      <div className="verdict-text">
+        <p className="verdict-line">
+          <strong>{result.word}</strong>
+          {result.detail !== "" && `: ${result.detail}`}
+        </p>
+        {counts.length > 0 && (
+          <p className="verdict-counts">{counts.join(" · ")}</p>
+        )}
+        {result.tone === "ok" && (
+          <p className="verdict-counts">
+            No problem was found and confirmed. That does not prove the change
+            correct.
+          </p>
+        )}
+      </div>
+      {action && <div className="verdict-action">{action}</div>}
+    </section>
+  );
+}
+
+// SeverityBadge names a finding's severity; an advisory finding gets a
+// separate quiet marker.
+export function SeverityBadge({ finding }: { finding: Finding }) {
+  return (
+    <span className="severity">
+      <span className={`badge badge-${finding.severity}`}>
+        {severityName(finding.severity)}
+      </span>
+      {!finding.blocking && <span className="advisory">Advisory</span>}
+    </span>
+  );
+}
+
+// Skeleton stands in for content that is loading; the label is for screen
+// readers.
+export function Skeleton({
+  label,
+  lines = 3,
+}: {
+  label: string;
+  lines?: number;
+}) {
+  return (
+    <div className="skeleton" role="status">
+      <span className="visually-hidden">{label}</span>
+      {Array.from({ length: lines }, (_, index) => (
+        <span key={index} className="skeleton-line" aria-hidden="true" />
+      ))}
     </div>
   );
 }

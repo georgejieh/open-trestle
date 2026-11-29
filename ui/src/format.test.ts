@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cost, duration, outcome, recordedWhen } from "./format";
+import { cost, duration, recordedWhen, severityName, verdict } from "./format";
 import type { Review } from "./types";
 
 function review(overrides: Partial<Review>): Review {
@@ -16,16 +16,24 @@ function review(overrides: Partial<Review>): Review {
   };
 }
 
-describe("outcome", () => {
-  const finding = review({}).findings;
+describe("verdict", () => {
+  const finding = (severity: string, blocking: boolean) =>
+    ({ severity, blocking }) as unknown as Review["findings"][number];
   it("words each result", () => {
-    const two = [{}, {}] as unknown as typeof finding;
-    expect(outcome(review({ findings: two })).text).toBe("2 confirmed");
-    expect(outcome(review({ ci: "pass", findings: two })).text).toBe(
-      "2 advisory",
+    const two = [finding("high", true), finding("low", false)];
+    expect(verdict(review({ findings: two }))).toEqual({
+      word: "Blocked",
+      detail: "1 confirmed problem",
+      tone: "high",
+    });
+    expect(
+      verdict(review({ ci: "pass", findings: [finding("low", false)] })),
+    ).toEqual({ word: "Advisory", detail: "1 low problem", tone: "medium" });
+    expect(verdict(review({ ci: "pass", findings: two })).detail).toBe(
+      "2 problems",
     );
     expect(
-      outcome(
+      verdict(
         review({
           status: "no_candidates",
           regressions: [
@@ -33,14 +41,19 @@ describe("outcome", () => {
             { check: "go", test: "b" },
           ],
         }),
-      ).text,
-    ).toBe("2 regressions");
-    expect(outcome(review({ status: "no_candidates" })).text).toBe(
-      "Nothing found",
+      ),
+    ).toEqual({ word: "Blocked", detail: "2 test regressions", tone: "high" });
+    expect(verdict(review({ status: "no_candidates" })).word).toBe(
+      "Nothing confirmed",
     );
-    expect(outcome(review({ status: "refused_spending_limit" })).text).toBe(
+    expect(verdict(review({ status: "refused_spending_limit" })).word).toBe(
       "Refused spending limit",
     );
+  });
+
+  it("names severities once, without the advisory marker", () => {
+    expect(severityName("high")).toBe("High");
+    expect(severityName("hint")).toBe("Hint");
   });
 });
 

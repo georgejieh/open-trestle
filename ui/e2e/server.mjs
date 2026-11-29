@@ -1,0 +1,355 @@
+// The fixture server for the end-to-end checks. It serves the built page
+// with the headers trestle ui sends and answers the API with fixed data.
+// The session token picks the scenario: it is the scenario's name in hex,
+// padded with zeros (see fixtures.ts). It holds no secrets.
+import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const dist = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "../../internal/webui/dist",
+);
+const port = Number(process.env.OPEN_TRESTLE_E2E_PORT ?? 4174);
+
+// The headers of internal/webui/server.go.
+const headers = {
+  "Content-Security-Policy":
+    "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
+  "Cross-Origin-Opener-Policy": "same-origin",
+  "Cross-Origin-Resource-Policy": "same-origin",
+};
+
+const head = "1a2b3c4d".repeat(5);
+const base = "9f8e7d6c".repeat(5);
+
+const review = {
+  status: "findings",
+  ci: "blocked",
+  finished: true,
+  base,
+  head,
+  reviewers: ["general", "bug_hunter", "security_probe", "drift_auditor"],
+  findings: [
+    {
+      rank: 1,
+      identity: "f1",
+      severity: "high",
+      title:
+        "Rounding now truncates negative amounts <script>alert(1)</script>",
+      claim:
+        "RoundHalfEven now takes the whole part with int64(x), which truncates toward zero. For a negative half such as -2.5 the half-even branch no longer matches, so the value falls through to math.Round and becomes -3 instead of -2.",
+      category: "correctness",
+      fix: "Use math.RoundToEven(x), or floor before the half-even step.",
+      path: "ledger/round.go",
+      side: "head",
+      start_line: 5,
+      end_line: 6,
+      blocking: true,
+      reviewers: ["general", "bug_hunter"],
+      also_reported_as: ["Negative halves round away from zero"],
+    },
+    {
+      rank: 2,
+      identity: "f2",
+      severity: "medium",
+      title: "Totals skip the last page of entries",
+      claim: "The loop stops one page early, so the last page is never added.",
+      path: "ledger/totals.go",
+      side: "head",
+      start_line: 3,
+      end_line: 3,
+      blocking: true,
+      reviewers: ["drift_auditor"],
+    },
+    {
+      rank: 3,
+      identity: "f3",
+      severity: "low",
+      title: "Error message includes the account number",
+      claim: "The account number is written to the log on a failed lookup.",
+      category: "privacy",
+      path: "ledger/api.go",
+      side: "base",
+      start_line: 2,
+      end_line: 2,
+      blocking: false,
+    },
+  ],
+  regressions: [
+    { check: "go test", test: "ledger.TestRoundHalfEven" },
+    { check: "go test", test: "ledger.TestTotals" },
+  ],
+  model_checks: [
+    {
+      finding: "f1",
+      status: "passes_on_base",
+      path: "ledger/round_trestle_test.go",
+      content:
+        'func TestTrestleRoundNegative(t *testing.T) {\n\tif got := RoundHalfEven(-2.5); got != -2 {\n\t\tt.Fatalf("got %d", got)\n\t}\n}',
+      tests: ["TestTrestleRoundNegative"],
+    },
+  ],
+  cost_micro_usd: 410000,
+  cost_known: true,
+};
+
+const clean = {
+  ...review,
+  status: "no_candidates",
+  ci: "pass",
+  findings: [],
+  regressions: [],
+  model_checks: [],
+  cost_micro_usd: 190000,
+};
+
+const history = [
+  { id: "r1", recorded_at: "2026-11-28T09:12:00Z", review },
+  {
+    id: "r2",
+    recorded_at: "2026-11-27T17:40:00Z",
+    review: { ...review, ci: "pass", findings: review.findings.slice(2) },
+  },
+  { id: "r3", recorded_at: "2026-11-25T10:00:00Z", review: clean },
+];
+
+const rows = [
+  { label: "Repository", value: "~/src/ledger", state: "ok" },
+  { label: "Setup", value: "~/.config/open-trestle/ledger", state: "ok" },
+  { label: "Runs on", value: "OpenRouter, zero data retention", state: "ok" },
+  { label: "Finder", value: "deepseek-v4-flash", state: "ok" },
+  { label: "Checker", value: "claude-haiku-5.5", state: "ok" },
+  {
+    label: "Update",
+    value: "A newer version is available: 0.1.1",
+    state: "attention",
+    next: ["trestle update"],
+  },
+];
+
+function home(list) {
+  return {
+    title: "~/src/ledger",
+    ready: true,
+    checks: "allowed",
+    change:
+      "fix/rounding → main · 3 commits · 4 files changed, 61 insertions(+), 18 deletions(-)",
+    rows,
+    history: list,
+  };
+}
+
+const doctor = [
+  {
+    title: "Install",
+    rows: [
+      { label: "Version", value: "0.1.0", state: "ok" },
+      {
+        label: "Update",
+        value: "0.1.1 is available",
+        state: "attention",
+        next: ["trestle update"],
+      },
+    ],
+  },
+  {
+    title: "Keys",
+    rows: [
+      {
+        label: "OpenRouter",
+        value: "OPENROUTER_API_KEY is not set",
+        state: "fail",
+        next: ["trestle keys"],
+      },
+    ],
+  },
+];
+
+const at = (time) => `2026-11-28T${time}Z`;
+const running = [
+  { kind: "stage", at: at("11:58:00"), stage: "Indexing the repository" },
+  {
+    kind: "stage_done",
+    at: at("11:58:06"),
+    stage: "Indexing the repository",
+    seconds: 6,
+  },
+  { kind: "stage", at: at("11:58:06"), stage: "Repository checks" },
+  {
+    kind: "stage_done",
+    at: at("11:58:48"),
+    stage: "Repository checks",
+    seconds: 42,
+  },
+  { kind: "stage", at: at("11:58:48"), stage: "Preparing the review" },
+  {
+    kind: "stage_done",
+    at: at("11:58:50"),
+    stage: "Preparing the review",
+    seconds: 2,
+  },
+  { kind: "reviewers", at: at("11:58:50"), total: 4 },
+  { kind: "stage", at: at("11:58:50"), stage: "Reviewing" },
+  { kind: "reviewer_started", at: at("11:58:50"), reviewer: "general" },
+  { kind: "reviewer_started", at: at("11:58:50"), reviewer: "bug_hunter" },
+  {
+    kind: "request",
+    at: at("11:58:51"),
+    reviewer: "general",
+    request: "finder",
+  },
+  {
+    kind: "request",
+    at: at("11:58:51"),
+    reviewer: "bug_hunter",
+    request: "finder",
+  },
+  {
+    kind: "notice",
+    at: at("11:59:10"),
+    text: "Spending is at 80% of this month's limit.",
+  },
+  {
+    kind: "request",
+    at: at("11:59:30"),
+    reviewer: "general",
+    request: "checker",
+  },
+  { kind: "reviewer_done", at: at("11:59:40"), reviewer: "general" },
+  { kind: "reviewer_started", at: at("11:59:40"), reviewer: "security_probe" },
+  {
+    kind: "request",
+    at: at("11:59:41"),
+    reviewer: "security_probe",
+    request: "finder",
+    retry: true,
+  },
+];
+const finished = [
+  ...running,
+  { kind: "reviewer_done", at: at("11:59:50"), reviewer: "bug_hunter" },
+  { kind: "reviewer_started", at: at("11:59:50"), reviewer: "drift_auditor" },
+  { kind: "reviewer_done", at: at("11:59:55"), reviewer: "security_probe" },
+  { kind: "reviewer_done", at: at("11:59:58"), reviewer: "drift_auditor" },
+  { kind: "stage_done", at: at("11:59:58"), stage: "Reviewing", seconds: 68 },
+  { kind: "stage", at: at("11:59:58"), stage: "Finishing" },
+];
+
+const runId = "0123456789abcdef";
+const scenarios = {
+  standard: { home: home(history) },
+  first: { home: home([]) },
+  clean: {
+    home: home([{ ...history[2], recorded_at: history[0].recorded_at }]),
+  },
+  running: { home: home(history), run: { events: running } },
+  done: {
+    home: home(history),
+    run: { events: finished, result: { code: 1, record_id: "r9", review } },
+  },
+};
+
+const source = Array.from({ length: 12 }, (_, index) =>
+  index === 4
+    ? "\tf := float64(int64(x)) // a long line that scrolls inside the code box and never widens the page"
+    : `\tline ${index + 1} of the file`,
+);
+
+function scenarioOf(request) {
+  const match = /^Bearer ([0-9a-f]{64})$/.exec(
+    request.headers.authorization ?? "",
+  );
+  if (!match) {
+    return undefined;
+  }
+  const name = Buffer.from(match[1].replace(/(00)+$/, ""), "hex").toString();
+  return scenarios[name];
+}
+
+function send(response, status, body, type) {
+  response.writeHead(status, { ...headers, "Content-Type": type });
+  response.end(body);
+}
+
+function json(response, status, value) {
+  send(response, status, JSON.stringify(value), "application/json");
+}
+
+const types = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml",
+};
+
+createServer((request, response) => {
+  const url = new URL(request.url ?? "/", "http://127.0.0.1");
+  const path = url.pathname;
+  if (path === "/healthz") {
+    return json(response, 200, { ok: true });
+  }
+  if (!path.startsWith("/api/")) {
+    const name = path === "/" ? "index.html" : path.slice(1);
+    if (
+      !/^(index\.html|favicon\.svg|assets\/index-[\w-]+\.(js|css))$/.test(name)
+    ) {
+      return send(response, 404, "", "text/plain");
+    }
+    try {
+      const body = readFileSync(join(dist, name));
+      return send(
+        response,
+        200,
+        body,
+        types[name.slice(name.lastIndexOf("."))],
+      );
+    } catch {
+      return send(response, 404, "", "text/plain");
+    }
+  }
+  const scenario = scenarioOf(request);
+  if (!scenario) {
+    return json(response, 401, {
+      error: "the session token is missing or wrong",
+    });
+  }
+  if (path === "/api/home") {
+    return json(response, 200, scenario.home);
+  }
+  if (path === "/api/doctor") {
+    return json(response, 200, doctor);
+  }
+  if (path === "/api/source") {
+    return json(response, 200, { lines: source });
+  }
+  if (path === "/api/reviews/current") {
+    return json(response, 200, { id: scenario.run ? runId : "" });
+  }
+  if (path === "/api/reviews" && request.method === "POST") {
+    return json(response, 409, { error: "a review is already running" });
+  }
+  if (path === `/api/reviews/${runId}/events` && scenario.run) {
+    const { events, result } = scenario.run;
+    if (url.searchParams.get("from") === "0") {
+      return json(response, 200, {
+        events,
+        next: events.length,
+        done: result !== undefined,
+        result,
+      });
+    }
+    // A running review holds the long poll open, as trestle ui does.
+    const timer = setTimeout(
+      () =>
+        json(response, 200, { events: [], next: events.length, done: false }),
+      20000,
+    );
+    request.on("close", () => clearTimeout(timer));
+    return undefined;
+  }
+  return json(response, 404, { error: "no such request" });
+}).listen(port, "127.0.0.1");

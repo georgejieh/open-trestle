@@ -1,0 +1,166 @@
+{
+  "plugins": ["stylelint-declaration-strict-value", "stylelint-order"],
+  "rules": {
+    "scale-unlimited/declaration-strict-value": [
+      [
+        "color",
+        "background-color",
+        "border-color",
+        "fill",
+        "stroke",
+        "font-size",
+        "line-height",
+        "gap",
+        "row-gap",
+        "column-gap",
+        "padding",
+        "/^padding-/",
+        "margin",
+        "/^margin-/",
+        "border-radius",
+        "box-shadow"
+      ],
+      {
+        "ignoreValues": [
+          "0",
+          "auto",
+          "inherit",
+          "currentColor",
+          "transparent",
+          "none",
+          "1px"
+        ],
+        "ignoreFunctions": false,
+        "expandShorthand": true,
+        "message": "Use a token for \"${property}\": var(--...), not \"${value}\"."
+      }
+    ],
+    "order/properties-order": [
+      [
+        {
+          "groupName": "position",
+          "properties": [
+            "position",
+            "inset",
+            "top",
+            "right",
+            "bottom",
+            "left",
+            "z-index"
+          ]
+        },
+        {
+          "groupName": "layout",
+          "properties": [
+            "display",
+            "flex",
+            "flex-direction",
+            "flex-wrap",
+            "grid-area",
+            "grid-template-areas",
+            "grid-template-columns",
+            "grid-template-rows",
+            "grid-column",
+            "align-items",
+            "align-self",
+            "justify-content",
+            "gap",
+            "order"
+          ]
+        },
+        {
+          "groupName": "box",
+          "properties": [
+            "width",
+            "min-width",
+            "max-width",
+            "height",
+            "min-height",
+            "max-height",
+            "margin",
+            "margin-top",
+            "margin-right",
+            "margin-bottom",
+            "margin-left",
+            "padding",
+            "padding-top",
+            "padding-right",
+            "padding-bottom",
+            "padding-left",
+            "overflow",
+            "overflow-x",
+            "overflow-y"
+          ]
+        },
+        {
+          "groupName": "border",
+          "properties": [
+            "border",
+            "border-top",
+            "border-right",
+            "border-bottom",
+            "border-left",
+            "border-style",
+            "border-color",
+            "border-radius",
+            "outline",
+            "outline-offset"
+          ]
+        },
+        {
+          "groupName": "paint",
+          "properties": [
+            "background",
+            "background-color",
+            "background-image",
+            "background-size",
+            "background-position",
+            "box-shadow",
+            "color",
+            "caret-color",
+            "scrollbar-color",
+            "clip",
+            "opacity"
+          ]
+        },
+        {
+          "groupName": "type",
+          "properties": [
+            "font",
+            "font-family",
+            "font-size",
+            "font-weight",
+            "line-height",
+            "letter-spacing",
+            "font-variant-numeric",
+            "font-synthesis",
+            "text-align",
+            "text-decoration",
+            "text-underline-offset",
+            "text-wrap",
+            "white-space",
+            "overflow-wrap",
+            "tab-size",
+            "list-style",
+            "content"
+          ]
+        },
+        {
+          "groupName": "behaviour",
+          "properties": [
+            "cursor",
+            "resize",
+            "user-select",
+            "transform",
+            "transition",
+            "animation",
+            "appearance"
+          ]
+        }
+      ],
+      {
+        "unspecified": "bottom"
+      }
+    ]
+  }
+}

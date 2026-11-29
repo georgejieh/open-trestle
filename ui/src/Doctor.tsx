@@ -1,5 +1,6 @@
-import { plural } from "./format";
-import { Command, ErrorCard, Rows } from "./parts";
+import { plural, problemCount } from "./format";
+import { StateIcon } from "./Icons";
+import { Command, ErrorCard, Rows, Skeleton } from "./parts";
 import type { Home, Section } from "./types";
 
 interface DoctorProps {
@@ -10,17 +11,15 @@ interface DoctorProps {
 }
 
 export function Doctor({ sections, error, checking, onRun }: DoctorProps) {
-  const problems = (sections ?? []).reduce(
-    (count, section) =>
-      count + section.rows.filter((row) => row.state === "fail").length,
-    0,
-  );
+  const problems = problemCount(sections ?? []);
   return (
-    <div className="stack">
-      <div className="page-head">
-        <div>
-          <h1 className="page-title">Doctor</h1>
-          <p className="muted">
+    <div className="page narrow">
+      <div className="page-head page-head-split">
+        <div className="page-head-text">
+          <h1 className="title" data-align="page">
+            Doctor
+          </h1>
+          <p className="muted" data-align="page">
             Checks the install, the repository, the setup and the keys.
           </p>
         </div>
@@ -36,26 +35,33 @@ export function Doctor({ sections, error, checking, onRun }: DoctorProps) {
       {error !== "" ? (
         <ErrorCard message={error} retry={onRun} />
       ) : sections === null || checking ? (
-        <p className="muted" role="status">
-          Checking…
-        </p>
+        <div className="card" data-align="page">
+          <Skeleton label="Checking…" lines={4} />
+        </div>
       ) : (
         <>
           <p
-            className={problems > 0 ? "tone-high strong" : "tone-ok strong"}
+            className={problems > 0 ? "status-line tone-high" : "status-line"}
             role="status"
+            data-align="page"
           >
-            {problems > 0
-              ? plural(problems, "problem", "problems")
-              : "No problems"}
+            <span className="state" aria-hidden="true">
+              <StateIcon state={problems > 0 ? "fail" : "ok"} />
+            </span>
+            <span className="label">
+              {problems > 0
+                ? plural(problems, "problem", "problems")
+                : "No problems"}
+            </span>
           </p>
           {sections.map((section, index) => (
             <section
               className="card"
               key={`${section.title}-${index}`}
               aria-labelledby={`doctor-${index}`}
+              data-align="page"
             >
-              <h2 id={`doctor-${index}`} className="card-title">
+              <h2 id={`doctor-${index}`} className="headline">
                 {section.title}
               </h2>
               <Rows rows={section.rows} />
@@ -70,19 +76,22 @@ export function Doctor({ sections, error, checking, onRun }: DoctorProps) {
 export function SetupInfo({ home }: { home: Home | null }) {
   const rows = (home?.rows ?? []).filter((row) => row.label !== "Last run");
   return (
-    <div className="stack narrow">
-      <div>
-        <h1 className="page-title">Setup</h1>
-        <p className="muted">
+    <div className="page narrow">
+      <div className="page-head">
+        <h1 className="title" data-align="page">
+          Setup
+        </h1>
+        <p className="muted" data-align="page">
           Setup is not available in the browser yet. Run this in a terminal in
-          the repository:
+          the repository, then reload this page:
         </p>
       </div>
-      <Command command="trestle init" />
-      <p className="muted">Then reload this page.</p>
+      <div data-align="page">
+        <Command command="trestle init" />
+      </div>
       {rows.length > 0 && (
-        <section className="card" aria-labelledby="setup-now">
-          <h2 id="setup-now" className="card-title">
+        <section className="card" aria-labelledby="setup-now" data-align="page">
+          <h2 id="setup-now" className="headline">
             {home?.ready ? "Current setup" : "Setup needed"}
           </h2>
           <Rows rows={rows} />
