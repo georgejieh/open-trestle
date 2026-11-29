@@ -74,6 +74,7 @@ type Server struct {
 	order    []string
 	current  string
 	turns    []*turn
+	checked  []reviewapp.Section
 	listener net.Listener
 }
 
@@ -162,7 +163,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/api/home" && r.Method == http.MethodGet:
 		writeJSON(w, http.StatusOK, s.backend.Home(r.Context()))
 	case r.URL.Path == "/api/doctor" && r.Method == http.MethodGet:
-		writeJSON(w, http.StatusOK, s.backend.Doctor(r.Context()))
+		s.doctor(w, r)
 	case r.URL.Path == "/api/source" && r.Method == http.MethodGet:
 		s.source(w, r)
 	case r.URL.Path == "/api/reviews" && r.Method == http.MethodPost:
@@ -304,6 +305,24 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request, run *reviewapp.R
 			return
 		}
 	}
+}
+
+// doctor runs the doctor checks. With "last" it returns the result of the
+// last run of this session instead, when there is one.
+func (s *Server) doctor(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	sections := s.checked
+	s.mu.Unlock()
+	if sections == nil || !r.URL.Query().Has("last") {
+		sections = s.backend.Doctor(r.Context())
+		if r.Context().Err() != nil {
+			return
+		}
+		s.mu.Lock()
+		s.checked = sections
+		s.mu.Unlock()
+	}
+	writeJSON(w, http.StatusOK, sections)
 }
 
 func (s *Server) source(w http.ResponseWriter, r *http.Request) {

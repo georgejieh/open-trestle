@@ -21,7 +21,8 @@ you reload the page. Ctrl-C stops both; a request already sent is still counted.
 - **Home:** the current branch and the change a review would cover, with
   Review this branch next to it. Below are the recent reviews, each with its
   verdict, commits, time and cost, and the setup rows, each with the command
-  that fixes it, and a line with the result of the doctor checks.
+  that fixes it, and a line with the result of the doctor checks. They run once
+  for each `trestle ui`, and again when you open Doctor.
 - **Start a review:** turn the [repository checks](repository-checks.md) and
   the [model-written checks](repository-checks.md#model-written-checks) on or
   off for this review, see where the source is sent, and add a note for the

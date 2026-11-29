@@ -99,17 +99,20 @@ export function App({ hasToken }: { hasToken: boolean }) {
     });
   }, [fail]);
 
-  const loadDoctor = useCallback(() => {
-    setChecking(true);
-    setDoctorError("");
-    getDoctor()
-      .then(setDoctor, (error: unknown) => {
-        if (!fail(error)) {
-          setDoctorError(errorText(error));
-        }
-      })
-      .finally(() => setChecking(false));
-  }, [fail]);
+  const loadDoctor = useCallback(
+    (last = false) => {
+      setChecking(true);
+      setDoctorError("");
+      getDoctor(last)
+        .then(setDoctor, (error: unknown) => {
+          if (!fail(error)) {
+            setDoctorError(errorText(error));
+          }
+        })
+        .finally(() => setChecking(false));
+    },
+    [fail],
+  );
 
   const talk = useTurns(hasToken, fail, loadHome);
   const refreshTurns = talk.refresh;
@@ -146,7 +149,7 @@ export function App({ hasToken }: { hasToken: boolean }) {
       return;
     }
     loadHome();
-    loadDoctor();
+    loadDoctor(true);
     currentReview().then(
       (id) => {
         if (id !== "") {
@@ -555,7 +558,7 @@ export function App({ hasToken }: { hasToken: boolean }) {
           sections={doctor}
           error={doctorError}
           checking={checking}
-          onRun={loadDoctor}
+          onRun={() => loadDoctor()}
         />
       );
       break;

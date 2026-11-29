@@ -81,8 +81,10 @@ export function getHome(): Promise<Home> {
   return request<Home>("/api/home");
 }
 
-export function getDoctor(): Promise<Section[]> {
-  return request<Section[]>("/api/doctor");
+// getDoctor runs the doctor checks, or with last reads the result of the
+// last run of this session if there is one.
+export function getDoctor(last = false): Promise<Section[]> {
+  return request<Section[]>(last ? "/api/doctor?last" : "/api/doctor");
 }
 
 // errorText words a failed request.

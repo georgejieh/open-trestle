@@ -225,6 +225,20 @@ describe("home", () => {
     ).toBeInTheDocument();
   });
 
+  it("reads the last doctor result, and runs the checks on the doctor screen", async () => {
+    const fetchMock = mockServer(defaults());
+    const doctorCalls = () =>
+      fetchMock.mock.calls
+        .map(([url]) => String(url))
+        .filter((url) => url.startsWith("/api/doctor"));
+    render(<App hasToken />);
+    await screen.findByText("No problems found by doctor.");
+    expect(doctorCalls()).toEqual(["/api/doctor?last"]);
+    fireEvent.click(screen.getByRole("button", { name: "Doctor" }));
+    await screen.findByText("No problems");
+    expect(doctorCalls()).toEqual(["/api/doctor?last", "/api/doctor"]);
+  });
+
   it("teaches the first review when there is no history", async () => {
     mockServer({
       ...defaults(),

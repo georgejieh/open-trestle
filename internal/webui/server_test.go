@@ -18,6 +18,7 @@ import (
 type fakeBackend struct {
 	requests []reviewapp.ReviewRequest
 	runs     []*reviewapp.Run
+	doctors  int
 	discuss  func(context.Context, reviewapp.DiscussionRequest) reviewapp.DiscussionResult
 }
 
@@ -44,6 +45,7 @@ func (f *fakeBackend) Discuss(ctx context.Context, request reviewapp.DiscussionR
 }
 
 func (f *fakeBackend) Doctor(context.Context) []reviewapp.Section {
+	f.doctors++
 	return []reviewapp.Section{{Title: "Install", Rows: []reviewapp.Row{}}}
 }
 
@@ -187,6 +189,24 @@ func TestEventsArriveInOrderAndEndWithTheResult(t *testing.T) {
 	}
 	if cancel := do(t, server, http.MethodPost, "/api/reviews/"+created.ID+"/cancel", token, "", nil); cancel.Code != http.StatusAccepted {
 		t.Fatalf("cancel: %d", cancel.Code)
+	}
+}
+
+// The last doctor result of the session is kept for the home screen, unless
+// the reader left before the checks ended.
+func TestTheLastDoctorResultIsKept(t *testing.T) {
+	server, backend, token := newTestServer(t)
+	left, leave := context.WithCancel(t.Context())
+	leave()
+	do(t, server, http.MethodGet, "/api/doctor?last", token, "", func(r *http.Request) { *r = *r.WithContext(left) })
+	for index, want := range []struct {
+		path string
+		runs int
+	}{{"/api/doctor?last", 2}, {"/api/doctor?last", 2}, {"/api/doctor", 3}, {"/api/doctor?last", 3}} {
+		got := do(t, server, http.MethodGet, want.path, token, "", nil)
+		if got.Code != http.StatusOK || !strings.Contains(got.Body.String(), "Install") || backend.doctors != want.runs {
+			t.Fatalf("request %d: %d %s after %d runs", index, got.Code, got.Body.String(), backend.doctors)
+		}
 	}
 }
 
