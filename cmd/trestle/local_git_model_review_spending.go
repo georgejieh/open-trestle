@@ -229,18 +229,25 @@ func (s *reviewSpending) allowAnswerRetry(reserved uint64) bool {
 // upper bound, in which every request of unknown usage counts at its
 // reservation. It then prints any alert percentage the run crossed.
 func (s *reviewSpending) record(runID string, result localreview.Result, observed localreview.SpendObservation) {
-	if s == nil || observed.RequestsSent == 0 {
+	if s == nil || observed.RequestsSent == 0 || s.store == nil {
 		return
 	}
-	if s.store == nil {
-		return
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	cost, known := observed.UpperBoundMicroUSD, false
 	if report, err := result.Report(); err == nil && report.UsageKnown {
 		cost, known = report.ActualCostMicroUSD, true
 	}
+	s.recordCost(runID, observed, cost, known)
+}
+
+// recordCost appends the ledger entry of a run that sent observed's requests
+// and cost cost, known when the provider reported every request's usage, and
+// prints any alert percentage it crossed.
+func (s *reviewSpending) recordCost(runID string, observed localreview.SpendObservation, cost uint64, known bool) {
+	if s == nil || observed.RequestsSent == 0 || s.store == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	now := spendingNow()
 	entry := spending.Entry{RecordedAt: now, ReviewRunID: runID, RuntimePolicyIdentity: s.policy, Scopes: s.scopes, Models: s.models, RequestsSent: min(observed.RequestsSent, spending.MaxRequestsSent), UsageKnown: known, CostMicroUSD: min(cost, spending.MaxEntryCostMicroUSD)}
 	// Read each limited key's spend before the append, to see what it crossed.

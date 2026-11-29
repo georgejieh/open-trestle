@@ -48,6 +48,7 @@ var modelOutputProblems = map[error]ModelOutputProblem{
 	ErrInvalidVerificationOutcome:        ModelOutputInvalidValue,
 	ErrInvalidVerificationSeverity:       ModelOutputInvalidValue,
 	ErrInvalidVerificationRationale:      ModelOutputInvalidValue,
+	ErrInvalidDiscussionAnswer:           ModelOutputInvalidValue,
 	ErrVerificationCandidateNotAllowed:   ModelOutputUnknownCandidate,
 	ErrDuplicateVerificationCandidate:    ModelOutputCandidateSetMismatch,
 	ErrVerificationCandidateSetMismatch:  ModelOutputCandidateSetMismatch,

@@ -41,7 +41,7 @@ type PreparedReviewRun struct {
 }
 
 func NewPreparedReviewRequest(o PreparedReviewRequestOptions) (PreparedReviewRequest, error) {
-	if o.Scope.Validate() != nil || o.Catalog.Validate() != nil || o.Catalog.Mode() != controlplane.ReviewRunLocal || (len(o.Catalog.Bindings()) != 3 && len(o.Catalog.Bindings()) != 8) || o.Classification.String() == "" || o.Protection != artifact.ProtectionProcessPrivate || o.CreatedAt.UnixMilli() <= 0 || o.Retention < time.Minute || o.Retention > 24*time.Hour {
+	if o.Scope.Validate() != nil || o.Catalog.Validate() != nil || o.Catalog.Mode() != controlplane.ReviewRunLocal || (len(o.Catalog.Bindings()) != 3 && len(o.Catalog.Bindings()) != 7 && len(o.Catalog.Bindings()) != 8) || o.Classification.String() == "" || o.Protection != artifact.ProtectionProcessPrivate || o.CreatedAt.UnixMilli() <= 0 || o.Retention < time.Minute || o.Retention > 24*time.Hour {
 		return PreparedReviewRequest{}, ErrInvalidPreparedReview
 	}
 	deterministic := len(o.Catalog.Bindings()) == 3
@@ -126,14 +126,16 @@ func buildPreparedReview(ctx context.Context, request PreparedReviewRequest) (Pr
 		{"change", controlplane.TaskBuildChange, []string{"source-base", "source-head"}},
 		{"analysis", controlplane.TaskInspectDeterministic, []string{"change"}},
 	}
-	if len(o.Catalog.Bindings()) == 8 {
+	if len(o.Catalog.Bindings()) >= 7 {
 		specs = append(specs,
 			taskSpec{"memory", controlplane.TaskRetrieveContext, []string{"change"}},
 			taskSpec{"context", controlplane.TaskAssembleContext, []string{"analysis", "memory"}},
 			taskSpec{"candidates", controlplane.TaskGenerateCandidates, []string{"context"}},
 			taskSpec{"verification", controlplane.TaskVerifyCandidates, []string{"candidates"}},
-			taskSpec{"readiness", controlplane.TaskEvaluatePublication, []string{"analysis", "change", "verification"}},
 		)
+	}
+	if len(o.Catalog.Bindings()) == 8 {
+		specs = append(specs, taskSpec{"readiness", controlplane.TaskEvaluatePublication, []string{"analysis", "change", "verification"}})
 	}
 	bindings := map[controlplane.TaskKind]string{}
 	for _, binding := range o.Catalog.Bindings() {

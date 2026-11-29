@@ -113,6 +113,30 @@ It shows [progress](local-model-review.md#progress) on standard error and ends a
 You cannot combine `--profile` and `--specialists`, or `--note` and
 `--note-file`. `trestle review PATH` reviews a local fixture file instead.
 
+### `trestle discuss`
+
+```text
+trestle discuss [--review RECORD_ID] --finding RANK [--recheck] [--directory PATH] MESSAGE
+```
+
+Asks the checker about one confirmed finding of a saved review, or gives it
+context and asks it to check the finding again. It prints the checker's answer,
+its verdict (the finding stands, is withdrawn, or is unclear) and the turn's
+cost. See [discussing a finding](local-model-review.md#discussing-a-finding).
+
+| Flag | Meaning |
+| --- | --- |
+| `--review RECORD_ID` | The saved review. Default: the newest one in this repository's review history. |
+| `--finding RANK` | The finding's rank in that review, as its result lists it. |
+| `--recheck` | Ask the checker to check the finding again with your message in mind. Without it, the message is a question. The checker gives its verdict either way. |
+| `--directory PATH` | The setup folder, when it is not the one `trestle init` proposes. |
+
+MESSAGE is one argument of at most 2 KiB after trimming, with the same text
+rules as `--note`. Put `--` before a message that starts with `-`. The command
+exits `0` with an answer, `3` when the turn is refused (no setup, no saved
+review, a key at its spending limit, or a finding the checker can no longer
+locate), `2` for a usage error and `1` when the request fails.
+
 ### `trestle status`
 
 ```text

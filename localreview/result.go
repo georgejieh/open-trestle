@@ -410,6 +410,10 @@ func (s *Session) readResult(ctx context.Context, p runtimecatalog.PreparedRevie
 	result := s.unstarted(p, "incomplete")
 	w := &result.wire
 	w.RunStatus = state.Status().String()
+	// A discussion run has no review result; Discuss reads its answer.
+	if s.discussing {
+		return result, nil
+	}
 	w.Output = state.OutputIdentity()
 	w.Failure = state.Failure().String()
 	sourceFailed, answerInvalid := false, false

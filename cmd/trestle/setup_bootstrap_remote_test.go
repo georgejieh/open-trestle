@@ -53,11 +53,14 @@ type remoteModelTransport struct {
 	// invalidVerifications answers that many first verification requests
 	// with text that is not JSON.
 	invalidVerifications int
-	mu                   sync.Mutex
-	requests             []string                     // "task:model"
-	providers            []map[string]json.RawMessage // each request's provider object, nil when absent
-	payloads             []string                     // each request's user message, as sent
-	reasoning            []string                     // each request as "model REASONING", REASONING empty when absent
+	// discussionOutcome, when set, is the outcome of every discussion verdict
+	// instead of verified.
+	discussionOutcome string
+	mu                sync.Mutex
+	requests          []string                     // "task:model"
+	providers         []map[string]json.RawMessage // each request's provider object, nil when absent
+	payloads          []string                     // each request's user message, as sent
+	reasoning         []string                     // each request as "model REASONING", REASONING empty when absent
 }
 
 func (r *remoteModelTransport) RoundTrip(request *http.Request) (*http.Response, error) {
@@ -158,6 +161,15 @@ func (r *remoteModelTransport) RoundTrip(request *http.Request) (*http.Response,
 			verdicts = append(verdicts, map[string]any{"candidate_id": candidate.ID, "outcome": "verified", "severity": severity, "rationale": "The cited caller passes zero to the unguarded integer division.", "evidence_ids": evidenceIDs})
 		}
 		output = map[string]any{"schema_version": 1, "verdicts": verdicts}
+	case "finding_discussion":
+		if review.ValidateVerificationModelRequest(neutral, packet.Scope) != nil || len(packet.Candidates) != 1 {
+			return nil, errors.New("invalid discussion request")
+		}
+		outcome, severity := "verified", "high"
+		if r.discussionOutcome != "" {
+			outcome, severity = r.discussionOutcome, "none"
+		}
+		output = map[string]any{"schema_version": 1, "verdicts": []any{map[string]any{"candidate_id": packet.Candidates[0].ID, "outcome": outcome, "severity": severity, "rationale": "The cited caller passes zero to the unguarded integer division.", "evidence_ids": evidenceIDs}}, "answer": remoteDiscussionAnswer}
 	default:
 		return nil, errors.New("unexpected task")
 	}

@@ -567,41 +567,9 @@ func runLocalModelReviewMember(ctx, execution context.Context, options localMode
 		member.result = result
 		return member, true
 	}
-	base, head := inputs.base, inputs.head
-	objects, err := os.OpenRoot(options.objects)
-	if err != nil {
-		return unstarted("incomplete")
-	}
-	credentials, err := runtimecatalog.NewEnvironmentOpenAICredentialResolver(localReviewCredentialLookup)
-	if err != nil {
-		_ = objects.Close()
-		return unstarted("failed")
-	}
-	var scan secretscan.ReviewSession
-	if inputs.scanner != nil {
-		if scan, err = inputs.scanner(execution); err != nil {
-			_ = objects.Close()
-			if execution.Err() != nil {
-				return unstarted("canceled")
-			}
-			return unstarted("refused")
-		}
-	}
-	closeScan := func() error {
-		if scan == nil {
-			return nil
-		}
-		return scan.Close()
-	}
-	sessionOptions := localreview.SessionOptions{TenantID: options.tenant, RepositoryID: options.repository, Repository: inputs.repository, ObjectsRoot: objects, ObjectStoreProfile: options.objectStoreProfile, Inventory: inputs.inventory, Policy: inputs.policy, Egress: options.egress, Credentials: credentials, Clock: localReviewClock{}, Timeout: options.timeout, RetainedMemoryInput: inputs.retainedInput, CheckRuns: inputs.checks, ReviewerNote: options.note, Scanner: scan, GenerationSanitizer: localReviewGenerationSanitizer, VerificationSanitizer: localReviewVerificationSanitizer, AnswerRetry: inputs.spending.allowAnswerRetry}
-	if options.egress == localreview.EgressPolicyApproved {
-		sessionOptions.ModelHTTPClient, sessionOptions.ModelHTTPClientIdentity = localReviewModelHTTPClient, localReviewModelHTTPClientIdentity
-	}
-	if inputs.index != nil {
-		sessionOptions.IndexContext = inputs.index
-	}
-	if options.objectStoreProfile == scm.LocalGitObjectStoreProfileLooseAndPackIndexV1 {
-		sessionOptions.ObjectAlgorithm = base.Algorithm()
+	sessionOptions, closeScan, status := memberSessionOptions(execution, options, inputs)
+	if status != "" {
+		return unstarted(status)
 	}
 	name := ""
 	if options.specialists.active() {
@@ -610,51 +578,16 @@ func runLocalModelReviewMember(ctx, execution context.Context, options localMode
 	progress := reviewProgressOf(ctx)
 	progress.startMember(name)
 	sessionOptions.Progress = progress.memberEvents(name)
-	var session *localreview.Session
-	if options.investigation != "" {
-		session, err = localreview.NewInvestigationSession(sessionOptions, inputs.investigationPolicy)
-	} else if !specialist.IsZero() {
-		session, err = localreview.NewSpecialistSession(sessionOptions, specialist)
-	} else {
-		session, err = localreview.NewSession(sessionOptions)
-	}
-	if err != nil {
-		if closeErr := errors.Join(objects.Close(), closeScan()); closeErr != nil {
-			return unstarted("failed")
+	session, closeSession, scope, prepared, status := prepareMemberSession(execution, options, inputs, sessionOptions, closeScan, func(o localreview.SessionOptions) (*localreview.Session, error) {
+		if options.investigation != "" {
+			return localreview.NewInvestigationSession(o, inputs.investigationPolicy)
+		} else if !specialist.IsZero() {
+			return localreview.NewSpecialistSession(o, specialist)
 		}
-		if execution.Err() != nil {
-			return unstarted("canceled")
-		}
-		if errors.Is(err, localreview.ErrUnsupportedSource) {
-			return unstarted("incomplete")
-		}
-		return unstarted("refused")
-	}
-	closeSession := func() error {
-		cleanup, stop := context.WithTimeout(context.Background(), localModelCleanupTimeout(options.timeout))
-		defer stop()
-		return errors.Join(session.Close(cleanup), closeScan())
-	}
-	nonce := make([]byte, 32)
-	if _, err := rand.Read(nonce); err != nil {
-		_ = closeSession()
-		return unstarted("failed")
-	}
-	hostID := hex.EncodeToString(nonce)
-	scope, err := audit.NewReviewScope(options.tenant, options.repository, "local-"+hostID)
-	if err != nil {
-		_ = closeSession()
-		return unstarted("failed")
-	}
-	prepared, err := session.Prepare(execution, scope, hostID, base, head)
-	if err != nil {
-		if closeSession() != nil {
-			return unstarted("failed")
-		}
-		if execution.Err() != nil {
-			return unstarted("canceled")
-		}
-		return unstarted("refused")
+		return localreview.NewSession(o)
+	})
+	if status != "" {
+		return unstarted(status)
 	}
 	result, runErr := session.Run(execution, prepared)
 	member.authored, member.authoredDropped = session.AuthoredChecks()
@@ -680,6 +613,95 @@ func runLocalModelReviewMember(ctx, execution context.Context, options localMode
 	// and otherwise the requests the session saw sent, at their reservation.
 	inputs.spending.record(scope.ReviewRunID(), member.result, session.SpendObservation())
 	return member, true
+}
+
+// memberSessionOptions opens the objects root, the credential resolver and
+// the scan helper session of one run and returns the run's session options
+// and the scan session's close. A non-empty status is the unstarted status
+// of a run that cannot open them; nothing stays open then.
+func memberSessionOptions(execution context.Context, options localModelReviewOptions, inputs localModelReviewInputs) (localreview.SessionOptions, func() error, string) {
+	objects, err := os.OpenRoot(options.objects)
+	if err != nil {
+		return localreview.SessionOptions{}, nil, "incomplete"
+	}
+	credentials, err := runtimecatalog.NewEnvironmentOpenAICredentialResolver(localReviewCredentialLookup)
+	if err != nil {
+		_ = objects.Close()
+		return localreview.SessionOptions{}, nil, "failed"
+	}
+	var scan secretscan.ReviewSession
+	if inputs.scanner != nil {
+		if scan, err = inputs.scanner(execution); err != nil {
+			_ = objects.Close()
+			if execution.Err() != nil {
+				return localreview.SessionOptions{}, nil, "canceled"
+			}
+			return localreview.SessionOptions{}, nil, "refused"
+		}
+	}
+	closeScan := func() error {
+		if scan == nil {
+			return nil
+		}
+		return scan.Close()
+	}
+	sessionOptions := localreview.SessionOptions{TenantID: options.tenant, RepositoryID: options.repository, Repository: inputs.repository, ObjectsRoot: objects, ObjectStoreProfile: options.objectStoreProfile, Inventory: inputs.inventory, Policy: inputs.policy, Egress: options.egress, Credentials: credentials, Clock: localReviewClock{}, Timeout: options.timeout, RetainedMemoryInput: inputs.retainedInput, CheckRuns: inputs.checks, ReviewerNote: options.note, Scanner: scan, GenerationSanitizer: localReviewGenerationSanitizer, VerificationSanitizer: localReviewVerificationSanitizer, AnswerRetry: inputs.spending.allowAnswerRetry}
+	if options.egress == localreview.EgressPolicyApproved {
+		sessionOptions.ModelHTTPClient, sessionOptions.ModelHTTPClientIdentity = localReviewModelHTTPClient, localReviewModelHTTPClientIdentity
+	}
+	if inputs.index != nil {
+		sessionOptions.IndexContext = inputs.index
+	}
+	if options.objectStoreProfile == scm.LocalGitObjectStoreProfileLooseAndPackIndexV1 {
+		sessionOptions.ObjectAlgorithm = inputs.base.Algorithm()
+	}
+	return sessionOptions, closeScan, ""
+}
+
+// prepareMemberSession makes a run's session from sessionOptions with
+// newSession and prepares the run in a fresh scope. On success the session
+// owns the objects root, and closeSession closes the session, then the scan
+// session. A non-empty status is the unstarted status; nothing stays open
+// then.
+func prepareMemberSession(execution context.Context, options localModelReviewOptions, inputs localModelReviewInputs, sessionOptions localreview.SessionOptions, closeScan func() error, newSession func(localreview.SessionOptions) (*localreview.Session, error)) (session *localreview.Session, closeSession func() error, scope audit.ReviewScope, prepared runtimecatalog.PreparedReviewRun, status string) {
+	session, err := newSession(sessionOptions)
+	if err != nil {
+		if closeErr := errors.Join(sessionOptions.ObjectsRoot.Close(), closeScan()); closeErr != nil {
+			return nil, nil, scope, prepared, "failed"
+		}
+		if execution.Err() != nil {
+			return nil, nil, scope, prepared, "canceled"
+		}
+		if errors.Is(err, localreview.ErrUnsupportedSource) {
+			return nil, nil, scope, prepared, "incomplete"
+		}
+		return nil, nil, scope, prepared, "refused"
+	}
+	closeSession = func() error {
+		cleanup, stop := context.WithTimeout(context.Background(), localModelCleanupTimeout(options.timeout))
+		defer stop()
+		return errors.Join(session.Close(cleanup), closeScan())
+	}
+	nonce := make([]byte, 32)
+	if _, err := rand.Read(nonce); err != nil {
+		_ = closeSession()
+		return nil, nil, scope, prepared, "failed"
+	}
+	hostID := hex.EncodeToString(nonce)
+	if scope, err = audit.NewReviewScope(options.tenant, options.repository, "local-"+hostID); err != nil {
+		_ = closeSession()
+		return nil, nil, scope, prepared, "failed"
+	}
+	if prepared, err = session.Prepare(execution, scope, hostID, inputs.base, inputs.head); err != nil {
+		if closeSession() != nil {
+			return nil, nil, scope, prepared, "failed"
+		}
+		if execution.Err() != nil {
+			return nil, nil, scope, prepared, "canceled"
+		}
+		return nil, nil, scope, prepared, "refused"
+	}
+	return session, closeSession, scope, prepared, ""
 }
 func localModelCleanupTimeout(configured time.Duration) time.Duration {
 	if configured < 3*time.Second {

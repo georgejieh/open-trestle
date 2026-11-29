@@ -64,6 +64,7 @@ type rmModelPacket struct {
 	StatedIntent      json.RawMessage `json:"stated_intent"`
 	PatternHygiene    json.RawMessage `json:"pattern_hygiene"`
 	CheckRuns         json.RawMessage `json:"check_runs"`
+	Discussion        json.RawMessage `json:"discussion"`
 	Sources           []rmModelSource `json:"sources"`
 	Candidates        []struct {
 		ID       string   `json:"candidate_id"`
@@ -183,7 +184,7 @@ func (m *rmModelEndpoint) serve(t *testing.T, w http.ResponseWriter, r *http.Req
 	}
 	if packet.Task == "candidate_generation" {
 		err = review.ValidateCandidateModelRequest(request, packet.Scope)
-	} else if packet.Task == "candidate_verification" {
+	} else if packet.Task == "candidate_verification" || packet.Task == "finding_discussion" {
 		err = review.ValidateVerificationModelRequest(request, packet.Scope)
 	} else {
 		err = fmt.Errorf("unexpected model task")
@@ -236,13 +237,14 @@ func (m *rmModelEndpoint) serve(t *testing.T, w http.ResponseWriter, r *http.Req
 			})
 		}
 		result = map[string]any{"schema_version": 2, "candidates": candidates}
-	case "candidate_verification":
+	case "candidate_verification", "finding_discussion":
 		if m.model != "model-b" || packet.GenerationContext == "" || packet.CandidateBatch == "" {
 			t.Error("verification lost independent provider or generation lineage")
 		}
 		verdicts := []any{}
 		for _, candidate := range packet.Candidates {
-			if candidate.ID == "" || !slices.Contains(candidate.Evidence, changed.ID) || !slices.Contains(candidate.Evidence, caller.ID) {
+			// A discussion's saved finding cites the source that holds it.
+			if candidate.ID == "" || !slices.Contains(candidate.Evidence, changed.ID) || packet.Task == "candidate_verification" && !slices.Contains(candidate.Evidence, caller.ID) {
 				t.Error("verification did not receive actual candidate/evidence identities")
 			}
 			outcome, severity := "verified", "high"
@@ -267,6 +269,9 @@ func (m *rmModelEndpoint) serve(t *testing.T, w http.ResponseWriter, r *http.Req
 			version = 2
 		}
 		result = map[string]any{"schema_version": version, "verdicts": verdicts}
+		if packet.Task == "finding_discussion" {
+			result = map[string]any{"schema_version": 1, "verdicts": verdicts, "answer": rmDiscussionAnswer}
+		}
 	}
 	text, err := json.Marshal(result)
 	if err != nil {

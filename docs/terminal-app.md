@@ -113,8 +113,9 @@ it.
 
 Every review that `trestle review` or the app runs is kept in the setup
 folder's `reviews` folder, the 50 newest of them. Each record holds the review
-as you read it, never source, prompts, model replies or keys. See
-[environment and files](environment-and-files.md).
+as you read it, never source, prompts, model replies or keys. The
+[discussions](local-model-review.md#discussing-a-finding) of its findings are
+kept beside it. See [environment and files](environment-and-files.md).
 
 ## Colors
 
