@@ -1,6 +1,6 @@
 // Package tui is the full-screen terminal app that `trestle` opens on a
 // terminal: a home screen, a review with live progress, the findings with
-// their code, and the doctor checks. The trestle command supplies the
+// their code, a discussion of a finding, and the doctor checks. The trestle command supplies the
 // Backend; this package draws and reads keys, and never touches the
 // network, keys or the review pipeline itself.
 package tui
@@ -9,7 +9,10 @@ import (
 	"context"
 	"errors"
 	"io"
+	"os"
 	"os/exec"
+	"slices"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -24,6 +27,9 @@ type Backend interface {
 	StartReview(ctx context.Context, request reviewapp.ReviewRequest) *reviewapp.Run
 	// Source returns the lines of path at commit.
 	Source(ctx context.Context, commit, path string) ([]string, error)
+	// Discuss runs one turn of a finding's discussion and blocks until it
+	// ends; canceling ctx stops it. Its text is safe to show as plain text.
+	Discuss(ctx context.Context, request reviewapp.DiscussionRequest) reviewapp.DiscussionResult
 	// Doctor runs the checks of `trestle doctor`.
 	Doctor(ctx context.Context) []reviewapp.Section
 	// Editor is the command that opens path at line in the user's editor.
@@ -34,10 +40,20 @@ type Backend interface {
 
 // Run shows the app until the user quits.
 func Run(ctx context.Context, backend Backend, in io.Reader, out io.Writer) error {
-	program := tea.NewProgram(newApp(ctx, backend), tea.WithContext(ctx), tea.WithInput(in), tea.WithOutput(out))
+	program := tea.NewProgram(newApp(ctx, backend), tea.WithContext(ctx), tea.WithInput(in), tea.WithOutput(out), tea.WithEnvironment(environment(os.Environ())))
 	_, err := program.Run()
 	if errors.Is(err, tea.ErrProgramKilled) && ctx.Err() != nil {
 		return nil
 	}
 	return err
+}
+
+// environment is env with NO_COLOR, when it is set to anything, set to the one
+// value that turns the app's colors off.
+func environment(env []string) []string {
+	noColor := func(entry string) bool { return strings.HasPrefix(entry, "NO_COLOR=") }
+	if !slices.ContainsFunc(env, noColor) {
+		return env
+	}
+	return append(slices.DeleteFunc(slices.Clone(env), noColor), "NO_COLOR=1")
 }

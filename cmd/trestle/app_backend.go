@@ -74,7 +74,15 @@ func appDoctor(ctx context.Context, live bool) []reviewapp.Section {
 // repository at checkout (empty outside a Git checkout).
 type terminalBackend struct{ checkout string }
 
-func (b terminalBackend) Home(ctx context.Context) reviewapp.Home { return appHome(ctx) }
+func (b terminalBackend) Home(ctx context.Context) reviewapp.Home {
+	home := appHome(ctx)
+	for _, record := range home.History {
+		for _, discussion := range record.Discussions {
+			appTurns(discussion.Turns)
+		}
+	}
+	return home
+}
 
 func (b terminalBackend) StartReview(ctx context.Context, request reviewapp.ReviewRequest) *reviewapp.Run {
 	return startServiceReview(ctx, b.checkout, request)
@@ -82,6 +90,27 @@ func (b terminalBackend) StartReview(ctx context.Context, request reviewapp.Revi
 
 func (b terminalBackend) Source(ctx context.Context, commit, path string) ([]string, error) {
 	return gitFileLines(ctx, b.checkout, commit, path)
+}
+
+func (b terminalBackend) Discuss(ctx context.Context, request reviewapp.DiscussionRequest) reviewapp.DiscussionResult {
+	result := serviceDiscussion(ctx, b.checkout, request)
+	result.Problem, result.Hint = appText(result.Problem), appText(result.Hint)
+	if result.Turn != nil {
+		turn := []reviewapp.DiscussionTurn{*result.Turn}
+		appTurns(turn)
+		result.Turn = &turn[0]
+	}
+	if result.Discussion != nil {
+		appTurns(result.Discussion.Turns)
+	}
+	return result
+}
+
+// appTurns makes the turns of a discussion safe to show, in place.
+func appTurns(turns []reviewapp.DiscussionTurn) {
+	for index := range turns {
+		turns[index].Message, turns[index].Answer = appText(turns[index].Message), appText(turns[index].Answer)
+	}
 }
 
 func (b terminalBackend) Doctor(ctx context.Context) []reviewapp.Section {

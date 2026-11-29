@@ -24,7 +24,7 @@ Other variables that change behavior:
 | `HOME` | The base for the defaults below when an XDG variable is unset or not absolute. |
 | `USERPROFILE` | On Windows, the base for the scan cache when `XDG_CACHE_HOME` is unset or not absolute. |
 | `TMPDIR` | Where `trestle update` makes its private working folder and the check sandbox keeps its scratch and Go seed folders. |
-| `NO_COLOR`, `TERM=dumb` | Turn color off and, like a missing terminal, turn the terminal app off. `COLORTERM=truecolor` or `24bit` selects 24-bit color. |
+| `NO_COLOR`, `TERM=dumb` | Turn color off. `TERM=dumb`, like a missing terminal, also turns the terminal app off. `COLORTERM=truecolor` or `24bit` selects 24-bit color. |
 | `HTTPS_PROXY` | Used by the update check and the update download. |
 
 ## For the daemon and operators
@@ -75,7 +75,7 @@ The setup folder holds:
 | `review-intent.json` | The saved review command. |
 | `runs/setup/plan.json` and its `.lock`, `.receipts` and `.next` companions | The setup plan and its check receipts. |
 | `last-review.json` | The time, status, finding count and two commits of the last review, for `trestle status`. |
-| `reviews/` | The review history: one file for each of the 50 newest reviews that `trestle review` ran. Each holds the review as you read it: its status, the confirmed findings with their titles, claims, fixes and locations, the test regressions, any kept model-written test, the cost, and the [reviewer note](local-model-review.md#the-reviewer-note) as you typed it. It holds no source, prompt, model reply or key. Beside a review's file, `ID.discussion.json` keeps the [discussions](local-model-review.md#discussing-a-finding) of its findings: each message as you typed it, the checker's answer and verdict, the time and the cost. `.discussion.lock` orders their writes. |
+| `reviews/` | The review history: one file for each of the 50 newest reviews that `trestle review` ran. Each holds the review as you read it: its status, the reviewed branch's name, the confirmed findings with their titles, claims, fixes and locations, the test regressions, any kept model-written test, the cost, and the [reviewer note](local-model-review.md#the-reviewer-note) as you typed it, with the model route that proposed each finding and the IDs of the sources its verdict cites. It holds no source, prompt, model reply or key. Beside a review's file, `ID.discussion.json` keeps the [discussions](local-model-review.md#discussing-a-finding) of its findings: each message as you typed it, the checker's answer and verdict, the time and the cost. `.discussion.lock` runs the turns one at a time and keeps pruning away from a review that a turn is about; a turn prunes when it ends. A review that is dropped takes its discussions with it. |
 | `checks.json` | Whether reviews may run the [repository checks](repository-checks.md), and when that was answered. |
 | `NEXT-STEPS.txt` | The commands to run next. It never holds a key. |
 | `index/` | The [repository index](repository-index.md): its private segment and snapshot files and, on Linux, the compiled grammar modules. |

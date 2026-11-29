@@ -36,6 +36,7 @@ export function HomeScreen(props: Props) {
   if (props.error !== "") {
     return (
       <div className="page">
+        <h1 className="visually-hidden">Home</h1>
         <ErrorCard message={props.error} retry={props.onRetry} />
       </div>
     );

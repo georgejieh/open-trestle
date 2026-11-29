@@ -4,13 +4,21 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
+	"math"
+	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/georgejieh/open-trestle/internal/review"
 	"github.com/georgejieh/open-trestle/internal/reviewapp"
+	"github.com/georgejieh/open-trestle/internal/webui"
+	"github.com/georgejieh/open-trestle/localreview"
+	"github.com/georgejieh/open-trestle/runtimeconfig"
 	"github.com/georgejieh/open-trestle/spending"
 )
 
@@ -34,6 +42,14 @@ func reviewedChange(t *testing.T) (string, string, *remoteModelTransport, review
 	t.Helper()
 	checkout := latestChangeCheckout(t)
 	dir := latestChangeSetup(t, checkout)
+	transport, record := reviewCheckout(t, checkout, dir)
+	return checkout, dir, transport, record
+}
+
+// reviewCheckout runs the review of a checkout's latest change and returns
+// the model fixture and the saved record.
+func reviewCheckout(t *testing.T, checkout, dir string) (*remoteModelTransport, reviewapp.Record) {
+	t.Helper()
 	transport := latestFixtureTransport(t)
 	if code, stdout, stderr := runReviewCommand(t, checkout, "--no-checks", "--note", reviewNote); code != 4 {
 		t.Fatalf("trestle review: exit=%d\n%s\n%s", code, stdout, stderr)
@@ -42,7 +58,38 @@ func reviewedChange(t *testing.T) (string, string, *remoteModelTransport, review
 	if len(records) != 1 || len(records[0].Review.Findings) != 1 || len(transport.payloads) != 2 {
 		t.Fatalf("history %+v, %d requests", records, len(transport.payloads))
 	}
-	return checkout, dir, transport, records[0]
+	return transport, records[0]
+}
+
+// rewriteRecord saves a changed record in place of the one a review saved.
+func rewriteRecord(t *testing.T, dir string, record reviewapp.Record) {
+	t.Helper()
+	record.Discussions = nil
+	encoded, err := json.Marshal(reviewRecordFile{Contract: reviewRecordContract, Version: 1, Record: record})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := replaceProtectedFileLimit(t.Context(), filepath.Join(dir, "reviews", record.ID+".json"), append(encoded, '\n'), maxReviewRecordBytes); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// discussNow runs a turn through the front ends' call.
+func discussNow(t *testing.T, checkout string, record reviewapp.Record) reviewapp.DiscussionResult {
+	t.Helper()
+	resolved, err := filepath.EvalSymlinks(checkout)
+	if err != nil {
+		t.Error(err)
+	}
+	return serviceDiscussion(context.Background(), resolved, reviewapp.DiscussionRequest{RecordID: record.ID, Finding: record.Review.Findings[0].Identity, Message: "Is the zero guard needed?"})
+}
+
+// shortLockWait makes a turn that finds another running give up at once.
+func shortLockWait(t *testing.T) {
+	t.Helper()
+	previous := discussionLockWait
+	discussionLockWait = 0
+	t.Cleanup(func() { discussionLockWait = previous })
 }
 
 // A turn sends the checker alone one request with the saved finding, the
@@ -129,7 +176,7 @@ func TestDiscussRefusesWithoutSending(t *testing.T) {
 	if err := store.Append(t.Context(), entry); err != nil {
 		t.Fatal(err)
 	}
-	if code, _, stderr := runDiscussCommand(t, checkout, "--review", record.ID, "--finding", "1", "why?"); code != 3 || !strings.Contains(stderr, "Spending limit reached") || !strings.Contains(stderr, "trestle discuss: an API key of this setup is at its spending limit. Nothing was sent.") {
+	if code, _, stderr := runDiscussCommand(t, checkout, "--review", record.ID, "--finding", "1", "why?"); code != 3 || !strings.Contains(stderr, "so this discussion turn was not started and nothing was sent") || !strings.Contains(stderr, "trestle discuss: an API key of this setup is at its spending limit. Nothing was sent.") {
 		t.Fatalf("at the limit: exit=%d\n%s", code, stderr)
 	}
 	if len(transport.payloads) != 2 || len(readReviewHistory(dir)[0].Discussions) != 0 {
@@ -162,5 +209,316 @@ func TestServiceDiscussionReturnsTheTurn(t *testing.T) {
 	}
 	if encoded, err := json.Marshal(result); err != nil || !bytes.Contains(encoded, []byte(`"answer":"`+remoteDiscussionAnswer+`"`)) {
 		t.Fatalf("result JSON = %s, %v", encoded, err)
+	}
+}
+
+// The web UI waits for the cost of a request that was sent before it stopped.
+func TestTheWebUIWaitsForACostToBeRecorded(t *testing.T) {
+	const readBack = 30 * time.Second // the most a stopped run reads back
+	turn := 2*readBack + spendingRecordTimeout
+	wave := readBack + maxConcurrentSpecialists*spendingRecordTimeout
+	if webui.CloseWait <= max(turn, wave) {
+		t.Fatalf("it waits %s, a turn may take %s and a review %s", webui.CloseWait, turn, wave)
+	}
+}
+
+// The record keeps the route that proposed each finding, and a turn whose
+// checker is that route, or a record that does not say, is refused.
+func TestDiscussNeedsACheckerThatDidNotProposeTheFinding(t *testing.T) {
+	checkout, dir, transport, record := reviewedChange(t)
+	finding := &record.Review.Findings[0]
+	if len(finding.Finders) != 1 || finding.Finders[0].Model != "gemma4:31b" || finding.Finders[0].Provider != "ollama-cloud" || len(finding.Evidence) != 2 {
+		t.Fatalf("finders %+v, evidence %q", finding.Finders, finding.Evidence)
+	}
+	proposer := finding.Finders
+	finding.Finders = nil
+	rewriteRecord(t, dir, record)
+	if result := discussNow(t, checkout, record); result.Code != 3 || !strings.Contains(result.Problem, "does not say which model proposed this finding") || result.Hint != "trestle review" {
+		t.Fatalf("a record without finders: %+v", result)
+	}
+	// The finder and the checker were swapped after the review.
+	finding.Finders = slices.Clone(proposer)
+	finding.Finders[0].Model, finding.Finders[0].Record = "qwen3.5:397b", strings.Repeat("ab", 32)
+	finding.Finders[0].Adapter, finding.Finders[0].Connection = checkerRoute(t, dir)
+	rewriteRecord(t, dir, record)
+	if result := discussNow(t, checkout, record); result.Code != 3 || !strings.Contains(result.Problem, "not independent of the model that proposed the finding") {
+		t.Fatalf("a checker that proposed the finding: %+v", result)
+	}
+	finding.Finders[0].Zone = "elsewhere"
+	rewriteRecord(t, dir, record)
+	if result := discussNow(t, checkout, record); result.Code != 3 {
+		t.Fatalf("an unreadable finder: %+v", result)
+	}
+	if len(transport.payloads) != 2 {
+		t.Fatalf("a refused turn sent %d requests", len(transport.payloads)-2)
+	}
+	finding.Finders = proposer
+	rewriteRecord(t, dir, record)
+	if result := discussNow(t, checkout, record); result.Code != 0 || len(transport.payloads) != 3 {
+		t.Fatalf("an independent checker: %+v", result)
+	}
+}
+
+// checkerRoute is the adapter and connection of the setup's checker.
+func checkerRoute(t *testing.T, dir string) (string, string) {
+	t.Helper()
+	inventory, _, err := runtimeconfig.LoadProtectedConfiguration(t.Context(), filepath.Join(dir, "routes.json"), filepath.Join(dir, "policy.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, route := range inventoryRoutes(inventory) {
+		if route.Model == "qwen3.5:397b" {
+			return route.Adapter, route.Connection
+		}
+	}
+	t.Fatal("the setup has no checker route")
+	return "", ""
+}
+
+// The index plans a turn's context for the finding's file alone, so code that
+// changed elsewhere is not sent, not even by name.
+func TestDiscussDoesNotSendUnrelatedChanges(t *testing.T) {
+	checkout := latestChangeCheckout(t)
+	write := func(name, content string) {
+		if err := os.WriteFile(filepath.Join(checkout, "billing", name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The base has a billing package whose change alone would bring in its
+	// enclosing function and its caller.
+	checkoutGit(t, checkout, "checkout", "-q", "main")
+	if err := os.Mkdir(filepath.Join(checkout, "billing"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write("invoice.go", "package billing\n\nfunc InvoiceTotal(lines []int) int {\n\ttotal := 0\n\tfor _, line := range lines {\n\t\ttotal += line\n\t}\n\treturn total\n}\n")
+	write("use.go", "package billing\n\nfunc PrintInvoice(lines []int) int {\n\treturn InvoiceTotal(lines)\n}\n")
+	checkoutGit(t, checkout, "add", "billing")
+	checkoutGit(t, checkout, "commit", "-q", "-m", "billing")
+	checkoutGit(t, checkout, "checkout", "-q", "review")
+	checkoutGit(t, checkout, "rebase", "-q", "main")
+	write("invoice.go", "package billing\n\nfunc InvoiceTotal(lines []int) int {\n\ttotal := 0\n\tfor _, line := range lines {\n\t\ttotal += line * 2\n\t}\n\treturn total\n}\n")
+	checkoutGit(t, checkout, "commit", "-q", "-am", "second")
+	dir := latestChangeSetup(t, checkout)
+	transport, record := reviewCheckout(t, checkout, dir)
+	if !strings.Contains(transport.payloads[1], "InvoiceTotal") || !strings.Contains(transport.payloads[1], "PrintInvoice") {
+		t.Fatal("the review's checker did not receive the whole change")
+	}
+	if result := discussNow(t, checkout, record); result.Code != 0 {
+		t.Fatalf("turn: %+v", result)
+	}
+	sent := transport.payloads[2]
+	if strings.Contains(sent, "InvoiceTotal") || strings.Contains(sent, "PrintInvoice") || strings.Contains(sent, "billing") || !strings.Contains(sent, `"stage":"direct_reference"`) {
+		t.Fatalf("the turn's sources are not the finding's own:\n%s", sent)
+	}
+}
+
+// Turns run one at a time from admission until they are kept: near the limit
+// of the discussion file the second is refused before it is sent, and a turn
+// that was sent always has room.
+func TestDiscussTurnsAreSerialized(t *testing.T) {
+	shortLockWait(t)
+	checkout, dir, transport, record := reviewedChange(t)
+	// The largest turn, every character escaped, fits the room it is given.
+	largest, err := json.Marshal(reviewapp.Discussion{Finding: strings.Repeat("a", 64), Withdrawn: true, Turns: []reviewapp.DiscussionTurn{{At: time.Now(), Message: strings.Repeat("<", review.MaxDiscussionMessageBytes), Recheck: true, Answer: strings.Repeat("<", review.MaxDiscussionAnswerRunes), Verdict: "withdrawn", CostMicroUSD: math.MaxUint64, CostKnown: true}}})
+	if err != nil || len(largest) >= maxDiscussionTurnBytes {
+		t.Fatalf("the largest turn takes %d bytes", len(largest))
+	}
+	filler := reviewDiscussionFile{Contract: reviewDiscussionContract, Version: 1, Discussions: []reviewapp.Discussion{{Finding: "filler", Turns: []reviewapp.DiscussionTurn{{Answer: "x", Verdict: "stands"}}}}}
+	encoded, err := json.Marshal(filler)
+	if err != nil {
+		t.Fatal(err)
+	}
+	filler.Discussions[0].Turns[0].Answer = strings.Repeat("x", maxReviewRecordBytes-maxDiscussionTurnBytes-len(encoded))
+	if encoded, err = json.Marshal(filler); err != nil {
+		t.Fatal(err)
+	}
+	if err := replaceProtectedFileLimit(t.Context(), reviewDiscussionPath(dir, record.ID), append(encoded, '\n'), maxReviewRecordBytes); err != nil {
+		t.Fatal(err)
+	}
+	var second reviewapp.DiscussionResult
+	transport.discussionHook = func() {
+		transport.discussionHook = nil
+		second = discussNow(t, checkout, record)
+	}
+	first := discussNow(t, checkout, record)
+	if first.Code != 0 || first.Discussion == nil || len(first.Discussion.Turns) != 1 {
+		t.Fatalf("first turn: code %d, %s", first.Code, first.Problem)
+	}
+	if second.Code != 3 || !strings.Contains(second.Problem, "another discussion turn is running") || second.Turn != nil || len(transport.payloads) != 3 {
+		t.Fatalf("second turn: code %d, %s, %d requests", second.Code, second.Problem, len(transport.payloads))
+	}
+	if third := discussNow(t, checkout, record); third.Code != 3 || !strings.Contains(third.Problem, "has no room for another turn") || len(transport.payloads) != 3 {
+		t.Fatalf("third turn: code %d, %s", third.Code, third.Problem)
+	}
+}
+
+// A turn whose answer cannot be kept fails, and still shows the answer that
+// was paid for.
+func TestDiscussFailsWhenTheTurnIsLost(t *testing.T) {
+	checkout, dir, transport, record := reviewedChange(t)
+	transport.discussionHook = func() {
+		if err := os.Remove(filepath.Join(dir, "reviews", record.ID+".json")); err != nil {
+			t.Error(err)
+		}
+	}
+	code, stdout, stderr := runDiscussCommand(t, checkout, "--finding", "1", "Is the zero guard needed?")
+	if code != 1 || !strings.HasPrefix(stdout, remoteDiscussionAnswer) || !strings.Contains(stderr, "the turn could not be kept in the review history (the review is no longer in the history)") {
+		t.Fatalf("exit=%d\n%s\n%s", code, stdout, stderr)
+	}
+	if _, err := os.Lstat(reviewDiscussionPath(dir, record.ID)); !os.IsNotExist(err) {
+		t.Fatal("a lost turn left a discussion file")
+	}
+}
+
+// A turn in flight keeps pruning away from its review and prunes when it ends,
+// answered or refused: the oldest review goes with its discussion, and so does
+// a discussion whose review is gone.
+func TestPruningAndDiscussionsCoordinate(t *testing.T) {
+	shortLockWait(t)
+	checkout, dir, transport, record := reviewedChange(t)
+	folder := filepath.Join(dir, "reviews")
+	content, err := os.ReadFile(filepath.Join(folder, record.ID+".json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept := func(path string) bool { _, err := os.Lstat(path); return err == nil }
+	orphan := reviewDiscussionPath(dir, "20200101T000000Z-"+strings.Repeat("b", 12))
+	leaveOrphan := func() {
+		if err := os.WriteFile(orphan, []byte("{}"), 0o600); err != nil {
+			t.Error(err)
+		}
+	}
+	leaveOrphan()
+	unattributed := record
+	unattributed.Review.Findings = slices.Clone(record.Review.Findings)
+	unattributed.Review.Findings[0].Finders = nil
+	rewriteRecord(t, dir, unattributed)
+	if result := discussNow(t, checkout, record); result.Code != 3 || kept(orphan) {
+		t.Fatalf("a refused turn: %+v, orphan %v", result, kept(orphan))
+	}
+	rewriteRecord(t, dir, record)
+	for index := range maxReviewHistory {
+		newer := fmt.Sprintf("29990101T0000%02dZ-%s", index, strings.Repeat("a", 12))
+		if err := os.WriteFile(filepath.Join(folder, newer+".json"), content, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	path := filepath.Join(folder, record.ID+".json")
+	transport.discussionHook = func() {
+		leaveOrphan()
+		finished := record.Review
+		finished.Head = strings.Repeat("c", len(finished.Head))
+		if _, err := recordReviewHistory(context.Background(), dir, &finished); err != nil || !kept(path) || !kept(orphan) {
+			t.Errorf("a review that finished during a turn: %v, the turn's review kept %v, orphan kept %v", err, kept(path), kept(orphan))
+		}
+	}
+	if result := discussNow(t, checkout, record); result.Code != 0 || result.Discussion == nil {
+		t.Fatalf("turn: %+v", result)
+	}
+	if kept(path) || kept(reviewDiscussionPath(dir, record.ID)) || kept(orphan) || len(reviewRecordNames(folder)) != maxReviewHistory {
+		t.Fatalf("after pruning: record %v, discussion %v, orphan %v, %d records", kept(path), kept(reviewDiscussionPath(dir, record.ID)), kept(orphan), len(reviewRecordNames(folder)))
+	}
+	if result := discussNow(t, checkout, record); result.Code != 2 || kept(reviewDiscussionPath(dir, record.ID)) {
+		t.Fatalf("a turn about a pruned review: %+v", result)
+	}
+}
+
+// pricedChange is reviewedChange with priced routes, so a review settles at
+// 2 x 280 micro-USD, and the usage store.
+func pricedChange(t *testing.T) (string, *remoteModelTransport, reviewapp.Record, *spending.Store) {
+	t.Helper()
+	checkout := latestChangeCheckout(t)
+	keyStoreForTest(t)
+	clearSessionKeys(t)
+	store := spendingTestStore(t)
+	remoteScannerInstalled(t)
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("OPEN_TRESTLE_PROVIDER_REMOTE_TEST", remoteTestKey)
+	setup := runInitScriptAsIs(t, checkout, []string{"--no-input", "--provider", "ollama-cloud", "--generation-model", "gemma4:31b", "--verification-model", "qwen3.5:397b", "--context-tokens", "128000", "--output-tokens", "8192", "--input-micro-usd-per-million-tokens", "1000000", "--output-micro-usd-per-million-tokens", "2000000", "--max-cost-micro-usd", "1000000", "--credential-env", "OPEN_TRESTLE_PROVIDER_REMOTE_TEST", "--declare-remote-route", "--specialists", "none"})
+	if setup.code != initExitDone {
+		t.Fatalf("setup: exit=%d\n%s\n%s", setup.code, setup.stdout, setup.stderr)
+	}
+	resolved, err := filepath.EvalSymlinks(checkout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	transport, record := reviewCheckout(t, checkout, defaultSetupDirectory(resolved))
+	return checkout, transport, record, store
+}
+
+// turnSpend is the ledger entry of a turn after the review's own.
+func turnSpend(t *testing.T, store *spending.Store) spending.Entry {
+	t.Helper()
+	entries, err := store.Entries(spendingTestNow.Add(-time.Hour), spendingTestNow.Add(time.Hour))
+	if err != nil || len(entries) != 2 || entries[0].CostMicroUSD+entries[1].CostMicroUSD < 560 {
+		t.Fatalf("ledger %+v, %v", entries, err)
+	}
+	return entries[1]
+}
+
+// An unusable answer is asked for once more when the spend recorded so far
+// leaves room, and both requests are counted.
+func TestDiscussRetriesAnUnusableAnswer(t *testing.T) {
+	checkout, transport, record, store := pricedChange(t)
+	transport.invalidDiscussions = 1
+	result := discussNow(t, checkout, record)
+	if result.Code != 0 || len(transport.payloads) != 4 || result.Turn.CostMicroUSD != 560 || !result.Turn.CostKnown {
+		t.Fatalf("turn %+v, %d requests", result, len(transport.payloads))
+	}
+	if entry := turnSpend(t, store); entry.RequestsSent != 2 || entry.CostMicroUSD != 560 || !entry.UsageKnown {
+		t.Fatalf("ledger entry %+v", entry)
+	}
+}
+
+// A retry that could pass a limit with the spend recorded so far is not sent,
+// and the one request that was is counted.
+func TestDiscussDeniesARetryOverTheLimit(t *testing.T) {
+	checkout, transport, record, store := pricedChange(t)
+	// The review cost 560 and one request is bound by 1,000,000, so the turn
+	// fits under the limit and a second request does not.
+	spendingTestLimit(t, store, 1_010_000, []int{99})
+	transport.invalidDiscussions = 2
+	result := discussNow(t, checkout, record)
+	if result.Code != 1 || result.Turn != nil || len(transport.payloads) != 3 || !strings.Contains(result.Problem, "the checker's answer was not a valid reply") {
+		t.Fatalf("turn %+v, %d requests", result, len(transport.payloads))
+	}
+	if entry := turnSpend(t, store); entry.RequestsSent != 1 || entry.CostMicroUSD != 280 || !entry.UsageKnown {
+		t.Fatalf("ledger entry %+v", entry)
+	}
+}
+
+// A rate limit is retried on the same route as in a review.
+func TestDiscussRetriesARateLimit(t *testing.T) {
+	checkout, transport, record, store := pricedChange(t)
+	transport.discussionStatuses = []int{http.StatusTooManyRequests}
+	result := discussNow(t, checkout, record)
+	if result.Code != 0 || len(transport.payloads) != 4 {
+		t.Fatalf("turn %+v, %d requests", result, len(transport.payloads))
+	}
+	if entry := turnSpend(t, store); entry.RequestsSent != 2 || entry.CostMicroUSD < 280 || entry.CostMicroUSD != result.Turn.CostMicroUSD || entry.UsageKnown != result.Turn.CostKnown {
+		t.Fatalf("ledger entry %+v, turn %+v", entry, result.Turn)
+	}
+}
+
+// A finding merged from several reviewers was proposed by each one's finder,
+// and one that cannot be named leaves the finding without finders.
+func TestReviewViewNamesEveryFinder(t *testing.T) {
+	routes := []reviewapp.Route{{Record: "r1", Model: "m1"}, {Record: "r2", Model: "m2"}}
+	group := localreview.MergedFinding{Contributors: []localreview.FindingContributor{{Origin: "general"}, {Origin: "backend"}, {Origin: "general"}}}
+	view := &reviewView{set: true, routes: routes, generationRoutes: map[string]string{"general": "r1", "backend": "r2"}}
+	if finders := view.finders(group); !slices.Equal(finders, routes) {
+		t.Fatalf("finders %+v", finders)
+	}
+	view.generationRoutes["backend"] = "r1"
+	if finders := view.finders(group); !slices.Equal(finders, routes[:1]) {
+		t.Fatalf("one shared finder: %+v", finders)
+	}
+	view.generationRoutes["backend"] = ""
+	if finders := view.finders(group); finders != nil {
+		t.Fatalf("an unknown finder: %+v", finders)
+	}
+	single := &reviewView{routes: routes, generationRoutes: map[string]string{"": "r2"}}
+	if finders := single.finders(group); !slices.Equal(finders, routes[1:]) {
+		t.Fatalf("single review: %+v", finders)
 	}
 }

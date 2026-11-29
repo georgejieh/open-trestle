@@ -13,9 +13,9 @@ import (
 // `trestle` with no arguments, in an interactive terminal, opens the
 // terminal app (internal/tui): the repository's setup and review history, a
 // review with live progress, the findings with their code, and the doctor
-// checks. Anywhere else (standard input or output not a terminal, NO_COLOR
-// set, or TERM=dumb) it prints the usage text and exits 2, exactly as
-// before, so scripts see no change. The home reads local state: the setup
+// checks. Anywhere else (standard input or output not a terminal, or
+// TERM=dumb) it prints the usage text and exits 2, so scripts see no change.
+// NO_COLOR turns the app's colors off. The home reads local state: the setup
 // folder, the usage folder and the credential store. Its only network
 // request is the update notice's release list GET, at most once a day
 // (update_notice.go).
@@ -23,7 +23,7 @@ import (
 // homeInteractive reports whether the home screen may be shown. Tests
 // replace it.
 var homeInteractive = func(stdin io.Reader, stdout io.Writer) bool {
-	if _, noColor := os.LookupEnv("NO_COLOR"); noColor || os.Getenv("TERM") == "dumb" {
+	if os.Getenv("TERM") == "dumb" {
 		return false
 	}
 	in, inFile := stdin.(*os.File)

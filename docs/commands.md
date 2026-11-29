@@ -73,7 +73,8 @@ trestle review: this repository has no Open Trestle setup yet (looked in ~/.loca
 In a terminal, `trestle` opens the [terminal app](terminal-app.md): this
 repository's setup, its recent reviews, a review with live progress and the
 findings next to their code. It prints the usage and exits `2` when standard
-input or output is not a terminal, or when `NO_COLOR` or `TERM=dumb` is set.
+input or output is not a terminal, or when `TERM=dumb` is set. `NO_COLOR` turns
+the app's colors off.
 
 ### `trestle ui`
 
@@ -134,9 +135,9 @@ cost. See [discussing a finding](local-model-review.md#discussing-a-finding).
 
 MESSAGE is one argument of at most 2 KiB after trimming, with the same text
 rules as `--note`. Put `--` before a message that starts with `-`. The command
-exits `0` with an answer, `3` when the turn is refused (no setup, no saved
-review, a key at its spending limit, or a finding the checker can no longer
-locate), `2` for a usage error and `1` when the request fails.
+exits `0` with an answer, `3` when the turn is refused, `2` for a usage error
+and `1` when the request fails or the turn cannot be kept. See
+[exit codes](exit-codes.md#trestle-discuss).
 
 ### `trestle status`
 

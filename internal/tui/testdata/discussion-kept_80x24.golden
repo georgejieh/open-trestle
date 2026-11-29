@@ -1,0 +1,24 @@
+ ◆ Open Trestle  Discussion                                   review of 2222222
+ ╭─ Finding 1 ────────────────────────────────────────────────────────────────╮
+ │ HIGH  Division by zero                                                     │
+ │ calc/calc.go:4                                                             │
+ ╰────────────────────────────────────────────────────────────────────────────╯
+ ╭─ Discussion with the checker ──────────────────────────────────────────────╮
+ │                                                                            │
+ │ You · re-check                                                             │
+ │   The API layer rejects empty input.                                       │
+ │   Check again with that in mind.                                           │
+ │                                                                            │
+ │ Checker                                                                    │
+ │   The API layer is not in the supplied source.                             │
+ │   ? Unclear: the checker could not tell from the source whether it holds.  │
+ │   Cost unknown: the provider did not report it, so up to $0.05 is counted  │
+ ╰───────────────────────────────────────────────────────────────── ↑ 9 more ─╯
+ ╭─ Your message ─────────────────────────────────────────────────────────────╮
+ │ Ask about this finding, or add context for the checker.                    │
+ │                                                                            │
+ ╰────────────────────────────────────────────────────────── 0 of 2048 bytes ─╯
+  Sending gives the checker's provider your message, the earlier ones, the
+  finding, its code and related source of this review, after the secret scan.
+  Runs on: OpenRouter, zero data retention required on every request.
+ enter send  ctrl+r re-check  ctrl+j new line  pgup scroll  esc back

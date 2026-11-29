@@ -1,0 +1,40 @@
+ ◆ Open Trestle  Findings                                                                             2 confirmed  1111111 → 2222222  $0.41
+ ╭─ Findings by rank ─────────────────────────╮ ╭─ Finding 2 of 2 ────────────────────────────────────────────────────────────────────────╮
+ │   HIGH    Division by zero                 │ │ LOW  Old guard removed                                                                  │
+ │           calc/calc.go:4                   │ │ calc/old.go:9 (removed lines) · introduced by this change · advisory                    │
+ │ ▌ LOW     Old guard removed                │ │                                                                                         │
+ │ ▌         calc/old.go:9 · advisory         │ │ The removed guard was documented.                                                       │
+ │                                            │ │                                                                                         │
+ │                                            │ │ ! The code cannot be shown: not in that commit                                          │
+ │                                            │ │                                                                                         │
+ │                                            │ │ Check the fix against the source before you apply it. Open Trestle never edits your     │
+ │                                            │ │ files.                                                                                  │
+ │                                            │ │                                                                                         │
+ │                                            │ │                                                                                         │
+ │                                            │ │                                                                                         │
+ │                                            │ │                                                                                         │
+ │                                            │ │                                                                                         │
+ │                                            │ │                                                                                         │
+ │                                            │ │                                                                                         │
+ │                                            │ │                                                                                         │
+ │                                            │ │                                                                                         │
+ │                                            │ │                                                                                         │
+ │                                            │ │                                                                                         │
+ │                                            │ │                                                                                         │
+ │                                            │ │                                                                                         │
+ │                                            │ │                                                                                         │
+ │                                            │ │                                                                                         │
+ │                                            │ │                                                                                         │
+ │                                            │ │                                                                                         │
+ │                                            │ │                                                                                         │
+ │                                            │ │                                                                                         │
+ │                                            │ │                                                                                         │
+ │                                            │ │                                                                                         │
+ │                                            │ │                                                                                         │
+ │                                            │ │                                                                                         │
+ ╰────────────────────────────────────────────╯ │                                                                                         │
+ ╭─ This review ──────────────────────────────╮ │                                                                                         │
+ │ Tests that passed on base and fail on head │ │                                                                                         │
+ │ ✗ calc.TestDivide                          │ │                                                                                         │
+ ╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────────────────────────────────╯
+ ↑↓ finding  a discuss  o open  c copy fix  t test  pgdn scroll  ? help  esc back

@@ -9,55 +9,46 @@ import {
   ApiError,
   cancelReview,
   currentReview,
+  errorText,
   getDoctor,
   getHome,
   isAbort,
   isUnauthorized,
+  retryDelay,
   reviewEvents,
   startReview,
+  wait,
 } from "./api";
 import { Doctor, SetupInfo } from "./Doctor";
-import { Findings } from "./Findings";
-import { recordedWhen, splitChange, verdict } from "./format";
+import { Findings, type Shown, type Target } from "./Findings";
+import { location, recordedWhen, splitChange, verdict } from "./format";
 import { HomeScreen } from "./Home";
 import {
+  AlertIcon,
+  CheckIcon,
   DoctorIcon,
   HomeIcon,
   Mark,
   ProgressRing,
   ReviewsIcon,
+  RunningIcon,
   SetupIcon,
 } from "./Icons";
 import { Skeleton } from "./parts";
 import { readEvents, type Plan } from "./progress";
 import { endOf, ReviewProgress, type RunState } from "./ReviewProgress";
 import { StartReview } from "./StartReview";
+import { useTurns } from "./turns";
 import type {
   HistoryRecord,
   Home,
-  Review,
+  Result,
   ReviewRequest,
   Section,
+  Turn,
 } from "./types";
 
 type Screen = "home" | "start" | "review" | "findings" | "doctor" | "setup";
-
-// retryDelay is how long the events loop waits after a failed request.
-export const retryDelay = 2000;
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-function wait(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    const timer = window.setTimeout(resolve, ms);
-    signal.addEventListener("abort", () => {
-      window.clearTimeout(timer);
-      resolve();
-    });
-  });
-}
 
 export function NoToken() {
   return (
@@ -82,11 +73,8 @@ export function App({ hasToken }: { hasToken: boolean }) {
   const [starting, setStarting] = useState(false);
   const [startProblem, setStartProblem] = useState("");
   const [conflict, setConflict] = useState(false);
-  const [shown, setShown] = useState<{
-    review: Review;
-    when: string;
-    title: string;
-  } | null>(null);
+  const [shown, setShown] = useState<Shown | null>(null);
+  const [target, setTarget] = useState<Target | null>(null);
   const changeRef = useRef("");
   changeRef.current = splitChange(home?.change ?? "")[0];
   const screenRef = useRef(screen);
@@ -106,22 +94,42 @@ export function App({ hasToken }: { hasToken: boolean }) {
     setHomeError("");
     getHome().then(setHome, (error: unknown) => {
       if (!fail(error)) {
-        setHomeError(message(error));
+        setHomeError(errorText(error));
       }
     });
   }, [fail]);
 
-  const loadDoctor = useCallback(() => {
-    setChecking(true);
-    setDoctorError("");
-    getDoctor()
-      .then(setDoctor, (error: unknown) => {
-        if (!fail(error)) {
-          setDoctorError(message(error));
-        }
-      })
-      .finally(() => setChecking(false));
-  }, [fail]);
+  const loadDoctor = useCallback(
+    (last = false) => {
+      setChecking(true);
+      setDoctorError("");
+      getDoctor(last)
+        .then(setDoctor, (error: unknown) => {
+          if (!fail(error)) {
+            setDoctorError(errorText(error));
+          }
+        })
+        .finally(() => setChecking(false));
+    },
+    [fail],
+  );
+
+  const talk = useTurns(hasToken, fail, loadHome);
+  const refreshTurns = talk.refresh;
+
+  // showResult makes the review that just ended the one under Reviews.
+  const showResult = useCallback((result: Result) => {
+    if (result.review) {
+      setTarget(null);
+      setShown({
+        review: result.review,
+        recordId: result.record_id ?? "",
+        discussions: [],
+        when: "Just now",
+        title: result.review.branch || changeRef.current,
+      });
+    }
+  }, []);
 
   const attach = useCallback((id: string, note: string, plan: Plan) => {
     setRun({
@@ -141,7 +149,7 @@ export function App({ hasToken }: { hasToken: boolean }) {
       return;
     }
     loadHome();
-    loadDoctor();
+    loadDoctor(true);
     currentReview().then(
       (id) => {
         if (id !== "") {
@@ -209,11 +217,10 @@ export function App({ hasToken }: { hasToken: boolean }) {
           );
           if (result) {
             if (result.review) {
-              setShown({
-                review: result.review,
-                when: "Just now",
-                title: changeRef.current,
-              });
+              // Findings being read stay.
+              if (screenRef.current !== "findings") {
+                showResult(result);
+              }
               if (screenRef.current === "review") {
                 setScreen("findings");
               }
@@ -253,7 +260,7 @@ export function App({ hasToken }: { hasToken: boolean }) {
       }
     })();
     return () => controller.abort();
-  }, [runId, fail, loadHome]);
+  }, [runId, fail, loadHome, showResult]);
 
   useEffect(() => {
     mainRef.current?.focus({ preventScroll: true });
@@ -313,7 +320,7 @@ export function App({ hasToken }: { hasToken: boolean }) {
             return;
           }
           setConflict(error instanceof ApiError && error.status === 409);
-          setStartProblem(message(error));
+          setStartProblem(errorText(error));
         },
       )
       .finally(() => setStarting(false));
@@ -334,7 +341,7 @@ export function App({ hasToken }: { hasToken: boolean }) {
       },
       (error: unknown) => {
         if (!fail(error)) {
-          setStartProblem(message(error));
+          setStartProblem(errorText(error));
         }
       },
     );
@@ -354,21 +361,44 @@ export function App({ hasToken }: { hasToken: boolean }) {
   };
 
   const openRecord = (record: HistoryRecord) => {
+    refreshTurns();
+    setTarget(null);
     setShown({
       review: record.review,
+      recordId: record.id,
+      discussions: record.discussions ?? [],
       when: recordedWhen(record.recorded_at),
-      title: "",
+      title: record.review.branch ?? "",
     });
     setScreen("findings");
   };
 
-  const openFindings = () => {
-    if (!shown && home && home.history[0]) {
-      openRecord(home.history[0]);
-      return;
+  // openTurn shows the discussion a message belongs to.
+  const openTurn = (turn: Turn) => {
+    const { record_id: id, finding } = turn.request;
+    if (shown?.recordId !== id) {
+      const record = home?.history.find((item) => item.id === id);
+      if (!record) {
+        return;
+      }
+      openRecord(record);
     }
+    setTarget({ finding });
     setScreen("findings");
   };
+
+  const openFindings = () => {
+    refreshTurns();
+    setScreen("findings");
+  };
+
+  // Reviews shows the newest review until another one is opened.
+  const newest = home?.history[0];
+  useEffect(() => {
+    if (screen === "findings" && !shown && newest) {
+      openRecord(newest);
+    }
+  });
 
   if (unauthorized) {
     return <NoToken />;
@@ -408,14 +438,15 @@ export function App({ hasToken }: { hasToken: boolean }) {
     },
   ];
 
-  let live = null;
+  let reviewRow = null;
   if (run) {
     const end = endOf(run);
     const progress = readEvents(run.events, run.plan, end);
     const result = run.result?.review ? verdict(run.result.review).word : "";
-    live = (
+    reviewRow = (
       <button
         type="button"
+        key="review"
         className="live-row"
         aria-current={screen === "review" ? "page" : undefined}
         onClick={() => setScreen("review")}
@@ -433,6 +464,41 @@ export function App({ hasToken }: { hasToken: boolean }) {
               ? `${progress.passed} of ${progress.steps.length} steps`
               : result || "Did not run"}
           </span>
+        </span>
+      </button>
+    );
+  }
+
+  // The message being answered, or an answer not looked at yet.
+  const { latest } = talk;
+  let turnRow = null;
+  if (latest && (!latest.result || latest.id !== talk.seen)) {
+    const about = [
+      ...(home?.history ?? []).map((record) => record.review),
+      ...(shown ? [shown.review] : []),
+    ]
+      .flatMap((review) => review.findings)
+      .find((finding) => finding.identity === latest.request.finding);
+    let icon = <RunningIcon />;
+    let words = "Checker answering";
+    if (latest.result?.turn) {
+      icon = <CheckIcon />;
+      words = "Checker answered";
+    } else if (latest.result) {
+      icon = <AlertIcon />;
+      words = "No answer";
+    }
+    turnRow = (
+      <button
+        type="button"
+        key="turn"
+        className="live-row"
+        onClick={() => openTurn(latest)}
+      >
+        {icon}
+        <span className="live-text">
+          <span className="live-title">{words}</span>
+          <span className="live-detail">{about && location(about)}</span>
         </span>
       </button>
     );
@@ -464,7 +530,12 @@ export function App({ hasToken }: { hasToken: boolean }) {
           change={change}
           onHome={() => go("home")}
           onStop={stop}
-          onFindings={() => setScreen("findings")}
+          onFindings={() => {
+            if (run.result) {
+              showResult(run.result);
+            }
+            setScreen("findings");
+          }}
         />
       ) : (
         <div className="page">
@@ -473,15 +544,23 @@ export function App({ hasToken }: { hasToken: boolean }) {
       );
       break;
     case "findings":
-      body = (
-        <Findings
-          review={shown?.review ?? null}
-          title={shown?.title ?? ""}
-          when={shown?.when ?? ""}
-          onHome={() => go("home")}
-          onUnauthorized={onUnauthorized}
-        />
-      );
+      body =
+        !shown && (newest || (!home && homeError === "")) ? (
+          <div className="page">
+            <h1 className="title">Findings</h1>
+            <Skeleton label="Loading the reviews" lines={3} />
+          </div>
+        ) : (
+          <Findings
+            shown={shown}
+            target={target}
+            home={home}
+            talk={talk}
+            onOpenTurn={openTurn}
+            onHome={() => go("home")}
+            onUnauthorized={onUnauthorized}
+          />
+        );
       break;
     case "doctor":
       body = (
@@ -489,7 +568,7 @@ export function App({ hasToken }: { hasToken: boolean }) {
           sections={doctor}
           error={doctorError}
           checking={checking}
-          onRun={loadDoctor}
+          onRun={() => loadDoctor()}
         />
       );
       break;
@@ -535,7 +614,7 @@ export function App({ hasToken }: { hasToken: boolean }) {
           </p>
           {home && <p className="sidebar-repo">{home.title}</p>}
         </div>
-        {live}
+        {running ? [reviewRow, turnRow] : [turnRow, reviewRow]}
         <nav aria-label="Main" className="nav">
           <ul>
             {nav.map((item) => (
@@ -563,7 +642,7 @@ export function App({ hasToken }: { hasToken: boolean }) {
         id="main"
         ref={mainRef}
         tabIndex={-1}
-        className={screen === "findings" ? "main main-wide" : "main"}
+        className={screen === "findings" && shown ? "main main-wide" : "main"}
       >
         {body}
       </main>

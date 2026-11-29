@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run src",
-    "check": "tsc --noEmit --pretty false",
+    "check": "tsc --noEmit --pretty false && tsc --noEmit --pretty false -p e2e",
     "lint:css": "stylelint \"src/**/*.css\"",
     "e2e": "vite build && playwright test --config e2e/playwright.config.ts",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"e2e/**/*.{ts,mjs}\" \"*.{ts,json,html}\" .stylelintrc.json",

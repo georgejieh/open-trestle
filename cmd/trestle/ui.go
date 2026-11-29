@@ -8,6 +8,8 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"sync"
+	"time"
 
 	"github.com/georgejieh/open-trestle/internal/webui"
 )
@@ -72,8 +74,41 @@ func runUI(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, "The browser could not be opened ("+err.Error()+"). Open the address above yourself.")
 		}
 	}
-	if err := server.Serve(); err != nil {
+	stopped := sayWhyStopping(ctx, stderr, uiStopNotice)
+	err = server.Serve()
+	stopped()
+	if err != nil {
 		return commandFail(stderr, 1, "ui", "the local web UI stopped: "+err.Error()+".")
 	}
 	return 0
+}
+
+// uiStopNotice is how long a stop takes before trestle ui says what it waits for.
+const uiStopNotice = 2 * time.Second
+
+// sayWhyStopping writes to w what the command waits for when it has not
+// stopped within delay of the end of ctx. The function it returns ends that:
+// nothing starts to be written after it, and it does not wait for a write to
+// a reader that takes nothing.
+func sayWhyStopping(ctx context.Context, w io.Writer, delay time.Duration) (stopped func()) {
+	done := make(chan struct{})
+	var once sync.Once
+	go func() {
+		select {
+		case <-done:
+			return
+		case <-ctx.Done():
+		}
+		select {
+		case <-done:
+		case <-time.After(delay):
+			once.Do(func() {
+				go fmt.Fprintln(w, "Stopping: waiting for the work in progress to end, so that what a request cost is recorded. Press Ctrl-C again to stop at once.")
+			})
+		}
+	}()
+	return func() {
+		once.Do(func() {})
+		close(done)
+	}
 }

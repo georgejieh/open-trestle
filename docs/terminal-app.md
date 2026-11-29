@@ -3,10 +3,15 @@
 Run `trestle` on its own, in a terminal, inside the Git repository you want
 reviewed. It opens a full-screen app with this repository's setup, its recent
 reviews and a review you can start and watch, and it lets you read each
-finding next to its code. Press `q` to quit.
+finding next to its code. Press `q` to quit, and `?` on any screen without a
+text box for its keys.
 
-Without a terminal, or when `NO_COLOR` or `TERM=dumb` is set, `trestle` prints
-the usage text and exits `2` instead, so scripts are not affected. Every
+The app needs a terminal of at least 60 columns and 20 rows. From 98 columns on,
+the home, a review and the findings show two columns; a narrower terminal shows
+one.
+
+Without a terminal, or when `TERM=dumb` is set, `trestle` prints the usage text
+and exits `2` instead, so scripts are not affected. Every
 screen is also a command: `trestle review`, `trestle status`, `trestle doctor`,
 `trestle init`, `trestle keys` and `trestle usage`.
 
@@ -14,8 +19,9 @@ screen is also a command: `trestle review`, `trestle status`, `trestle doctor`,
 
 The home screen shows the setup, with the models, where reviews run, the key,
 this month's spending and any newer release. A row that needs action is marked
-`✗` or `!`, with the command that fixes it beneath it. Beside the setup are the
-recent reviews of this repository, newest first, with their result and cost.
+`✗` or `!`, with the command that fixes it beneath it. With the setup are the
+recent reviews of this repository, newest first, with their result and cost. A
+review that did not run says why at the top.
 
 | Key | Action |
 | --- | --- |
@@ -27,7 +33,8 @@ recent reviews of this repository, newest first, with their result and cost.
 | `u` | Run `trestle usage`. |
 | `d` | Run the [doctor](#doctor) checks. |
 | `U` | Run `trestle update`, when a newer release is available. |
-| `q`, `Esc` | Quit. |
+| `Esc` | Close the notice of a review that did not run. |
+| `q` | Quit. While a review or an answer of the checker is on its way, the app asks first, then stops it and quits when it has ended. |
 
 The commands that `s`, `k`, `u` and `U` run take over the terminal until they
 finish. Press Enter afterwards to return to the app.
@@ -43,7 +50,7 @@ included.
 | --- | --- |
 | `c` | Turn the [repository checks](repository-checks.md) on or off for this review. They start on when you have allowed them with `trestle checks on`, and off otherwise. |
 | `m` | Turn the [model-written checks](repository-checks.md#model-written-checks) on or off. They need the repository checks. |
-| `n` | Write a [note for the reviewers](local-model-review.md#the-reviewer-note): Enter starts a new line, Ctrl-U clears it and Esc ends it. Pasting works too. |
+| `n` | Write a [note for the reviewers](local-model-review.md#the-reviewer-note): Enter starts a new line, the arrow keys move, Ctrl-U clears it and Esc ends it. Pasting works too. |
 | `Enter` | Start the review. |
 | `Esc` | Go back without starting. |
 
@@ -61,24 +68,29 @@ the lines that `trestle review` prints, such as a spending warning.
 | `h` | Go back to the home screen. The review keeps running. |
 | `Esc` | Stop the review. The app asks first; `y` stops it. |
 
-When the review ends, its findings open. If you went back to the home screen,
-the app stays there and the last line says that the review finished.
+When the review ends, its findings open. If another screen shows, the app stays
+there and the last line says that the review finished; `f` on the home screen
+opens its findings.
 
 ## Findings
 
-The findings are listed by rank, with their severity, title and place. The
-selected finding shows its claim, where it comes from, the reviewers that found
-it, its code, the suggested fix and any model-written test that proves it. The
-test regressions that the repository's own checks found are listed below the
-findings.
+The top line names the reviewed branch, when the review kept it. The findings
+are listed by rank, with their severity, title and place. The selected finding
+shows its claim, where it comes from, the reviewers that found it, its code, the
+suggested fix and any model-written test that proves it. What else the review
+says follows: why it did not finish, reviewers that stopped, the test
+regressions that the repository's own checks found, and your note. An advisory
+finding and one withdrawn by its discussion are marked in the list.
 
 The code comes from the reviewed commit in the repository's objects, not from
-your working tree, with the finding's lines highlighted. A finding on removed
+your working tree, with a bar beside the finding's lines. A finding on removed
 lines shows the base commit's lines.
 
 | Key | Action |
 | --- | --- |
 | `↑` `↓`, `j` `k` | Choose a finding. |
+| `PgUp` `PgDn` | Scroll the finding. |
+| `a` | Open the [discussion](#discussing-a-finding) of the finding. |
 | `o` | Open the file at the finding's line in your editor. |
 | `c` | Copy the suggested fix to the clipboard. |
 | `t` | Show or hide the model-written test. |
@@ -96,6 +108,39 @@ ask first.
 The text of a finding is model output, and it may quote the repository. The app
 shows it as plain text and never runs or applies it. Check a fix against the
 source before you use it.
+
+## Discussing a finding
+
+`a` on the findings screen opens a discussion of the selected finding with the
+checker, as [`trestle discuss`](local-model-review.md#discussing-a-finding)
+does. It works for a finding of any review in the
+[review history](#review-history), and for a review that just finished. A
+review that could not be saved has no discussion.
+
+The screen shows the finding, the earlier messages and answers, and a box for
+your message of at most 2 KiB. Above the last line it says what a message sends
+and where: your message, the earlier messages, the finding, its code and
+related source of the review go to the checker's provider after the secret
+scan. Nothing is sent until you press `Enter` or `Ctrl-R`.
+
+Each answer ends with the checker's verdict and its cost. When the provider did
+not report the usage, the cost is shown as unknown with the amount counted. A
+finding whose latest verdict is withdrawn is marked so in the list; the review's
+result stays as it was.
+
+A refused message shows what is wrong and the command that fixes it, and goes
+back to the box. An answer that could not be kept in the review history is shown
+and marked as not kept. One message is answered at a time.
+
+| Key | Action |
+| --- | --- |
+| `Enter` | Send the message as a question. |
+| `Ctrl-R` | Send the message and ask the checker to check the finding again with it in mind, as `trestle discuss --recheck` does. |
+| `Shift-Enter`, `Alt-Enter`, `Ctrl-J` | Start a new line. A terminal that does not tell `Shift-Enter` from `Enter` needs one of the other two. |
+| Arrows, `Home`, `End`, `Backspace`, `Delete`, `Ctrl-W`, `Ctrl-U` | Edit the message; `Ctrl-W` deletes a word and `Ctrl-U` clears the box. Pasting works too. |
+| `PgUp` `PgDn` | Scroll the discussion. |
+| `Ctrl-C` | Stop the answer. A request already sent is still counted. |
+| `Esc` | Go back to the findings. The checker keeps answering. |
 
 ## Doctor
 
@@ -121,4 +166,7 @@ kept beside it. See [environment and files](environment-and-files.md).
 ## Colors
 
 The app asks the terminal for its background color and uses a dark or a light
-palette to match. Colors that mark severity also differ in lightness.
+palette to match; text keeps the terminal's own color. A terminal with 16 colors
+gets those. `NO_COLOR`, set to anything, turns color off. No meaning depends on
+color alone: severities, results and states are words or marks, and the selected
+row has a bar at its start.

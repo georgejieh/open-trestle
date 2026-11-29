@@ -6,15 +6,11 @@ import (
 	"testing"
 )
 
-// The home screen needs a real terminal on both sides and no NO_COLOR or
-// TERM=dumb; a pseudo-terminal stands in for one.
-func TestHomeInteractiveNeedsATerminalWithoutNoColorOrDumbTerm(t *testing.T) {
+// The home screen needs a real terminal on both sides and no TERM=dumb; a
+// pseudo-terminal stands in for one. NO_COLOR only turns its colors off.
+func TestHomeInteractiveNeedsATerminalWithoutDumbTerm(t *testing.T) {
 	_, terminal := openTestPTY(t)
 	t.Setenv("TERM", "xterm-256color")
-	t.Setenv("NO_COLOR", "") // restored after the test
-	if err := os.Unsetenv("NO_COLOR"); err != nil {
-		t.Fatal(err)
-	}
 	if !homeInteractive(terminal, terminal) {
 		t.Fatal("a terminal on both sides was not interactive")
 	}
@@ -31,12 +27,9 @@ func TestHomeInteractiveNeedsATerminalWithoutNoColorOrDumbTerm(t *testing.T) {
 	if homeInteractive(null, null) || homeInteractive(terminal, null) || homeInteractive(null, terminal) {
 		t.Fatal("/dev/null was treated as a terminal")
 	}
-	t.Setenv("NO_COLOR", "")
-	if homeInteractive(terminal, terminal) {
-		t.Fatal("NO_COLOR (even empty) did not keep the usage text")
-	}
-	if err := os.Unsetenv("NO_COLOR"); err != nil {
-		t.Fatal(err)
+	t.Setenv("NO_COLOR", "1")
+	if !homeInteractive(terminal, terminal) {
+		t.Fatal("NO_COLOR turned the app off")
 	}
 	t.Setenv("TERM", "dumb")
 	if homeInteractive(terminal, terminal) {

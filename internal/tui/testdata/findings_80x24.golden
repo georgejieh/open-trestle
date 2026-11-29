@@ -1,0 +1,24 @@
+ ◆ Open Trestle  Findings                 2 confirmed  1111111 → 2222222  $0.41
+ ╭─ Findings by rank ─────────────────────────────────────────────────────────╮
+ │ ▌ HIGH    Division by zero                                  calc/calc.go:4 │
+ │   LOW     Old guard removed                       calc/old.go:9 · advisory │
+ ╰────────────────────────────────────────────────────────────────────────────╯
+ ╭─ Finding 1 of 2 ───────────────────────────────────────────────────────────╮
+ │ HIGH  Division by zero                                                     │
+ │ calc/calc.go:4 · introduced by this change · found by general              │
+ │                                                                            │
+ │ Divide no longer checks b.                                                 │
+ │                                                                            │
+ │      1  package calc                                                       │
+ │      2                                                                     │
+ │      3  func Divide(a, b int) int {                                        │
+ │ ▌    4      return a / b                                                   │
+ │      5  }                                                                  │
+ │                                                                            │
+ │ Suggested fix                                                              │
+ │ Return an error when b is zero.                                            │
+ │                                                                            │
+ │ Proof                                                                      │
+ │ ✓ calc/trestle_check_1_test.go (TestTrestleDivide) passes on base and      │
+ ╰───────────────────────────────────────────────────── ↓ 9 more · pgup pgdn ─╯
+ ↑↓ finding  a discuss  o open  c copy fix  t test  ? help  esc back

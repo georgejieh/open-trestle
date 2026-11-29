@@ -1,0 +1,24 @@
+ ◆ Open Trestle  Reviewing                 fix/divide → main · 1 commit · 1m48s
+ ╭─ Stages ───────────────────────────────────────────────────────────────────╮
+ │ ✓ Indexing the repository      6s                                          │
+ │ ✓ Repository checks            42s                                         │
+ │ ⠋ Checking findings                                                        │
+ ╰────────────────────────────────────────────────────────────────────────────╯
+ ╭─ Reviewers · 1 of 4 done ──────────────────────────────────────────────────╮
+ │ ✓ general              finished                                            │
+ │ ⠋ bug_hunter           checking findings (retrying)                        │
+ ╰────────────────────────────────────────────────────────────────────────────╯
+ ╭─ Log ──────────────────────────────────────────────────────────────────────╮
+ │ A review sends the selected source to OpenRouter, after the secret scan.   │
+ │ 80% of this month's limit is spent.                                        │
+ │                                                                            │
+ │                                                                            │
+ │                                                                            │
+ │                                                                            │
+ │                                                                            │
+ │                                                                            │
+ │                                                                            │
+ │                                                                            │
+ │                                                                            │
+ ╰────────────────────────────────────────────────────────────────────────────╯
+ esc stop the review  h home (the review keeps running)  ? help

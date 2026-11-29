@@ -1,0 +1,40 @@
+ ◆ Open Trestle  Discussion                                                                                               review of 2222222
+ ╭─ Finding 1 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ │ HIGH  Division by zero                                                                                                                 │
+ │ calc/calc.go:4                                                                                                                         │
+ ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╭─ Discussion with the checker ──────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ │ No message yet. Ask why this is a problem, or say what the checker could not know and re-check the                                     │
+ │ finding with it. The checker can confirm the finding or withdraw it; it never adds one, and the                                        │
+ │ review's result stays as it was.                                                                                                       │
+ │                                                                                                                                        │
+ │                                                                                                                                        │
+ │                                                                                                                                        │
+ │                                                                                                                                        │
+ │                                                                                                                                        │
+ │                                                                                                                                        │
+ │                                                                                                                                        │
+ │                                                                                                                                        │
+ │                                                                                                                                        │
+ │                                                                                                                                        │
+ │                                                                                                                                        │
+ │                                                                                                                                        │
+ │                                                                                                                                        │
+ │                                                                                                                                        │
+ │                                                                                                                                        │
+ │                                                                                                                                        │
+ │                                                                                                                                        │
+ │                                                                                                                                        │
+ │                                                                                                                                        │
+ │                                                                                                                                        │
+ │                                                                                                                                        │
+ │                                                                                                                                        │
+ │                                                                                                                                        │
+ ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╭─ Your message ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ │ Ask about this finding, or add context for the checker.                                                                                │
+ │                                                                                                                                        │
+ ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 0 of 2048 bytes ─╯
+  Sending gives the checker's provider your message, the earlier ones, the finding, its code and related source of this review, after the
+  secret scan. Runs on: OpenRouter, zero data retention required on every request.
+ enter send  ctrl+r re-check  ctrl+j new line  pgup scroll  esc back

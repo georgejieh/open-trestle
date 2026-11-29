@@ -15,18 +15,29 @@ All notable changes to released versions of Open Trestle will be documented in t
 - `trestle` in a terminal opens a full-screen terminal app in place of the numbered home screen:
   the setup with anything that needs fixing, the repository's recent reviews, a review with live
   progress, the findings next to their code with keys to open the file or copy the fix, and the
-  doctor checks. See [terminal app](docs/terminal-app.md).
+  doctor checks. It fits terminals from 60x20 on, works without color and with 16 colors, and
+  lists the keys of a screen on `?`. See [terminal app](docs/terminal-app.md).
 - `trestle review --note TEXT` and `--note-file PATH` give both models a short note from you, such
   as what the change must do or what to focus on. The note is unverified context, never evidence,
   and is secret-scanned before it is sent. See
   [the reviewer note](docs/local-model-review.md#the-reviewer-note).
 - `trestle discuss --finding RANK MESSAGE` asks the checker about one confirmed finding of a saved
-  review, or gives it context and asks it to check the finding again (`--recheck`). A turn is one
-  checker request of that finding on the review's own source, secret-scanned and counted against
-  spending limits like a review's. The checker answers in plain text and says whether the finding
-  stands, is withdrawn or is unclear; it never adds a finding. Turns are kept beside the review in
-  its history, and the review's own result never changes. See
+  review, or gives it context and asks it to check the finding again (`--recheck`). A turn sends the
+  checker the finding's own source, the code its verdict cites and the context around it,
+  secret-scanned and counted against spending limits like a review's request. The checker must be
+  independent of the model that proposed the finding, so a review saved before this version has to
+  be run again first. It answers in plain text and says whether the finding stands, is withdrawn or
+  is unclear; it never adds a finding. Turns are kept beside the review in its history, and the
+  review's own result never changes. See
   [discussing a finding](docs/local-model-review.md#discussing-a-finding).
+- `a` on the terminal app's findings screen discusses the selected finding with the checker, as
+  `trestle discuss` does, for past reviews and one that just finished: a multi-line message, an
+  optional re-check, and the answer with its verdict and cost. See
+  [terminal app](docs/terminal-app.md#discussing-a-finding).
+- The web UI discusses a finding with the checker beside the finding, as `trestle discuss` does. An
+  answer on its way carries on when the page reloads, and stopping `trestle ui` waits for the review
+  and the answer it stops, so that a request already sent is counted. See
+  [web UI](docs/web-ui.md#discussing-a-finding).
 - `trestle review` and the first review of `trestle init` end by printing how long the review took,
   for example `Review took 2m 14s.`, on standard error. Standard output is unchanged.
 - `trestle update` shows a spinner with the elapsed time while it downloads and verifies a release.
@@ -42,7 +53,8 @@ All notable changes to released versions of Open Trestle will be documented in t
   the base tree, and the `drift_auditor` specialist compares the change with them. See
   [project intent documents](docs/local-model-review.md#project-intent-documents).
 - `trestle review` keeps each finished review in the repository's review history, the 50 newest
-  in the setup folder's `reviews` folder. See [environment and files](docs/environment-and-files.md).
+  in the setup folder's `reviews` folder, with the name of the reviewed branch, which titles the
+  review in the web UI and the terminal app. See [environment and files](docs/environment-and-files.md).
 
 ### Changed
 

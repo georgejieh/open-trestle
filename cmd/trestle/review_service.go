@@ -51,7 +51,7 @@ func serviceReview(ctx context.Context, checkout string, request reviewapp.Revie
 		return result
 	}
 	result.Review = appReview(latest.outcome.view, latest.base, latest.head)
-	result.Review.Note = note
+	result.Review.Note, result.Review.Branch = note, latest.branch
 	return result
 }
 
@@ -70,6 +70,7 @@ func appReview(view *reviewView, base, head string) *reviewapp.Review {
 			Title: reviewViewText(finding.Title), Claim: appText(finding.Claim), Category: finding.Category, Fix: appText(finding.Fix),
 			Path: reviewViewText(finding.Path), Side: finding.Side.String(), StartLine: finding.StartLine, EndLine: finding.EndLine, HeadLine: finding.HeadLine,
 			PreExisting: group.PreExisting(), UnprovenOrigin: group.UnprovenOrigin(), Blocking: group.Blocking(), Reviewers: group.OriginLabels(),
+			Finders: view.finders(group), Evidence: finding.EvidenceIDs,
 		}
 		for _, other := range group.AlsoReportedAs() {
 			item.AlsoReportedAs = append(item.AlsoReportedAs, reviewViewText(other.Title))
