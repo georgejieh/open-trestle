@@ -1,4 +1,4 @@
-import { plural, problemCount } from "./format";
+import { plural, problemCount, setupCommand, withoutSetup } from "./format";
 import { StateIcon } from "./Icons";
 import { Command, ErrorCard, Rows, Skeleton } from "./parts";
 import type { Home, Section } from "./types";
@@ -74,7 +74,9 @@ export function Doctor({ sections, error, checking, onRun }: DoctorProps) {
 }
 
 export function SetupInfo({ home }: { home: Home | null }) {
-  const rows = (home?.rows ?? []).filter((row) => row.label !== "Last run");
+  const rows = withoutSetup(home?.rows ?? []).filter(
+    (row) => row.label !== "Last run",
+  );
   return (
     <div className="page narrow">
       <div className="page-head">
@@ -87,7 +89,7 @@ export function SetupInfo({ home }: { home: Home | null }) {
         </p>
       </div>
       <div data-align="page">
-        <Command command="trestle init" />
+        <Command command={setupCommand} />
       </div>
       {rows.length > 0 && (
         <section className="card" aria-labelledby="setup-now" data-align="page">

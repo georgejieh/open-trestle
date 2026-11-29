@@ -243,6 +243,22 @@ const runId = "0123456789abcdef";
 const scenarios = {
   standard: { home: home(history) },
   first: { home: home([]) },
+  unset: {
+    home: {
+      ...home([]),
+      ready: false,
+      change: "main → main · 0 commits",
+      rows: [
+        rows[0],
+        {
+          label: "Setup",
+          value: "none yet",
+          state: "fail",
+          next: ["trestle init"],
+        },
+      ],
+    },
+  },
   clean: {
     home: home([{ ...history[2], recorded_at: history[0].recorded_at }]),
   },

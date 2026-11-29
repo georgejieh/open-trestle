@@ -201,6 +201,34 @@ describe("token", () => {
 });
 
 describe("home", () => {
+  it("names the repository and shows one setup command without a setup", async () => {
+    mockServer({
+      ...defaults(),
+      "GET /api/home": () => ({
+        ...home(),
+        ready: false,
+        change: "main → main · 0 commits",
+        rows: [
+          {
+            label: "Setup",
+            value: "none yet",
+            state: "fail",
+            next: ["trestle init"],
+          },
+        ],
+        history: [],
+      }),
+    });
+    render(<App hasToken />);
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "ledger · main" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/0 commits/)).not.toBeInTheDocument();
+    expect(screen.getAllByText("trestle init")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Setup" }));
+    expect(screen.getAllByText("trestle init")).toHaveLength(1);
+  });
+
   it("renders the branch, the setup rows and the history", async () => {
     mockServer(defaults());
     render(<App hasToken />);

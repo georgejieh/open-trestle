@@ -31,6 +31,12 @@ export const screens: Record<string, Screen> = {
       await expect(page.getByText(/Your first review takes/)).toBeVisible();
     },
   },
+  "home-unset": {
+    scenario: "unset",
+    open: async (page) => {
+      await expect(page.getByText("Setup needed")).toBeVisible();
+    },
+  },
   start: {
     scenario: "standard",
     open: async (page) => {
