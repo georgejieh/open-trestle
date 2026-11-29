@@ -212,7 +212,9 @@ export function Findings({
     (part) => part !== "",
   );
   const heading1 =
-    title !== "" ? title : `Review from ${when || "the history"}`;
+    title !== ""
+      ? title
+      : `Review from ${when.replace(/^(Today|Yesterday)/, (day) => day.toLowerCase()) || "the history"}`;
 
   const extras = (
     <>
