@@ -21,9 +21,9 @@ import { Findings } from "./Findings";
 import { recordedWhen, splitChange, verdict } from "./format";
 import { HomeScreen } from "./Home";
 import {
-  Diamond,
   DoctorIcon,
   HomeIcon,
+  Mark,
   ProgressRing,
   ReviewsIcon,
   SetupIcon,
@@ -63,7 +63,7 @@ export function NoToken() {
   return (
     <main className="no-token">
       <p className="brand">
-        <Diamond /> Open Trestle
+        <Mark /> Open Trestle
       </p>
       <h1>Open the address that trestle ui printed.</h1>
     </main>
@@ -522,7 +522,7 @@ export function App({ hasToken }: { hasToken: boolean }) {
       <header className="sidebar">
         <div className="sidebar-head">
           <p className="brand">
-            <Diamond /> Open Trestle
+            <Mark /> Open Trestle
           </p>
           {home && <p className="sidebar-repo">{home.title}</p>}
         </div>

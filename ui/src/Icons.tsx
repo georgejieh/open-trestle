@@ -30,17 +30,23 @@ function Svg({
   );
 }
 
-export function Diamond() {
+// Mark is the app icon's trestle (desktop/icons/icon-small.svg) in one colour.
+export function Mark() {
   return (
     <svg
       className="brand-mark"
-      viewBox="0 0 16 16"
-      width="14"
-      height="14"
+      viewBox="60 77 392 392"
+      width="18"
+      height="18"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="44"
+      strokeLinecap="round"
+      strokeLinejoin="round"
       aria-hidden="true"
       focusable="false"
     >
-      <path d="M8 1 15 8 8 15 1 8Z" fill="currentColor" />
+      <path d="M92 158H420M204 158 138 388M308 158 374 388M172 274H340" />
     </svg>
   );
 }
