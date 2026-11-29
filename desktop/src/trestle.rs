@@ -20,8 +20,8 @@ const READY: &str = "Open Trestle is running at ";
 /// How long `trestle ui` may take to print its address.
 pub const READY_WAIT: Duration = Duration::from_secs(30);
 /// How long `trestle ui` has to finish once its input ends. It cancels the
-/// review and waits up to 15 seconds for it to record its cost.
-pub const STOP_WAIT: Duration = Duration::from_secs(16);
+/// review and waits up to 95 seconds for it to record its cost.
+pub const STOP_WAIT: Duration = Duration::from_secs(100);
 /// How long a `trestle ui` that closed its output has to exit.
 pub const EXIT_WAIT: Duration = Duration::from_secs(2);
 /// The exit code of a trestle that does not know the command or a flag.
