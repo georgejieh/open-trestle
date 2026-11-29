@@ -3,10 +3,15 @@
 Run `trestle` on its own, in a terminal, inside the Git repository you want
 reviewed. It opens a full-screen app with this repository's setup, its recent
 reviews and a review you can start and watch, and it lets you read each
-finding next to its code. Press `q` to quit.
+finding next to its code. Press `q` to quit, and `?` on any screen without a
+text box for its keys.
 
-Without a terminal, or when `NO_COLOR` or `TERM=dumb` is set, `trestle` prints
-the usage text and exits `2` instead, so scripts are not affected. Every
+The app needs a terminal of at least 60 columns and 20 rows. From 98 columns on,
+the home, a review and the findings show two columns; a narrower terminal shows
+one.
+
+Without a terminal, or when `TERM=dumb` is set, `trestle` prints the usage text
+and exits `2` instead, so scripts are not affected. Every
 screen is also a command: `trestle review`, `trestle status`, `trestle doctor`,
 `trestle init`, `trestle keys` and `trestle usage`.
 
@@ -14,8 +19,9 @@ screen is also a command: `trestle review`, `trestle status`, `trestle doctor`,
 
 The home screen shows the setup, with the models, where reviews run, the key,
 this month's spending and any newer release. A row that needs action is marked
-`✗` or `!`, with the command that fixes it beneath it. Beside the setup are the
-recent reviews of this repository, newest first, with their result and cost.
+`✗` or `!`, with the command that fixes it beneath it. With the setup are the
+recent reviews of this repository, newest first, with their result and cost. A
+review that did not run says why at the top.
 
 | Key | Action |
 | --- | --- |
@@ -27,7 +33,8 @@ recent reviews of this repository, newest first, with their result and cost.
 | `u` | Run `trestle usage`. |
 | `d` | Run the [doctor](#doctor) checks. |
 | `U` | Run `trestle update`, when a newer release is available. |
-| `q`, `Esc` | Quit. While a review or an answer of the checker is on its way, the app asks first, then stops it and quits when it has ended. |
+| `Esc` | Close the notice of a review that did not run. |
+| `q` | Quit. While a review or an answer of the checker is on its way, the app asks first, then stops it and quits when it has ended. |
 
 The commands that `s`, `k`, `u` and `U` run take over the terminal until they
 finish. Press Enter afterwards to return to the app.
@@ -69,17 +76,19 @@ opens its findings.
 
 The findings are listed by rank, with their severity, title and place. The
 selected finding shows its claim, where it comes from, the reviewers that found
-it, its code, the suggested fix and any model-written test that proves it. The
-test regressions that the repository's own checks found are listed below the
-findings.
+it, its code, the suggested fix and any model-written test that proves it. What
+else the review says follows: why it did not finish, reviewers that stopped, the
+test regressions that the repository's own checks found, and your note. An
+advisory finding and one withdrawn by its discussion are marked in the list.
 
 The code comes from the reviewed commit in the repository's objects, not from
-your working tree, with the finding's lines highlighted. A finding on removed
+your working tree, with a bar beside the finding's lines. A finding on removed
 lines shows the base commit's lines.
 
 | Key | Action |
 | --- | --- |
 | `↑` `↓`, `j` `k` | Choose a finding. |
+| `PgUp` `PgDn` | Scroll the finding. |
 | `a` | Open the [discussion](#discussing-a-finding) of the finding. |
 | `o` | Open the file at the finding's line in your editor. |
 | `c` | Copy the suggested fix to the clipboard. |
@@ -156,4 +165,7 @@ kept beside it. See [environment and files](environment-and-files.md).
 ## Colors
 
 The app asks the terminal for its background color and uses a dark or a light
-palette to match. Colors that mark severity also differ in lightness.
+palette to match; text keeps the terminal's own color. A terminal with 16 colors
+gets those. `NO_COLOR`, set to anything, turns color off. No meaning depends on
+color alone: severities, results and states are words or marks, and the selected
+row has a bar at its start.

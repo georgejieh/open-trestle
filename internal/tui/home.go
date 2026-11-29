@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"image/color"
 	"slices"
 	"strings"
 	"time"
@@ -18,8 +19,10 @@ var homeRowsHidden = []string{"Repository", "Last run"}
 
 func (a *app) homeKey(pressed string) tea.Cmd {
 	switch pressed {
-	case "q", "esc":
+	case "q":
 		return a.quit()
+	case "esc":
+		a.problem, a.hint = "", ""
 	case "r":
 		if a.run != nil {
 			a.current = screenReview
@@ -90,53 +93,101 @@ func (a *app) defaultChecks() string {
 }
 
 func (a *app) homeView() string {
-	detail := a.home.Change
+	title, detail := a.home.Title, a.home.Change
 	if !a.homeLoaded {
-		detail = "loading"
+		title, detail = "", "reading this repository"
 	}
-	header := a.header(a.home.Title, detail)
-	keys := []key{{"r", "review"}, {"f", "findings"}, {"s", "setup"}, {"k", "keys"}, {"u", "spending"}, {"d", "doctor"}, {"q", "quit"}}
+	keys := []key{{"r", "review"}, {"f", "findings"}, {"enter", "open"}, {"s", "setup"}, {"k", "keys"}, {"u", "spending"}, {"d", "doctor"}, {"?", "help"}, {"q", "quit"}}
+	if a.updateAvailable() {
+		keys = slices.Insert(keys, 3, key{"U", "update"})
+	}
+	if a.homeLoaded && !a.home.Ready {
+		keys = []key{{"s", "set up"}, {"d", "doctor"}, {"?", "help"}, {"q", "quit"}}
+	}
 	status := a.status
 	if status == "" && a.run != nil {
 		status = "a review is running: press r"
 	}
-	if !a.homeLoaded {
-		return a.screen(header, "", a.footer(keys, status))
-	}
-	inner := a.width - 2
-	var body string
-	if inner >= 100 {
-		left := (inner - 2) / 2
-		body = lipgloss.JoinHorizontal(lipgloss.Top, a.setupPanel(left), "  ", a.historyPanel(inner-left-2))
-	} else {
-		body = lipgloss.JoinVertical(lipgloss.Left, a.setupPanel(inner), a.historyPanel(inner))
-	}
+	var body []string
+	height := a.rows()
 	if a.problem != "" {
-		body = a.problemPanel(inner) + "\n" + body
+		problem := a.problemBox()
+		body = append(body, problem)
+		height -= lipgloss.Height(problem)
 	}
-	return a.screen(header, indent(body, 1), a.footer(keys, status))
+	if a.inner() >= wideColumns {
+		left := a.setupWidth()
+		body = append(body, columns(a.setupBox(left, height), a.historyBox(a.inner()-left-1, height)))
+	} else {
+		// The history keeps room for a few reviews; the setup takes what it
+		// needs of the rest.
+		setup := min(len(a.setupLines(a.inner()-4))+2, height-5)
+		body = append(body, a.setupBox(a.inner(), setup), a.historyBox(a.inner(), height-setup))
+	}
+	return a.screen(a.header(title, detail), strings.Join(body, "\n"), a.footer(keys, status))
 }
 
-func (a *app) problemPanel(width int) string {
-	lines := []string{a.theme.bold(a.theme.high).Render("The last review did not run")}
-	for _, line := range wrap(a.problem, width-4) {
-		lines = append(lines, a.theme.fg(a.theme.text).Render(line))
-	}
-	for _, next := range strings.Split(a.hint, "\n") {
-		if next != "" {
-			lines = append(lines, a.theme.fg(a.theme.muted).Render("→ "+next))
+// The columns of a recent review.
+const (
+	whenWidth    = 13
+	changeWidth  = 18
+	outcomeWidth = 15
+	costWidth    = 7
+	historyWidth = 2 + whenWidth + changeWidth + outcomeWidth + costWidth
+)
+
+// setupWidth is the width of the setup beside the reviews: enough for its
+// commands to stay on one line each, so that they can be copied, while the
+// reviews keep their room.
+func (a *app) setupWidth() int {
+	width := max(a.inner()*2/5, 40)
+	for _, row := range a.home.Rows {
+		for _, next := range row.Next {
+			width = max(width, lipgloss.Width(next)+8)
 		}
 	}
-	return a.theme.panel(width).BorderForeground(a.theme.high).Render(strings.Join(lines, "\n"))
+	room := a.inner() - historyWidth - 5
+	if room < width {
+		room += changeWidth
+	}
+	return min(width, room)
 }
 
-func (a *app) setupPanel(width int) string {
-	title := "Setup"
-	if !a.home.Ready {
-		title = "Setup needed"
+// problemBox says why the last review did not run, in at most a third of the
+// screen.
+func (a *app) problemBox() string {
+	width := a.inner() - 4
+	var lines []string
+	for _, line := range wrap(a.problem, width) {
+		lines = append(lines, a.plain(line))
 	}
-	lines := []string{a.theme.fg(a.theme.muted).Render(title)}
-	labelWidth := 10
+	var commands []string
+	for _, next := range strings.Split(a.hint, "\n") {
+		if next != "" {
+			commands = append(commands, a.command(next, 0, width)...)
+		}
+	}
+	room := max(a.rows()/3-2, 2)
+	if over := len(lines) + len(commands) - room; over > 0 {
+		lines = lines[:max(len(lines)-over, 1)]
+	}
+	lines = append(lines, commands...)
+	return a.box("✗ The last review did not run", "esc closes this", lines, a.inner(), min(len(lines), room)+2, true)
+}
+
+// setupLines are the setup rows, with the command that fixes a row beneath
+// it.
+func (a *app) setupLines(width int) []string {
+	if !a.homeLoaded {
+		return []string{a.muted("Reading the setup…")}
+	}
+	labelWidth := 8
+	for _, row := range a.home.Rows {
+		if !slices.Contains(homeRowsHidden, row.Label) {
+			labelWidth = max(labelWidth, min(lipgloss.Width(row.Label), 14))
+		}
+	}
+	var lines []string
 	for _, row := range a.home.Rows {
 		if slices.Contains(homeRowsHidden, row.Label) {
 			continue
@@ -145,76 +196,78 @@ func (a *app) setupPanel(width int) string {
 		if name == "Setup" && a.home.Ready {
 			name = "Folder"
 		}
-		label := a.theme.fg(a.theme.muted).Render(pad(name, labelWidth))
-		value := wrap(row.Value, width-labelWidth-8)
-		lines = append(lines, label+" "+a.theme.state(row.State)+" "+a.theme.fg(a.theme.text).Render(value[0]))
-		for _, more := range value[1:] {
-			lines = append(lines, strings.Repeat(" ", labelWidth+3)+a.theme.fg(a.theme.text).Render(more))
+		mark := ""
+		if row.State == "attention" || row.State == "fail" {
+			mark = a.theme.state(row.State)
 		}
-		// A command keeps its whole line, under the row, so it can be
-		// copied in one piece.
+		lines = append(lines, a.field(mark, name, row.Value, labelWidth, width)...)
 		for _, next := range row.Next {
-			for index, part := range wrap("→ "+next, width-6) {
-				if index > 0 {
-					part = "  " + part
-				}
-				lines = append(lines, "  "+a.theme.fg(a.theme.accent).Render(part))
-			}
+			lines = append(lines, a.command(next, 2, width)...)
 		}
 	}
-	lines = append(lines, "", a.theme.fg(a.theme.muted).Render("Do"))
-	actions := []key{{"r", "Review this branch"}, {"f", "Findings of the last review"}, {"s", "Setup"}, {"k", "API keys"}, {"u", "Spending and limits"}, {"d", "Doctor"}}
 	if !a.home.Ready {
-		actions = []key{{"s", "Set up this repository"}, {"d", "Doctor"}}
+		lines = append(lines, "", a.theme.bold(a.theme.accent).Render("s")+"  "+a.plain("Set up this repository"), a.theme.bold(a.theme.accent).Render("d")+"  "+a.plain("Check what is missing"))
 	}
-	if a.updateAvailable() {
-		actions = append(actions, key{"U", "Update Open Trestle"})
-	}
-	for _, action := range actions {
-		lines = append(lines, a.theme.bold(a.theme.accent).Render(action.key)+"  "+a.theme.fg(a.theme.text).Render(action.action))
-	}
-	return a.theme.panel(width).Render(strings.Join(lines, "\n"))
+	return lines
 }
 
-func (a *app) historyPanel(width int) string {
-	lines := []string{a.bar2(a.theme.fg(a.theme.muted).Render("Recent reviews"), a.theme.fg(a.theme.muted).Render("enter opens"), width-4)}
-	if len(a.home.History) == 0 {
-		lines = append(lines, "", a.theme.fg(a.theme.muted).Render("No review yet. Press r to review this branch."))
+func (a *app) setupBox(width, height int) string {
+	title := "Setup"
+	if a.homeLoaded && !a.home.Ready {
+		title = "Setup needed"
 	}
-	for index, record := range a.home.History {
-		if index >= max(a.height-8, 3) {
-			lines = append(lines, a.theme.fg(a.theme.muted).Render(fmt.Sprintf("and %d more", len(a.home.History)-index)))
-			break
+	lines := a.setupLines(width - 4)
+	note := ""
+	if hidden := len(lines) - (height - 2); hidden > 0 {
+		note = "more: press d"
+	}
+	return a.box(title, note, lines, width, height, false)
+}
+
+func (a *app) historyBox(width, height int) string {
+	room := width - 4
+	history := a.home.History
+	if len(history) == 0 {
+		text := "No review yet. Press r to review this branch."
+		switch {
+		case !a.homeLoaded:
+			text = "Reading the reviews…"
+		case !a.home.Ready:
+			text = "Reviews show here once this repository is set up."
 		}
-		review := record.Review
-		when := pad(recordedWhen(record.RecordedAt), 14)
-		change := pad(short(review.Base)+" → "+short(review.Head), 20)
+		return a.box("Recent reviews", "", a.paragraph(text, a.theme.muted, room), width, height, false)
+	}
+	size := max(height-2, 1)
+	start := window(len(history), size, a.homeCursor)
+	var lines []string
+	for index := start; index < min(start+size, len(history)); index++ {
+		review := history[index].Review
 		text, color := reviewOutcome(review, a.theme)
-		line := a.theme.fg(a.theme.muted).Render(when) + a.theme.fg(a.theme.text).Render(change) + a.theme.fg(color).Render(pad(text, 16)) + a.theme.fg(a.theme.muted).Render(cost(review))
-		if index == a.homeCursor {
-			line = lipgloss.NewStyle().Background(a.theme.selected).Render(pad(line, width-4))
+		spans := []span{{pad(a.recordedWhen(history[index].RecordedAt), whenWidth), a.theme.muted, false}}
+		if room >= historyWidth {
+			spans = append(spans, span{pad(short(review.Base)+" → "+short(review.Head), changeWidth), a.theme.text, false})
 		}
-		lines = append(lines, line)
+		spans = append(spans, span{pad(text, outcomeWidth), color, false}, span{fmt.Sprintf("%*s", costWidth, cost(review)), a.theme.muted, false})
+		lines = append(lines, a.row(index == a.homeCursor, room, spans...))
 	}
-	return a.theme.panel(width).Render(strings.Join(lines, "\n"))
-}
-
-// bar2 puts left and right on one line of width cells.
-func (a *app) bar2(left, right string, width int) string {
-	if gap := width - lipgloss.Width(left) - lipgloss.Width(right); gap > 0 {
-		return left + strings.Repeat(" ", gap) + right
+	note := ""
+	if len(history) > size {
+		note = fmt.Sprintf("%d of %d", a.homeCursor+1, len(history))
 	}
-	return left
+	return a.box("Recent reviews", note, lines, width, height, true)
 }
 
 // reviewOutcome words a review's result in a few words.
-func reviewOutcome(review reviewapp.Review, t theme) (string, colorValue) {
+func reviewOutcome(review reviewapp.Review, t theme) (string, color.Color) {
 	switch {
 	case review.Status == "findings" && review.CI == "blocked":
 		return fmt.Sprintf("%d confirmed", len(review.Findings)), t.high
 	case review.Status == "findings":
 		return fmt.Sprintf("%d advisory", len(review.Findings)), t.warn
 	case review.Status == "no_candidates" && len(review.Regressions) > 0:
+		if len(review.Regressions) == 1 {
+			return "1 regression", t.high
+		}
 		return fmt.Sprintf("%d regressions", len(review.Regressions)), t.high
 	case review.Status == "no_candidates":
 		return "nothing found", t.ok
@@ -222,11 +275,14 @@ func reviewOutcome(review reviewapp.Review, t theme) (string, colorValue) {
 	return strings.ReplaceAll(review.Status, "_", " "), t.muted
 }
 
-func recordedWhen(at time.Time) string {
+func (a *app) recordedWhen(at time.Time) string {
 	local := at.Local()
-	now := time.Now()
+	now := a.now()
 	if local.Year() == now.Year() && local.YearDay() == now.YearDay() {
 		return "today " + local.Format("15:04")
+	}
+	if local.Year() != now.Year() {
+		return local.Format("Jan 2 2006")
 	}
 	return local.Format("Jan 2 15:04")
 }
@@ -243,10 +299,4 @@ func cost(review reviewapp.Review) string {
 		return ""
 	}
 	return fmt.Sprintf("$%.2f", float64(review.CostMicroUSD)/1e6)
-}
-
-// indent shifts every line of text right by n spaces.
-func indent(text string, n int) string {
-	prefix := strings.Repeat(" ", n)
-	return prefix + strings.ReplaceAll(text, "\n", "\n"+prefix)
 }

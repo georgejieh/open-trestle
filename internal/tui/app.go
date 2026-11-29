@@ -26,9 +26,15 @@ type app struct {
 	ctx     context.Context
 	backend Backend
 	theme   theme
-	width   int
-	height  int
-	current screenID
+	// dark and basic are what the terminal said of its background and of its
+	// colors; the theme follows them.
+	dark, basic bool
+	now         func() time.Time
+	width       int
+	height      int
+	current     screenID
+	// helping is set while the keys of the current screen show.
+	helping bool
 	// status is a short message on the right of the footer, such as the
 	// result of copying a fix.
 	status string
@@ -89,7 +95,7 @@ type (
 )
 
 func newApp(ctx context.Context, backend Backend) *app {
-	return &app{ctx: ctx, backend: backend, theme: newTheme(true), width: 100, height: 30, note: textBox{limit: maxNoteBytes}, findings: findingsView{source: map[string]sourceLines{}}, chats: map[chatKey]*chat{}}
+	return &app{ctx: ctx, backend: backend, dark: true, theme: newTheme(true, false), now: time.Now, width: 100, height: 30, note: textBox{limit: maxNoteBytes}, findings: findingsView{source: map[string]sourceLines{}}, chats: map[chatKey]*chat{}}
 }
 
 func (a *app) Init() tea.Cmd {
@@ -106,7 +112,12 @@ func (a *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.width, a.height = msg.Width, msg.Height
 		return a, nil
 	case tea.BackgroundColorMsg:
-		a.theme = newTheme(msg.IsDark())
+		a.dark = msg.IsDark()
+		a.theme = newTheme(a.dark, a.basic)
+		return a, nil
+	case tea.ColorProfileMsg:
+		a.basic = msg.Profile.String() == "ANSI"
+		a.theme = newTheme(a.dark, a.basic)
 		return a, nil
 	case homeMsg:
 		a.home, a.homeLoaded = reviewapp.Home(msg), true
@@ -143,6 +154,12 @@ func (a *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return a, nil
 	case tea.KeyPressMsg:
+		if a.small() {
+			if pressed := msg.String(); pressed == "q" || pressed == "ctrl+c" {
+				return a, a.quit()
+			}
+			return a, nil
+		}
 		if a.current == screenChat {
 			return a, a.chatKey(msg)
 		}
@@ -160,8 +177,16 @@ func (a *app) key(pressed string) tea.Cmd {
 	if pressed == "ctrl+c" && a.current != screenReview {
 		return a.quit()
 	}
-	if pressed != "q" && pressed != "esc" {
+	if pressed != "q" && pressed != "ctrl+c" {
 		a.confirmQuit = false
+	}
+	if a.helping {
+		a.helping = false
+		return nil
+	}
+	if pressed == "?" && !a.confirmStop {
+		a.helping = true
+		return nil
 	}
 	switch a.current {
 	case screenHome:
@@ -204,19 +229,13 @@ func (a *app) quit() tea.Cmd {
 func (a *app) View() tea.View {
 	var content string
 	a.caret = nil
-	switch a.current {
-	case screenStart:
-		content = a.startView()
-	case screenReview:
-		content = a.reviewView()
-	case screenFindings:
-		content = a.findingsView()
-	case screenDoctor:
-		content = a.doctorView()
-	case screenChat:
-		content = a.chatView()
+	switch {
+	case a.small():
+		content = a.tooSmall()
+	case a.helping:
+		content = a.helpView()
 	default:
-		content = a.homeView()
+		content = a.screenView()
 	}
 	view := tea.NewView(content)
 	view.AltScreen = true
@@ -225,6 +244,25 @@ func (a *app) View() tea.View {
 		view.Cursor = tea.NewCursor(a.caret.X, a.caret.Y)
 	}
 	return view
+}
+
+// small reports a terminal below the smallest size the screens fit.
+func (a *app) small() bool { return a.width < minWidth || a.height < minHeight }
+
+func (a *app) screenView() string {
+	switch a.current {
+	case screenStart:
+		return a.startView()
+	case screenReview:
+		return a.reviewView()
+	case screenFindings:
+		return a.findingsView()
+	case screenDoctor:
+		return a.doctorView()
+	case screenChat:
+		return a.chatView()
+	}
+	return a.homeView()
 }
 
 // tick redraws the spinner while a review or a turn runs.

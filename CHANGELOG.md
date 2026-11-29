@@ -12,7 +12,8 @@ All notable changes to released versions of Open Trestle will be documented in t
 - `trestle` in a terminal opens a full-screen terminal app in place of the numbered home screen:
   the setup with anything that needs fixing, the repository's recent reviews, a review with live
   progress, the findings next to their code with keys to open the file or copy the fix, and the
-  doctor checks. See [terminal app](docs/terminal-app.md).
+  doctor checks. It fits terminals from 60x20 on, works without color and with 16 colors, and
+  lists the keys of a screen on `?`. See [terminal app](docs/terminal-app.md).
 - `trestle review --note TEXT` and `--note-file PATH` give both models a short note from you, such
   as what the change must do or what to focus on. The note is unverified context, never evidence,
   and is secret-scanned before it is sent. See

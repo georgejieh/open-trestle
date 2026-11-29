@@ -71,7 +71,7 @@ var ctrlJ = tea.KeyPressMsg{Code: 'j', Mod: tea.ModCtrl}
 func TestDiscussionSendsAMessageAndShowsTheAnswer(t *testing.T) {
 	backend := &fakeBackend{home: readyHome()}
 	a := openedChat(t, backend)
-	wantAll(t, view(a), "Discussion of finding 1", "Division by zero", "calc/calc.go:4", "Your message goes to the checker's provider", "Runs on: OpenRouter", "scanned for secrets", "ctrl+j new line")
+	wantAll(t, view(a), "Finding 1", "Division by zero", "calc/calc.go:4", "Sending gives the checker's provider your message", "Runs on: OpenRouter", "after the secret scan", "ctrl+j new line")
 	typeText(a, "Why q?")
 	a.Update(ctrlJ)
 	typeText(a, "Callers check.")
@@ -127,7 +127,7 @@ func TestDiscussionRecheckWithdrawsAFinding(t *testing.T) {
 	}
 	wantAll(t, view(a), "Withdrawn: the checker no longer confirms it", "Cost unknown", "up to $0.05 is counted", "withdrawn by discussion")
 	a.Update(press("esc"))
-	wantAll(t, view(a), "withdrawn by discussion")
+	wantAll(t, view(a), "calc.go:4 · withdrawn", "withdrawn by the latest answer")
 }
 
 // A refusal shows the problem and the hint and gives the message back.

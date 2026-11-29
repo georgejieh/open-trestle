@@ -1,0 +1,40 @@
+ ◆ Open Trestle  Review                                                                                        fix/divide → main · 1 commit
+ ╭─ What this review does ────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ │ The committed changes of this branch. Uncommitted changes are not included.                                                            │
+ │                                                                                                                                        │
+ │ c Repository checks    ✓ on  run its tests in the sandbox                                                                              │
+ │ m Model-written checks off   write a test for each finding                                                                             │
+ │                                                                                                                                        │
+ │   Sends source to  OpenRouter, zero data retention required on every request                                                           │
+ │ The source is scanned for secrets twice before it is sent.                                                                             │
+ ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╭─ Note for the reviewers (optional) ────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ │ Totals must match the bank's export, which rounds half to even.                                                                        │
+ │ Negative amounts are refunds and are common.                                                                                           │
+ │                                                                                                                                        │
+ │                                                                                                                                        │
+ │                                                                                                                                        │
+ │                                                                                                                                        │
+ │                                                                                                                                        │
+ │                                                                                                                                        │
+ │                                                                                                                                        │
+ │                                                                                                                                        │
+ │                                                                                                                                        │
+ │                                                                                                                                        │
+ │                                                                                                                                        │
+ │                                                                                                                                        │
+ │ Sent to both models with the change, after the secret scan. It steers what they look at; it cannot mark a finding as confirmed or      │
+ │ rejected.                                                                                                                              │
+ ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 108 of 4096 bytes ─╯
+
+
+
+
+
+
+
+
+
+
+
+ enter new line  ctrl+u clear  esc done

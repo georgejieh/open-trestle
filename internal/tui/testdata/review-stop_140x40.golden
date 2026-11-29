@@ -1,0 +1,40 @@
+ ◆ Open Trestle  Reviewing                                                                             fix/divide → main · 1 commit · 1m48s
+ ╭─ Stages ───────────────────────────────╮ ╭─ Reviewers · 1 of 4 done ───────────────────────────────────────────────────────────────────╮
+ │ ✓ Indexing the repository      6s      │ │ ✓ general              finished                                                             │
+ │ ✓ Repository checks            42s     │ │ ⠋ bug_hunter           checking findings (retrying)                                         │
+ │ ⠋ Checking findings                    │ ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
+ │                                        │ ╭─ Log ───────────────────────────────────────────────────────────────────────────────────────╮
+ │                                        │ │ A review sends the selected source to OpenRouter, after the secret scan.                    │
+ │                                        │ │ 80% of this month's limit is spent.                                                         │
+ │                                        │ │                                                                                             │
+ │                                        │ │                                                                                             │
+ │                                        │ │                                                                                             │
+ │                                        │ │                                                                                             │
+ │                                        │ │                                                                                             │
+ │                                        │ │                                                                                             │
+ │                                        │ │                                                                                             │
+ │                                        │ │                                                                                             │
+ │                                        │ │                                                                                             │
+ │                                        │ │                                                                                             │
+ │                                        │ │                                                                                             │
+ │                                        │ │                                                                                             │
+ │                                        │ │                                                                                             │
+ │                                        │ │                                                                                             │
+ │                                        │ │                                                                                             │
+ │                                        │ │                                                                                             │
+ │                                        │ │                                                                                             │
+ │                                        │ │                                                                                             │
+ │                                        │ │                                                                                             │
+ │                                        │ │                                                                                             │
+ │                                        │ │                                                                                             │
+ │                                        │ │                                                                                             │
+ │                                        │ │                                                                                             │
+ │                                        │ │                                                                                             │
+ │                                        │ │                                                                                             │
+ │                                        │ │                                                                                             │
+ │                                        │ │                                                                                             │
+ │                                        │ │                                                                                             │
+ │                                        │ │                                                                                             │
+ │                                        │ │                                                                                             │
+ ╰────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
+ y stop it  any other key keep it running                                                                                ! Stop the review?

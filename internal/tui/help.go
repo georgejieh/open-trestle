@@ -1,0 +1,54 @@
+package tui
+
+// screenKeys are all keys of a screen, for the help. The discussion has no
+// entry, since ? types there.
+var screenKeys = map[screenID][]key{
+	screenHome: {
+		{"r", "review this branch, or show the review that runs"},
+		{"f", "open the findings of the last review"},
+		{"↑ ↓", "choose a recent review"},
+		{"enter", "open its findings"},
+		{"s", "set up or check this repository (trestle init)"},
+		{"k", "manage API keys (trestle keys)"},
+		{"u", "show spending and limits (trestle usage)"},
+		{"d", "run the doctor checks"},
+		{"U", "update Open Trestle, when there is a newer release"},
+		{"esc", "close the notice of a review that did not run"},
+		{"q", "quit"},
+	},
+	screenStart: {
+		{"enter", "start the review"},
+		{"n", "write a note for the reviewers"},
+		{"c", "turn the repository checks on or off"},
+		{"m", "turn the model-written checks on or off"},
+		{"esc", "go back without starting"},
+	},
+	screenReview: {
+		{"h", "go to the home screen; the review keeps running"},
+		{"esc", "stop the review (asks first)"},
+	},
+	screenFindings: {
+		{"↑ ↓, j k", "choose a finding"},
+		{"pgup, pgdn", "scroll the finding"},
+		{"a", "discuss the finding with the checker"},
+		{"o", "open the file in your editor"},
+		{"c", "copy the suggested fix"},
+		{"t", "show or hide the model-written test"},
+		{"esc", "go back"},
+	},
+	screenDoctor: {
+		{"↑ ↓, pgup, pgdn", "scroll"},
+		{"r", "run the checks again"},
+		{"s", "set up or check this repository (trestle init)"},
+		{"esc", "go back"},
+	},
+}
+
+// helpView lists the keys of the current screen.
+func (a *app) helpView() string {
+	var lines []string
+	for _, k := range append(append([]key{}, screenKeys[a.current]...), key{"ctrl+c", "quit; during a review, stop it"}) {
+		lines = append(lines, a.theme.bold(a.theme.accent).Render(pad(k.key, 17))+a.plain(k.action))
+	}
+	return a.screen(a.header("Keys", ""), a.box("Keys on this screen", "", lines, a.inner(), min(len(lines)+2, a.rows()), true), a.footer([]key{{"any key", "close"}}, ""))
+}

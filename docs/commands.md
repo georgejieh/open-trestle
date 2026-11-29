@@ -73,7 +73,8 @@ trestle review: this repository has no Open Trestle setup yet (looked in ~/.loca
 In a terminal, `trestle` opens the [terminal app](terminal-app.md): this
 repository's setup, its recent reviews, a review with live progress and the
 findings next to their code. It prints the usage and exits `2` when standard
-input or output is not a terminal, or when `NO_COLOR` or `TERM=dumb` is set.
+input or output is not a terminal, or when `TERM=dumb` is set. `NO_COLOR` turns
+the app's colors off.
 
 ### `trestle ui`
 

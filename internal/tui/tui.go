@@ -9,7 +9,10 @@ import (
 	"context"
 	"errors"
 	"io"
+	"os"
 	"os/exec"
+	"slices"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -37,10 +40,20 @@ type Backend interface {
 
 // Run shows the app until the user quits.
 func Run(ctx context.Context, backend Backend, in io.Reader, out io.Writer) error {
-	program := tea.NewProgram(newApp(ctx, backend), tea.WithContext(ctx), tea.WithInput(in), tea.WithOutput(out))
+	program := tea.NewProgram(newApp(ctx, backend), tea.WithContext(ctx), tea.WithInput(in), tea.WithOutput(out), tea.WithEnvironment(environment(os.Environ())))
 	_, err := program.Run()
 	if errors.Is(err, tea.ErrProgramKilled) && ctx.Err() != nil {
 		return nil
 	}
 	return err
+}
+
+// environment is env with NO_COLOR, when it is set to anything, set to the one
+// value that turns the app's colors off.
+func environment(env []string) []string {
+	noColor := func(entry string) bool { return strings.HasPrefix(entry, "NO_COLOR=") }
+	if !slices.ContainsFunc(env, noColor) {
+		return env
+	}
+	return append(slices.DeleteFunc(slices.Clone(env), noColor), "NO_COLOR=1")
 }

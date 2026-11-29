@@ -144,10 +144,10 @@ func (a *app) chatKey(msg tea.KeyPressMsg) tea.Cmd {
 		a.current = screenFindings
 		return a.loadSource()
 	case "pgup":
-		c.scroll += max(a.height/3, 1)
+		c.scroll += max(a.rows()/3, 1)
 		return nil
 	case "pgdown":
-		c.scroll = max(c.scroll-max(a.height/3, 1), 0)
+		c.scroll = max(c.scroll-max(a.rows()/3, 1), 0)
 		return nil
 	}
 	if a.turn != nil && a.turn.chat == c {
@@ -161,7 +161,7 @@ func (a *app) chatKey(msg tea.KeyPressMsg) tea.Cmd {
 	case "shift+enter", "alt+enter", "ctrl+j":
 		a.addToMessage("\n")
 	default:
-		if !c.message.key(msg, a.width-6) {
+		if !c.message.key(msg, a.inner()-4) {
 			a.addToMessage(msg.Key().Text)
 		}
 	}
@@ -191,7 +191,7 @@ func (a *app) sendTurn(recheck bool) tea.Cmd {
 		return nil
 	}
 	ctx, cancel := context.WithCancel(a.ctx)
-	a.turn = &pendingTurn{chat: c, message: message, recheck: recheck, started: time.Now(), cancel: cancel}
+	a.turn = &pendingTurn{chat: c, message: message, recheck: recheck, started: a.now(), cancel: cancel}
 	c.message.set("")
 	c.problem, c.hint, c.notices, c.scroll = "", "", nil, 0
 	request := reviewapp.DiscussionRequest{RecordID: c.key.record, Finding: c.key.finding, Message: message, Recheck: recheck}
@@ -248,50 +248,39 @@ func (a *app) turnEnded(msg discussMsg) tea.Cmd {
 
 func (a *app) chatView() string {
 	c := a.chat
-	inner := a.width - 2
+	inner := a.inner()
 	waiting := a.turn != nil && a.turn.chat == c
-	header := a.header(fmt.Sprintf("Discussion of finding %d", c.finding.Rank), "review of "+short(c.commit))
 
-	about := []string{a.theme.severityLabel(c.finding) + "  " + a.theme.bold(a.theme.text).Render(c.finding.Title)}
 	place := location(c.finding)
 	if c.withdrawn {
 		place = "withdrawn by discussion · " + place
 	}
-	about = append(about, a.theme.fg(a.theme.muted).Render(place))
+	about := []string{a.theme.severityLabel(c.finding) + "  " + a.theme.bold(a.theme.text).Render(c.finding.Title), a.muted(place)}
 
 	sent := a.sentLines(inner)
 	text, row, column := c.message.view(inner - 4)
-	boxRows := min(max(len(text), 2), max((a.height-2)/5, 2))
+	boxRows := min(max(len(text), 2), max(a.rows()/5, 2))
 	top := max(row-boxRows+1, 0)
 	text = text[top:]
-	if c.message.text == "" {
-		text = []string{a.theme.fg(a.theme.muted).Render("Ask about this finding, or add context for the checker.")}
-	}
-	if waiting {
-		text = []string{a.theme.fg(a.theme.muted).Render("You can write again when the answer is here.")}
+	count := fmt.Sprintf("%d of %d bytes", len(c.message.text), c.message.limit)
+	switch {
+	case waiting:
+		text, count = []string{a.muted("You can write again when the answer is here.")}, ""
+	case c.message.text == "":
+		text = []string{a.muted("Ask about this finding, or add context for the checker.")}
 	}
 
 	aboutHeight, boxHeight := len(about)+2, boxRows+2
-	conversation := max(a.height-2-aboutHeight-boxHeight-len(sent), 3)
+	conversation := max(a.rows()-aboutHeight-boxHeight-len(sent), 3)
 	lines := a.chatLines(c, waiting, inner-4)
-	room := conversation - 2
-	c.scroll = min(c.scroll, max(len(lines)-room, 0))
-	end := len(lines) - c.scroll
-	start := max(end-room, 0)
-	note := ""
-	switch {
-	case start > 0 && c.scroll > 0:
-		note = fmt.Sprintf("%d lines above, %d below", start, c.scroll)
-	case start > 0:
-		note = fmt.Sprintf("%d lines above", start)
-	case c.scroll > 0:
-		note = fmt.Sprintf("%d lines below", c.scroll)
-	}
+	offset := len(lines) - (conversation - 2) - c.scroll
+	shown, note := scrolled(lines, conversation-2, &offset)
+	c.scroll = max(len(lines)-(conversation-2), 0) - offset
 
 	body := strings.Join([]string{
-		a.box("Finding", "", about, inner, aboutHeight, false),
-		a.box("Discussion with the checker", note, lines[start:end], inner, conversation, false),
-		a.box("Message", fmt.Sprintf("%d of %d bytes", len(c.message.text), c.message.limit), text, inner, boxHeight, !waiting),
+		a.box(fmt.Sprintf("Finding %d", c.finding.Rank), "", about, inner, aboutHeight, false),
+		a.box("Discussion with the checker", note, shown, inner, conversation, false),
+		a.box("Your message", count, text, inner, boxHeight, !waiting),
 		strings.Join(sent, "\n"),
 	}, "\n")
 	if !waiting {
@@ -306,7 +295,7 @@ func (a *app) chatView() string {
 	if waiting {
 		keys = []key{{"ctrl+c", "stop the answer"}, {"pgup", "scroll"}, {"esc", "back (the checker keeps answering)"}}
 	}
-	return a.screen(header, indent(body, 1), a.footer(keys, a.status))
+	return a.screen(a.header("Discussion", "review of "+short(c.commit)), body, a.footer(keys, a.status))
 }
 
 // sentLines say what a message sends and where, before it is sent.
@@ -318,7 +307,7 @@ func (a *app) sentLines(width int) []string {
 		}
 	}
 	var lines []string
-	for _, line := range wrap("Your message goes to the checker's provider with the earlier messages, the finding, its code and related source of this review."+destination+" It is scanned for secrets before it is sent.", width-2) {
+	for _, line := range wrap("Sending gives the checker's provider your message, the earlier ones, the finding, its code and related source of this review, after the secret scan."+destination, width-2) {
 		lines = append(lines, " "+a.theme.fg(a.theme.muted).Render(line))
 	}
 	return lines
@@ -327,6 +316,8 @@ func (a *app) sentLines(width int) []string {
 // chatLines is the conversation, oldest turn first, with the turn in
 // progress or the last turn's problem at its end.
 func (a *app) chatLines(c *chat, waiting bool, width int) []string {
+	// Long lines are hard to read, so a wide terminal keeps a margin.
+	width = min(width, 100)
 	var lines []string
 	say := func(who, detail, text string) {
 		if len(lines) > 0 {
@@ -367,7 +358,7 @@ func (a *app) chatLines(c *chat, waiting bool, width int) []string {
 		case a.turn.recheck:
 			state = "checking again"
 		}
-		say("Checker", " "+spinner[a.frame%len(spinner)]+" "+state+" · "+time.Since(a.turn.started).Truncate(time.Second).String(), "")
+		say("Checker", " "+spinner[a.frame%len(spinner)]+" "+state+" · "+a.now().Sub(a.turn.started).Truncate(time.Second).String(), "")
 		return lines
 	}
 	for index, notice := range c.notices {
@@ -391,7 +382,7 @@ func (a *app) chatLines(c *chat, waiting bool, width int) []string {
 		}
 		for _, next := range strings.Split(c.hint, "\n") {
 			if next != "" {
-				lines = append(lines, "  "+a.theme.fg(a.theme.accent).Render("→ "+next))
+				lines = append(lines, a.command(next, 2, width)...)
 			}
 		}
 	}

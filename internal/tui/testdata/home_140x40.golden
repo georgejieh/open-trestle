@@ -1,0 +1,40 @@
+ ◆ Open Trestle  calc                                                                                          fix/divide → main · 1 commit
+ ╭─ Setup ───────────────────────────────────────────────╮ ╭─ Recent reviews ─────────────────────────────────────────────────────────────╮
+ │   Models    finder model-a · checker model-b          │ │ ▌ Nov 27 09:12 1111111 → 2222222 2 confirmed      $0.41                      │
+ │   Runs on   OpenRouter, zero data retention required  │ │   Nov 26 07:12 1111111 → 2222222 nothing found    $0.41                      │
+ │             on every request                          │ │   Nov 25 05:12 1111111 → 2222222 1 advisory       $0.41                      │
+ │ ✗ Key       OPEN_TRESTLE_PROVIDER_OPENROUTER (not     │ │   Nov 24 03:12 1111111 → 2222222 nothing found    $0.41                      │
+ │             set)                                      │ │   Nov 23 01:12 1111111 → 2222222 1 advisory       $0.41                      │
+ │   → trestle keys set OPEN_TRESTLE_PROVIDER_OPENROUTER │ │   Nov 21 23:12 1111111 → 2222222 nothing found    $0.41                      │
+ │   Spending  $12.40 of $25.00 this month               │ │   Nov 20 21:12 1111111 → 2222222 1 advisory       $0.41                      │
+ │ ! Update    0.2.0 is available (this is 0.1.0).       │ │   Nov 19 19:12 1111111 → 2222222 nothing found    $0.41                      │
+ │   → trestle update                                    │ │   Nov 18 17:12 1111111 → 2222222 1 advisory       $0.41                      │
+ │                                                       │ │   Nov 17 15:12 1111111 → 2222222 nothing found    $0.41                      │
+ │                                                       │ │   Nov 16 13:12 1111111 → 2222222 1 advisory       $0.41                      │
+ │                                                       │ │   Nov 15 11:12 1111111 → 2222222 nothing found    $0.41                      │
+ │                                                       │ │   Nov 14 09:12 1111111 → 2222222 1 advisory       $0.41                      │
+ │                                                       │ │   Nov 13 07:12 1111111 → 2222222 nothing found    $0.41                      │
+ │                                                       │ │   Nov 12 05:12 1111111 → 2222222 1 advisory       $0.41                      │
+ │                                                       │ │   Nov 11 03:12 1111111 → 2222222 nothing found    $0.41                      │
+ │                                                       │ │   Nov 10 01:12 1111111 → 2222222 1 advisory       $0.41                      │
+ │                                                       │ │   Nov 8 23:12  1111111 → 2222222 nothing found    $0.41                      │
+ │                                                       │ │   Nov 7 21:12  1111111 → 2222222 1 advisory       $0.41                      │
+ │                                                       │ │   Nov 6 19:12  1111111 → 2222222 nothing found    $0.41                      │
+ │                                                       │ │   Nov 5 17:12  1111111 → 2222222 1 advisory       $0.41                      │
+ │                                                       │ │                                                                              │
+ │                                                       │ │                                                                              │
+ │                                                       │ │                                                                              │
+ │                                                       │ │                                                                              │
+ │                                                       │ │                                                                              │
+ │                                                       │ │                                                                              │
+ │                                                       │ │                                                                              │
+ │                                                       │ │                                                                              │
+ │                                                       │ │                                                                              │
+ │                                                       │ │                                                                              │
+ │                                                       │ │                                                                              │
+ │                                                       │ │                                                                              │
+ │                                                       │ │                                                                              │
+ │                                                       │ │                                                                              │
+ │                                                       │ │                                                                              │
+ ╰───────────────────────────────────────────────────────╯ ╰──────────────────────────────────────────────────────────────────────────────╯
+ r review  f findings  enter open  U update  s setup  k keys  u spending  d doctor  ? help  q quit

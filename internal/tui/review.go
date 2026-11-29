@@ -6,7 +6,6 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
 
 	"github.com/georgejieh/open-trestle/internal/reviewapp"
 )
@@ -34,7 +33,7 @@ func (a *app) startKey(pressed string) tea.Cmd {
 	case "enter":
 		a.problem, a.hint, a.events = "", "", nil
 		a.run = a.backend.StartReview(a.ctx, reviewapp.ReviewRequest{Checks: a.checks, ModelChecks: a.modelChecks, Note: strings.TrimSpace(a.note.text)})
-		a.started, a.current = time.Now(), screenReview
+		a.started, a.current = a.now(), screenReview
 		return tea.Batch(a.watch(a.run, 0), a.tick())
 	}
 	return nil
@@ -54,7 +53,7 @@ func (a *app) noteKey(msg tea.KeyPressMsg) tea.Cmd {
 	case "enter", "shift+enter", "alt+enter", "ctrl+j":
 		a.addToNote("\n")
 	default:
-		if !a.note.key(msg, a.width-6) {
+		if !a.note.key(msg, a.inner()-4) {
 			a.addToNote(msg.Key().Text)
 		}
 	}
@@ -69,13 +68,25 @@ func (a *app) addToNote(text string) {
 }
 
 func (a *app) startView() string {
-	header := a.header("Review "+a.home.Change, "")
-	inner := a.width - 2
-	on := func(value bool) string {
-		if value {
-			return a.theme.fg(a.theme.ok).Render("✓ on")
+	options := a.startOptions(a.inner() - 4)
+	top := min(len(options)+2, a.rows()-5)
+	first := 0
+	shown, more := scrolled(options, top-2, &first)
+	body := a.box("What this review does", more, shown, a.inner(), top, false) + "\n" + a.noteBox(top)
+	keys := []key{{"enter", "start"}, {"n", "note"}, {"c", "repository checks"}, {"m", "model-written checks"}, {"?", "help"}, {"esc", "back"}}
+	if a.editingNote {
+		keys = []key{{"enter", "new line"}, {"ctrl+u", "clear"}, {"esc", "done"}}
+	}
+	return a.screen(a.header("Review", a.home.Change), body, a.footer(keys, a.status))
+}
+
+func (a *app) startOptions(width int) []string {
+	option := func(pressed, label string, on bool, detail string) string {
+		state := a.muted(pad("off", 5))
+		if on {
+			state = a.theme.bold(a.theme.ok).Render(pad("✓ on", 5))
 		}
-		return a.theme.fg(a.theme.muted).Render("· off")
+		return a.theme.bold(a.theme.accent).Render(pressed) + " " + a.plain(pad(label, 21)) + state + " " + a.muted(detail)
 	}
 	destination := ""
 	for _, row := range a.home.Rows {
@@ -83,45 +94,44 @@ func (a *app) startView() string {
 			destination = row.Value
 		}
 	}
-	lines := []string{
-		a.theme.bold(a.theme.text).Render("Review the committed changes of this branch"),
-		a.theme.fg(a.theme.muted).Render("Uncommitted changes are not included."),
-		"",
-		pad("Repository checks", 22) + on(a.checks == "run") + a.theme.fg(a.theme.muted).Render("   run the repository's own tests in the sandbox, on base and head"),
-		pad("Model-written checks", 22) + on(a.modelChecks) + a.theme.fg(a.theme.muted).Render("   the checker writes a test for each confirmed finding"),
-		pad("Sends source to", 22) + a.theme.fg(a.theme.text).Render(destination),
-		"",
-		a.theme.fg(a.theme.muted).Render("The source is scanned for secrets twice before it is sent."),
-	}
+	lines := a.paragraph("The committed changes of this branch. Uncommitted changes are not included.", a.theme.text, width)
+	lines = append(lines, "",
+		option("c", "Repository checks", a.checks == "run", "run its tests in the sandbox"),
+		option("m", "Model-written checks", a.modelChecks, "write a test for each finding"),
+		"")
+	lines = append(lines, a.field("", "Sends source to", destination, 15, width)...)
+	lines = append(lines, a.paragraph("The source is scanned for secrets twice before it is sent.", a.theme.muted, width)...)
 	if a.home.Checks == "" {
-		lines = append(lines, a.theme.fg(a.theme.warn).Render("The repository checks run this repository's code. Turn them on only if you trust it."))
+		lines = append(lines, a.paragraph("! The repository checks run this repository's code. Turn them on only if you trust it.", a.theme.warn, width)...)
 	}
-	options := a.theme.panel(inner).Render(strings.Join(lines, "\n"))
-	body := options + "\n" + a.notePanel(inner, 1+lipgloss.Height(options))
-	keys := []key{{"enter", "start the review"}, {"n", "write a note"}, {"c", "repository checks"}, {"m", "model-written checks"}, {"esc", "back"}}
-	if a.editingNote {
-		keys = []key{{"enter", "new line"}, {"ctrl+u", "clear"}, {"esc", "done"}}
-	}
-	return a.screen(header, indent(body, 1), a.footer(keys, a.status))
+	return lines
 }
 
-// notePanel is the note box, shown from line top on: what the reviewers
+// noteBox is the note box below the top lines of the body: what the reviewers
 // should know, sent to both models with the change.
-func (a *app) notePanel(width, top int) string {
-	title := a.theme.bold(a.theme.text).Render("Anything the reviewers should know?") + a.theme.fg(a.theme.muted).Render(" (optional)")
+func (a *app) noteBox(top int) string {
+	width, height := a.inner(), min(a.rows()-top, 18)
+	help := a.paragraph("Sent to both models with the change, after the secret scan. It steers what they look at; it cannot mark a finding as confirmed or rejected.", a.theme.muted, width-4)
+	room := height - 2 - len(help) - 1
+	if room < 1 {
+		room, help = height-2, nil
+	}
 	lines, row, column := a.note.view(width - 4)
+	note := fmt.Sprintf("%d of %d bytes", len(a.note.text), a.note.limit)
+	start := 0
 	switch {
 	case a.editingNote:
-		a.caret = &tea.Position{X: 3 + column, Y: top + 2 + row}
+		start = max(row-room+1, 0)
+		// The header and the box's border come first.
+		a.caret = &tea.Position{X: 3 + column, Y: 1 + top + 1 + row - start}
 	case a.note.text == "":
-		lines = []string{a.theme.fg(a.theme.muted).Render("Press n to write a note, for example what the change is for or what to look at.")}
+		lines, note = []string{a.muted("Press n to write what the change is for or what to look at.")}, ""
 	}
-	help := a.theme.fg(a.theme.muted).Render("Sent to both models with the change, after the secret scan. It steers what they look at; it cannot mark a finding as confirmed or rejected.")
-	panel := a.theme.panel(width)
-	if a.editingNote {
-		panel = panel.BorderForeground(a.theme.accent)
+	lines = lines[start:min(start+room, len(lines))]
+	for len(help) > 0 && len(lines) < room+1 {
+		lines = append(lines, "")
 	}
-	return panel.Render(title + "\n" + strings.Join(lines, "\n") + "\n" + help)
+	return a.box("Note for the reviewers (optional)", note, append(lines, help...), width, height, a.editingNote)
 }
 
 func (a *app) reviewKey(pressed string) tea.Cmd {
@@ -215,24 +225,13 @@ func readEvents(events []reviewapp.Event) reviewState {
 
 func (a *app) reviewView() string {
 	state := readEvents(a.events)
-	elapsed := time.Since(a.started).Round(time.Second)
-	detail := elapsed.String()
+	detail := a.now().Sub(a.started).Round(time.Second).String()
 	if a.run == nil {
 		detail = "finished"
 	}
-	header := a.header("Reviewing "+a.home.Change, detail)
-	inner := a.width - 2
-	frame := spinner[a.frame%len(spinner)]
-
-	stageLines := []string{a.theme.fg(a.theme.muted).Render("Stages")}
-	for _, stage := range state.stages {
-		mark, name, took := a.theme.fg(a.theme.accent).Render(frame), a.theme.bold(a.theme.text).Render(stage.name), ""
-		if stage.done {
-			mark, name, took = a.theme.fg(a.theme.ok).Render("✓"), a.theme.fg(a.theme.text).Render(stage.name), a.theme.fg(a.theme.muted).Render(seconds(stage.seconds))
-		}
-		stageLines = append(stageLines, mark+" "+name+"  "+took)
-	}
-	reviewerLines := []string{a.theme.fg(a.theme.muted).Render("Reviewers")}
+	frame := a.theme.fg(a.theme.accent).Render(spinner[a.frame%len(spinner)])
+	stages, reviewers := a.stageLines(state, frame), a.reviewerLines(state, frame)
+	title := "Reviewers"
 	if state.total > 0 {
 		done := 0
 		for _, reviewer := range state.reviewers {
@@ -240,41 +239,77 @@ func (a *app) reviewView() string {
 				done++
 			}
 		}
-		reviewerLines[0] += a.theme.fg(a.theme.muted).Render(fmt.Sprintf("  %d of %d done", done, state.total))
+		title = fmt.Sprintf("Reviewers · %d of %d done", done, state.total)
 	}
-	for _, reviewer := range state.reviewers {
-		mark := a.theme.fg(a.theme.accent).Render(frame)
-		if reviewer.done {
-			mark = a.theme.fg(a.theme.ok).Render("✓")
-		}
-		reviewerLines = append(reviewerLines, mark+" "+pad(reviewer.name, 18)+a.theme.fg(a.theme.muted).Render(reviewer.state))
-	}
-	noticeLines := []string{a.theme.fg(a.theme.muted).Render("Log")}
-	shown := state.notices
-	if keep := max(a.height-len(stageLines)-len(reviewerLines)-12, 3); len(shown) > keep {
-		shown = shown[len(shown)-keep:]
-	}
-	for _, notice := range shown {
-		for _, line := range wrap(notice, inner-4) {
-			noticeLines = append(noticeLines, a.theme.fg(a.theme.text).Render(line))
-		}
-	}
+
+	inner, height := a.inner(), a.rows()
 	var body string
-	if inner >= 100 {
-		left := 44
-		right := inner - left - 2
-		body = lipgloss.JoinHorizontal(lipgloss.Top,
-			a.theme.panel(left).Render(strings.Join(stageLines, "\n")), "  ",
-			lipgloss.JoinVertical(lipgloss.Left, a.theme.panel(right).Render(strings.Join(reviewerLines, "\n")), a.theme.panel(right).Render(strings.Join(noticeLines, "\n"))))
+	if inner >= wideColumns {
+		left := 42
+		right := inner - left - 1
+		size := min(len(reviewers), height-8) + 2
+		body = columns(a.tailBox("Stages", stages, left, height), a.tailBox(title, reviewers, right, size)+"\n"+a.logBox(state.notices, right, height-size))
 	} else {
-		body = lipgloss.JoinVertical(lipgloss.Left, a.theme.panel(inner).Render(strings.Join(stageLines, "\n")), a.theme.panel(inner).Render(strings.Join(reviewerLines, "\n")), a.theme.panel(inner).Render(strings.Join(noticeLines, "\n")))
+		people := min(len(reviewers), max(height/4, 1)) + 2
+		steps := min(len(stages)+2, height-people-5)
+		body = a.tailBox("Stages", stages, inner, steps) + "\n" + a.tailBox(title, reviewers, inner, people) + "\n" + a.logBox(state.notices, inner, height-people-steps)
 	}
-	keys := []key{{"esc", "stop the review"}, {"h", "home (the review keeps running)"}}
+	keys := []key{{"esc", "stop the review"}, {"h", "home (the review keeps running)"}, {"?", "help"}}
 	status := a.status
 	if a.confirmStop {
-		status = a.theme.fg(a.theme.warn).Render("Stop the review? y stops it, any other key keeps it running")
+		keys = []key{{"y", "stop it"}, {"any other key", "keep it running"}}
+		status = a.theme.bold(a.theme.warn).Render("! Stop the review?")
 	}
-	return a.screen(header, indent(body, 1), a.footer(keys, status))
+	return a.screen(a.header("Reviewing", strings.Trim(a.home.Change+" · "+detail, " ·")), body, a.footer(keys, status))
+}
+
+func (a *app) stageLines(state reviewState, frame string) []string {
+	var lines []string
+	for _, stage := range state.stages {
+		mark, name, took := frame, a.theme.bold(a.theme.text).Render(stage.name), ""
+		if stage.done {
+			mark, name, took = a.theme.state("ok"), a.plain(stage.name), a.muted(seconds(stage.seconds))
+		}
+		lines = append(lines, mark+" "+pad(name, 28)+" "+took)
+	}
+	if len(lines) == 0 {
+		lines = append(lines, frame+" "+a.muted("Starting…"))
+	}
+	return lines
+}
+
+func (a *app) reviewerLines(state reviewState, frame string) []string {
+	var lines []string
+	for _, reviewer := range state.reviewers {
+		mark := frame
+		if reviewer.done {
+			mark = a.theme.state("ok")
+		}
+		lines = append(lines, mark+" "+a.plain(pad(reviewer.name, 20))+" "+a.muted(reviewer.state))
+	}
+	if len(lines) == 0 {
+		lines = append(lines, a.muted("No reviewer has started."))
+	}
+	return lines
+}
+
+// tailBox is a box with the last lines that fit.
+func (a *app) tailBox(title string, lines []string, width, height int) string {
+	offset := len(lines)
+	shown, note := scrolled(lines, max(height-2, 1), &offset)
+	return a.box(title, note, shown, width, height, false)
+}
+
+// logBox is the last lines the review printed.
+func (a *app) logBox(notices []string, width, height int) string {
+	var lines []string
+	for _, notice := range notices {
+		lines = append(lines, a.paragraph(notice, a.theme.text, width-4)...)
+	}
+	if len(lines) == 0 {
+		lines = append(lines, a.muted("Nothing to report."))
+	}
+	return a.tailBox("Log", lines, width, height)
 }
 
 func seconds(value float64) string {

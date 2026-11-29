@@ -206,7 +206,7 @@ func TestReviewRunsWithProgressAndOpensItsFindings(t *testing.T) {
 	}
 	run(a, a.loadSource())
 	screen = view(a)
-	for _, want := range []string{"HIGH", "Division by zero", "calc/calc.go:4", "found by general", "Divide no longer checks b.", "    4 ", "return a / b", "Return an error when b is zero.", "Proof: calc/trestle_check_1_test.go", "calc.TestDivide", "1 of 2"} {
+	for _, want := range []string{"HIGH", "Division by zero", "calc/calc.go:4", "found by general", "Divide no longer checks b.", "    4 ", "return a / b", "Return an error when b is zero.", "Proof", "✓ calc/trestle_check_1_test.go", "calc.TestDivide", "1 of 2"} {
 		if !strings.Contains(screen, want) {
 			t.Fatalf("findings lack %q:\n%s", want, screen)
 		}
