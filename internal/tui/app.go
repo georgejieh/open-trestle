@@ -17,6 +17,7 @@ const (
 	screenReview
 	screenFindings
 	screenDoctor
+	screenChat
 )
 
 // app is the whole terminal app. One screen shows at a time; a review keeps
@@ -25,9 +26,15 @@ type app struct {
 	ctx     context.Context
 	backend Backend
 	theme   theme
-	width   int
-	height  int
-	current screenID
+	// dark and basic are what the terminal said of its background and of its
+	// colors; the theme follows them.
+	dark, basic bool
+	now         func() time.Time
+	width       int
+	height      int
+	current     screenID
+	// helping is set while the keys of the current screen show.
+	helping bool
 	// status is a short message on the right of the footer, such as the
 	// result of copying a fix.
 	status string
@@ -42,18 +49,34 @@ type app struct {
 	modelChecks bool
 	// note is the reviewer's note for both models; editingNote is set
 	// while keys type into it.
-	note        string
+	note        textBox
 	editingNote bool
 
 	run         *reviewapp.Run
 	events      []reviewapp.Event
 	started     time.Time
 	frame       int
+	ticking     bool
 	confirmStop bool
+	// confirmQuit is set once quitting was asked for while a review or a
+	// turn runs, and quitting once both are being stopped to quit.
+	confirmQuit, quitting bool
 	// problem says why the last review did not run.
 	problem, hint string
 
-	findings     findingsView
+	// latest is the last review of this session that ran.
+	latest   *reviewapp.Record
+	findings findingsView
+	// chats holds the discussions opened so far, chat is the one shown, and
+	// turn is the message the checker is answering, if any.
+	chats map[chatKey]*chat
+	chat  *chat
+	turn  *pendingTurn
+	// shiftEnter is set when the terminal tells Shift+Enter from Enter.
+	shiftEnter bool
+	// caret is where typing goes on the screen, set while a text box shows.
+	caret *tea.Position
+
 	doctor       []reviewapp.Section
 	doctorOffset int
 	checking     bool
@@ -72,7 +95,7 @@ type (
 )
 
 func newApp(ctx context.Context, backend Backend) *app {
-	return &app{ctx: ctx, backend: backend, theme: newTheme(true), width: 100, height: 30, findings: findingsView{source: map[string]sourceLines{}}}
+	return &app{ctx: ctx, backend: backend, dark: true, theme: newTheme(true, false), now: time.Now, width: 100, height: 30, note: textBox{limit: maxNoteBytes}, findings: findingsView{source: map[string]sourceLines{}}, chats: map[chatKey]*chat{}}
 }
 
 func (a *app) Init() tea.Cmd {
@@ -89,7 +112,12 @@ func (a *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.width, a.height = msg.Width, msg.Height
 		return a, nil
 	case tea.BackgroundColorMsg:
-		a.theme = newTheme(msg.IsDark())
+		a.dark = msg.IsDark()
+		a.theme = newTheme(a.dark, a.basic)
+		return a, nil
+	case tea.ColorProfileMsg:
+		a.basic = msg.Profile.String() == "ANSI"
+		a.theme = newTheme(a.dark, a.basic)
 		return a, nil
 	case homeMsg:
 		a.home, a.homeLoaded = reviewapp.Home(msg), true
@@ -106,11 +134,14 @@ func (a *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case runMsg:
 		return a, a.runEvents(msg)
 	case tickMsg:
-		if a.run == nil {
-			return a, nil
-		}
+		a.ticking = false
 		a.frame++
-		return a, tick()
+		return a, a.tick()
+	case discussMsg:
+		return a, a.turnEnded(msg)
+	case tea.KeyboardEnhancementsMsg:
+		a.shiftEnter = msg.SupportsKeyDisambiguation()
+		return a, nil
 	case sourceMsg:
 		a.findings.source[msg.key] = sourceLines{lines: msg.lines, err: msg.err}
 		return a, nil
@@ -118,11 +149,22 @@ func (a *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if a.current == screenStart && a.editingNote {
 			a.addToNote(msg.Content)
 		}
+		if a.current == screenChat && (a.turn == nil || a.turn.chat != a.chat) {
+			a.addToMessage(msg.Content)
+		}
 		return a, nil
 	case tea.KeyPressMsg:
-		if a.current == screenStart && a.editingNote {
-			a.noteKey(msg)
+		if a.small() {
+			if pressed := msg.String(); pressed == "q" || pressed == "ctrl+c" {
+				return a, a.quit()
+			}
 			return a, nil
+		}
+		if a.current == screenChat {
+			return a, a.chatKey(msg)
+		}
+		if a.current == screenStart && a.editingNote {
+			return a, a.noteKey(msg)
 		}
 		return a, a.key(msg.String())
 	}
@@ -133,7 +175,18 @@ func (a *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (a *app) key(pressed string) tea.Cmd {
 	a.status = ""
 	if pressed == "ctrl+c" && a.current != screenReview {
-		return tea.Quit
+		return a.quit()
+	}
+	if pressed != "q" && pressed != "ctrl+c" {
+		a.confirmQuit = false
+	}
+	if a.helping {
+		a.helping = false
+		return nil
+	}
+	if pressed == "?" && !a.confirmStop {
+		a.helping = true
+		return nil
 	}
 	switch a.current {
 	case screenHome:
@@ -150,27 +203,74 @@ func (a *app) key(pressed string) tea.Cmd {
 	return nil
 }
 
+// quit ends the app. While a review or a turn runs it asks first, then stops
+// it and waits for its end; asking again quits at once.
+func (a *app) quit() tea.Cmd {
+	switch {
+	case a.run == nil && a.turn == nil || a.quitting:
+		return tea.Quit
+	case !a.confirmQuit:
+		a.confirmQuit = true
+		a.status = "a review is running: press again to stop it and quit"
+		if a.run == nil {
+			a.status = "the checker is answering: press again to stop it and quit"
+		}
+		return nil
+	}
+	a.quitting = true
+	a.status = "stopping, then quitting"
+	if a.run != nil {
+		a.run.Cancel()
+	}
+	a.stopTurn()
+	return nil
+}
+
 func (a *app) View() tea.View {
 	var content string
-	switch a.current {
-	case screenStart:
-		content = a.startView()
-	case screenReview:
-		content = a.reviewView()
-	case screenFindings:
-		content = a.findingsView()
-	case screenDoctor:
-		content = a.doctorView()
+	a.caret = nil
+	switch {
+	case a.small():
+		content = a.tooSmall()
+	case a.helping:
+		content = a.helpView()
 	default:
-		content = a.homeView()
+		content = a.screenView()
 	}
 	view := tea.NewView(content)
 	view.AltScreen = true
 	view.WindowTitle = "Open Trestle"
+	if a.caret != nil {
+		view.Cursor = tea.NewCursor(a.caret.X, a.caret.Y)
+	}
 	return view
 }
 
-func tick() tea.Cmd {
+// small reports a terminal below the smallest size the screens fit.
+func (a *app) small() bool { return a.width < minWidth || a.height < minHeight }
+
+func (a *app) screenView() string {
+	switch a.current {
+	case screenStart:
+		return a.startView()
+	case screenReview:
+		return a.reviewView()
+	case screenFindings:
+		return a.findingsView()
+	case screenDoctor:
+		return a.doctorView()
+	case screenChat:
+		return a.chatView()
+	}
+	return a.homeView()
+}
+
+// tick redraws the spinner while a review or a turn runs.
+func (a *app) tick() tea.Cmd {
+	if a.ticking || a.run == nil && a.turn == nil {
+		return nil
+	}
+	a.ticking = true
 	return tea.Tick(100*time.Millisecond, func(at time.Time) tea.Msg { return tickMsg(at) })
 }
 
@@ -208,6 +308,9 @@ func (a *app) runEvents(msg runMsg) tea.Cmd {
 		return a.watch(a.run, len(a.events))
 	}
 	a.run, a.confirmStop = nil, false
+	if a.quitting && a.turn == nil {
+		return tea.Quit
+	}
 	if msg.result.Review == nil {
 		a.problem, a.hint = msg.result.Problem, msg.result.Hint
 		if a.problem == "" {
@@ -218,13 +321,16 @@ func (a *app) runEvents(msg runMsg) tea.Cmd {
 		}
 		return a.loadHome()
 	}
+	a.latest = &reviewapp.Record{ID: msg.result.RecordID, Review: *msg.result.Review}
 	// A review that ends while another screen shows does not take the
 	// screen away; the footer says it finished.
-	watching := a.current == screenReview
-	previous := a.current
-	a.openFindings(*msg.result.Review)
-	if !watching {
-		a.current, a.status = previous, "the review finished: press f for its findings"
+	if a.current != screenReview {
+		a.status = "the review finished: press f for its findings"
+		if a.current != screenHome {
+			a.status = "the review finished: its findings are on the home screen (f)"
+		}
+		return a.loadHome()
 	}
+	a.openFindings(*a.latest)
 	return tea.Batch(a.loadHome(), a.loadSource())
 }

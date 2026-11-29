@@ -24,7 +24,7 @@ Other variables that change behavior:
 | `HOME` | The base for the defaults below when an XDG variable is unset or not absolute. |
 | `USERPROFILE` | On Windows, the base for the scan cache when `XDG_CACHE_HOME` is unset or not absolute. |
 | `TMPDIR` | Where `trestle update` makes its private working folder and the check sandbox keeps its scratch and Go seed folders. |
-| `NO_COLOR`, `TERM=dumb` | Turn color off and, like a missing terminal, turn the terminal app off. `COLORTERM=truecolor` or `24bit` selects 24-bit color. |
+| `NO_COLOR`, `TERM=dumb` | Turn color off. `TERM=dumb`, like a missing terminal, also turns the terminal app off. `COLORTERM=truecolor` or `24bit` selects 24-bit color. |
 | `HTTPS_PROXY` | Used by the update check and the update download. |
 
 ## For the daemon and operators

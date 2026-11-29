@@ -12,7 +12,8 @@ All notable changes to released versions of Open Trestle will be documented in t
 - `trestle` in a terminal opens a full-screen terminal app in place of the numbered home screen:
   the setup with anything that needs fixing, the repository's recent reviews, a review with live
   progress, the findings next to their code with keys to open the file or copy the fix, and the
-  doctor checks. See [terminal app](docs/terminal-app.md).
+  doctor checks. It fits terminals from 60x20 on, works without color and with 16 colors, and
+  lists the keys of a screen on `?`. See [terminal app](docs/terminal-app.md).
 - `trestle review --note TEXT` and `--note-file PATH` give both models a short note from you, such
   as what the change must do or what to focus on. The note is unverified context, never evidence,
   and is secret-scanned before it is sent. See
@@ -26,6 +27,10 @@ All notable changes to released versions of Open Trestle will be documented in t
   is unclear; it never adds a finding. Turns are kept beside the review in its history, and the
   review's own result never changes. See
   [discussing a finding](docs/local-model-review.md#discussing-a-finding).
+- `a` on the terminal app's findings screen discusses the selected finding with the checker, as
+  `trestle discuss` does, for past reviews and one that just finished: a multi-line message, an
+  optional re-check, and the answer with its verdict and cost. See
+  [terminal app](docs/terminal-app.md#discussing-a-finding).
 - `trestle review` and the first review of `trestle init` end by printing how long the review took,
   for example `Review took 2m 14s.`, on standard error. Standard output is unchanged.
 - `trestle update` shows a spinner with the elapsed time while it downloads and verifies a release.

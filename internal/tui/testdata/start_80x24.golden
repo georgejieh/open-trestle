@@ -1,0 +1,24 @@
+ ◆ Open Trestle  Review                            fix/divide → main · 1 commit
+ ╭─ What this review does ────────────────────────────────────────────────────╮
+ │ The committed changes of this branch. Uncommitted changes are not          │
+ │ included.                                                                  │
+ │                                                                            │
+ │ c Repository checks    off   run its tests in the sandbox                  │
+ │ m Model-written checks off   write a test for each finding                 │
+ │                                                                            │
+ │   Sends source to  OpenRouter, zero data retention required on every       │
+ │                    request                                                 │
+ │ The source is scanned for secrets twice before it is sent.                 │
+ │ ! The repository checks run this repository's code. Turn them on only if   │
+ │ you trust it.                                                              │
+ ╰────────────────────────────────────────────────────────────────────────────╯
+ ╭─ Note for the reviewers (optional) ────────────────────────────────────────╮
+ │ Press n to write what the change is for or what to look at.                │
+ │                                                                            │
+ │                                                                            │
+ │                                                                            │
+ │                                                                            │
+ │ Sent to both models with the change, after the secret scan. It steers what │
+ │ they look at; it cannot mark a finding as confirmed or rejected.           │
+ ╰────────────────────────────────────────────────────────────────────────────╯
+ enter start  n note  c repository checks  ? help  esc back

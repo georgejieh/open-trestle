@@ -13,8 +13,14 @@ import (
 // findingsView is the findings screen: the review, the selected finding,
 // and the code read so far, by commit and path.
 type findingsView struct {
-	review   *reviewapp.Review
-	cursor   int
+	review *reviewapp.Review
+	// recordID names the review in the history, or is empty when it was not
+	// saved; discussions are the ones kept with it.
+	recordID    string
+	discussions []reviewapp.Discussion
+	cursor      int
+	// offset is how far the selected finding is scrolled.
+	offset   int
 	showTest bool
 	source   map[string]sourceLines
 }
@@ -33,8 +39,9 @@ type sourceMsg struct {
 // sourceContext is how many lines of code show around a finding.
 const sourceContext = 3
 
-func (a *app) openFindings(review reviewapp.Review) {
-	a.findings.review, a.findings.cursor, a.findings.showTest = &review, 0, false
+func (a *app) openFindings(record reviewapp.Record) {
+	a.findings.review, a.findings.recordID, a.findings.discussions = &record.Review, record.ID, record.Discussions
+	a.findings.cursor, a.findings.offset, a.findings.showTest = 0, 0, false
 	a.current = screenFindings
 }
 
@@ -72,16 +79,30 @@ func (a *app) loadSource() tea.Cmd {
 	}
 }
 
+// selectFinding selects the finding at index, or the nearest one.
+func (a *app) selectFinding(index int) {
+	index = min(index, len(a.findings.review.Findings)-1)
+	if index = max(index, 0); index != a.findings.cursor {
+		a.findings.cursor, a.findings.offset, a.findings.showTest = index, 0, false
+	}
+}
+
 func (a *app) findingsKey(pressed string) tea.Cmd {
-	review := a.findings.review
 	switch pressed {
 	case "esc", "q":
 		a.current = screenHome
 		return nil
 	case "up", "k":
-		a.findings.cursor, a.findings.showTest = max(a.findings.cursor-1, 0), false
+		a.selectFinding(a.findings.cursor - 1)
 	case "down", "j":
-		a.findings.cursor, a.findings.showTest = min(a.findings.cursor+1, max(len(review.Findings)-1, 0)), false
+		a.selectFinding(a.findings.cursor + 1)
+	case "pgdown", "space":
+		a.findings.offset += max(a.rows()/2, 1)
+	case "pgup":
+		a.findings.offset -= max(a.rows()/2, 1)
+	case "a":
+		a.openChat()
+		return nil
 	case "t":
 		a.findings.showTest = !a.findings.showTest
 	case "c":
@@ -112,61 +133,121 @@ func (a *app) findingsKey(pressed string) tea.Cmd {
 func (a *app) findingsView() string {
 	review := a.findings.review
 	if review == nil {
-		return a.screen(a.header("Findings", ""), "", a.footer([]key{{"esc", "back"}}, ""))
+		return a.screen(a.header("Findings", ""), "", a.footer([]key{{"esc", "back"}}, a.status))
 	}
 	verdict, color := reviewOutcome(*review, a.theme)
-	header := a.header("Findings · "+short(review.Base)+" → "+short(review.Head), a.theme.fg(color).Render(verdict)+a.theme.fg(a.theme.muted).Render("  "+cost(*review)))
-	inner := a.width - 2
-	listWidth := min(max(inner/3, 32), 52)
-	if inner < 90 {
-		listWidth = inner
+	header := a.header("Findings", a.theme.fg(color).Render(verdict)+a.muted(strings.TrimRight("  "+short(review.Base)+" → "+short(review.Head)+"  "+cost(*review), " ")))
+	keys := []key{{"↑↓", "finding"}, {"a", "discuss"}, {"o", "open"}, {"c", "copy fix"}, {"t", "test"}, {"pgdn", "scroll"}, {"?", "help"}, {"esc", "back"}}
+	if len(review.Findings) == 0 {
+		keys = []key{{"pgdn", "scroll"}, {"?", "help"}, {"esc", "back"}}
 	}
-	list := a.findingList(listWidth)
-	keys := []key{{"↑↓", "finding"}, {"o", "open in editor"}, {"c", "copy fix"}, {"t", "test"}, {"esc", "back"}}
-	status := a.status
-	if status == "" && len(review.Findings) > 0 {
-		status = fmt.Sprintf("%d of %d", a.findings.cursor+1, len(review.Findings))
+	inner, height := a.inner(), a.rows()
+	var body string
+	if inner >= wideColumns && len(review.Findings) > 0 {
+		left := min(max(inner/3, 34), 52)
+		// What else the review says has a box of its own when it fits in a
+		// third of the screen, and follows the finding otherwise.
+		notes := a.reviewNotes(left - 4)
+		listHeight := height
+		if len(notes) > 0 && len(notes)+2 <= height/3 {
+			listHeight -= len(notes) + 2
+		}
+		list := a.listBox(left, listHeight, 2)
+		if listHeight < height {
+			list += "\n" + a.box("This review", "", notes, left, height-listHeight, false)
+			notes = nil
+		} else {
+			notes = a.reviewNotes(inner - left - 5)
+		}
+		body = columns(list, a.detailBox(inner-left-1, height, notes))
+	} else {
+		listHeight := min(max(len(review.Findings), 2), max(height/3-2, 2)) + 2
+		body = a.listBox(inner, listHeight, 1) + "\n" + a.detailBox(inner, height-listHeight, a.reviewNotes(inner-4))
 	}
-	if inner < 90 {
-		body := list + "\n" + a.findingDetail(inner)
-		return a.screen(header, indent(body, 1), a.footer(keys, status))
-	}
-	body := lipgloss.JoinHorizontal(lipgloss.Top, list, "  ", a.findingDetail(inner-listWidth-2))
-	return a.screen(header, indent(body, 1), a.footer(keys, status))
+	return a.screen(header, body, a.footer(keys, a.status))
 }
 
-func (a *app) findingList(width int) string {
+// listBox lists the findings by rank, each on one row or on two.
+func (a *app) listBox(width, height, each int) string {
 	review := a.findings.review
-	lines := []string{a.theme.fg(a.theme.muted).Render("Confirmed findings, by rank")}
+	room := width - 4
 	if len(review.Findings) == 0 {
-		lines = append(lines, "", a.theme.fg(a.theme.text).Render("No problem was found and confirmed."), a.theme.fg(a.theme.muted).Render("That does not prove the change correct."))
+		lines := a.paragraph("No problem was found and confirmed.", a.theme.text, room)
+		lines = append(lines, a.paragraph("That does not prove the change correct.", a.theme.muted, room)...)
+		return a.box("Findings", "", lines, width, height, false)
 	}
-	for index, finding := range review.Findings {
-		label := strings.ToUpper(finding.Severity)
-		if !finding.Blocking {
-			label += " ·"
+	size := max((height-2)/each, 1)
+	start := window(len(review.Findings), size, a.findings.cursor)
+	var lines []string
+	for index := start; index < min(start+size, len(review.Findings)); index++ {
+		finding := review.Findings[index]
+		selected := index == a.findings.cursor
+		severity := span{pad(strings.ToUpper(finding.Severity), 8), a.theme.severity(finding.Severity), true}
+		if each == 2 {
+			lines = append(lines, a.row(selected, room, severity, span{finding.Title, a.theme.text, false}),
+				a.row(selected, room, span{strings.Repeat(" ", 8), a.theme.muted, false}, span{a.findingPlace(finding, room-10), a.theme.muted, false}))
+			continue
 		}
-		title := a.theme.fg(a.theme.severity(finding.Severity)).Bold(true).Render(pad(label, 8)) + a.theme.fg(a.theme.text).Render(truncate(finding.Title, width-14))
-		where := a.theme.fg(a.theme.muted).Render(strings.Repeat(" ", 8) + truncate(location(finding), width-14))
-		if index == a.findings.cursor {
-			selected := lipgloss.NewStyle().Background(a.theme.selected)
-			title, where = selected.Render(pad(title, width-4)), selected.Render(pad(where, width-4))
+		title := room - 2 - 8
+		place := a.findingPlace(finding, title/2-2)
+		lines = append(lines, a.row(selected, room, severity, span{fit(finding.Title, title-lipgloss.Width(place)-2) + "  ", a.theme.text, false}, span{place, a.theme.muted, false}))
+	}
+	note := ""
+	if len(review.Findings) > size {
+		note = fmt.Sprintf("%d of %d", a.findings.cursor+1, len(review.Findings))
+	}
+	return a.box("Findings by rank", note, lines, width, height, true)
+}
+
+// reviewNotes is what else the review says, beside its findings.
+func (a *app) reviewNotes(width int) []string {
+	review := a.findings.review
+	var lines []string
+	section := func(title string) {
+		if len(lines) > 0 {
+			lines = append(lines, "")
 		}
-		lines = append(lines, title, where)
+		lines = append(lines, a.paragraph(title, a.theme.muted, width)...)
+	}
+	if review.Failure != "" {
+		lines = append(lines, a.paragraph("✗ The review did not finish: "+review.Failure, a.theme.high, width)...)
+		for _, next := range strings.Split(review.FailureHint, "\n") {
+			if next != "" {
+				lines = append(lines, a.command(next, 2, width)...)
+			}
+		}
+	}
+	for _, unfinished := range review.Unfinished {
+		lines = append(lines, a.paragraph("! "+unfinished, a.theme.warn, width)...)
+	}
+	if review.Omitted > 0 {
+		lines = append(lines, a.paragraph(fmt.Sprintf("! %d more findings are not listed.", review.Omitted), a.theme.warn, width)...)
 	}
 	if len(review.Regressions) > 0 {
-		lines = append(lines, "", a.theme.fg(a.theme.muted).Render("Tests that passed on base and fail on head"))
+		section("Tests that passed on base and fail on head")
 		for _, regression := range review.Regressions {
-			lines = append(lines, a.theme.fg(a.theme.high).Render("✗ "+truncate(regression.Test, width-8)))
+			lines = append(lines, a.theme.fg(a.theme.high).Render("✗ ")+a.plain(truncateLeft(regression.Test, width-2)))
 		}
 	}
 	if review.Note != "" {
-		lines = append(lines, "", a.theme.fg(a.theme.muted).Render("Your note"), a.theme.fg(a.theme.text).Render(truncate(strings.Join(strings.Fields(review.Note), " "), width-4)))
+		section("Your note")
+		lines = append(lines, a.paragraph(review.Note, a.theme.text, width)...)
 	}
-	for _, unfinished := range review.Unfinished {
-		lines = append(lines, a.theme.fg(a.theme.warn).Render("! "+truncate(unfinished, width-8)))
+	return lines
+}
+
+// findingPlace is a finding's location in width cells, marked when the finding
+// is advisory or its discussion withdrew it. The path gives way.
+func (a *app) findingPlace(finding reviewapp.Finding, width int) string {
+	mark := ""
+	if !finding.Blocking {
+		mark = " · advisory"
 	}
-	return a.theme.panel(width).Render(strings.Join(lines, "\n"))
+	if _, withdrawn := a.discussed(finding); withdrawn {
+		mark = " · withdrawn"
+	}
+	place := fmt.Sprintf("%s:%d", finding.Path, finding.StartLine)
+	return truncateLeft(place, width-lipgloss.Width(mark)) + mark
 }
 
 func location(finding reviewapp.Finding) string {
@@ -180,13 +261,40 @@ func location(finding reviewapp.Finding) string {
 	return where
 }
 
-func (a *app) findingDetail(width int) string {
+// detailBox is the selected finding, scrolled, with more after it.
+func (a *app) detailBox(width, height int, more []string) string {
+	lines := a.detailLines(width - 4)
+	if len(more) > 0 {
+		if len(lines) > 0 {
+			lines = append(lines, "")
+		}
+		lines = append(lines, more...)
+	}
+	title := "This review"
+	if _, ok := a.selected(); ok {
+		title = fmt.Sprintf("Finding %d of %d", a.findings.cursor+1, len(a.findings.review.Findings))
+	}
+	shown, note := scrolled(lines, max(height-2, 1), &a.findings.offset)
+	if note != "" {
+		note += " · pgup pgdn"
+	}
+	return a.box(title, note, shown, width, height, false)
+}
+
+func (a *app) detailLines(width int) []string {
 	finding, ok := a.selected()
 	if !ok {
-		return ""
+		return nil
 	}
-	text := width - 4
-	lines := []string{a.theme.fg(a.theme.severity(finding.Severity)).Bold(true).Render(strings.ToUpper(finding.Severity)) + "  " + a.theme.bold(a.theme.text).Render(truncate(finding.Title, text-10))}
+	lines := []string{}
+	indentBy := lipgloss.Width(finding.Severity) + 2
+	for index, line := range wrap(finding.Title, width-indentBy) {
+		label := strings.Repeat(" ", indentBy)
+		if index == 0 {
+			label = a.theme.severityLabel(finding) + "  "
+		}
+		lines = append(lines, label+a.theme.bold(a.theme.text).Render(line))
+	}
 	origin := "introduced by this change"
 	switch {
 	case finding.PreExisting:
@@ -201,37 +309,51 @@ func (a *app) findingDetail(width int) string {
 	if len(finding.Reviewers) > 0 {
 		meta = append(meta, "found by "+strings.Join(finding.Reviewers, ", "))
 	}
-	for _, line := range wrap(strings.Join(meta, " · "), text) {
-		lines = append(lines, a.theme.fg(a.theme.muted).Render(line))
+	if !finding.Blocking {
+		meta = append(meta, "advisory")
 	}
-	lines = append(lines, "")
-	for _, line := range wrap(finding.Claim, text) {
-		lines = append(lines, a.theme.fg(a.theme.text).Render(line))
-	}
-	lines = append(lines, "")
-	lines = append(lines, a.codeLines(finding, text)...)
+	lines = append(lines, a.paragraph(strings.Join(meta, " · "), a.theme.muted, width)...)
+	lines = append(append(lines, ""), a.paragraph(finding.Claim, a.theme.text, width)...)
+	lines = append(append(lines, ""), a.codeLines(finding, width)...)
 	if finding.Fix != "" {
-		lines = append(lines, "", a.theme.fg(a.theme.muted).Render("Suggested fix"))
-		for _, line := range wrap(finding.Fix, text) {
-			lines = append(lines, a.theme.fg(a.theme.text).Render(line))
-		}
+		lines = append(lines, "", a.muted("Suggested fix"))
+		lines = append(lines, a.paragraph(finding.Fix, a.theme.text, width)...)
 	}
 	for _, check := range a.findings.review.ModelChecks {
 		if check.Finding != finding.Identity {
 			continue
 		}
-		lines = append(lines, "", a.theme.fg(a.theme.ok).Render("✓ ")+a.theme.fg(a.theme.text).Render(truncate("Proof: "+check.Path+" ("+strings.Join(check.Tests, ", ")+") "+proofText(check.Status), text-2)))
+		lines = append(lines, "", a.muted("Proof"))
+		for index, line := range wrap(check.Path+" ("+strings.Join(check.Tests, ", ")+") "+proofText(check.Status), width-2) {
+			mark := "  "
+			if index == 0 {
+				mark = a.theme.state("ok") + " "
+			}
+			lines = append(lines, mark+a.plain(line))
+		}
 		if a.findings.showTest {
 			for _, line := range strings.Split(strings.TrimRight(check.Content, "\n"), "\n") {
-				lines = append(lines, a.theme.fg(a.theme.muted).Render(truncate(strings.ReplaceAll(line, "\t", "    "), text)))
+				lines = append(lines, "  "+a.muted(strings.ReplaceAll(line, "\t", "    ")))
 			}
 		}
 	}
-	if len(finding.AlsoReportedAs) > 0 {
-		lines = append(lines, "", a.theme.fg(a.theme.muted).Render("Also reported as: "+truncate(strings.Join(finding.AlsoReportedAs, "; "), text-18)))
+	if turns, withdrawn := a.discussed(finding); turns > 0 {
+		text := fmt.Sprintf("Discussed: %d messages", turns)
+		if turns == 1 {
+			text = "Discussed: 1 message"
+		}
+		if withdrawn {
+			text += ", withdrawn by the latest answer"
+		}
+		lines = append(lines, "", a.muted(text))
 	}
-	lines = append(lines, "", a.theme.fg(a.theme.muted).Render("Check the fix against the source before you apply it. Open Trestle never edits your files."))
-	return a.theme.panel(width).Render(strings.Join(lines, "\n"))
+	if a.turn != nil && a.turn.chat.key == (chatKey{a.findings.recordID, finding.Identity}) {
+		lines = append(lines, "", a.muted(spinner[a.frame%len(spinner)]+" the checker is answering"))
+	}
+	if len(finding.AlsoReportedAs) > 0 {
+		lines = append(append(lines, ""), a.paragraph("Also reported as: "+strings.Join(finding.AlsoReportedAs, "; "), a.theme.muted, width)...)
+	}
+	return append(append(lines, ""), a.paragraph("Check the fix against the source before you apply it. Open Trestle never edits your files.", a.theme.muted, width)...)
 }
 
 func proofText(status string) string {
@@ -246,22 +368,20 @@ func (a *app) codeLines(finding reviewapp.Finding, width int) []string {
 	source, ok := a.findings.source[commitOf(a.findings.review, finding)+":"+finding.Path]
 	switch {
 	case !ok || source.lines == nil && source.err == nil:
-		return []string{a.theme.fg(a.theme.muted).Render("reading the code…")}
+		return []string{a.muted("Reading the code…")}
 	case source.err != nil:
-		return []string{a.theme.fg(a.theme.muted).Render(truncate("the code cannot be shown: "+source.err.Error(), width))}
+		return a.paragraph("! The code cannot be shown: "+source.err.Error(), a.theme.warn, width)
 	}
-	start := max(int(finding.StartLine)-sourceContext, 1)
-	end := min(int(max(finding.EndLine, finding.StartLine))+sourceContext, len(source.lines))
+	first, last := int(finding.StartLine), int(max(finding.EndLine, finding.StartLine))
+	start := max(first-sourceContext, 1)
+	end := min(last+sourceContext, len(source.lines))
 	var out []string
 	for number := start; number <= end; number++ {
-		text := strings.ReplaceAll(source.lines[number-1], "\t", "    ")
-		line := a.theme.fg(a.theme.faint).Render(fmt.Sprintf("%5d ", number)) + truncate(text, width-6)
-		if number >= int(finding.StartLine) && number <= int(max(finding.EndLine, finding.StartLine)) {
-			line = lipgloss.NewStyle().Background(a.theme.selected).Render(pad(line, width))
-		} else {
-			line = a.theme.fg(a.theme.text).Render(line)
-		}
-		out = append(out, line)
+		text := span{strings.ReplaceAll(source.lines[number-1], "\t", "    "), a.theme.text, false}
+		out = append(out, a.row(number >= first && number <= last, width, span{fmt.Sprintf("%4d  ", number), a.theme.faint, false}, text))
+	}
+	if len(out) == 0 {
+		return a.paragraph("the lines are not in this commit's file", a.theme.muted, width)
 	}
 	return out
 }

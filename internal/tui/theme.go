@@ -2,30 +2,42 @@ package tui
 
 import (
 	"image/color"
+	"strings"
 
 	"charm.land/lipgloss/v2"
+
+	"github.com/georgejieh/open-trestle/internal/reviewapp"
 )
 
-type colorValue = color.Color
-
-// theme is the app's palette by meaning, for a dark or a light terminal.
-// Colors that must be told apart also differ in lightness.
+// theme is the app's palette by meaning. Text has the terminal's own color.
+// Nothing is told by color alone: without colors every mark, word and the
+// selection bar stay.
 type theme struct {
-	text, muted, faint, accent, border, selected color.Color
-	ok, warn, high, low                          color.Color
+	text, muted, faint, accent, border color.Color
+	ok, warn, high, low                color.Color
+	// selected is the background of the selected row, or nil for none.
+	selected color.Color
 }
 
-func newTheme(dark bool) theme {
-	if dark {
+// newTheme is the palette for a dark or a light terminal. With basic set it
+// uses the terminal's own 16 colors.
+func newTheme(dark, basic bool) theme {
+	text := lipgloss.NoColor{}
+	switch {
+	case basic && dark:
+		return theme{text: text, muted: lipgloss.White, faint: lipgloss.BrightBlack, accent: lipgloss.BrightCyan, border: lipgloss.BrightBlack, ok: lipgloss.BrightGreen, warn: lipgloss.BrightYellow, high: lipgloss.BrightRed, low: lipgloss.BrightBlue}
+	case basic:
+		return theme{text: text, muted: lipgloss.BrightBlack, faint: lipgloss.BrightBlack, accent: lipgloss.Blue, border: lipgloss.BrightBlack, ok: lipgloss.Green, warn: lipgloss.Magenta, high: lipgloss.Red, low: lipgloss.Blue}
+	case dark:
 		return theme{
-			text: lipgloss.Color("#dfe8ea"), muted: lipgloss.Color("#8ea3aa"), faint: lipgloss.Color("#4f646b"),
-			accent: lipgloss.Color("#77b7ff"), border: lipgloss.Color("#2c3e45"), selected: lipgloss.Color("#1c2e35"),
+			text: text, muted: lipgloss.Color("#8ea3aa"), faint: lipgloss.Color("#5f767e"),
+			accent: lipgloss.Color("#77b7ff"), border: lipgloss.Color("#3a4f57"), selected: lipgloss.Color("#1c2e35"),
 			ok: lipgloss.Color("#6cc49a"), warn: lipgloss.Color("#e6c25a"), high: lipgloss.Color("#ff9e66"), low: lipgloss.Color("#8ab4d6"),
 		}
 	}
 	return theme{
-		text: lipgloss.Color("#1b2a30"), muted: lipgloss.Color("#5a6c72"), faint: lipgloss.Color("#9aa9ae"),
-		accent: lipgloss.Color("#1c5da8"), border: lipgloss.Color("#c9d2cf"), selected: lipgloss.Color("#dce8f6"),
+		text: text, muted: lipgloss.Color("#55666c"), faint: lipgloss.Color("#7d8d92"),
+		accent: lipgloss.Color("#1c5da8"), border: lipgloss.Color("#b3bfbc"), selected: lipgloss.Color("#dce8f6"),
 		ok: lipgloss.Color("#2f6b4f"), warn: lipgloss.Color("#7a5000"), high: lipgloss.Color("#a6461b"), low: lipgloss.Color("#2d5878"),
 	}
 }
@@ -33,11 +45,6 @@ func newTheme(dark bool) theme {
 func (t theme) fg(c color.Color) lipgloss.Style { return lipgloss.NewStyle().Foreground(c) }
 
 func (t theme) bold(c color.Color) lipgloss.Style { return t.fg(c).Bold(true) }
-
-// panel is a bordered box of the given outer width.
-func (t theme) panel(width int) lipgloss.Style {
-	return lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(t.border).Padding(0, 1).Width(width)
-}
 
 // severity colors a finding's severity.
 func (t theme) severity(level string) color.Color {
@@ -50,6 +57,22 @@ func (t theme) severity(level string) color.Color {
 		return t.low
 	}
 	return t.muted
+}
+
+// severityLabel is a finding's severity as a word.
+func (t theme) severityLabel(finding reviewapp.Finding) string {
+	return t.bold(t.severity(finding.Severity)).Render(strings.ToUpper(finding.Severity))
+}
+
+// verdict colors a checker verdict.
+func (t theme) verdict(verdict string) color.Color {
+	switch verdict {
+	case "stands":
+		return t.high
+	case "withdrawn":
+		return t.ok
+	}
+	return t.warn
 }
 
 // state marks a status row.

@@ -25,6 +25,8 @@ type fakeBackend struct {
 	run      *reviewapp.Run
 	opened   []string
 	commands [][]string
+	asked    []reviewapp.DiscussionRequest
+	discuss  func(context.Context, reviewapp.DiscussionRequest) reviewapp.DiscussionResult
 }
 
 func (f *fakeBackend) Home(context.Context) reviewapp.Home { return f.home }
@@ -40,6 +42,14 @@ func (f *fakeBackend) Source(_ context.Context, commit, path string) ([]string, 
 		return nil, errors.New("not in that commit")
 	}
 	return []string{"package calc", "", "func Divide(a, b int) int {", "\treturn a / b", "}"}, nil
+}
+
+func (f *fakeBackend) Discuss(ctx context.Context, request reviewapp.DiscussionRequest) reviewapp.DiscussionResult {
+	f.asked = append(f.asked, request)
+	if f.discuss == nil {
+		return reviewapp.DiscussionResult{Code: 1, Problem: "no answer"}
+	}
+	return f.discuss(ctx, request)
 }
 
 func (f *fakeBackend) Doctor(context.Context) []reviewapp.Section {
@@ -196,7 +206,7 @@ func TestReviewRunsWithProgressAndOpensItsFindings(t *testing.T) {
 	}
 	run(a, a.loadSource())
 	screen = view(a)
-	for _, want := range []string{"HIGH", "Division by zero", "calc/calc.go:4", "found by general", "Divide no longer checks b.", "    4 ", "return a / b", "Return an error when b is zero.", "Proof: calc/trestle_check_1_test.go", "calc.TestDivide", "1 of 2"} {
+	for _, want := range []string{"HIGH", "Division by zero", "calc/calc.go:4", "found by general", "Divide no longer checks b.", "    4 ", "return a / b", "Return an error when b is zero.", "Proof", "✓ calc/trestle_check_1_test.go", "calc.TestDivide", "1 of 2"} {
 		if !strings.Contains(screen, want) {
 			t.Fatalf("findings lack %q:\n%s", want, screen)
 		}
