@@ -16,8 +16,8 @@ import (
 // The sanitizable wire shapes are frozen: a field added to either context wire
 // must be classified for scanning first. A removed_lines source's head_line is
 // a number, not text, so it carries nothing to scan. Each stated_intent commit
-// text is scanned as stated_intent_text; its commit ID, sizes and markers are
-// host-derived. pattern_hygiene carries only kinds, curated rule IDs,
+// text and the reviewer note text are scanned as stated_intent_text; commit
+// IDs, authorities, sizes and markers are host-derived. pattern_hygiene carries only kinds, curated rule IDs,
 // host-issued source IDs and numbers, and context_manifest and
 // repository_checks carry only host-issued source IDs, closed tokens and
 // numbers, so they add no scanned field. Each check_runs run name, reason,
@@ -25,8 +25,8 @@ import (
 // scanned as check_run_text; its source, authority, commit IDs, scope,
 // states, counts and test_authoring are host-derived.
 const (
-	generationSanitizableWireShapeIdentity   = "b7da330d404480c3f698216468ff53e37ab49a90a6cb4776cfaefc4e24b123a4"
-	verificationSanitizableWireShapeIdentity = "216289868521c39e16c256b2fe7322ed065fe006ec4ca853436256c87113fc6f"
+	generationSanitizableWireShapeIdentity   = "59841d54cf9474ebf0f1f2c95c07eb7d79e02c0dc53e15c3b9f72334c6563dae"
+	verificationSanitizableWireShapeIdentity = "82ee19efd9e8210974cd8d480ae0398fc01e4bd2c607dabd9635626d876ec507"
 )
 
 func wireShapeIdentity(root reflect.Type) string {
@@ -145,9 +145,10 @@ func appendContextFieldReferences(fields []sanitizedFieldReference, sources *[]c
 	return fields
 }
 
-// appendStatedIntentFieldReferences adds one field per commit that has text.
-// Scanning can redact part of a message; the redacted text then no longer
-// matches its recorded risk flags, which name what the host saw before egress.
+// appendStatedIntentFieldReferences adds one field per commit that has text,
+// then one for the reviewer note when it has text. Scanning can redact part
+// of a text; the redacted text then no longer matches its recorded risk
+// flags, which name what the host saw before egress.
 func appendStatedIntentFieldReferences(fields []sanitizedFieldReference, intent *statedIntentWire) []sanitizedFieldReference {
 	if intent == nil {
 		return fields
@@ -156,6 +157,9 @@ func appendStatedIntentFieldReferences(fields []sanitizedFieldReference, intent 
 		if intent.Commits[index].Text != "" {
 			fields = append(fields, sanitizedFieldReference{FieldRoleStatedIntentText, &intent.Commits[index].Text})
 		}
+	}
+	if intent.ReviewerNote != nil && intent.ReviewerNote.Text != "" {
+		fields = append(fields, sanitizedFieldReference{FieldRoleStatedIntentText, &intent.ReviewerNote.Text})
 	}
 	return fields
 }

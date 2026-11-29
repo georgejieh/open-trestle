@@ -373,7 +373,7 @@ func TestLocalModelSessionCapacityAndTimingRemainBounded(t *testing.T) {
 }
 
 func TestLocalModelSessionCannotReceiveForgeOrCustomHandlerCapabilities(t *testing.T) {
-	allowed := map[string]bool{"TenantID": true, "RepositoryID": true, "Repository": true, "ObjectsRoot": true, "ObjectStoreProfile": true, "ObjectAlgorithm": true, "Inventory": true, "Policy": true, "Egress": true, "Credentials": true, "Clock": true, "Timeout": true, "ArtifactCapacity": true, "RenewalInterval": true, "Retention": true, "RetainedMemoryInput": true, "GenerationSanitizer": true, "VerificationSanitizer": true, "ModelHTTPClient": true, "ModelHTTPClientIdentity": true, "IndexContext": true, "Scanner": true, "CheckRuns": true, "AnswerRetry": true, "Progress": true}
+	allowed := map[string]bool{"TenantID": true, "RepositoryID": true, "Repository": true, "ObjectsRoot": true, "ObjectStoreProfile": true, "ObjectAlgorithm": true, "Inventory": true, "Policy": true, "Egress": true, "Credentials": true, "Clock": true, "Timeout": true, "ArtifactCapacity": true, "RenewalInterval": true, "Retention": true, "RetainedMemoryInput": true, "GenerationSanitizer": true, "VerificationSanitizer": true, "ModelHTTPClient": true, "ModelHTTPClientIdentity": true, "IndexContext": true, "Scanner": true, "CheckRuns": true, "AnswerRetry": true, "Progress": true, "ReviewerNote": true}
 	options := reflect.TypeOf(localreview.SessionOptions{})
 	// The policy-approved transport is a plain identity-bound HTTP client, not a handler.
 	if field, ok := options.FieldByName("ModelHTTPClient"); !ok || field.Type != reflect.TypeOf((*http.Client)(nil)) {
@@ -408,6 +408,10 @@ func TestLocalModelSessionCannotReceiveForgeOrCustomHandlerCapabilities(t *testi
 	// Progress only hears that a request is being sent; it carries no content.
 	if progress, ok := options.FieldByName("Progress"); !ok || progress.Type != reflect.TypeOf(func(localreview.ProgressEvent) {}) {
 		t.Fatal("progress option must remain a notification of the stage")
+	}
+	// The reviewer note is text for the models, never a capability.
+	if note, ok := options.FieldByName("ReviewerNote"); !ok || note.Type != reflect.TypeOf("") {
+		t.Fatal("reviewer note option must remain plain text")
 	}
 	for i := 0; i < options.NumField(); i++ {
 		field := options.Field(i)

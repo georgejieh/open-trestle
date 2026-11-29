@@ -104,6 +104,53 @@ func TestDirectReviewCarriesCommitIntentAndPatternHygiene(t *testing.T) {
 	}
 }
 
+// The reviewer's note reaches the finder and the verifier in the stated
+// intent, and the walkthrough shows it on one line beside the commit subjects.
+func TestDirectReviewCarriesTheReviewerNote(t *testing.T) {
+	const note = "Totals must match the bank's export;\nnegative amounts are refunds."
+	f := newRmModelFixture(t, rmModelFixtureOptions{})
+	options := rmOptions(t, f, rmNewClock())
+	for _, invalid := range []string{" untrimmed ", "a\x1bb", strings.Repeat("x", 4097)} {
+		bad := options
+		bad.ReviewerNote = invalid
+		if _, err := NewSession(bad); err == nil {
+			t.Fatalf("a session took the note %q", invalid)
+		}
+	}
+	options.ReviewerNote = note
+	s := rmSession(t, options)
+	p := rmPrepare(t, s, f, "note")
+	result, err := s.Run(context.Background(), p)
+	if err != nil || result.wire.RunStatus != "succeeded" {
+		t.Fatalf("review run: %v", err)
+	}
+	_, captures := f.generation.snapshot()
+	_, verifications := f.verification.snapshot()
+	if len(captures) == 0 || len(verifications) == 0 {
+		t.Fatal("the review sent no generation or verification request")
+	}
+	quoted, _ := json.Marshal(note)
+	for name, raw := range map[string]json.RawMessage{"generation": captures[0].Packet.StatedIntent, "verification": verifications[0].Packet.StatedIntent} {
+		if !bytes.Contains(raw, []byte(`"reviewer_note":{"authority":"reviewer_stated_unverified","text":`+string(quoted))) {
+			t.Fatalf("%s request stated_intent = %s", name, raw)
+		}
+	}
+	walk := result.wire.Walkthrough
+	if walk == nil || walk.StatedIntent == nil || walk.StatedIntent.Note != "Totals must match the bank's export; negative amounts are refunds." || walk.StatedIntent.NoteTruncated {
+		t.Fatalf("stated intent = %+v", walk.StatedIntent)
+	}
+	text := strings.Join(WalkthroughText(walk), "")
+	if !strings.Contains(text, `stated intent (author-stated, unverified): "head"`+"\n"+`your note (unverified): "Totals must match the bank's export; negative amounts are refunds."`+"\n") {
+		t.Fatalf("walkthrough text:\n%s", text)
+	}
+	if markdown := WalkthroughMarkdown(walk); !strings.Contains(markdown, "- `head`\n- Your note (unverified): `Totals must match the bank's export; negative amounts are refunds.`.\n") {
+		t.Fatalf("walkthrough Markdown:\n%s", markdown)
+	}
+	if encoded, err := json.Marshal(walk.StatedIntent); err != nil || !bytes.Contains(encoded, []byte(`"note":"Totals must match the bank's export; negative amounts are refunds."`)) {
+		t.Fatalf("walkthrough JSON = %s, %v", encoded, err)
+	}
+}
+
 // An unchanged base intent document reaches the finder as repository_context,
 // and the change features record its path, never its text, as a linked doc.
 func TestDirectReviewRecordsDeclaredIntentDocument(t *testing.T) {

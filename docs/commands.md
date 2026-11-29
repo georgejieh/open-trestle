@@ -108,9 +108,10 @@ It shows [progress](local-model-review.md#progress) on standard error and ends a
 | `--checks`, `--no-checks` | Run or skip the [repository checks](repository-checks.md) for this review, whatever the saved answer. |
 | `--model-checks` | Ask the checker to write a test for each of up to 3 verified findings, and keep the tests that fail on head and pass, or cannot be built, on base. Needs the repository checks and never changes the status. See [model-written checks](repository-checks.md#model-written-checks). |
 | `--stop-on-stdin-close` | Stop the review, as Ctrl-C does, when standard input reaches end of file, so a program can cancel it by closing its input. The checks question is not asked. |
+| `--note TEXT`, `--note-file PATH` | Give both models a short note: what the change must do, or what to focus on. At most 4 KiB of UTF-8 text after trimming, with no control characters other than newline and tab. See [the reviewer note](local-model-review.md#the-reviewer-note). |
 
-You cannot combine `--profile` and `--specialists`. `trestle review PATH`
-reviews a local fixture file instead.
+You cannot combine `--profile` and `--specialists`, or `--note` and
+`--note-file`. `trestle review PATH` reviews a local fixture file instead.
 
 ### `trestle status`
 
@@ -292,8 +293,9 @@ The other flags are `--tenant`, `--repository`, `--route-inventory PATH`,
 `--timeout DURATION`, `--format json|text|sarif|markdown`, `--all`,
 `--verbose`, `--repository-checks` (with `--model-checks`),
 `--exit-code-policy`, `--investigation-policy PATH` or
-`--retained-memory-input PATH`, and `--profile` or `--specialists` with
-`--max-specialists`.
+`--retained-memory-input PATH`, `--profile` or `--specialists` with
+`--max-specialists`, and `--note TEXT`, which `trestle review --note` and
+`--note-file` pass through. An investigation run takes no note.
 
 ### `trestle local-git submit-review`
 

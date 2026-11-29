@@ -57,6 +57,9 @@ func cleanSanitizedRequest(raw provider.Request, scopeIdentity string, expected 
 			Commits []struct {
 				Text string `json:"text"`
 			} `json:"commits"`
+			ReviewerNote *struct {
+				Text string `json:"text"`
+			} `json:"reviewer_note"`
 		} `json:"stated_intent"`
 		CheckRuns *struct {
 			Runs []struct {
@@ -105,6 +108,9 @@ func cleanSanitizedRequest(raw provider.Request, scopeIdentity string, expected 
 			if commit.Text != "" {
 				appendField(review.FieldRoleStatedIntentText, commit.Text)
 			}
+		}
+		if note := wire.StatedIntent.ReviewerNote; note != nil && note.Text != "" {
+			appendField(review.FieldRoleStatedIntentText, note.Text)
 		}
 	}
 	if wire.CheckRuns != nil {

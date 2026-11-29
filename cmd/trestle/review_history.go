@@ -19,8 +19,9 @@ import (
 // The review history of a setup is the reviews folder in the setup folder:
 // one protected 0600 file per finished review, holding the review as a
 // person reads it (the findings' titles, claims, fixes and locations, the
-// test regressions and any kept model-written test), never source, prompts,
-// model replies or keys. The newest maxReviewHistory reviews are kept.
+// test regressions, any kept model-written test and the reviewer's note as
+// typed), never source, prompts, model replies or keys. The newest
+// maxReviewHistory reviews are kept.
 
 const (
 	reviewRecordContract = "open-trestle/review-record"

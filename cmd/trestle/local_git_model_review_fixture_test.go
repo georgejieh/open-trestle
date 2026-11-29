@@ -51,6 +51,7 @@ type localModelPacket struct {
 	GenerationContext string             `json:"generation_context_identity"`
 	CandidateBatch    string             `json:"candidate_batch_identity"`
 	Specialist        json.RawMessage    `json:"specialist"`
+	StatedIntent      json.RawMessage    `json:"stated_intent"`
 	Sources           []localModelSource `json:"sources"`
 	Candidates        []struct {
 		ID       string   `json:"candidate_id"`

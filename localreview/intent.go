@@ -14,10 +14,12 @@ var errCommitIntentScope = errors.New("commit intent outside the session reposit
 // commitIntentSource reads the commit messages of a direct review's range,
 // base..head, from the session's own verified Git object store: the objects
 // source acquisition read. The text is untrusted repository data; the context
-// handler carries it as the packet's stated_intent, never as instructions.
+// handler carries it as the packet's stated_intent, never as instructions,
+// with the reviewer's note when there is one.
 type commitIntentSource struct {
 	objects    *scm.LocalGitObjectStore
 	repository evidence.RepositoryIdentity
+	note       string
 }
 
 // commitIntentSourceIdentity versions the reader and its bounds; it is bound
@@ -39,5 +41,9 @@ func (s commitIntentSource) StatedIntent(ctx context.Context, repository evidenc
 	for index, commit := range commits.Commits {
 		values[index] = review.IntentCommit{CommitID: commit.Revision.Digest(), Message: commit.Message, MessageBytes: commit.MessageBytes}
 	}
-	return review.NewStatedIntent(values, commits.Incomplete)
+	intent, err := review.NewStatedIntent(values, commits.Incomplete)
+	if err != nil {
+		return review.StatedIntent{}, err
+	}
+	return intent.WithReviewerNote(s.note)
 }

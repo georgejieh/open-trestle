@@ -91,6 +91,11 @@ type SessionOptions struct {
 	// investigation session refuses them: its pipeline has its own context
 	// contract.
 	CheckRuns *review.CheckRuns
+	// ReviewerNote is the note of the person running the review, as
+	// review.ReviewerNoteText returns it; the finder and the verifier receive
+	// it in the context's stated_intent object. Empty means none. An
+	// investigation session refuses it.
+	ReviewerNote string
 	// AnswerRetry, when set, lets the finder and the verifier send their
 	// request once more after an answer that was not usable, when it allows
 	// the retry's reservation. Nil sends no such retry. An investigation
@@ -190,6 +195,11 @@ func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolic
 			return nil, ErrInvalidSession
 		}
 		o.CheckRuns = &runs
+	}
+	if o.ReviewerNote != "" {
+		if text, err := review.ReviewerNoteText(o.ReviewerNote); err != nil || text != o.ReviewerNote || investigationPolicy != nil {
+			return nil, ErrInvalidSession
+		}
 	}
 	if _, err := audit.NewReviewScope(o.TenantID, o.RepositoryID, "session-validation"); err != nil {
 		return nil, ErrInvalidSession
@@ -383,8 +393,9 @@ func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolic
 			return nil, ErrInvalidSession
 		}
 		// The finder and the verifier see the range's commit messages as
-		// untrusted stated intent, read from the same verified objects.
-		assembly, err = assembly.WithChangeIntent(commitIntentSource{objects: objects, repository: o.Repository})
+		// untrusted stated intent, read from the same verified objects, and
+		// the reviewer's note with them.
+		assembly, err = assembly.WithChangeIntent(commitIntentSource{objects: objects, repository: o.Repository, note: o.ReviewerNote})
 		if err != nil {
 			return nil, ErrInvalidSession
 		}

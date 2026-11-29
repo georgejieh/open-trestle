@@ -192,6 +192,20 @@ func statedIntentText(intent *WalkthroughStatedIntent, quote func(string) string
 	return text
 }
 
+// reviewerNoteText words the reviewer's note the models received, or is
+// empty without one.
+func reviewerNoteText(intent *WalkthroughStatedIntent, quote func(string) string) string {
+	switch {
+	case intent.Note != "" && intent.NoteTruncated:
+		return "your note (unverified, cut to fit the source budget): " + quote(intent.Note)
+	case intent.Note != "":
+		return "your note (unverified): " + quote(intent.Note)
+	case intent.NoteTruncated:
+		return "your note was left out: the source budget had no room for it"
+	}
+	return ""
+}
+
 // walkthroughFileText describes one changed file.
 func walkthroughFileText(file WalkthroughFile, code func(string) string) string {
 	text := code(file.Path) + " " + file.Change
@@ -259,8 +273,13 @@ func walkthroughText(w *Walkthrough, set *setScanCounts) []string {
 	for _, text := range walkthroughVerifiedTexts(w, plain, set) {
 		lines = append(lines, "verified: "+text+"\n")
 	}
-	if w.StatedIntent != nil {
-		lines = append(lines, statedIntentText(w.StatedIntent, strconv.Quote)+"\n")
+	if intent := w.StatedIntent; intent != nil {
+		if intent.Commits > 0 {
+			lines = append(lines, statedIntentText(intent, strconv.Quote)+"\n")
+		}
+		if text := reviewerNoteText(intent, strconv.Quote); text != "" {
+			lines = append(lines, text+"\n")
+		}
 	}
 	notListed := w.FilesNotListed
 	for index, file := range w.Files {
@@ -481,7 +500,10 @@ func walkthroughMarkdown(w *Walkthrough, set *setScanCounts) string {
 		buffer.WriteString("- " + strings.ToUpper(text[:1]) + text[1:] + ".\n")
 	}
 	if intent := w.StatedIntent; intent != nil {
-		buffer.WriteString("\n### Stated intent\n\nAuthor-stated and unverified: what the commit messages say the change does, not evidence.\n\n")
+		buffer.WriteString("\n### Stated intent\n\n")
+		if intent.Commits > 0 {
+			buffer.WriteString("Author-stated and unverified: what the commit messages say the change does, not evidence.\n\n")
+		}
 		for _, subject := range intent.Subjects {
 			buffer.WriteString("- " + MarkdownCode(subject) + "\n")
 		}
@@ -493,6 +515,9 @@ func walkthroughMarkdown(w *Walkthrough, set *setScanCounts) string {
 		}
 		if intent.InstructionLike > 0 {
 			fmt.Fprintf(&buffer, "- %d flagged as instruction-like text and treated as data.\n", intent.InstructionLike)
+		}
+		if text := reviewerNoteText(intent, MarkdownCode); text != "" {
+			buffer.WriteString("- " + strings.ToUpper(text[:1]) + text[1:] + ".\n")
 		}
 	}
 	if len(w.Files) > 0 || w.FilesNotListed > 0 {

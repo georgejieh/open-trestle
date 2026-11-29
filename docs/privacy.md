@@ -29,7 +29,10 @@ of the two commits you compare, context from the repository around the change
 (including instruction files), and the commit messages of the compared range as
 the stated intent. When the review ran the repository's own
 [checks](repository-checks.md), it also sends their outcomes: check names,
-reasons and the names of failing tests. A review sends no API key and no
+reasons and the names of failing tests. When you give a
+[note](local-model-review.md#the-reviewer-note) with `--note` or
+`--note-file`, it is sent to the providers of both models, after the same
+secret scan as the rest of the request. A review sends no API key and no
 environment variable value. Open Trestle reads commits from the repository's
 stored objects and does not read uncommitted changes.
 

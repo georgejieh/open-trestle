@@ -30,6 +30,10 @@ func startServiceReview(parent context.Context, checkout string, request reviewa
 }
 
 func serviceReview(ctx context.Context, checkout string, request reviewapp.ReviewRequest, run *reviewapp.Run) reviewapp.Result {
+	note, err := readReviewNote(request.Note, "")
+	if err != nil {
+		return reviewapp.Result{Code: 2, Problem: err.Error() + ". Nothing was sent."}
+	}
 	repo, problem := reviewSetup(ctx, checkout, discoverSetupDirectory(ctx, checkout))
 	if problem != nil {
 		return reviewapp.Result{Code: problem.code, Problem: problem.text, Hint: strings.Join(problem.next, "\n")}
@@ -37,7 +41,7 @@ func serviceReview(ctx context.Context, checkout string, request reviewapp.Revie
 	notices := &noticeWriter{emit: run.Emit}
 	defer notices.flush()
 	ctx = withReviewProgress(ctx, eventReviewProgress(run.Emit))
-	options := latestReviewOptions{base: request.Base, head: request.Head, format: "json", checks: request.Checks == "run", noChecks: request.Checks == "skip", modelChecks: request.ModelChecks}
+	options := latestReviewOptions{base: request.Base, head: request.Head, format: "json", checks: request.Checks == "run", noChecks: request.Checks == "skip", modelChecks: request.ModelChecks, note: note}
 	var document bytes.Buffer
 	latest := runLatestChange(ctx, latestReviewPrinter(ctx, notices, checkout), repo, options, &document, notices)
 	result := reviewapp.Result{Code: latest.code, RecordID: latest.recordID}
@@ -47,6 +51,7 @@ func serviceReview(ctx context.Context, checkout string, request reviewapp.Revie
 		return result
 	}
 	result.Review = appReview(latest.outcome.view, latest.base, latest.head)
+	result.Review.Note = note
 	return result
 }
 
