@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Open Trestle</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="main.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <p class="brand">
+        <svg class="brand-mark" viewBox="0 0 64 64" width="16" height="16" aria-hidden="true"><path d="M32 4 60 32 32 60 4 32Z" fill="currentColor"/></svg>
+        Open Trestle
+      </p>
+    </header>
+    <main>
+      <h1>Choose a repository</h1>
+      <p class="muted">Open Trestle runs <code>trestle ui</code> in the Git repository you choose and shows it in this window.</p>
+      <p><button id="choose" class="primary" type="button">Choose a repository</button></p>
+      <p id="status" class="muted" role="status"></p>
+
+      <section id="problem" class="problem" role="alert" hidden>
+        <h2 id="problem-title"></h2>
+        <pre id="problem-detail" class="detail" hidden></pre>
+        <p id="problem-next"></p>
+        <pre id="problem-command" class="command" hidden></pre>
+      </section>
+
+      <section id="recent-section" hidden>
+        <h2>Recent repositories</h2>
+        <ul id="recent" class="recent"></ul>
+      </section>
+
+      <p class="muted small">To come back here from a repository, use File, then Switch repository, or press Ctrl+O.</p>
+    </main>
+  </body>
+</html>

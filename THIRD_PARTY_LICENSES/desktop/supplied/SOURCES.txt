@@ -1,0 +1,9 @@
+These crates publish no licence file in their packages, so their texts are
+kept here and tools/desktop_licenses.py adds them to LICENSES.txt.
+
+alloc-stdlib-0.3.0/LICENSE: https://github.com/dropbox/rust-alloc-no-stdlib/blob/HEAD/LICENSE
+dlopen2-0.8.2/LICENSE: https://github.com/OpenByteDev/dlopen2/blob/HEAD/LICENSE
+webview2-com-0.39.1/LICENSE: https://github.com/wravery/webview2-rs/blob/HEAD/LICENSE
+webview2-com-sys-0.39.1/LICENSE: https://github.com/wravery/webview2-rs/blob/HEAD/LICENSE
+webview2-com-sys-0.39.1/WebView2-SDK-LICENSE.txt: LICENSE.txt in the Microsoft.Web.WebView2
+  1.0.3650.58 NuGet package, for the WebView2 loader that webview2-com-sys links

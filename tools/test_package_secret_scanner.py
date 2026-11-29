@@ -638,7 +638,7 @@ class ReleaseContractTest(unittest.TestCase):
         self.assertEqual({path.name for path in license_root.iterdir() if path.is_file()}, expected_licenses)
         self.assertEqual(
             {path.name for path in license_root.iterdir() if path.is_dir()},
-            {"secret-scanner", "syntax-analysis", "terminal-app"},
+            {"desktop", "secret-scanner", "syntax-analysis", "terminal-app"},
         )
         terminal_app = {path.name for path in (license_root / "terminal-app").iterdir()}
         self.assertEqual(len(terminal_app), 16)

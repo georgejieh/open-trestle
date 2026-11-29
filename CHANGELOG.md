@@ -6,6 +6,9 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Added
 
+- The desktop app shows the web UI in its own window on Linux and Windows. It lists the recent
+  repositories, runs `trestle ui` in the one you choose, and stops it when you switch repository or
+  quit. It is built from source for now. See [desktop app](docs/desktop-app.md).
 - `trestle ui` opens a local web UI in the browser with the home, a review with live progress, the
   findings next to their code, and the doctor checks. It listens on `127.0.0.1` only and needs a key
   for each session. See [web UI](docs/web-ui.md).

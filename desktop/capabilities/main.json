@@ -1,0 +1,7 @@
+{
+  "identifier": "main",
+  "description": "The bundled repository picker. The trestle ui page has no capability, so it cannot call the app.",
+  "local": true,
+  "windows": ["main"],
+  "permissions": ["allow-list-recent", "allow-pick-folder", "allow-open-recent"]
+}

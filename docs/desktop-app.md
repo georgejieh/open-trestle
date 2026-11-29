@@ -1,0 +1,100 @@
+# Desktop app
+
+The desktop app shows the [web UI](web-ui.md) in its own window on Linux and
+Windows. You choose a repository, and the app runs `trestle ui` in it and
+shows its page. Everything else works as in the web UI: the reviews, their
+progress and the findings belong to `trestle ui`, and the window only shows
+them.
+
+## Use it
+
+The app opens on a page with the repositories you opened recently and a
+**Choose a repository** button, which opens a folder picker. Choose the top
+folder of a Git checkout, or any folder inside one. If the repository has no
+setup yet, the web UI shows what is missing; run `trestle init` in a terminal,
+then use **Reload**.
+
+The **File** menu has:
+
+- **Reload** (Ctrl+R): loads the web UI again. A review that is running keeps
+  running.
+- **Switch repository** (Ctrl+O): stops `trestle ui` and goes back to the
+  first page.
+- **Quit** (Ctrl+Q).
+
+If something stops the app from showing a repository, the first page says
+what happened and what to do next, for example the command that installs
+Open Trestle when `trestle` is missing.
+
+The app keeps the paths of the last 10 repositories you opened in `recent.json`
+in its config folder: `~/.config/dev.georgejieh.opentrestle` on Linux and
+`%APPDATA%\dev.georgejieh.opentrestle` on Windows.
+
+## Install
+
+There is no release of the app yet. Build it from source:
+
+1. Install [Rust](https://rustup.rs) 1.90 or newer.
+2. On Linux, install the WebKitGTK and build packages. On Debian and Ubuntu:
+
+   ```sh
+   sudo apt install build-essential libwebkit2gtk-4.1-dev
+   ```
+
+   On Windows, install the Microsoft C++ Build Tools with the "Desktop
+   development with C++" workload.
+3. Build it in the `desktop` folder of a checkout:
+
+   ```sh
+   cd desktop
+   cargo build --release --locked
+   ```
+
+   The program is `target/release/open-trestle` (`open-trestle.exe` on
+   Windows).
+
+To make the Linux `.deb` and AppImage or the Windows installer, install the
+Tauri command (`cargo install tauri-cli --version "^2" --locked`) and run
+`cargo tauri build` in the same folder.
+
+The app needs `trestle` itself, installed as described in
+[install](install.md), and to run:
+
+- on Linux, WebKitGTK 4.1 (`libwebkit2gtk-4.1-0` on Debian and Ubuntu);
+- on Windows, the Microsoft Edge WebView2 Runtime, which Windows 10 and 11
+  normally include. The installer adds it when it is missing.
+
+## How it finds trestle
+
+The app runs the first of these that exists:
+
+1. `trestle` in a folder on your `PATH`;
+2. where the install scripts put it: on Linux `~/.local/bin/trestle`, then
+   `current/bin/trestle` in `~/.local/share/open-trestle`, and on Windows
+   `bin\trestle.exe` in the version folder in
+   `%LOCALAPPDATA%\Programs\OpenTrestle`. The scripts' `OPEN_TRESTLE_BIN_DIR`,
+   `OPEN_TRESTLE_INSTALL_ROOT` and `XDG_DATA_HOME` are honoured;
+3. on Linux, `/usr/local/bin/trestle` from the packaged install.
+
+It starts `trestle ui --no-open --port 0` in the repository and reads the
+address from the first line `trestle ui` prints.
+
+## How it is protected
+
+- The window shows only two things: the app's own page and the address of
+  the `trestle ui` it started, on `127.0.0.1` and that one port. It refuses
+  any other address and every new window, and opens nothing in your browser.
+- The `trestle ui` page cannot call the app. Only the app's own page may ask
+  it to list the recent repositories, open the folder picker or open a recent
+  repository, and it can open only a folder you picked or one in the recent
+  list.
+- The app's own page loads nothing from the network, and its content security
+  policy allows only its own scripts and styles.
+- The address with the session's key stays in the app's memory. The app does
+  not log it or write it to disk, and the window runs in the private mode of
+  the system's web view. WebKitGTK still creates a few small files of its own
+  in `~/.local/share/dev.georgejieh.opentrestle`.
+- `trestle ui` stops when you switch repository, close the window or quit. On
+  Linux the app stops it with everything it started, and if the app ends
+  without cleaning up, the system asks `trestle ui` to stop. On Windows it runs in a job object
+  that ends it and everything it started when the app ends in any way.
