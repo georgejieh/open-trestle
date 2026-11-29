@@ -1,0 +1,307 @@
+// Package webui serves the local web UI that `trestle ui` opens in the
+// browser and the desktop app shows in its window: the same home, review,
+// findings and doctor screens as the terminal app. It listens only on the
+// numeric loopback address, and every API request must carry the token that
+// `trestle ui` puts in the address it opens, so another site in the browser
+// or another user's process cannot drive it.
+package webui
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io"
+	"io/fs"
+	"net"
+	"net/http"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/georgejieh/open-trestle/internal/reviewapp"
+)
+
+// Backend is what the UI asks the trestle command for.
+type Backend interface {
+	Home(ctx context.Context) reviewapp.Home
+	StartReview(ctx context.Context, request reviewapp.ReviewRequest) *reviewapp.Run
+	Source(ctx context.Context, commit, path string) ([]string, error)
+	Doctor(ctx context.Context) []reviewapp.Section
+}
+
+const (
+	maxRequestBytes = 64 << 10
+	// eventsWait is how long a request for new events waits before it
+	// returns none, so a client polls again.
+	eventsWait = 25 * time.Second
+	// keptRuns bounds the finished reviews the server remembers.
+	keptRuns = 8
+)
+
+var (
+	assetName  = regexp.MustCompile(`^/assets/index-[A-Za-z0-9_-]+\.(js|css)$`)
+	runPath    = regexp.MustCompile(`^/api/reviews/([0-9a-f]{16})/(events|cancel)$`)
+	commitName = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
+)
+
+// Server is one running UI.
+type Server struct {
+	ctx      context.Context
+	backend  Backend
+	token    string
+	host     string
+	files    fs.FS
+	mu       sync.Mutex
+	runs     map[string]*reviewapp.Run
+	order    []string
+	current  string
+	listener net.Listener
+}
+
+// Listen opens the loopback port (0 picks a free one) and returns the
+// server and the address to open, which carries the token after "#".
+func Listen(ctx context.Context, backend Backend, port int, files fs.FS) (*Server, string, error) {
+	listener, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+	if err != nil {
+		return nil, "", err
+	}
+	secret := make([]byte, 32)
+	if _, err := rand.Read(secret); err != nil {
+		listener.Close()
+		return nil, "", err
+	}
+	host := listener.Addr().String()
+	server := &Server{ctx: ctx, backend: backend, token: hex.EncodeToString(secret), host: host, files: files, runs: map[string]*reviewapp.Run{}, listener: listener}
+	return server, "http://" + host + "/#token=" + server.token, nil
+}
+
+// Serve answers requests until ctx ends.
+func (s *Server) Serve() error {
+	server := &http.Server{Handler: s, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: time.Minute, BaseContext: func(net.Listener) context.Context { return s.ctx }}
+	go func() {
+		<-s.ctx.Done()
+		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = server.Shutdown(shutdown)
+	}()
+	if err := server.Serve(s.listener); !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
+}
+
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	setHeaders(w.Header())
+	// A request for another host name is refused, so a page that rebinds
+	// its own name to 127.0.0.1 cannot reach the UI.
+	if r.Host != s.host {
+		http.Error(w, "wrong host", http.StatusMisdirectedRequest)
+		return
+	}
+	if !strings.HasPrefix(r.URL.Path, "/api/") {
+		s.serveFile(w, r)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	if !s.authorized(r) {
+		writeError(w, http.StatusUnauthorized, "open the address that trestle ui printed")
+		return
+	}
+	switch {
+	case r.URL.Path == "/api/home" && r.Method == http.MethodGet:
+		writeJSON(w, http.StatusOK, s.backend.Home(r.Context()))
+	case r.URL.Path == "/api/doctor" && r.Method == http.MethodGet:
+		writeJSON(w, http.StatusOK, s.backend.Doctor(r.Context()))
+	case r.URL.Path == "/api/source" && r.Method == http.MethodGet:
+		s.source(w, r)
+	case r.URL.Path == "/api/reviews" && r.Method == http.MethodPost:
+		s.start(w, r)
+	case r.URL.Path == "/api/reviews/current" && r.Method == http.MethodGet:
+		s.mu.Lock()
+		id := s.current
+		s.mu.Unlock()
+		writeJSON(w, http.StatusOK, map[string]string{"id": id})
+	default:
+		match := runPath.FindStringSubmatch(r.URL.Path)
+		if match == nil {
+			writeError(w, http.StatusNotFound, "no such request")
+			return
+		}
+		s.mu.Lock()
+		run := s.runs[match[1]]
+		s.mu.Unlock()
+		switch {
+		case run == nil:
+			writeError(w, http.StatusNotFound, "no such review")
+		case match[2] == "events" && r.Method == http.MethodGet:
+			s.events(w, r, run)
+		case match[2] == "cancel" && r.Method == http.MethodPost:
+			run.Cancel()
+			writeJSON(w, http.StatusAccepted, map[string]bool{"canceling": true})
+		default:
+			writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		}
+	}
+}
+
+// authorized checks the token and, for a request that changes something,
+// that it comes from the UI's own page.
+func (s *Server) authorized(r *http.Request) bool {
+	given, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !ok || subtle.ConstantTimeCompare([]byte(given), []byte(s.token)) != 1 {
+		return false
+	}
+	if r.Method != http.MethodGet {
+		origin := r.Header.Get("Origin")
+		if origin != "" && origin != "http://"+s.host {
+			return false
+		}
+	}
+	return true
+}
+
+func (s *Server) start(w http.ResponseWriter, r *http.Request) {
+	var request reviewapp.ReviewRequest
+	decoder := json.NewDecoder(io.LimitReader(r.Body, maxRequestBytes))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&request); err != nil || request.Checks != "" && request.Checks != "run" && request.Checks != "skip" {
+		writeError(w, http.StatusBadRequest, "the review request is not valid")
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if run := s.runs[s.current]; run != nil {
+		select {
+		case <-run.Done():
+		default:
+			writeError(w, http.StatusConflict, "a review is already running")
+			return
+		}
+	}
+	id := randomID()
+	s.runs[id] = s.backend.StartReview(s.ctx, request)
+	s.current = id
+	s.order = append(s.order, id)
+	for len(s.order) > keptRuns {
+		delete(s.runs, s.order[0])
+		s.order = s.order[1:]
+	}
+	writeJSON(w, http.StatusCreated, map[string]string{"id": id})
+}
+
+// events returns the run's events from the index from on, waiting a while
+// for the first one.
+func (s *Server) events(w http.ResponseWriter, r *http.Request, run *reviewapp.Run) {
+	from, err := strconv.Atoi(r.URL.Query().Get("from"))
+	if err != nil || from < 0 {
+		writeError(w, http.StatusBadRequest, "from must be an event index")
+		return
+	}
+	timer := time.NewTimer(eventsWait)
+	defer timer.Stop()
+	for {
+		events, changed := run.Events(from)
+		done := false
+		select {
+		case <-run.Done():
+			events, _ = run.Events(from)
+			done = true
+		default:
+		}
+		if len(events) > 0 || done {
+			body := map[string]any{"events": events, "next": from + len(events), "done": done}
+			if done {
+				body["result"] = run.Result()
+			}
+			writeJSON(w, http.StatusOK, body)
+			return
+		}
+		select {
+		case <-changed:
+		case <-timer.C:
+			writeJSON(w, http.StatusOK, map[string]any{"events": []reviewapp.Event{}, "next": from, "done": false})
+			return
+		case <-r.Context().Done():
+			return
+		}
+	}
+}
+
+func (s *Server) source(w http.ResponseWriter, r *http.Request) {
+	commit, path := r.URL.Query().Get("commit"), r.URL.Query().Get("path")
+	if !commitName.MatchString(commit) || path == "" {
+		writeError(w, http.StatusBadRequest, "the request names no file of a commit")
+		return
+	}
+	lines, err := s.backend.Source(r.Context(), commit, path)
+	if err != nil {
+		writeError(w, http.StatusNotFound, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string][]string{"lines": lines})
+}
+
+// serveFile serves the page and its hashed assets, which hold no data.
+func (s *Server) serveFile(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	name := ""
+	switch {
+	case r.URL.Path == "/":
+		name = "index.html"
+		w.Header().Set("Cache-Control", "no-store")
+	case assetName.MatchString(r.URL.Path) || r.URL.Path == "/favicon.svg":
+		name = strings.TrimPrefix(r.URL.Path, "/")
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	default:
+		http.NotFound(w, r)
+		return
+	}
+	content, err := fs.ReadFile(s.files, name)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	switch {
+	case strings.HasSuffix(name, ".html"):
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	case strings.HasSuffix(name, ".js"):
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+	case strings.HasSuffix(name, ".css"):
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+	case strings.HasSuffix(name, ".svg"):
+		w.Header().Set("Content-Type", "image/svg+xml")
+	}
+	_, _ = w.Write(content)
+}
+
+func setHeaders(h http.Header) {
+	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Referrer-Policy", "no-referrer")
+	h.Set("Cross-Origin-Opener-Policy", "same-origin")
+	h.Set("Cross-Origin-Resource-Policy", "same-origin")
+}
+
+func writeJSON(w http.ResponseWriter, status int, value any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(value)
+}
+
+func writeError(w http.ResponseWriter, status int, message string) {
+	writeJSON(w, status, map[string]string{"error": message})
+}
+
+func randomID() string {
+	value := make([]byte, 8)
+	_, _ = rand.Read(value)
+	return hex.EncodeToString(value)
+}

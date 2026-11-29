@@ -31,12 +31,16 @@ jobs:
           cache: npm
           cache-dependency-path: |
             web/package-lock.json
+            ui/package-lock.json
             extensions/vscode/package-lock.json
       - name: Verify npm install request policy
         run: |
           test "$(npm config get audit --prefix web)" = "false"
           test "$(npm config get fund --prefix web)" = "false"
           test "$(npm config get update-notifier --prefix web)" = "false"
+          test "$(npm config get audit --prefix ui)" = "false"
+          test "$(npm config get fund --prefix ui)" = "false"
+          test "$(npm config get update-notifier --prefix ui)" = "false"
           test "$(npm config get audit --prefix extensions/vscode)" = "false"
           test "$(npm config get fund --prefix extensions/vscode)" = "false"
           test "$(npm config get update-notifier --prefix extensions/vscode)" = "false"
@@ -54,6 +58,16 @@ jobs:
           npm run build --prefix web
           npm run dist:check --prefix web
           diff -r "$RUNNER_TEMP/open-trestle-web-dist" web/dist
+      - name: Verify local web UI
+        run: |
+          rm -rf "$RUNNER_TEMP/open-trestle-webui-dist"
+          cp -R internal/webui/dist "$RUNNER_TEMP/open-trestle-webui-dist"
+          npm ci --prefix ui
+          npm run format:check --prefix ui
+          npm test --prefix ui
+          npm run check --prefix ui
+          npm run build --prefix ui
+          diff -r "$RUNNER_TEMP/open-trestle-webui-dist" internal/webui/dist
       - name: Verify VS Code extension
         run: |
           rm -rf "$RUNNER_TEMP/open-trestle-vscode-dist"
@@ -262,6 +276,7 @@ jobs:
             --go-binary .container/trestled \
             --go-binary .container/libexec/open-trestle/open-trestle-scan-helper \
             --npm-lock web/package-lock.json \
+            --npm-lock ui/package-lock.json \
             --npm-lock extensions/vscode/package-lock.json \
             --changelog CHANGELOG.md \
             --version 0.1.0-dev \
@@ -280,6 +295,7 @@ jobs:
             --go-binary .container/trestled \
             --go-binary .container/libexec/open-trestle/open-trestle-scan-helper \
             --npm-lock web/package-lock.json \
+            --npm-lock ui/package-lock.json \
             --npm-lock extensions/vscode/package-lock.json \
             --changelog CHANGELOG.md \
             --version 0.1.0-dev \

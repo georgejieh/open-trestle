@@ -25,6 +25,8 @@ node_modules/
 dist/
 !web/dist/
 !web/dist/**
+!internal/webui/dist/
+!internal/webui/dist/**
 !extensions/vscode/dist/
 extensions/vscode/dist/*
 !extensions/vscode/dist/extension.js

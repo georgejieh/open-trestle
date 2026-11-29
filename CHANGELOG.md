@@ -6,6 +6,9 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Added
 
+- `trestle ui` opens a local web UI in the browser with the home, a review with live progress, the
+  findings next to their code, and the doctor checks. It listens on `127.0.0.1` only and needs a key
+  for each session. See [web UI](docs/web-ui.md).
 - `trestle` in a terminal opens a full-screen terminal app in place of the numbered home screen:
   the setup with anything that needs fixing, the repository's recent reviews, a review with live
   progress, the findings next to their code with keys to open the file or copy the fix, and the

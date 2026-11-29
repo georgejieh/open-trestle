@@ -43,6 +43,12 @@ func main() {
 		stop()
 		os.Exit(code)
 	}
+	if len(os.Args) >= 2 && os.Args[1] == "ui" {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		code := runUI(ctx, os.Args[2:], os.Stdout, os.Stderr)
+		stop()
+		os.Exit(code)
+	}
 	if len(os.Args) >= 2 && os.Args[1] == "index" {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		code := runIndex(ctx, os.Args[2:], os.Stdout, os.Stderr)
@@ -147,6 +153,9 @@ func runWithContext(ctx context.Context, args []string, stdout, stderr io.Writer
 	}
 	if len(args) >= 1 && args[0] == "status" {
 		return runStatus(ctx, args[1:], stdout, stderr)
+	}
+	if len(args) >= 1 && args[0] == "ui" {
+		return runUI(ctx, args[1:], stdout, stderr)
 	}
 	// `trestle review <path>` reviews a fixture file, as before; any other
 	// form reviews the latest change with the repository's setup.
@@ -279,6 +288,7 @@ var trestleCommandGroups = []struct {
 	{"Everyday", []trestleCommand{
 		{"review", "Review the latest change or a fixture", writeLatestReviewUsage},
 		{"status", "Setup, key, spending and last review", writeStatusUsage},
+		{"ui", "The local web UI in your browser", writeUIUsage},
 		{"update", "Install a newer verified build", writeUpdateUsage},
 		{"usage", "Spending against each API key's limit", writeUsageUsage},
 		{"profiles", "The specialist review profiles", writeProfilesUsage},
