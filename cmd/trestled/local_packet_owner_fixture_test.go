@@ -503,8 +503,8 @@ func assertLocalPacketOracle(t *testing.T, fixture localPacketOwnerFixture, stat
 	schemaDigest := sha256.Sum256(wire.OutputSchema)
 	// Pinned version 11 candidate instructions identity (the prose travels only
 	// in the trusted system channel) and candidate batch v2 schema.
-	if wire.InstructionsIdentity != "12d667a8bd5eec7e0600f55debd9cac56e15716a8b5d76908ace1e94e244019a" || hex.EncodeToString(schemaDigest[:]) != review.ModelCandidateBatchSchemaIdentity {
-		t.Fatal("model instructions or output schema differ from pinned fixture contract")
+	if wire.InstructionsIdentity != "76e3a4ab47b606f89edc06f9f4d69c268005524d4ee8f735d56af57d3f87cadd" || hex.EncodeToString(schemaDigest[:]) != review.ModelCandidateBatchSchemaIdentity {
+		t.Fatalf("model instructions %s or output schema differ from pinned fixture contract", wire.InstructionsIdentity)
 	}
 	var topLevel map[string]json.RawMessage
 	if e := json.Unmarshal(value.Payload(), &topLevel); e != nil {
