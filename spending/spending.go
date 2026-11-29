@@ -11,8 +11,10 @@
 //
 // A limit is scoped by provider ID and the credential reference identity of
 // the key variable, the identity every setup records for that variable name,
-// so every setup that names the same variable shares one limit. Records never
-// hold an API key, source, prompts or model replies.
+// so every setup that names the same variable shares one limit. Requests
+// through a ChatGPT plan are recorded as plan entries, with tokens and no
+// cost, and count against no limit. Records never hold an API key, source,
+// prompts or model replies.
 package spending
 
 import (
@@ -41,6 +43,10 @@ const (
 	// route's declared price, the highest pinned endpoint price: an
 	// upper-bound estimate, not a bill.
 	PriceBasisRouteMaxPrice = "route_max_price"
+	// PriceBasisChatGPTPlan says that an entry's requests used a ChatGPT
+	// plan: they count against the plan's own limits, cost nothing per token
+	// and charge no key.
+	PriceBasisChatGPTPlan = "chatgpt_plan"
 	// CostSettledUsage is an entry whose cost was settled from the
 	// provider-reported usage of every request.
 	CostSettledUsage = "settled_usage"
@@ -277,7 +283,9 @@ func ParseLimit(encoded []byte) (Limit, error) {
 
 // Entry is one review run's spend: the requests it sent through keyed
 // routes and their cost, the settled cost when usage was known for every
-// request and otherwise the reservation upper bound.
+// request and otherwise the reservation upper bound. A plan entry instead
+// records the requests a run sent through ChatGPT plan routes and their
+// tokens; it has no cost and no key, so no spending limit counts it.
 type Entry struct {
 	RecordedAt            time.Time
 	ReviewRunID           string
@@ -289,6 +297,11 @@ type Entry struct {
 	RequestsSent uint32
 	UsageKnown   bool
 	CostMicroUSD uint64
+	// Plan marks a plan entry. InputTokens and OutputTokens are the tokens
+	// its requests reported, all of them when UsageKnown is set.
+	Plan         bool
+	InputTokens  uint64
+	OutputTokens uint64
 }
 
 // CostKind is CostSettledUsage or CostReservationUpperBound.
@@ -317,6 +330,15 @@ type entryWire struct {
 	CostMicroUSD          uint64      `json:"cost_micro_usd"`
 	Cost                  string      `json:"cost"`
 	PriceBasis            string      `json:"price_basis"`
+	InputTokens           uint64      `json:"input_tokens,omitempty"`
+	OutputTokens          uint64      `json:"output_tokens,omitempty"`
+}
+
+func (e Entry) priceBasis() string {
+	if e.Plan {
+		return PriceBasisChatGPTPlan
+	}
+	return PriceBasisRouteMaxPrice
 }
 
 // NewEntry validates an entry and puts its keys and models in canonical
@@ -330,7 +352,10 @@ func NewEntry(entry Entry) (Entry, error) {
 	if entry.RecordedAt.Year() < 2000 || entry.RecordedAt.Year() > 9999 || !validRunID(entry.ReviewRunID) || !validDigest(entry.RuntimePolicyIdentity) {
 		return Entry{}, ErrInvalidRecord
 	}
-	if len(entry.Scopes) == 0 || len(entry.Scopes) > maxScopes || len(entry.Models) == 0 || len(entry.Models) > maxModels {
+	if entry.Plan != (len(entry.Scopes) == 0) || len(entry.Scopes) > maxScopes || len(entry.Models) == 0 || len(entry.Models) > maxModels {
+		return Entry{}, ErrInvalidRecord
+	}
+	if entry.Plan && entry.CostMicroUSD != 0 || !entry.Plan && (entry.InputTokens != 0 || entry.OutputTokens != 0) {
 		return Entry{}, ErrInvalidRecord
 	}
 	for i, scope := range entry.Scopes {
@@ -359,7 +384,7 @@ func EncodeEntry(entry Entry) ([]byte, error) {
 	for i, scope := range entry.Scopes {
 		keys[i] = wireScope(scope)
 	}
-	encoded, err := encodeCanonical(entryWire{Contract: EntryContract, SchemaVersion: 1, RecordedAt: formatTime(entry.RecordedAt), ReviewRunID: entry.ReviewRunID, RuntimePolicyIdentity: entry.RuntimePolicyIdentity, Keys: keys, Models: entry.Models, RequestsSent: entry.RequestsSent, UsageKnown: entry.UsageKnown, CostMicroUSD: entry.CostMicroUSD, Cost: entry.CostKind(), PriceBasis: PriceBasisRouteMaxPrice})
+	encoded, err := encodeCanonical(entryWire{Contract: EntryContract, SchemaVersion: 1, RecordedAt: formatTime(entry.RecordedAt), ReviewRunID: entry.ReviewRunID, RuntimePolicyIdentity: entry.RuntimePolicyIdentity, Keys: keys, Models: entry.Models, RequestsSent: entry.RequestsSent, UsageKnown: entry.UsageKnown, CostMicroUSD: entry.CostMicroUSD, Cost: entry.CostKind(), PriceBasis: entry.priceBasis(), InputTokens: entry.InputTokens, OutputTokens: entry.OutputTokens})
 	if err != nil || len(encoded) > maxEntryBytes {
 		return nil, ErrInvalidRecord
 	}
@@ -369,14 +394,14 @@ func EncodeEntry(entry Entry) ([]byte, error) {
 // ParseEntry reads exactly one canonical ledger line, newline included.
 func ParseEntry(encoded []byte) (Entry, error) {
 	var wire entryWire
-	if err := decodeCanonical(encoded, maxEntryBytes, &wire); err != nil || wire.Contract != EntryContract || wire.SchemaVersion != 1 || wire.PriceBasis != PriceBasisRouteMaxPrice {
+	if err := decodeCanonical(encoded, maxEntryBytes, &wire); err != nil || wire.Contract != EntryContract || wire.SchemaVersion != 1 || wire.PriceBasis != PriceBasisRouteMaxPrice && wire.PriceBasis != PriceBasisChatGPTPlan {
 		return Entry{}, ErrInvalidRecord
 	}
 	recordedAt, err := parseTime(wire.RecordedAt)
 	if err != nil {
 		return Entry{}, err
 	}
-	entry := Entry{RecordedAt: recordedAt, ReviewRunID: wire.ReviewRunID, RuntimePolicyIdentity: wire.RuntimePolicyIdentity, Models: wire.Models, RequestsSent: wire.RequestsSent, UsageKnown: wire.UsageKnown, CostMicroUSD: wire.CostMicroUSD}
+	entry := Entry{RecordedAt: recordedAt, ReviewRunID: wire.ReviewRunID, RuntimePolicyIdentity: wire.RuntimePolicyIdentity, Models: wire.Models, RequestsSent: wire.RequestsSent, UsageKnown: wire.UsageKnown, CostMicroUSD: wire.CostMicroUSD, Plan: wire.PriceBasis == PriceBasisChatGPTPlan, InputTokens: wire.InputTokens, OutputTokens: wire.OutputTokens}
 	for _, key := range wire.Keys {
 		scope, err := key.scope()
 		if err != nil {

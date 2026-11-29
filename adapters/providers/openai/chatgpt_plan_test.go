@@ -1,0 +1,464 @@
+package openai
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/georgejieh/open-trestle/adapters/providers/chatgpt"
+	"github.com/georgejieh/open-trestle/internal/gateway"
+	"github.com/georgejieh/open-trestle/internal/provider"
+)
+
+// planCanary is part of the synthetic access token, which may appear only in
+// the Authorization header.
+const planCanary = "CANARY-plan-9d41"
+
+type planToken struct{}
+
+func (planToken) Authorize(request *http.Request) error {
+	request.Header.Set("Authorization", "Bearer access-"+planCanary)
+	return nil
+}
+
+type planTokenSource struct {
+	err   error
+	calls atomic.Int32
+}
+
+func (s *planTokenSource) PlanToken(context.Context) (Authorizer, error) {
+	s.calls.Add(1)
+	if s.err != nil {
+		return nil, s.err
+	}
+	return planToken{}, nil
+}
+
+func chatGPTPlanConfig(tokens PlanTokenSource) Config {
+	return Config{RequestProfile: RequestProfileChatGPTPlanResponsesV1, Protocol: ProtocolResponses, AdapterID: "chatgpt-plan-generation", ProviderID: provider.ChatGPTPlanProviderID, ConnectionID: "chatgpt-plan/generation", Zone: provider.ProviderZoneSubscriptionOAuth, ContentLoggingMode: provider.ContentLoggingDisabled, Endpoint: "https://api.openai.com/v1", CredentialIdentity: strings.Repeat("a", 64), PlanTokens: tokens}
+}
+
+func planRoute(t *testing.T) provider.RouteReference {
+	t.Helper()
+	route, err := provider.NewRouteReference(provider.ProviderZoneSubscriptionOAuth, provider.ChatGPTPlanProviderID, "chatgpt-plan-generation", "chatgpt-plan/generation", "gpt-6.1-sol", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return route
+}
+
+// planFixture is a plan adapter whose client reaches handler in place of
+// api.openai.com, and the plan failures it reported.
+type planFixture struct {
+	adapter  *Adapter
+	tokens   *planTokenSource
+	mu       sync.Mutex
+	failures []*chatgpt.PlanError
+}
+
+func newPlanFixture(t *testing.T, handler http.HandlerFunc) *planFixture {
+	t.Helper()
+	server := httptest.NewTLSServer(handler)
+	t.Cleanup(server.Close)
+	serverURL, err := url.Parse(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	transport := server.Client().Transport.(*http.Transport).Clone()
+	transport.TLSClientConfig = transport.TLSClientConfig.Clone()
+	transport.TLSClientConfig.ServerName = serverURL.Hostname()
+	transport.DialContext = func(ctx context.Context, network, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, network, serverURL.Host)
+	}
+	fixture := &planFixture{tokens: &planTokenSource{}}
+	config := chatGPTPlanConfig(fixture.tokens)
+	config.HTTPClient, config.HTTPClientIdentity = &http.Client{Transport: transport, Timeout: 10 * time.Second}, strings.Repeat("b", 64)
+	config.OnPlanFailure = func(err *chatgpt.PlanError) {
+		fixture.mu.Lock()
+		defer fixture.mu.Unlock()
+		fixture.failures = append(fixture.failures, err)
+	}
+	fixture.adapter, err = New(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fixture
+}
+
+// dispatch sends one plan request built by the adapter and reads its answer
+// as dispatch does.
+func (f *planFixture) dispatch(t *testing.T, maxOutputTokens uint32) gateway.RouteDispatchResult {
+	t.Helper()
+	return f.dispatchThen(t, context.Background(), maxOutputTokens, func() {})
+}
+
+// dispatchThen is dispatch with ctx, calling headers once the answer's
+// headers arrived.
+func (f *planFixture) dispatchThen(t *testing.T, ctx context.Context, maxOutputTokens uint32, headers func()) gateway.RouteDispatchResult {
+	t.Helper()
+	requestContext, stop := context.WithCancel(ctx)
+	defer stop()
+	request, err := f.adapter.newRequest(requestContext, planToken{}, "gpt-6.1-sol", maxOutputTokens, "trusted instructions", []byte(`{"task":"fixture"}`), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := f.adapter.httpClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	headers()
+	return f.adapter.planResult(ctx, response, planRoute(t), maxOutputTokens, stop)
+}
+
+// failure returns the one plan failure reported since the last call.
+func (f *planFixture) failure(t *testing.T) *chatgpt.PlanError {
+	t.Helper()
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.failures) != 1 {
+		t.Fatalf("reported plan failures = %d, want 1", len(f.failures))
+	}
+	failure := f.failures[0]
+	f.failures = nil
+	if text := fmt.Sprintf("%v %+v", failure, *failure); strings.Contains(text, planCanary) {
+		t.Fatalf("plan failure holds the access token: %s", text)
+	}
+	return failure
+}
+
+func writeEvents(w http.ResponseWriter, events ...map[string]any) {
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("X-Request-Id", "req_stream1")
+	for _, event := range events {
+		encoded, _ := json.Marshal(event)
+		fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event["type"], encoded)
+	}
+	w.(http.Flusher).Flush()
+}
+
+func delta(text string) map[string]any {
+	return map[string]any{"type": "response.output_text.delta", "item_id": "msg_test", "output_index": 1, "content_index": 0, "delta": text, "sequence_number": 3}
+}
+
+func completedResponse(t *testing.T) map[string]any {
+	t.Helper()
+	var response map[string]any
+	if err := json.Unmarshal([]byte(successfulResponse("gpt-6.1-sol")), &response); err != nil {
+		t.Fatal(err)
+	}
+	return response
+}
+
+func TestChatGPTPlanProfileShape(t *testing.T) {
+	if adapter, err := New(chatGPTPlanConfig(&planTokenSource{})); err != nil || adapter.Validate() != nil {
+		t.Fatalf("ChatGPT plan adapter refused: %v", err)
+	}
+	for name, mutate := range map[string]func(*Config){
+		"private remote zone": func(c *Config) { c.Zone = provider.ProviderZonePrivateRemote },
+		"other endpoint":      func(c *Config) { c.Endpoint = "https://api.example.test/v1" },
+		"chat protocol":       func(c *Config) { c.Protocol = ProtocolChatCompletions },
+		"no token source":     func(c *Config) { c.PlanTokens = nil },
+		"api key":             func(c *Config) { c.Credentials = ollamaSigninTestKey{} },
+		"anonymous":           func(c *Config) { c.CredentialMode, c.CredentialIdentity = CredentialModeNone, "" },
+		"other provider":      func(c *Config) { c.ProviderID = "openai" },
+		"logging enabled":     func(c *Config) { c.ContentLoggingMode = provider.ContentLoggingEnabled },
+		"no profile":          func(c *Config) { c.RequestProfile = "" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			config := chatGPTPlanConfig(&planTokenSource{})
+			mutate(&config)
+			if _, err := New(config); err == nil {
+				t.Fatal("adapter outside the ChatGPT plan shape was constructed")
+			}
+		})
+	}
+	keyed := Config{AdapterID: "openai-responses", ProviderID: "openai", ConnectionID: "primary/openai", Zone: provider.ProviderZonePrivateRemote, ContentLoggingMode: provider.ContentLoggingDisabled, Endpoint: "https://api.openai.com/v1", Credentials: ollamaSigninTestKey{}, CredentialIdentity: strings.Repeat("a", 64)}
+	if _, err := New(keyed); err != nil {
+		t.Fatalf("API key adapter refused: %v", err)
+	}
+	for name, mutate := range map[string]func(*Config){
+		"plan tokens":   func(c *Config) { c.PlanTokens = &planTokenSource{} },
+		"plan observer": func(c *Config) { c.OnPlanFailure = func(*chatgpt.PlanError) {} },
+	} {
+		config := keyed
+		mutate(&config)
+		if _, err := New(config); err == nil {
+			t.Fatalf("API key adapter with %s was constructed", name)
+		}
+	}
+}
+
+func TestChatGPTPlanRequestFollowsThePlanRoute(t *testing.T) {
+	adapter, err := New(chatGPTPlanConfig(&planTokenSource{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request, err := adapter.newRequest(context.Background(), planToken{}, "gpt-6.1-sol", 4096, "trusted instructions", []byte(`{"task":"fixture"}`), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if request.URL.String() != "https://api.openai.com/v1/responses" || request.Method != http.MethodPost || request.Header.Get("Accept") != "text/event-stream" || request.Header.Get("Authorization") != "Bearer access-"+planCanary {
+		t.Fatalf("plan request target or headers = %s %s %v", request.Method, request.URL, request.Header)
+	}
+	body, _ := io.ReadAll(request.Body)
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(body, &fields); err != nil {
+		t.Fatal(err)
+	}
+	for _, forbidden := range []string{"max_output_tokens", "background", "conversation", "max_tool_calls", "metadata", "moderation", "multi_agent", "prompt", "prompt_cache_retention", "safety_identifier", "temperature", "top_logprobs", "top_p", "truncation", "user", "previous_response_id"} {
+		if _, found := fields[forbidden]; found {
+			t.Errorf("plan request sends %s", forbidden)
+		}
+	}
+	if string(fields["store"]) != "false" || string(fields["stream"]) != "true" || string(fields["instructions"]) != `"trusted instructions"` || len(fields) != 5 {
+		t.Fatalf("plan request body = %s", body)
+	}
+	var input []map[string]any
+	if err := json.Unmarshal(fields["input"], &input); err != nil || len(input) != 1 || input[0]["role"] != "user" {
+		t.Fatalf("plan request input = %s", fields["input"])
+	}
+	for _, item := range input {
+		if item["role"] == "system" {
+			t.Fatal("plan request sends a system message")
+		}
+	}
+}
+
+func TestChatGPTPlanCompletedStreamSucceeds(t *testing.T) {
+	fixture := newPlanFixture(t, func(w http.ResponseWriter, _ *http.Request) {
+		writeEvents(w,
+			map[string]any{"type": "response.created", "sequence_number": 0, "response": map[string]any{"status": "in_progress"}},
+			delta(`{"summary":"ok",`), delta(`"findings":[]}`),
+			map[string]any{"type": "response.completed", "sequence_number": 9, "response": completedResponse(t)},
+		)
+	})
+	result := fixture.dispatch(t, 4096)
+	if result.Status() != gateway.RouteDispatchSucceeded || result.Validate() != nil {
+		t.Fatalf("completed stream result = %v %s", result.Status(), result.Failure())
+	}
+	parts := result.Response().Parts()
+	if len(parts) != 1 || string(parts[0].Payload()) != `{"summary":"ok","findings":[]}` {
+		t.Fatalf("completed stream parts = %v", parts)
+	}
+	usage := result.Usage()
+	if !usage.IsKnown() || usage.InputTokens() != 120 || usage.OutputTokens() != 30 || usage.CachedInputTokens() != 20 {
+		t.Fatalf("completed stream usage = %v", usage)
+	}
+}
+
+func TestChatGPTPlanUnfinishedStreamsFailDistinctly(t *testing.T) {
+	incompleteResponse := func(reason string) map[string]any {
+		response := completedResponse(t)
+		response["status"], response["incomplete_details"] = "incomplete", map[string]any{"reason": reason}
+		return response
+	}
+	for _, test := range []struct {
+		name    string
+		events  []map[string]any
+		failure chatgpt.Failure
+		class   gateway.RouteFailureClass
+		code    string
+		reason  string
+	}{
+		{"failed", []map[string]any{delta("partial"), {"type": "response.failed", "response": map[string]any{"status": "failed", "error": map[string]any{"code": "server_error", "message": "x"}}}}, chatgpt.FailureResponse, gateway.RouteFailureProviderServer, "server_error", ""},
+		{"error event", []map[string]any{{"type": "error", "code": "server_error", "message": "x", "param": nil}}, chatgpt.FailureResponse, gateway.RouteFailureProviderServer, "server_error", ""},
+		{"incomplete at limit", []map[string]any{{"type": "response.incomplete", "response": incompleteResponse("max_output_tokens")}}, chatgpt.FailureIncomplete, gateway.RouteFailureOutputExhausted, "", "max_output_tokens"},
+		{"incomplete filtered", []map[string]any{{"type": "response.incomplete", "response": incompleteResponse("content_filter")}}, chatgpt.FailureIncomplete, gateway.RouteFailureInvalidResponse, "", "content_filter"},
+		{"end of stream", []map[string]any{delta("partial")}, chatgpt.FailureInterrupted, gateway.RouteFailureTransport, "", ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			fixture := newPlanFixture(t, func(w http.ResponseWriter, _ *http.Request) { writeEvents(w, test.events...) })
+			result := fixture.dispatch(t, 4096)
+			failure := fixture.failure(t)
+			if result.Status() != gateway.RouteDispatchFailed || result.Failure() != test.class || failure.Failure != test.failure || failure.Code != test.code || failure.Reason != test.reason || failure.RequestID != "req_stream1" || failure.Status != http.StatusOK {
+				t.Fatalf("result %s, failure %+v", result.Failure(), *failure)
+			}
+			if test.class == gateway.RouteFailureOutputExhausted && (!result.Usage().IsKnown() || result.Usage().OutputTokens() != 30) {
+				t.Fatal("incomplete stream lost its reported usage")
+			}
+		})
+	}
+}
+
+func TestChatGPTPlanCancelledStream(t *testing.T) {
+	fixture := newPlanFixture(t, func(w http.ResponseWriter, r *http.Request) {
+		writeEvents(w, delta("partial"))
+		<-r.Context().Done()
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	result := fixture.dispatchThen(t, ctx, 4096, cancel)
+	if failure := fixture.failure(t); result.Failure() != gateway.RouteFailureCancelled || failure.Failure != chatgpt.FailureCancelled {
+		t.Fatalf("cancelled stream = %s, %+v", result.Failure(), *failure)
+	}
+}
+
+func TestChatGPTPlanOutputCapStopsTheStream(t *testing.T) {
+	closed := make(chan struct{})
+	fixture := newPlanFixture(t, func(w http.ResponseWriter, r *http.Request) {
+		defer close(closed)
+		for {
+			select {
+			case <-r.Context().Done():
+				return
+			default:
+				writeEvents(w, delta(strings.Repeat("x", 64)))
+			}
+		}
+	})
+	// Ten tokens allow forty bytes of streamed text.
+	result := fixture.dispatch(t, 10)
+	if failure := fixture.failure(t); result.Status() != gateway.RouteDispatchFailed || result.Failure() != gateway.RouteFailureOutputExhausted || failure.Failure != chatgpt.FailureOutputCapped {
+		t.Fatalf("capped stream = %s, %+v", result.Failure(), *failure)
+	}
+	select {
+	case <-closed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the server kept streaming after the cap")
+	}
+}
+
+func TestChatGPTPlanErrorCodes(t *testing.T) {
+	for _, test := range []struct {
+		code   string
+		status int
+		class  gateway.RouteFailureClass
+	}{
+		{"subscription_sharing_usage_limit_exceeded", 429, gateway.RouteFailurePaymentRequired},
+		{"subscription_sharing_usage_unavailable", 503, gateway.RouteFailureProviderServer},
+		{"subscription_sharing_user_unavailable", 503, gateway.RouteFailureProviderServer},
+		{"subscription_sharing_user_not_eligible", 403, gateway.RouteFailureAuthorization},
+		{"subscription_sharing_unsupported_capability", 400, gateway.RouteFailureRequestRejected},
+		{"subscription_sharing_route_not_supported", 403, gateway.RouteFailureRequestRejected},
+		{"subscription_sharing_invalid_user", 401, gateway.RouteFailureAuthentication},
+		{"chatpass_v2_scope_not_authorized", 403, gateway.RouteFailureAuthorization},
+		{"chatpass_v2_invalid_authorization_context", 403, gateway.RouteFailureAuthorization},
+	} {
+		for _, stage := range []chatgpt.Failure{chatgpt.FailureAdmission, chatgpt.FailureResponse} {
+			t.Run(test.code+"/"+stage.String(), func(t *testing.T) {
+				fixture := newPlanFixture(t, func(w http.ResponseWriter, r *http.Request) {
+					planError := map[string]any{"code": test.code, "param": "tools[0].type", "message": "echo " + r.Header.Get("Authorization")}
+					if stage == chatgpt.FailureResponse {
+						writeEvents(w, map[string]any{"type": "response.failed", "response": map[string]any{"status": "failed", "error": planError}})
+						return
+					}
+					w.Header().Set("X-Request-Id", "req_admission1")
+					w.WriteHeader(test.status)
+					_ = json.NewEncoder(w).Encode(map[string]any{"error": planError})
+				})
+				result := fixture.dispatch(t, 4096)
+				failure := fixture.failure(t)
+				wantStatus, wantRequest := http.StatusOK, "req_stream1"
+				if stage == chatgpt.FailureAdmission {
+					wantStatus, wantRequest = test.status, "req_admission1"
+				}
+				if result.Failure() != test.class || result.ReplaySafety() != gateway.RouteReplayNoSideEffect || failure.Failure != stage || failure.Status != wantStatus || failure.Code != test.code || failure.Param != "tools[0].type" || failure.RequestID != wantRequest {
+					t.Fatalf("result %s %s, failure %+v", result.Failure(), result.ReplaySafety(), *failure)
+				}
+				if strings.Contains(failure.Error(), "echo") {
+					t.Fatalf("plan failure holds response text: %s", failure)
+				}
+				if paused := fixture.adapter.planPaused.Load(); paused != (test.code == "subscription_sharing_usage_limit_exceeded") {
+					t.Fatalf("paused = %v", paused)
+				}
+			})
+		}
+	}
+}
+
+func TestChatGPTPlanAdmissionWithoutCode(t *testing.T) {
+	for _, test := range []struct {
+		status int
+		class  gateway.RouteFailureClass
+		safety gateway.RouteReplaySafety
+	}{
+		{401, gateway.RouteFailureAuthentication, gateway.RouteReplayNoSideEffect},
+		{403, gateway.RouteFailureAuthorization, gateway.RouteReplayNoSideEffect},
+		{503, gateway.RouteFailureProviderServer, gateway.RouteReplayNoSideEffect},
+		{429, gateway.RouteFailureRateLimited, gateway.RouteReplayNoSideEffect},
+		{404, gateway.RouteFailureModelUnavailable, gateway.RouteReplayNoSideEffect},
+	} {
+		t.Run(fmt.Sprint(test.status), func(t *testing.T) {
+			fixture := newPlanFixture(t, func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(test.status)
+				_, _ = io.WriteString(w, `{"detail":"not admitted `+r.Header.Get("Authorization")+`"}`)
+			})
+			result := fixture.dispatch(t, 4096)
+			failure := fixture.failure(t)
+			if result.Failure() != test.class || result.ReplaySafety() != test.safety || failure.Failure != chatgpt.FailureAdmission || failure.Status != test.status || failure.Code != "" {
+				t.Fatalf("result %s %s, failure %+v", result.Failure(), result.ReplaySafety(), *failure)
+			}
+		})
+	}
+}
+
+func TestChatGPTPlanUsageLimitPausesLaterRequests(t *testing.T) {
+	fixture := newPlanFixture(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusTooManyRequests)
+		_, _ = io.WriteString(w, `{"error":{"code":"subscription_sharing_usage_limit_exceeded"}}`)
+	})
+	if result := fixture.dispatch(t, 4096); result.Failure() != gateway.RouteFailurePaymentRequired {
+		t.Fatalf("usage limit = %s", result.Failure())
+	}
+	result := fixture.adapter.execute(context.Background(), planRoute(t), 4096, testRequest(t))
+	if result.Failure() != gateway.RouteFailurePaymentRequired || result.ReplaySafety() != gateway.RouteReplayNotDispatched || fixture.tokens.calls.Load() != 0 {
+		t.Fatalf("paused request = %s %s, token reads %d", result.Failure(), result.ReplaySafety(), fixture.tokens.calls.Load())
+	}
+}
+
+func TestChatGPTPlanTokenFailures(t *testing.T) {
+	for _, test := range []struct {
+		err   error
+		class gateway.RouteFailureClass
+	}{
+		{fmt.Errorf("refresh: %w", chatgpt.ErrTemporary), gateway.RouteFailureTransport},
+		{chatgpt.ErrSignInRequired, gateway.RouteFailureAuthentication},
+		{chatgpt.ErrPlanUsageDisabled, gateway.RouteFailureAuthentication},
+	} {
+		adapter, err := New(chatGPTPlanConfig(&planTokenSource{err: test.err}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if credentials, class := adapter.credential(context.Background()); credentials != nil || class != test.class {
+			t.Errorf("%v: class %s", test.err, class)
+		}
+	}
+	adapter, _ := New(chatGPTPlanConfig(&planTokenSource{}))
+	if credentials, class := adapter.credential(context.Background()); class != 0 || credentials == nil {
+		t.Fatalf("token source refused: %s", class)
+	}
+}
+
+func TestChatGPTPlanStreamFraming(t *testing.T) {
+	completed := `{"type":"response.completed","response":{"status":"completed"}}`
+	for _, test := range []struct {
+		name   string
+		stream string
+		want   error
+	}{
+		{"comments and split data", ": keep-alive\r\nevent: response.completed\r\ndata: {\"type\":\"response.completed\",\r\ndata:\"response\":{\"status\":\"completed\"}}\r\n\r\n", nil},
+		{"unterminated event", "data: " + completed + "\n", io.ErrUnexpectedEOF},
+		{"not json", "data: {\n\n", errInvalidResponseBody},
+		{"duplicate keys", `data: {"type":"response.completed","response":{"status":"completed"},"response":{"status":"completed"}}` + "\n\n", errInvalidResponseBody},
+		{"completed without response", `data: {"type":"response.completed"}` + "\n\n", errInvalidResponseBody},
+		{"oversized", "data: " + strings.Repeat("x", maximumResponseBytes+1), errInvalidResponseBody},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			event, err := readPlanStream(strings.NewReader(test.stream), 1<<20)
+			if !errors.Is(err, test.want) || test.want == nil && event.Type != "response.completed" {
+				t.Fatalf("event %q, error %v", event.Type, err)
+			}
+		})
+	}
+}

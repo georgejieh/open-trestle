@@ -63,6 +63,8 @@ type fakeOpenAI struct {
 	// after it runs out.
 	revokeStatus []int
 	onRevoke     func()
+	// models answers the model list in place of an empty one.
+	models http.HandlerFunc
 }
 
 func newFakeOpenAI(t *testing.T) *fakeOpenAI {
@@ -73,6 +75,13 @@ func newFakeOpenAI(t *testing.T) *fakeOpenAI {
 	mux.HandleFunc("GET /.well-known/jwks.json", f.serveJWKS)
 	mux.HandleFunc("POST /api/accounts/oauth/token", f.serveToken)
 	mux.HandleFunc("POST /api/accounts/oauth/revoke", f.serveRevoke)
+	mux.HandleFunc("GET /v1/models", func(w http.ResponseWriter, r *http.Request) {
+		if f.models == nil {
+			_, _ = io.WriteString(w, `{"models":[]}`)
+			return
+		}
+		f.models(w, r)
+	})
 	f.server = httptest.NewTLSServer(mux)
 	t.Cleanup(f.server.Close)
 	return f
@@ -93,7 +102,7 @@ func (f *fakeOpenAI) clientFor(t *testing.T, dir string) *Client {
 	httpClient := f.server.Client()
 	httpClient.CheckRedirect = refuseRedirect
 	httpClient.Timeout = 10 * time.Second
-	c.issuer, c.httpClient, c.retryDelay = f.server.URL, httpClient, time.Millisecond
+	c.issuer, c.api, c.httpClient, c.retryDelay = f.server.URL, f.server.URL+"/v1", httpClient, time.Millisecond
 	return c
 }
 

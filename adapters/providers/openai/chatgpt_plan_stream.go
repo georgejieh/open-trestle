@@ -1,0 +1,228 @@
+package openai
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"mime"
+	"net/http"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/georgejieh/open-trestle/adapters/providers/chatgpt"
+	"github.com/georgejieh/open-trestle/internal/gateway"
+	"github.com/georgejieh/open-trestle/internal/provider"
+)
+
+// errPlanOutputCapped is a stream whose streamed text passed the client-side
+// output limit.
+var errPlanOutputCapped = errors.New("ChatGPT plan output limit reached")
+
+// planEventWire is one server-sent event of a Responses stream. Response is
+// the response object of response.completed, response.failed and
+// response.incomplete; Code and Param are the fields of an error event.
+type planEventWire struct {
+	Type     string          `json:"type"`
+	Delta    json.RawMessage `json:"delta"`
+	Response json.RawMessage `json:"response"`
+	Code     json.RawMessage `json:"code"`
+	Param    json.RawMessage `json:"param"`
+}
+
+type planErrorWire struct {
+	Code  json.RawMessage `json:"code"`
+	Param json.RawMessage `json:"param"`
+}
+
+func (w planErrorWire) fields() (code, param string) {
+	_ = json.Unmarshal(w.Code, &code)
+	_ = json.Unmarshal(w.Param, &param)
+	return code, param
+}
+
+// planResult reads the answer to a ChatGPT plan request: an admission error
+// or the event stream up to its terminal event. Only response.completed is a
+// success. stop cancels the request; it runs before the body is closed, so
+// a capped stream is not read further.
+func (a *Adapter) planResult(ctx context.Context, response *http.Response, route provider.RouteReference, maxOutputTokens uint32, stop context.CancelFunc) gateway.RouteDispatchResult {
+	requestID := response.Header.Get("X-Request-Id")
+	if response.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(io.LimitReader(response.Body, maximumErrorBodyBytes))
+		drainAndClose(response.Body)
+		return a.planFailure(chatgpt.AdmissionError(response.StatusCode, requestID, body), statusFailure(response.StatusCode, response.Header))
+	}
+	mediaType, _, err := mime.ParseMediaType(response.Header.Get("Content-Type"))
+	if err != nil || mediaType != "text/event-stream" {
+		drainAndClose(response.Body)
+		return failed(gateway.RouteFailureInvalidResponse, gateway.RouteReplayOutcomeUnknown, 0)
+	}
+	event, err := readPlanStream(response.Body, uint64(maxOutputTokens)*planOutputBytesPerToken)
+	stop()
+	_ = response.Body.Close()
+	streamFailure := func(failure chatgpt.Failure, class gateway.RouteFailureClass) gateway.RouteDispatchResult {
+		return a.planFailure(chatgpt.NewPlanError(failure, http.StatusOK, requestID, "", "", ""), failed(class, gateway.RouteReplayOutcomeUnknown, 0))
+	}
+	switch {
+	case errors.Is(err, errPlanOutputCapped):
+		return streamFailure(chatgpt.FailureOutputCapped, gateway.RouteFailureOutputExhausted)
+	case errors.Is(err, io.ErrUnexpectedEOF):
+		return streamFailure(chatgpt.FailureInterrupted, gateway.RouteFailureTransport)
+	case errors.Is(err, errInvalidResponseBody):
+		return failed(gateway.RouteFailureInvalidResponse, gateway.RouteReplayOutcomeUnknown, 0)
+	case err != nil:
+		class := bodyReadFailure(ctx, err)
+		if class == gateway.RouteFailureCancelled {
+			return streamFailure(chatgpt.FailureCancelled, class)
+		}
+		return streamFailure(chatgpt.FailureInterrupted, class)
+	}
+	var wire struct {
+		responseWire
+		Error *planErrorWire `json:"error"`
+	}
+	if len(event.Response) != 0 && json.Unmarshal(event.Response, &wire) != nil {
+		return failed(gateway.RouteFailureInvalidResponse, gateway.RouteReplayOutcomeUnknown, 0)
+	}
+	switch event.Type {
+	case "response.completed":
+		if wire.Status != "completed" {
+			return failed(gateway.RouteFailureInvalidResponse, gateway.RouteReplayOutcomeUnknown, 0)
+		}
+		normalized, err := normalizeResponse(event.Response, route)
+		if err != nil {
+			return failed(gateway.RouteFailureInvalidResponse, gateway.RouteReplayOutcomeUnknown, 0)
+		}
+		result, err := gateway.NewSuccessfulRouteDispatchResult(normalized)
+		if err != nil {
+			return failed(gateway.RouteFailureInvalidResponse, gateway.RouteReplayOutcomeUnknown, 0)
+		}
+		return result
+	case "response.incomplete":
+		reason := ""
+		if wire.IncompleteDetails != nil {
+			reason = wire.IncompleteDetails.Reason
+		}
+		usage, err := normalizeUsage(wire.Usage)
+		if err != nil {
+			usage = provider.NewUnknownRouteTokenUsage()
+		}
+		class := gateway.RouteFailureInvalidResponse
+		if reason == "max_output_tokens" {
+			class = gateway.RouteFailureOutputExhausted
+		}
+		return a.planFailure(chatgpt.NewPlanError(chatgpt.FailureIncomplete, http.StatusOK, requestID, "", "", reason), failedWithUsage(class, gateway.RouteReplayOutcomeUnknown, usage))
+	default:
+		// response.failed carries its error in the response; an error event
+		// carries it at the top level.
+		code, param := planErrorWire{Code: event.Code, Param: event.Param}.fields()
+		if wire.Error != nil {
+			code, param = wire.Error.fields()
+		}
+		return a.planFailure(chatgpt.NewPlanError(chatgpt.FailureResponse, http.StatusOK, requestID, code, param, ""), failed(gateway.RouteFailureProviderServer, gateway.RouteReplayOutcomeUnknown, 0))
+	}
+}
+
+// planFailure reports err to the configured observer and returns the result
+// of its documented recovery, or fallback when OpenAI documents none. A
+// usage limit pauses the adapter's later plan requests.
+func (a *Adapter) planFailure(err *chatgpt.PlanError, fallback gateway.RouteDispatchResult) gateway.RouteDispatchResult {
+	if a.onPlanFailure != nil {
+		a.onPlanFailure(err)
+	}
+	switch err.Recovery() {
+	case chatgpt.RecoveryPause:
+		a.planPaused.Store(true)
+		return failed(gateway.RouteFailurePaymentRequired, gateway.RouteReplayNoSideEffect, 0)
+	case chatgpt.RecoveryRetryLater:
+		return failed(gateway.RouteFailureProviderServer, gateway.RouteReplayNoSideEffect, 0)
+	case chatgpt.RecoveryNotEligible, chatgpt.RecoveryFixConfiguration:
+		return failed(gateway.RouteFailureAuthorization, gateway.RouteReplayNoSideEffect, 0)
+	case chatgpt.RecoveryFixRequest:
+		return failed(gateway.RouteFailureRequestRejected, gateway.RouteReplayNoSideEffect, 0)
+	case chatgpt.RecoveryCheckCredential:
+		return failed(gateway.RouteFailureAuthentication, gateway.RouteReplayNoSideEffect, 0)
+	}
+	return fallback
+}
+
+// readPlanStream reads server-sent events until a terminal event
+// (response.completed, response.failed, response.incomplete or error) and
+// returns it. The text of every delta event counts toward limit bytes, and
+// passing it returns errPlanOutputCapped. A stream that ends before a
+// terminal event returns io.ErrUnexpectedEOF; a malformed one, or one longer
+// than maximumResponseBytes, returns errInvalidResponseBody.
+func readPlanStream(body io.Reader, limit uint64) (planEventWire, error) {
+	scanner := bufio.NewScanner(&boundedReader{reader: body, remaining: maximumResponseBytes})
+	scanner.Buffer(make([]byte, 0, 64<<10), maximumResponseBytes)
+	var data []byte
+	pending := false
+	streamed := uint64(0)
+	for scanner.Scan() {
+		line := scanner.Bytes()
+		if len(line) != 0 {
+			// The event type is read from the data; other fields are ignored.
+			field, value, _ := bytes.Cut(line, []byte(":"))
+			if string(field) == "data" {
+				if pending {
+					data = append(data, '\n')
+				}
+				data, pending = append(data, bytes.TrimPrefix(value, []byte(" "))...), true
+			}
+			continue
+		}
+		if !pending {
+			continue
+		}
+		var event planEventWire
+		if !utf8.Valid(data) || json.Unmarshal(data, &event) != nil || event.Type == "" {
+			return planEventWire{}, errInvalidResponseBody
+		}
+		switch event.Type {
+		case "response.completed", "response.failed", "response.incomplete", "error":
+			if validateJSONShape(data) != nil || event.Type != "error" && len(event.Response) == 0 {
+				return planEventWire{}, errInvalidResponseBody
+			}
+			return event, nil
+		}
+		if strings.HasSuffix(event.Type, ".delta") {
+			var text string
+			size := uint64(len(event.Delta))
+			if json.Unmarshal(event.Delta, &text) == nil {
+				size = uint64(len(text))
+			}
+			if streamed += size; streamed > limit {
+				return planEventWire{}, errPlanOutputCapped
+			}
+		}
+		data, pending = data[:0], false
+	}
+	if err := scanner.Err(); err != nil {
+		if errors.Is(err, bufio.ErrTooLong) {
+			return planEventWire{}, errInvalidResponseBody
+		}
+		return planEventWire{}, err
+	}
+	return planEventWire{}, io.ErrUnexpectedEOF
+}
+
+// boundedReader reads at most remaining bytes and then fails with
+// errInvalidResponseBody.
+type boundedReader struct {
+	reader    io.Reader
+	remaining int64
+}
+
+func (r *boundedReader) Read(p []byte) (int, error) {
+	if r.remaining <= 0 {
+		return 0, errInvalidResponseBody
+	}
+	if int64(len(p)) > r.remaining {
+		p = p[:r.remaining]
+	}
+	n, err := r.reader.Read(p)
+	r.remaining -= int64(n)
+	return n, err
+}

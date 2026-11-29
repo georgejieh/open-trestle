@@ -17,9 +17,11 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
+	"github.com/georgejieh/open-trestle/adapters/providers/chatgpt"
 	"github.com/georgejieh/open-trestle/artifact"
 	modelhandler "github.com/georgejieh/open-trestle/handlers/model"
 	"github.com/georgejieh/open-trestle/internal/gateway"
@@ -122,7 +124,9 @@ func validCredentialAuthority(mode CredentialMode, credentials APIKeyProvider, i
 		zoneAllowsNoAuth := zone == provider.ProviderZoneLocal || zone == provider.ProviderZonePrivateRemote && profile == RequestProfileOllamaSigninChatV1
 		return zoneAllowsNoAuth && locality == provider.ServiceEndpointLoopback && credentials == nil && identity == ""
 	}
-	return mode == CredentialModeBearer && !nilInterface(credentials) && validConfigurationIdentity(identity)
+	// A ChatGPT plan adapter reads its bearer token from its PlanTokenSource
+	// instead of an API key.
+	return mode == CredentialModeBearer && nilInterface(credentials) == (profile == RequestProfileChatGPTPlanResponsesV1) && validConfigurationIdentity(identity)
 }
 
 // Config binds one adapter instance to an exact approved route namespace.
@@ -145,6 +149,13 @@ type Config struct {
 	CredentialIdentity       string
 	HTTPClientIdentity       string
 	HTTPClient               *http.Client
+	// PlanTokens supplies the bearer token of a ChatGPT plan adapter, which
+	// has no Credentials.
+	PlanTokens PlanTokenSource
+	// OnPlanFailure, when set, receives each failed ChatGPT plan request with
+	// OpenAI's status, error code and request ID, which the dispatch result
+	// does not carry.
+	OnPlanFailure func(*chatgpt.PlanError)
 }
 
 // Adapter executes exact authorized requests against its configured protocol.
@@ -171,6 +182,11 @@ type Adapter struct {
 	// scaledTimeout reports the default client, whose per-request deadline
 	// grows with the request's output allowance (DefaultClientRequestTimeout).
 	scaledTimeout bool
+	planTokens    PlanTokenSource
+	onPlanFailure func(*chatgpt.PlanError)
+	// planPaused is set by a ChatGPT plan usage limit; later plan requests
+	// are refused without being sent.
+	planPaused atomic.Bool
 }
 
 // New validates configuration without retrieving credentials or making a request.
@@ -196,6 +212,7 @@ func New(config Config) (*Adapter, error) {
 	// The one closed loopback exception for a non-local zone; validServiceProfile
 	// below enforces the rest of the Ollama sign-in profile.
 	zoneMatches = zoneMatches || config.Zone == provider.ProviderZonePrivateRemote && config.RequestProfile == RequestProfileOllamaSigninChatV1 && locality == provider.ServiceEndpointLoopback
+	zoneMatches = zoneMatches || config.Zone == provider.ProviderZoneSubscriptionOAuth && config.RequestProfile == RequestProfileChatGPTPlanResponsesV1 && endpointValue == defaultEndpoint
 	if err != nil || localityErr != nil || !zoneMatches || config.LocalStructuredOutput && locality != provider.ServiceEndpointLoopback || !validCredentialAuthority(mode, config.Credentials, config.CredentialIdentity, config.Zone, locality, config.RequestProfile) {
 		return nil, ErrInvalidConfig
 	}
@@ -252,6 +269,8 @@ func New(config Config) (*Adapter, error) {
 		httpClientIdentity:       strings.Clone(httpClientIdentity),
 		httpClient:               client,
 		scaledTimeout:            config.HTTPClient == nil,
+		planTokens:               config.PlanTokens,
+		onPlanFailure:            config.OnPlanFailure,
 	}
 	if !adapter.validServiceProfile() || !adapter.serviceProfileCurrent() {
 		return nil, ErrInvalidConfig
@@ -415,6 +434,7 @@ func (a *Adapter) Validate() error {
 	locality, localityErr := provider.ClassifyServiceEndpoint(a.endpoint.String())
 	zoneMatches := a.zone == provider.ProviderZoneLocal && locality == provider.ServiceEndpointLoopback || a.zone == provider.ProviderZonePrivateRemote && locality == provider.ServiceEndpointRemote || a.zone == provider.ProviderZoneBrokeredRemote && (a.openRouterProfile() || a.requestProfile == RequestProfileOpenCodeGoChatV1 || a.requestProfile == RequestProfileOpenCodeConsoleChatV1)
 	zoneMatches = zoneMatches || a.zone == provider.ProviderZonePrivateRemote && a.requestProfile == RequestProfileOllamaSigninChatV1 && locality == provider.ServiceEndpointLoopback
+	zoneMatches = zoneMatches || a.zone == provider.ProviderZoneSubscriptionOAuth && a.validChatGPTPlanProfile()
 	if err != nil || localityErr != nil || !zoneMatches || a.localStructuredOutput && (a.protocol != ProtocolChatCompletions || a.requestProfile != "" || a.zone != provider.ProviderZoneLocal || locality != provider.ServiceEndpointLoopback) || !validCredentialAuthority(a.credentialMode, a.credentials, a.credentialIdentity, a.zone, locality, a.requestProfile) || a.contentLoggingMode.Validate() != nil || a.httpClient.Timeout <= 0 || a.httpClient.Timeout > maximumRequestTimeout {
 		return ErrInvalidConfig
 	}
@@ -496,6 +516,10 @@ func (a *Adapter) executeWithDispatchProof(
 		maxOutputTokens == 0 || !a.routeMatches(route) || !utf8.Valid(providerRequest.Payload()) {
 		return failed(gateway.RouteFailureInvalidResponse, gateway.RouteReplayNotDispatched, 0)
 	}
+	plan := a.requestProfile == RequestProfileChatGPTPlanResponsesV1
+	if plan && a.planPaused.Load() {
+		return failed(gateway.RouteFailurePaymentRequired, gateway.RouteReplayNotDispatched, 0)
+	}
 	reviewScopeIdentity, scopeErr := review.ModelRequestReviewScopeIdentity(providerRequest)
 	if scopeErr != nil {
 		return failed(gateway.RouteFailureInvalidResponse, gateway.RouteReplayNotDispatched, 0)
@@ -558,14 +582,11 @@ func (a *Adapter) executeWithDispatchProof(
 	if !a.serviceProfileMatches(route) || a.requestProfile != "" && (!a.serviceProofMatches(proof, reviewScopeIdentity, providerRequest.Identity()) || receiptIdentity != proof.ReceiptIdentity()) {
 		return failed(gateway.RouteFailurePolicyDenied, gateway.RouteReplayNotDispatched, 0)
 	}
-	var credentials APIKey
+	var credentials Authorizer
 	if a.credentialMode == CredentialModeBearer {
-		credentials, err = a.credentials.Retrieve(ctx)
-		if ctx.Err() != nil {
-			return failed(gateway.RouteFailureCancelled, gateway.RouteReplayNotDispatched, 0)
-		}
-		if err != nil || credentials.Validate() != nil {
-			return failed(gateway.RouteFailureAuthentication, gateway.RouteReplayNotDispatched, 0)
+		var failure gateway.RouteFailureClass
+		if credentials, failure = a.credential(ctx); failure != 0 {
+			return failed(failure, gateway.RouteReplayNotDispatched, 0)
 		}
 	}
 	requestContext := ctx
@@ -574,6 +595,9 @@ func (a *Adapter) executeWithDispatchProof(
 		requestContext, cancel = context.WithTimeout(ctx, DefaultClientRequestTimeout(maxOutputTokens))
 		defer cancel()
 	}
+	// stop ends a plan stream at the client-side output limit.
+	requestContext, stop := context.WithCancel(requestContext)
+	defer stop()
 	// send builds and sends the request, with or without the output schema.
 	send := func(structured bool) (*http.Response, *gateway.RouteDispatchResult) {
 		stopped := func(failure gateway.RouteFailureClass, replay gateway.RouteReplaySafety) (*http.Response, *gateway.RouteDispatchResult) {
@@ -619,6 +643,9 @@ func (a *Adapter) executeWithDispatchProof(
 	if stopped != nil {
 		return *stopped
 	}
+	if plan {
+		return a.planResult(ctx, response, route, maxOutputTokens, stop)
+	}
 	if response.StatusCode != http.StatusOK {
 		return classifyHTTPFailure(response)
 	}
@@ -651,17 +678,48 @@ func (a *Adapter) executeWithDispatchProof(
 	return result
 }
 
+// credential returns the bearer credential for one request: the API key, or
+// for a ChatGPT plan adapter the sign-in's access token. A failure refuses
+// the request before it is sent; a temporary ChatGPT sign-in failure is a
+// transport failure, so the credentials are kept and the request may be
+// retried.
+func (a *Adapter) credential(ctx context.Context) (Authorizer, gateway.RouteFailureClass) {
+	var credentials Authorizer
+	var err error
+	if a.requestProfile == RequestProfileChatGPTPlanResponsesV1 {
+		credentials, err = a.planTokens.PlanToken(ctx)
+	} else {
+		var key APIKey
+		if key, err = a.credentials.Retrieve(ctx); err == nil {
+			credentials, err = key, key.Validate()
+		}
+	}
+	switch {
+	case ctx.Err() != nil:
+		return nil, gateway.RouteFailureCancelled
+	case errors.Is(err, chatgpt.ErrTemporary):
+		return nil, gateway.RouteFailureTransport
+	case err != nil || nilInterface(credentials):
+		return nil, gateway.RouteFailureAuthentication
+	}
+	return credentials, 0
+}
+
 func (a *Adapter) routeMatches(route provider.RouteReference) bool {
 	return route.AdapterID() == a.adapterID && route.ProviderID() == a.providerID &&
 		route.ConnectionID() == a.connectionID && route.Zone() == a.zone
 }
 
+// requestWire is a Responses request. A ChatGPT plan request streams and
+// sends no max_output_tokens; every other request sends it and does not
+// stream.
 type requestWire struct {
 	Model           string         `json:"model"`
 	Instructions    string         `json:"instructions"`
 	Input           []requestInput `json:"input"`
-	MaxOutputTokens uint32         `json:"max_output_tokens"`
+	MaxOutputTokens uint32         `json:"max_output_tokens,omitempty"`
 	Store           bool           `json:"store"`
+	Stream          bool           `json:"stream,omitempty"`
 }
 type requestInput struct {
 	Role    string                `json:"role"`
@@ -674,7 +732,7 @@ type requestInputContent struct {
 
 func (a *Adapter) newRequest(
 	ctx context.Context,
-	credentials APIKey,
+	credentials Authorizer,
 	model string,
 	maxOutputTokens uint32,
 	instructions string,
@@ -701,7 +759,7 @@ func (a *Adapter) newRequest(
 		}
 		wire = chat
 	} else {
-		wire = requestWire{
+		responses := requestWire{
 			Model:        model,
 			Instructions: instructions,
 			Input: []requestInput{{
@@ -711,6 +769,10 @@ func (a *Adapter) newRequest(
 			MaxOutputTokens: maxOutputTokens,
 			Store:           false,
 		}
+		if a.requestProfile == RequestProfileChatGPTPlanResponsesV1 {
+			responses.MaxOutputTokens, responses.Stream = 0, true
+		}
+		wire = responses
 	}
 	if a.openRouterProfile() {
 		wire = openRouterChatRequestWire{
@@ -729,15 +791,21 @@ func (a *Adapter) newRequest(
 		return nil, err
 	}
 	if a.credentialMode == CredentialModeBearer {
-		request.Header.Set("Authorization", "Bearer "+credentials.value)
+		if err := credentials.Authorize(request); err != nil {
+			return nil, err
+		}
 	}
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Accept", "application/json")
+	if a.requestProfile == RequestProfileChatGPTPlanResponsesV1 {
+		request.Header.Set("Accept", "text/event-stream")
+	}
 	return request, nil
 }
 
-// classifyHTTPFailure maps a non-200 answer of every request profile to one
-// closed class by its status alone. The body is discarded unread: provider
+// classifyHTTPFailure maps a non-200 answer of every request profile but the
+// ChatGPT plan, whose documented error codes planResult reads, to one closed
+// class by its status alone. The body is discarded unread: provider
 // error text is untrusted and never reaches a result, record or log. A status
 // that rejects the request as sent (400 and 422 for its content, such as an
 // unknown model ID or an unsupported parameter, 405 and 415 for a method or
@@ -748,7 +816,12 @@ func classifyHTTPFailure(response *http.Response) gateway.RouteDispatchResult {
 		return failed(gateway.RouteFailureTransport, gateway.RouteReplayOutcomeUnknown, 0)
 	}
 	drainAndClose(response.Body)
-	switch response.StatusCode {
+	return statusFailure(response.StatusCode, response.Header)
+}
+
+// statusFailure is the class classifyHTTPFailure gives a non-200 status.
+func statusFailure(status int, header http.Header) gateway.RouteDispatchResult {
+	switch status {
 	case http.StatusBadRequest, http.StatusMethodNotAllowed, http.StatusUnsupportedMediaType, http.StatusUnprocessableEntity:
 		return failed(gateway.RouteFailureRequestRejected, gateway.RouteReplayNoSideEffect, 0)
 	case http.StatusUnauthorized:
@@ -764,17 +837,17 @@ func classifyHTTPFailure(response *http.Response) gateway.RouteDispatchResult {
 	case http.StatusRequestTimeout, http.StatusGatewayTimeout:
 		return failed(gateway.RouteFailureTimeout, gateway.RouteReplayOutcomeUnknown, 0)
 	case http.StatusTooManyRequests:
-		return rateLimited(retryAfterMilliseconds(response.Header.Get("Retry-After")))
+		return rateLimited(retryAfterMilliseconds(header.Get("Retry-After")))
 	case http.StatusRequestEntityTooLarge:
 		return failed(gateway.RouteFailureBudgetExhausted, gateway.RouteReplayNoSideEffect, 0)
 	case http.StatusServiceUnavailable:
 		// Only a 503 that names how long to wait is a refusal before
 		// processing; without a delay in seconds it is a server failure.
-		if retryAfter := retryAfterMilliseconds(response.Header.Get("Retry-After")); retryAfter != 0 {
+		if retryAfter := retryAfterMilliseconds(header.Get("Retry-After")); retryAfter != 0 {
 			return rateLimited(retryAfter)
 		}
 	}
-	if response.StatusCode >= 500 {
+	if status >= 500 {
 		return failed(gateway.RouteFailureProviderServer, gateway.RouteReplayOutcomeUnknown, 0)
 	}
 	return failed(gateway.RouteFailureInvalidResponse, gateway.RouteReplayNoSideEffect, 0)

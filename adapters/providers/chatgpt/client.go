@@ -1,7 +1,9 @@
 // Package chatgpt signs in with ChatGPT so that reviews can use a ChatGPT
 // plan. It registers this host with OpenAI through a browser sign-in, keeps
 // one owner-only credential record for each issued client ID, refreshes the
-// access token under a file lock, and revokes the session on sign-out.
+// access token under a file lock, and revokes the session on sign-out. It
+// also lists the account's models and classifies the errors OpenAI documents
+// for plan requests.
 //
 // Tokens appear only in the credential records, in requests to OpenAI, and in
 // the authorization URL handed to the caller's browser opener. They are never
@@ -73,8 +75,10 @@ var clientIDPattern = regexp.MustCompile(`^[A-Za-z0-9._~-]{1,256}$`)
 // Client signs in, refreshes and signs out ChatGPT accounts whose records
 // live in one credential folder.
 type Client struct {
-	dir        string
-	issuer     string
+	dir    string
+	issuer string
+	// api is the OpenAI API base URL that lists models.
+	api        string
 	httpClient *http.Client
 	now        func() time.Time
 	retryDelay time.Duration
@@ -100,6 +104,7 @@ func NewClient(dir string) (*Client, error) {
 	return &Client{
 		dir:        dir,
 		issuer:     issuer,
+		api:        resource,
 		httpClient: &http.Client{Transport: transport, Timeout: requestTimeout, CheckRedirect: refuseRedirect},
 		now:        time.Now,
 		retryDelay: time.Second,
