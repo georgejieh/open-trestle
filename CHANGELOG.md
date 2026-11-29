@@ -37,6 +37,8 @@ All notable changes to released versions of Open Trestle will be documented in t
   limit, as `trestle usage` works it out, with a meter and the command that sets the limit. They
   read only the usage folder. See [web UI](docs/web-ui.md) and
   [terminal app](docs/terminal-app.md).
+- The web UI searches the commands, the reviews of the history and their findings, with Ctrl-K
+  (Cmd-K on a Mac), `/` or the search field in the sidebar. See [web UI](docs/web-ui.md#search).
 - `trestle review` and the first review of `trestle init` end by printing how long the review took,
   for example `Review took 2m 14s.`, on standard error. Standard output is unchanged.
 - `trestle update` shows a spinner with the elapsed time while it downloads and verifies a release.

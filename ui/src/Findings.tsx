@@ -57,9 +57,10 @@ export interface Shown {
   title: string;
 }
 
-// Target is a finding whose discussion to show.
+// Target is a finding to show, or its discussion.
 export interface Target {
   finding: string;
+  chat: boolean;
 }
 
 interface Props {
@@ -72,11 +73,11 @@ interface Props {
   onUnauthorized: () => void;
 }
 
-function typing(target: EventTarget | null): boolean {
+export function typing(target: EventTarget | null): boolean {
   return (
     target instanceof HTMLElement &&
     (target.isContentEditable ||
-      ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+      target.matches("input:not([type='checkbox']), textarea, select"))
   );
 }
 
@@ -109,7 +110,14 @@ export function Findings({
     setFilter("all");
     setSelected(target?.finding ?? "");
     setDrilled(target !== null);
-    setChatting(target !== null);
+    setChatting(target?.chat ?? false);
+    if (target && !target.chat) {
+      if (narrow()) {
+        window.requestAnimationFrame(() => heading.current?.focus());
+      } else {
+        focusItem(target.finding);
+      }
+    }
   }, [review, target]);
 
   const shown =

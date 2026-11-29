@@ -87,6 +87,23 @@ export function RunningIcon() {
   );
 }
 
+export function SearchIcon() {
+  return (
+    <Svg>
+      <circle cx="7" cy="7" r="4.25" />
+      <path d="m10.25 10.25 3.25 3.25" />
+    </Svg>
+  );
+}
+
+export function PlayIcon() {
+  return (
+    <Svg size={20}>
+      <path d="M5 3.5v9l7.5-4.5Z" />
+    </Svg>
+  );
+}
+
 export function ArrowLeftIcon() {
   return (
     <Svg>

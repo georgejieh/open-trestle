@@ -318,6 +318,14 @@ const scenarios = {
     ]),
   },
   local: { home: home(history, []) },
+  "many-reviews": {
+    home: home(
+      Array.from({ length: 24 }, (_, index) => ({
+        ...history[index % 3],
+        id: `m${index}`,
+      })),
+    ),
+  },
   clean: {
     home: home([{ ...history[2], recorded_at: history[0].recorded_at }]),
   },

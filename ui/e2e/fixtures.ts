@@ -53,6 +53,17 @@ function spending(scenario: string, words: string): Screen {
   };
 }
 
+// openSearch opens the search with the keyboard and types the query.
+async function openSearch(page: Page, query: string): Promise<Locator> {
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.keyboard.press("Control+k");
+  const dialog = page.getByRole("dialog", { name: "Search" });
+  const input = dialog.getByRole("combobox");
+  await expect(input).toBeFocused();
+  await input.fill(query);
+  return dialog;
+}
+
 const waiting = "You can write again when the answer is here.";
 
 export const screens: Record<string, Screen> = {
@@ -82,6 +93,74 @@ export const screens: Record<string, Screen> = {
     open: async (page) => {
       await expect(page.getByText("1 problem found by doctor.")).toBeVisible();
       await expect(page.getByText("Spending")).toHaveCount(0);
+    },
+  },
+  search: {
+    scenario: "standard",
+    open: async (page) => {
+      await expect(page.getByText("Recent reviews")).toBeVisible();
+      const dialog = await openSearch(page, "");
+      await expect(dialog.getByRole("option")).toHaveCount(8);
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      const button = page.getByRole("button", { name: /^Search reviews/ });
+      await button.click();
+      await page.keyboard.press("Escape");
+      await expect(button).toBeFocused();
+      await page.keyboard.press("/");
+      await expect(dialog.getByRole("combobox")).toBeFocused();
+    },
+  },
+  "search-results": {
+    scenario: "standard",
+    open: async (page) => {
+      await expect(page.getByText("Recent reviews")).toBeVisible();
+      const dialog = await openSearch(page, "ro");
+      await expect(
+        dialog.getByRole("option", { name: /<script>alert/ }),
+      ).toBeVisible();
+      await page.keyboard.press("ArrowUp");
+      await expect(dialog.locator("[aria-selected='true']")).toBeInViewport();
+    },
+  },
+  "search-many": {
+    scenario: "many-reviews",
+    open: async (page) => {
+      await expect(page.getByText("Recent reviews")).toBeVisible();
+      const dialog = await openSearch(page, "e");
+      await expect(dialog.getByText("Findings, first 20 of 32")).toHaveCount(1);
+    },
+  },
+  "search-none": {
+    scenario: "standard",
+    open: async (page) => {
+      await expect(page.getByText("Recent reviews")).toBeVisible();
+      const dialog = await openSearch(page, "<b>nothing</b>");
+      await expect(
+        dialog.locator(".search-note").getByText("<b>nothing</b>"),
+      ).toBeVisible();
+    },
+  },
+  "search-loading": {
+    scenario: "loading",
+    open: async (page) => {
+      const dialog = await openSearch(page, "");
+      await expect(dialog.locator(".search-note")).toHaveText(
+        "Reading the reviews…",
+      );
+    },
+  },
+  "search-finding": {
+    scenario: "standard",
+    open: async (page) => {
+      await expect(page.getByText("Recent reviews")).toBeVisible();
+      const dialog = await openSearch(page, "totals.go");
+      await expect(dialog.getByRole("option")).toHaveCount(1);
+      await page.keyboard.press("Enter");
+      await expect(dialog).toHaveCount(0);
+      await expect(
+        page.getByRole("heading", { name: /^Totals skip/ }),
+      ).toBeVisible();
     },
   },
   start: {

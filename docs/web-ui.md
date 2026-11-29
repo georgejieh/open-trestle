@@ -60,6 +60,16 @@ The text of a finding and of an answer is model output, and it may quote the
 repository. The page shows it as plain text and never runs or applies it. Check
 a fix against the source before you use it.
 
+## Search
+
+The search field in the sidebar opens the search, and so do Ctrl-K (Cmd-K on a
+Mac) and `/` outside a text box. In a narrow window it is the magnifying glass
+at the top. It finds the commands, such as Review this branch or Doctor, the
+reviews of the history by branch, commit, time and result, and their findings by
+title and path. Every word you type has to match. The arrow keys move through
+the results, Enter opens one and Esc closes the search. The search runs in the
+page and sends nothing.
+
 ## Discussing a finding
 
 Beside a finding is its discussion with the checker, as

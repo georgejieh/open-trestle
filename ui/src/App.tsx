@@ -20,8 +20,14 @@ import {
   wait,
 } from "./api";
 import { Doctor, SetupInfo } from "./Doctor";
-import { Findings, type Shown, type Target } from "./Findings";
-import { location, recordedWhen, splitChange, verdict } from "./format";
+import { Findings, typing, type Shown, type Target } from "./Findings";
+import {
+  location,
+  modifierName,
+  recordedWhen,
+  splitChange,
+  verdict,
+} from "./format";
 import { HomeScreen } from "./Home";
 import {
   AlertIcon,
@@ -29,14 +35,17 @@ import {
   Diamond,
   DoctorIcon,
   HomeIcon,
+  PlayIcon,
   ProgressRing,
   ReviewsIcon,
   RunningIcon,
+  SearchIcon,
   SetupIcon,
 } from "./Icons";
 import { Skeleton } from "./parts";
 import { readEvents, type Plan } from "./progress";
 import { endOf, ReviewProgress, type RunState } from "./ReviewProgress";
+import { isSearchKey, SearchDialog, type SearchCommand } from "./Search";
 import { StartReview } from "./StartReview";
 import { useTurns } from "./turns";
 import type {
@@ -75,6 +84,7 @@ export function App({ hasToken }: { hasToken: boolean }) {
   const [conflict, setConflict] = useState(false);
   const [shown, setShown] = useState<Shown | null>(null);
   const [target, setTarget] = useState<Target | null>(null);
+  const [searching, setSearching] = useState(false);
   const changeRef = useRef("");
   changeRef.current = splitChange(home?.change ?? "")[0];
   const screenRef = useRef(screen);
@@ -288,6 +298,27 @@ export function App({ hasToken }: { hasToken: boolean }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [screen]);
 
+  // Ctrl-K (Cmd-K on a Mac), and / outside a text field, open the search.
+  useEffect(() => {
+    if (unauthorized) {
+      return undefined;
+    }
+    const onKey = (event: KeyboardEvent) => {
+      const slash =
+        event.key === "/" &&
+        !event.altKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !typing(event.target);
+      if (slash || isSearchKey(event)) {
+        event.preventDefault();
+        setSearching(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [unauthorized]);
+
   const go = (next: Screen) => {
     if (next === "doctor") {
       loadDoctor();
@@ -383,8 +414,16 @@ export function App({ hasToken }: { hasToken: boolean }) {
       }
       openRecord(record);
     }
-    setTarget({ finding });
+    setTarget({ finding, chat: true });
     setScreen("findings");
+  };
+
+  const openFound = (record: HistoryRecord, finding?: string) => {
+    openRecord(record);
+    if (finding !== undefined) {
+      setTarget({ finding, chat: false });
+    }
+    mainRef.current?.focus({ preventScroll: true });
   };
 
   const openFindings = () => {
@@ -437,6 +476,25 @@ export function App({ hasToken }: { hasToken: boolean }) {
       action: () => go("doctor"),
     },
   ];
+
+  const commands: SearchCommand[] = nav.map((item) => ({
+    label: item.label,
+    icon: item.icon,
+    run: item.action,
+  }));
+  if (running) {
+    commands.unshift({
+      label: "Watch the review",
+      icon: <RunningIcon />,
+      run: () => setScreen("review"),
+    });
+  } else if (home?.ready) {
+    commands.unshift({
+      label: "Review this branch",
+      icon: <PlayIcon />,
+      run: () => go("start"),
+    });
+  }
 
   let reviewRow = null;
   if (run) {
@@ -605,6 +663,20 @@ export function App({ hasToken }: { hasToken: boolean }) {
           </p>
           {home && <p className="sidebar-repo">{home.title}</p>}
         </div>
+        <button
+          type="button"
+          className="search-button"
+          aria-label="Search reviews, findings and commands"
+          aria-haspopup="dialog"
+          aria-keyshortcuts={
+            modifierName() === "Cmd" ? "Meta+K /" : "Control+K /"
+          }
+          onClick={() => setSearching(true)}
+        >
+          <SearchIcon />
+          <span className="search-label">Search</span>
+          <kbd>{modifierName()} K</kbd>
+        </button>
         {running ? [reviewRow, turnRow] : [turnRow, reviewRow]}
         <nav aria-label="Main" className="nav">
           <ul>
@@ -637,6 +709,15 @@ export function App({ hasToken }: { hasToken: boolean }) {
       >
         {body}
       </main>
+      {searching && (
+        <SearchDialog
+          commands={commands}
+          history={home?.history ?? null}
+          error={homeError !== ""}
+          onOpen={openFound}
+          onClose={() => setSearching(false)}
+        />
+      )}
     </div>
   );
 }

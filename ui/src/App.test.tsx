@@ -356,6 +356,104 @@ describe("spending", () => {
   });
 });
 
+describe("search", () => {
+  const press = (key: string, rest = {}, target: Element = document.body) =>
+    fireEvent.keyDown(target, { key, ...rest });
+  const input = () => screen.queryByRole("combobox");
+
+  it("opens with Ctrl-K, with / outside a field and from the sidebar", async () => {
+    mockServer(defaults());
+    render(<App hasToken />);
+    await screen.findByText("Recent reviews");
+    const button = screen.getByRole("button", { name: /^Search reviews/ });
+    button.focus();
+    for (const show of [
+      () => press("k", { ctrlKey: true }),
+      () => press("/"),
+      () => fireEvent.click(button),
+    ]) {
+      show();
+      expect(input()).toHaveFocus();
+      press("k", { ctrlKey: true }, input()!);
+      expect(input()).toBeNull();
+      expect(button).toHaveFocus();
+    }
+    press("k");
+    press("k", { metaKey: true });
+    press("/", { ctrlKey: true });
+    expect(input()).toBeNull();
+  });
+
+  it("uses Cmd-K on a Mac", async () => {
+    vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+    mockServer(defaults());
+    render(<App hasToken />);
+    await screen.findByText("Cmd K");
+    press("k", { ctrlKey: true });
+    expect(input()).toBeNull();
+    press("k", { metaKey: true });
+    expect(input()).toHaveFocus();
+  });
+
+  it("leaves / to a text field", async () => {
+    mockServer(defaults());
+    render(<App hasToken />);
+    await openStart();
+    const note = screen.getByRole("textbox");
+    press("/", {}, note);
+    expect(input()).toBeNull();
+    press("/", {}, screen.getByRole("switch", { name: "Repository checks" }));
+    expect(input()).toHaveFocus();
+  });
+
+  it("opens the finding that was chosen", async () => {
+    const two = review({
+      findings: ["f1", "f2"].map((identity, index) => ({
+        ...review().findings[0]!,
+        rank: index + 1,
+        identity,
+        title: `Problem ${identity}`,
+      })),
+    });
+    mockServer({
+      ...defaults(),
+      "GET /api/home": () => ({
+        ...home(),
+        history: [
+          ...home().history,
+          { id: "r3", recorded_at: "2026-01-02T10:00:00Z", review: two },
+        ],
+      }),
+    });
+    render(<App hasToken />);
+    await screen.findByText("Recent reviews");
+    press("/");
+    fireEvent.change(input()!, { target: { value: "problem f2" } });
+    press("Enter", {}, input()!);
+    expect(
+      await screen.findByRole("heading", { name: "Problem f2" }),
+    ).toBeInTheDocument();
+    expect(input()).toBeNull();
+    await waitFor(() =>
+      expect(document.activeElement).toHaveTextContent("Problem f2"),
+    );
+  });
+
+  it("runs a command, and leaves out a review without a setup", async () => {
+    mockServer({
+      ...defaults(),
+      "GET /api/home": () => ({ ...home(), ready: false, history: [] }),
+    });
+    render(<App hasToken />);
+    await screen.findByText("Setup needed");
+    press("/");
+    expect(screen.queryByText("Review this branch")).toBeNull();
+    fireEvent.change(input()!, { target: { value: "doc" } });
+    press("Enter", {}, input()!);
+    expect(await screen.findByText("No problems")).toBeInTheDocument();
+  });
+});
+
 async function openStart() {
   fireEvent.click(
     await screen.findByRole("button", { name: "Review this branch" }),
