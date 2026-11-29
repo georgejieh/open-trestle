@@ -140,10 +140,14 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("token", () => {
   it("is removed from the address, sent as a header and never stored", async () => {
+    // Node's own web storage can stand in for the browser's, so the check
+    // is that nothing was written to any storage at all.
+    const storageWrites = vi.spyOn(Storage.prototype, "setItem");
     window.history.replaceState(null, "", `/#token=${token}`);
     expect(takeToken()).toBe(true);
     expect(window.location.hash).toBe("");
@@ -163,8 +167,7 @@ describe("token", () => {
       expect(headers.Authorization).toBe(`Bearer ${token}`);
       expect(String(call[0])).not.toContain(token);
     }
-    expect(window.localStorage.length).toBe(0);
-    expect(window.sessionStorage.length).toBe(0);
+    expect(storageWrites).not.toHaveBeenCalled();
     expect(document.cookie).toBe("");
   });
 
