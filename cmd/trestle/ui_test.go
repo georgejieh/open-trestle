@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"io"
@@ -60,5 +61,51 @@ func TestUIRefusesBadFlags(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := runUI(context.Background(), []string{"--port", "70000"}, &stdout, &stderr); code != 2 || !strings.HasPrefix(stderr.String(), "usage: trestle ui") {
 		t.Fatalf("exit=%d %s", code, stderr.String())
+	}
+}
+
+func TestUISaysWhyItIsStillStopping(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	var out bytes.Buffer
+	stopped := sayWhyStopping(ctx, &out, time.Hour)
+	cancel()
+	stopped()
+	if out.Len() != 0 {
+		t.Fatalf("a quick stop said %q", out.String())
+	}
+	read, write := io.Pipe()
+	stopped = sayWhyStopping(ctx, write, 0)
+	line, err := bufio.NewReader(read).ReadString('\n')
+	if err != nil || !strings.HasPrefix(line, "Stopping: ") {
+		t.Fatalf("a slow stop said %q, %v", line, err)
+	}
+	stopped()
+}
+
+// stuckWriter never returns from a write until it is released.
+type stuckWriter struct{ entered, release chan struct{} }
+
+func (w stuckWriter) Write(b []byte) (int, error) {
+	close(w.entered)
+	<-w.release
+	return len(b), nil
+}
+
+func TestUIStopsWhileItsNoticeIsNotRead(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	w := stuckWriter{make(chan struct{}), make(chan struct{})}
+	defer close(w.release)
+	stopped := sayWhyStopping(ctx, w, 0)
+	<-w.entered
+	ended := make(chan struct{})
+	go func() {
+		defer close(ended)
+		stopped()
+	}()
+	select {
+	case <-ended:
+	case <-time.After(5 * time.Second):
+		t.Fatal("a notice that nobody reads holds the exit")
 	}
 }

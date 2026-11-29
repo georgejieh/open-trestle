@@ -14,7 +14,9 @@ trestle ui --port 8765  # listens on 127.0.0.1:8765 instead of a free port
 
 `trestle ui` keeps running until you press Ctrl-C. Closing the browser tab
 does not stop it, and a review or a checker's answer on its way carries on when
-you reload the page. Ctrl-C stops both; a request already sent is still counted.
+you reload the page. Ctrl-C stops both and waits, up to about a minute and a
+half, until a request already sent is counted. A second Ctrl-C ends it at once,
+and then that cost may be missing.
 
 ## Screens
 
