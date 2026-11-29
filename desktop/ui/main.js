@@ -47,7 +47,7 @@ async function run(text, call, row) {
   } catch (problem) {
     // The folder may have left the list, so the row may be gone.
     const path = row?.dataset.path;
-    await load();
+    await load().catch(() => {});
     showProblem(problem);
     (rowFor(path) ?? choose).focus();
   } finally {
@@ -62,7 +62,12 @@ const rowFor = (path) => rows().find((open) => open.parentElement.dataset.path =
 async function remove(path) {
   if (busy) return;
   const index = rows().indexOf(rowFor(path));
-  render((await invoke("list_recent", { forget: path })).recent);
+  try {
+    render((await invoke("list_recent", { forget: path })).recent);
+  } catch (problem) {
+    showProblem(problem);
+    return;
+  }
   (rows()[Math.min(index, rows().length - 1)] ?? choose).focus();
 }
 
