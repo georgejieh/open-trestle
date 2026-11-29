@@ -150,6 +150,11 @@ func TestHomeRowsMarkWhatNeedsActionAndTheUpdate(t *testing.T) {
 	if !home.Ready || home.Change != "review → main · 1 commit · 1 file changed, 1 insertion(+), 1 deletion(-)" {
 		t.Fatalf("home %+v", home)
 	}
+	// The page reads the history as a list, so a setup without reviews has an
+	// empty one.
+	if home.History == nil || len(home.History) != 0 {
+		t.Fatalf("history %#v", home.History)
+	}
 	want := map[string][3]string{
 		"Key":      {"fail", "OPEN_TRESTLE_PROVIDER_REMOTE_TEST (not set)", "trestle keys set OPEN_TRESTLE_PROVIDER_REMOTE_TEST"},
 		"Spending": {"fail", "$12.00 of your $10.00 monthly limit", "trestle usage"},
