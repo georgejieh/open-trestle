@@ -252,6 +252,18 @@ describe("home", () => {
     ).toBeInTheDocument();
   });
 
+  it("skips to the content without changing the address", async () => {
+    mockServer(defaults());
+    render(<App hasToken />);
+    await screen.findByText("Recent reviews");
+    const address = window.location.href;
+    const link = screen.getByRole("link", { name: "Skip to content" });
+    link.focus();
+    expect(fireEvent.click(link)).toBe(false);
+    expect(screen.getByRole("main")).toHaveFocus();
+    expect(window.location.href).toBe(address);
+  });
+
   it("teaches the first review when there is no history", async () => {
     mockServer({
       ...defaults(),

@@ -516,7 +516,16 @@ export function App({ hasToken }: { hasToken: boolean }) {
 
   return (
     <div className="app">
-      <a className="skip-link" href="#main">
+      <a
+        className="skip-link"
+        href="#main"
+        onClick={(event) => {
+          // The address stays as it is: a fragment in it would be read as
+          // the key when the page loads again.
+          event.preventDefault();
+          mainRef.current?.focus();
+        }}
+      >
         Skip to content
       </a>
       <header className="sidebar">

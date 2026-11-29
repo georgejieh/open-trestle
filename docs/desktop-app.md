@@ -84,9 +84,12 @@ reads the address from the first line `trestle ui` prints.
 
 ## How it is protected
 
-- The window shows only two things: the app's own page and the address of
-  the `trestle ui` it started, on `127.0.0.1` and that one port. It refuses
-  any other address and every new window, and opens nothing in your browser.
+- The window loads only two things: the app's own files, and the page at the
+  address that the `trestle ui` it started printed, with the session's key. It
+  refuses every other page and address, also on the same port, and every new
+  window, and opens nothing in your browser. The web view's own refresh (F5 on
+  Windows, or in its context menu) would lose the key, so it is refused too;
+  **Reload** in the menu keeps it.
 - The `trestle ui` page cannot call the app. Only the app's own page may ask
   it to list the recent repositories (or drop one from the list), open the
   folder picker or open a recent repository, and it can open only a folder you

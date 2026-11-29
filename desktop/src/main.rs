@@ -111,12 +111,22 @@ fn same_origin(a: &Url, b: &Url) -> bool {
         && a.port_or_known_default() == b.port_or_known_default()
 }
 
-/// Reports whether the window may load url while allowed is the page it
-/// shows. The `trestle ui` page drops its key from the address once it has
-/// read it, so a load of that origin without a fragment is a reload that
-/// would lose the key; Reload in the menu loads the address with the key again.
+/// Reports whether the window may load url while allowed is the page it shows.
+/// The `trestle ui` page drops its key from the address once it has read it,
+/// so loading the address it then has, as the web view's own reload does,
+/// would lose the key.
 fn may_load(allowed: &Url, url: &Url) -> bool {
-    same_origin(allowed, url) && (allowed.fragment().is_none() || url.fragment().is_some())
+    if allowed.fragment().is_none() {
+        return same_origin(allowed, url);
+    }
+    let without_reload = |url: &Url| {
+        let mut url = url.clone();
+        if url.query() == Some(RELOAD_QUERY) {
+            url.set_query(None);
+        }
+        url
+    };
+    without_reload(allowed) == without_reload(url)
 }
 
 /// Where Tauri serves the bundled page.
@@ -516,11 +526,23 @@ mod tests {
         assert!(!may_load(&picker, &address));
 
         assert!(may_load(&address, &address));
-        assert!(may_load(&address, &page("http://127.0.0.1:41234/#main")));
-        assert!(
-            !may_load(&address, &page("http://127.0.0.1:41234/")),
-            "a reload would lose the key"
-        );
+        let mut reloaded = address.clone();
+        reloaded.set_query(Some(RELOAD_QUERY));
+        assert!(may_load(&address, &reloaded));
+        assert!(may_load(&reloaded, &reloaded));
+        assert!(may_load(&reloaded, &address));
+        for other in [
+            "http://127.0.0.1:41234/",
+            "http://127.0.0.1:41234/?reload",
+            "http://127.0.0.1:41234/#main",
+            "http://127.0.0.1:41234/#token=abd",
+            "http://127.0.0.1:41234/?other#token=abc",
+            "http://127.0.0.1:41234/other#token=abc",
+            "http://someone@127.0.0.1:41234/#token=abc",
+        ] {
+            assert!(!may_load(&address, &page(other)), "{other}");
+            assert!(!may_load(&reloaded, &page(other)), "{other}");
+        }
         assert!(!may_load(&address, &picker));
         for other in [
             "http://127.0.0.1:41235/#token=abc",
