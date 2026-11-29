@@ -109,6 +109,11 @@ export function cost(review: Review): string {
   return `$${(review.cost_micro_usd / 1e6).toFixed(2)}`;
 }
 
+// sentence starts text with a capital letter.
+export function sentence(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 export function shortCommit(commit: string): string {
   return commit.length > 7 ? commit.slice(0, 7) : commit;
 }

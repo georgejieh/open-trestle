@@ -332,6 +332,9 @@ createServer((request, response) => {
   if (path === "/api/reviews" && request.method === "POST") {
     return json(response, 409, { error: "a review is already running" });
   }
+  if (path === "/api/discussions" && request.method === "GET") {
+    return json(response, 200, { turns: scenario.turns ?? [] });
+  }
   if (path === `/api/reviews/${runId}/events` && scenario.run) {
     const { events, result } = scenario.run;
     if (url.searchParams.get("from") === "0") {

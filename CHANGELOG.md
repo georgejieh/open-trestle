@@ -29,6 +29,10 @@ All notable changes to released versions of Open Trestle will be documented in t
   `trestle discuss` does, for past reviews and one that just finished: a multi-line message, an
   optional re-check, and the answer with its verdict and cost. See
   [terminal app](docs/terminal-app.md#discussing-a-finding).
+- The web UI discusses a finding with the checker beside the finding, as `trestle discuss` does. An
+  answer on its way carries on when the page reloads, and stopping `trestle ui` waits for the review
+  and the answer it stops, so that a request already sent is counted. See
+  [web UI](docs/web-ui.md#discussing-a-finding).
 - `trestle review` and the first review of `trestle init` end by printing how long the review took,
   for example `Review took 2m 14s.`, on standard error. Standard output is unchanged.
 - `trestle update` shows a spinner with the elapsed time while it downloads and verifies a release.

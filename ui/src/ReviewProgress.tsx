@@ -39,7 +39,8 @@ interface Props {
   onFindings: () => void;
 }
 
-function useNow(active: boolean): number {
+// useNow is the time, again each second while active.
+export function useNow(active: boolean): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!active) {

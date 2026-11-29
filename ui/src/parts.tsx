@@ -176,15 +176,22 @@ export function VerdictBanner({
   );
 }
 
-// SeverityBadge names a finding's severity; an advisory finding gets a
-// separate quiet marker.
-export function SeverityBadge({ finding }: { finding: Finding }) {
+// SeverityBadge names a finding's severity; an advisory finding and one that
+// its discussion withdrew get a separate quiet marker.
+export function SeverityBadge({
+  finding,
+  withdrawn = false,
+}: {
+  finding: Finding;
+  withdrawn?: boolean;
+}) {
   return (
     <span className="severity">
       <span className={`badge badge-${finding.severity}`}>
         {severityName(finding.severity)}
       </span>
       {!finding.blocking && <span className="advisory">Advisory</span>}
+      {withdrawn && <span className="advisory">Withdrawn</span>}
     </span>
   );
 }

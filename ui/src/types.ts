@@ -72,6 +72,51 @@ export interface HistoryRecord {
   id: string;
   recorded_at: string;
   review: Review;
+  discussions?: Discussion[];
+}
+
+export interface DiscussionRequest {
+  record_id: string;
+  finding: string;
+  message: string;
+  recheck?: boolean;
+}
+
+export interface DiscussionTurn {
+  at: string;
+  message: string;
+  recheck?: boolean;
+  answer: string;
+  verdict: "stands" | "withdrawn" | "unclear";
+  cost_micro_usd: number;
+  cost_known: boolean;
+}
+
+export interface Discussion {
+  finding: string;
+  withdrawn?: boolean;
+  turns: DiscussionTurn[];
+}
+
+// A result may carry both a turn and a problem: the checker answered, but
+// the answer was not kept.
+export interface DiscussionResult {
+  code: number;
+  problem?: string;
+  hint?: string;
+  turn?: DiscussionTurn;
+  discussion?: Discussion;
+  notices?: string[];
+}
+
+// Turn is a message of this session: on its way to the checker until it has
+// a result.
+export interface Turn {
+  id: string;
+  request: DiscussionRequest;
+  started_at: string;
+  stopping?: boolean;
+  result?: DiscussionResult;
 }
 
 export interface Home {

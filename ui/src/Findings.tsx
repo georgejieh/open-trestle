@@ -1,5 +1,12 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { getSource, isUnauthorized } from "./api";
+import { Chat } from "./Chat";
 import {
   commitOf,
   cost,
@@ -12,7 +19,7 @@ import {
   severityName,
   shortCommit,
 } from "./format";
-import { ArrowLeftIcon, CheckIcon, Trestle } from "./Icons";
+import { ArrowLeftIcon, CheckIcon, RunningIcon, Trestle } from "./Icons";
 import {
   Commands,
   CopyButton,
@@ -20,13 +27,17 @@ import {
   Skeleton,
   VerdictBanner,
 } from "./parts";
-import type { Finding, Review } from "./types";
+import { chatOf, type Talk } from "./turns";
+import type { Discussion, Finding, Home, Review, Turn } from "./types";
 
 // context is how many lines show around a finding's lines.
 const context = 3;
 
 // Below this width the list and the detail are one drill-down.
 const drillQuery = "(max-width: 1023px)";
+
+// Below this width the discussion takes the place of the finding.
+const chatQuery = "(max-width: 1199px)";
 
 const severities = ["high", "medium", "low", "hint"] as const;
 type Filter = "all" | (typeof severities)[number];
@@ -36,10 +47,27 @@ interface SourceEntry {
   error?: string;
 }
 
-interface Props {
-  review: Review | null;
-  title: string;
+// Shown is the review on this screen; recordId is empty when it was not
+// saved, and discussions are the ones kept when it was opened.
+export interface Shown {
+  review: Review;
+  recordId: string;
+  discussions: Discussion[];
   when: string;
+  title: string;
+}
+
+// Target is a finding whose discussion to show.
+export interface Target {
+  finding: string;
+}
+
+interface Props {
+  shown: Shown | null;
+  target: Target | null;
+  home: Home | null;
+  talk: Talk;
+  onOpenTurn: (turn: Turn) => void;
   onHome: () => void;
   onUnauthorized: () => void;
 }
@@ -52,29 +80,37 @@ function typing(target: EventTarget | null): boolean {
   );
 }
 
-function narrow(): boolean {
-  return window.matchMedia?.(drillQuery).matches ?? false;
+function narrow(query = drillQuery): boolean {
+  return window.matchMedia?.(query).matches ?? false;
 }
 
 export function Findings({
-  review,
-  title,
-  when,
+  shown: opened,
+  target,
+  home,
+  talk,
+  onOpenTurn,
   onHome,
   onUnauthorized,
 }: Props) {
+  const review = opened?.review ?? null;
+  const title = opened?.title ?? "";
+  const when = opened?.when ?? "";
+  const recordId = opened?.recordId ?? "";
   const [filter, setFilter] = useState<Filter>("all");
   const [selected, setSelected] = useState("");
   const [drilled, setDrilled] = useState(false);
+  const [chatting, setChatting] = useState(false);
   const [sources, setSources] = useState<Record<string, SourceEntry>>({});
   const heading = useRef<HTMLHeadingElement>(null);
   const list = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
     setFilter("all");
-    setSelected("");
-    setDrilled(false);
-  }, [review]);
+    setSelected(target?.finding ?? "");
+    setDrilled(target !== null);
+    setChatting(target !== null);
+  }, [review, target]);
 
   const shown =
     review?.findings.filter(
@@ -83,6 +119,13 @@ export function Findings({
   const finding = shown.find((item) => item.identity === selected) ?? shown[0];
   const sourceKey =
     review && finding ? `${commitOf(review, finding)}:${finding.path}` : "";
+
+  const kept = [
+    opened?.discussions ?? [],
+    home?.history.find((record) => record.id === recordId)?.discussions ?? [],
+  ];
+  const chatAbout = (item: Finding) =>
+    chatOf(recordId, item.identity, kept, talk.turns);
 
   useEffect(() => {
     if (!review || !finding || sourceKey === "" || sources[sourceKey]) {
@@ -125,6 +168,7 @@ export function Findings({
   const select = (item: Finding) => {
     setSelected(item.identity);
     setDrilled(true);
+    setChatting(false);
     if (narrow()) {
       window.requestAnimationFrame(() => heading.current?.focus());
     }
@@ -137,8 +181,13 @@ export function Findings({
     }
   };
 
+  const closeChat = () => {
+    setChatting(false);
+    window.requestAnimationFrame(() => heading.current?.focus());
+  };
+
   // J and K, or the arrow keys in the list, move between findings; Escape
-  // goes back from a finding to the list.
+  // goes back from a discussion to its finding, and from there to the list.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (
@@ -148,6 +197,11 @@ export function Findings({
         event.metaKey ||
         typing(event.target)
       ) {
+        return;
+      }
+      if (event.key === "Escape" && chatting && narrow(chatQuery)) {
+        event.preventDefault();
+        closeChat();
         return;
       }
       if (event.key === "Escape" && drilled && narrow()) {
@@ -172,6 +226,7 @@ export function Findings({
       const next = shown[Math.min(Math.max(index + step, 0), shown.length - 1)];
       if (next) {
         setSelected(next.identity);
+        setChatting(false);
         if (inList || !narrow()) {
           focusItem(next.identity);
         }
@@ -215,6 +270,13 @@ export function Findings({
     title !== ""
       ? title
       : `Review from ${when.replace(/^(Today|Yesterday)/, (day) => day.toLowerCase()) || "the history"}`;
+
+  const chat = finding && chatAbout(finding);
+  const layout = [
+    "findings-layout",
+    drilled ? "is-drilled" : "",
+    chatting ? "is-chatting" : "",
+  ];
 
   const extras = (
     <>
@@ -264,7 +326,7 @@ export function Findings({
   );
 
   return (
-    <div className="findings">
+    <div className={chatting ? "findings is-chatting" : "findings"}>
       <header className="findings-head">
         <div className="findings-title">
           <h1 className="title" data-align="findings">
@@ -304,9 +366,7 @@ export function Findings({
           {extras}
         </div>
       ) : (
-        <div
-          className={drilled ? "findings-layout is-drilled" : "findings-layout"}
-        >
+        <div className={layout.filter((name) => name !== "").join(" ")}>
           <div className="findings-list">
             {present.length > 1 && (
               <div className="segmented" role="group" aria-label="Severity">
@@ -337,7 +397,10 @@ export function Findings({
                     aria-current={item === finding ? "true" : undefined}
                     onClick={() => select(item)}
                   >
-                    <SeverityBadge finding={item} />
+                    <SeverityBadge
+                      finding={item}
+                      withdrawn={chatAbout(item).withdrawn}
+                    />
                     <span className="finding-item-title" data-align="findings">
                       {item.title}
                     </span>
@@ -352,20 +415,47 @@ export function Findings({
             </p>
           </div>
 
-          {finding && (
+          {finding && chat && (
             <Detail
+              key={finding.identity}
               review={review}
               finding={finding}
+              withdrawn={chat.withdrawn}
+              discuss={
+                <button
+                  type="button"
+                  className="button chat-open"
+                  onClick={() => setChatting(true)}
+                >
+                  {chat.pending && <RunningIcon />}
+                  {chat.pending
+                    ? "The checker is answering"
+                    : chat.turns.length > 0
+                      ? `Discussion: ${plural(chat.turns.length, "message", "messages")}`
+                      : "Discuss this finding"}
+                </button>
+              }
               source={sources[sourceKey]}
               heading={heading}
               onBack={back}
             />
           )}
 
-          {/* The finding chat panel joins this column later. */}
-          <div className="findings-aside">
-            {finding && <About finding={finding} />}
-          </div>
+          {finding && chat && (
+            <div className="findings-aside">
+              <Chat
+                key={`${recordId}:${finding.identity}`}
+                recordId={recordId}
+                finding={finding}
+                chat={chat}
+                home={home}
+                talk={talk}
+                open={chatting}
+                onBack={closeChat}
+                onOpenTurn={onOpenTurn}
+              />
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -379,7 +469,11 @@ function About({ finding }: { finding: Finding }) {
     return null;
   }
   return (
-    <section className="about" aria-label="About this finding">
+    <section
+      className="detail-section about"
+      aria-label="About this finding"
+      data-align="detail"
+    >
       <dl>
         {reviewers.length > 0 && (
           <div>
@@ -413,12 +507,22 @@ function About({ finding }: { finding: Finding }) {
 interface DetailProps {
   review: Review;
   finding: Finding;
+  withdrawn: boolean;
+  discuss: ReactNode;
   source: SourceEntry | undefined;
   heading: RefObject<HTMLHeadingElement | null>;
   onBack: () => void;
 }
 
-function Detail({ review, finding, source, heading, onBack }: DetailProps) {
+function Detail({
+  review,
+  finding,
+  withdrawn,
+  discuss,
+  source,
+  heading,
+  onBack,
+}: DetailProps) {
   const [showTest, setShowTest] = useState("");
   const checks = (review.model_checks ?? []).filter(
     (check) => check.finding === finding.identity,
@@ -434,7 +538,7 @@ function Detail({ review, finding, source, heading, onBack }: DetailProps) {
         All findings
       </button>
       <div className="detail-head" data-align="detail">
-        <SeverityBadge finding={finding} />
+        <SeverityBadge finding={finding} withdrawn={withdrawn} />
         <h2 id="finding-title" className="title-2" tabIndex={-1} ref={heading}>
           {finding.title}
         </h2>
@@ -442,6 +546,7 @@ function Detail({ review, finding, source, heading, onBack }: DetailProps) {
           <span className="mono-small">{location(finding)}</span>
           <span> · {where.join(", ")}</span>
         </p>
+        {discuss}
       </div>
       <p className="claim prewrap" data-align="detail">
         {finding.claim}
@@ -521,6 +626,8 @@ function Detail({ review, finding, source, heading, onBack }: DetailProps) {
           </section>
         );
       })}
+
+      <About finding={finding} />
 
       <p className="caption muted" data-align="detail">
         Check the fix against the source before you apply it. Open Trestle never

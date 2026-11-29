@@ -18,6 +18,7 @@ import (
 type fakeBackend struct {
 	requests []reviewapp.ReviewRequest
 	runs     []*reviewapp.Run
+	discuss  func(context.Context, reviewapp.DiscussionRequest) reviewapp.DiscussionResult
 }
 
 func (f *fakeBackend) Home(context.Context) reviewapp.Home {
@@ -36,6 +37,10 @@ func (f *fakeBackend) Source(_ context.Context, commit, path string) ([]string, 
 		return nil, errors.New("the file is not in that commit")
 	}
 	return []string{"package calc"}, nil
+}
+
+func (f *fakeBackend) Discuss(ctx context.Context, request reviewapp.DiscussionRequest) reviewapp.DiscussionResult {
+	return f.discuss(ctx, request)
 }
 
 func (f *fakeBackend) Doctor(context.Context) []reviewapp.Section {
@@ -75,8 +80,31 @@ func do(t *testing.T, server *Server, method, path, token, body string, edit fun
 		edit(request)
 	}
 	recorder := httptest.NewRecorder()
-	server.ServeHTTP(recorder, request)
+	server.ServeHTTP(lockedWriter{recorder, t, server}, request)
 	return recorder
+}
+
+// lockedWriter fails its test when an answer is written under the server's
+// lock, where a client that does not read it would stop the server.
+type lockedWriter struct {
+	*httptest.ResponseRecorder
+	t      *testing.T
+	server *Server
+}
+
+func (w lockedWriter) Write(b []byte) (int, error) {
+	free := make(chan struct{})
+	go func() {
+		w.server.mu.Lock()
+		defer w.server.mu.Unlock()
+		close(free)
+	}()
+	select {
+	case <-free:
+	case <-time.After(time.Second):
+		w.t.Error("an answer is written under the server's lock")
+	}
+	return w.ResponseRecorder.Write(b)
 }
 
 func TestRequestsNeedTheTokenAndTheLoopbackHost(t *testing.T) {

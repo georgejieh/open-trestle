@@ -1,4 +1,11 @@
-import type { EventsPage, Home, ReviewRequest, Section } from "./types";
+import type {
+  DiscussionRequest,
+  EventsPage,
+  Home,
+  ReviewRequest,
+  Section,
+  Turn,
+} from "./types";
 
 // The token lives only in this variable: never in storage, cookies, the
 // address or a log.
@@ -78,6 +85,24 @@ export function getDoctor(): Promise<Section[]> {
   return request<Section[]>("/api/doctor");
 }
 
+// errorText words a failed request.
+export function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+// retryDelay is how long a long poll waits after a failed request.
+export const retryDelay = 2000;
+
+export function wait(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = window.setTimeout(resolve, ms);
+    signal.addEventListener("abort", () => {
+      window.clearTimeout(timer);
+      resolve();
+    });
+  });
+}
+
 export async function startReview(body: ReviewRequest): Promise<string> {
   const sent: ReviewRequest = {
     checks: body.checks,
@@ -111,6 +136,27 @@ export function reviewEvents(
 
 export async function cancelReview(id: string): Promise<void> {
   await request<unknown>(`/api/reviews/${encodeURIComponent(id)}/cancel`, {
+    method: "POST",
+  });
+}
+
+export function sendTurn(body: DiscussionRequest): Promise<Turn> {
+  return request<Turn>("/api/discussions", { method: "POST", body });
+}
+
+export async function listTurns(): Promise<Turn[]> {
+  const answer = await request<{ turns: Turn[] }>("/api/discussions");
+  return answer.turns;
+}
+
+export function readTurn(id: string, signal: AbortSignal): Promise<Turn> {
+  return request<Turn>(`/api/discussions/${encodeURIComponent(id)}`, {
+    signal,
+  });
+}
+
+export async function cancelTurn(id: string): Promise<void> {
+  await request<unknown>(`/api/discussions/${encodeURIComponent(id)}/cancel`, {
     method: "POST",
   });
 }
