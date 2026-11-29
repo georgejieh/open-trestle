@@ -772,6 +772,15 @@ func (rmIndexSource) ContextPlan(context.Context, evidence.RepositoryIdentity, e
 	}, nil
 }
 
+// FocusedContextPlan is ContextPlan for a.go, and nothing for other files.
+func (s rmIndexSource) FocusedContextPlan(ctx context.Context, repository evidence.RepositoryIdentity, base, head evidence.RevisionIdentity, paths []string) (review.ContextPlan, error) {
+	plan, err := s.ContextPlan(ctx, repository, base, head)
+	if !slices.Contains(paths, "a.go") {
+		plan.Items, plan.Changed = nil, nil
+	}
+	return plan, err
+}
+
 func rmRevisions(t *testing.T, f *rmModelFixture) (evidence.RevisionIdentity, evidence.RevisionIdentity) {
 	t.Helper()
 	base, err := evidence.NewRevisionIdentity(evidence.RevisionKindGitCommit, evidence.RevisionAlgorithmSHA1, f.base)

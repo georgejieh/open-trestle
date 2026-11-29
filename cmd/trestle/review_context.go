@@ -142,7 +142,7 @@ func (c *reviewIndexContext) ContextPlan(ctx context.Context, _ evidence.Reposit
 	c.once.Do(func() {
 		bounded, cancel := review.WithContextPlanDeadline(ctx)
 		defer cancel()
-		c.plan, c.err = c.load(bounded)
+		c.plan, c.err = c.load(bounded, nil)
 		// load leaves out the checks when reading them fails, so a plan
 		// that ran past the bound is abandoned even when it returned.
 		if review.ContextPlanAbandoned(ctx, bounded) {
@@ -152,7 +152,23 @@ func (c *reviewIndexContext) ContextPlan(ctx context.Context, _ evidence.Reposit
 	return c.plan, c.err
 }
 
-func (c *reviewIndexContext) load(ctx context.Context) (review.ContextPlan, error) {
+// FocusedContextPlan is ContextPlan for the changes to paths alone, planned
+// on each call.
+func (c *reviewIndexContext) FocusedContextPlan(ctx context.Context, _ evidence.RepositoryIdentity, base, head evidence.RevisionIdentity, paths []string) (review.ContextPlan, error) {
+	if base != c.base || head != c.head {
+		return review.ContextPlan{}, errors.New("the review range is not the prepared one")
+	}
+	bounded, cancel := review.WithContextPlanDeadline(ctx)
+	defer cancel()
+	plan, err := c.load(bounded, paths)
+	if review.ContextPlanAbandoned(ctx, bounded) {
+		return review.UnavailableContextPlan(review.ContextIndexOverBudget), nil
+	}
+	return plan, err
+}
+
+// load plans for the whole change, or for the changes to paths alone.
+func (c *reviewIndexContext) load(ctx context.Context, paths []string) (review.ContextPlan, error) {
 	headGraph, err := c.session.index.Load(ctx, c.session.algorithm, c.head.Digest())
 	if errors.Is(err, repoindex.ErrNotIndexed) {
 		return review.UnavailableContextPlan(review.ContextIndexOverBudget), nil
@@ -171,7 +187,12 @@ func (c *reviewIndexContext) load(ctx context.Context) (review.ContextPlan, erro
 	if err != nil {
 		return review.ContextPlan{}, err
 	}
-	plan, err := reviewcontext.Plan(ctx, headGraph, baseGraph, changes, reviewcontext.DefaultLimits())
+	var plan review.ContextPlan
+	if len(paths) > 0 {
+		plan, err = reviewcontext.PlanFiles(ctx, headGraph, baseGraph, changes, paths, reviewcontext.DefaultLimits())
+	} else {
+		plan, err = reviewcontext.Plan(ctx, headGraph, baseGraph, changes, reviewcontext.DefaultLimits())
+	}
 	if err != nil {
 		return review.ContextPlan{}, err
 	}

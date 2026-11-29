@@ -64,6 +64,8 @@ type Handler struct {
 	budget review.ContextBudget
 	// checkRuns are bound by WithCheckRuns.
 	checkRuns review.CheckRuns
+	// focus is bound by WithFindingFocus; nil assembles the whole change.
+	focus *findingFocus
 }
 
 func NewHandler(store artifact.Store, clock artifact.Clock, authorizer GenerationAuthorizer, sanitizer review.GenerationRequestSanitizer) (*Handler, error) {
@@ -130,7 +132,11 @@ func (h *Handler) deriveIdentity() string {
 	if !nilInterface(h.index) {
 		index = h.index.Identity()
 	}
-	return deriveHandlerIdentity(h.authorizer.Identity(), h.sanitizer.Identity(), h.specialist, intent, index, h.budget, h.checkRuns.Identity())
+	identity := deriveHandlerIdentity(h.authorizer.Identity(), h.sanitizer.Identity(), h.specialist, intent, index, h.budget, h.checkRuns.Identity())
+	if h.focus != nil {
+		return h.focus.bindIdentity(identity)
+	}
+	return identity
 }
 
 // contextBudget is the bound budget, or the default.
@@ -219,14 +225,14 @@ func (h *Handler) Validate() error {
 	if h.packetOnly {
 		legacy := h.identity == packetOnlyHandlerIdentity() && nilInterface(h.preparer)
 		journaled := h.identity == journaledPacketOnlyHandlerIdentity() && !nilInterface(h.preparer)
-		if (!legacy && !journaled) || !nilInterface(h.authorizer) || !nilInterface(h.sanitizer) || h.pipeline != nil || !h.specialist.IsZero() || !nilInterface(h.intent) || !nilInterface(h.index) || !h.checkRuns.IsZero() {
+		if (!legacy && !journaled) || !nilInterface(h.authorizer) || !nilInterface(h.sanitizer) || h.pipeline != nil || !h.specialist.IsZero() || !nilInterface(h.intent) || !nilInterface(h.index) || !h.checkRuns.IsZero() || h.focus != nil {
 			return ErrInvalidHandler
 		}
 		return nil
 	}
 	if h.pipeline != nil {
 		identity, err := h.pipeline.HandlerIdentity(controlplane.TaskAssembleContext)
-		if h.pipeline.Validate() != nil || err != nil || !validDigest(identity) || h.identity != identity || !nilInterface(h.authorizer) || !nilInterface(h.sanitizer) || !h.specialist.IsZero() || !nilInterface(h.intent) || !nilInterface(h.index) || !h.checkRuns.IsZero() {
+		if h.pipeline.Validate() != nil || err != nil || !validDigest(identity) || h.identity != identity || !nilInterface(h.authorizer) || !nilInterface(h.sanitizer) || !h.specialist.IsZero() || !nilInterface(h.intent) || !nilInterface(h.index) || !h.checkRuns.IsZero() || h.focus != nil {
 			return ErrInvalidHandler
 		}
 		return nil
@@ -514,7 +520,17 @@ func (h *Handler) assembleAt(ctx context.Context, request controlplane.TaskExecu
 	if err != nil {
 		return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureInvalidInput
 	}
-	queries := memoryResult.Queries()
+	queries, items, removedLines := memoryResult.Queries(), analysis.Items(), analysis.RemovedLines()
+	// seeds are the changed files a focused packet is planned for; nil plans
+	// for the whole change.
+	var seeds []string
+	if h.focus != nil {
+		items, removedLines = h.focus.items(items), h.focus.items(removedLines)
+		if seeds = h.focus.seeds(items, removedLines); len(seeds) == 0 {
+			return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureInvalidInput
+		}
+		queries = h.focus.queries(queries, seeds)
+	}
 	if len(queries) == 0 && !h.packetOnly {
 		return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailurePolicy
 	}
@@ -534,6 +550,9 @@ func (h *Handler) assembleAt(ctx context.Context, request controlplane.TaskExecu
 	defer clearContents(contents)
 	omissions := make([]review.ContextSourceOmission, 0, len(analysis.Gaps()))
 	for _, gap := range analysis.Gaps() {
+		if h.focus != nil && gap.Path() != h.focus.path {
+			continue
+		}
 		omission, omissionErr := review.NewContextSourceOmission(gap.Path(), gap.StartLine(), gap.EndLine(), "analysis_"+gap.Reason())
 		if omissionErr != nil {
 			return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureInvalidInput
@@ -541,6 +560,9 @@ func (h *Handler) assembleAt(ctx context.Context, request controlplane.TaskExecu
 		omissions = append(omissions, omission)
 	}
 	for _, gap := range analysis.SemanticImpact().Gaps() {
+		if h.focus != nil && gap.Path() != h.focus.path {
+			continue
+		}
 		omission, omissionErr := review.NewContextSourceOmission(gap.Path(), 0, 0, "semantic_"+string(gap.Reason()))
 		if omissionErr != nil {
 			return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureInvalidInput
@@ -548,7 +570,7 @@ func (h *Handler) assembleAt(ctx context.Context, request controlplane.TaskExecu
 		omissions = append(omissions, omission)
 	}
 	candidates := make([]review.ContextSource, 0, maximumContextCandidates)
-	for _, item := range analysis.Items() {
+	for _, item := range items {
 		content, exists := contents[item.Path()]
 		if !exists {
 			return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureInvalidInput
@@ -643,10 +665,13 @@ func (h *Handler) assembleAt(ctx context.Context, request controlplane.TaskExecu
 	// text of a deletion point is supplied only beside its head context, so it
 	// never turns an all-omitted change into a reviewable packet.
 	wholeFileRemoved := false
-	for _, item := range analysis.RemovedLines() {
+	for _, item := range removedLines {
 		wholeFileRemoved = wholeFileRemoved || item.HeadLine() == 0
 	}
 	if len(candidates) == 0 && !wholeFileRemoved {
+		if h.focus != nil {
+			return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureInvalidInput
+		}
 		return abstainAllOmitted()
 	}
 	// The investigation pipeline keeps the fixed bounds its own contract
@@ -666,7 +691,7 @@ func (h *Handler) assembleAt(ctx context.Context, request controlplane.TaskExecu
 			return abstainZeroSelection()
 		}
 	}
-	if removed := analysis.RemovedLines(); len(removed) > 0 {
+	if removed := removedLines; len(removed) > 0 {
 		var removedFailure controlplane.RunFailure
 		candidates, omissions, removedFailure = h.appendRemovedLinesCandidates(ctx, request.Plan().Scope(), readAt, base, removed, memoryScope, candidates, omissions, &expires)
 		if removedFailure != 0 {
@@ -720,12 +745,15 @@ func (h *Handler) assembleAt(ctx context.Context, request controlplane.TaskExecu
 	// Index context fills what is left, in its fixed priority order.
 	// Without a usable repository index, the plan comes from the snapshots
 	// this handler already loaded.
-	plan, planFailure := h.indexContextPlan(ctx, change.Repository(), change.BaseRevision(), change.HeadRevision())
+	plan, planFailure := h.indexContextPlan(ctx, change.Repository(), change.BaseRevision(), change.HeadRevision(), seeds)
 	if planFailure == 0 && plan.State != review.ContextIndexUsed {
-		plan, planFailure = h.boundedSnapshotContextPlan(ctx, request.Plan().Scope(), readAt, base, change, contents, &expires)
+		plan, planFailure = h.boundedSnapshotContextPlan(ctx, request.Plan().Scope(), readAt, base, change, seeds, contents, &expires)
 	}
 	if planFailure != 0 {
 		return contextAssembly{}, provider.Request{}, nil, planFailure
+	}
+	if h.focus != nil {
+		plan = h.focus.plan(plan)
 	}
 	if h.pipeline != nil {
 		plan = investigationPlan(plan)

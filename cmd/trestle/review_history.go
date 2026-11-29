@@ -62,14 +62,52 @@ func recordReviewHistory(ctx context.Context, dir string, review *reviewapp.Revi
 	if err := replaceProtectedFileLimit(context.WithoutCancel(ctx), filepath.Join(folder, id+".json"), append(encoded, '\n'), maxReviewRecordBytes); err != nil {
 		return "", err
 	}
+	pruneReviewHistory(context.WithoutCancel(ctx), dir)
+	return id, nil
+}
+
+// pruneReviewHistory drops the oldest reviews beyond maxReviewHistory with
+// their discussions, and discussions whose review is gone. It holds the
+// discussion lock, so it never removes a review while a turn about one runs;
+// while a turn runs, the next review prunes.
+func pruneReviewHistory(ctx context.Context, dir string) {
+	folder := filepath.Join(dir, "reviews")
+	if len(reviewRecordNames(folder)) <= maxReviewHistory && len(orphanDiscussions(folder)) == 0 {
+		return
+	}
+	lock, err := acquireDiscussionLock(ctx, dir)
+	if err != nil {
+		return
+	}
+	defer lock.Close()
 	names := reviewRecordNames(folder)
 	for len(names) > maxReviewHistory {
-		oldest := names[len(names)-1]
-		_ = os.Remove(filepath.Join(folder, oldest))
-		_ = os.Remove(reviewDiscussionPath(dir, strings.TrimSuffix(oldest, ".json")))
+		_ = os.Remove(filepath.Join(folder, names[len(names)-1]))
 		names = names[:len(names)-1]
 	}
-	return id, nil
+	for _, name := range orphanDiscussions(folder) {
+		_ = os.Remove(filepath.Join(folder, name))
+	}
+}
+
+// orphanDiscussions lists the discussion files of folder whose review is
+// gone.
+func orphanDiscussions(folder string) []string {
+	entries, err := os.ReadDir(folder)
+	if err != nil {
+		return nil
+	}
+	var orphans []string
+	for _, entry := range entries {
+		record, ok := strings.CutSuffix(entry.Name(), discussionSuffix)
+		if !ok || !reviewRecordName.MatchString(record+".json") {
+			continue
+		}
+		if _, err := os.Lstat(filepath.Join(folder, record+".json")); errors.Is(err, os.ErrNotExist) {
+			orphans = append(orphans, entry.Name())
+		}
+	}
+	return orphans
 }
 
 // ensurePrivateFolder creates folder, or checks that it is a private folder

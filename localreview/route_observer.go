@@ -43,6 +43,9 @@ type routeFailureObserver struct {
 	// answerRetried reports that a request was sent once more after an
 	// answer that was not usable.
 	answerRetried bool
+	// proposer reports that a discussion's checker route was refused because
+	// its model proposed the finding.
+	proposer bool
 	// requests names the request each dispatched authorization sent, so a
 	// retry's attempt is counted in its request's stage.
 	requests map[string]string
@@ -173,7 +176,22 @@ func (o *routeFailureObserver) reset() {
 	o.spend = SpendObservation{}
 	o.answerProblem = ""
 	o.answerRetried = false
+	o.proposer = false
 	o.requests = nil
+}
+
+// recordProposer notes a checker route refused because it proposed the
+// finding it would check.
+func (o *routeFailureObserver) recordProposer() {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.proposer = true
+}
+
+func (o *routeFailureObserver) checkerProposed() bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.proposer
 }
 
 // recordAnswerRetry notes that a request was sent once more after an answer

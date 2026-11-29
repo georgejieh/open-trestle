@@ -6,7 +6,9 @@ import (
 	"strings"
 
 	"github.com/georgejieh/open-trestle/diagnostics"
+	"github.com/georgejieh/open-trestle/internal/reviewapp"
 	"github.com/georgejieh/open-trestle/localreview"
+	"github.com/georgejieh/open-trestle/runtimeconfig"
 )
 
 // reviewView is a finished review as a person reads it on a terminal: the
@@ -33,6 +35,10 @@ type reviewView struct {
 	// costMicroUSD is the reported cost of every reviewer, when costKnown.
 	costMicroUSD uint64
 	costKnown    bool
+	// generationRoutes holds the route record identity of each reviewer's
+	// finder, or of a single review's under "", and routes the setup's routes.
+	generationRoutes map[string]string
+	routes           []reviewapp.Route
 }
 
 // reviewViewMember is a reviewer of a set that did not finish or did not run.
@@ -51,7 +57,39 @@ func singleReviewView(report localreview.Report) *reviewView {
 	}
 	view.zdrOff = slices.Contains(report.Limitations, localreview.LimitationOpenRouterZDRNotRequired)
 	view.costMicroUSD, view.costKnown = report.ActualCostMicroUSD, report.UsageKnown
+	view.generationRoutes = map[string]string{"": report.GenerationRoute}
 	return view
+}
+
+// inventoryRoutes are the routes of a setup's inventory.
+func inventoryRoutes(inventory runtimeconfig.RouteInventory) []reviewapp.Route {
+	var routes []reviewapp.Route
+	for _, candidate := range inventory.Candidates() {
+		record := candidate.ResolvedRecord().RouteRegistryRecord()
+		route := record.RouteCandidateDeclaration().RouteCapabilityDeclaration().RouteReference()
+		routes = append(routes, reviewapp.Route{Record: record.Identity(), Zone: route.Zone().String(), Provider: route.ProviderID(), Adapter: route.AdapterID(), Connection: route.ConnectionID(), Model: route.ModelID(), ModelVersion: route.ModelVersion()})
+	}
+	return routes
+}
+
+// finders are the routes whose models proposed a finding, one for each
+// reviewer that reported it, or none when any of them is not known.
+func (v *reviewView) finders(group localreview.MergedFinding) []reviewapp.Route {
+	reviewers := []string{""}
+	if v.set {
+		reviewers = group.OriginLabels()
+	}
+	var finders []reviewapp.Route
+	for _, reviewer := range reviewers {
+		index := slices.IndexFunc(v.routes, func(route reviewapp.Route) bool { return route.Record == v.generationRoutes[reviewer] })
+		if index < 0 {
+			return nil
+		}
+		if !slices.Contains(finders, v.routes[index]) {
+			finders = append(finders, v.routes[index])
+		}
+	}
+	return finders
 }
 
 func setReviewView(set modelReviewSetWire) *reviewView {
@@ -59,7 +97,9 @@ func setReviewView(set modelReviewSetWire) *reviewView {
 	if set.Walkthrough != nil {
 		view.walkthrough = &set.Walkthrough.Walkthrough
 	}
+	view.generationRoutes = map[string]string{}
 	for _, member := range set.Members {
+		view.generationRoutes[member.Member] = member.GenerationRoute
 		view.zdrOff = view.zdrOff || slices.Contains(member.Limitations, localreview.LimitationOpenRouterZDRNotRequired)
 		if !member.Launched {
 			view.unfinished = append(view.unfinished, reviewViewMember{member: member.Member, text: notLaunchedText(member.NotLaunchedReason)})

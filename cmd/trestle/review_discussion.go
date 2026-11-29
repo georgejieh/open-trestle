@@ -16,6 +16,8 @@ import (
 
 	"github.com/georgejieh/open-trestle/internal/fileauthority"
 	"github.com/georgejieh/open-trestle/internal/filelock"
+	"github.com/georgejieh/open-trestle/internal/gateway"
+	"github.com/georgejieh/open-trestle/internal/provider"
 	"github.com/georgejieh/open-trestle/internal/review"
 	"github.com/georgejieh/open-trestle/internal/reviewapp"
 	"github.com/georgejieh/open-trestle/localreview"
@@ -24,21 +26,33 @@ import (
 
 // A discussion turn asks the checker about one confirmed finding of a saved
 // review. The turn rebuilds the review's context for the record's two
-// commits with the setup's saved review command, as a review does, and sends
-// the checker one verification request with the finding as its only
-// candidate and the person's message with the earlier turns. It is
-// secret-scanned, routed, budgeted and recorded in the usage ledger as a
-// review's checker request is. Each turn is kept beside the review's record,
-// in reviews/<record ID>.discussion.json; the record itself never changes.
+// commits with the setup's saved review command, as a review does, narrowed
+// to the finding, and sends the checker one verification request with the
+// finding as its only candidate and the person's message with the earlier
+// turns. It is secret-scanned, routed, budgeted and recorded in the usage
+// ledger as a review's checker request is. Each turn is kept beside the
+// review's record, in reviews/<record ID>.discussion.json; the record itself
+// never changes.
+//
+// A turn holds the reviews folder's discussion lock from its admission until
+// it is kept, so turns run one at a time, the room for a turn that was sent
+// is never taken, and pruning never removes the review it is about.
 
 const (
 	reviewDiscussionContract = "open-trestle/review-discussion"
+	discussionSuffix         = ".discussion.json"
 	// maxDiscussionTurnBytes bounds one kept turn as JSON, escaping included,
 	// so a turn is refused before it is sent when the file has no room for it.
 	maxDiscussionTurnBytes = 32 << 10
 	discussionLockName     = ".discussion.lock"
-	discussionLockWait     = 2 * time.Second
 )
+
+// discussionLockWait is how long a turn waits for the one before it, and a
+// prune for a turn. Tests shorten it.
+var discussionLockWait = 2 * time.Second
+
+// errDiscussionBusy is another turn or prune holding the discussion lock.
+var errDiscussionBusy = errors.New("another discussion turn is running")
 
 type reviewDiscussionFile struct {
 	Contract    string                 `json:"contract"`
@@ -47,7 +61,7 @@ type reviewDiscussionFile struct {
 }
 
 func reviewDiscussionPath(dir, id string) string {
-	return filepath.Join(dir, "reviews", id+".discussion.json")
+	return filepath.Join(dir, "reviews", id+discussionSuffix)
 }
 
 // findReviewRecord reads the saved review id of the setup in dir.
@@ -88,14 +102,11 @@ func readReviewDiscussions(dir, id string) ([]reviewapp.Discussion, int, error) 
 }
 
 // appendDiscussionTurn adds turn to the discussion of finding in the review
-// id and returns that discussion. Concurrent turns wait for each other's
-// write, so none is lost.
+// id and returns that discussion. The caller holds the discussion lock.
 func appendDiscussionTurn(ctx context.Context, dir, id, finding string, turn reviewapp.DiscussionTurn) (reviewapp.Discussion, error) {
-	lock, err := acquireDiscussionLock(ctx, filepath.Join(dir, "reviews", discussionLockName))
-	if err != nil {
-		return reviewapp.Discussion{}, err
+	if _, ok := findReviewRecord(dir, id); !ok {
+		return reviewapp.Discussion{}, errors.New("the review is no longer in the history")
 	}
-	defer lock.Close()
 	discussions, _, err := readReviewDiscussions(dir, id)
 	if err != nil {
 		return reviewapp.Discussion{}, err
@@ -119,17 +130,18 @@ func appendDiscussionTurn(ctx context.Context, dir, id, finding string, turn rev
 	return discussions[index], nil
 }
 
-// acquireDiscussionLock takes the reviews folder's discussion lock, waiting
-// up to discussionLockWait for another turn's write.
-func acquireDiscussionLock(ctx context.Context, path string) (*filelock.Lock, error) {
+// acquireDiscussionLock takes the discussion lock of a setup's reviews
+// folder, waiting up to discussionLockWait; errDiscussionBusy means another
+// turn or prune still holds it.
+func acquireDiscussionLock(ctx context.Context, dir string) (*filelock.Lock, error) {
 	deadline := time.Now().Add(discussionLockWait)
 	for {
-		lock, err := filelock.Acquire(path)
-		if err == nil {
-			return lock, nil
+		lock, err := filelock.Acquire(filepath.Join(dir, "reviews", discussionLockName))
+		if !errors.Is(err, filelock.ErrLocked) {
+			return lock, err
 		}
-		if !errors.Is(err, filelock.ErrLocked) || time.Now().After(deadline) || ctx.Err() != nil {
-			return nil, errors.New("the discussion file is locked by another turn")
+		if time.Now().After(deadline) || ctx.Err() != nil {
+			return nil, errDiscussionBusy
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
@@ -170,7 +182,26 @@ func recordedFinding(finding reviewapp.Finding) review.RecordedFinding {
 	if finding.Side == "base" {
 		side = review.LineSideBase
 	}
-	return review.RecordedFinding{Title: finding.Title, Claim: finding.Claim, Category: finding.Category, Fix: finding.Fix, Severity: severity, Path: finding.Path, Side: side, StartLine: int(finding.StartLine), EndLine: int(finding.EndLine)}
+	return review.RecordedFinding{Title: finding.Title, Claim: finding.Claim, Category: finding.Category, Fix: finding.Fix, Severity: severity, Path: finding.Path, Side: side, StartLine: int(finding.StartLine), EndLine: int(finding.EndLine), Evidence: finding.Evidence}
+}
+
+// recordedFinders are the routes whose models proposed a saved finding, or
+// none when the record does not hold them as valid routes.
+func recordedFinders(finding reviewapp.Finding) []gateway.RecordedRoute {
+	var finders []gateway.RecordedRoute
+	for _, value := range finding.Finders {
+		zone, err := provider.ParseProviderZone(value.Zone)
+		if err != nil {
+			return nil
+		}
+		route, err := provider.NewRouteReference(zone, value.Provider, value.Adapter, value.Connection, value.Model, value.ModelVersion)
+		finder := gateway.RecordedRoute{RecordIdentity: value.Record, Route: route}
+		if err != nil || finder.Validate() != nil {
+			return nil
+		}
+		finders = append(finders, finder)
+	}
+	return finders
 }
 
 // discussFinding runs one turn of the discussion of request.Finding, a
@@ -189,15 +220,34 @@ func discussFinding(ctx context.Context, checkout, dir string, request reviewapp
 	if problem != nil {
 		return refuse(problem.code, problem.text, problem.next...)
 	}
+	missing := fmt.Sprintf("no saved review %q is in this repository's review history. Nothing was sent.", request.RecordID)
+	if _, ok := findReviewRecord(dir, request.RecordID); !ok {
+		return refuse(2, missing)
+	}
+	lock, err := acquireDiscussionLock(ctx, dir)
+	if errors.Is(err, errDiscussionBusy) {
+		return refuse(3, "another discussion turn is running for this repository. Nothing was sent; try again when it ends.")
+	}
+	if err != nil {
+		return refuse(1, fmt.Sprintf("the review history cannot be locked (%v). Nothing was sent.", err))
+	}
+	defer lock.Close()
 	record, ok := findReviewRecord(dir, request.RecordID)
 	if !ok {
-		return refuse(2, fmt.Sprintf("no saved review %q is in this repository's review history. Nothing was sent.", request.RecordID))
+		return refuse(2, missing)
 	}
 	index := slices.IndexFunc(record.Review.Findings, func(finding reviewapp.Finding) bool { return finding.Identity == request.Finding })
 	if index < 0 {
 		return refuse(2, fmt.Sprintf("review %s has no finding %q. Nothing was sent.", record.ID, request.Finding))
 	}
 	finding := record.Review.Findings[index]
+	// Without the finder's route the checker could be the model that proposed
+	// the finding, so an older record is refused rather than answered with a
+	// verdict nobody can call independent.
+	finders := recordedFinders(finding)
+	if len(finders) == 0 {
+		return refuse(3, fmt.Sprintf("review %s does not say which model proposed this finding, so no checker can be shown to be independent of it. Nothing was sent; run the review again to discuss its findings.", record.ID), "trestle review")
+	}
 	_, size, err := readReviewDiscussions(dir, record.ID)
 	if err != nil {
 		return refuse(1, fmt.Sprintf("the discussion of review %s cannot be read (%v). Nothing was sent.", record.ID, err))
@@ -241,12 +291,12 @@ func discussFinding(ctx context.Context, checkout, dir string, request reviewapp
 	}
 	inputs.spending = newReviewSpending(inputs, options, notices)
 	if inputs.spending != nil {
-		inputs.spending.worst, inputs.spending.runs = inputs.policy.Budget().MaxCostMicroUSD(), 1
+		inputs.spending.worst, inputs.spending.runs, inputs.spending.turn = inputs.policy.Budget().MaxCostMicroUSD(), 1, true
 	}
 	if inputs.spending.refuse() {
 		return refuse(3, "an API key of this setup is at its spending limit. Nothing was sent.", "trestle usage")
 	}
-	turn, observed, runID := runFindingDiscussion(execution, options, inputs, recordedFinding(finding), discussion)
+	turn, observed, runID := runFindingDiscussion(execution, options, inputs, recordedFinding(finding), finders, discussion)
 	inputs.spending.recordCost(runID, observed, observed.UpperBoundMicroUSD, observed.AllKnown)
 	switch turn.Status {
 	case localreview.DiscussionAnswered:
@@ -260,13 +310,13 @@ func discussFinding(ctx context.Context, checkout, dir string, request reviewapp
 		return refuse(1, "the checker request failed"+discussionDetail(turn.Detail)+".")
 	}
 	kept := reviewapp.DiscussionTurn{At: spendingNow().UTC().Truncate(time.Second), Message: message, Recheck: request.Recheck, Answer: appText(turn.Answer), Verdict: discussionVerdict(turn.Outcome), CostMicroUSD: observed.UpperBoundMicroUSD, CostKnown: observed.AllKnown}
-	result := reviewapp.DiscussionResult{Turn: &kept}
-	if saved, err := appendDiscussionTurn(ctx, dir, record.ID, finding.Identity, kept); err != nil {
-		fmt.Fprintf(notices, "The turn could not be kept in this repository's review history (%v).\n", err)
-	} else {
-		result.Discussion = &saved
+	saved, err := appendDiscussionTurn(ctx, dir, record.ID, finding.Identity, kept)
+	if err != nil {
+		result := refuse(1, fmt.Sprintf("the checker answered, but the turn could not be kept in the review history (%v), so it is not part of the discussion. Its cost is counted.", err))
+		result.Turn = &kept
+		return result
 	}
-	return result
+	return reviewapp.DiscussionResult{Turn: &kept, Discussion: &saved}
 }
 
 // discussionDetail says why a turn was refused or failed, when it is known.
@@ -274,6 +324,8 @@ func discussionDetail(detail string) string {
 	switch detail {
 	case localreview.FailureDetailRouteContextInsufficient:
 		return ": the request does not fit the checker model's context window"
+	case localreview.FailureDetailCheckerProposedFinding:
+		return ": the checker model this setup allows is not independent of the model that proposed the finding"
 	case localreview.FailureDetailModelOutputInvalid:
 		return ": the checker's answer was not a valid reply"
 	case "":
@@ -285,7 +337,7 @@ func discussionDetail(detail string) string {
 // runFindingDiscussion runs one discussion turn's session under execution,
 // as runLocalModelReviewMember runs a review's, and returns the turn, the
 // requests it sent and its run ID for the usage ledger.
-func runFindingDiscussion(execution context.Context, options localModelReviewOptions, inputs localModelReviewInputs, finding review.RecordedFinding, discussion review.Discussion) (localreview.DiscussionResult, localreview.SpendObservation, string) {
+func runFindingDiscussion(execution context.Context, options localModelReviewOptions, inputs localModelReviewInputs, finding review.RecordedFinding, finders []gateway.RecordedRoute, discussion review.Discussion) (localreview.DiscussionResult, localreview.SpendObservation, string) {
 	unstarted := func(status string) (localreview.DiscussionResult, localreview.SpendObservation, string) {
 		switch status {
 		case "canceled":
@@ -300,7 +352,7 @@ func runFindingDiscussion(execution context.Context, options localModelReviewOpt
 		return unstarted(status)
 	}
 	session, closeSession, scope, prepared, status := prepareMemberSession(execution, options, inputs, sessionOptions, closeScan, func(o localreview.SessionOptions) (*localreview.Session, error) {
-		return localreview.NewDiscussionSession(o, finding, discussion)
+		return localreview.NewDiscussionSession(o, finding, finders, discussion)
 	})
 	if status != "" {
 		return unstarted(status)
@@ -392,14 +444,16 @@ func runDiscuss(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	finding := record.Review.Findings[index]
 	fmt.Fprintf(stderr, "Finding %d of review %s: %s\n", rank, record.ID, terminalText(finding.Title, 200))
 	result := discussFinding(ctx, checkout, dir, reviewapp.DiscussionRequest{RecordID: record.ID, Finding: finding.Identity, Message: flags.Arg(0), Recheck: recheck}, stderr)
-	if result.Turn == nil {
+	if result.Turn != nil {
+		fmt.Fprintf(stdout, "%s\n\n%s\n%s\n", result.Turn.Answer, discussionVerdictLine(result.Turn.Verdict), discussionCostLine(*result.Turn))
+	}
+	if result.Code != 0 {
 		var next []string
 		if result.Hint != "" {
 			next = strings.Split(result.Hint, "\n")
 		}
 		return commandFail(stderr, result.Code, "discuss", result.Problem, next...)
 	}
-	fmt.Fprintf(stdout, "%s\n\n%s\n%s\n", result.Turn.Answer, discussionVerdictLine(result.Turn.Verdict), discussionCostLine(*result.Turn))
 	return 0
 }
 

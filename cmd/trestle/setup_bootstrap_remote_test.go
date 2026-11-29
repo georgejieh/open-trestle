@@ -56,11 +56,18 @@ type remoteModelTransport struct {
 	// discussionOutcome, when set, is the outcome of every discussion verdict
 	// instead of verified.
 	discussionOutcome string
-	mu                sync.Mutex
-	requests          []string                     // "task:model"
-	providers         []map[string]json.RawMessage // each request's provider object, nil when absent
-	payloads          []string                     // each request's user message, as sent
-	reasoning         []string                     // each request as "model REASONING", REASONING empty when absent
+	// invalidDiscussions answers that many first discussion requests with
+	// text that is not JSON, and discussionStatuses answers the first ones
+	// with these HTTP statuses. discussionHook runs while a discussion request
+	// is in flight.
+	invalidDiscussions int
+	discussionStatuses []int
+	discussionHook     func()
+	mu                 sync.Mutex
+	requests           []string                     // "task:model"
+	providers          []map[string]json.RawMessage // each request's provider object, nil when absent
+	payloads           []string                     // each request's user message, as sent
+	reasoning          []string                     // each request as "model REASONING", REASONING empty when absent
 }
 
 func (r *remoteModelTransport) RoundTrip(request *http.Request) (*http.Response, error) {
@@ -185,6 +192,16 @@ func (r *remoteModelTransport) RoundTrip(request *http.Request) (*http.Response,
 		}
 	}
 	r.mu.Unlock()
+	if packet.Task == "finding_discussion" {
+		if r.discussionHook != nil {
+			r.discussionHook()
+		}
+		if len(r.discussionStatuses) > 0 {
+			status := r.discussionStatuses[0]
+			r.discussionStatuses = r.discussionStatuses[1:]
+			return &http.Response{StatusCode: status, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("")), Request: request}, nil
+		}
+	}
 	if packet.Task == "candidate_verification" && r.verificationStatus != 0 {
 		return &http.Response{StatusCode: r.verificationStatus, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("")), Request: request}, nil
 	}
@@ -196,6 +213,10 @@ func (r *remoteModelTransport) RoundTrip(request *http.Request) (*http.Response,
 		text = []byte(`{"schema_version":2,"candidates":[`)
 	}
 	if packet.Task == "candidate_verification" && verifications <= r.invalidVerifications {
+		text = append([]byte("<|message|>"), text...)
+	}
+	if packet.Task == "finding_discussion" && r.invalidDiscussions > 0 {
+		r.invalidDiscussions--
 		text = append([]byte("<|message|>"), text...)
 	}
 	usage := map[string]any{"prompt_tokens": 120, "completion_tokens": 80, "total_tokens": 200}

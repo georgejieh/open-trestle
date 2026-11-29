@@ -22,6 +22,10 @@ const (
 	DiscussionCanceled    = "canceled"
 )
 
+// FailureDetailCheckerProposedFinding records that no checker route the setup
+// allows is independent of the route that proposed the finding.
+const FailureDetailCheckerProposedFinding = "checker_proposed_finding"
+
 // DiscussionResult is how one finding discussion turn ended. Only an
 // answered turn has an outcome, a rationale and an answer, which are the
 // checker's model text. Detail names a known cause of a refusal or failure,
@@ -77,8 +81,12 @@ func (s *Session) Discuss(ctx context.Context, prepared runtimecatalog.PreparedR
 	case controlplane.ReviewRunCanceled:
 		return DiscussionResult{Status: DiscussionCanceled}, nil
 	}
-	if task, ok := state.Task("candidates"); ok && task.Status() == controlplane.TaskRuntimeFailed && task.Failure() == controlplane.RunFailureInvalidInput {
-		return DiscussionResult{Status: DiscussionUnavailable}, nil
+	// The context task fails this way when the change no longer has lines of
+	// the finding, and the candidates task when no source holds them.
+	for _, key := range []string{"context", "candidates"} {
+		if task, ok := state.Task(key); ok && task.Status() == controlplane.TaskRuntimeFailed && task.Failure() == controlplane.RunFailureInvalidInput {
+			return DiscussionResult{Status: DiscussionUnavailable}, nil
+		}
 	}
 	turn := DiscussionResult{Status: DiscussionFailed}
 	if state.Failure() == controlplane.RunFailurePolicy || state.Failure() == controlplane.RunFailureResourceLimit {
@@ -86,6 +94,8 @@ func (s *Session) Discuss(ctx context.Context, prepared runtimecatalog.PreparedR
 	}
 	if task, ok := state.Task("verification"); ok && task.Status() == controlplane.TaskRuntimeFailed && task.FailureReason() == controlplane.TaskFailureReasonModelOutputInvalid {
 		turn.Detail = FailureDetailModelOutputInvalid
+	} else if s.routeFailures.checkerProposed() {
+		turn.Detail = FailureDetailCheckerProposedFinding
 	} else if _, ok := s.routeFailures.contextShortfall(); ok {
 		turn.Detail = FailureDetailRouteContextInsufficient
 	} else if detail, ok := s.routeFailures.providerRefusal(state.Failure()); ok {

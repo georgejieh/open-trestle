@@ -274,21 +274,24 @@ func splitDiscussionDocument(payload []byte) ([]byte, string, error) {
 	return verdicts, answer, nil
 }
 
-// RecordedFinding is a confirmed finding as a saved review keeps it.
+// RecordedFinding is a confirmed finding as a saved review keeps it. Evidence
+// holds the IDs of the sources its verdict cites.
 type RecordedFinding struct {
 	Title, Claim, Category, Fix string
 	Severity                    Severity
 	Path                        string
 	Side                        LineSide
 	StartLine, EndLine          int
+	Evidence                    []string
 }
 
 // RecordedCandidateBatch admits a saved finding as the one candidate of a
 // discussion, located on the source of the generation context that holds
 // its lines: a removed_lines source for base lines, otherwise a changed_hunk
 // source or, without one, another head source. It is parsed as a finder's
-// candidate is. An unknown category becomes correctness and fix guidance
-// that is not valid is left out; the checker receives neither. It fails with
+// candidate is, and cites that source and the recorded evidence the context
+// still holds. An unknown category becomes correctness and fix guidance that
+// is not valid is left out; the checker receives neither. It fails with
 // ErrRecordedFindingUnavailable when no source holds the lines.
 func RecordedCandidateBatch(contextPayload []byte, snapshot ReviewSnapshot, evidenceItems []evidence.EvidenceItem, finding RecordedFinding) (CandidateBatch, error) {
 	wire, err := decodeGenerationContextWire(contextPayload)
@@ -313,6 +316,12 @@ func RecordedCandidateBatch(contextPayload []byte, snapshot ReviewSnapshot, evid
 	if id == "" {
 		return CandidateBatch{}, ErrRecordedFindingUnavailable
 	}
+	evidenceIDs := []string{id}
+	for _, source := range wire.Sources {
+		if len(evidenceIDs) < maxCandidateEvidence && source.SourceID != id && slices.Contains(finding.Evidence, source.SourceID) {
+			evidenceIDs = append(evidenceIDs, source.SourceID)
+		}
+	}
 	category := CandidateCategory(finding.Category)
 	if category.Validate() != nil {
 		category = CandidateCategoryCorrectness
@@ -323,7 +332,7 @@ func RecordedCandidateBatch(contextPayload []byte, snapshot ReviewSnapshot, evid
 	}
 	document, err := json.Marshal(candidateDocument{SchemaVersion: 2, Candidates: []candidateFindingDocument{{
 		Title: finding.Title, Claim: finding.Claim, Category: string(category), Fix: fix, SeverityHint: string(finding.Severity),
-		SourceRange: candidateSourceRangeDocument{SourceID: id, StartLine: finding.StartLine, EndLine: finding.EndLine}, EvidenceIDs: []string{id},
+		SourceRange: candidateSourceRangeDocument{SourceID: id, StartLine: finding.StartLine, EndLine: finding.EndLine}, EvidenceIDs: evidenceIDs,
 	}}})
 	if err != nil {
 		return CandidateBatch{}, ErrInvalidCandidateDocumentJSON
