@@ -389,12 +389,16 @@ export function App({ hasToken }: { hasToken: boolean }) {
 
   const openFindings = () => {
     refreshTurns();
-    if (!shown && home && home.history[0]) {
-      openRecord(home.history[0]);
-      return;
-    }
     setScreen("findings");
   };
+
+  // Reviews shows the newest review until another one is opened.
+  const newest = home?.history[0];
+  useEffect(() => {
+    if (screen === "findings" && !shown && newest) {
+      openRecord(newest);
+    }
+  });
 
   if (unauthorized) {
     return <NoToken />;
@@ -540,17 +544,23 @@ export function App({ hasToken }: { hasToken: boolean }) {
       );
       break;
     case "findings":
-      body = (
-        <Findings
-          shown={shown}
-          target={target}
-          home={home}
-          talk={talk}
-          onOpenTurn={openTurn}
-          onHome={() => go("home")}
-          onUnauthorized={onUnauthorized}
-        />
-      );
+      body =
+        !shown && (newest || (!home && homeError === "")) ? (
+          <div className="page">
+            <h1 className="title">Findings</h1>
+            <Skeleton label="Loading the reviews" lines={3} />
+          </div>
+        ) : (
+          <Findings
+            shown={shown}
+            target={target}
+            home={home}
+            talk={talk}
+            onOpenTurn={openTurn}
+            onHome={() => go("home")}
+            onUnauthorized={onUnauthorized}
+          />
+        );
       break;
     case "doctor":
       body = (
@@ -623,7 +633,7 @@ export function App({ hasToken }: { hasToken: boolean }) {
         id="main"
         ref={mainRef}
         tabIndex={-1}
-        className={screen === "findings" ? "main main-wide" : "main"}
+        className={screen === "findings" && shown ? "main main-wide" : "main"}
       >
         {body}
       </main>

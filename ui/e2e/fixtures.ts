@@ -147,6 +147,22 @@ export const screens: Record<string, Screen> = {
       ).toBeVisible();
     },
   },
+  "reviews-loading": {
+    scenario: "loading",
+    open: async (page) => {
+      await nav(page, "Reviews");
+      await expect(
+        page.getByRole("status").filter({ hasText: "Loading the reviews" }),
+      ).toBeVisible();
+    },
+  },
+  "reviews-none": {
+    scenario: "unconfigured",
+    open: async (page) => {
+      await nav(page, "Reviews");
+      await expect(page.getByText("No review yet")).toBeVisible();
+    },
+  },
   "home-error": {
     scenario: "failing",
     expected: /status of 500/,

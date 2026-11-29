@@ -495,6 +495,25 @@ describe("the events loop", () => {
 });
 
 describe("findings", () => {
+  it("opens the newest review once the history is here", async () => {
+    let arrive: (value: Home) => void = () => undefined;
+    mockServer({
+      ...defaults(),
+      "GET /api/home": () =>
+        new Promise<Home>((resolve) => {
+          arrive = resolve;
+        }),
+    });
+    render(<App hasToken />);
+    fireEvent.click(screen.getByRole("button", { name: "Reviews" }));
+    expect(screen.getByText("Loading the reviews")).toBeInTheDocument();
+    expect(screen.queryByText("No review yet")).toBeNull();
+    await act(async () => arrive(home()));
+    expect(
+      await screen.findByRole("heading", { name: /^Rounding/ }),
+    ).toBeInTheDocument();
+  });
+
   it("shows the code with the finding's lines highlighted and model text as plain text", async () => {
     const fetchMock = mockServer(defaults());
     const { container } = render(<App hasToken />);
