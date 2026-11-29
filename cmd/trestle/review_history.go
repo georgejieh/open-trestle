@@ -62,14 +62,58 @@ func recordReviewHistory(ctx context.Context, dir string, review *reviewapp.Revi
 	if err := replaceProtectedFileLimit(context.WithoutCancel(ctx), filepath.Join(folder, id+".json"), append(encoded, '\n'), maxReviewRecordBytes); err != nil {
 		return "", err
 	}
+	pruneReviewHistory(context.WithoutCancel(ctx), dir)
+	return id, nil
+}
+
+// pruneReviewHistory prunes under the discussion lock, so it never removes a
+// review while a turn about one runs. A turn that holds the lock prunes when it
+// ends.
+func pruneReviewHistory(ctx context.Context, dir string) {
+	folder := filepath.Join(dir, "reviews")
+	if len(reviewRecordNames(folder)) <= maxReviewHistory && len(orphanDiscussions(folder)) == 0 {
+		return
+	}
+	lock, err := acquireDiscussionLock(ctx, dir)
+	if err != nil {
+		return
+	}
+	defer lock.Close()
+	pruneLockedReviewHistory(folder)
+}
+
+// pruneLockedReviewHistory drops the oldest reviews of folder beyond
+// maxReviewHistory with their discussions, and discussions whose review is
+// gone. The caller holds the discussion lock.
+func pruneLockedReviewHistory(folder string) {
 	names := reviewRecordNames(folder)
 	for len(names) > maxReviewHistory {
-		oldest := names[len(names)-1]
-		_ = os.Remove(filepath.Join(folder, oldest))
-		_ = os.Remove(reviewDiscussionPath(dir, strings.TrimSuffix(oldest, ".json")))
+		_ = os.Remove(filepath.Join(folder, names[len(names)-1]))
 		names = names[:len(names)-1]
 	}
-	return id, nil
+	for _, name := range orphanDiscussions(folder) {
+		_ = os.Remove(filepath.Join(folder, name))
+	}
+}
+
+// orphanDiscussions lists the discussion files of folder whose review is
+// gone.
+func orphanDiscussions(folder string) []string {
+	entries, err := os.ReadDir(folder)
+	if err != nil {
+		return nil
+	}
+	var orphans []string
+	for _, entry := range entries {
+		record, ok := strings.CutSuffix(entry.Name(), discussionSuffix)
+		if !ok || !reviewRecordName.MatchString(record+".json") {
+			continue
+		}
+		if _, err := os.Lstat(filepath.Join(folder, record+".json")); errors.Is(err, os.ErrNotExist) {
+			orphans = append(orphans, entry.Name())
+		}
+	}
+	return orphans
 }
 
 // ensurePrivateFolder creates folder, or checks that it is a private folder
@@ -106,11 +150,11 @@ func reviewRecordNames(folder string) []string {
 // their discussions. A record that cannot be read is left out, and so is a
 // discussion file that cannot be read.
 func readReviewHistory(dir string) []reviewapp.Record {
+	records := []reviewapp.Record{}
 	folder := filepath.Join(dir, "reviews")
 	if info, err := os.Lstat(folder); err != nil || !fileauthority.PrivateDirectory(folder, info) {
-		return nil
+		return records
 	}
-	records := []reviewapp.Record{}
 	for _, name := range reviewRecordNames(folder) {
 		if record, ok := readReviewRecord(filepath.Join(folder, name)); ok && record.ID+".json" == name {
 			record.Discussions, _, _ = readReviewDiscussions(dir, record.ID)

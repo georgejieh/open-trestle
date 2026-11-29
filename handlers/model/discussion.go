@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"sort"
 	"time"
 
@@ -37,14 +38,18 @@ var (
 	// ErrInvalidDiscussionResult identifies a discussion result artifact that
 	// does not read back.
 	ErrInvalidDiscussionResult = errors.New("invalid finding discussion result")
+	// ErrCheckerProposedFinding is why a discussion has no checker route: no
+	// route the policy allows is independent of the finder route that
+	// proposed the finding.
+	ErrCheckerProposedFinding = errors.New("the checker route is not independent of the route that proposed the finding")
 )
 
 // DiscussionAuthorizer selects one policy-approved checker route for a
-// finding discussion request, independent of the finder route, and durably
-// records its selection.
+// finding discussion request, independent of the finder route and of the
+// recorded finder routes, and durably records its selection.
 type DiscussionAuthorizer interface {
 	Identity() string
-	AuthorizeDiscussion(context.Context, audit.ReviewScope, provider.Request, gateway.RouteAttemptAuthorization) (gateway.RouteAttemptAuthorization, error)
+	AuthorizeDiscussion(context.Context, audit.ReviewScope, provider.Request, gateway.RouteAttemptAuthorization, []gateway.RecordedRoute) (gateway.RouteAttemptAuthorization, error)
 }
 
 // RecordedCandidateHandler admits a saved finding as the one candidate of a
@@ -198,19 +203,25 @@ type DiscussionHandler struct {
 	sanitizerIdentity string
 	expected          review.ScannerBinaryDigests
 	discussion        review.Discussion
+	finders           []gateway.RecordedRoute
 	wait              routeWait
 	answerRejected    AnswerRejectionObserver
 	answerRetry       AnswerRetryGate
 }
 
 // NewDiscussionHandler binds the checker's routing, dispatch, audit and
-// storage authority, the verification request sanitizer, and the turn's
-// discussion.
-func NewDiscussionHandler(store artifact.Store, catalog gateway.RouteDispatcherCatalog, ledger audit.Ledger, authorizer DiscussionAuthorizer, clock artifact.Clock, sanitizer review.VerificationRequestSanitizer, discussion review.Discussion) (*DiscussionHandler, error) {
-	if nilInterface(store) || catalog.Validate() != nil || nilInterface(ledger) || nilInterface(authorizer) || !validDigest(authorizer.Identity()) || nilInterface(clock) || nilInterface(sanitizer) || !validDigest(sanitizer.Identity()) || discussion.IsZero() {
+// storage authority, the verification request sanitizer, the finder routes of
+// the review that confirmed the finding, and the turn's discussion.
+func NewDiscussionHandler(store artifact.Store, catalog gateway.RouteDispatcherCatalog, ledger audit.Ledger, authorizer DiscussionAuthorizer, clock artifact.Clock, sanitizer review.VerificationRequestSanitizer, finders []gateway.RecordedRoute, discussion review.Discussion) (*DiscussionHandler, error) {
+	if nilInterface(store) || catalog.Validate() != nil || nilInterface(ledger) || nilInterface(authorizer) || !validDigest(authorizer.Identity()) || nilInterface(clock) || nilInterface(sanitizer) || !validDigest(sanitizer.Identity()) || discussion.IsZero() || len(finders) == 0 {
 		return nil, ErrInvalidDiscussionHandler
 	}
-	h := &DiscussionHandler{store: store, catalog: catalog, ledger: ledger, authorizer: authorizer, clock: clock, sanitizer: sanitizer, sanitizerIdentity: sanitizer.Identity(), expected: sanitizer.ExpectedBinaryDigests(), discussion: discussion}
+	for _, finder := range finders {
+		if finder.Validate() != nil {
+			return nil, ErrInvalidDiscussionHandler
+		}
+	}
+	h := &DiscussionHandler{store: store, catalog: catalog, ledger: ledger, authorizer: authorizer, clock: clock, sanitizer: sanitizer, sanitizerIdentity: sanitizer.Identity(), expected: sanitizer.ExpectedBinaryDigests(), discussion: discussion, finders: slices.Clone(finders)}
 	h.identity = h.deriveIdentity()
 	if h.identity == "" {
 		return nil, ErrInvalidDiscussionHandler
@@ -235,15 +246,21 @@ func (h *DiscussionHandler) WithAnswerRetry(gate AnswerRetryGate) *DiscussionHan
 }
 
 func (h *DiscussionHandler) deriveIdentity() string {
+	finders := make([][]string, len(h.finders))
+	for index, finder := range h.finders {
+		route := finder.Route
+		finders[index] = []string{finder.RecordIdentity, route.Zone().String(), route.ProviderID(), route.AdapterID(), route.ConnectionID(), route.ModelID(), route.ModelVersion()}
+	}
 	encoded, err := json.Marshal(struct {
-		Contract     string `json:"contract"`
-		Version      int    `json:"version"`
-		Catalog      string `json:"catalog"`
-		Authorizer   string `json:"authorizer"`
-		Sanitizer    string `json:"sanitizer"`
-		HelperSHA256 string `json:"helper_sha256"`
-		Discussion   string `json:"discussion"`
-	}{"open-trestle/finding-discussion-handler", 1, h.catalog.Identity(), h.authorizer.Identity(), h.sanitizerIdentity, h.expected.HelperSHA256, h.discussion.Identity()})
+		Contract     string     `json:"contract"`
+		Version      int        `json:"version"`
+		Catalog      string     `json:"catalog"`
+		Authorizer   string     `json:"authorizer"`
+		Sanitizer    string     `json:"sanitizer"`
+		HelperSHA256 string     `json:"helper_sha256"`
+		Finders      [][]string `json:"finders"`
+		Discussion   string     `json:"discussion"`
+	}{"open-trestle/finding-discussion-handler", 1, h.catalog.Identity(), h.authorizer.Identity(), h.sanitizerIdentity, h.expected.HelperSHA256, finders, h.discussion.Identity()})
 	if err != nil || h.discussion.Identity() == "" {
 		return ""
 	}
@@ -353,7 +370,7 @@ func (h *DiscussionHandler) Execute(ctx context.Context, task controlplane.TaskE
 	if proof, err = bindSanitizedDispatchProofScope(proof, scope); err != nil {
 		return generationFailure(controlplane.RunFailureInvalidInput)
 	}
-	authorization, err := h.authorizer.AuthorizeDiscussion(ctx, scope, dispatchRequest, input.Authorization())
+	authorization, err := h.authorizer.AuthorizeDiscussion(ctx, scope, dispatchRequest, input.Authorization(), h.finders)
 	if err != nil {
 		if errors.Is(err, ErrVerificationAuthorizationUnavailable) {
 			return generationFailure(controlplane.RunFailureTransient)

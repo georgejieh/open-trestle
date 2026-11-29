@@ -189,6 +189,41 @@ func VerifyIndependentRouteCandidate(
 	return nil
 }
 
+// RecordedRoute is a route that an earlier run used, as its record keeps it:
+// the identity of the route's registry record and the route itself.
+type RecordedRoute struct {
+	RecordIdentity string
+	Route          provider.RouteReference
+}
+
+// Validate checks the record identity and the route.
+func (r RecordedRoute) Validate() error {
+	decoded, err := hex.DecodeString(r.RecordIdentity)
+	if err != nil || len(decoded) != sha256.Size || hex.EncodeToString(decoded) != r.RecordIdentity {
+		return ErrRouteAttemptsNotIndependent
+	}
+	return r.Route.Validate()
+}
+
+// VerifyIndependentRecordedRoute rejects a verifier route, named by the
+// identity of its registry record and its reference, that is not separate
+// from an earlier run's generation route.
+func VerifyIndependentRecordedRoute(policy RouteIndependencePolicy, generation RecordedRoute, recordIdentity string, route provider.RouteReference) error {
+	if err := policy.Validate(); err != nil {
+		return err
+	}
+	if err := generation.Validate(); err != nil {
+		return err
+	}
+	if err := route.Validate(); err != nil {
+		return err
+	}
+	if !routeAttemptsSatisfyIndependence(RouteIndependenceReceipt{policy: policy, firstRecordIdentity: generation.RecordIdentity, firstRoute: generation.Route, secondRecordIdentity: recordIdentity, secondRoute: route}) {
+		return ErrRouteAttemptsNotIndependent
+	}
+	return nil
+}
+
 // VerifyIndependentRouteAuthorizations rejects an insufficient verifier route before dispatch.
 func VerifyIndependentRouteAuthorizations(
 	policy RouteIndependencePolicy,

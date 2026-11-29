@@ -312,13 +312,15 @@ type modelReviewOutcome struct {
 // advisoryOutcomeNote follows the finished-review line of an advisory review.
 const advisoryOutcomeNote = " None of them blocks CI: each is low severity or on lines the change did not touch."
 
-// observeModelResult reports a single run's result to observe, when set.
-func observeModelResult(observe func(modelReviewOutcome), result localreview.Result) {
+// observeModelResult reports a single run's result, made with the routes of
+// inventory, to observe, when set.
+func observeModelResult(observe func(modelReviewOutcome), result localreview.Result, inventory runtimeconfig.RouteInventory) {
 	if observe == nil {
 		return
 	}
 	if report, err := result.Report(); err == nil {
 		outcome := modelReviewOutcome{status: report.Status, findings: len(report.Findings), advisory: report.Status == "findings" && report.CIDisposition == "inconclusive", view: singleReviewView(report)}
+		outcome.view.routes = inventoryRoutes(inventory)
 		if report.CheckRegressions != nil {
 			outcome.regressions = report.CheckRegressions.Count
 		}
@@ -350,7 +352,7 @@ func runLocalGitModelReviewObserved(ctx context.Context, args []string, stdout, 
 			return 1
 		}
 		result = localreview.WithCheckRegressions(result, checks)
-		observeModelResult(observe, result)
+		observeModelResult(observe, result, runtimeconfig.RouteInventory{})
 		return writeLocalModelResultWithOptions(options.format, options.exitPolicy, options.renderOptions(), result, stdout, stderr)
 	}
 	if ctx == nil {
@@ -402,7 +404,7 @@ func runLocalGitModelReviewObserved(ctx context.Context, args []string, stdout, 
 		fmt.Fprintln(stderr, partialCheckoutHint)
 	}
 	inputs.spending.finish()
-	observeModelResult(observe, result)
+	observeModelResult(observe, result, inputs.inventory)
 	return writeLocalModelResultWithOptions(options.format, options.exitPolicy, options.renderOptions(), result, stdout, stderr)
 }
 
