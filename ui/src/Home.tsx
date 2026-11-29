@@ -8,7 +8,8 @@ import {
   verdict,
 } from "./format";
 import { RunningIcon, StateIcon, Trestle } from "./Icons";
-import { Command, ErrorCard, Rows, Skeleton } from "./parts";
+import { ErrorCard, Rows, Skeleton } from "./parts";
+import { TerminalAlternative, withoutInit } from "./Setup";
 import { SpendingCard } from "./Spending";
 import type { HistoryRecord, Home as HomeData, Section } from "./types";
 
@@ -20,6 +21,9 @@ interface Props {
   home: HomeData | null;
   error: string;
   running: boolean;
+  // settingUp is a setup in progress, and notice what one just did.
+  settingUp: boolean;
+  notice: string;
   doctor: Section[] | null;
   checking: boolean;
   onRetry: () => void;
@@ -27,7 +31,7 @@ interface Props {
   onWatch: () => void;
   onOpen: (record: HistoryRecord) => void;
   onDoctor: () => void;
-  onSetup: () => void;
+  onChangeSetup: () => void;
 }
 
 export function HomeScreen(props: Props) {
@@ -54,7 +58,9 @@ export function HomeScreen(props: Props) {
     );
   }
   const [branch, detail] = splitChange(home.change ?? "");
-  const rows = home.rows.filter((row) => !hiddenRows.includes(row.label));
+  const rows = withoutInit(
+    home.rows.filter((row) => !hiddenRows.includes(row.label)),
+  );
   const spending = home.spending ?? [];
   const first = home.history.length === 0;
   const problems = props.doctor ? problemCount(props.doctor) : 0;
@@ -81,10 +87,25 @@ export function HomeScreen(props: Props) {
         Review this branch
       </button>
     );
+  } else {
+    action = (
+      <button
+        type="button"
+        className="button button-primary"
+        onClick={props.onChangeSetup}
+      >
+        {props.settingUp ? "Continue the setup" : "Set up this repository"}
+      </button>
+    );
   }
 
   return (
     <div className="page">
+      {props.notice !== "" && (
+        <div className="callout tone-box-ok" role="status" data-align="page">
+          <p>{props.notice}</p>
+        </div>
+      )}
       <section
         className={first ? "card hero is-first" : "card hero"}
         aria-label="Current branch"
@@ -104,8 +125,11 @@ export function HomeScreen(props: Props) {
           )}
           {!home.ready && (
             <div className="hero-setup">
-              <p>Set up this repository first. Run this in a terminal:</p>
-              <Command command="trestle init" />
+              <p>
+                Set up this repository first: where the two models run, a
+                spending limit and the repository checks.
+              </p>
+              <TerminalAlternative />
             </div>
           )}
         </div>
@@ -180,13 +204,15 @@ export function HomeScreen(props: Props) {
               <h2 id="setup-title" className="headline">
                 {home.ready ? "Setup" : "Setup needed"}
               </h2>
-              <button
-                type="button"
-                className="link-button"
-                onClick={props.onSetup}
-              >
-                Change setup
-              </button>
+              {home.ready && (
+                <button
+                  type="button"
+                  className="link-button"
+                  onClick={props.onChangeSetup}
+                >
+                  {props.settingUp ? "Continue the setup" : "Change setup"}
+                </button>
+              )}
             </div>
             <Rows
               rows={rows}

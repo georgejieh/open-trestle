@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { setups } from "./setups.mjs";
 
 const dist = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -443,6 +444,21 @@ Object.assign(scenarios, {
   },
 });
 
+// A scenario with a setup in progress; a page that sends to it gets the setup
+// back as it is.
+for (const [name, setup] of Object.entries(setups)) {
+  scenarios[name] = {
+    home: ["choose", "saved"].includes(setup.phase) ? home(history) : unset,
+    setup,
+  };
+}
+Object.assign(scenarios, {
+  "setup-refused": {
+    home: home(history),
+    refuses: "a review is running. Set up when it has ended",
+  },
+});
+
 const source = Array.from({ length: 12 }, (_, index) =>
   index === 4
     ? "\tf := float64(int64(x)) // a long line that scrolls inside the code box and never widens the page"
@@ -535,6 +551,12 @@ createServer((request, response) => {
   }
   if (path === "/api/reviews" && request.method === "POST") {
     return json(response, 409, { error: "a review is already running" });
+  }
+  if (path === "/api/setup" && request.method === "POST" && scenario.refuses) {
+    return json(response, 409, { error: scenario.refuses });
+  }
+  if (path === "/api/setup" || path.startsWith("/api/setup/")) {
+    return json(response, 200, { setup: scenario.setup ?? null });
   }
   if (path === "/api/discussions" && request.method === "GET") {
     return json(response, 200, { turns: scenario.turns ?? [] });

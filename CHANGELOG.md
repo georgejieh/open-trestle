@@ -39,6 +39,9 @@ All notable changes to released versions of Open Trestle will be documented in t
   [terminal app](docs/terminal-app.md).
 - The web UI searches the commands, the reviews of the history and their findings, with Ctrl-K
   (Cmd-K on a Mac), `/` or the search field in the sidebar. See [web UI](docs/web-ui.md#search).
+- The web UI sets a repository up in five steps, with the same questions, checks and saved files as
+  `trestle init`, and changes a saved setup. Nothing is saved until the last step, and a key typed
+  there goes to the credential store only. See [web UI](docs/web-ui.md#setup).
 - `trestle review` and the first review of `trestle init` end by printing how long the review took,
   for example `Review took 2m 14s.`, on standard error. Standard output is unchanged.
 - `trestle update` shows a spinner with the elapsed time while it downloads and verifies a release.

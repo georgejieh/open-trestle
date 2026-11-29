@@ -4,6 +4,7 @@ import type {
   Home,
   ReviewRequest,
   Section,
+  SetupState,
   Turn,
 } from "./types";
 
@@ -73,6 +74,9 @@ async function request<T>(
         ? data.error
         : `the request failed with status ${response.status}`;
     throw new ApiError(response.status, message);
+  }
+  if (data === null) {
+    throw new ApiError(response.status, "trestle ui sent an empty answer");
   }
   return data as T;
 }
@@ -170,4 +174,44 @@ export async function getSource(
   const query = new URLSearchParams({ commit, path });
   const answer = await request<{ lines: string[] }>(`/api/source?${query}`);
   return answer.lines;
+}
+
+interface SetupAnswer {
+  setup: SetupState | null;
+}
+
+export async function getSetup(): Promise<SetupState | null> {
+  return (await request<SetupAnswer>("/api/setup")).setup;
+}
+
+export async function openSetup(): Promise<SetupState | null> {
+  return (await request<SetupAnswer>("/api/setup", { method: "POST" })).setup;
+}
+
+export async function cancelSetup(session: string): Promise<void> {
+  await request<unknown>("/api/setup/cancel", {
+    method: "POST",
+    body: { session },
+  });
+}
+
+export type SetupAction =
+  | { action: "answers"; step: number; answers: Record<string, string> }
+  | { action: "key"; key: string }
+  | { action: "change"; setting: string; value: string }
+  | { action: "fetch"; question: string }
+  | { action: "reload" }
+  | { action: "save"; probe: boolean };
+
+// sendSetup sends one request for the session and revision shown.
+export async function sendSetup(
+  session: string,
+  revision: number,
+  { action, ...fields }: SetupAction,
+): Promise<SetupState | null> {
+  const answer = await request<SetupAnswer>(`/api/setup/${action}`, {
+    method: "POST",
+    body: { session, revision, ...fields },
+  });
+  return answer.setup;
 }

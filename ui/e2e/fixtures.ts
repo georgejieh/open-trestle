@@ -64,6 +64,25 @@ async function openSearch(page: Page, query: string): Promise<Locator> {
   return dialog;
 }
 
+// setup opens a setup in progress and waits for what it says.
+function setup(
+  scenario: string,
+  words: string | RegExp,
+  act?: (page: Page) => Promise<void>,
+): Screen {
+  return {
+    scenario,
+    open: async (page) => {
+      await act?.(page);
+      await expect(page.getByText(words).first()).toBeVisible();
+    },
+  };
+}
+
+async function press(page: Page, name: string) {
+  await page.getByRole("button", { name, exact: true }).click();
+}
+
 const waiting = "You can write again when the answer is here.";
 
 export const screens: Record<string, Screen> = {
@@ -235,8 +254,9 @@ export const screens: Record<string, Screen> = {
     scenario: "unconfigured",
     open: async (page) => {
       await expect(
-        page.getByText("Set up this repository first. Run this in a terminal:"),
+        page.getByRole("button", { name: "Set up this repository" }),
       ).toBeVisible();
+      await expect(page.getByText("trestle init")).toHaveCount(1);
     },
   },
   "setup-not-set-up": {
@@ -244,6 +264,117 @@ export const screens: Record<string, Screen> = {
     open: async (page) => {
       await nav(page, "Setup");
       await expect(page.getByText("Setup needed")).toBeVisible();
+    },
+  },
+  "setup-start": setup("setup-start", "Nothing is saved until the last step."),
+  "setup-nothing-picked": setup(
+    "setup-start",
+    "Choose where the models run.",
+    (page) => press(page, "Continue to models"),
+  ),
+  "setup-busy": setup("setup-busy", "Working on it…"),
+  "setup-commits": setup("setup-commits", /are the same commit/),
+  "setup-key": setup("setup-key", /and never shown again/, async (page) => {
+    const key = page.getByLabel("OpenRouter API key");
+    await key.fill("synthetic-key-for-this-test");
+    await press(page, "Continue to models");
+    await expect(key).toHaveValue("");
+    await expect(page.locator("body")).not.toContainText("synthetic");
+  }),
+  "setup-key-set": setup("setup-key-set", /is set \(from the environment\)/),
+  "setup-key-entered": setup(
+    "setup-key-entered",
+    "A key of 73 characters is entered.",
+  ),
+  "setup-key-unusable": setup(
+    "setup-key-unusable",
+    /^The saved key cannot be used/,
+  ),
+  "setup-current": setup("setup-current", "Current"),
+  "setup-no-server": setup("setup-local-none", "Choose a server.", (page) =>
+    press(page, "Continue to models"),
+  ),
+  "setup-key-refused": setup(
+    "setup-key-refused",
+    /That is not a usable API key/,
+  ),
+  "setup-local": setup("setup-local", "Found Ollama"),
+  "setup-local-none": setup(
+    "setup-local-none",
+    /No model server answers/,
+    async (page) => {
+      await page.getByLabel("Another address on this machine").check();
+      await expect(page.getByLabel("Server API address")).toBeVisible();
+    },
+  ),
+  "setup-ollama": setup("setup-ollama", "ollama signin"),
+  "setup-ollama-routes": setup("setup-ollama-routes", /Your local Ollama/),
+  "setup-ollama-empty": setup("setup-ollama-empty", /lists 0 Ollama Cloud/),
+  "setup-scanner": setup(
+    "setup-scanner",
+    "Turn this on to go on without the scanner.",
+    (page) => press(page, "Continue to models"),
+  ),
+  "setup-models": setup("setup-models", /26 more/),
+  "setup-models-search": setup(
+    "setup-models",
+    "Use “unusual-x” exactly as typed",
+    async (page) => {
+      const search = page.getByLabel("Search, or type an exact ID");
+      await search.first().fill("unusual-x");
+      await search.last().fill("<b>");
+      await expect(
+        page.getByText("vendor/<b>unusual</b>-model").first(),
+      ).toBeVisible();
+    },
+  ),
+  "setup-models-chosen": setup(
+    "setup-models-chosen",
+    /^Limits: context 163840/,
+  ),
+  "setup-models-refused": setup(
+    "setup-models-refused",
+    /That is the same model as the finder/,
+  ),
+  "setup-models-unread": setup(
+    "setup-models-unread",
+    "Read the model list again",
+  ),
+  "setup-spending": setup("setup-spending", /OpenRouter reports/),
+  "setup-spending-refused": setup(
+    "setup-spending-refused",
+    /Type an amount in US dollars/,
+  ),
+  "setup-spending-unset": setup(
+    "setup-spending-unset",
+    /does not charge per token/,
+  ),
+  "setup-checks": setup("setup-checks", /The sandbox is not available/),
+  "setup-review": setup("setup-review", "Confirm and save"),
+  "setup-review-failed": setup("setup-review-failed", /the disk is full/),
+  "setup-evidence": setup("setup-evidence", "Redirected to"),
+  "setup-saved": setup("setup-saved", /The key could not be saved/),
+  "setup-change": setup("setup-change", "Change setup"),
+  "setup-change-key": setup(
+    "setup-change",
+    /at once and never shown again/,
+    (page) => press(page, "Change: API key"),
+  ),
+  "setup-change-checks": setup(
+    "setup-change",
+    /no access to your home folder/,
+    (page) => press(page, "Change: Repository checks"),
+  ),
+  "setup-changed": setup("setup-changed", /^Saved a \$12\.00/),
+  "setup-blocked": setup("setup-blocked", /no finished Open Trestle setup/),
+  "setup-refused": {
+    scenario: "setup-refused",
+    expected: /status of 409/,
+    open: async (page) => {
+      await page.getByRole("button", { name: "Change setup" }).click();
+      await expect(page.getByRole("alert")).toContainText(
+        "A review is running.",
+      );
     },
   },
   "home-loading": {

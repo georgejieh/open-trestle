@@ -186,3 +186,123 @@ export interface ReviewRequest {
   model_checks: boolean;
   note?: string;
 }
+
+// SetupState is a setup session, the steps of trestle init as a form. A key's
+// text is never in it.
+export interface SetupState {
+  session: string;
+  revision: number;
+  phase: "opening" | "choose" | "steps" | "saved" | "blocked";
+  busy?: boolean;
+  step: number;
+  repository: string;
+  folder?: string;
+  problem?: SetupProblem;
+  notice?: SetupNote;
+  changes?: SetupChange[];
+  scanner?: SetupProblem;
+  providers?: SetupProvider[];
+  provider?: string;
+  // current is the provider of the saved setup.
+  current?: string;
+  routes?: { value: string; label: string }[];
+  route?: string;
+  hint?: SetupProblem;
+  destination?: string;
+  servers?: SetupServer[];
+  key?: SetupKey;
+  questions?: SetupQuestion[];
+  notes?: SetupNote[];
+  finder?: SetupModel[];
+  checker?: SetupModel[];
+  // same_models leaves checker out: its models are the finder's.
+  same_models?: boolean;
+  rule?: string;
+  finder_facts?: string[];
+  checker_facts?: string[];
+  spending?: { about: string; unset?: string };
+  sandbox?: string;
+  summary?: Row[];
+  declarations?: { title: string; facts: string[]; doc: string }[];
+  probe?: string;
+  saved?: SetupSaved;
+}
+
+export interface SetupProblem {
+  text: string;
+  commands?: string[];
+  again?: boolean;
+}
+
+export interface SetupNote {
+  step?: number;
+  text: string;
+  warning?: boolean;
+}
+
+export interface SetupChange {
+  setting: "route" | "key" | "spending" | "checks";
+  label: string;
+  value: string;
+  question?: string;
+  proposed?: string;
+}
+
+export interface SetupProvider {
+  key: string;
+  name: string;
+  about: string;
+  detail: string;
+}
+
+export interface SetupServer {
+  name: string;
+  endpoint: string;
+  models: number;
+}
+
+// SetupKey says where the provider's key is, never what it is: set when one
+// was found, entered with the length of one typed for this setup.
+export interface SetupKey {
+  variable: string;
+  provider: string;
+  set?: string;
+  entered?: number;
+  checked?: string;
+  warning?: boolean;
+  problem?: string;
+  // unusable says why a saved key cannot be used.
+  unusable?: string;
+  saves: string;
+  later: string;
+}
+
+export interface SetupQuestion {
+  step: number;
+  name: string;
+  kind: "text" | "yesno" | "evidence";
+  group?: string;
+  label: string;
+  value: string;
+  proposed?: string;
+  missing?: boolean;
+  problem?: string;
+  fetched?: string;
+  fetched_from?: string;
+  fetched_bytes?: number;
+}
+
+export interface SetupModel {
+  id: string;
+  family?: string;
+  price?: string;
+  notes?: string[];
+}
+
+export interface SetupSaved {
+  ready: boolean;
+  folder: string;
+  summary: string;
+  rows: Row[] | null;
+  checks: Row[] | null;
+}

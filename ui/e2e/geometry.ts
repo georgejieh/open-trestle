@@ -65,6 +65,22 @@ export function checkGeometry(page: Page): Promise<string[]> {
         ["fixed", "sticky"].includes(style(item).position),
       );
 
+    // visible is the part of an element that its scrollers show.
+    const visible = (element: Element) => {
+      const { left, top, right, bottom } = element.getBoundingClientRect();
+      const part = { left, top, right, bottom };
+      for (let item = element.parentElement; item; item = item.parentElement) {
+        if (scrolls(item)) {
+          const box = item.getBoundingClientRect();
+          part.left = Math.max(part.left, box.left);
+          part.top = Math.max(part.top, box.top);
+          part.right = Math.min(part.right, box.right);
+          part.bottom = Math.min(part.bottom, box.bottom);
+        }
+      }
+      return part;
+    };
+
     const root = document.documentElement;
     if (root.scrollWidth > root.clientWidth) {
       problems.push(
@@ -123,8 +139,8 @@ export function checkGeometry(page: Page): Promise<string[]> {
         if (a.contains(b) || b.contains(a) || pinned(a) !== pinned(b)) {
           continue;
         }
-        const p = a.getBoundingClientRect();
-        const q = b.getBoundingClientRect();
+        const p = visible(a);
+        const q = visible(b);
         const width = Math.min(p.right, q.right) - Math.max(p.left, q.left);
         const height = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top);
         if (width > 1 && height > 1) {

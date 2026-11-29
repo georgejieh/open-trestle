@@ -19,7 +19,7 @@ import {
   startReview,
   wait,
 } from "./api";
-import { Doctor, SetupInfo } from "./Doctor";
+import { Doctor } from "./Doctor";
 import { Findings, typing, type Shown, type Target } from "./Findings";
 import {
   location,
@@ -46,6 +46,8 @@ import { Skeleton } from "./parts";
 import { readEvents, type Plan } from "./progress";
 import { endOf, ReviewProgress, type RunState } from "./ReviewProgress";
 import { isSearchKey, SearchDialog, type SearchCommand } from "./Search";
+import { SetupFlow, SetupScreen } from "./Setup";
+import { useSetup } from "./useSetup";
 import { StartReview } from "./StartReview";
 import { useTurns } from "./turns";
 import type {
@@ -125,6 +127,9 @@ export function App({ hasToken }: { hasToken: boolean }) {
   );
 
   const talk = useTurns(hasToken, fail, loadHome);
+  const showSetup = useCallback(() => setScreen("setup"), []);
+  const setup = useSetup(hasToken, fail, showSetup);
+  const [setupNotice, setSetupNotice] = useState("");
   const refreshTurns = talk.refresh;
 
   // showResult makes the review that just ended the one under Reviews.
@@ -272,8 +277,11 @@ export function App({ hasToken }: { hasToken: boolean }) {
     return () => controller.abort();
   }, [runId, fail, loadHome, showResult]);
 
+  // A screen that moved the focus into itself keeps it.
   useEffect(() => {
-    mainRef.current?.focus({ preventScroll: true });
+    if (!mainRef.current?.contains(document.activeElement)) {
+      mainRef.current?.focus({ preventScroll: true });
+    }
     window.scrollTo?.(0, 0);
   }, [screen]);
 
@@ -320,6 +328,7 @@ export function App({ hasToken }: { hasToken: boolean }) {
   }, [unauthorized]);
 
   const go = (next: Screen) => {
+    setSetupNotice("");
     if (next === "doctor") {
       loadDoctor();
     }
@@ -331,6 +340,27 @@ export function App({ hasToken }: { hasToken: boolean }) {
       setConflict(false);
     }
     setScreen(next);
+  };
+
+  // openSetup shows the setup in progress, or starts one.
+  const openSetup = () => {
+    go("setup");
+    if (setup.state === null) {
+      void setup.open();
+    }
+  };
+
+  const closeSetup = async () => {
+    if (await setup.close()) {
+      go("home");
+    }
+  };
+
+  const finishSetup = async () => {
+    await setup.close();
+    go("home");
+    loadDoctor(false);
+    setSetupNotice("This repository is set up and ready to review.");
   };
 
   const start = (request: ReviewRequest) => {
@@ -631,7 +661,16 @@ export function App({ hasToken }: { hasToken: boolean }) {
       );
       break;
     case "setup":
-      body = <SetupInfo home={home} />;
+      body =
+        setup.state !== null ? (
+          <SetupFlow
+            control={setup}
+            onClose={() => void closeSetup()}
+            onDone={() => void finishSetup()}
+          />
+        ) : (
+          <SetupScreen home={home} control={setup} onOpen={openSetup} />
+        );
       break;
     default:
       body = (
@@ -639,6 +678,8 @@ export function App({ hasToken }: { hasToken: boolean }) {
           home={home}
           error={homeError}
           running={running}
+          settingUp={setup.state !== null}
+          notice={setupNotice}
           doctor={doctorError === "" ? doctor : null}
           checking={checking}
           onRetry={loadHome}
@@ -646,7 +687,7 @@ export function App({ hasToken }: { hasToken: boolean }) {
           onWatch={() => setScreen("review")}
           onOpen={openRecord}
           onDoctor={() => go("doctor")}
-          onSetup={() => go("setup")}
+          onChangeSetup={openSetup}
         />
       );
   }
