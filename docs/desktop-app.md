@@ -13,7 +13,8 @@ folder picker, and the repositories you opened recently. Choose the top folder
 of a Git checkout, or any folder inside one. In the list, the arrow keys move
 between repositories, Enter opens one, and Delete or the cross removes it from
 the list. If the repository has no setup yet, the web UI shows what is missing;
-run `trestle init` in a terminal, then use **Reload**.
+run `trestle init` in a terminal, then use **Reload**. The app refuses a
+folder whose path is not valid Unicode.
 
 The **File** menu has:
 
@@ -65,18 +66,21 @@ the `trestle` it finds is too old. To run, the app also needs:
 
 - on Linux, WebKitGTK 4.1 (`libwebkit2gtk-4.1-0` on Debian and Ubuntu);
 - on Windows, the Microsoft Edge WebView2 Runtime, which Windows 10 and 11
-  normally include. The installer adds it when it is missing.
+  normally include, in version 101.0.1210.39 or newer, which has a private
+  mode. The installer adds it when it is missing. With an older one, the app
+  opens no repository and says how to update it.
 
 ## How it finds trestle
 
-The app runs the first of these that exists:
+The app runs the first of these that exists and, on Linux, is executable:
 
-1. `trestle` in a folder on your `PATH`;
+1. `trestle` in a folder on your `PATH` that is named by its absolute path;
 2. where the install scripts put it: on Linux `~/.local/bin/trestle`, then
    `current/bin/trestle` in `~/.local/share/open-trestle`, and on Windows
-   `bin\trestle.exe` in the version folder in
-   `%LOCALAPPDATA%\Programs\OpenTrestle`. The scripts' `OPEN_TRESTLE_BIN_DIR`,
-   `OPEN_TRESTLE_INSTALL_ROOT` and `XDG_DATA_HOME` are honoured;
+   `bin\trestle.exe` in the newest version folder in
+   `%LOCALAPPDATA%\Programs\OpenTrestle` that has it. The scripts'
+   `OPEN_TRESTLE_BIN_DIR`, `OPEN_TRESTLE_INSTALL_ROOT` and `XDG_DATA_HOME` are
+   honoured;
 3. on Linux, `/usr/local/bin/trestle` from the packaged install.
 
 It starts `trestle ui --no-open --port 0 --stop-on-eof` in the repository and

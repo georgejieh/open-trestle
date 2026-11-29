@@ -45,6 +45,11 @@ const INSTALL: &str = "curl -fsSL https://georgejieh.dev/open-trestle/install.sh
 
 const NEEDS: &str = "The app needs a trestle whose ui command has --stop-on-eof. Install the newest release in a terminal, then choose the repository again:";
 
+/// The first WebView2 with a private mode. An older one ignores the request
+/// for it.
+#[cfg(any(windows, test))]
+const WEBVIEW2: [u32; 4] = [101, 0, 1210, 39];
+
 /// Something that went wrong, with the next step, as the bundled page shows it.
 #[derive(Clone, Serialize)]
 struct Problem {
@@ -127,6 +132,29 @@ fn may_load(allowed: &Url, url: &Url) -> bool {
         url
     };
     without_reload(allowed) == without_reload(url)
+}
+
+#[cfg(any(windows, test))]
+fn has_private_mode(version: &str) -> bool {
+    // A preview runtime has its channel after the numbers.
+    let numbers = version.split(' ').next().unwrap_or_default();
+    numbers
+        .split('.')
+        .map(|number| number.parse().ok())
+        .collect::<Option<Vec<u32>>>()
+        .is_some_and(|numbers| numbers.as_slice() >= WEBVIEW2.as_slice())
+}
+
+/// The recent list and the bundled page hold paths as text.
+fn path_text(folder: &Path) -> Result<&str, Problem> {
+    folder.to_str().ok_or_else(|| {
+        Problem::new(
+            format!("{} cannot be opened", folder.display()),
+            "",
+            "Its path has characters that are not valid Unicode. Rename that folder, then choose it again.",
+            "",
+        )
+    })
 }
 
 /// Where Tauri serves the bundled page.
@@ -257,10 +285,10 @@ async fn open(app: AppHandle, folder: PathBuf, visit: u64) -> Result<(), Problem
 }
 
 async fn start(app: &AppHandle, folder: &Path, id: u64) -> Result<(), Problem> {
-    let path = folder.display().to_string();
-    let shown = place(app, &path);
+    let path = path_text(folder)?;
+    let shown = place(app, path);
     if !folder.is_dir() {
-        update_recent(app, |list| recent::without(list, &path));
+        update_recent(app, |list| recent::without(list, path));
         return Err(Problem::new(
             format!("{shown} is no longer there"),
             "",
@@ -274,6 +302,18 @@ async fn start(app: &AppHandle, folder: &Path, id: u64) -> Result<(), Problem> {
             "",
             "Choose the folder of a Git checkout, or make this folder one in a terminal:",
             "git init",
+        ));
+    }
+    #[cfg(windows)]
+    if !tauri::webview_version().is_ok_and(|version| has_private_mode(&version)) {
+        return Err(Problem::new(
+            "The Microsoft Edge WebView2 Runtime is too old",
+            "",
+            format!(
+                "The app needs version {} or newer, which has a private mode. Update it in a terminal, then start the app again:",
+                WEBVIEW2.map(|number| number.to_string()).join(".")
+            ),
+            "winget install Microsoft.EdgeWebView2Runtime",
         ));
     }
     let Some(program) = trestle::find() else {
@@ -308,7 +348,7 @@ async fn start(app: &AppHandle, folder: &Path, id: u64) -> Result<(), Problem> {
         stop(app, server, STOP_WAIT);
     }
     drop(session);
-    update_recent(app, |list| recent::with(list, &path));
+    update_recent(app, |list| recent::with(list, path));
     Ok(())
 }
 
@@ -555,6 +595,32 @@ mod tests {
             assert!(!may_load(&address, &page(other)), "{other}");
             assert!(!may_load(&picker, &page(other)), "{other}");
         }
+    }
+
+    #[test]
+    fn private_mode_needs_a_new_enough_webview2() {
+        for version in [
+            "101.0.1210.39",
+            "101.0.1210.40",
+            "130.0.2849.80",
+            "102.0.1.0 beta",
+        ] {
+            assert!(has_private_mode(version), "{version}");
+        }
+        for version in ["101.0.1210.38", "99.0.9999.99", "101", "", "unknown"] {
+            assert!(!has_private_mode(version), "{version}");
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_path_that_is_not_unicode_is_refused() {
+        use std::ffi::OsStr;
+        use std::os::unix::ffi::OsStrExt;
+        let folder = Path::new(OsStr::from_bytes(b"/src/caf\xe9"));
+        let problem = path_text(folder).expect_err("the path is refused");
+        assert_eq!(problem.title, "/src/caf\u{fffd} cannot be opened");
+        assert!(path_text(Path::new("/src/caf\u{e9}")).is_ok());
     }
 
     #[test]

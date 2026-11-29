@@ -54,9 +54,23 @@ pub struct Output {
 /// Returns the trestle program: the first one on PATH, then the places the
 /// install scripts and the Linux package put it.
 pub fn find() -> Option<PathBuf> {
-    candidates(&|name| std::env::var_os(name))
-        .into_iter()
-        .find(|path| path.is_file())
+    find_with(&|name| std::env::var_os(name))
+}
+
+fn find_with(var: &dyn Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
+    candidates(var).into_iter().find(|path| is_program(path))
+}
+
+#[cfg(unix)]
+fn is_program(path: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    path.metadata()
+        .is_ok_and(|file| file.is_file() && file.permissions().mode() & 0o111 != 0)
+}
+
+#[cfg(not(unix))]
+fn is_program(path: &Path) -> bool {
+    path.is_file()
 }
 
 fn candidates(var: &dyn Fn(&str) -> Option<OsString>) -> Vec<PathBuf> {
@@ -107,16 +121,47 @@ fn install_locations(var: &dyn Fn(&str) -> Option<OsString>, name: &str) -> Vec<
         absolute(var("LOCALAPPDATA")).map(|data| data.join("Programs").join("OpenTrestle"))
     });
     // The install script keeps one folder per version, normally only the newest.
-    let mut list: Vec<PathBuf> = root
+    let mut list: Vec<_> = root
         .and_then(|root| std::fs::read_dir(root).ok())
         .into_iter()
         .flatten()
         .flatten()
-        .map(|entry| entry.path().join("bin").join(name))
+        .filter_map(|entry| Some((version(entry.file_name().to_str()?)?, entry.path())))
         .collect();
     list.sort();
-    list.reverse();
-    list
+    list.into_iter()
+        .rev()
+        .map(|(_, folder)| folder.join("bin").join(name))
+        .collect()
+}
+
+#[cfg(any(windows, test))]
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+enum Identifier {
+    Number(u64),
+    Text(String),
+}
+
+/// The parts of a version such as 0.1.0-alpha.2, which order as versions do.
+#[cfg(any(windows, test))]
+fn version(name: &str) -> Option<(Vec<u64>, bool, Vec<Identifier>)> {
+    let (numbers, before) = match name.split_once('-') {
+        Some((numbers, before)) => (numbers, Some(before)),
+        None => (name, None),
+    };
+    let numbers: Vec<u64> = numbers
+        .split('.')
+        .map(|part| part.parse().ok())
+        .collect::<Option<_>>()?;
+    let identifiers = before
+        .into_iter()
+        .flat_map(|before| before.split('.'))
+        .map(|part| match part.parse() {
+            Ok(number) => Identifier::Number(number),
+            Err(_) => Identifier::Text(part.to_owned()),
+        })
+        .collect();
+    (numbers.len() == 3).then_some((numbers, before.is_none(), identifiers))
 }
 
 /// Reports whether folder is inside a Git checkout.
@@ -495,6 +540,60 @@ mod tests {
         std::fs::remove_dir_all(root.join(".git")).unwrap();
         assert_eq!(is_repository(&inner), outside);
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn skips_a_file_that_is_not_executable() {
+        use std::os::unix::fs::PermissionsExt;
+        let folder = scratch("executable");
+        for (name, mode) in [("plain", 0o644), ("program", 0o755)] {
+            std::fs::create_dir(folder.join(name)).unwrap();
+            let file = folder.join(name).join("trestle");
+            std::fs::write(&file, "").unwrap();
+            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(mode)).unwrap();
+        }
+        let path = std::env::join_paths([folder.join("plain"), folder.join("program")]).unwrap();
+        let found = find_with(&|name| (name == "PATH").then(|| path.clone()));
+        assert_eq!(found, Some(folder.join("program/trestle")));
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn prefers_the_newest_install() {
+        let folder = scratch("installs");
+        for name in ["0.9.0", "0.10.0", "0.10.0-alpha.1", "staging"] {
+            std::fs::create_dir(folder.join(name)).unwrap();
+        }
+        let root = folder.clone().into_os_string();
+        let list = candidates(&|name| (name == "OPEN_TRESTLE_INSTALL_ROOT").then(|| root.clone()));
+        let expected: Vec<PathBuf> = ["0.10.0", "0.10.0-alpha.1", "0.9.0"]
+            .iter()
+            .map(|name| folder.join(name).join("bin").join("trestle.exe"))
+            .collect();
+        assert_eq!(list, expected);
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn orders_versions() {
+        let ordered = [
+            "0.9.0",
+            "0.10.0-alpha.1",
+            "0.10.0-alpha.2",
+            "0.10.0-alpha.10",
+            "0.10.0-alpha.beta",
+            "0.10.0-beta",
+            "0.10.0",
+            "1.0.0",
+        ];
+        for pair in ordered.windows(2) {
+            assert!(version(pair[0]) < version(pair[1]), "{pair:?}");
+        }
+        for name in ["staging", "0.1", "0.1.0.0", "0.x.0"] {
+            assert!(version(name).is_none(), "{name}");
+        }
     }
 
     /// An empty folder for one test.
