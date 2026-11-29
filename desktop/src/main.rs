@@ -8,6 +8,7 @@
 //! page. That page gets no access to the app, and the window shows nothing
 //! but the bundled page and the address of the running `trestle ui`.
 
+mod picker;
 mod recent;
 mod trestle;
 
@@ -180,17 +181,9 @@ fn list_recent(app: AppHandle, desktop: State<'_, Desktop>, forget: Option<Strin
 
 #[tauri::command]
 async fn pick_folder(app: AppHandle, window: WebviewWindow) -> Result<(), Problem> {
-    let chosen = tauri::async_runtime::spawn_blocking(move || {
-        let dialog = rfd::AsyncFileDialog::new()
-            .set_title("Choose a repository")
-            .set_parent(&window);
-        tauri::async_runtime::block_on(dialog.pick_folder())
-            .map(|folder| folder.path().to_path_buf())
-    })
-    .await;
-    match chosen {
-        Ok(Some(folder)) => open(app, folder).await,
-        _ => Ok(()),
+    match picker::choose_folder(window).await {
+        Some(folder) => open(app, folder).await,
+        None => Ok(()),
     }
 }
 
