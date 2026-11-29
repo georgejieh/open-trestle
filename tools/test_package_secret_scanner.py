@@ -643,6 +643,11 @@ class ReleaseContractTest(unittest.TestCase):
         terminal_app = {path.name for path in (license_root / "terminal-app").iterdir()}
         self.assertEqual(len(terminal_app), 16)
         self.assertIn("bubbletea-v2.1.1-MIT.txt", terminal_app)
+        packaged = {name.split("/")[0] for name, _ in package_secret_scanner.cli_licenses(REPOSITORY)}
+        self.assertEqual(packaged, expected_licenses | {"secret-scanner", "syntax-analysis", "terminal-app"})
+        self.assertFalse([
+            name for name in package_secret_scanner._expected_staging_files(REPOSITORY) if name.startswith("licenses/desktop")
+        ])
         notice = (REPOSITORY / "NOTICE").read_text()
         self.assertIn("golang.org/x/sys, BSD-3-Clause", notice)
         self.assertIn("THIRD_PARTY_LICENSES/terminal-app", notice)

@@ -533,6 +533,19 @@ def _copy_file(source: Path, destination: Path, mode: int = 0o444) -> None:
     destination.chmod(mode)
 
 
+def cli_licenses(repository: Path) -> list[tuple[str, Path]]:
+    """The third-party licence files of the CLI and daemon packages.
+
+    THIRD_PARTY_LICENSES/desktop covers the desktop app, which they do not contain.
+    """
+    source_root = repository / "THIRD_PARTY_LICENSES"
+    return sorted(
+        (path.relative_to(source_root).as_posix(), path)
+        for path in source_root.rglob("*")
+        if path.is_file() and path.relative_to(source_root).parts[0] != "desktop"
+    )
+
+
 def _expected_staging_files(repository: Path) -> set[str]:
     files = {
         "ca-certificates.crt", "LICENSE", "NOTICE", "trestle", "trestled", HELPER_PATH,
@@ -540,11 +553,7 @@ def _expected_staging_files(repository: Path) -> set[str]:
         "release/secret-scanner-release.json",
         "release/secret-scanner.spdx.json",
     }
-    source_root = repository / "THIRD_PARTY_LICENSES"
-    for path in source_root.rglob("*"):
-        if path.is_file():
-            files.add("licenses/" + path.relative_to(source_root).as_posix())
-    return files
+    return files | {f"licenses/{name}" for name, _ in cli_licenses(repository)}
 
 
 def source_binding(repository: Path) -> dict[str, str]:
@@ -694,10 +703,8 @@ def package(repository: Path, output: Path) -> None:
         _copy_file(repository / "NOTICE", output / "NOTICE")
         for target, source in RELEASE_SOURCE_PATHS.items():
             _copy_file(repository / source, output / target)
-        shutil.copytree(repository / "THIRD_PARTY_LICENSES", output / "licenses")
-        for path in (output / "licenses").rglob("*"):
-            if path.is_file():
-                path.chmod(0o444)
+        for name, path in cli_licenses(repository):
+            _copy_file(path, output / "licenses" / name)
         _copy_file(helper_a, output / HELPER_PATH, 0o555)
         if _sha256(output / HELPER_PATH) != helper_sha256:
             raise ValueError("staged scan helper digest mismatch")
