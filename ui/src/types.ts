@@ -57,6 +57,7 @@ export interface Review {
   failure_hint?: string;
   base: string;
   head: string;
+  branch?: string;
   reviewers?: string[];
   unfinished?: string[];
   findings: Finding[];

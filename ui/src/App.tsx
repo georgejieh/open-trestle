@@ -123,7 +123,7 @@ export function App({ hasToken }: { hasToken: boolean }) {
         recordId: result.record_id ?? "",
         discussions: [],
         when: "Just now",
-        title: changeRef.current,
+        title: result.review.branch || changeRef.current,
       });
     }
   }, []);
@@ -365,7 +365,7 @@ export function App({ hasToken }: { hasToken: boolean }) {
       recordId: record.id,
       discussions: record.discussions ?? [],
       when: recordedWhen(record.recorded_at),
-      title: "",
+      title: record.review.branch ?? "",
     });
     setScreen("findings");
   };

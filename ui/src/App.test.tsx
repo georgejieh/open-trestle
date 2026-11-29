@@ -523,6 +523,36 @@ describe("findings", () => {
     expect(screen.getByText("Use math.RoundToEven(x).")).toBeInTheDocument();
   });
 
+  it("names the branch of a past review, or its time when none was kept", async () => {
+    mockServer({
+      ...defaults(),
+      "GET /api/home": () => ({
+        ...home(),
+        history: [
+          {
+            id: "r1",
+            recorded_at: new Date().toISOString(),
+            review: review({ branch: "fix/<b>rounding" }),
+          },
+          home().history[1],
+        ],
+      }),
+    });
+    render(<App hasToken />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Blocked/ }));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "fix/<b>rounding" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/· Today \d\d:\d\d · \$0\.41/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Home" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /^Nothing confirmed/ }),
+    );
+    expect(
+      await screen.findByRole("heading", { level: 1, name: /^Review from/ }),
+    ).toBeInTheDocument();
+  });
+
   it("reads removed lines from the base commit", async () => {
     const removed = review();
     removed.findings[0]!.side = "base";

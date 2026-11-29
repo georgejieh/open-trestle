@@ -32,14 +32,14 @@ you reload the page. Ctrl-C stops both; a request already sent is still counted.
   [specialist review](agent-profiles.md) with what it is doing, and the
   lines `trestle review` prints, under Log. Stop asks before it stops the
   review. While a review runs, the sidebar shows it above the other places.
-- **Findings:** the verdict first, such as Blocked: 2 confirmed problems, then
-  the findings by rank, with a severity filter. The selected finding shows its
-  claim, its code from the reviewed commit with its lines highlighted, the
-  suggested fix with a Copy button, and any model-written test that proves it,
-  with its result on base and on head. The test regressions of the
-  repository's own checks are listed too. J and K move between findings. An
-  advisory finding and one withdrawn by its [discussion](#discussing-a-finding)
-  are marked in the list.
+- **Findings:** the reviewed branch (or the time of a review that kept none) and
+  the verdict, such as Blocked: 2 confirmed problems, then the findings by rank,
+  with a severity filter. The selected finding shows its claim, its code from
+  the reviewed commit with its lines highlighted, the suggested fix with a Copy
+  button, and any model-written test that proves it, with its result on base and
+  on head. The test regressions of the repository's own checks are listed too. J
+  and K move between findings. An advisory finding and one withdrawn by its
+  [discussion](#discussing-a-finding) are marked in the list.
 - **Doctor:** the checks of [`trestle doctor`](commands.md#trestle-doctor),
   without the live network checks.
 - **Setup:** the setup rows. Setup itself runs in a terminal for now:
@@ -50,8 +50,8 @@ finding and its discussion each open on their own page with a way back. The page
 follows the light or dark appearance of your system.
 
 The text of a finding and of an answer is model output, and it may quote the
-repository. The page shows it as plain text and never runs or applies it. Check a fix against
-the source before you use it.
+repository. The page shows it as plain text and never runs or applies it. Check
+a fix against the source before you use it.
 
 ## Discussing a finding
 

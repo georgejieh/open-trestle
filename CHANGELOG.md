@@ -48,7 +48,8 @@ All notable changes to released versions of Open Trestle will be documented in t
   the base tree, and the `drift_auditor` specialist compares the change with them. See
   [project intent documents](docs/local-model-review.md#project-intent-documents).
 - `trestle review` keeps each finished review in the repository's review history, the 50 newest
-  in the setup folder's `reviews` folder. See [environment and files](docs/environment-and-files.md).
+  in the setup folder's `reviews` folder, with the name of the reviewed branch, which titles the
+  review in the web UI and the terminal app. See [environment and files](docs/environment-and-files.md).
 
 ### Changed
 
