@@ -59,9 +59,18 @@ impl Problem {
     }
 }
 
+/// A recent repository as the bundled page lists it.
+#[derive(Serialize)]
+struct Entry {
+    path: String,
+    name: String,
+    /// The path with the home folder as ~.
+    place: String,
+}
+
 #[derive(Serialize)]
 struct Recent {
-    recent: Vec<String>,
+    recent: Vec<Entry>,
     notice: Option<Problem>,
 }
 
@@ -134,6 +143,14 @@ fn update_recent(app: &AppHandle, change: impl FnOnce(&[String]) -> Vec<String>)
     }
 }
 
+/// The path as people read it.
+fn place(app: &AppHandle, path: &str) -> String {
+    match app.path().home_dir() {
+        Ok(home) => recent::place(path, &home),
+        Err(_) => path.to_owned(),
+    }
+}
+
 /// Shows url in the window after making it the one page the window may show.
 fn show(app: &AppHandle, url: &Url) {
     *lock(&app.state::<Desktop>().allowed) = url.clone();
@@ -142,10 +159,21 @@ fn show(app: &AppHandle, url: &Url) {
     }
 }
 
+/// Lists the recent repositories, without forget from now on.
 #[tauri::command]
-fn list_recent(app: AppHandle, desktop: State<'_, Desktop>) -> Recent {
+fn list_recent(app: AppHandle, desktop: State<'_, Desktop>, forget: Option<String>) -> Recent {
+    if let Some(path) = forget {
+        update_recent(&app, |list| recent::without(list, &path));
+    }
     Recent {
-        recent: load_recent(&app),
+        recent: load_recent(&app)
+            .into_iter()
+            .map(|path| Entry {
+                name: recent::name(&path),
+                place: place(&app, &path),
+                path,
+            })
+            .collect(),
         notice: lock(&desktop.session).notice.take(),
     }
 }
@@ -202,9 +230,10 @@ async fn open(app: AppHandle, folder: PathBuf) -> Result<(), Problem> {
 }
 
 async fn start(app: &AppHandle, folder: &Path, generation: u64) -> Result<(), Problem> {
-    let shown = folder.display().to_string();
+    let path = folder.display().to_string();
+    let shown = place(app, &path);
     if !folder.is_dir() {
-        update_recent(app, |list| recent::without(list, &shown));
+        update_recent(app, |list| recent::without(list, &path));
         return Err(Problem::new(
             format!("{shown} is no longer there"),
             "",
@@ -223,8 +252,8 @@ async fn start(app: &AppHandle, folder: &Path, generation: u64) -> Result<(), Pr
     let Some(program) = trestle::find() else {
         return Err(Problem::new(
             "The trestle command was not found",
-            "The app looked on your PATH and where the install script puts it.",
-            "Install Open Trestle in a terminal, then choose the repository again:",
+            "",
+            "The app looked on your PATH and where the install script puts it. Install Open Trestle in a terminal, then choose the repository again:",
             INSTALL,
         ));
     };
@@ -256,7 +285,7 @@ async fn start(app: &AppHandle, folder: &Path, generation: u64) -> Result<(), Pr
     // bundled page after it and not before.
     show(app, &address);
     drop(session);
-    update_recent(app, |list| recent::with(list, &shown));
+    update_recent(app, |list| recent::with(list, &path));
     Ok(())
 }
 
@@ -291,7 +320,7 @@ fn run_server(
     server.address(stdout, stderr, move |error| stopped(&handle, generation, error)).map_err(|failure| match failure {
         Failure::Exited(error) => Problem::new(
             "trestle ui stopped before it was ready",
-            if error.is_empty() { "It printed no error.".to_owned() } else { error },
+            error,
             "To see more, run this in a terminal in that folder:",
             "trestle ui",
         ),
@@ -307,11 +336,7 @@ fn run_server(
 fn ended_problem(error: String) -> Problem {
     Problem::new(
         "trestle ui stopped",
-        if error.is_empty() {
-            "It printed no error.".to_owned()
-        } else {
-            error
-        },
+        error,
         "Choose the repository to start it again.",
         "",
     )

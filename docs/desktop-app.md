@@ -8,9 +8,11 @@ them.
 
 ## Use it
 
-The app opens on a page with the repositories you opened recently and a
-**Choose a repository** button, which opens a folder picker. Choose the top
-folder of a Git checkout, or any folder inside one. If the repository has no
+The app opens on a page with a **Choose a repository** button, which opens a
+folder picker, and the repositories you opened recently. Choose the top folder
+of a Git checkout, or any folder inside one. In the list, the arrow keys move
+between repositories, Enter opens one, and Delete or the cross removes it from
+the list. If the repository has no
 setup yet, the web UI shows what is missing; run `trestle init` in a terminal,
 then use **Reload**.
 
@@ -85,9 +87,9 @@ address from the first line `trestle ui` prints.
   the `trestle ui` it started, on `127.0.0.1` and that one port. It refuses
   any other address and every new window, and opens nothing in your browser.
 - The `trestle ui` page cannot call the app. Only the app's own page may ask
-  it to list the recent repositories, open the folder picker or open a recent
-  repository, and it can open only a folder you picked or one in the recent
-  list.
+  it to list the recent repositories (or drop one from the list), open the
+  folder picker or open a recent repository, and it can open only a folder you
+  picked or one in the recent list.
 - The app's own page loads nothing from the network, and its content security
   policy allows only its own scripts and styles.
 - The address with the session's key stays in the app's memory. The app does

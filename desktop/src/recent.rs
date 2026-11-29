@@ -43,6 +43,23 @@ pub fn without(list: &[String], path: &str) -> Vec<String> {
         .collect()
 }
 
+/// The last part of path.
+pub fn name(path: &str) -> String {
+    Path::new(path).file_name().map_or_else(
+        || path.to_owned(),
+        |name| name.to_string_lossy().into_owned(),
+    )
+}
+
+/// path with the home folder as ~.
+pub fn place(path: &str, home: &Path) -> String {
+    match Path::new(path).strip_prefix(home) {
+        Ok(rest) if rest.as_os_str().is_empty() => "~".to_owned(),
+        Ok(rest) => Path::new("~").join(rest).display().to_string(),
+        Err(_) => path.to_owned(),
+    }
+}
+
 pub fn save(folder: &Path, list: &[String]) -> io::Result<()> {
     fs::create_dir_all(folder)?;
     let partial = folder.join(format!("{FILE}.partial"));
@@ -80,6 +97,26 @@ mod tests {
         );
         assert!(!list.contains(&absolute("r1")));
         assert_eq!(without(&list, &absolute("r5"))[0], absolute("r11"));
+    }
+
+    #[test]
+    fn names_and_places_a_path() {
+        let home = absolute("home");
+        let home = Path::new(&home);
+        let inside = home.join("src").join("ledger");
+        assert_eq!(name(&inside.display().to_string()), "ledger");
+        assert_eq!(
+            place(&inside.display().to_string(), home),
+            Path::new("~")
+                .join("src")
+                .join("ledger")
+                .display()
+                .to_string()
+        );
+        assert_eq!(place(&home.display().to_string(), home), "~");
+        assert_eq!(place(&absolute("homely"), home), absolute("homely"));
+        let root = if cfg!(windows) { "C:\\" } else { "/" };
+        assert_eq!(name(root), root);
     }
 
     #[test]

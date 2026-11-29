@@ -4,73 +4,118 @@
 // folder and open a recent one; the app starts trestle ui and shows it.
 const invoke = window.__TAURI_INTERNALS__.invoke;
 const element = (id) => document.getElementById(id);
+const choose = element("choose");
+const list = element("recent");
+
+let busy = false;
 
 function setBusy(text) {
+  busy = text !== "";
   element("status").textContent = text;
-  for (const button of document.querySelectorAll("button")) button.disabled = text !== "";
+  document.body.classList.toggle("is-busy", busy);
+  // aria-disabled, so a control that was just used keeps the focus.
+  for (const button of document.querySelectorAll(".picker button")) {
+    if (busy) button.setAttribute("aria-disabled", "true");
+    else button.removeAttribute("aria-disabled");
+  }
 }
 
 function showProblem(problem) {
-  const box = element("problem");
-  if (!problem) {
-    box.hidden = true;
-    return;
-  }
+  element("problem").hidden = !problem;
+  if (!problem) return;
   // A string comes from Tauri itself, for example when a command is refused.
-  if (typeof problem === "string") problem = { title: problem, detail: "", next: "", command: "" };
+  if (typeof problem === "string") problem = { title: problem };
   element("problem-title").textContent = problem.title;
-  element("problem-detail").textContent = problem.detail;
+  element("problem-detail").textContent = problem.detail ?? "";
   element("problem-detail").hidden = !problem.detail;
-  element("problem-next").textContent = problem.next;
-  element("problem-command").textContent = problem.command;
+  element("problem-next").textContent = problem.next ?? "";
+  element("problem-next").hidden = !problem.next;
+  element("problem-code").textContent = problem.command ?? "";
   element("problem-command").hidden = !problem.command;
-  box.hidden = false;
+  element("problem-copy").firstElementChild.textContent = "Copy";
 }
 
-function folderName(path) {
-  const parts = path.split(/[\\/]/).filter(Boolean);
-  return parts.length ? parts[parts.length - 1] : path;
-}
-
-async function run(text, call) {
+async function run(text, call, row) {
+  if (busy) return;
   showProblem(null);
+  row?.classList.add("is-opening");
   setBusy(text);
   try {
     await call();
   } catch (problem) {
-    showProblem(problem);
+    // The folder may have left the list, so the row may be gone.
+    const path = row?.dataset.path;
     await load();
+    showProblem(problem);
+    (rowFor(path) ?? choose).focus();
   } finally {
+    row?.classList.remove("is-opening");
     setBusy("");
   }
 }
 
-function renderRecent(paths) {
-  const list = element("recent");
+const rows = () => [...list.querySelectorAll(".recent-open")];
+const rowFor = (path) => rows().find((open) => open.parentElement.dataset.path === path);
+
+async function remove(path) {
+  if (busy) return;
+  const index = rows().indexOf(rowFor(path));
+  render((await invoke("list_recent", { forget: path })).recent);
+  (rows()[Math.min(index, rows().length - 1)] ?? choose).focus();
+}
+
+function render(entries) {
   list.replaceChildren();
-  for (const path of paths) {
-    const button = document.createElement("button");
-    button.type = "button";
-    const name = document.createElement("span");
-    name.className = "name";
-    name.textContent = folderName(path);
-    const full = document.createElement("span");
-    full.className = "path";
-    full.textContent = path;
-    button.append(name, full);
-    button.addEventListener("click", () => run("Starting trestle ui in " + path + "...", () => invoke("open_recent", { path })));
-    const item = document.createElement("li");
-    item.append(button);
-    list.append(item);
+  for (const { path, name, place } of entries) {
+    const row = element("row").content.firstElementChild.cloneNode(true);
+    row.dataset.path = path;
+    row.querySelector(".recent-name").textContent = name;
+    row.querySelector(".recent-place").textContent = place;
+    const open = row.querySelector(".recent-open");
+    open.addEventListener("click", () => run(`Opening ${name}`, () => invoke("open_recent", { path }), row));
+    const cross = row.querySelector(".recent-remove");
+    cross.setAttribute("aria-label", `Remove ${name} from the list`);
+    cross.title = "Remove from the list";
+    cross.addEventListener("click", () => remove(path));
+    list.append(row);
   }
-  element("recent-section").hidden = paths.length === 0;
+  list.hidden = entries.length === 0;
+  element("empty").hidden = entries.length !== 0;
 }
 
 async function load() {
   const state = await invoke("list_recent");
-  renderRecent(state.recent);
+  render(state.recent);
   if (state.notice) showProblem(state.notice);
 }
 
-element("choose").addEventListener("click", () => run("Choose a folder. trestle ui starts in it once you do.",() => invoke("pick_folder")));
+// The arrow keys move between the repositories, Delete removes one.
+list.addEventListener("keydown", (event) => {
+  const all = rows();
+  const row = event.target.closest(".recent-row");
+  const index = all.findIndex((open) => open.parentElement === row);
+  const next = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: all.length - 1 }[event.key];
+  if (next !== undefined) {
+    all[Math.max(0, Math.min(next, all.length - 1))].focus();
+    event.preventDefault();
+  } else if (event.key === "Delete") {
+    remove(row.dataset.path);
+    event.preventDefault();
+  }
+});
+
+element("problem-copy").addEventListener("click", async () => {
+  const said = element("problem-copy").firstElementChild;
+  try {
+    await navigator.clipboard.writeText(element("problem-code").textContent);
+    said.textContent = "Copied";
+  } catch {
+    getSelection().selectAllChildren(element("problem-code"));
+    said.textContent = "Selected";
+  }
+});
+
+choose.addEventListener("click", () =>
+  run("Choose a folder in the window that opened.", () => invoke("pick_folder")),
+);
 load().catch(showProblem);
