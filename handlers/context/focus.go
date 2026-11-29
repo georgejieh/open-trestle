@@ -1,16 +1,24 @@
 package context
 
 import (
+	"cmp"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"maps"
 	"slices"
+	"strings"
+	"time"
 
+	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/open-trestle/controlplane"
 	"github.com/georgejieh/open-trestle/internal/analysiscodec"
+	"github.com/georgejieh/open-trestle/internal/changecodec"
 	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/memorycodec"
+	memorycore "github.com/georgejieh/open-trestle/internal/memory"
 	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/open-trestle/internal/sourceoutput"
 )
 
 // maximumFocusEvidence bounds the evidence IDs of a focused handler.
@@ -25,12 +33,14 @@ type findingFocus struct {
 
 // WithFindingFocus returns a copy of a route-granting handler whose packet
 // holds only what one finding of the change needs: the changed and removed
-// lines of the finding's own file, the changed lines its evidence cites, and
-// the enclosing symbols, direct references and related tests planned for that
-// file alone, with the same instruction files, intent documents and stated
-// intent. The rest of the change is not in the packet or its accounting. A
-// change with no such lines fails the context task as invalid input. The
-// focus is bound into the handler identity.
+// lines of the finding's own file, every source its evidence cites at the same
+// lines and with the same ID as in the review, with the changed lines a cited
+// deletion lies beside, and the enclosing symbols, direct references and
+// related tests planned for that file alone, with the same instruction files,
+// intent documents and stated intent. The rest of the change is not in the
+// packet or its accounting. A change with no such lines, or a cited source
+// that cannot be built again or does not fit the packet, fails the context
+// task as invalid input. The focus is bound into the handler identity.
 func (h *Handler) WithFindingFocus(path string, evidenceIDs []string) (*Handler, error) {
 	if h == nil || h.Validate() != nil || h.packetOnly || h.pipeline != nil || h.focus != nil || len(evidenceIDs) > maximumFocusEvidence {
 		return nil, ErrInvalidHandler
@@ -59,12 +69,19 @@ func (f findingFocus) bindIdentity(handler string) string {
 	return hex.EncodeToString(digest[:])
 }
 
-// items keeps the analysis records of the finding's file and those its
-// evidence cites.
-func (f findingFocus) items(items []analysiscodec.Item) []analysiscodec.Item {
-	return slices.DeleteFunc(slices.Clone(items), func(item analysiscodec.Item) bool {
-		return item.Path() != f.path && !slices.Contains(f.evidence, item.EvidenceID())
+func (f findingFocus) cites(id string) bool { return slices.Contains(f.evidence, id) }
+
+// items keeps the changed and removed lines of the finding's file and those
+// its evidence cites, with the changed lines a cited deletion lies beside.
+func (f findingFocus) items(changed, removed []analysiscodec.Item) ([]analysiscodec.Item, []analysiscodec.Item) {
+	other := func(item analysiscodec.Item) bool { return item.Path() != f.path && !f.cites(item.EvidenceID()) }
+	removed = slices.DeleteFunc(slices.Clone(removed), other)
+	changed = slices.DeleteFunc(slices.Clone(changed), func(item analysiscodec.Item) bool {
+		return other(item) && !slices.ContainsFunc(removed, func(deletion analysiscodec.Item) bool {
+			return item.Path() == deletion.Path() && item.StartLine() <= deletion.HeadLine() && deletion.HeadLine() <= item.EndLine()
+		})
 	})
+	return changed, removed
 }
 
 // seeds are the changed files that index context is planned for: the
@@ -84,26 +101,175 @@ func (f findingFocus) seeds(kept ...[]analysiscodec.Item) []string {
 	return slices.Compact(paths)
 }
 
-// queries keeps the memory queries of the finding's file. A change with more
-// files than memory queries may have none, and a packet needs one, so the
-// first query then stands in.
-func (f findingFocus) queries(queries []memorycodec.Query, seeds []string) []memorycodec.Query {
-	kept := slices.DeleteFunc(slices.Clone(queries), func(query memorycodec.Query) bool {
-		return query.Path() != f.path && !slices.Contains(seeds, query.Path())
+// retrievals keeps the memory of the finding's file and of the seeds. A
+// packet needs one retrieval, so without a query for any of them, as in a
+// change with more files than memory queries, it is an empty one for the
+// finding's file.
+func (f findingFocus) retrievals(all []memorycore.LexicalRetrieval, seeds []string, scope memorycore.Scope, asOf time.Time) ([]memorycore.LexicalRetrieval, error) {
+	kept := slices.DeleteFunc(all, func(retrieval memorycore.LexicalRetrieval) bool {
+		path := retrieval.Query().Path()
+		return path != f.path && !slices.Contains(seeds, path)
 	})
-	if len(kept) == 0 && len(queries) > 0 {
-		return queries[:1]
+	if len(kept) > 0 {
+		return kept, nil
 	}
-	return kept
+	query, err := memorycore.NewLexicalQuery(scope, f.path, nil, nil, asOf, 1)
+	if err != nil {
+		return nil, err
+	}
+	empty, err := memorycore.NewLexicalRetrieval(scope, query, 0, nil)
+	return []memorycore.LexicalRetrieval{empty}, err
+}
+
+// missing lists the cited sources that are not among sources.
+func (f findingFocus) missing(sources []review.ContextSource) []string {
+	return slices.DeleteFunc(slices.Clone(f.evidence), func(id string) bool {
+		return slices.ContainsFunc(sources, func(source review.ContextSource) bool { return source.ReferenceID() == id })
+	})
+}
+
+// cited binds the items of the review's own plan whose sources are missing.
+func (f findingFocus) cited(plan review.ContextPlan, missing []string, contents map[string][]byte, scope memorycore.Scope) (indexContextFit, controlplane.RunFailure) {
+	fit := indexContextFit{}
+	for _, item := range plan.Items {
+		content := contents[item.Path]
+		end := min(item.EndLine, lineCount(content))
+		slice, ok := physicalLineSlice(content, item.StartLine, end)
+		if !ok || !indexStage(item.Stage) || !scope.AllowsPath(item.Path) || !isFallbackText(slice) || len(slice) > maximumContextSourceBytes {
+			continue
+		}
+		source, failure := bindIndexSource(item, content, slice, end)
+		if failure != 0 {
+			return indexContextFit{}, failure
+		}
+		if slices.Contains(missing, source.ReferenceID()) && !slices.ContainsFunc(fit.included, func(value review.ContextManifestSource) bool { return value.SourceID == source.ReferenceID() }) {
+			fit.sources = append(fit.sources, source)
+			fit.included = append(fit.included, review.ContextManifestSource{SourceID: source.ReferenceID(), Stage: item.Stage, Rank: item.Rank, Depth: item.Depth})
+		}
+	}
+	return fit, 0
+}
+
+// fit keeps every cited source and the changed lines a cited deletion lies
+// beside, and then, in selection order, the other sources that still fit; the
+// rest are recorded as packet_budget omissions. It fails when the needed
+// sources alone do not fit.
+func (f findingFocus) fit(candidates []review.ContextSource, limits review.ContextLimits, omissions []review.ContextSourceOmission) ([]review.ContextSource, []review.ContextSourceOmission, controlplane.RunFailure) {
+	needed := func(source review.ContextSource) bool {
+		return f.cites(source.ReferenceID()) || source.Stage() == review.ContextStageChangedHunk && slices.ContainsFunc(candidates, func(deletion review.ContextSource) bool {
+			return deletion.Stage() == review.ContextStageRemovedLines && f.cites(deletion.ReferenceID()) && headLineSelected([]evidence.SourceRange{source.EvidenceItem().SourceRange()}, deletion.EvidenceItem().SourceRange().Path(), deletion.HeadLine())
+		})
+	}
+	kept, rest, free := []review.ContextSource{}, []review.ContextSource{}, int(limits.MaxSourceBytes())
+	for _, source := range candidates {
+		if needed(source) {
+			kept = append(kept, source)
+			free -= source.SizeBytes()
+		} else {
+			rest = append(rest, source)
+		}
+	}
+	if free < 0 || len(kept) > review.MaxSelectedContextSources {
+		return nil, nil, controlplane.RunFailureInvalidInput
+	}
+	slices.SortFunc(rest, func(a, b review.ContextSource) int {
+		return cmp.Or(cmp.Compare(a.Stage(), b.Stage()), strings.Compare(a.ReferenceID(), b.ReferenceID()))
+	})
+	for _, source := range rest {
+		if len(kept) < review.MaxSelectedContextSources && source.SizeBytes() <= free {
+			kept = append(kept, source)
+			free -= source.SizeBytes()
+			continue
+		}
+		reason := "packet_budget"
+		if source.Stage() == review.ContextStageRepositoryContext {
+			reason = repositoryInstructionReason(reason)
+		}
+		rangeValue := source.EvidenceItem().SourceRange()
+		omission, err := review.NewContextSourceOmission(rangeValue.Path(), rangeValue.StartLine(), rangeValue.EndLine(), reason)
+		if err != nil {
+			return nil, nil, controlplane.RunFailureInternal
+		}
+		omissions = append(omissions, omission)
+	}
+	return kept, omissions, 0
 }
 
 // plan keeps the enclosing symbols, direct references and related tests of a
-// plan made for the seeds.
-func (f findingFocus) plan(plan review.ContextPlan) review.ContextPlan {
+// plan made for the seeds. Without a usable one, the packet's plan is the
+// state of cited, the plan its cited index context came from, if it has any.
+func (f findingFocus) plan(plan, cited review.ContextPlan) review.ContextPlan {
+	if cited.State != "" && plan.State != review.ContextIndexUsed && plan.State != review.ContextIndexSnapshot {
+		return review.ContextPlan{State: cited.State, Coverage: cited.Coverage, Checks: cited.Checks}
+	}
 	plan.Items = slices.DeleteFunc(slices.Clone(plan.Items), func(item review.ContextPlanItem) bool {
 		return item.Stage == review.ContextStageRepositoryMap || item.Depth > 1
 	})
 	plan.StageOmitted = maps.Clone(plan.StageOmitted)
 	delete(plan.StageOmitted, review.ContextStageRepositoryMap)
 	return plan
+}
+
+// focusedSources are the sources of a focused packet before the context
+// planned for its seeds. included is the cited index context among them and
+// plan the review's own plan it came from.
+type focusedSources struct {
+	candidates []review.ContextSource
+	selection  review.ContextSourceSelection
+	omissions  []review.ContextSourceOmission
+	included   []review.ContextManifestSource
+	plan       review.ContextPlan
+}
+
+// focusedSources completes the changed lines of a focused packet with its
+// removed lines, the instruction files and intent documents, and the index
+// context its finding cites. That context can belong to any changed file, so
+// it comes from the plan for the whole change, as in the review: the
+// repository index's, or the snapshots' when the review ran without the index.
+func (h *Handler) focusedSources(ctx context.Context, scope audit.ReviewScope, at time.Time, base sourceoutput.Snapshot, change changecodec.Result, removed []analysiscodec.Item, memoryScope memorycore.Scope, contents map[string][]byte, candidates []review.ContextSource, omissions []review.ContextSourceOmission, limits review.ContextLimits, expires *time.Time) (focusedSources, controlplane.RunFailure) {
+	out := focusedSources{}
+	candidates, omissions, failure := h.appendRemovedLinesCandidates(ctx, scope, at, base, removed, memoryScope, candidates, omissions, expires)
+	if failure != 0 {
+		return out, failure
+	}
+	candidates, omissions, failure = appendRepositoryInstructionCandidates(base.Files(), contents, memoryScope, candidates, omissions)
+	if failure != 0 {
+		return out, failure
+	}
+	for _, reviewPlan := range []func() (review.ContextPlan, controlplane.RunFailure){
+		func() (review.ContextPlan, controlplane.RunFailure) {
+			return h.indexContextPlan(ctx, change.Repository(), change.BaseRevision(), change.HeadRevision(), nil)
+		},
+		func() (review.ContextPlan, controlplane.RunFailure) {
+			return h.boundedSnapshotContextPlan(ctx, scope, at, base, change, nil, contents, expires)
+		},
+	} {
+		missing := h.focus.missing(candidates)
+		if len(missing) == 0 {
+			break
+		}
+		plan, failure := reviewPlan()
+		if failure != 0 {
+			return out, failure
+		}
+		cited, failure := h.focus.cited(plan, missing, contents, memoryScope)
+		if failure != 0 {
+			return out, failure
+		}
+		if len(cited.sources) > 0 {
+			candidates, out.plan = append(candidates, cited.sources...), plan
+			out.included = append(out.included, cited.included...)
+		}
+	}
+	if candidates, omissions, failure = h.focus.fit(candidates, limits, omissions); failure != 0 {
+		return out, failure
+	}
+	if len(candidates) == 0 {
+		return out, controlplane.RunFailureInvalidInput
+	}
+	out.candidates, out.selection, out.omissions, failure = fitRemovedLinesCandidates(candidates, limits, omissions)
+	if failure == 0 && len(h.focus.missing(out.selection.SelectedSources())) > 0 {
+		failure = controlplane.RunFailureInvalidInput
+	}
+	return out, failure
 }

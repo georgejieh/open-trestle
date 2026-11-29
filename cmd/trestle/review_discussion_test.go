@@ -359,9 +359,9 @@ func TestDiscussFailsWhenTheTurnIsLost(t *testing.T) {
 	}
 }
 
-// Pruning waits for a turn in flight: the review it is about stays until the
-// turn is kept, and pruning then takes its discussion with it. A discussion
-// whose review is gone is pruned too.
+// A turn in flight keeps pruning away from its review and prunes when it ends,
+// answered or refused: the oldest review goes with its discussion, and so does
+// a discussion whose review is gone.
 func TestPruningAndDiscussionsCoordinate(t *testing.T) {
 	shortLockWait(t)
 	checkout, dir, transport, record := reviewedChange(t)
@@ -370,28 +370,40 @@ func TestPruningAndDiscussionsCoordinate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	kept := func(path string) bool { _, err := os.Lstat(path); return err == nil }
+	orphan := reviewDiscussionPath(dir, "20200101T000000Z-"+strings.Repeat("b", 12))
+	leaveOrphan := func() {
+		if err := os.WriteFile(orphan, []byte("{}"), 0o600); err != nil {
+			t.Error(err)
+		}
+	}
+	leaveOrphan()
+	unattributed := record
+	unattributed.Review.Findings = slices.Clone(record.Review.Findings)
+	unattributed.Review.Findings[0].Finders = nil
+	rewriteRecord(t, dir, unattributed)
+	if result := discussNow(t, checkout, record); result.Code != 3 || kept(orphan) {
+		t.Fatalf("a refused turn: %+v, orphan %v", result, kept(orphan))
+	}
+	rewriteRecord(t, dir, record)
 	for index := range maxReviewHistory {
 		newer := fmt.Sprintf("29990101T0000%02dZ-%s", index, strings.Repeat("a", 12))
 		if err := os.WriteFile(filepath.Join(folder, newer+".json"), content, 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	orphan := reviewDiscussionPath(dir, "20200101T000000Z-"+strings.Repeat("b", 12))
-	if err := os.WriteFile(orphan, []byte("{}"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	kept := func(path string) bool { _, err := os.Lstat(path); return err == nil }
 	path := filepath.Join(folder, record.ID+".json")
 	transport.discussionHook = func() {
-		pruneReviewHistory(context.Background(), dir)
-		if !kept(path) {
-			t.Error("pruning removed the review of a turn in flight")
+		leaveOrphan()
+		finished := record.Review
+		finished.Head = strings.Repeat("c", len(finished.Head))
+		if _, err := recordReviewHistory(context.Background(), dir, &finished); err != nil || !kept(path) || !kept(orphan) {
+			t.Errorf("a review that finished during a turn: %v, the turn's review kept %v, orphan kept %v", err, kept(path), kept(orphan))
 		}
 	}
-	if result := discussNow(t, checkout, record); result.Code != 0 || result.Discussion == nil || !kept(reviewDiscussionPath(dir, record.ID)) {
+	if result := discussNow(t, checkout, record); result.Code != 0 || result.Discussion == nil {
 		t.Fatalf("turn: %+v", result)
 	}
-	pruneReviewHistory(context.Background(), dir)
 	if kept(path) || kept(reviewDiscussionPath(dir, record.ID)) || kept(orphan) || len(reviewRecordNames(folder)) != maxReviewHistory {
 		t.Fatalf("after pruning: record %v, discussion %v, orphan %v, %d records", kept(path), kept(reviewDiscussionPath(dir, record.ID)), kept(orphan), len(reviewRecordNames(folder)))
 	}

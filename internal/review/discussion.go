@@ -51,8 +51,8 @@ var (
 	ErrInvalidDiscussion = errors.New("invalid discussion")
 	// ErrInvalidDiscussionAnswer identifies a blank, excessive or non-text answer.
 	ErrInvalidDiscussionAnswer = errors.New("invalid discussion answer")
-	// ErrRecordedFindingUnavailable identifies a saved finding that no source
-	// of the rebuilt context holds.
+	// ErrRecordedFindingUnavailable identifies a saved finding whose lines, or
+	// a source it cites, the rebuilt context does not hold.
 	ErrRecordedFindingUnavailable = errors.New("recorded finding not in the context sources")
 )
 
@@ -288,39 +288,48 @@ type RecordedFinding struct {
 // RecordedCandidateBatch admits a saved finding as the one candidate of a
 // discussion, located on the source of the generation context that holds
 // its lines: a removed_lines source for base lines, otherwise a changed_hunk
-// source or, without one, another head source. It is parsed as a finder's
-// candidate is, and cites that source and the recorded evidence the context
-// still holds. An unknown category becomes correctness and fix guidance that
-// is not valid is left out; the checker receives neither. It fails with
-// ErrRecordedFindingUnavailable when no source holds the lines.
+// source or, without one, another head source, a cited source before any
+// other. It is parsed as a finder's candidate is, and cites that source and
+// all the recorded evidence. An unknown category becomes correctness and fix
+// guidance that is not valid is left out; the checker receives neither. It
+// fails with ErrRecordedFindingUnavailable when no source holds the lines, or
+// the context does not hold every cited source.
 func RecordedCandidateBatch(contextPayload []byte, snapshot ReviewSnapshot, evidenceItems []evidence.EvidenceItem, finding RecordedFinding) (CandidateBatch, error) {
 	wire, err := decodeGenerationContextWire(contextPayload)
 	if err != nil {
 		return CandidateBatch{}, ErrInvalidContextPacketRequest
 	}
-	removed, changed, repository := ContextStageRemovedLines.String(), ContextStageChangedHunk.String(), ContextStageRepositoryContext.String()
-	locate := func(stage func(string) bool) string {
-		for _, source := range wire.Sources {
-			if source.Path == finding.Path && stage(source.Stage) && source.StartLine <= finding.StartLine && finding.StartLine <= finding.EndLine && finding.EndLine <= source.EndLine {
-				return source.SourceID
-			}
+	id, best := "", 4
+	for _, source := range wire.Sources {
+		if source.Path != finding.Path || source.StartLine > finding.StartLine || finding.StartLine > finding.EndLine || finding.EndLine > source.EndLine ||
+			(source.Stage == ContextStageRemovedLines.String()) != (finding.Side == LineSideBase) || source.Stage == ContextStageRepositoryContext.String() {
+			continue
 		}
-		return ""
-	}
-	var id string
-	if finding.Side == LineSideBase {
-		id = locate(func(stage string) bool { return stage == removed })
-	} else if id = locate(func(stage string) bool { return stage == changed }); id == "" {
-		id = locate(func(stage string) bool { return stage != removed && stage != repository })
+		rank := 0
+		if !slices.Contains(finding.Evidence, source.SourceID) {
+			rank += 2
+		}
+		if source.Stage != ContextStageChangedHunk.String() {
+			rank++
+		}
+		if rank < best {
+			id, best = source.SourceID, rank
+		}
 	}
 	if id == "" {
 		return CandidateBatch{}, ErrRecordedFindingUnavailable
 	}
 	evidenceIDs := []string{id}
-	for _, source := range wire.Sources {
-		if len(evidenceIDs) < maxCandidateEvidence && source.SourceID != id && slices.Contains(finding.Evidence, source.SourceID) {
-			evidenceIDs = append(evidenceIDs, source.SourceID)
+	for _, cited := range finding.Evidence {
+		if !slices.ContainsFunc(wire.Sources, func(source contextSourceWire) bool { return source.SourceID == cited }) {
+			return CandidateBatch{}, ErrRecordedFindingUnavailable
 		}
+		if !slices.Contains(evidenceIDs, cited) {
+			evidenceIDs = append(evidenceIDs, cited)
+		}
+	}
+	if len(evidenceIDs) > maxCandidateEvidence {
+		return CandidateBatch{}, ErrRecordedFindingUnavailable
 	}
 	category := CandidateCategory(finding.Category)
 	if category.Validate() != nil {

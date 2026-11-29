@@ -232,6 +232,8 @@ func discussFinding(ctx context.Context, checkout, dir string, request reviewapp
 		return refuse(1, fmt.Sprintf("the review history cannot be locked (%v). Nothing was sent.", err))
 	}
 	defer lock.Close()
+	// A review that finished while this turn held the lock could not prune.
+	defer pruneLockedReviewHistory(filepath.Join(dir, "reviews"))
 	record, ok := findReviewRecord(dir, request.RecordID)
 	if !ok {
 		return refuse(2, missing)
@@ -301,7 +303,7 @@ func discussFinding(ctx context.Context, checkout, dir string, request reviewapp
 	switch turn.Status {
 	case localreview.DiscussionAnswered:
 	case localreview.DiscussionUnavailable:
-		return refuse(3, "the finding's lines are not in the source the review selects for its commits now, for example after the setup's models or the repository index changed, so the checker cannot check it. Nothing was sent.")
+		return refuse(3, "the finding's lines, or a source its verdict cites, cannot be rebuilt from its commits as the review sent them, for example after the setup's models or the repository index changed, so the checker cannot check it. Nothing was sent.", "trestle review")
 	case localreview.DiscussionCanceled:
 		return refuse(1, "the turn was stopped; a request already sent is still counted.")
 	case localreview.DiscussionRefused:

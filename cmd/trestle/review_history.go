@@ -66,10 +66,9 @@ func recordReviewHistory(ctx context.Context, dir string, review *reviewapp.Revi
 	return id, nil
 }
 
-// pruneReviewHistory drops the oldest reviews beyond maxReviewHistory with
-// their discussions, and discussions whose review is gone. It holds the
-// discussion lock, so it never removes a review while a turn about one runs;
-// while a turn runs, the next review prunes.
+// pruneReviewHistory prunes under the discussion lock, so it never removes a
+// review while a turn about one runs. A turn that holds the lock prunes when it
+// ends.
 func pruneReviewHistory(ctx context.Context, dir string) {
 	folder := filepath.Join(dir, "reviews")
 	if len(reviewRecordNames(folder)) <= maxReviewHistory && len(orphanDiscussions(folder)) == 0 {
@@ -80,6 +79,13 @@ func pruneReviewHistory(ctx context.Context, dir string) {
 		return
 	}
 	defer lock.Close()
+	pruneLockedReviewHistory(folder)
+}
+
+// pruneLockedReviewHistory drops the oldest reviews of folder beyond
+// maxReviewHistory with their discussions, and discussions whose review is
+// gone. The caller holds the discussion lock.
+func pruneLockedReviewHistory(folder string) {
 	names := reviewRecordNames(folder)
 	for len(names) > maxReviewHistory {
 		_ = os.Remove(filepath.Join(folder, names[len(names)-1]))

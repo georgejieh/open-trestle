@@ -15,7 +15,7 @@ import (
 const discussionMessage = "n is always padded by the caller, so the short read cannot happen."
 
 // discussionInstructionsIdentity pins the finding discussion contract.
-const discussionInstructionsIdentity = "402f5151b5f76ef36939a992e8ce415e54bda4f3e636a3fadab00c718a0bad12"
+const discussionInstructionsIdentity = "e6fd6b4230d5384a8eb18e224720a7b51a1b94c86c4c16bcd9269a65743d66db"
 
 func discussionFinding() RecordedFinding {
 	return RecordedFinding{Title: "Candidate", Claim: "The selected line may return the wrong value.", Category: "correctness", Severity: SeverityMedium, Path: "internal/example.go", StartLine: 10, EndLine: 10}
@@ -288,7 +288,7 @@ func TestRecordedFindingIsAdmittedOnItsSource(t *testing.T) {
 	if candidate.SourceReferenceID() != "source-1" || candidate.Category() != CandidateCategoryCorrectness || candidate.Fix() != "" || candidate.SourceRange().EndLine() != 11 || candidate.Side() != LineSideHead {
 		t.Fatalf("candidate = %s %s %q", candidate.SourceReferenceID(), candidate.Category(), candidate.Fix())
 	}
-	finding.Evidence = []string{"source-1", "source-gone"}
+	finding.Evidence = []string{"source-1"}
 	if batch, err = RecordedCandidateBatch(request.Payload(), snapshot, generation.EvidenceItems(), finding); err != nil || strings.Join(batch.Findings()[0].EvidenceIDs(), ",") != "source-1" {
 		t.Fatalf("evidence: %v", err)
 	}
@@ -297,6 +297,7 @@ func TestRecordedFindingIsAdmittedOnItsSource(t *testing.T) {
 		"past the end":   func(f *RecordedFinding) { f.EndLine = 12 },
 		"base side":      func(f *RecordedFinding) { f.Side = LineSideBase },
 		"reversed lines": func(f *RecordedFinding) { f.StartLine, f.EndLine = 11, 10 },
+		"cited source":   func(f *RecordedFinding) { f.Evidence = []string{"source-1", "source-gone"} },
 	} {
 		changed := discussionFinding()
 		mutate(&changed)

@@ -19,12 +19,12 @@ All notable changes to released versions of Open Trestle will be documented in t
   [the reviewer note](docs/local-model-review.md#the-reviewer-note).
 - `trestle discuss --finding RANK MESSAGE` asks the checker about one confirmed finding of a saved
   review, or gives it context and asks it to check the finding again (`--recheck`). A turn sends the
-  checker the finding's own source and the context around it, secret-scanned and counted against
-  spending limits like a review's request. The checker must be independent of the model that
-  proposed the finding, so a review saved before this version has to be run again first. It answers
-  in plain text and says whether the finding stands, is withdrawn or is unclear; it never adds a
-  finding. Turns are kept beside the review in its history, and the review's own result never
-  changes. See
+  checker the finding's own source, the code its verdict cites and the context around it,
+  secret-scanned and counted against spending limits like a review's request. The checker must be
+  independent of the model that proposed the finding, so a review saved before this version has to
+  be run again first. It answers in plain text and says whether the finding stands, is withdrawn or
+  is unclear; it never adds a finding. Turns are kept beside the review in its history, and the
+  review's own result never changes. See
   [discussing a finding](docs/local-model-review.md#discussing-a-finding).
 - `trestle review` and the first review of `trestle init` end by printing how long the review took,
   for example `Review took 2m 14s.`, on standard error. Standard output is unchanged.

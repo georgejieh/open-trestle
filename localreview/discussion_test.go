@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/georgejieh/open-trestle/controlplane"
 	contexthandler "github.com/georgejieh/open-trestle/handlers/context"
 	"github.com/georgejieh/open-trestle/internal/gateway"
 	"github.com/georgejieh/open-trestle/internal/review"
@@ -162,8 +164,8 @@ func TestDiscussionAfterTheRoutesSwap(t *testing.T) {
 	}
 }
 
-// A turn sends the finding's own file, the changed lines its evidence cites
-// and the context planned for that file, never the rest of the change.
+// A turn sends the finding's own file, the sources its evidence cites and the
+// context planned for that file, never the rest of the change.
 func TestDiscussionSendsOnlyTheFindingsSource(t *testing.T) {
 	const marker, cited = "unrelatedChange", "citedChange"
 	otherUse := []byte("package p\nfunc UseOther() int { return Other() }\n")
@@ -229,5 +231,134 @@ func TestDiscussionSendsOnlyTheFindingsSource(t *testing.T) {
 	discussed = rmDiscussionSession(t, rmOptions(t, f, rmNewClock()), finding, "Is this still a problem?")
 	if turn, err := discussed.Discuss(context.Background(), rmPrepare(t, discussed, f, "uncited")); err != nil || turn.Status != DiscussionUnavailable || discussed.SpendObservation().RequestsSent != 0 {
 		t.Fatalf("turn about unchanged code without evidence = %+v, %v", turn, err)
+	}
+}
+
+// A turn keeps every source the finding's verdict cites, whichever file it is
+// in, with the review's lines and ID, and nothing else of the change. A cited
+// source that cannot be rebuilt refuses the turn before anything is sent.
+func TestDiscussionKeepsCitedSources(t *testing.T) {
+	long := func(middle string) []byte {
+		lines := strings.Repeat("\tx++\n", 12)
+		return []byte("package p\nfunc Long(x int) int {\n" + lines + middle + lines + "\treturn x\n}\n")
+	}
+	short := func(middle string) []byte {
+		return []byte("package p\nfunc Short(x int) int {\n\tx++\n\tx++\n\tx++\n\tx++\n" + middle + "\tx++\n\tx++\n\tx++\n\tx++\n\treturn x\n}\n")
+	}
+	deep := []byte("package p\nfunc Deep() int { return Consume() }\n")
+	f := newRmModelFixture(t, rmModelFixtureOptions{
+		extraBase: map[string][]byte{"deep.go": deep, "long.go": long("\tx--\n"), "short.go": short("\tx = max(x, 1)\n"), "other.go": []byte("package p\nvar Other = 1\n")},
+		extraHead: map[string][]byte{"deep.go": deep, "long.go": long("\tx += 2\n"), "short.go": short(""), "other.go": []byte("package p\nvar Other = 2\n")},
+	})
+	options := rmOptions(t, f, rmNewClock())
+	options.IndexContext = nil
+	s := rmSession(t, options)
+	if _, err := s.Run(context.Background(), rmPrepare(t, s, f, "review")); err != nil {
+		t.Fatal(err)
+	}
+	_, reviewed := f.verification.snapshot()
+	source := func(path, stage string) rmModelSource {
+		t.Helper()
+		for _, value := range reviewed[0].Packet.Sources {
+			if value.Path == path && value.Stage == stage {
+				return value
+			}
+		}
+		t.Fatalf("the review sent no %s of %s: %+v", stage, path, reviewed[0].Packet.Sources)
+		return rmModelSource{}
+	}
+	hunk, use, enclosing, removed := source("a.go", "changed_hunk"), source("deep.go", "direct_reference"), source("long.go", "enclosing_symbol"), source("short.go", "removed_lines")
+	declared := review.RecordedFinding{Title: "Long adds two", Claim: "Long no longer subtracts.", Category: "correctness", Severity: review.SeverityHigh, Path: "long.go", StartLine: 15, EndLine: 15}
+	unchanged := review.RecordedFinding{Title: "Deep panics", Claim: "Deep reaches the division by zero through Consume.", Category: "correctness", Severity: review.SeverityHigh, Path: "deep.go", StartLine: 2, EndLine: 2}
+	for name, test := range map[string]struct {
+		finding review.RecordedFinding
+		cited   []rmModelSource
+		want    []string
+	}{
+		"a use of a use":              {rmSavedFinding(), []rmModelSource{hunk, use}, []string{"a.go changed_hunk", "caller.go direct_reference", "deep.go direct_reference"}},
+		"another file's declaration":  {rmSavedFinding(), []rmModelSource{hunk, enclosing}, []string{"a.go changed_hunk", "caller.go direct_reference", "long.go enclosing_symbol"}},
+		"another file's deletion":     {rmSavedFinding(), []rmModelSource{hunk, removed}, []string{"a.go changed_hunk", "caller.go direct_reference", "short.go changed_hunk", "short.go removed_lines"}},
+		"its own declaration":         {declared, []rmModelSource{enclosing}, []string{"long.go changed_hunk", "long.go enclosing_symbol"}},
+		"a finding in a use of a use": {unchanged, []rmModelSource{use}, []string{"deep.go direct_reference"}},
+		"it and the changed lines":    {unchanged, []rmModelSource{hunk, use}, []string{"a.go changed_hunk", "caller.go direct_reference", "deep.go direct_reference"}},
+	} {
+		ids := []string{}
+		for _, value := range test.cited {
+			ids = append(ids, value.ID)
+		}
+		slices.Sort(ids)
+		test.finding.Evidence = ids
+		for source, index := range map[string]contexthandler.IndexContextSource{"index": rmIndexSource{}, "snapshot": nil} {
+			options = rmOptions(t, f, rmNewClock())
+			options.IndexContext = index
+			discussed := rmDiscussionSession(t, options, test.finding, "Is this still a problem?")
+			turn, err := discussed.Discuss(context.Background(), rmPrepare(t, discussed, f, rmHash([]byte(name+source))))
+			if err != nil || turn.Status != DiscussionAnswered {
+				t.Fatalf("%s, %s: turn = %+v, %v", name, source, turn, err)
+			}
+			_, captures := f.verification.snapshot()
+			packet := captures[len(captures)-1].Packet
+			sources := []string{}
+			for _, value := range packet.Sources {
+				sources = append(sources, value.Path+" "+value.Stage)
+			}
+			slices.Sort(sources)
+			if !slices.Equal(sources, test.want) {
+				t.Fatalf("%s, %s: sources %q, want %q", name, source, sources, test.want)
+			}
+			for _, value := range test.cited {
+				if !slices.Contains(packet.Sources, value) {
+					t.Fatalf("%s, %s: the cited %s of %s changed", name, source, value.Stage, value.Path)
+				}
+			}
+			if len(packet.Candidates) != 1 || !slices.Equal(packet.Candidates[0].Evidence, ids) {
+				t.Fatalf("%s, %s: evidence %q, want %q", name, source, packet.Candidates[0].Evidence, ids)
+			}
+		}
+	}
+	sent, _ := f.verification.snapshot()
+	finding := rmSavedFinding()
+	finding.Evidence = []string{hunk.ID, strings.Repeat("0", 64)}
+	discussed := rmDiscussionSession(t, rmOptions(t, f, rmNewClock()), finding, "Is this still a problem?")
+	prepared := rmPrepare(t, discussed, f, "gone")
+	if turn, err := discussed.Discuss(context.Background(), prepared); err != nil || turn.Status != DiscussionUnavailable || discussed.SpendObservation().RequestsSent != 0 {
+		t.Fatalf("turn citing a source that is gone = %+v, %v", turn, err)
+	}
+	_, state, err := discussed.coordinator.Resume(context.Background(), prepared.Plan().Scope())
+	if task, _ := state.Task("context"); err != nil || task.Failure() != controlplane.RunFailureInvalidInput {
+		t.Fatalf("the context task of a cited source that is gone: %s, %v", task.Failure(), err)
+	}
+	if after, _ := f.verification.snapshot(); after != sent {
+		t.Fatal("a turn citing a source that is gone was sent")
+	}
+}
+
+// A turn about a file past the memory query limit carries no memory, never
+// another file's.
+func TestDiscussionMemoryIsOfTheFindingsFile(t *testing.T) {
+	options := rmModelFixtureOptions{extraBase: map[string][]byte{}, extraHead: map[string][]byte{}}
+	for index := range 12 {
+		path := fmt.Sprintf("f%02d.go", index)
+		options.extraBase[path] = fmt.Appendf(nil, "package p\nvar F%02d = 1\n", index)
+		options.extraHead[path] = fmt.Appendf(nil, "package p\nvar F%02d = 2\n", index)
+	}
+	f := newRmModelFixture(t, options)
+	for _, test := range []struct {
+		path     string
+		memories int
+	}{{"a.go", 1}, {"f11.go", 0}} {
+		session, _, _ := rmOpted(t, f, rmNewClock(), []string{"a.go"})
+		finding := rmSavedFinding()
+		finding.Path = test.path
+		discussed := rmDiscussionSession(t, session, finding, "Is this still a problem?")
+		turn, err := discussed.Discuss(context.Background(), rmPrepare(t, discussed, f, "memory-"+rmHash([]byte(test.path))))
+		if err != nil || turn.Status != DiscussionAnswered {
+			t.Fatalf("%s: turn = %+v, %v", test.path, turn, err)
+		}
+		_, captures := f.verification.snapshot()
+		packet := captures[len(captures)-1].Packet
+		if len(packet.Memory.Items) != test.memories || len(packet.AdditionalMemory) != 0 {
+			t.Fatalf("%s: memory %+v, %+v", test.path, packet.Memory, packet.AdditionalMemory)
+		}
 	}
 }

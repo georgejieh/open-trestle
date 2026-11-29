@@ -666,17 +666,20 @@ finder's request is built but never sent.
 
 The turn rebuilds the review's context for the review's two commits with the
 setup's saved review command, narrowed to the finding. Its sources are the
-changed and removed lines of the finding's own file, the changed lines that the
-finding's verdict cites, the enclosing definitions, direct references and
-related tests that the repository index selects for that file, and the
-repository's instruction files and intent documents. A direct reference or a
-test can be in another file of the change. For a finding on a file the change
-does not touch, the index selects for the files of the cited lines. The reviewer
-note and the commit messages go with it; repository checks do not. The rest of
-the change is left out. The saved finding is the request's only candidate, located on the
-source that holds its lines. When no source holds them any more, for example
-after the setup's models or the index changed, the turn is refused and nothing
-is sent.
+changed and removed lines of the finding's own file, every source that the
+finding's verdict cites, at the lines and with the ID it had in the review, the
+enclosing definitions, direct references and related tests that the repository
+index selects for that file, and the repository's instruction files and intent
+documents. A cited source can be in any file, and a cited deletion comes with the
+changed lines beside it. A direct reference or a test can be in another file of
+the change. For a finding on a file the change does not touch, the index selects
+for the files of the cited lines. When the sources do not all fit, the cited ones
+are kept first. The reviewer note and the commit messages go with it; repository
+checks do not. The rest of the change is left out. The saved finding is the
+request's only candidate, located on the source that holds its lines, and it
+cites every source its verdict does. When no source holds its lines any more, or
+a cited source cannot be rebuilt or does not fit, for example after the setup's
+models or the index changed, the turn is refused and nothing is sent.
 
 The checker is the one a review would use. It must be independent of the
 setup's finder and also of the model that proposed the finding, which the

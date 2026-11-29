@@ -216,7 +216,8 @@ func (m *rmModelEndpoint) serve(t *testing.T, w http.ResponseWriter, r *http.Req
 			caller = source
 		}
 	}
-	if changed.ID == "" || caller.ID == "" || changed.Stage != "changed_hunk" || caller.Stage != "direct_reference" || !strings.Contains(changed.Content, "return 10 / x") || !strings.Contains(caller.Content, "Changed(0)") || changed.Start > 2 || changed.End < 2 {
+	// A discussion's sources are its finding's, which need not be these.
+	if packet.Task != "finding_discussion" && (changed.ID == "" || caller.ID == "" || changed.Stage != "changed_hunk" || caller.Stage != "direct_reference" || !strings.Contains(changed.Content, "return 10 / x") || !strings.Contains(caller.Content, "Changed(0)") || changed.Start > 2 || changed.End < 2) {
 		t.Error("source-to-model path omitted exact changed code or its unchanged caller")
 		http.Error(w, "missing source", http.StatusBadRequest)
 		return
@@ -243,9 +244,11 @@ func (m *rmModelEndpoint) serve(t *testing.T, w http.ResponseWriter, r *http.Req
 		}
 		verdicts := []any{}
 		for _, candidate := range packet.Candidates {
-			// A discussion's saved finding cites the source that holds it.
-			if candidate.ID == "" || !slices.Contains(candidate.Evidence, changed.ID) || packet.Task == "candidate_verification" && !slices.Contains(candidate.Evidence, caller.ID) {
+			if candidate.ID == "" || packet.Task == "candidate_verification" && (!slices.Contains(candidate.Evidence, changed.ID) || !slices.Contains(candidate.Evidence, caller.ID)) {
 				t.Error("verification did not receive actual candidate/evidence identities")
+			}
+			if packet.Task == "finding_discussion" {
+				evidenceIDs = candidate.Evidence
 			}
 			outcome, severity := "verified", "high"
 			switch m.mode {

@@ -51,7 +51,7 @@ nothing about whether the review ran, so read the SARIF or the JSON `status`.
 | Code | Meaning |
 | --- | --- |
 | `0` | The checker answered. The verdict, whatever it is, never changes the review's own exit code. |
-| `3` | The turn was refused: there is no setup or no saved review, a key is missing or at its spending limit, the setup's review is an investigation, another turn is running, the discussion has no room for another turn, the record does not say which model proposed the finding, the finding's lines are not in the review's sources any more, or the policy or the provider refused the checker's request. Only a provider refusal comes after the request was sent. |
+| `3` | The turn was refused: there is no setup or no saved review, a key is missing or at its spending limit, the setup's review is an investigation, another turn is running, the discussion has no room for another turn, the record does not say which model proposed the finding, the finding's lines or a source its verdict cites cannot be rebuilt, or the policy or the provider refused the checker's request. Only a provider refusal comes after the request was sent. |
 | `2` | Invalid usage: no `--finding` or no message, an unknown review or finding, or a message that is over 2 KiB or not text. |
 | `1` | The request failed or was stopped, for example when the checker's reply could not be accepted, or the checker answered but the turn could not be kept. The answer is then printed all the same. |
 

@@ -62,8 +62,9 @@ again, once when the answer was not usable and after a rate limit. It holds the
 checker's instructions and the finding you ask about, and from the two reviewed
 commits:
 
-- the changed and removed lines of the finding's own file, and the changed lines
-  of other files that the finding's verdict cites;
+- the changed and removed lines of the finding's own file, and the code in any
+  file that the finding's verdict cites, with the changed lines beside a cited
+  deletion;
 - the code around them in the head commit: enclosing definitions, and the direct
   references and related tests that use them, which can be in other files;
 - the instruction files and intent documents, the commit messages and the

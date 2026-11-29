@@ -521,27 +521,30 @@ func (h *Handler) assembleAt(ctx context.Context, request controlplane.TaskExecu
 		return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureInvalidInput
 	}
 	queries, items, removedLines := memoryResult.Queries(), analysis.Items(), analysis.RemovedLines()
-	// seeds are the changed files a focused packet is planned for; nil plans
-	// for the whole change.
+	// seeds are the changed files a focused packet is planned for.
 	var seeds []string
 	if h.focus != nil {
-		items, removedLines = h.focus.items(items), h.focus.items(removedLines)
-		if seeds = h.focus.seeds(items, removedLines); len(seeds) == 0 {
-			return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureInvalidInput
-		}
-		queries = h.focus.queries(queries, seeds)
+		items, removedLines = h.focus.items(items, removedLines)
+		seeds = h.focus.seeds(items, removedLines)
 	}
 	if len(queries) == 0 && !h.packetOnly {
 		return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailurePolicy
 	}
 	retrievals := make([]memorycore.LexicalRetrieval, len(queries))
-	memoryItems := 0
 	for index, query := range queries {
 		retrievals[index], err = query.Retrieval(memoryScope, memoryResult.AsOf())
 		if err != nil {
 			return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureInvalidInput
 		}
-		memoryItems += len(retrievals[index].Items())
+	}
+	if h.focus != nil {
+		if retrievals, err = h.focus.retrievals(retrievals, seeds, memoryScope, memoryResult.AsOf()); err != nil {
+			return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureInvalidInput
+		}
+	}
+	memoryItems := 0
+	for _, retrieval := range retrievals {
+		memoryItems += len(retrieval.Items())
 	}
 	contents, manifest, expires, loadFailure := h.loadHead(ctx, request.Plan().Scope(), head, readAt, minimumTime(analysisArtifact.ExpiresAt(), memoryArtifact.ExpiresAt(), changeArtifact.ExpiresAt(), baseArtifact.ExpiresAt(), headArtifact.ExpiresAt()))
 	if loadFailure != 0 {
@@ -668,10 +671,7 @@ func (h *Handler) assembleAt(ctx context.Context, request controlplane.TaskExecu
 	for _, item := range removedLines {
 		wholeFileRemoved = wholeFileRemoved || item.HeadLine() == 0
 	}
-	if len(candidates) == 0 && !wholeFileRemoved {
-		if h.focus != nil {
-			return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureInvalidInput
-		}
+	if h.focus == nil && len(candidates) == 0 && !wholeFileRemoved {
 		return abstainAllOmitted()
 	}
 	// The investigation pipeline keeps the fixed bounds its own contract
@@ -682,51 +682,63 @@ func (h *Handler) assembleAt(ctx context.Context, request controlplane.TaskExecu
 		limits, _ = review.NewContextLimits(maximumContextPacketSourceBytes, uint8(min(50, memoryItems)))
 	}
 	var selection review.ContextSourceSelection
-	if len(candidates) > 0 {
-		selection, err = review.SelectContextSources(candidates, limits)
-		if err != nil {
-			return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureResourceLimit
+	var focused focusedSources
+	if h.focus != nil {
+		var focusFailure controlplane.RunFailure
+		focused, focusFailure = h.focusedSources(ctx, request.Plan().Scope(), readAt, base, change, removedLines, memoryScope, contents, candidates, omissions, limits, &expires)
+		if focusFailure != 0 {
+			return contextAssembly{}, provider.Request{}, nil, focusFailure
 		}
-		if selection.SelectedCount() == 0 {
-			return abstainZeroSelection()
+		candidates, selection, omissions = focused.candidates, focused.selection, focused.omissions
+	} else {
+		if len(candidates) > 0 {
+			selection, err = review.SelectContextSources(candidates, limits)
+			if err != nil {
+				return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureResourceLimit
+			}
+			if selection.SelectedCount() == 0 {
+				return abstainZeroSelection()
+			}
 		}
-	}
-	if removed := removedLines; len(removed) > 0 {
-		var removedFailure controlplane.RunFailure
-		candidates, omissions, removedFailure = h.appendRemovedLinesCandidates(ctx, request.Plan().Scope(), readAt, base, removed, memoryScope, candidates, omissions, &expires)
-		if removedFailure != 0 {
-			return contextAssembly{}, provider.Request{}, nil, removedFailure
+		if removed := removedLines; len(removed) > 0 {
+			var removedFailure controlplane.RunFailure
+			candidates, omissions, removedFailure = h.appendRemovedLinesCandidates(ctx, request.Plan().Scope(), readAt, base, removed, memoryScope, candidates, omissions, &expires)
+			if removedFailure != 0 {
+				return contextAssembly{}, provider.Request{}, nil, removedFailure
+			}
+			if len(candidates) == 0 {
+				return abstainAllOmitted()
+			}
+			candidates, selection, omissions, removedFailure = fitRemovedLinesCandidates(candidates, limits, omissions)
+			if removedFailure != 0 {
+				return contextAssembly{}, provider.Request{}, nil, removedFailure
+			}
+			if selection.SelectedCount() == 0 {
+				return abstainZeroSelection()
+			}
 		}
-		if len(candidates) == 0 {
-			return abstainAllOmitted()
-		}
-		candidates, selection, omissions, removedFailure = fitRemovedLinesCandidates(candidates, limits, omissions)
-		if removedFailure != 0 {
-			return contextAssembly{}, provider.Request{}, nil, removedFailure
-		}
-		if selection.SelectedCount() == 0 {
-			return abstainZeroSelection()
-		}
-	}
-	// Instruction files and intent documents are added only after the abstention
-	// decisions so they can never turn an all-omitted or zero-selection change
-	// into a reviewable packet. They come from the base tree and are kept only
-	// when they fit after every changed source, so they never become selection
-	// omissions.
-	withInstructions, omissions, instructionFailure := appendRepositoryInstructionCandidates(base.Files(), contents, memoryScope, candidates, omissions)
-	if instructionFailure != 0 {
-		return contextAssembly{}, provider.Request{}, nil, instructionFailure
-	}
-	if len(withInstructions) > len(candidates) {
-		var instructions []review.ContextSource
-		instructions, omissions, instructionFailure = fitRepositoryInstructionCandidates(selection, withInstructions[len(candidates):], omissions, limits)
+		// Instruction files and intent documents are added only after the abstention
+		// decisions so they can never turn an all-omitted or zero-selection change
+		// into a reviewable packet. They come from the base tree and are kept only
+		// when they fit after every changed source, so they never become selection
+		// omissions.
+		var withInstructions []review.ContextSource
+		var instructionFailure controlplane.RunFailure
+		withInstructions, omissions, instructionFailure = appendRepositoryInstructionCandidates(base.Files(), contents, memoryScope, candidates, omissions)
 		if instructionFailure != 0 {
 			return contextAssembly{}, provider.Request{}, nil, instructionFailure
 		}
-		candidates = append(candidates, instructions...)
-		selection, err = review.SelectContextSources(candidates, limits)
-		if err != nil {
-			return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureResourceLimit
+		if len(withInstructions) > len(candidates) {
+			var instructions []review.ContextSource
+			instructions, omissions, instructionFailure = fitRepositoryInstructionCandidates(selection, withInstructions[len(candidates):], omissions, limits)
+			if instructionFailure != 0 {
+				return contextAssembly{}, provider.Request{}, nil, instructionFailure
+			}
+			candidates = append(candidates, instructions...)
+			selection, err = review.SelectContextSources(candidates, limits)
+			if err != nil {
+				return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureResourceLimit
+			}
 		}
 	}
 	// The stated intent comes next: it fills the source budget the selected
@@ -745,15 +757,18 @@ func (h *Handler) assembleAt(ctx context.Context, request controlplane.TaskExecu
 	// Index context fills what is left, in its fixed priority order.
 	// Without a usable repository index, the plan comes from the snapshots
 	// this handler already loaded.
-	plan, planFailure := h.indexContextPlan(ctx, change.Repository(), change.BaseRevision(), change.HeadRevision(), seeds)
-	if planFailure == 0 && plan.State != review.ContextIndexUsed {
-		plan, planFailure = h.boundedSnapshotContextPlan(ctx, request.Plan().Scope(), readAt, base, change, seeds, contents, &expires)
+	plan, planFailure := review.UnavailableContextPlan(review.ContextIndexUnavailable), controlplane.RunFailure(0)
+	if h.focus == nil || len(seeds) > 0 {
+		plan, planFailure = h.indexContextPlan(ctx, change.Repository(), change.BaseRevision(), change.HeadRevision(), seeds)
+		if planFailure == 0 && plan.State != review.ContextIndexUsed {
+			plan, planFailure = h.boundedSnapshotContextPlan(ctx, request.Plan().Scope(), readAt, base, change, seeds, contents, &expires)
+		}
 	}
 	if planFailure != 0 {
 		return contextAssembly{}, provider.Request{}, nil, planFailure
 	}
 	if h.focus != nil {
-		plan = h.focus.plan(plan)
+		plan = h.focus.plan(plan, focused.plan)
 	}
 	if h.pipeline != nil {
 		plan = investigationPlan(plan)
@@ -765,6 +780,7 @@ func (h *Handler) assembleAt(ctx context.Context, request controlplane.TaskExecu
 		if planFailure != 0 {
 			return contextAssembly{}, provider.Request{}, nil, planFailure
 		}
+		fit.included = append(fit.included, focused.included...)
 		if len(fit.sources) > 0 {
 			candidates = append(candidates, fit.sources...)
 			selection, err = review.SelectContextSources(candidates, limits)
