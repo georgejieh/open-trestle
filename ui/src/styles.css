@@ -50,7 +50,7 @@
   --elevation-dialog:
     0 0 0 1px rgb(27 42 48 / 0.08), 0 16px 48px rgb(27 42 48 / 0.2);
   --scrim: rgb(27 42 48 / 0.32);
-  --selected-bar: inset 3px 0 0 var(--accent);
+  --focus-line: inset 0 -1px 0 var(--focus);
   --kbd-shadow: 0 1px 0 rgb(27 42 48 / 0.12);
   --inset-ring: inset 0 0 0 1px rgb(27 42 48 / 0.06);
 
@@ -2271,11 +2271,22 @@ kbd {
   padding: 0 var(--space-2);
   border: 0;
   border-radius: var(--radius-sm);
-  outline-offset: -2px;
   background-color: transparent;
   color: var(--text);
   font-size: var(--text-body);
   line-height: var(--leading-body);
+}
+
+/* The line under the head shows the focus of the input, which nearly always
+   has it. The transparent outline is drawn in forced colors. */
+.search-input:focus-visible {
+  outline-offset: -2px;
+  outline-color: transparent;
+}
+
+.search-head:has(.search-input:focus-visible) {
+  box-shadow: var(--focus-line);
+  border-bottom-color: var(--focus);
 }
 
 .search-input::placeholder {
@@ -2308,7 +2319,17 @@ kbd {
 
 .search-option[aria-selected="true"] {
   background-color: var(--accent-soft);
-  box-shadow: var(--selected-bar);
+}
+
+@media (forced-colors: active) {
+  .search-option[aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+.search-option[aria-selected="true"] .search-text > :first-child {
+  font-weight: 600;
 }
 
 .search-option[aria-selected="true"] .caption,
