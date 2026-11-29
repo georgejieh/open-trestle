@@ -1,0 +1,24 @@
+ ◆ Open Trestle  calc                              fix/divide → main · 1 commit
+ ╭─ Setup ────────────────────────────────────────────────────────────────────╮
+ │   Models    finder model-a · checker model-b                               │
+ │   Runs on   OpenRouter, zero data retention required on every request      │
+ │ ✗ Key       OPEN_TRESTLE_PROVIDER_OPENROUTER (not set)                     │
+ │   → trestle keys set OPEN_TRESTLE_PROVIDER_OPENROUTER                      │
+ │ ! Update    0.2.0 is available (this is 0.1.0).                            │
+ │   → trestle update                                                         │
+ ╰────────────────────────────────────────────────────────────────────────────╯
+ ╭─ Spending ─────────────────────────────────────────────────────────────────╮
+ │ OPEN_TRESTLE_PROVIDER_OPENROUTER (openrouter)                              │
+ │ ✗ the usage folder cannot be used: a record is not valid                   │
+ │ → trestle usage                                                            │
+ ╰────────────────────────────────────────────────────────────────────────────╯
+ ╭─ Recent reviews ───────────────────────────────────────────────────────────╮
+ │ ▌ Nov 27 09:12 1111111 → 2222222 2 confirmed      $0.41                    │
+ │   Nov 26 07:12 1111111 → 2222222 nothing found    $0.41                    │
+ │   Nov 25 05:12 1111111 → 2222222 1 advisory       $0.41                    │
+ │   Nov 24 03:12 1111111 → 2222222 nothing found    $0.41                    │
+ │   Nov 23 01:12 1111111 → 2222222 1 advisory       $0.41                    │
+ │   Nov 21 23:12 1111111 → 2222222 nothing found    $0.41                    │
+ │   Nov 20 21:12 1111111 → 2222222 1 advisory       $0.41                    │
+ ╰────────────────────────────────────────────────────────────────── 1 of 21 ─╯
+ r review  f findings  enter open  U update  s setup  k keys  ? help  q quit

@@ -9,7 +9,14 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { takeToken } from "./api";
 import { App } from "./App";
-import type { DiscussionTurn, EventsPage, Home, Review, Turn } from "./types";
+import type {
+  DiscussionTurn,
+  EventsPage,
+  Home,
+  KeySpending,
+  Review,
+  Turn,
+} from "./types";
 
 const token = "ab".repeat(32);
 const head = "1".repeat(40);
@@ -252,6 +259,100 @@ describe("home", () => {
       screen.getByRole("button", { name: "Review this branch" }),
     ).toBeInTheDocument();
     expect(screen.queryByText("Recent reviews")).toBeNull();
+  });
+});
+
+describe("spending", () => {
+  const key = (rest: Partial<KeySpending> = {}): KeySpending => ({
+    label: "OPEN_TRESTLE_PROVIDER_OPENROUTER (openrouter)",
+    period: "month",
+    spent: "$3.94",
+    limit: "$20.00",
+    percent: 19,
+    alerts: "80% and 100%",
+    state: "ok",
+    next: "trestle usage set --limit USD",
+    ...rest,
+  });
+  const card = async (spending: KeySpending[]) => {
+    mockServer({
+      ...defaults(),
+      "GET /api/home": () => ({ ...home(), spending }),
+    });
+    render(<App hasToken />);
+    return within(await screen.findByRole("region", { name: /^Spending/ }));
+  };
+
+  it("shows a key with a labelled meter and the command", async () => {
+    const shown = await card([key()]);
+    expect(shown.getByText("Spending this month")).toBeInTheDocument();
+    expect(shown.getByText("of $20.00")).toBeInTheDocument();
+    expect(shown.getByText("19% used")).toBeInTheDocument();
+    expect(shown.getByText("Alerts at 80% and 100%")).toBeInTheDocument();
+    const meter = shown.getByRole("meter", {
+      name: "Spending of OPEN_TRESTLE_PROVIDER_OPENROUTER (openrouter)",
+    });
+    expect(meter).toHaveAttribute("aria-valuenow", "19");
+    expect(meter).toHaveAttribute("aria-valuetext", "$3.94 of $20.00, 19%");
+    expect(
+      shown.getByText("trestle usage set --limit USD"),
+    ).toBeInTheDocument();
+  });
+
+  it("says in words that a key is near, at or over its limit", async () => {
+    const shown = await card([
+      key({ label: "a", percent: 85, state: "attention" }),
+      key({ label: "b", percent: 100, state: "fail" }),
+      key({ label: "c", percent: 102, state: "fail", period: "week" }),
+    ]);
+    expect(shown.getByText("Spending")).toBeInTheDocument();
+    expect(shown.getByText("85% used, past an alert")).toBeInTheDocument();
+    expect(shown.getByText(/^100% used, at the limit/)).toBeInTheDocument();
+    expect(
+      shown.getByText(
+        "102% used, over the limit. No review starts until you raise it or the week ends.",
+      ),
+    ).toBeInTheDocument();
+    expect(shown.getByText("of $20.00 this week")).toBeInTheDocument();
+    expect(
+      shown
+        .getAllByRole("meter")
+        .map((meter) => meter.getAttribute("aria-valuenow")),
+    ).toEqual(["85", "100", "100"]);
+  });
+
+  it("shows a key without a limit, and spending it cannot read", async () => {
+    const shown = await card([
+      key({ label: "a", limit: undefined, alerts: undefined, unreported: 2 }),
+      key({ label: "b", problem: "the ledger is broken", state: "fail" }),
+    ]);
+    expect(shown.getByText("No limit set")).toBeInTheDocument();
+    expect(
+      shown.getByText(
+        "2 reviews count at their reserved cost, because their usage was not reported.",
+      ),
+    ).toBeInTheDocument();
+    expect(shown.getByText("The ledger is broken")).toBeInTheDocument();
+    expect(shown.queryByRole("meter")).toBeNull();
+  });
+
+  it("shows nothing for a setup without a key that costs money", async () => {
+    mockServer({
+      ...defaults(),
+      "GET /api/home": () => ({
+        ...home(),
+        rows: [
+          {
+            label: "Spending",
+            value: "not tracked: these models cost nothing per request",
+            state: "ok",
+          },
+        ],
+      }),
+    });
+    render(<App hasToken />);
+    await screen.findByText("Recent reviews");
+    expect(screen.queryByText(/Spending|not tracked/)).toBeNull();
   });
 });
 

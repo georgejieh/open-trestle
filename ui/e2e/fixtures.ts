@@ -41,6 +41,18 @@ async function openChat(page: Page): Promise<Locator> {
   return chat;
 }
 
+// spending opens the home of a scenario and waits for what its spending says.
+function spending(scenario: string, words: string): Screen {
+  return {
+    scenario,
+    open: async (page) => {
+      const card = page.getByRole("region", { name: /^Spending/ });
+      await expect(card.getByText(words).first()).toBeVisible();
+      await expect(page.getByText("1 problem found by doctor.")).toBeVisible();
+    },
+  };
+}
+
 const waiting = "You can write again when the answer is here.";
 
 export const screens: Record<string, Screen> = {
@@ -54,6 +66,22 @@ export const screens: Record<string, Screen> = {
     scenario: "first",
     open: async (page) => {
       await expect(page.getByText(/Your first review takes/)).toBeVisible();
+    },
+  },
+  "spending-none": spending("no-spending", "No limit set"),
+  "spending-no-limit": spending("no-limit", "1 review counts at its"),
+  "spending-near": spending("near", "85% used, past an alert"),
+  "spending-over": spending("over", "102% used, over the limit"),
+  "spending-keys": spending("many-keys", "this week"),
+  "spending-unreadable": spending(
+    "unreadable",
+    "The usage folder cannot be used: a record is not valid",
+  ),
+  "home-local": {
+    scenario: "local",
+    open: async (page) => {
+      await expect(page.getByText("1 problem found by doctor.")).toBeVisible();
+      await expect(page.getByText("Spending")).toHaveCount(0);
     },
   },
   start: {

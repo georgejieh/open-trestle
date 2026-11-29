@@ -129,6 +129,11 @@ const rows = [
   { label: "Finder", value: "deepseek-v4-flash", state: "ok" },
   { label: "Checker", value: "claude-haiku-5.5", state: "ok" },
   {
+    label: "Spending",
+    value: "$3.94 of your $20.00 monthly limit this month (19%)",
+    state: "ok",
+  },
+  {
     label: "Update",
     value: "A newer version is available: 0.1.1",
     state: "attention",
@@ -136,7 +141,24 @@ const rows = [
   },
 ];
 
-function home(list) {
+// key is what one API key spent of a limit of $20.00 a month.
+function key({ name = "OPENROUTER", ...rest } = {}) {
+  const variable = `OPEN_TRESTLE_PROVIDER_${name}`;
+  return {
+    label: `${variable} (openrouter)`,
+    period: "month",
+    spent: "$3.94",
+    limit: "$20.00",
+    percent: 19,
+    alerts: "80% and 100%",
+    state: "ok",
+    next: `trestle usage set --credential-env ${variable} --limit USD`,
+    ...rest,
+  };
+}
+const unlimited = { limit: undefined, alerts: undefined, state: "optional" };
+
+function home(list, spending = [key()]) {
   return {
     title: "~/src/ledger",
     ready: true,
@@ -144,6 +166,7 @@ function home(list) {
     change:
       "fix/rounding → main · 3 commits · 4 files changed, 61 insertions(+), 18 deletions(-)",
     rows,
+    spending,
     history: list,
   };
 }
@@ -249,6 +272,52 @@ const turnId = "fedcba9876543210";
 const scenarios = {
   standard: { home: home(history) },
   first: { home: home([]) },
+  "no-spending": {
+    home: home(history, [key({ ...unlimited, spent: "$0.00", percent: 0 })]),
+  },
+  "no-limit": { home: home(history, [key({ ...unlimited, unreported: 1 })]) },
+  near: {
+    home: home(history, [
+      key({ spent: "$17.02", percent: 85, state: "attention" }),
+    ]),
+  },
+  over: {
+    home: home(history, [
+      key({ spent: "$20.41", percent: 102, state: "fail" }),
+    ]),
+  },
+  "many-keys": {
+    home: home(history, [
+      key({ spent: "$20.00", percent: 100, state: "fail", unreported: 2 }),
+      key({
+        name: "SECOND_KEY_OF_THE_TEAM",
+        period: "week",
+        spent: "$4.40",
+        limit: "$5.00",
+        percent: 88,
+        state: "attention",
+      }),
+      key({
+        ...unlimited,
+        name: "THIRD",
+        spent: "$0.07",
+      }),
+    ]),
+  },
+  unreadable: {
+    home: home(history, [
+      {
+        label: "OPEN_TRESTLE_PROVIDER_OPENROUTER (openrouter)",
+        period: "",
+        spent: "",
+        percent: 0,
+        state: "fail",
+        problem: "the usage folder cannot be used: a record is not valid",
+        next: "trestle usage",
+      },
+    ]),
+  },
+  local: { home: home(history, []) },
   clean: {
     home: home([{ ...history[2], recorded_at: history[0].recorded_at }]),
   },
@@ -260,7 +329,7 @@ const scenarios = {
 };
 
 const unset = {
-  ...home([]),
+  ...home([], []),
   ready: false,
   change: "main → main · 0 commits",
   rows: [

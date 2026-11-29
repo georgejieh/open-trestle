@@ -9,11 +9,12 @@ import {
 } from "./format";
 import { RunningIcon, StateIcon, Trestle } from "./Icons";
 import { Command, ErrorCard, Rows, Skeleton } from "./parts";
+import { SpendingCard } from "./Spending";
 import type { HistoryRecord, Home as HomeData, Section } from "./types";
 
-// Rows the home screen shows elsewhere: the repository in the sidebar and
-// the last review in the history.
-const hiddenRows = ["Repository", "Last run"];
+// Rows the home screen shows elsewhere: the repository in the sidebar, the
+// spending in its own card and the last review in the history.
+const hiddenRows = ["Repository", "Spending", "Last run"];
 
 interface Props {
   home: HomeData | null;
@@ -54,6 +55,7 @@ export function HomeScreen(props: Props) {
   }
   const [branch, detail] = splitChange(home.change ?? "");
   const rows = home.rows.filter((row) => !hiddenRows.includes(row.label));
+  const spending = home.spending ?? [];
   const first = home.history.length === 0;
   const problems = props.doctor ? problemCount(props.doctor) : 0;
 
@@ -110,7 +112,13 @@ export function HomeScreen(props: Props) {
         {action && <div className="hero-action">{action}</div>}
       </section>
 
-      <div className={first ? "home-grid is-single" : "home-grid"}>
+      <div
+        className={
+          first
+            ? `home-grid is-single${spending.length > 0 ? " is-wide" : ""}`
+            : "home-grid"
+        }
+      >
         {!first && (
           <section
             className="card list-card"
@@ -166,45 +174,48 @@ export function HomeScreen(props: Props) {
           </section>
         )}
 
-        <section className="card" aria-labelledby="setup-title">
-          <div className="card-head">
-            <h2 id="setup-title" className="headline">
-              {home.ready ? "Setup" : "Setup needed"}
-            </h2>
-            <button
-              type="button"
-              className="link-button"
-              onClick={props.onSetup}
-            >
-              Change setup
-            </button>
-          </div>
-          <Rows
-            rows={rows}
-            rename={(label) =>
-              label === "Setup" && home.ready ? "Folder" : label
-            }
-          />
-          <div className="status-line">
-            {props.doctor && !props.checking && (
-              <StateIcon state={problems > 0 ? "fail" : "ok"} />
-            )}
-            <span className="muted">
-              {props.checking || props.doctor === null
-                ? "Doctor checks the install, the repository, the setup and the keys."
-                : problems > 0
-                  ? `${plural(problems, "problem", "problems")} found by doctor.`
-                  : "No problems found by doctor."}
-            </span>
-            <button
-              type="button"
-              className="link-button"
-              onClick={props.onDoctor}
-            >
-              {problems > 0 ? "Open doctor" : "Run doctor"}
-            </button>
-          </div>
-        </section>
+        <div className="home-side">
+          <section className="card" aria-labelledby="setup-title">
+            <div className="card-head">
+              <h2 id="setup-title" className="headline">
+                {home.ready ? "Setup" : "Setup needed"}
+              </h2>
+              <button
+                type="button"
+                className="link-button"
+                onClick={props.onSetup}
+              >
+                Change setup
+              </button>
+            </div>
+            <Rows
+              rows={rows}
+              rename={(label) =>
+                label === "Setup" && home.ready ? "Folder" : label
+              }
+            />
+            <div className="status-line">
+              {props.doctor && !props.checking && (
+                <StateIcon state={problems > 0 ? "fail" : "ok"} />
+              )}
+              <span className="muted">
+                {props.checking || props.doctor === null
+                  ? "Doctor checks the install, the repository, the setup and the keys."
+                  : problems > 0
+                    ? `${plural(problems, "problem", "problems")} found by doctor.`
+                    : "No problems found by doctor."}
+              </span>
+              <button
+                type="button"
+                className="link-button"
+                onClick={props.onDoctor}
+              >
+                {problems > 0 ? "Open doctor" : "Run doctor"}
+              </button>
+            </div>
+          </section>
+          {spending.length > 0 && <SpendingCard keys={spending} />}
+        </div>
       </div>
     </div>
   );

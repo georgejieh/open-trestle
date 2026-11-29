@@ -281,16 +281,44 @@ type Section struct {
 	Rows  []Row  `json:"rows"`
 }
 
+// KeySpending is the recorded spending of one API key, as `trestle usage`
+// reports it: Spent of Limit (empty when none is set) in the Period, "week",
+// "month" or "year", that contains now. Both are amounts in dollars, such as
+// "$3.94". Label names the key's variable and its provider, never the key.
+type KeySpending struct {
+	Label  string `json:"label"`
+	Period string `json:"period"`
+	Spent  string `json:"spent"`
+	Limit  string `json:"limit,omitempty"`
+	// Percent is Spent as a percentage of Limit, rounded down, and Alerts
+	// the limit's alert percentages, such as "80% and 100%".
+	Percent uint64 `json:"percent"`
+	Alerts  string `json:"alerts,omitempty"`
+	// State is "ok", "attention" from the first alert on, "fail" at the
+	// limit, or "optional" without one.
+	State string `json:"state"`
+	// Unreported counts the reviews whose usage was not reported. Spent
+	// includes them at their reservation.
+	Unreported int `json:"unreported,omitempty"`
+	// Problem says why the spending cannot be read; only Label, State and
+	// Next are then set.
+	Problem string `json:"problem,omitempty"`
+	// Next is the command that sets a limit, or shows the problem.
+	Next string `json:"next"`
+}
+
 // Home is what a front end shows first for a repository: its name, whether
 // it has a usable setup, the change a review would cover, the status rows
-// of `trestle status`, and the review history.
+// of `trestle status`, the spending of the setup's keys, and the review
+// history. Spending is empty for a setup without keys that cost money.
 type Home struct {
 	Title string `json:"title"`
 	Ready bool   `json:"ready"`
 	// Checks is the saved answer for the repository checks: "allowed",
 	// "denied", or empty when it was never given.
-	Checks  string   `json:"checks,omitempty"`
-	Change  string   `json:"change,omitempty"`
-	Rows    []Row    `json:"rows"`
-	History []Record `json:"history"`
+	Checks   string        `json:"checks,omitempty"`
+	Change   string        `json:"change,omitempty"`
+	Rows     []Row         `json:"rows"`
+	Spending []KeySpending `json:"spending,omitempty"`
+	History  []Record      `json:"history"`
 }

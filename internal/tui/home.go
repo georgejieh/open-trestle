@@ -14,8 +14,9 @@ import (
 )
 
 // homeRowsHidden are status rows the home screen shows elsewhere: the
-// repository in the header and the last review in the history.
-var homeRowsHidden = []string{"Repository", "Last run"}
+// repository in the header, the spending in its own box and the last review
+// in the history.
+var homeRowsHidden = []string{"Repository", "Spending", "Last run"}
 
 func (a *app) homeKey(pressed string) tea.Cmd {
 	switch pressed {
@@ -117,12 +118,22 @@ func (a *app) homeView() string {
 	}
 	if a.inner() >= wideColumns {
 		left := a.setupWidth()
-		body = append(body, columns(a.setupBox(left, height), a.historyBox(a.inner()-left-1, height)))
+		spent := a.spendingHeight(left, max(height/3, height-len(a.setupLines(left-4))-2))
+		side := a.setupBox(left, height-spent)
+		if spent > 0 {
+			side += "\n" + a.spendingBox(left, spent)
+		}
+		body = append(body, columns(side, a.historyBox(a.inner()-left-1, height)))
 	} else {
 		// The history keeps room for a few reviews; the setup takes what it
 		// needs of the rest.
-		setup := min(len(a.setupLines(a.inner()-4))+2, height-5)
-		body = append(body, a.setupBox(a.inner(), setup), a.historyBox(a.inner(), height-setup))
+		spent := a.spendingHeight(a.inner(), height/3)
+		setup := min(len(a.setupLines(a.inner()-4))+2, height-spent-5)
+		body = append(body, a.setupBox(a.inner(), setup))
+		if spent > 0 {
+			body = append(body, a.spendingBox(a.inner(), spent))
+		}
+		body = append(body, a.historyBox(a.inner(), height-spent-setup))
 	}
 	return a.screen(a.header(title, detail), strings.Join(body, "\n"), a.footer(keys, status))
 }
@@ -220,6 +231,121 @@ func (a *app) setupBox(width, height int) string {
 	note := ""
 	if hidden := len(lines) - (height - 2); hidden > 0 {
 		note = "more: press d"
+	}
+	return a.box(title, note, lines, width, height, false)
+}
+
+// spendingHeight is the height of the spending box: what it needs of height,
+// or none without a key that costs money.
+func (a *app) spendingHeight(width, height int) int {
+	if len(a.home.Spending) == 0 {
+		return 0
+	}
+	return min(len(a.spendingLines(width-4, height-2))+2, height)
+}
+
+// spendingLines are the spending of each key: what is spent of its limit, how
+// it stands, and the command that sets a limit. The commands are left out
+// when they do not fit in size lines.
+func (a *app) spendingLines(width, size int) []string {
+	lines := a.keyLines(width, true)
+	if len(lines) > size {
+		lines = a.keyLines(width, false)
+	}
+	return lines
+}
+
+func (a *app) keyLines(width int, full bool) []string {
+	var lines []string
+	for index, key := range a.home.Spending {
+		if index > 0 && full {
+			lines = append(lines, "")
+		}
+		amount, color := key.Spent, a.theme.accent
+		if key.Limit != "" {
+			amount += " of " + key.Limit
+		}
+		if key.Period != "" && !a.spentMonthly() {
+			amount += " this " + key.Period
+		}
+		label := a.muted(truncate(key.Label, width))
+		if room := width - lipgloss.Width(amount) - 2; lipgloss.Width(key.Label) <= room {
+			lines = append(lines, pad(label, room+2)+a.plain(amount))
+		} else {
+			lines = append(lines, label)
+			if amount != "" {
+				lines = append(lines, a.plain(amount))
+			}
+		}
+		state := "no limit set"
+		switch {
+		case key.Problem != "":
+			state = key.Problem
+		case key.State == "fail" && key.Percent > 100:
+			state, color = "over the limit: no review starts", a.theme.high
+		case key.State == "fail":
+			state, color = "at the limit: no review starts", a.theme.high
+		case key.State == "attention":
+			state, color = "past an alert ("+key.Alerts+")", a.theme.warn
+		case key.Limit != "":
+			state = "alerts at " + key.Alerts
+		}
+		meter := ""
+		if key.Limit != "" {
+			cells := min(max(width/3, 10), 30)
+			filled := int(min(key.Percent, 100)) * cells / 100
+			meter = a.theme.fg(color).Render(strings.Repeat("█", filled)) + a.theme.fg(a.theme.border).Render(strings.Repeat("░", cells-filled)) + "  " + a.plain(fmt.Sprintf("%d%%", key.Percent)) + "  "
+		}
+		mark := ""
+		if key.State == "attention" || key.State == "fail" {
+			mark = a.theme.state(key.State) + " "
+		}
+		if lipgloss.Width(meter+mark+state) <= width {
+			lines = append(lines, meter+mark+a.muted(state))
+		} else {
+			if meter != "" {
+				lines = append(lines, meter)
+			}
+			for _, line := range wrap(state, width-lipgloss.Width(mark)) {
+				lines = append(lines, mark+a.muted(line))
+				mark = pad("", lipgloss.Width(mark))
+			}
+		}
+		if key.Unreported > 0 {
+			lines = append(lines, a.paragraph(unreported(key.Unreported), a.theme.muted, width)...)
+		}
+		if full {
+			lines = append(lines, a.command(key.Next, 0, width)...)
+		}
+	}
+	return lines
+}
+
+// unreported says how many reviews count at their reservation.
+func unreported(count int) string {
+	if count == 1 {
+		return "1 review counts at its reserved cost: its usage was not reported"
+	}
+	return fmt.Sprintf("%d reviews count at their reserved cost: their usage was not reported", count)
+}
+
+// spentMonthly reports that every key's spending is this month's.
+func (a *app) spentMonthly() bool {
+	return !slices.ContainsFunc(a.home.Spending, func(key reviewapp.KeySpending) bool { return key.Period != "month" })
+}
+
+func (a *app) spendingBox(width, height int) string {
+	title := "Spending"
+	if a.spentMonthly() {
+		title = "Spending this month"
+	}
+	lines := a.spendingLines(width-4, height-2)
+	note := ""
+	switch {
+	case len(lines) > height-2:
+		note = "more: press u"
+	case a.home.Spending[0].Problem == "":
+		note = "an upper-bound estimate, not a bill"
 	}
 	return a.box(title, note, lines, width, height, false)
 }

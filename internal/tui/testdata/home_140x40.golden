@@ -6,9 +6,9 @@
  │ ✗ Key       OPEN_TRESTLE_PROVIDER_OPENROUTER (not     │ │   Nov 24 03:12 1111111 → 2222222 nothing found    $0.41                      │
  │             set)                                      │ │   Nov 23 01:12 1111111 → 2222222 1 advisory       $0.41                      │
  │   → trestle keys set OPEN_TRESTLE_PROVIDER_OPENROUTER │ │   Nov 21 23:12 1111111 → 2222222 nothing found    $0.41                      │
- │   Spending  $12.40 of $25.00 this month               │ │   Nov 20 21:12 1111111 → 2222222 1 advisory       $0.41                      │
- │ ! Update    0.2.0 is available (this is 0.1.0).       │ │   Nov 19 19:12 1111111 → 2222222 nothing found    $0.41                      │
- │   → trestle update                                    │ │   Nov 18 17:12 1111111 → 2222222 1 advisory       $0.41                      │
+ │ ! Update    0.2.0 is available (this is 0.1.0).       │ │   Nov 20 21:12 1111111 → 2222222 1 advisory       $0.41                      │
+ │   → trestle update                                    │ │   Nov 19 19:12 1111111 → 2222222 nothing found    $0.41                      │
+ │                                                       │ │   Nov 18 17:12 1111111 → 2222222 1 advisory       $0.41                      │
  │                                                       │ │   Nov 17 15:12 1111111 → 2222222 nothing found    $0.41                      │
  │                                                       │ │   Nov 16 13:12 1111111 → 2222222 1 advisory       $0.41                      │
  │                                                       │ │   Nov 15 11:12 1111111 → 2222222 nothing found    $0.41                      │
@@ -29,12 +29,12 @@
  │                                                       │ │                                                                              │
  │                                                       │ │                                                                              │
  │                                                       │ │                                                                              │
- │                                                       │ │                                                                              │
- │                                                       │ │                                                                              │
- │                                                       │ │                                                                              │
- │                                                       │ │                                                                              │
- │                                                       │ │                                                                              │
- │                                                       │ │                                                                              │
- │                                                       │ │                                                                              │
- ╰───────────────────────────────────────────────────────╯ ╰──────────────────────────────────────────────────────────────────────────────╯
+ ╰───────────────────────────────────────────────────────╯ │                                                                              │
+ ╭─ Spending this month ─────────────────────────────────╮ │                                                                              │
+ │ OPEN_TRESTLE_PROVIDER_OPENROUTER (openrouter)         │ │                                                                              │
+ │ $12.40 of $25.00                                      │ │                                                                              │
+ │ ████████░░░░░░░░░  49%  alerts at 80% and 100%        │ │                                                                              │
+ │ → trestle usage set --credential-env                  │ │                                                                              │
+ │   OPEN_TRESTLE_PROVIDER_OPENROUTER --limit USD        │ │                                                                              │
+ ╰───────────────── an upper-bound estimate, not a bill ─╯ ╰──────────────────────────────────────────────────────────────────────────────╯
  r review  f findings  enter open  U update  s setup  k keys  u spending  d doctor  ? help  q quit

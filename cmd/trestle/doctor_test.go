@@ -123,7 +123,7 @@ func TestDoctorPassesAHealthySetupAndChangesNothing(t *testing.T) {
 		"Update", "– Update not a packaged install",
 		"All checks passed.",
 	)
-	if !strings.HasSuffix(out, "\n\nAll checks passed.\n") || !strings.Contains(out, "\n    -> trestle usage set --credential-env OPEN_TRESTLE_PROVIDER_REMOTE_TEST --limit USD\n") {
+	if !strings.HasSuffix(out, "\n\nAll checks passed.\n") || !strings.Contains(out, "\n    -> trestle usage set --credential-env OPEN_TRESTLE_PROVIDER_REMOTE_TEST --limit USD --provider ollama-cloud\n") {
 		t.Fatalf("the summary or a command line is not on its own line:\n%s", out)
 	}
 	initAssertWidth(t, out)
@@ -260,7 +260,7 @@ func TestDoctorRowsForEachState(t *testing.T) {
 			t.Fatal(err)
 		}
 		row = doctorSpending(repo.setup)[0]
-		if row.State != healthFail || row.tone != initToneDanger || row.Next[0] != "trestle usage set --credential-env OPEN_TRESTLE_PROVIDER_REMOTE_TEST --limit USD" {
+		if row.State != healthFail || row.tone != initToneDanger || row.Next[0] != "trestle usage set --credential-env OPEN_TRESTLE_PROVIDER_REMOTE_TEST --limit USD --provider ollama-cloud" {
 			t.Fatalf("over the limit: %+v", row)
 		}
 		local := initSetup{provider: initProviders[3]}

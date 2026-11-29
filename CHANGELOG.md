@@ -33,6 +33,10 @@ All notable changes to released versions of Open Trestle will be documented in t
   answer on its way carries on when the page reloads, and stopping `trestle ui` waits for the review
   and the answer it stops, so that a request already sent is counted. See
   [web UI](docs/web-ui.md#discussing-a-finding).
+- The homes of the web UI and the terminal app show what each API key of the setup spent of its
+  limit, as `trestle usage` works it out, with a meter and the command that sets the limit. They
+  read only the usage folder. See [web UI](docs/web-ui.md) and
+  [terminal app](docs/terminal-app.md).
 - `trestle review` and the first review of `trestle init` end by printing how long the review took,
   for example `Review took 2m 14s.`, on standard error. Standard output is unchanged.
 - `trestle update` shows a spinner with the elapsed time while it downloads and verifies a release.
@@ -65,6 +69,8 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Fixed
 
+- The command that `trestle doctor` gives to set a spending limit names the provider with
+  `--provider` when the key's variable does not have a provider's usual name.
 - `trestle init` also looks for a llama.cpp server on port 9931, the server's current default, as
   well as on 8080.
 - A review is no longer refused with `provider_request_rejected` when the checker model accepts

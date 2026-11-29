@@ -251,10 +251,30 @@ func (k usageKey) text() string {
 	return k.spend.Unlimited(spending.PeriodMonth)
 }
 
-// usageKeys is every limited key, then every key with spend recorded this
-// month, with OpenRouter's own figures for an OpenRouter key whose variable
-// is set.
+// usageKeys is the recorded usage, with OpenRouter's own figures for an
+// OpenRouter key whose variable is set.
 func usageKeys(ctx context.Context, store *spending.Store) ([]usageKey, error) {
+	keys, err := recordedUsage(store)
+	if err != nil {
+		return nil, err
+	}
+	// An OpenRouter key in this shell or the credential store with no limit
+	// and no spend yet still gets OpenRouter's own figures, which need no
+	// limit to be useful.
+	if scope, err := spending.NewScope("openrouter", usageOpenRouterKeyVariable); err == nil && providerKeyStatus(usageOpenRouterKeyVariable).available() {
+		if !slices.ContainsFunc(keys, func(key usageKey) bool { return key.scope == scope }) {
+			keys = append(keys, usageKey{scope: scope})
+		}
+	}
+	for index, key := range keys {
+		keys[index].provider = usageProviderLines(ctx, key.scope)
+	}
+	return keys, nil
+}
+
+// recordedUsage is every limited key, then every key with spend recorded this
+// month, from the usage folder only.
+func recordedUsage(store *spending.Store) ([]usageKey, error) {
 	now := spendingNow()
 	limits, err := store.Limits()
 	if err != nil {
@@ -266,26 +286,19 @@ func usageKeys(ctx context.Context, store *spending.Store) ([]usageKey, error) {
 		return nil, err
 	}
 	keys := []usageKey{}
-	shown := map[spending.Scope]bool{}
+	limited := map[spending.Scope]bool{}
 	for _, limit := range limits {
 		status, err := store.CurrentStatus(limit, now)
 		if err != nil {
 			return nil, err
 		}
-		shown[limit.Scope] = true
-		keys = append(keys, usageKey{scope: limit.Scope, status: &status, provider: usageProviderLines(ctx, limit.Scope)})
+		limited[limit.Scope] = true
+		keys = append(keys, usageKey{scope: limit.Scope, status: &status})
 	}
 	for _, scope := range spending.Scopes(entries) {
-		if shown[scope] {
-			continue
+		if !limited[scope] {
+			keys = append(keys, usageKey{scope: scope, spend: spending.SumSpend(entries, scope)})
 		}
-		keys = append(keys, usageKey{scope: scope, spend: spending.SumSpend(entries, scope), provider: usageProviderLines(ctx, scope)})
-	}
-	// An OpenRouter key in this shell or the credential store with no limit
-	// and no spend yet still gets OpenRouter's own figures, which need no
-	// limit to be useful.
-	if scope, err := spending.NewScope("openrouter", usageOpenRouterKeyVariable); err == nil && !shown[scope] && providerKeyStatus(usageOpenRouterKeyVariable).available() && !slices.Contains(spending.Scopes(entries), scope) {
-		keys = append(keys, usageKey{scope: scope, spend: spending.SumSpend(entries, scope), provider: usageProviderLines(ctx, scope)})
 	}
 	return keys, nil
 }
@@ -293,6 +306,15 @@ func usageKeys(ctx context.Context, store *spending.Store) ([]usageKey, error) {
 // usageOpenRouterKeyVariable is the key variable `trestle init` names for
 // OpenRouter.
 const usageOpenRouterKeyVariable = "OPEN_TRESTLE_PROVIDER_OPENROUTER"
+
+// usageSetCommand is the command that sets a limit for a key.
+func usageSetCommand(scope spending.Scope) string {
+	command := "trestle usage set --credential-env " + scope.CredentialEnvironment + " --limit USD"
+	if usageUsualProviders()[scope.CredentialEnvironment] != scope.ProviderID {
+		command += " --provider " + scope.ProviderID
+	}
+	return command
+}
 
 func usageKeyLabel(scope spending.Scope) string {
 	return scope.CredentialEnvironment + " (" + scope.ProviderID + ")"

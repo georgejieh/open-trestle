@@ -169,4 +169,7 @@ func TestHomeRowsMarkWhatNeedsActionAndTheUpdate(t *testing.T) {
 	if len(want) != 0 {
 		t.Fatalf("rows %+v lack %v", home.Rows, want)
 	}
+	if len(home.Spending) != 1 || home.Spending[0].Spent != "$12.00" || home.Spending[0].Percent != 120 || home.Spending[0].State != "fail" {
+		t.Fatalf("spending %+v", home.Spending)
+	}
 }
