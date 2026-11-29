@@ -337,6 +337,7 @@ export const setups = {
     key: {
       ...key,
       entered: 73,
+      ending: "9f2c",
       checked:
         "OpenRouter accepted the key (one GET /api/v1/key, which costs nothing and sends no source).",
     },

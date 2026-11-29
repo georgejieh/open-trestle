@@ -745,7 +745,8 @@ function KeyField({
         <p className="setup-note">
           <CheckIcon className="tone-ok" />
           <span>
-            A key of {plural(entered, "character", "characters")} is entered.
+            A key of {plural(entered, "character", "characters")}
+            {setupKey.ending && ` ending in ${setupKey.ending}`} is entered.
           </span>
         </p>
         {setupKey.checked && (

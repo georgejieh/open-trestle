@@ -327,8 +327,8 @@ func TestWebSetupKeepsTheKeyToItself(t *testing.T) {
 					t.Fatalf("an answer holds part of the key: %q", key[start:start+12])
 				}
 			}
-			if page.says(key[len(key)-4:] + `"`) {
-				t.Fatal("an answer shows the end of the key")
+			if end := key[len(key)-4:]; page.says(end+`"`) && (page.state.Key == nil || page.state.Key.Ending != end) {
+				t.Fatal("an answer shows the end of a key that is not the entered one")
 			}
 		}
 		if providerSessionKey(variable) != "" {
@@ -356,7 +356,7 @@ func TestWebSetupKeepsTheKeyToItself(t *testing.T) {
 		}
 	}
 	page.do("key", map[string]any{"key": " " + remoteTestKey + " "})
-	if page.state.Key.Problem != "" || page.state.Key.Entered != len(remoteTestKey) || !strings.HasPrefix(page.state.Key.Checked, "OpenRouter accepted the key") {
+	if page.state.Key.Problem != "" || page.state.Key.Entered != len(remoteTestKey) || page.state.Key.Ending != "tial" || !strings.HasPrefix(page.state.Key.Checked, "OpenRouter accepted the key") {
 		t.Fatalf("key %+v", page.state.Key)
 	}
 	secret(remoteTestKey, initRefusedTestKey)

@@ -370,10 +370,24 @@ describe("where the models run", () => {
     ).toBeInTheDocument();
     expect(screen.queryByPlaceholderText("Paste your key")).toBeNull();
     unmount();
-    serve(steps({ ...openrouter, key: { ...setupKey, entered: 12 } }), []);
+    serve(steps({ ...openrouter, key: { ...setupKey, entered: 11 } }), []);
+    const shown = render(<App hasToken />);
+    expect(
+      await screen.findByText("A key of 11 characters is entered."),
+    ).toBeInTheDocument();
+    shown.unmount();
+    serve(
+      steps({
+        ...openrouter,
+        key: { ...setupKey, entered: 12, ending: "9f2c" },
+      }),
+      [],
+    );
     render(<App hasToken />);
     expect(
-      await screen.findByText("A key of 12 characters is entered."),
+      await screen.findByText(
+        "A key of 12 characters ending in 9f2c is entered.",
+      ),
     ).toBeInTheDocument();
     press("Enter another key");
     expect(screen.getByPlaceholderText("Paste your key")).toHaveValue("");

@@ -284,7 +284,7 @@ export const screens: Record<string, Screen> = {
   "setup-key-set": setup("setup-key-set", /is set \(from the environment\)/),
   "setup-key-entered": setup(
     "setup-key-entered",
-    "A key of 73 characters is entered.",
+    "A key of 73 characters ending in 9f2c is entered.",
   ),
   "setup-key-unusable": setup(
     "setup-key-unusable",

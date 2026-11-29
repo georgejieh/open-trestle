@@ -736,6 +736,7 @@ func (s *setupSession) keyState() *reviewapp.SetupKey {
 	}
 	if s.keyVariable == variable {
 		key.Entered = utf8.RuneCountInString(s.key)
+		key.Ending = secretEnding(s.key)
 	}
 	return key
 }

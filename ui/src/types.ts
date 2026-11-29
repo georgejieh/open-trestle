@@ -262,12 +262,14 @@ export interface SetupServer {
 }
 
 // SetupKey says where the provider's key is, never what it is: set when one
-// was found, entered with the length of one typed for this setup.
+// was found, entered with the length of one typed for this setup and ending
+// with its last four characters.
 export interface SetupKey {
   variable: string;
   provider: string;
   set?: string;
   entered?: number;
+  ending?: string;
   checked?: string;
   warning?: boolean;
   problem?: string;

@@ -160,8 +160,9 @@ coming when you leave the screen or reload the page.
 - The page loads no outside resources, and its content security policy
   allows scripts and styles from `trestle ui` only.
 - A key is sent from the browser once, when you type it during setup, in a small
-  request of its own, and it is never sent back: the page shows its length, and
-  the setup rows and Spending name its variable and where it is saved. The page
+  request of its own. The key is never sent back: the page shows its length and,
+  for a key of 12 characters or more, its last four characters, and the setup
+  rows and Spending name its variable and where it is saved. The page
   clears the field when it sends the key and stores nothing.
 
 A review that starts here runs exactly as `trestle review` does, with the same

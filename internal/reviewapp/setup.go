@@ -114,11 +114,13 @@ type SetupServer struct {
 // SetupKey is the API key of the provider: its variable and where it is, never
 // the key. Set is a key found in the environment or the credential store, and
 // Entered the length of one typed in this session, which is saved at the end.
+// Ending is its last four characters when it is long enough to show them.
 type SetupKey struct {
 	Variable string `json:"variable"`
 	Provider string `json:"provider"`
 	Set      string `json:"set,omitempty"`
 	Entered  int    `json:"entered,omitempty"`
+	Ending   string `json:"ending,omitempty"`
 	// Checked says what the provider said about the entered key.
 	Checked string `json:"checked,omitempty"`
 	Warning bool   `json:"warning,omitempty"`

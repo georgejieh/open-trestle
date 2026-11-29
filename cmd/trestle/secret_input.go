@@ -186,9 +186,20 @@ const minSecretReceiptLength = 12
 // secretReceipt describes a typed key without showing it: its length, and
 // its last four characters when it is long enough.
 func secretReceipt(answer string) string {
+	length := utf8.RuneCountInString(answer)
+	ending := secretEnding(answer)
+	if ending == "" {
+		return fmt.Sprintf("%d characters", length)
+	}
+	return fmt.Sprintf("********%s (%d characters)", ending, length)
+}
+
+// secretEnding is the last four characters of a key that is long enough to
+// show them, and empty for a shorter one.
+func secretEnding(answer string) string {
 	characters := []rune(answer)
 	if len(characters) < minSecretReceiptLength {
-		return fmt.Sprintf("%d characters", len(characters))
+		return ""
 	}
-	return fmt.Sprintf("********%s (%d characters)", string(characters[len(characters)-4:]), len(characters))
+	return string(characters[len(characters)-4:])
 }
