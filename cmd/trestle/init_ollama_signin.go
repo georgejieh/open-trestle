@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 
 	"github.com/georgejieh/open-trestle/internal/routehint"
@@ -9,13 +10,16 @@ import (
 	"github.com/georgejieh/open-trestle/runtimeconfig"
 )
 
+// initOllamaSigninRoute says where the source goes through a signed-in Ollama.
+const initOllamaSigninRoute = "Your local Ollama relays Ollama Cloud models (names ending in :cloud or -cloud) to ollama.com with the account you signed in with (`ollama signin`). Open Trestle talks only to Ollama on this machine and needs no API key, but your source does leave this machine: when you run a review it is secret-scanned, then sent to Ollama Cloud."
+
 // ollamaSigninModels runs step 4 for "Ollama on this machine, signed in to
 // Ollama Cloud": it reads the local daemon's model list (one bounded loopback
 // GET), offers only the models the daemon relays to Ollama Cloud, and then
 // offers the consented sign-in check.
 func (w *initWizard) ollamaSigninModels() error {
-	if w.prompt != nil {
-		w.say("  Your local Ollama relays Ollama Cloud models (names ending in :cloud or -cloud) to ollama.com with the account you signed in with (`ollama signin`). Open Trestle talks only to Ollama on this machine and needs no API key, but your source does leave this machine: when you run a review it is secret-scanned, then sent to Ollama Cloud.")
+	if w.asks() {
+		w.say("  %s", initOllamaSigninRoute)
 	}
 	endpoint := ollamaSigninDefaultBaseURL
 	if raw, ok := w.flags["endpoint"]; ok {
@@ -35,7 +39,8 @@ func (w *initWizard) ollamaSigninModels() error {
 	w.say("  Reading the model list from %s/api/tags (no code is sent) ...", origin)
 	tags, _, err := ollamaReadTags(w.ctx, endpoint)
 	if err != nil {
-		return initStopf(initExitPending, "could not read the model list from Ollama at %s. Start Ollama on this machine (`ollama serve`, or the Ollama app), then run `trestle init` again. Nothing was written.", endpoint)
+		reason := "could not read the model list from Ollama at " + endpoint + ". Start Ollama on this machine (`ollama serve`, or the Ollama app)"
+		return &initStop{code: initExitPending, message: reason + ", then run `trestle init` again. Nothing was written.", reason: reason + ", then check again.", commands: []string{"ollama serve"}}
 	}
 	cloud := []modelcatalog.Model{}
 	for _, tag := range tags {
@@ -49,7 +54,12 @@ func (w *initWizard) ollamaSigninModels() error {
 		cloud = append(cloud, modelcatalog.Model{Selector: tag.Name, Metadata: metadata})
 	}
 	if len(cloud) < 2 {
-		return initStopf(initExitPending, "your local Ollama lists %d Ollama Cloud model%s, and a review needs two different ones. Add them first, for example `ollama pull gpt-oss:120b-cloud` and `ollama pull qwen3-coder:480b-cloud`, then run `trestle init` again. Nothing was written.", len(cloud), initPlural(len(cloud)))
+		few := fmt.Sprintf("your local Ollama lists %d Ollama Cloud model%s, and a review needs two different ones.", len(cloud), initPlural(len(cloud)))
+		return &initStop{
+			code:    initExitPending,
+			message: few + " Add them first, for example `ollama pull gpt-oss:120b-cloud` and `ollama pull qwen3-coder:480b-cloud`, then run `trestle init` again. Nothing was written.",
+			reason:  few + " Sign in and add them first, for example with these commands, then check again.", commands: []string{"ollama signin", "ollama pull gpt-oss:120b-cloud", "ollama pull qwen3-coder:480b-cloud"},
+		}
 	}
 	w.say("  %s Found %d Ollama Cloud model%s. Models that run on this machine are not offered here.", w.ok, len(cloud), initPlural(len(cloud)))
 	if err := w.pickPair(cloud, cloud); err != nil {
@@ -65,6 +75,7 @@ func (w *initWizard) ollamaSigninModels() error {
 // On an authentication answer it offers to run `ollama signin` (y/N), then
 // sends the same message once more. It never sends source.
 func (w *initWizard) ollamaSigninCheck() error {
+	w.form.note("If a review fails with an authentication error, run `ollama signin`.", false)
 	if w.prompt == nil {
 		return nil
 	}

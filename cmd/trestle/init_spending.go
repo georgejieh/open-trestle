@@ -76,7 +76,7 @@ func (w *initWizard) spendingLimit() error {
 	_, alertGiven := w.flags["spending-alert"]
 	scope, keyed := w.spendingScope()
 	if !keyed || !w.initChargesPerToken() {
-		if limitGiven || alertGiven {
+		if (limitGiven || alertGiven) && w.form == nil {
 			return initStopf(initExitUsage, "--spending-limit and --spending-alert apply only to a remote provider with an API key that charges per token.")
 		}
 		return nil
@@ -84,7 +84,7 @@ func (w *initWizard) spendingLimit() error {
 	if alertGiven && !limitGiven {
 		return initStopf(initExitUsage, "--spending-alert needs --spending-limit.")
 	}
-	if limitGiven {
+	if limitGiven && w.form == nil {
 		value, err := initSpendingAmount(w.flags["spending-limit"])
 		if err != nil || value == "" {
 			return initStopf(initExitUsage, "--spending-limit: give an amount in US dollars with at most two decimals, such as 10 or 25.50.")
@@ -112,20 +112,19 @@ func (w *initWizard) spendingLimit() error {
 		}
 		return nil
 	}
-	if w.prompt == nil {
+	if !w.asks() {
 		return nil
 	}
-	w.say("\n  Spending limit for this key. Open Trestle adds up what each review may have cost, prints an alert when the month's total reaches 80%% of the limit, and refuses to start a review once it reaches the limit. The total is an upper-bound estimate at the highest pinned price, not a bill, and the limit is best effort: other tools using this key and price changes are invisible to it, so your provider's own limit is the guarantee. Type none for no limit.")
-	if lines := usageProviderLines(w.ctx, scope); len(lines) != 0 {
-		for _, line := range lines {
-			w.say("  %s", strings.TrimSpace(line))
-		}
+	w.say("\n  Spending limit for this key. %s Type none for no limit.", initSpendingIntro)
+	for _, line := range w.form.usage(func() []string { return usageProviderLines(w.ctx, scope) }) {
+		w.tell("  ", strings.TrimSpace(line))
 	}
 	proposed := initSpendingDefault
 	if a.spendingLimit != 0 {
 		proposed = strings.TrimPrefix(spending.FormatUSD(a.spendingLimit), "$")
 	}
-	value, err := w.prompt.ask("Spending limit for this key, USD per month", proposed, initSpendingAmount)
+	ask := initQuestion{flag: "spending-limit", question: "Spending limit for this key, USD per month", proposed: proposed, acceptProposal: true, validate: initSpendingAmount}
+	value, err := w.answer(ask)
 	if err != nil {
 		return err
 	}
@@ -137,6 +136,9 @@ func (w *initWizard) spendingLimit() error {
 	}
 	return nil
 }
+
+// initSpendingIntro says what a spending limit does.
+const initSpendingIntro = "Open Trestle adds up what each review may have cost, prints an alert when the month's total reaches 80% of the limit, and refuses to start a review once it reaches the limit. The total is an upper-bound estimate at the highest pinned price, not a bill, and the limit is best effort: other tools using this key and price changes are invisible to it, so your provider's own limit is the guarantee."
 
 // initSpendingDefault is the monthly limit Enter accepts.
 const initSpendingDefault = "20"
@@ -161,11 +163,25 @@ func (w *initWizard) spendingRow() (string, bool) {
 // failure is reported with the command that sets it later; the setup stays
 // saved.
 func (w *initWizard) saveSpendingLimit() {
+	text, command, err := w.storeSpendingLimit()
+	switch {
+	case err != nil:
+		w.say("  %s %s Set it later with:", w.bad, text)
+		w.sayVerbatim("    " + command)
+	case text != "":
+		w.say("  %s %s", w.ok, text)
+		w.hint("    " + spending.Note)
+	}
+}
+
+// storeSpendingLimit writes the chosen limit, if there is one, and says what
+// it saved, or why it did not with the command that sets it later.
+func (w *initWizard) storeSpendingLimit() (text, command string, err error) {
 	scope, keyed := w.spendingScope()
 	if !keyed || w.a.spendingLimit == 0 {
-		return
+		return "", "", nil
 	}
-	command := fmt.Sprintf("trestle usage set --credential-env %s --limit %s --alert %s", scope.CredentialEnvironment, strings.TrimPrefix(spending.FormatUSD(w.a.spendingLimit), "$"), strings.Trim(strings.ReplaceAll(fmt.Sprint(initSpendingAlerts(w.a.spendingAlert)), " ", ","), "[]"))
+	command = fmt.Sprintf("trestle usage set --credential-env %s --limit %s --alert %s", scope.CredentialEnvironment, strings.TrimPrefix(spending.FormatUSD(w.a.spendingLimit), "$"), strings.Trim(strings.ReplaceAll(fmt.Sprint(initSpendingAlerts(w.a.spendingAlert)), " ", ","), "[]"))
 	limit, err := spending.NewLimit(scope, spending.PeriodMonth, w.a.spendingLimit, initSpendingAlerts(w.a.spendingAlert), spendingNow())
 	store, storeErr := usageStore()
 	if err == nil && storeErr == nil {
@@ -174,12 +190,9 @@ func (w *initWizard) saveSpendingLimit() {
 		err = storeErr
 	}
 	if err != nil {
-		w.say("  %s The spending limit could not be saved (%v). Set it later with:", w.bad, err)
-		w.sayVerbatim("    " + command)
-		return
+		return fmt.Sprintf("The spending limit could not be saved (%v).", err), command, err
 	}
-	w.say("  %s Saved a %s for %s, alerts at %s.", w.ok, limit.Describe(), scope.CredentialEnvironment, spending.AlertList(limit.AlertPercents))
-	w.hint("    " + spending.Note)
+	return fmt.Sprintf("Saved a %s for %s, alerts at %s.", limit.Describe(), scope.CredentialEnvironment, spending.AlertList(limit.AlertPercents)), "", nil
 }
 
 // spendingStatus shows a saved setup's keys as `trestle usage` does.

@@ -70,11 +70,11 @@ func (p *initPrompter) askSecret(question string, terminal echoTerminal) (string
 			return "", err
 		}
 		if answer == "\x00too-long" {
-			p.say("    That is longer than any API key. Please try again.")
+			p.say("    " + secretTooLong + " Please try again.")
 			continue
 		}
-		if half := len(answer) / 2; half >= minSecretReceiptLength && answer[:half] == answer[half:] {
-			p.say(fmt.Sprintf("    That is the same text twice (%d characters each). Paste the key once.", half))
+		if problem := secretPastedTwice(answer); problem != "" {
+			p.say("    " + problem)
 			continue
 		}
 		if answer != "" {
@@ -167,6 +167,16 @@ func (p *initPrompter) typeSecret(prompt string) (string, error) {
 		}
 		draw()
 	}
+}
+
+const secretTooLong = "That is longer than any API key."
+
+// secretPastedTwice says that an answer is one text pasted twice, or "".
+func secretPastedTwice(answer string) string {
+	if half := len(answer) / 2; half >= minSecretReceiptLength && answer[:half] == answer[half:] {
+		return fmt.Sprintf("That is the same text twice (%d characters each). Paste the key once.", half)
+	}
+	return ""
 }
 
 // minSecretReceiptLength is the shortest answer whose last four characters
