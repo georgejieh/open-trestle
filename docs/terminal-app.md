@@ -43,6 +43,7 @@ included.
 | --- | --- |
 | `c` | Turn the [repository checks](repository-checks.md) on or off for this review. They start on when you have allowed them with `trestle checks on`, and off otherwise. |
 | `m` | Turn the [model-written checks](repository-checks.md#model-written-checks) on or off. They need the repository checks. |
+| `n` | Write a [note for the reviewers](local-model-review.md#the-reviewer-note): Enter starts a new line, Ctrl-U clears it and Esc ends it. Pasting works too. |
 | `Enter` | Start the review. |
 | `Esc` | Go back without starting. |
 
