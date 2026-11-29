@@ -35,6 +35,8 @@ type Backend interface {
 	// Discuss runs one turn about a finding and returns when it has ended.
 	Discuss(ctx context.Context, request reviewapp.DiscussionRequest) reviewapp.DiscussionResult
 	Doctor(ctx context.Context) []reviewapp.Section
+	// OpenSetup starts a setup session, which ends with ctx.
+	OpenSetup(ctx context.Context) reviewapp.SetupSession
 }
 
 const (
@@ -74,6 +76,7 @@ type Server struct {
 	order    []string
 	current  string
 	turns    []*turn
+	setup    *setup
 	checked  []reviewapp.Section
 	listener net.Listener
 }
@@ -112,19 +115,25 @@ func (s *Server) Serve() error {
 	s.cancel()
 	<-closed
 	s.waitForStopped()
+	s.mu.Lock()
+	s.endSetup()
+	s.mu.Unlock()
 	if !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
 	return nil
 }
 
-// waitForStopped waits up to CloseWait for the review and the turn that the
-// end of the server's context stops.
+// waitForStopped waits up to CloseWait for the review, the turn and the
+// request of the setup that the end of the server's context stops.
 func (s *Server) waitForStopped() {
 	s.mu.Lock()
 	run, turn := s.runs[s.current], s.lastTurn()
-	s.mu.Unlock()
 	var ending []<-chan struct{}
+	if s.setup != nil && s.setup.busy {
+		ending = append(ending, s.setup.done)
+	}
+	s.mu.Unlock()
 	if run != nil {
 		ending = append(ending, run.Done())
 	}
@@ -177,6 +186,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.listTurns(w)
 	case r.URL.Path == "/api/discussions" && r.Method == http.MethodPost:
 		s.startTurn(w, r)
+	case setupPath.MatchString(r.URL.Path):
+		s.serveSetup(w, r, setupPath.FindStringSubmatch(r.URL.Path)[1])
 	default:
 		if match := turnPath.FindStringSubmatch(r.URL.Path); match != nil {
 			s.serveTurn(w, r, match[1], match[2] != "")
@@ -224,8 +235,13 @@ func (s *Server) authorized(r *http.Request) bool {
 // It reports false for a longer or another body, an unknown field, or
 // anything after the value.
 func readRequest(r *http.Request, value any) bool {
-	body, err := io.ReadAll(io.LimitReader(r.Body, maxRequestBytes+1))
-	if err != nil || len(body) > maxRequestBytes {
+	return readBody(r, maxRequestBytes, value)
+}
+
+func readBody(r *http.Request, limit int, value any) bool {
+	body, err := io.ReadAll(io.LimitReader(r.Body, int64(limit)+1))
+	defer clear(body)
+	if err != nil || len(body) > limit {
 		return false
 	}
 	decoder := json.NewDecoder(bytes.NewReader(body))
@@ -257,6 +273,9 @@ func (s *Server) startRun(request reviewapp.ReviewRequest) (id, refusal string) 
 		default:
 			return "", "a review is already running"
 		}
+	}
+	if s.savingSetup() {
+		return "", "the setup is being saved"
 	}
 	id = randomID()
 	s.runs[id] = s.backend.StartReview(s.ctx, request)

@@ -165,6 +165,10 @@ func (b terminalBackend) Doctor(ctx context.Context) []reviewapp.Section {
 	return appDoctor(ctx, false)
 }
 
+func (b terminalBackend) OpenSetup(ctx context.Context) reviewapp.SetupSession {
+	return openSetupSession(ctx, b.checkout, systemSetupClock{})
+}
+
 func (b terminalBackend) Editor(path string, line uint32) (*exec.Cmd, error) {
 	return editorCommand(b.checkout, path, line, os.Getenv)
 }
