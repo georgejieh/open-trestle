@@ -11,6 +11,8 @@
 mod picker;
 mod recent;
 mod session;
+#[cfg(windows)]
+mod shortcuts;
 mod trestle;
 
 use std::io;
@@ -519,16 +521,21 @@ fn main() {
                 .item(&quit)
                 .build()?;
             let menu = MenuBuilder::new(app).item(&file).build()?;
-            WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into()))
-                .title("Open Trestle")
-                .inner_size(1200.0, 800.0)
-                .min_inner_size(480.0, 360.0)
-                .menu(menu)
-                // Nothing the pages store, such as history, is written to disk.
-                .incognito(true)
-                .on_navigation(move |url| may_load(&lock(&navigation), url))
-                .on_new_window(|_, _| NewWindowResponse::Deny)
-                .build()?;
+            let window =
+                WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into()))
+                    .title("Open Trestle")
+                    .inner_size(1200.0, 800.0)
+                    .min_inner_size(480.0, 360.0)
+                    .menu(menu)
+                    // Nothing the pages store, such as history, is written to disk.
+                    .incognito(true)
+                    .on_navigation(move |url| may_load(&lock(&navigation), url))
+                    .on_new_window(|_, _| NewWindowResponse::Deny)
+                    .build()?;
+            #[cfg(windows)]
+            shortcuts::handle(&window, on_menu)?;
+            #[cfg(not(windows))]
+            drop(window);
             Ok(())
         })
         .on_menu_event(|app, event| on_menu(app, event.id().as_ref()))

@@ -18,7 +18,7 @@ folder whose path is not valid Unicode.
 
 The **File** menu has:
 
-- **Reload** (Ctrl+R): loads the web UI again. A review that is running keeps
+- **Reload** (Ctrl+R, on Windows also F5): loads the web UI again. A review that is running keeps
   running.
 - **Switch repository** (Ctrl+O): stops `trestle ui`, also while it is
   starting, and goes back to the first page.
@@ -92,9 +92,8 @@ reads the address from the first line `trestle ui` prints.
 - The window loads only two things: the app's own files, and the page at the
   address that the `trestle ui` it started printed, with the session's key. It
   refuses every other page and address, also on the same port, and every new
-  window, and opens nothing in your browser. The web view's own refresh (F5 on
-  Windows, or in its context menu) would lose the key, so it is refused too;
-  **Reload** in the menu keeps it.
+  window, and opens nothing in your browser. The web view's own refresh (in its
+  context menu) would lose the key, so it is refused too; **Reload** keeps it.
 - The `trestle ui` page cannot call the app. Only the app's own page may ask
   it to list the recent repositories (or drop one from the list), open the
   folder picker or open a recent repository, and it can open only a folder you

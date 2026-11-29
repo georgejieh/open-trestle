@@ -34,12 +34,15 @@ rfd = { version = "=0.17.2", default-features = false, features = ["common-contr
 libc = "=0.2.177"
 
 [target.'cfg(windows)'.dependencies]
+# For the key event of WebView2, in the version that tauri uses.
+webview2-com = "=0.39.1"
 windows-sys = { version = "=0.61.2", features = [
     "Win32_Foundation",
     "Win32_Security",
     "Win32_System_Diagnostics_ToolHelp",
     "Win32_System_JobObjects",
     "Win32_System_Threading",
+    "Win32_UI_Input_KeyboardAndMouse",
 ] }
 
 [profile.release]
