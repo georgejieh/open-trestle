@@ -80,8 +80,9 @@ func TestReadMenuKeyDecodesKeysAndSequences(t *testing.T) {
 
 func initProviderMenu() *initMenu {
 	items := []menuItem{}
-	for _, p := range initProviders {
-		items = append(items, menuItem{label: p.label})
+	_, labels := initProviderChoices()
+	for _, label := range labels {
+		items = append(items, menuItem{label: label})
 	}
 	return &initMenu{title: "Choose", items: items, back: true}
 }
@@ -96,12 +97,10 @@ func TestInitMenuFrameShowsThePointerAndWrapsLabels(t *testing.T) {
 		"  Choose",
 		"  ↑↓ move · Enter select · Esc back · q quit",
 		"    1) OpenRouter (remote, needs an API key)",
-		"  › 2) Ollama Cloud (remote, needs an API key)",
+		"  › 2) Ollama Cloud (remote)",
 		"    3) OpenCode Go (remote, needs an API key)",
 		"    4) A model server on this machine (Ollama, llama.cpp,",
 		"       vLLM, LM Studio)",
-		"    5) Ollama on this machine, signed in to Ollama Cloud",
-		"       (remote)",
 	}, "\n")
 	if got := strings.Join(menu.frame(initStyle{}), "\n"); got != want {
 		t.Fatalf("frame:\n%s\nwant:\n%s", got, want)
@@ -122,7 +121,7 @@ func TestInitMenuKeys(t *testing.T) {
 		err        error
 	}{
 		{"Enter takes the proposed item", "\r", 2, 2, nil},
-		{"arrows wrap around", "\x1b[A\x1b[A\r", 0, 3, nil},
+		{"arrows wrap around", "\x1b[A\x1b[A\r", 0, 2, nil},
 		{"j and k move", "jjk\r", 0, 1, nil},
 		{"a number picks at once", "4", 0, 3, nil},
 		{"Esc goes back", "\x1b", 0, 0, errInitBack},
@@ -144,7 +143,7 @@ func TestInitMenuKeys(t *testing.T) {
 			}
 			// A choice leaves the question and its answer; back and quit leave nothing.
 			last := out.String()[strings.LastIndex(out.String(), "\x1b[J")+3:]
-			if wantLine := strings.Join(menu.answered(initStyle{}, initProviders[test.index].label), "\n") + "\n\x1b[?25h"; err == nil && last != wantLine {
+			if wantLine := strings.Join(menu.answered(initStyle{}, menu.items[test.index].label), "\n") + "\n\x1b[?25h"; err == nil && last != wantLine {
 				t.Fatalf("after the choice: %q", last)
 			} else if err != nil && last != "\x1b[?25h" {
 				t.Fatalf("after %v: %q", err, last)
@@ -303,7 +302,7 @@ func TestInitMenusGoBackToEarlierAnswers(t *testing.T) {
 	t.Setenv("OPEN_TRESTLE_PROVIDER_REMOTE_TEST", remoteTestKey)
 	checkout := remoteBootstrapCheckout(t)
 	dir := filepath.Join(t.TempDir(), "setup")
-	keys := "\x1b[B\r" + // Ollama Cloud
+	keys := "\x1b[B\r" + // Ollama Cloud, with an API key: no Ollama app answers here
 		"\x1b" + "\r" + // back to the provider, Enter keeps Ollama Cloud
 		"gem\r" + // the finder
 		"\x1b" + "\r" + // back from the checker; Enter keeps the finder
@@ -324,8 +323,8 @@ func TestInitMenusGoBackToEarlierAnswers(t *testing.T) {
 	if n := strings.Count(result.stdout, "› 1) OpenRouter"); n != 1 {
 		t.Fatalf("after back the provider menu did not start on the earlier choice (%d frames on OpenRouter)", n)
 	}
-	initAssertOutput(t, result, "Enter accepts the highlighted answer; Esc goes back.", "Choose: Ollama Cloud (remote, needs an API key)", "Next commands", "trestle review --directory", "the terminal app: reviews and findings", "trestle keys set NAME   replace the API key", "trestle init --directory")
-	if strings.Contains(result.stdout, "(1-5)") {
+	initAssertOutput(t, result, "Enter accepts the highlighted answer; Esc goes back.", "Choose: Ollama Cloud (remote)", "Next commands", "trestle review --directory", "the terminal app: reviews and findings", "trestle keys set NAME   replace the API key", "trestle init --directory")
+	if strings.Contains(result.stdout, "(1-4)") {
 		t.Fatal("numbered line prompts were shown beside the menus")
 	}
 }
