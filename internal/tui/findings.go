@@ -160,6 +160,9 @@ func (a *app) findingList(width int) string {
 			lines = append(lines, a.theme.fg(a.theme.high).Render("✗ "+truncate(regression.Test, width-8)))
 		}
 	}
+	if review.Note != "" {
+		lines = append(lines, "", a.theme.fg(a.theme.muted).Render("Your note"), a.theme.fg(a.theme.text).Render(truncate(strings.Join(strings.Fields(review.Note), " "), width-4)))
+	}
 	for _, unfinished := range review.Unfinished {
 		lines = append(lines, a.theme.fg(a.theme.warn).Render("! "+truncate(unfinished, width-8)))
 	}

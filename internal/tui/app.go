@@ -40,6 +40,10 @@ type app struct {
 	// ("run" or "skip") and the model-written checks.
 	checks      string
 	modelChecks bool
+	// note is the reviewer's note for both models; editingNote is set
+	// while keys type into it.
+	note        string
+	editingNote bool
 
 	run         *reviewapp.Run
 	events      []reviewapp.Event
@@ -110,7 +114,16 @@ func (a *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case sourceMsg:
 		a.findings.source[msg.key] = sourceLines{lines: msg.lines, err: msg.err}
 		return a, nil
+	case tea.PasteMsg:
+		if a.current == screenStart && a.editingNote {
+			a.addToNote(msg.Content)
+		}
+		return a, nil
 	case tea.KeyPressMsg:
+		if a.current == screenStart && a.editingNote {
+			a.noteKey(msg)
+			return a, nil
+		}
 		return a, a.key(msg.String())
 	}
 	return a, nil

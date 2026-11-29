@@ -273,3 +273,24 @@ func TestNarrowTerminalsStackThePanels(t *testing.T) {
 		}
 	}
 }
+
+// A note typed on the screen before a review goes with the request.
+func TestTheNoteGoesWithTheReview(t *testing.T) {
+	backend := &fakeBackend{home: readyHome()}
+	a := newTestApp(t, backend)
+	a.Update(press("r"))
+	a.Update(press("n"))
+	for _, key := range []string{"T", "o", "t", "a", "l", "s"} {
+		a.Update(press(key))
+	}
+	a.Update(press("enter"))
+	a.Update(tea.PasteMsg{Content: "refunds are negative\x1b[31m"})
+	a.Update(press("esc"))
+	if !strings.Contains(view(a), "Totals") || !strings.Contains(view(a), "refunds are negative[31m") {
+		t.Fatalf("the note is not shown:\n%s", view(a))
+	}
+	a.Update(press("enter"))
+	if len(backend.requests) != 1 || backend.requests[0].Note != "Totals\nrefunds are negative[31m" {
+		t.Fatalf("requests %+v", backend.requests)
+	}
+}
