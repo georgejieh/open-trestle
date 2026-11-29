@@ -101,6 +101,7 @@ reads the address from the first line `trestle ui` prints.
   cancels a review that is running and the request it has sent. The app waits
   up to 16 seconds for `trestle ui` to record what the request cost, then ends
   it and, on Linux, what is left of its process group. A process that has moved
-  to a group of its own is not ended. If the app ends without
-  cleaning up, Linux asks `trestle ui` to stop, and on Windows it runs in a job
-  object that ends it with everything it started.
+  to a group of its own is not ended. On Windows, `trestle ui` starts in a job
+  object, and everything it started ends with it. If the app ends without
+  cleaning up, Linux asks `trestle ui` to stop, and on Windows the job object
+  ends everything.

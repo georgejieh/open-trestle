@@ -182,14 +182,9 @@ impl Server {
         #[cfg(unix)]
         unix::prepare(&mut command);
         #[cfg(windows)]
-        let job = windows::prepare(&mut command)?;
+        let (mut child, job) = windows::spawn(&mut command)?;
+        #[cfg(not(windows))]
         let mut child = command.spawn()?;
-        #[cfg(windows)]
-        if let Err(error) = job.assign(&child) {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(error);
-        }
         let (Some(stdout), Some(stderr)) = (child.stdout.take(), child.stderr.take()) else {
             unreachable!("both streams are piped");
         };
@@ -291,55 +286,108 @@ mod unix {
 #[cfg(windows)]
 mod windows {
     use std::io;
-    use std::os::windows::io::AsRawHandle;
+    use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
     use std::os::windows::process::CommandExt;
     use std::process::{Child, Command};
 
-    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
+    use windows_sys::Win32::Foundation::{HANDLE, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, TH32CS_SNAPTHREAD, THREADENTRY32, Thread32First, Thread32Next,
+    };
     use windows_sys::Win32::System::JobObjects::{
         AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
         JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
         SetInformationJobObject, TerminateJobObject,
     };
-    use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
+    use windows_sys::Win32::System::Threading::{
+        CREATE_NO_WINDOW, CREATE_SUSPENDED, OpenThread, ResumeThread, THREAD_SUSPEND_RESUME,
+    };
 
     /// A job object that ends every process in it when it is closed, also
     /// when this app ends without cleaning up.
-    pub struct Job(HANDLE);
+    pub struct Job(OwnedHandle);
 
-    // SAFETY: a job handle may be used and closed from any thread.
-    unsafe impl Send for Job {}
+    /// Starts the child in a job of its own and without a console window. It
+    /// runs only once it is in the job, so everything it starts is in it too.
+    pub fn spawn(command: &mut Command) -> io::Result<(Child, Job)> {
+        let job = Job::new()?;
+        let mut child = command
+            .creation_flags(CREATE_NO_WINDOW | CREATE_SUSPENDED)
+            .spawn()?;
+        if let Err(error) = job.assign(&child).and_then(|()| resume(child.id())) {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(error);
+        }
+        Ok((child, job))
+    }
 
-    /// Keeps a console window from opening for trestle ui and makes its job.
-    pub fn prepare(command: &mut Command) -> io::Result<Job> {
-        command.creation_flags(CREATE_NO_WINDOW);
-        // SAFETY: the calls get valid pointers and a structure of the size given.
+    /// Takes over a handle that a call returned.
+    ///
+    /// # Safety
+    /// Nothing else may close the handle.
+    unsafe fn owned(handle: HANDLE) -> io::Result<OwnedHandle> {
+        if handle.is_null() || handle == INVALID_HANDLE_VALUE {
+            return Err(io::Error::last_os_error());
+        }
+        // SAFETY: the handle is open, and the caller gives it away.
+        Ok(unsafe { OwnedHandle::from_raw_handle(handle) })
+    }
+
+    /// Resumes the process. std keeps no handle of the thread it created.
+    fn resume(process: u32) -> io::Result<()> {
+        let mut resumed = false;
+        // SAFETY: the handles are open and the entry has the size it states.
         unsafe {
-            let handle = CreateJobObjectW(std::ptr::null(), std::ptr::null());
-            if handle.is_null() {
-                return Err(io::Error::last_os_error());
+            let threads = owned(CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0))?;
+            let mut entry = THREADENTRY32 {
+                dwSize: size_of::<THREADENTRY32>() as u32,
+                ..Default::default()
+            };
+            let mut more = Thread32First(threads.as_raw_handle(), &mut entry);
+            while more != 0 {
+                if entry.th32OwnerProcessID == process {
+                    let thread = owned(OpenThread(THREAD_SUSPEND_RESUME, 0, entry.th32ThreadID))?;
+                    if ResumeThread(thread.as_raw_handle()) == u32::MAX {
+                        return Err(io::Error::last_os_error());
+                    }
+                    resumed = true;
+                }
+                more = Thread32Next(threads.as_raw_handle(), &mut entry);
             }
-            let job = Job(handle);
-            let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
-            limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-            let set = SetInformationJobObject(
-                handle,
-                JobObjectExtendedLimitInformation,
-                (&raw const limits).cast(),
-                size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
-            );
-            if set == 0 {
-                return Err(io::Error::last_os_error());
-            }
-            Ok(job)
+        }
+        if resumed {
+            Ok(())
+        } else {
+            Err(io::Error::other("the new process has no thread"))
         }
     }
 
     impl Job {
-        /// Adds the child; the processes it starts join the job too.
-        pub fn assign(&self, child: &Child) -> io::Result<()> {
+        fn new() -> io::Result<Job> {
+            // SAFETY: the calls get valid pointers and a structure of the size given.
+            unsafe {
+                let job = owned(CreateJobObjectW(std::ptr::null(), std::ptr::null()))?;
+                let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+                limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+                let set = SetInformationJobObject(
+                    job.as_raw_handle(),
+                    JobObjectExtendedLimitInformation,
+                    (&raw const limits).cast(),
+                    size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+                );
+                if set == 0 {
+                    return Err(io::Error::last_os_error());
+                }
+                Ok(Job(job))
+            }
+        }
+
+        fn assign(&self, child: &Child) -> io::Result<()> {
             // SAFETY: both handles are open.
-            if unsafe { AssignProcessToJobObject(self.0, child.as_raw_handle()) } == 0 {
+            let assigned =
+                unsafe { AssignProcessToJobObject(self.0.as_raw_handle(), child.as_raw_handle()) };
+            if assigned == 0 {
                 return Err(io::Error::last_os_error());
             }
             Ok(())
@@ -347,14 +395,21 @@ mod windows {
 
         pub fn terminate(&self) {
             // SAFETY: the handle is open.
-            unsafe { TerminateJobObject(self.0, 1) };
+            unsafe { TerminateJobObject(self.0.as_raw_handle(), 1) };
         }
-    }
 
-    impl Drop for Job {
-        fn drop(&mut self) {
-            // SAFETY: the handle is open and closed only here.
-            unsafe { CloseHandle(self.0) };
+        #[cfg(test)]
+        pub fn holds(&self, child: &Child) -> bool {
+            let mut held = 0;
+            // SAFETY: both handles are open and held outlives the call.
+            let asked = unsafe {
+                windows_sys::Win32::System::JobObjects::IsProcessInJob(
+                    child.as_raw_handle(),
+                    self.0.as_raw_handle(),
+                    &mut held,
+                )
+            };
+            asked != 0 && held != 0
         }
     }
 }
@@ -508,6 +563,8 @@ mod tests {
     fn a_stop_lets_it_finish_and_ends_what_it_started() {
         let folder = scratch("finishes");
         let (server, output) = fake(&folder, &serves(FINISHES));
+        #[cfg(windows)]
+        assert!(server.job.holds(&server.child));
         let (address, exit) = address(output);
         assert_eq!(address.port(), Some(5555));
         assert_eq!(server.stop(STOP_WAIT), Some(0));
