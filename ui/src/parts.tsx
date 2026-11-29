@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { severityName, verdict, type Tone } from "./format";
+import { sentence, severityName, verdict, type Tone } from "./format";
 import { AlertIcon, CheckIcon, CrossIcon, DashIcon, StateIcon } from "./Icons";
 import type { Finding, Review, Row } from "./types";
 
@@ -98,7 +98,7 @@ export function ErrorCard({
   return (
     <div className="callout tone-box-high" role="alert" data-align="page">
       <p className="callout-title">Something went wrong</p>
-      <p>{message}</p>
+      <p>{sentence(message)}</p>
       {retry && (
         <div>
           <button type="button" className="button" onClick={retry}>

@@ -1,9 +1,13 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 // The fixture server reads the scenario from the session token: its name in
 // hex, padded with zeros to the 64 characters trestle ui uses.
 export function tokenFor(scenario: string): string {
-  return Buffer.from(scenario).toString("hex").padEnd(64, "0");
+  return Array.from(new TextEncoder().encode(scenario), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  )
+    .join("")
+    .padEnd(64, "0");
 }
 
 // Every screen opens at this time, so "Today" and running times stay fixed.
@@ -11,12 +15,33 @@ export const now = new Date("2026-11-28T12:00:00Z");
 
 export interface Screen {
   scenario: string;
+  // expected matches the page errors that the screen is about.
+  expected?: RegExp;
   open: (page: Page) => Promise<void>;
 }
 
 async function nav(page: Page, name: string) {
   await page.getByRole("button", { name, exact: true }).click();
 }
+
+function isWide(page: Page): boolean {
+  return (page.viewportSize()?.width ?? 0) >= 1200;
+}
+
+// openChat shows the discussion of the first finding: in its own column of a
+// wide window, and in place of the finding in a narrow one.
+async function openChat(page: Page): Promise<Locator> {
+  await nav(page, "Reviews");
+  if (!isWide(page)) {
+    await page.locator(".finding-item").first().click();
+    await page.locator(".chat-open").click();
+  }
+  const chat = page.getByRole("region", { name: "Discuss this finding" });
+  await expect(chat).toBeVisible();
+  return chat;
+}
+
+const waiting = "You can write again when the answer is here.";
 
 export const screens: Record<string, Screen> = {
   home: {
@@ -97,6 +122,200 @@ export const screens: Record<string, Screen> = {
     open: async (page) => {
       await nav(page, "Setup");
       await expect(page.getByText("Current setup")).toBeVisible();
+    },
+  },
+  "home-not-set-up": {
+    scenario: "unconfigured",
+    open: async (page) => {
+      await expect(
+        page.getByText("Set up this repository first. Run this in a terminal:"),
+      ).toBeVisible();
+    },
+  },
+  "setup-not-set-up": {
+    scenario: "unconfigured",
+    open: async (page) => {
+      await nav(page, "Setup");
+      await expect(page.getByText("Setup needed")).toBeVisible();
+    },
+  },
+  "home-loading": {
+    scenario: "loading",
+    open: async (page) => {
+      await expect(
+        page.getByRole("status").filter({ hasText: "Loading the repository" }),
+      ).toBeVisible();
+    },
+  },
+  "home-error": {
+    scenario: "failing",
+    expected: /status of 500/,
+    open: async (page) => {
+      await expect(page.getByRole("alert")).toContainText(
+        "The repository cannot be read",
+      );
+    },
+  },
+  "stop-dialog": {
+    scenario: "running",
+    open: async (page) => {
+      await page.getByRole("button", { name: /Review running/ }).click();
+      await page.getByRole("button", { name: "Stop review" }).click();
+      await expect(
+        page.getByRole("alertdialog", { name: "Stop the review?" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Keep running" }),
+      ).toBeFocused();
+    },
+  },
+  "connection-lost": {
+    scenario: "lost",
+    expected: /ERR_EMPTY_RESPONSE|ERR_CONNECTION/,
+    open: async (page) => {
+      await page.getByRole("button", { name: /Review running/ }).click();
+      await expect(
+        page.getByText("Lost the connection to trestle ui. Trying again."),
+      ).toBeVisible();
+    },
+  },
+  "chat-empty": {
+    scenario: "standard",
+    open: async (page) => {
+      const chat = await openChat(page);
+      await expect(chat.getByText(/^Ask why this is a problem/)).toBeVisible();
+      await expect(chat.getByText(/^Sends your message/)).toContainText(
+        "OpenRouter, zero data retention",
+      );
+      await expect(chat.getByRole("button", { name: "Send" })).toBeDisabled();
+    },
+  },
+  "chat-draft": {
+    scenario: "standard",
+    open: async (page) => {
+      const chat = await openChat(page);
+      await chat
+        .getByRole("textbox", { name: "Your message" })
+        .fill("Refunds are always negative.\nIs math.Round enough?");
+      await expect(chat.getByText("50 of 2048 bytes")).toBeVisible();
+      await expect(chat.getByRole("button", { name: "Send" })).toBeEnabled();
+    },
+  },
+  "chat-too-long": {
+    scenario: "standard",
+    open: async (page) => {
+      const chat = await openChat(page);
+      await chat
+        .getByRole("textbox", { name: "Your message" })
+        .fill("é".repeat(1025));
+      await expect(chat.getByText("2050 of 2048 bytes")).toBeVisible();
+      await expect(chat.getByRole("button", { name: "Send" })).toBeDisabled();
+    },
+  },
+  "chat-answered": {
+    scenario: "discussed",
+    open: async (page) => {
+      const chat = await openChat(page);
+      await expect(
+        chat.getByText("Withdrawn by this discussion"),
+      ).toBeVisible();
+      await expect(chat.getByText(/<img src=x onerror=alert/)).toBeVisible();
+      await expect(chat.locator("img")).toHaveCount(0);
+      await expect(chat.getByText(/up to \$0\.05 is counted/)).toBeVisible();
+    },
+  },
+  "finding-withdrawn": {
+    scenario: "discussed",
+    open: async (page) => {
+      await nav(page, "Reviews");
+      await expect(
+        page.locator(".finding-item").first().getByText("Withdrawn"),
+      ).toBeVisible();
+    },
+  },
+  "chat-waiting": {
+    scenario: "answering",
+    open: async (page) => {
+      const chat = await openChat(page);
+      await expect(chat.getByText("Checking again")).toBeVisible();
+      await expect(chat.getByText("12s")).toBeVisible();
+      await expect(chat.getByPlaceholder(waiting)).toBeVisible();
+      await expect(
+        chat.getByRole("button", { name: "Stop the answer" }),
+      ).toBeEnabled();
+    },
+  },
+  "chat-waiting-home": {
+    scenario: "answering",
+    open: async (page) => {
+      await expect(
+        page.getByRole("button", { name: /Checker answering/ }),
+      ).toBeVisible();
+    },
+  },
+  "chat-stopping": {
+    scenario: "stopping",
+    open: async (page) => {
+      const chat = await openChat(page);
+      await expect(
+        chat.getByRole("button", { name: "Stopping…" }),
+      ).toBeDisabled();
+    },
+  },
+  "chat-busy-elsewhere": {
+    scenario: "elsewhere",
+    open: async (page) => {
+      const chat = await openChat(page);
+      await expect(
+        chat.getByText("The checker is answering about another finding."),
+      ).toBeVisible();
+    },
+  },
+  "chat-refused": {
+    scenario: "refused",
+    open: async (page) => {
+      const chat = await openChat(page);
+      await expect(
+        chat.getByText(
+          "An API key of this setup is at its spending limit. Nothing was sent.",
+        ),
+      ).toBeVisible();
+      await expect(chat.getByText("trestle usage")).toBeVisible();
+      await expect(
+        chat.getByRole("textbox", { name: "Your message" }),
+      ).toHaveValue(/^Padding happens/);
+    },
+  },
+  "chat-not-kept": {
+    scenario: "unkept",
+    open: async (page) => {
+      const chat = await openChat(page);
+      await expect(
+        chat.getByText("Not kept in the review history"),
+      ).toBeVisible();
+      await expect(chat.getByText("The answer was not kept")).toBeVisible();
+    },
+  },
+  "chat-not-saved": {
+    scenario: "unsaved",
+    open: async (page) => {
+      const chat = await openChat(page);
+      await expect(
+        chat.getByText(
+          "This review was not saved, so its findings cannot be discussed.",
+        ),
+      ).toBeVisible();
+      await expect(chat.getByRole("textbox")).toHaveCount(0);
+    },
+  },
+  "chat-connection-lost": {
+    scenario: "unreachable",
+    expected: /ERR_EMPTY_RESPONSE|ERR_CONNECTION/,
+    open: async (page) => {
+      const chat = await openChat(page);
+      await expect(
+        chat.getByText("Lost the connection to trestle ui. Trying again."),
+      ).toBeVisible();
     },
   },
 };
