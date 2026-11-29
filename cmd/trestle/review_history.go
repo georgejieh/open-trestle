@@ -106,11 +106,11 @@ func reviewRecordNames(folder string) []string {
 // their discussions. A record that cannot be read is left out, and so is a
 // discussion file that cannot be read.
 func readReviewHistory(dir string) []reviewapp.Record {
+	records := []reviewapp.Record{}
 	folder := filepath.Join(dir, "reviews")
 	if info, err := os.Lstat(folder); err != nil || !fileauthority.PrivateDirectory(folder, info) {
-		return nil
+		return records
 	}
-	records := []reviewapp.Record{}
 	for _, name := range reviewRecordNames(folder) {
 		if record, ok := readReviewRecord(filepath.Join(folder, name)); ok && record.ID+".json" == name {
 			record.Discussions, _, _ = readReviewDiscussions(dir, record.ID)
