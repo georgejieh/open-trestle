@@ -1,5 +1,6 @@
 """Tests for the desktop app's licence collection."""
 
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -76,7 +77,10 @@ class DesktopLicensesTest(unittest.TestCase):
         for name in ("tauri", "wry", "rfd", "serde_json"):
             version = lock.split(f'name = "{name}"\nversion = "', 1)[1].split('"', 1)[0]
             self.assertIn(f"\n  {name} {version}  (", text)
-        self.assertIn("THIRD_PARTY_LICENSES/desktop", (REPOSITORY / "NOTICE").read_text())
+        notice = (REPOSITORY / "NOTICE").read_text()
+        for path, installed in json.loads((REPOSITORY / "desktop/tauri.conf.json").read_text())["bundle"]["resources"].items():
+            if path.startswith("../THIRD_PARTY_LICENSES"):
+                self.assertIn(f"{path[3:]}. Only the desktop app's packages include that file, as {installed}.", notice)
 
 
 if __name__ == "__main__":

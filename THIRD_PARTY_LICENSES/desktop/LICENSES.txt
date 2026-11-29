@@ -2,7 +2,9 @@ Open Trestle desktop app: third-party Rust crates
 
 The desktop app links the Rust crates listed below. Each section after the
 list holds the licence and notice files of the named crates, as their
-packages publish them.
+packages publish them. A text marked (supplied) is of a crate that publishes
+none; THIRD_PARTY_LICENSES/desktop/supplied/SOURCES.txt in the source tree
+says where it comes from.
 
 Written by tools/desktop_licenses.py from desktop/Cargo.lock; do not edit.
 

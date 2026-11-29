@@ -29,7 +29,8 @@ what happened and what to do next, for example the command that installs
 Open Trestle when `trestle` is missing.
 
 The app keeps the paths of the last 10 repositories you opened in `recent.json`
-in its config folder: `~/.config/dev.georgejieh.opentrestle` on Linux and
+in its config folder: `~/.config/dev.georgejieh.opentrestle` on Linux
+(`dev.georgejieh.opentrestle` in `$XDG_CONFIG_HOME` when set) and
 `%APPDATA%\dev.georgejieh.opentrestle` on Windows.
 
 ## Install
@@ -102,8 +103,10 @@ reads the address from the first line `trestle ui` prints.
   policy allows only its own scripts and styles.
 - The address with the session's key stays in the app's memory. The app does
   not log it or write it to disk, and the window runs in the private mode of
-  the system's web view. WebKitGTK still creates a few small files of its own
-  in `~/.local/share/dev.georgejieh.opentrestle`.
+  the system's web view. The web view still creates files of its own: WebKitGTK
+  in `~/.local/share/dev.georgejieh.opentrestle` (`dev.georgejieh.opentrestle`
+  in `$XDG_DATA_HOME` when set), and WebView2 in
+  `%LOCALAPPDATA%\dev.georgejieh.opentrestle`.
 - `trestle ui` stops when you switch repository, close the window or quit. That
   cancels a review that is running and the request it has sent. The app waits
   up to 16 seconds for `trestle ui` to record what the request cost, then ends
