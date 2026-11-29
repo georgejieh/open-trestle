@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { modifierName, splitChange } from "./format";
 import { ArrowLeftIcon } from "./Icons";
 import type { Home, ReviewRequest } from "./types";
 
@@ -31,6 +32,8 @@ export function StartReview({
   const noteHelp = useId();
   const destination =
     home.rows.find((row) => row.label === "Runs on")?.value ?? "";
+  const branch = splitChange(home.change ?? "")[0];
+  const modifier = modifierName();
 
   const start = () => {
     if (busy) {
@@ -45,36 +48,46 @@ export function StartReview({
 
   return (
     <form
-      className="stack narrow"
+      className="page narrow"
       onSubmit={(event) => {
         event.preventDefault();
         start();
       }}
     >
-      <div>
-        <button type="button" className="link-button back" onClick={onBack}>
+      <div className="page-head">
+        <button type="button" className="back-link" onClick={onBack}>
           <ArrowLeftIcon />
           Home
         </button>
-        <h1 className="page-title">
-          Review {home.change?.split(" · ")[0] || "this branch"}
+        <h1 className="title" data-align="page">
+          Review {branch || "this branch"}
         </h1>
-        <p className="muted">
+        <p className="muted" data-align="page">
           Reviews the committed changes of this branch. Uncommitted changes are
           not included.
         </p>
       </div>
 
-      <section className="card" aria-label="Review settings">
+      <section
+        className="card group"
+        aria-label="Review settings"
+        data-align="page"
+      >
         <div className="setting">
           <div className="setting-text">
-            <label htmlFor="checks" className="strong">
+            <label htmlFor="checks" className="label">
               Repository checks
             </label>
-            <p className="muted" id="checks-help">
+            <p className="caption" id="checks-help">
               Run the repository's own tests in the sandbox, on base and on
               head.
             </p>
+            {home.checks !== "allowed" && home.checks !== "denied" && (
+              <p className="caption tone-medium">
+                The repository checks run this repository's code. Turn them on
+                only if you trust it.
+              </p>
+            )}
           </div>
           <input
             id="checks"
@@ -91,18 +104,12 @@ export function StartReview({
             }}
           />
         </div>
-        {home.checks !== "allowed" && home.checks !== "denied" && (
-          <p className="tone-medium">
-            The repository checks run this repository's code. Turn them on only
-            if you trust it.
-          </p>
-        )}
         <div className="setting">
           <div className="setting-text">
-            <label htmlFor="model-checks" className="strong">
+            <label htmlFor="model-checks" className="label">
               Model-written checks
             </label>
-            <p className="muted" id="model-checks-help">
+            <p className="caption" id="model-checks-help">
               {checks
                 ? "The checker writes a test for each confirmed finding."
                 : "Needs the repository checks."}
@@ -121,8 +128,8 @@ export function StartReview({
         </div>
         <div className="setting">
           <div className="setting-text">
-            <span className="strong">Sends source to</span>
-            <p className="muted">
+            <span className="label">Sends source to</span>
+            <p className="caption">
               The source is scanned for secrets twice before it is sent.
             </p>
           </div>
@@ -130,8 +137,8 @@ export function StartReview({
         </div>
       </section>
 
-      <section className="card">
-        <label htmlFor={noteId} className="strong">
+      <section className="card" aria-label="Note" data-align="page">
+        <label htmlFor={noteId} className="label">
           Anything the reviewers should know?{" "}
           <span className="muted normal">(optional)</span>
         </label>
@@ -150,14 +157,14 @@ export function StartReview({
             }
           }}
         />
-        <p className="muted" id={noteHelp}>
+        <p className="caption" id={noteHelp}>
           Sent with the change to both models as your note. It steers what they
           look at; it cannot mark a finding as fixed or confirmed.
         </p>
       </section>
 
       {problem !== "" && (
-        <div className="card card-problem" role="alert">
+        <div className="callout tone-box-high" role="alert" data-align="page">
           <p>{problem}</p>
           {conflict && (
             <div>
@@ -169,8 +176,10 @@ export function StartReview({
         </div>
       )}
 
-      <div className="form-actions">
-        <span className="muted">Ctrl Enter starts the review.</span>
+      <div className="form-actions" data-align="page">
+        <span className="caption">
+          <kbd>{modifier}</kbd> <kbd>Enter</kbd> in the note starts the review.
+        </span>
         <div className="actions">
           <button type="button" className="button" onClick={onBack}>
             Back

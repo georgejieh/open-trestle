@@ -7,18 +7,26 @@ import {
   lastLine,
   location,
   origin,
-  outcome,
   plural,
-  proofText,
-  severityLabel,
+  proofBase,
+  severityName,
   shortCommit,
 } from "./format";
-import { CheckIcon } from "./Icons";
-import { Commands, CopyButton } from "./parts";
+import { ArrowLeftIcon, CheckIcon, Trestle } from "./Icons";
+import {
+  Commands,
+  CopyButton,
+  SeverityBadge,
+  Skeleton,
+  VerdictBanner,
+} from "./parts";
 import type { Finding, Review } from "./types";
 
 // context is how many lines show around a finding's lines.
 const context = 3;
+
+// Below this width the list and the detail are one drill-down.
+const drillQuery = "(max-width: 1023px)";
 
 const severities = ["high", "medium", "low", "hint"] as const;
 type Filter = "all" | (typeof severities)[number];
@@ -30,20 +38,42 @@ interface SourceEntry {
 
 interface Props {
   review: Review | null;
+  title: string;
   when: string;
   onHome: () => void;
   onUnauthorized: () => void;
 }
 
-export function Findings({ review, when, onHome, onUnauthorized }: Props) {
+function typing(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable ||
+      ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+  );
+}
+
+function narrow(): boolean {
+  return window.matchMedia?.(drillQuery).matches ?? false;
+}
+
+export function Findings({
+  review,
+  title,
+  when,
+  onHome,
+  onUnauthorized,
+}: Props) {
   const [filter, setFilter] = useState<Filter>("all");
   const [selected, setSelected] = useState("");
+  const [drilled, setDrilled] = useState(false);
   const [sources, setSources] = useState<Record<string, SourceEntry>>({});
   const heading = useRef<HTMLHeadingElement>(null);
+  const list = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
     setFilter("all");
     setSelected("");
+    setDrilled(false);
   }, [review]);
 
   const shown =
@@ -81,169 +111,300 @@ export function Findings({ review, when, onHome, onUnauthorized }: Props) {
     );
   }, [review, finding, sourceKey, sources, onUnauthorized]);
 
+  const focusItem = (identity: string) => {
+    window.requestAnimationFrame(() =>
+      Array.from(
+        list.current?.querySelectorAll<HTMLButtonElement>("[data-identity]") ??
+          [],
+      )
+        .find((item) => item.dataset.identity === identity)
+        ?.focus(),
+    );
+  };
+
+  const select = (item: Finding) => {
+    setSelected(item.identity);
+    setDrilled(true);
+    if (narrow()) {
+      window.requestAnimationFrame(() => heading.current?.focus());
+    }
+  };
+
+  const back = () => {
+    setDrilled(false);
+    if (finding) {
+      focusItem(finding.identity);
+    }
+  };
+
+  // J and K, or the arrow keys in the list, move between findings; Escape
+  // goes back from a finding to the list.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        typing(event.target)
+      ) {
+        return;
+      }
+      if (event.key === "Escape" && drilled && narrow()) {
+        event.preventDefault();
+        back();
+        return;
+      }
+      const inList =
+        event.target instanceof Node &&
+        (list.current?.contains(event.target) ?? false);
+      const step =
+        event.key === "j" || (inList && event.key === "ArrowDown")
+          ? 1
+          : event.key === "k" || (inList && event.key === "ArrowUp")
+            ? -1
+            : 0;
+      if (step === 0 || shown.length === 0 || !finding) {
+        return;
+      }
+      event.preventDefault();
+      const index = shown.indexOf(finding);
+      const next = shown[Math.min(Math.max(index + step, 0), shown.length - 1)];
+      if (next) {
+        setSelected(next.identity);
+        if (inList || !narrow()) {
+          focusItem(next.identity);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   if (review === null) {
     return (
-      <div className="stack">
-        <h1 className="page-title">Findings</h1>
-        <p className="muted">No review yet.</p>
-        <div>
-          <button type="button" className="button" onClick={onHome}>
-            Go home
-          </button>
+      <div className="page">
+        <h1 className="title" data-align="page">
+          Findings
+        </h1>
+        <div className="empty-state" data-align="page">
+          <Trestle />
+          <p className="headline">No review yet</p>
+          <p className="muted">
+            The findings of your reviews show up here, next to their code.
+          </p>
+          <div>
+            <button type="button" className="button" onClick={onHome}>
+              Go home
+            </button>
+          </div>
         </div>
       </div>
     );
   }
 
-  const result = outcome(review);
-  const blocking = review.findings.filter((item) => item.blocking).length;
-  const advisory = review.findings.length - blocking;
   const regressions = review.regressions ?? [];
+  const unfinished = review.unfinished ?? [];
   const present = severities.filter((severity) =>
     review.findings.some((item) => item.severity === severity),
   );
-  const meta = [when, cost(review), joinNames(review.reviewers ?? [])].filter(
+  const meta = [title !== "" ? when : "", cost(review)].filter(
     (part) => part !== "",
   );
+  const heading1 =
+    title !== "" ? title : `Review from ${when || "the history"}`;
 
-  const select = (item: Finding) => {
-    setSelected(item.identity);
-    if (window.matchMedia?.("(max-width: 899px)").matches) {
-      window.requestAnimationFrame(() => heading.current?.focus());
-    }
-  };
+  const extras = (
+    <>
+      {regressions.length > 0 && (
+        <section className="list-section" aria-labelledby="regressions-title">
+          <h2
+            id="regressions-title"
+            className="label muted"
+            data-align="findings"
+          >
+            Tests that passed on base and fail on head
+          </h2>
+          <ul>
+            {regressions.map((regression, index) => (
+              <li key={index} className="mono-small tone-high">
+                {regression.test}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {unfinished.length > 0 && (
+        <section className="list-section" aria-labelledby="unfinished-title">
+          <h2
+            id="unfinished-title"
+            className="label muted"
+            data-align="findings"
+          >
+            Reviewers that did not finish
+          </h2>
+          <ul>
+            {unfinished.map((text, index) => (
+              <li key={index} className="caption tone-medium">
+                {text}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {(review.omitted ?? 0) > 0 && (
+        <p className="caption muted list-section">
+          {plural(review.omitted ?? 0, "more finding is", "more findings are")}{" "}
+          not listed.
+        </p>
+      )}
+    </>
+  );
 
   return (
     <div className="findings">
       <header className="findings-head">
-        <div>
-          <h1 className="page-title mono-title">
-            {shortCommit(review.base)} → {shortCommit(review.head)}
+        <div className="findings-title">
+          <h1 className="title" data-align="findings">
+            {heading1}
           </h1>
-          {meta.length > 0 && <p className="muted">{meta.join(" · ")}</p>}
+          <p className="muted findings-meta" data-align="findings">
+            <span className="mono-small">
+              {shortCommit(review.base)} → {shortCommit(review.head)}
+            </span>
+            {meta.length > 0 && <span> · {meta.join(" · ")}</span>}
+          </p>
         </div>
-        <ul className="chips" aria-label="Summary">
-          {review.ci === "blocked" && (
-            <li className="chip chip-blocked">Blocked</li>
-          )}
-          {review.findings.length === 0 && (
-            <li className={`chip tone-${result.tone}`}>{result.text}</li>
-          )}
-          {blocking > 0 && <li className="chip">{blocking} confirmed</li>}
-          {advisory > 0 && <li className="chip">{advisory} advisory</li>}
-          {regressions.length > 0 && (
-            <li className="chip">
-              {plural(
-                regressions.length,
-                "test regression",
-                "test regressions",
-              )}
-            </li>
-          )}
-        </ul>
+        <VerdictBanner review={review} align="findings" />
+        {!review.finished && (
+          <section
+            className="callout tone-box-medium"
+            aria-label="Review stopped"
+          >
+            <p className="callout-title">The review stopped before the end.</p>
+            {review.failure && <p>{review.failure}</p>}
+            {review.failure_hint && <Commands text={review.failure_hint} />}
+          </section>
+        )}
       </header>
 
-      {!review.finished && (
-        <section className="card card-warning" aria-label="Review stopped">
-          <p className="strong">The review stopped before the end.</p>
-          {review.failure && <p>{review.failure}</p>}
-          {review.failure_hint && <Commands text={review.failure_hint} />}
-        </section>
-      )}
-
-      <div className="findings-layout">
-        <div className="findings-list">
-          {present.length > 1 && (
-            <div className="filters" role="group" aria-label="Severity">
-              {(["all", ...present] as Filter[]).map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  className="filter"
-                  aria-pressed={filter === value}
-                  onClick={() => setFilter(value)}
-                >
-                  {value === "all"
-                    ? "All"
-                    : value.charAt(0).toUpperCase() + value.slice(1)}
-                </button>
-              ))}
-            </div>
-          )}
-          {review.findings.length === 0 ? (
-            <div className="empty">
-              <p>No problem was found and confirmed.</p>
-              <p className="muted">That does not prove the change correct.</p>
-            </div>
-          ) : (
-            <ul className="finding-items" aria-label="Findings, by rank">
+      {review.findings.length === 0 ? (
+        <div className="findings-empty">
+          <div className="empty-state">
+            <span className="empty-check">
+              <CheckIcon />
+            </span>
+            <p className="headline">No findings to show</p>
+            <p className="muted">
+              The reviewers found nothing that the checker could confirm.
+            </p>
+          </div>
+          {extras}
+        </div>
+      ) : (
+        <div
+          className={drilled ? "findings-layout is-drilled" : "findings-layout"}
+        >
+          <div className="findings-list">
+            {present.length > 1 && (
+              <div className="segmented" role="group" aria-label="Severity">
+                {(["all", ...present] as Filter[]).map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    className="segment"
+                    aria-pressed={filter === value}
+                    onClick={() => setFilter(value)}
+                  >
+                    {value === "all" ? "All" : severityName(value)}
+                  </button>
+                ))}
+              </div>
+            )}
+            <ul
+              className="finding-items"
+              aria-label="Findings, by rank"
+              ref={list}
+            >
               {shown.map((item) => (
                 <li key={item.identity}>
                   <button
                     type="button"
                     className="finding-item"
+                    data-identity={item.identity}
                     aria-current={item === finding ? "true" : undefined}
                     onClick={() => select(item)}
                   >
-                    <span className={`badge badge-${item.severity}`}>
-                      {severityLabel(item)}
+                    <SeverityBadge finding={item} />
+                    <span className="finding-item-title" data-align="findings">
+                      {item.title}
                     </span>
-                    <span className="finding-item-title">{item.title}</span>
-                    <span className="mono small muted">{location(item)}</span>
+                    <span className="mono-small muted">{location(item)}</span>
                   </button>
                 </li>
               ))}
             </ul>
-          )}
-          {regressions.length > 0 && (
-            <div className="regressions">
-              <h2 className="list-title">
-                Tests that passed on base and fail on head
-              </h2>
-              <ul>
-                {regressions.map((regression, index) => (
-                  <li key={index} className="mono small tone-high">
-                    {regression.test}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {(review.unfinished ?? []).length > 0 && (
-            <div className="regressions">
-              <h2 className="list-title">Reviewers that did not finish</h2>
-              <ul>
-                {(review.unfinished ?? []).map((text, index) => (
-                  <li key={index} className="small tone-medium">
-                    {text}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {(review.omitted ?? 0) > 0 && (
-            <p className="muted small">
-              {plural(
-                review.omitted ?? 0,
-                "more finding is",
-                "more findings are",
-              )}{" "}
-              not listed.
+            {extras}
+            <p className="caption muted keys">
+              <kbd>J</kbd> and <kbd>K</kbd> move between findings.
             </p>
-          )}
-        </div>
+          </div>
 
-        {finding && (
-          <Detail
-            review={review}
-            finding={finding}
-            source={sources[sourceKey]}
-            heading={heading}
-          />
-        )}
-        {/* The finding chat panel goes here, as a third column. */}
-      </div>
+          {finding && (
+            <Detail
+              review={review}
+              finding={finding}
+              source={sources[sourceKey]}
+              heading={heading}
+              onBack={back}
+            />
+          )}
+
+          {/* The finding chat panel joins this column later. */}
+          <div className="findings-aside">
+            {finding && <About finding={finding} />}
+          </div>
+        </div>
+      )}
     </div>
+  );
+}
+
+function About({ finding }: { finding: Finding }) {
+  const reviewers = finding.reviewers ?? [];
+  const also = finding.also_reported_as ?? [];
+  if (reviewers.length === 0 && !finding.category && also.length === 0) {
+    return null;
+  }
+  return (
+    <section className="about" aria-label="About this finding">
+      <dl>
+        {reviewers.length > 0 && (
+          <div>
+            <dt>Found by</dt>
+            <dd>{joinNames(reviewers)}</dd>
+          </div>
+        )}
+        {finding.category && (
+          <div>
+            <dt>Category</dt>
+            <dd>{finding.category}</dd>
+          </div>
+        )}
+        {also.length > 0 && (
+          <div>
+            <dt>Also reported as</dt>
+            <dd>
+              <ul className="plain-list">
+                {also.map((text, index) => (
+                  <li key={index}>{text}</li>
+                ))}
+              </ul>
+            </dd>
+          </div>
+        )}
+      </dl>
+    </section>
   );
 }
 
@@ -252,111 +413,114 @@ interface DetailProps {
   finding: Finding;
   source: SourceEntry | undefined;
   heading: RefObject<HTMLHeadingElement | null>;
+  onBack: () => void;
 }
 
-function Detail({ review, finding, source, heading }: DetailProps) {
+function Detail({ review, finding, source, heading, onBack }: DetailProps) {
   const [showTest, setShowTest] = useState("");
   const checks = (review.model_checks ?? []).filter(
     (check) => check.finding === finding.identity,
   );
-  const meta = [location(finding), origin(finding)];
+  const where = [origin(finding)];
   if (finding.side === "base") {
-    meta.splice(1, 0, "removed lines");
-  }
-  if (finding.category) {
-    meta.push(finding.category);
-  }
-  if (finding.reviewers && finding.reviewers.length > 0) {
-    meta.push(`found by ${joinNames(finding.reviewers)}`);
+    where.unshift("removed lines");
   }
   return (
     <article className="finding-detail" aria-labelledby="finding-title">
-      <div className="detail-title">
-        <span className={`badge badge-${finding.severity}`}>
-          {finding.severity.toUpperCase()}
-        </span>
-        <h2
-          id="finding-title"
-          className="finding-title"
-          tabIndex={-1}
-          ref={heading}
-        >
+      <button type="button" className="back-link drill-back" onClick={onBack}>
+        <ArrowLeftIcon />
+        All findings
+      </button>
+      <div className="detail-head" data-align="detail">
+        <SeverityBadge finding={finding} />
+        <h2 id="finding-title" className="title-2" tabIndex={-1} ref={heading}>
           {finding.title}
         </h2>
-      </div>
-      <p className="muted">{meta.join(" · ")}</p>
-      {!finding.blocking && (
         <p className="muted">
-          Advisory: this finding does not block the change.
+          <span className="mono-small">{location(finding)}</span>
+          <span> · {where.join(", ")}</span>
         </p>
-      )}
-      <p className="claim prewrap">{finding.claim}</p>
+      </div>
+      <p className="claim prewrap" data-align="detail">
+        {finding.claim}
+      </p>
 
       <Code finding={finding} source={source} />
 
-      <div className="detail-cards">
-        {finding.fix && (
-          <section className="card small-card" aria-labelledby="fix-title">
-            <div className="card-head">
-              <h3 id="fix-title" className="card-title">
-                Suggested fix
-              </h3>
-              <CopyButton text={finding.fix} />
-            </div>
-            <p className="prewrap">{finding.fix}</p>
-          </section>
-        )}
-        {checks.map((check, index) => (
+      {finding.fix && (
+        <section
+          className="detail-section"
+          aria-labelledby="fix-title"
+          data-align="detail"
+        >
+          <div className="section-head">
+            <h3 id="fix-title" className="label">
+              Suggested fix
+            </h3>
+            <CopyButton text={finding.fix} />
+          </div>
+          <p className="prewrap">{finding.fix}</p>
+        </section>
+      )}
+
+      {checks.map((check, index) => {
+        const id = `proof-title-${index}`;
+        const open = showTest === check.path;
+        return (
           <section
-            className="card small-card"
+            className="detail-section"
             key={`${check.path}-${index}`}
-            aria-label="Proof"
+            aria-labelledby={id}
+            data-align="detail"
           >
-            <h3 className="card-title">Proof</h3>
-            <p>
-              <span className="tone-ok">
-                <CheckIcon />
-              </span>{" "}
-              {check.tests.join(", ") || check.path}, written by the checker,{" "}
-              {proofText(check.status)}.
+            <h3 id={id} className="label">
+              Proved by a test
+            </h3>
+            <div className="proof">
+              <code className="mono-small proof-name">
+                {check.tests.join(", ") || check.path}
+              </code>
+              <span className="pills">
+                <span className="pill pill-ok">
+                  Base: {proofBase(check.status)}
+                </span>
+                <span className="pill pill-high">Head: Fails</span>
+              </span>
+            </div>
+            <p className="caption muted">
+              Written by the checker for this finding.
             </p>
             <div>
               <button
                 type="button"
                 className="link-button"
-                aria-expanded={showTest === check.path}
-                onClick={() =>
-                  setShowTest(showTest === check.path ? "" : check.path)
-                }
+                aria-expanded={open}
+                onClick={() => setShowTest(open ? "" : check.path)}
               >
-                {showTest === check.path ? "Hide test" : "View test"}
+                {open ? "Hide the test" : "Show the test"}
               </button>
             </div>
-            {showTest === check.path && (
+            {open && (
               <div className="code">
                 <div className="code-head">
-                  <span className="mono">{check.path}</span>
+                  <span className="mono-small">{check.path}</span>
                   <CopyButton text={check.content} />
                 </div>
-                <pre className="code-block">{check.content}</pre>
+                <pre
+                  className="code-block"
+                  tabIndex={0}
+                  role="region"
+                  aria-label={`Test ${check.path}`}
+                >
+                  {check.content}
+                </pre>
               </div>
             )}
           </section>
-        ))}
-        {finding.also_reported_as && finding.also_reported_as.length > 0 && (
-          <section className="card small-card" aria-labelledby="also-title">
-            <h3 id="also-title" className="card-title">
-              Also reported as
-            </h3>
-            <ul className="plain-list">
-              {finding.also_reported_as.map((text, index) => (
-                <li key={index}>{text}</li>
-              ))}
-            </ul>
-          </section>
-        )}
-      </div>
-      <p className="muted small">
+        );
+      })}
+
+      <p className="caption muted" data-align="detail">
         Check the fix against the source before you apply it. Open Trestle never
         edits your files.
       </p>
@@ -383,7 +547,11 @@ function Code({
       </p>
     );
   } else if (source?.lines === undefined) {
-    body = <p className="code-note muted">Reading the code…</p>;
+    body = (
+      <div className="code-note">
+        <Skeleton label="Reading the code…" lines={4} />
+      </div>
+    );
   } else {
     const lines = source.lines;
     const start = Math.max(first - context, 1);
@@ -421,9 +589,9 @@ function Code({
       );
   }
   return (
-    <section className="code" aria-label="Code">
+    <section className="code" aria-label="Code" data-align="detail">
       <div className="code-head">
-        <span className="mono">{finding.path}</span>
+        <span className="mono-small">{finding.path}</span>
         <span>
           {finding.side === "base" ? "Base, before the change" : "Head"} ·{" "}
           {first === last ? "line" : "lines"} {first}

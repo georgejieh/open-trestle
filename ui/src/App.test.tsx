@@ -212,10 +212,31 @@ describe("home", () => {
     expect(screen.getByText("trestle update")).toBeInTheDocument();
     expect(screen.getByText("~/src/ledger")).toBeInTheDocument();
     const history = screen.getByRole("region", { name: "Recent reviews" });
-    expect(within(history).getByText("1 confirmed")).toBeInTheDocument();
-    expect(within(history).getByText("Nothing found")).toBeInTheDocument();
+    expect(within(history).getByText("Blocked")).toBeInTheDocument();
+    expect(
+      within(history).getByText("1 confirmed problem"),
+    ).toBeInTheDocument();
+    expect(within(history).getByText("Nothing confirmed")).toBeInTheDocument();
     expect(within(history).getByText("$0.41")).toBeInTheDocument();
     expect(within(history).getByText("$0.19")).toBeInTheDocument();
+    expect(
+      await screen.findByText("No problems found by doctor."),
+    ).toBeInTheDocument();
+  });
+
+  it("teaches the first review when there is no history", async () => {
+    mockServer({
+      ...defaults(),
+      "GET /api/home": () => ({ ...home(), history: [] }),
+    });
+    render(<App hasToken />);
+    expect(
+      await screen.findByText(/Your first review takes a few minutes/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Review this branch" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Recent reviews")).toBeNull();
   });
 });
 
@@ -367,14 +388,33 @@ describe("the events loop", () => {
     render(<App hasToken />);
     fireEvent.click(await openStart());
 
+    expect(await screen.findByText("42s")).toBeInTheDocument();
     expect(
-      await screen.findByText("Repository checks", { selector: ".stage-name" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("42s")).toBeInTheDocument();
+      screen
+        .getByText("Repository checks", { selector: ".step-name" })
+        .closest("li"),
+    ).toHaveClass("is-done");
     expect(
-      screen.getByText("Finding problems", { selector: ".stage-name" }),
-    ).toBeInTheDocument();
+      screen
+        .getByText("Finding problems", { selector: ".step-name" })
+        .closest("li"),
+    ).toHaveAttribute("aria-current", "step");
+    // The whole pipeline shows from the start, the steps to come muted.
+    expect(
+      screen
+        .getByText("Checking findings", { selector: ".step-name" })
+        .closest("li"),
+    ).toHaveClass("is-pending");
+    expect(
+      screen.getByText("Indexing", { selector: ".step-name" }).closest("li"),
+    ).toHaveClass("is-skipped");
+    // The time is never less than the finished steps.
+    expect(screen.getByText(/^Running for 42s/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("progressbar", { name: "Steps done" }),
+    ).toHaveAttribute("value", "3");
     expect(screen.getByText("0 of 2 done")).toBeInTheDocument();
+    expect(screen.getByText("Reviewer 2")).toBeInTheDocument();
     expect(
       screen.getByText("Spending is at 80% of the limit."),
     ).toBeInTheDocument();
@@ -443,7 +483,7 @@ describe("findings", () => {
   it("shows the code with the finding's lines highlighted and model text as plain text", async () => {
     const fetchMock = mockServer(defaults());
     const { container } = render(<App hasToken />);
-    fireEvent.click(await screen.findByRole("button", { name: /1 confirmed/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Blocked/ }));
 
     const title = await screen.findByRole("heading", {
       name: "Rounding <script>alert(1)</script> truncates",
@@ -495,7 +535,7 @@ describe("findings", () => {
       }),
     });
     render(<App hasToken />);
-    fireEvent.click(await screen.findByRole("button", { name: /1 confirmed/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Blocked/ }));
     await screen.findByText("line 5");
     const sourceCall = fetchMock.mock.calls.find(([url]) =>
       String(url).startsWith("/api/source"),
@@ -507,6 +547,47 @@ describe("findings", () => {
     ).toBe(base);
   });
 
+  it("leads with the verdict and moves between findings with J and K", async () => {
+    const two = review();
+    two.findings.push({
+      ...two.findings[0]!,
+      rank: 2,
+      identity: "f2",
+      severity: "low",
+      title: "Totals skip a page",
+      blocking: false,
+    });
+    mockServer({
+      ...defaults(),
+      "GET /api/home": () => ({
+        ...home(),
+        history: [
+          { id: "r1", recorded_at: new Date().toISOString(), review: two },
+        ],
+      }),
+    });
+    render(<App hasToken />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Blocked/ }));
+    const banner = await screen.findByRole("region", { name: "Verdict" });
+    expect(banner).toHaveTextContent("Blocked: 1 confirmed problem");
+    expect(banner).toHaveTextContent("1 advisory");
+    const list = screen.getByRole("list", { name: "Findings, by rank" });
+    expect(within(list).getByText("High")).toBeInTheDocument();
+    expect(within(list).getByText("Low")).toBeInTheDocument();
+    expect(within(list).getByText("Advisory")).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "j" });
+    expect(
+      await screen.findByRole("heading", { name: "Totals skip a page" }),
+    ).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "k" });
+    expect(
+      await screen.findByRole("heading", {
+        name: "Rounding <script>alert(1)</script> truncates",
+      }),
+    ).toBeInTheDocument();
+  });
+
   it("copies a fix and never applies it", async () => {
     const writeText = vi.fn(async () => undefined);
     Object.defineProperty(navigator, "clipboard", {
@@ -515,7 +596,7 @@ describe("findings", () => {
     });
     const fetchMock = mockServer(defaults());
     render(<App hasToken />);
-    fireEvent.click(await screen.findByRole("button", { name: /1 confirmed/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Blocked/ }));
     const fix = await screen.findByRole("region", { name: "Suggested fix" });
     await act(async () => {
       fireEvent.click(within(fix).getByRole("button", { name: "Copy" }));
