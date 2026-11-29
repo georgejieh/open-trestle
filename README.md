@@ -116,7 +116,7 @@ Not built yet:
 
 - A signed release. The install scripts download unsigned pre-releases, and a
   checksum shows only that a download matches the release.
-- A desktop app.
+- Installers for the desktop app. [Build it from source](docs/desktop-app.md#install) for now.
 - Syntax analysis for game-engine languages.
 
 The [roadmap](docs/roadmap.md) lists what is next, and the
