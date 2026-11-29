@@ -25,6 +25,8 @@ type fakeBackend struct {
 	run      *reviewapp.Run
 	opened   []string
 	commands [][]string
+	asked    []reviewapp.DiscussionRequest
+	discuss  func(context.Context, reviewapp.DiscussionRequest) reviewapp.DiscussionResult
 }
 
 func (f *fakeBackend) Home(context.Context) reviewapp.Home { return f.home }
@@ -40,6 +42,14 @@ func (f *fakeBackend) Source(_ context.Context, commit, path string) ([]string, 
 		return nil, errors.New("not in that commit")
 	}
 	return []string{"package calc", "", "func Divide(a, b int) int {", "\treturn a / b", "}"}, nil
+}
+
+func (f *fakeBackend) Discuss(ctx context.Context, request reviewapp.DiscussionRequest) reviewapp.DiscussionResult {
+	f.asked = append(f.asked, request)
+	if f.discuss == nil {
+		return reviewapp.DiscussionResult{Code: 1, Problem: "no answer"}
+	}
+	return f.discuss(ctx, request)
 }
 
 func (f *fakeBackend) Doctor(context.Context) []reviewapp.Section {

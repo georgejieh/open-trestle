@@ -2,8 +2,11 @@ package tui
 
 import (
 	"image/color"
+	"strings"
 
 	"charm.land/lipgloss/v2"
+
+	"github.com/georgejieh/open-trestle/internal/reviewapp"
 )
 
 type colorValue = color.Color
@@ -50,6 +53,22 @@ func (t theme) severity(level string) color.Color {
 		return t.low
 	}
 	return t.muted
+}
+
+// severityLabel is a finding's severity as a word.
+func (t theme) severityLabel(finding reviewapp.Finding) string {
+	return t.bold(t.severity(finding.Severity)).Render(strings.ToUpper(finding.Severity))
+}
+
+// verdict colors a checker verdict.
+func (t theme) verdict(verdict string) color.Color {
+	switch verdict {
+	case "stands":
+		return t.high
+	case "withdrawn":
+		return t.ok
+	}
+	return t.warn
 }
 
 // state marks a status row.

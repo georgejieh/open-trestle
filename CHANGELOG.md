@@ -24,6 +24,10 @@ All notable changes to released versions of Open Trestle will be documented in t
   stands, is withdrawn or is unclear; it never adds a finding. Turns are kept beside the review in
   its history, and the review's own result never changes. See
   [discussing a finding](docs/local-model-review.md#discussing-a-finding).
+- `a` on the terminal app's findings screen discusses the selected finding with the checker, as
+  `trestle discuss` does, for past reviews and one that just finished: a multi-line message, an
+  optional re-check, and the answer with its verdict and cost. See
+  [terminal app](docs/terminal-app.md#discussing-a-finding).
 - `trestle review` and the first review of `trestle init` end by printing how long the review took,
   for example `Review took 2m 14s.`, on standard error. Standard output is unchanged.
 - `trestle update` shows a spinner with the elapsed time while it downloads and verifies a release.

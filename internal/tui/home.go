@@ -19,7 +19,7 @@ var homeRowsHidden = []string{"Repository", "Last run"}
 func (a *app) homeKey(pressed string) tea.Cmd {
 	switch pressed {
 	case "q", "esc":
-		return tea.Quit
+		return a.quit()
 	case "r":
 		if a.run != nil {
 			a.current = screenReview
@@ -32,12 +32,8 @@ func (a *app) homeKey(pressed string) tea.Cmd {
 		a.checks, a.modelChecks = a.defaultChecks(), false
 		a.current = screenStart
 	case "f":
-		if a.findings.review != nil {
-			a.current = screenFindings
-			return a.loadSource()
-		}
-		if len(a.home.History) > 0 {
-			a.openFindings(a.home.History[0].Review)
+		if record, ok := a.lastReview(); ok {
+			a.openFindings(record)
 			return a.loadSource()
 		}
 		a.status = "no review yet: press r"
@@ -60,11 +56,23 @@ func (a *app) homeKey(pressed string) tea.Cmd {
 		a.homeCursor = min(a.homeCursor+1, max(len(a.home.History)-1, 0))
 	case "enter":
 		if a.homeCursor < len(a.home.History) {
-			a.openFindings(a.home.History[a.homeCursor].Review)
+			a.openFindings(a.home.History[a.homeCursor])
 			return a.loadSource()
 		}
 	}
 	return nil
+}
+
+// lastReview is the review f opens: this session's last one until the history
+// has it, and then the newest of the history.
+func (a *app) lastReview() (reviewapp.Record, bool) {
+	if a.latest != nil && !slices.ContainsFunc(a.home.History, func(record reviewapp.Record) bool { return record.ID == a.latest.ID }) {
+		return *a.latest, true
+	}
+	if len(a.home.History) > 0 {
+		return a.home.History[0], true
+	}
+	return reviewapp.Record{}, false
 }
 
 // updateAvailable reports a newer release, as the Update row says.

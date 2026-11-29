@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // key is one key hint of the footer.
@@ -24,13 +25,27 @@ func (a *app) header(title, detail string) string {
 	return a.bar(" "+left, a.theme.fg(a.theme.muted).Render(detail)+" ")
 }
 
-// footer is the bottom line of key hints, with a status on the right.
+// footer is the bottom line of key hints, with a status on the right. The
+// status comes first; hints that do not fit beside it are left out from the
+// end, but the last one, which leaves the screen, stays while it fits.
 func (a *app) footer(keys []key, status string) string {
-	parts := make([]string, 0, len(keys))
-	for _, k := range keys {
-		parts = append(parts, a.theme.fg(a.theme.text).Render(k.key)+" "+a.theme.fg(a.theme.muted).Render(k.action))
+	status = truncate(status, a.width-2)
+	room := a.width - 2
+	if status != "" {
+		room -= lipgloss.Width(status) + 2
 	}
-	return a.bar(" "+strings.Join(parts, "  "), a.theme.fg(a.theme.muted).Render(status)+" ")
+	hints := make([]string, 0, len(keys))
+	for _, k := range keys {
+		hints = append(hints, a.theme.fg(a.theme.text).Render(k.key)+" "+a.theme.fg(a.theme.muted).Render(k.action))
+	}
+	for len(hints) > 1 && lipgloss.Width(strings.Join(hints, "  ")) > room {
+		hints = append(hints[:len(hints)-2], hints[len(hints)-1])
+	}
+	left := strings.Join(hints, "  ")
+	if lipgloss.Width(left) > room {
+		left = ""
+	}
+	return a.bar(" "+left, a.theme.fg(a.theme.muted).Render(status)+" ")
 }
 
 // screen joins header, body and footer to the full height, cutting a body
@@ -47,27 +62,19 @@ func (a *app) screen(header, body, footer string) string {
 	return header + "\n" + strings.Join(lines, "\n") + "\n" + footer
 }
 
-// truncate cuts text to width cells, ending in an ellipsis when cut.
+// truncate cuts text, which may be styled, to width cells, ending in an
+// ellipsis when cut.
 func truncate(text string, width int) string {
 	if width <= 0 {
 		return ""
 	}
-	if lipgloss.Width(text) <= width {
-		return text
-	}
-	runes := []rune(text)
-	for len(runes) > 0 && lipgloss.Width(string(runes))+1 > width {
-		runes = runes[:len(runes)-1]
-	}
-	return string(runes) + "…"
+	return ansi.Truncate(text, width, "…")
 }
 
 // wrap breaks plain text into lines of at most width cells, keeping its own
-// line breaks.
+// line breaks. A word wider than a line is cut between its characters.
 func wrap(text string, width int) []string {
-	if width < 8 {
-		width = 8
-	}
+	width = max(width, 8)
 	var lines []string
 	for _, paragraph := range strings.Split(text, "\n") {
 		line := ""
@@ -82,9 +89,9 @@ func wrap(text string, width int) []string {
 				line = word
 			}
 			for lipgloss.Width(line) > width {
-				runes := []rune(line)
-				lines = append(lines, string(runes[:width]))
-				line = string(runes[width:])
+				head := ansi.Truncate(line, width, "")
+				lines = append(lines, head)
+				line = line[len(head):]
 			}
 		}
 		lines = append(lines, line)
@@ -98,4 +105,35 @@ func pad(text string, width int) string {
 		return text + strings.Repeat(" ", gap)
 	}
 	return text
+}
+
+// fit cuts or pads text, which may be styled, to exactly width cells.
+func fit(text string, width int) string { return pad(truncate(text, width), width) }
+
+// box is a bordered box of exactly width by height cells, with title in its
+// top border and note in its bottom border. Lines that do not fit are cut.
+func (a *app) box(title, note string, lines []string, width, height int, focused bool) string {
+	border, name := a.theme.fg(a.theme.border), a.theme.fg(a.theme.muted)
+	if focused {
+		border, name = a.theme.fg(a.theme.accent), a.theme.bold(a.theme.accent)
+	}
+	rule := func(cells int) string { return strings.Repeat("─", max(cells, 0)) }
+	top, bottom := border.Render("╭"+rule(width-2)+"╮"), border.Render("╰"+rule(width-2)+"╯")
+	if title != "" {
+		title = truncate(title, width-6)
+		top = border.Render("╭─ ") + name.Render(title) + border.Render(" "+rule(width-5-lipgloss.Width(title))+"╮")
+	}
+	if note != "" {
+		note = truncate(note, width-6)
+		bottom = border.Render("╰"+rule(width-5-lipgloss.Width(note))+" ") + a.theme.fg(a.theme.muted).Render(note) + border.Render(" ─╯")
+	}
+	out := []string{top}
+	for index := range max(height-2, 0) {
+		line := ""
+		if index < len(lines) {
+			line = lines[index]
+		}
+		out = append(out, border.Render("│ ")+fit(line, width-4)+border.Render(" │"))
+	}
+	return strings.Join(append(out, bottom), "\n")
 }

@@ -33,9 +33,9 @@ func (a *app) startKey(pressed string) tea.Cmd {
 		a.editingNote = true
 	case "enter":
 		a.problem, a.hint, a.events = "", "", nil
-		a.run = a.backend.StartReview(a.ctx, reviewapp.ReviewRequest{Checks: a.checks, ModelChecks: a.modelChecks, Note: strings.TrimSpace(a.note)})
+		a.run = a.backend.StartReview(a.ctx, reviewapp.ReviewRequest{Checks: a.checks, ModelChecks: a.modelChecks, Note: strings.TrimSpace(a.note.text)})
 		a.started, a.current = time.Now(), screenReview
-		return tea.Batch(a.watch(a.run, 0), tick())
+		return tea.Batch(a.watch(a.run, 0), a.tick())
 	}
 	return nil
 }
@@ -43,37 +43,28 @@ func (a *app) startKey(pressed string) tea.Cmd {
 // maxNoteBytes is the longest note a review accepts.
 const maxNoteBytes = 4096
 
-// noteKey types into the note: Enter starts a new line, Backspace deletes,
-// Esc or Tab ends the note.
-func (a *app) noteKey(msg tea.KeyPressMsg) {
+// noteKey types into the note: Enter starts a new line, Esc or Tab ends it.
+func (a *app) noteKey(msg tea.KeyPressMsg) tea.Cmd {
+	a.status = ""
 	switch msg.String() {
+	case "ctrl+c":
+		return a.quit()
 	case "esc", "tab":
 		a.editingNote = false
-	case "enter":
+	case "enter", "shift+enter", "alt+enter", "ctrl+j":
 		a.addToNote("\n")
-	case "backspace":
-		if runes := []rune(a.note); len(runes) > 0 {
-			a.note = string(runes[:len(runes)-1])
-		}
-	case "ctrl+u":
-		a.note = ""
 	default:
-		a.addToNote(msg.Key().Text)
+		if !a.note.key(msg, a.width-6) {
+			a.addToNote(msg.Key().Text)
+		}
 	}
+	return nil
 }
 
 // addToNote adds typed or pasted text, up to the note's limit.
 func (a *app) addToNote(text string) {
-	text = strings.ReplaceAll(text, "\r\n", "\n")
-	for _, character := range text {
-		if character != '\n' && character != '\t' && (character < ' ' || character == 0x7f) {
-			continue
-		}
-		if len(a.note)+len(string(character)) > maxNoteBytes {
-			a.status = "the note is at its 4 KiB limit"
-			return
-		}
-		a.note += string(character)
+	if !a.note.insert(text) {
+		a.status = "the note is at its 4 KiB limit"
 	}
 }
 
@@ -105,7 +96,8 @@ func (a *app) startView() string {
 	if a.home.Checks == "" {
 		lines = append(lines, a.theme.fg(a.theme.warn).Render("The repository checks run this repository's code. Turn them on only if you trust it."))
 	}
-	body := a.theme.panel(inner).Render(strings.Join(lines, "\n")) + "\n" + a.notePanel(inner)
+	options := a.theme.panel(inner).Render(strings.Join(lines, "\n"))
+	body := options + "\n" + a.notePanel(inner, 1+lipgloss.Height(options))
 	keys := []key{{"enter", "start the review"}, {"n", "write a note"}, {"c", "repository checks"}, {"m", "model-written checks"}, {"esc", "back"}}
 	if a.editingNote {
 		keys = []key{{"enter", "new line"}, {"ctrl+u", "clear"}, {"esc", "done"}}
@@ -113,18 +105,15 @@ func (a *app) startView() string {
 	return a.screen(header, indent(body, 1), a.footer(keys, a.status))
 }
 
-// notePanel is the note box: what the reviewers should know, sent to both
-// models with the change.
-func (a *app) notePanel(width int) string {
+// notePanel is the note box, shown from line top on: what the reviewers
+// should know, sent to both models with the change.
+func (a *app) notePanel(width, top int) string {
 	title := a.theme.bold(a.theme.text).Render("Anything the reviewers should know?") + a.theme.fg(a.theme.muted).Render(" (optional)")
-	var lines []string
-	for _, line := range strings.Split(a.note, "\n") {
-		lines = append(lines, wrap(line, width-4)...)
-	}
+	lines, row, column := a.note.view(width - 4)
 	switch {
 	case a.editingNote:
-		lines[len(lines)-1] += lipgloss.NewStyle().Reverse(true).Render(" ")
-	case a.note == "":
+		a.caret = &tea.Position{X: 3 + column, Y: top + 2 + row}
+	case a.note.text == "":
 		lines = []string{a.theme.fg(a.theme.muted).Render("Press n to write a note, for example what the change is for or what to look at.")}
 	}
 	help := a.theme.fg(a.theme.muted).Render("Sent to both models with the change, after the secret scan. It steers what they look at; it cannot mark a finding as confirmed or rejected.")

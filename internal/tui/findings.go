@@ -13,10 +13,14 @@ import (
 // findingsView is the findings screen: the review, the selected finding,
 // and the code read so far, by commit and path.
 type findingsView struct {
-	review   *reviewapp.Review
-	cursor   int
-	showTest bool
-	source   map[string]sourceLines
+	review *reviewapp.Review
+	// recordID names the review in the history, or is empty when it was not
+	// saved; discussions are the ones kept with it.
+	recordID    string
+	discussions []reviewapp.Discussion
+	cursor      int
+	showTest    bool
+	source      map[string]sourceLines
 }
 
 type sourceLines struct {
@@ -33,8 +37,9 @@ type sourceMsg struct {
 // sourceContext is how many lines of code show around a finding.
 const sourceContext = 3
 
-func (a *app) openFindings(review reviewapp.Review) {
-	a.findings.review, a.findings.cursor, a.findings.showTest = &review, 0, false
+func (a *app) openFindings(record reviewapp.Record) {
+	a.findings.review, a.findings.recordID, a.findings.discussions = &record.Review, record.ID, record.Discussions
+	a.findings.cursor, a.findings.showTest = 0, false
 	a.current = screenFindings
 }
 
@@ -82,6 +87,9 @@ func (a *app) findingsKey(pressed string) tea.Cmd {
 		a.findings.cursor, a.findings.showTest = max(a.findings.cursor-1, 0), false
 	case "down", "j":
 		a.findings.cursor, a.findings.showTest = min(a.findings.cursor+1, max(len(review.Findings)-1, 0)), false
+	case "a":
+		a.openChat()
+		return nil
 	case "t":
 		a.findings.showTest = !a.findings.showTest
 	case "c":
@@ -122,7 +130,7 @@ func (a *app) findingsView() string {
 		listWidth = inner
 	}
 	list := a.findingList(listWidth)
-	keys := []key{{"↑↓", "finding"}, {"o", "open in editor"}, {"c", "copy fix"}, {"t", "test"}, {"esc", "back"}}
+	keys := []key{{"↑↓", "finding"}, {"a", "discuss"}, {"o", "open in editor"}, {"c", "copy fix"}, {"t", "test"}, {"esc", "back"}}
 	status := a.status
 	if status == "" && len(review.Findings) > 0 {
 		status = fmt.Sprintf("%d of %d", a.findings.cursor+1, len(review.Findings))
@@ -147,7 +155,7 @@ func (a *app) findingList(width int) string {
 			label += " ·"
 		}
 		title := a.theme.fg(a.theme.severity(finding.Severity)).Bold(true).Render(pad(label, 8)) + a.theme.fg(a.theme.text).Render(truncate(finding.Title, width-14))
-		where := a.theme.fg(a.theme.muted).Render(strings.Repeat(" ", 8) + truncate(location(finding), width-14))
+		where := a.theme.fg(a.theme.muted).Render(strings.Repeat(" ", 8) + truncate(a.findingPlace(finding), width-14))
 		if index == a.findings.cursor {
 			selected := lipgloss.NewStyle().Background(a.theme.selected)
 			title, where = selected.Render(pad(title, width-4)), selected.Render(pad(where, width-4))
@@ -167,6 +175,14 @@ func (a *app) findingList(width int) string {
 		lines = append(lines, a.theme.fg(a.theme.warn).Render("! "+truncate(unfinished, width-8)))
 	}
 	return a.theme.panel(width).Render(strings.Join(lines, "\n"))
+}
+
+// findingPlace is a finding's location, marked when its discussion withdrew it.
+func (a *app) findingPlace(finding reviewapp.Finding) string {
+	if _, withdrawn := a.discussed(finding); withdrawn {
+		return "withdrawn by discussion · " + location(finding)
+	}
+	return location(finding)
 }
 
 func location(finding reviewapp.Finding) string {
@@ -226,6 +242,16 @@ func (a *app) findingDetail(width int) string {
 				lines = append(lines, a.theme.fg(a.theme.muted).Render(truncate(strings.ReplaceAll(line, "\t", "    "), text)))
 			}
 		}
+	}
+	if turns, withdrawn := a.discussed(finding); turns > 0 {
+		text := fmt.Sprintf("Discussed: %d messages", turns)
+		if turns == 1 {
+			text = "Discussed: 1 message"
+		}
+		if withdrawn {
+			text += ", withdrawn by the latest answer"
+		}
+		lines = append(lines, "", a.theme.fg(a.theme.muted).Render(text))
 	}
 	if len(finding.AlsoReportedAs) > 0 {
 		lines = append(lines, "", a.theme.fg(a.theme.muted).Render("Also reported as: "+truncate(strings.Join(finding.AlsoReportedAs, "; "), text-18)))
