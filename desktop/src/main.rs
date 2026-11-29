@@ -10,11 +10,14 @@
 
 mod picker;
 mod recent;
+mod session;
 mod trestle;
 
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, mpsc};
 use std::thread::JoinHandle;
+use std::time::Duration;
 
 use serde::Serialize;
 use tauri::menu::{MenuBuilder, MenuItemBuilder, SubmenuBuilder};
@@ -24,17 +27,23 @@ use tauri::{
     WindowEvent,
 };
 
-use trestle::{Failure, Server};
+use session::{Ready, Session};
+use trestle::{EXIT_WAIT, Failure, Output, READY_WAIT, STOP_WAIT, Server};
 
 const WINDOW: &str = "main";
 const RELOAD: &str = "reload";
 const SWITCH: &str = "switch";
 const QUIT: &str = "quit";
+/// Makes a load of the address the page already has a new load. `trestle ui`
+/// ignores it.
+const RELOAD_QUERY: &str = "reload";
 
 #[cfg(windows)]
 const INSTALL: &str = "irm https://georgejieh.dev/open-trestle/install.ps1 | iex";
 #[cfg(not(windows))]
 const INSTALL: &str = "curl -fsSL https://georgejieh.dev/open-trestle/install.sh | bash";
+
+const NEEDS: &str = "The app needs a trestle whose ui command has --stop-on-eof. Install the newest release in a terminal, then choose the repository again:";
 
 /// Something that went wrong, with the next step, as the bundled page shows it.
 #[derive(Clone, Serialize)]
@@ -73,6 +82,8 @@ struct Entry {
 #[derive(Serialize)]
 struct Recent {
     recent: Vec<Entry>,
+    /// The page sends it when it asks to open a repository.
+    visit: u64,
     notice: Option<Problem>,
 }
 
@@ -82,21 +93,10 @@ struct Desktop {
     /// The page the window may show: the bundled page, or the address of
     /// the running `trestle ui`. The navigation handler reads it.
     allowed: Arc<Mutex<Url>>,
-    session: Mutex<Session>,
+    /// Held while the page the window shows changes with it.
+    session: Mutex<Session<Server>>,
     /// The threads that stop a `trestle ui`.
     stopping: Mutex<Vec<JoinHandle<()>>>,
-}
-
-#[derive(Default)]
-struct Session {
-    /// Counts starts and switches, so the result of an older start is dropped.
-    generation: u64,
-    starting: bool,
-    server: Option<Server>,
-    /// The error output of a `trestle ui` that stopped before it was shown.
-    ended: Option<String>,
-    /// Shown on the bundled page the next time it loads.
-    notice: Option<Problem>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -166,6 +166,15 @@ fn show(app: &AppHandle, url: &Url) {
 /// Lists the recent repositories, without forget from now on.
 #[tauri::command]
 fn list_recent(app: AppHandle, desktop: State<'_, Desktop>, forget: Option<String>) -> Recent {
+    let (visit, notice) = {
+        let mut session = lock(&desktop.session);
+        let notice = if forget.is_none() {
+            session.loaded()
+        } else {
+            None
+        };
+        (session.visit(), notice)
+    };
     if let Some(path) = forget {
         update_recent(&app, |list| recent::without(list, &path));
     }
@@ -178,20 +187,24 @@ fn list_recent(app: AppHandle, desktop: State<'_, Desktop>, forget: Option<Strin
                 path,
             })
             .collect(),
-        notice: lock(&desktop.session).notice.take(),
+        visit,
+        notice,
     }
 }
 
 #[tauri::command]
-async fn pick_folder(app: AppHandle, window: WebviewWindow) -> Result<(), Problem> {
+async fn pick_folder(app: AppHandle, window: WebviewWindow, visit: u64) -> Result<(), Problem> {
+    if !lock(&app.state::<Desktop>().session).may_begin(visit) {
+        return Err(already_starting());
+    }
     match picker::choose_folder(window).await {
-        Some(folder) => open(app, folder).await,
+        Some(folder) => open(app, folder, visit).await,
         None => Ok(()),
     }
 }
 
 #[tauri::command]
-async fn open_recent(app: AppHandle, path: String) -> Result<(), Problem> {
+async fn open_recent(app: AppHandle, path: String, visit: u64) -> Result<(), Problem> {
     if !load_recent(&app).contains(&path) {
         return Err(Problem::new(
             "That folder is not in the recent list",
@@ -200,32 +213,40 @@ async fn open_recent(app: AppHandle, path: String) -> Result<(), Problem> {
             "",
         ));
     }
-    open(app, PathBuf::from(path)).await
+    open(app, PathBuf::from(path), visit).await
 }
 
-async fn open(app: AppHandle, folder: PathBuf) -> Result<(), Problem> {
-    let generation = {
-        let desktop = app.state::<Desktop>();
-        let mut session = lock(&desktop.session);
-        if session.starting {
-            return Err(Problem::new(
-                "trestle ui is already starting",
-                "",
-                "Wait for it to finish.",
-                "",
-            ));
-        }
-        session.starting = true;
-        session.ended = None;
-        session.generation += 1;
-        session.generation
+fn already_starting() -> Problem {
+    Problem::new(
+        "trestle ui is already starting",
+        "",
+        "Wait for it to finish.",
+        "",
+    )
+}
+
+async fn open(app: AppHandle, folder: PathBuf, visit: u64) -> Result<(), Problem> {
+    let desktop = app.state::<Desktop>();
+    let Some(id) = lock(&desktop.session).begin(visit) else {
+        return Err(already_starting());
     };
-    let result = start(&app, &folder, generation).await;
-    lock(&app.state::<Desktop>().session).starting = false;
-    result
+    let Err(problem) = start(&app, &folder, id).await else {
+        return Ok(());
+    };
+    let mut session = lock(&desktop.session);
+    let Some(failed) = session.failed(id, problem.clone()) else {
+        return Ok(());
+    };
+    if let Some(server) = failed.child {
+        stop(&app, server, Duration::ZERO);
+    }
+    if failed.reload {
+        show(&app, &desktop.picker);
+    }
+    Err(problem)
 }
 
-async fn start(app: &AppHandle, folder: &Path, generation: u64) -> Result<(), Problem> {
+async fn start(app: &AppHandle, folder: &Path, id: u64) -> Result<(), Problem> {
     let path = folder.display().to_string();
     let shown = place(app, &path);
     if !folder.is_dir() {
@@ -254,139 +275,155 @@ async fn start(app: &AppHandle, folder: &Path, generation: u64) -> Result<(), Pr
         ));
     };
     let handle = app.clone();
-    let folder = folder.to_path_buf();
-    let started = tauri::async_runtime::spawn_blocking(move || {
-        run_server(&handle, &program, &folder, generation)
-    })
-    .await
-    .map_err(|error| {
-        Problem::new("trestle ui could not be started", error.to_string(), "", "")
-    })??;
-    let (server, address) = started;
+    let in_folder = folder.to_path_buf();
+    let address =
+        tauri::async_runtime::spawn_blocking(move || run_server(&handle, &program, &in_folder, id))
+            .await
+            .map_err(|error| {
+                Problem::new("trestle ui could not be started", error.to_string(), "", "")
+            })??;
+    let Some(address) = address else {
+        return Ok(());
+    };
 
     let desktop = app.state::<Desktop>();
     let mut session = lock(&desktop.session);
-    if session.generation != generation {
-        // The window was switched back to the bundled page meanwhile.
-        stop(app, server);
-        return Ok(());
-    }
-    if let Some(error) = session.ended.take() {
-        drop(session);
-        stop(app, server);
-        return Err(ended_problem(error));
-    }
-    session.server = Some(server);
-    // Shown before the lock is released, so a stop right now shows the
-    // bundled page after it and not before.
+    let replaced = match session.ready(id) {
+        Ready::Dropped => return Ok(()),
+        Ready::Ended(problem) => return Err(problem),
+        Ready::Shown(replaced) => replaced,
+    };
     show(app, &address);
+    if let Some(server) = replaced {
+        stop(app, server, STOP_WAIT);
+    }
     drop(session);
     update_recent(app, |list| recent::with(list, &path));
     Ok(())
 }
 
 /// Starts `trestle ui` and waits for its address. Run it off the main thread.
+/// None means the start was dropped meanwhile.
 fn run_server(
     app: &AppHandle,
     program: &Path,
     folder: &Path,
-    generation: u64,
-) -> Result<(Server, Url), Problem> {
-    let not_started = |error: String| {
+    id: u64,
+) -> Result<Option<Url>, Problem> {
+    let output = spawn(app, program, folder, id).map_err(|error| {
         Problem::new(
             "trestle could not be started",
-            error,
+            error.to_string(),
             "Check that this program runs in a terminal:",
             program.display().to_string(),
         )
+    })?;
+    let Some(output) = output else {
+        return Ok(None);
     };
-    // On Linux the child is stopped when the thread that started it ends,
-    // so it is started on the main thread, which lives as long as the app.
-    let (sender, receiver) = mpsc::channel();
-    let (spawn_program, spawn_folder) = (program.to_path_buf(), folder.to_path_buf());
-    app.run_on_main_thread(move || {
-        let _ = sender.send(Server::spawn(&spawn_program, &spawn_folder));
-    })
-    .map_err(|error| not_started(error.to_string()))?;
-    let (server, stdout, stderr) = receiver
-        .recv()
-        .map_err(|error| not_started(error.to_string()))?
-        .map_err(|error| not_started(error.to_string()))?;
     let handle = app.clone();
-    server.address(stdout, stderr, move |error| stopped(&handle, generation, error)).map_err(|failure| match failure {
-        Failure::Exited(error) => Problem::new(
-            "trestle ui stopped before it was ready",
-            error,
-            "To see more, run this in a terminal in that folder:",
-            "trestle ui",
-        ),
-        Failure::NoAddress => Problem::new(
+    match output.address(READY_WAIT, move |error| exited(&handle, id, error)) {
+        Ok(address) => Ok(Some(address)),
+        Err(Failure::NoAddress) => Err(Problem::new(
             "trestle ui did not print its address",
             "",
-            "The app needs a trestle with the ui command. Install the newest release in a terminal:",
+            NEEDS,
             INSTALL,
-        ),
-    })
+        )),
+        Err(Failure::Exited(error)) => {
+            let code = lock(&app.state::<Desktop>().session)
+                .take_child(id)
+                .map(|server| stop(app, server, EXIT_WAIT));
+            match code {
+                Some(code) => Err(early_exit(code.recv().ok().flatten(), error)),
+                None => Ok(None),
+            }
+        }
+    }
 }
 
-fn ended_problem(error: String) -> Problem {
+/// On Linux the child is stopped when the thread that started it ends, so it
+/// is started on the main thread, which lives as long as the app.
+fn spawn(app: &AppHandle, program: &Path, folder: &Path, id: u64) -> io::Result<Option<Output>> {
+    let (sender, receiver) = mpsc::channel();
+    let (handle, program, folder) = (app.clone(), program.to_path_buf(), folder.to_path_buf());
+    app.run_on_main_thread(move || {
+        let spawned =
+            lock(&handle.state::<Desktop>().session).spawn(id, || Server::spawn(&program, &folder));
+        let _ = sender.send(spawned);
+    })
+    .map_err(io::Error::other)?;
+    receiver.recv().map_err(io::Error::other)?
+}
+
+/// The problem of a trestle that exited before it printed its address.
+fn early_exit(code: Option<i32>, error: String) -> Problem {
+    if code == Some(trestle::USAGE) {
+        return Problem::new("This trestle is too old", error, NEEDS, INSTALL);
+    }
     Problem::new(
+        "trestle ui stopped before it was ready",
+        error,
+        "To see more, run this in a terminal in that folder:",
+        "trestle ui",
+    )
+}
+
+/// Called when a `trestle ui` whose address was read stops.
+fn exited(app: &AppHandle, id: u64, error: String) {
+    let problem = Problem::new(
         "trestle ui stopped",
         error,
         "Choose the repository to start it again.",
         "",
-    )
-}
-
-/// Called when a `trestle ui` whose address was read stops on its own.
-fn stopped(app: &AppHandle, generation: u64, error: String) {
+    );
     let desktop = app.state::<Desktop>();
     let mut session = lock(&desktop.session);
-    if session.generation != generation {
-        return;
+    if let Some(server) = session.exited(id, problem) {
+        show(app, &desktop.picker);
+        stop(app, server, STOP_WAIT);
     }
-    let Some(server) = session.server.take() else {
-        session.ended = Some(error);
-        return;
-    };
-    session.notice = Some(ended_problem(error));
-    drop(session);
-    show(app, &desktop.picker);
-    server.stop();
 }
 
-/// Takes the running server, if any, and drops any start in progress.
-fn take_server(app: &AppHandle) -> Option<Server> {
-    let desktop = app.state::<Desktop>();
-    let mut session = lock(&desktop.session);
-    session.generation += 1;
-    session.server.take()
+/// Drops the start in progress and stops the running server.
+fn leave(app: &AppHandle, session: &mut Session<Server>) {
+    let dropped = session.leave();
+    if let Some(server) = dropped.starting {
+        stop(app, server, Duration::ZERO);
+    }
+    if let Some(server) = dropped.shown {
+        stop(app, server, STOP_WAIT);
+    }
 }
 
-/// Stops server on its own thread. The app waits for it before it ends.
-fn stop(app: &AppHandle, server: Server) {
-    let thread = std::thread::spawn(move || server.stop());
+/// Stops server on its own thread, which the app waits for before it ends, so
+/// call it before the session is unlocked. The exit code is sent.
+fn stop(app: &AppHandle, server: Server, wait: Duration) -> mpsc::Receiver<Option<i32>> {
+    let (sender, receiver) = mpsc::channel();
+    let thread = std::thread::spawn(move || {
+        let _ = sender.send(server.stop(wait));
+    });
     lock(&app.state::<Desktop>().stopping).push(thread);
+    receiver
 }
 
 fn on_menu(app: &AppHandle, id: &str) {
+    let desktop = app.state::<Desktop>();
     match id {
         RELOAD => {
-            let mut page = lock(&app.state::<Desktop>().allowed).clone();
+            let _session = lock(&desktop.session);
+            let mut page = lock(&desktop.allowed).clone();
             // The page shows its address without the key, so loading the
-            // address with the key would only change the fragment. A query,
-            // which `trestle ui` ignores, makes it a new load.
+            // address with the key would only change the fragment.
             if page.fragment().is_some() {
-                page.set_query(Some("reload"));
+                page.set_query(Some(RELOAD_QUERY));
             }
             show(app, &page);
         }
         SWITCH => {
-            let server = take_server(app);
-            show(app, &app.state::<Desktop>().picker);
-            if let Some(server) = server {
-                stop(app, server);
-            }
+            let mut session = lock(&desktop.session);
+            show(app, &desktop.picker);
+            leave(app, &mut session);
         }
         // Closed first, so it is gone while a `trestle ui` stops.
         QUIT => match app.get_webview_window(WINDOW) {
@@ -446,20 +483,18 @@ fn main() {
         })
         .on_menu_event(|app, event| on_menu(app, event.id().as_ref()))
         .on_window_event(|window, event| {
-            if let WindowEvent::Destroyed = event
-                && let Some(server) = take_server(window.app_handle())
-            {
-                stop(window.app_handle(), server);
+            if let WindowEvent::Destroyed = event {
+                let app = window.app_handle();
+                leave(app, &mut lock(&app.state::<Desktop>().session));
             }
         })
         .build(tauri::generate_context!())
         .expect("the app could not start");
     app.run(|app, event| {
         if let RunEvent::Exit = event {
-            if let Some(server) = take_server(app) {
-                stop(app, server);
-            }
-            let stopping = std::mem::take(&mut *lock(&app.state::<Desktop>().stopping));
+            let desktop = app.state::<Desktop>();
+            leave(app, &mut lock(&desktop.session));
+            let stopping = std::mem::take(&mut *lock(&desktop.stopping));
             for thread in stopping {
                 let _ = thread.join();
             }
@@ -497,6 +532,19 @@ mod tests {
         ] {
             assert!(!may_load(&address, &page(other)), "{other}");
             assert!(!may_load(&picker, &page(other)), "{other}");
+        }
+    }
+
+    #[test]
+    fn a_trestle_that_exits_with_its_usage_is_too_old() {
+        let problem = early_exit(Some(2), "usage".to_owned());
+        assert_eq!(problem.title, "This trestle is too old");
+        assert_eq!(
+            (problem.next.as_str(), problem.command.as_str()),
+            (NEEDS, INSTALL)
+        );
+        for code in [None, Some(1)] {
+            assert_eq!(early_exit(code, String::new()).command, "trestle ui");
         }
     }
 }

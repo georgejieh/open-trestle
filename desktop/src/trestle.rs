@@ -18,16 +18,21 @@ use tauri::Url;
 /// What `trestle ui` prints before the address, on its first line.
 const READY: &str = "Open Trestle is running at ";
 /// How long `trestle ui` may take to print its address.
-const READY_WAIT: Duration = Duration::from_secs(30);
-/// How long `trestle ui` has to finish once its input ends. It waits up to 15
-/// seconds for a request it has sent, so that its cost is recorded.
-const STOP_WAIT: Duration = Duration::from_secs(16);
+pub const READY_WAIT: Duration = Duration::from_secs(30);
+/// How long `trestle ui` has to finish once its input ends. It cancels the
+/// review and waits up to 15 seconds for it to record its cost.
+pub const STOP_WAIT: Duration = Duration::from_secs(16);
+/// How long a `trestle ui` that closed its output has to exit.
+pub const EXIT_WAIT: Duration = Duration::from_secs(2);
+/// The exit code of a trestle that does not know the command or a flag.
+pub const USAGE: i32 = 2;
 /// How much of the end of its error output is kept to show.
 const ERROR_TAIL: usize = 4096;
 
-/// Why a server did not start.
+/// Why there is no address.
+#[derive(Debug)]
 pub enum Failure {
-    /// It exited before printing an address, with the end of its error output.
+    /// It closed its output first. Holds the end of its error output.
     Exited(String),
     /// It printed something else first, or nothing in time.
     NoAddress,
@@ -38,6 +43,12 @@ pub struct Server {
     child: Child,
     #[cfg(windows)]
     job: windows::Job,
+}
+
+/// What a `trestle ui` writes.
+pub struct Output {
+    stdout: ChildStdout,
+    stderr: ChildStderr,
 }
 
 /// Returns the trestle program: the first one on PATH, then the places the
@@ -160,7 +171,7 @@ fn tail_text(tail: &Mutex<Vec<u8>>) -> String {
 impl Server {
     /// Starts `trestle ui` in folder. On Linux, call it on the main thread:
     /// the child is told to stop when the thread that started it ends.
-    pub fn spawn(program: &Path, folder: &Path) -> io::Result<(Server, ChildStdout, ChildStderr)> {
+    pub fn spawn(program: &Path, folder: &Path) -> io::Result<(Server, Output)> {
         let mut command = Command::new(program);
         command
             .args(["ui", "--no-open", "--port", "0", "--stop-on-eof"])
@@ -182,25 +193,44 @@ impl Server {
         let (Some(stdout), Some(stderr)) = (child.stdout.take(), child.stderr.take()) else {
             unreachable!("both streams are piped");
         };
-        #[cfg(windows)]
-        return Ok((Server { child, job }, stdout, stderr));
-        #[cfg(not(windows))]
-        Ok((Server { child }, stdout, stderr))
+        let server = Server {
+            child,
+            #[cfg(windows)]
+            job,
+        };
+        Ok((server, Output { stdout, stderr }))
     }
 
+    /// Ends the input of `trestle ui`, which tells it to stop, waits for it at
+    /// most as long as given, then ends what is left of what it started.
+    /// Returns its exit code, if it has one.
+    pub fn stop(mut self, wait: Duration) -> Option<i32> {
+        drop(self.child.stdin.take());
+        let deadline = Instant::now() + wait;
+        while matches!(self.child.try_wait(), Ok(None)) && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(50));
+        }
+        #[cfg(unix)]
+        unix::kill(&self.child);
+        #[cfg(windows)]
+        self.job.terminate();
+        self.child.wait().ok()?.code()
+    }
+}
+
+impl Output {
     /// Waits for the address. After that, on_exit runs with the end of the
     /// error output once `trestle ui` stops on its own or is stopped.
     pub fn address(
         self,
-        stdout: ChildStdout,
-        stderr: ChildStderr,
+        wait: Duration,
         on_exit: impl FnOnce(String) + Send + 'static,
-    ) -> Result<(Server, Url), Failure> {
-        let (tail, stderr_done) = keep_tail(stderr);
+    ) -> Result<Url, Failure> {
+        let (tail, stderr_done) = keep_tail(self.stderr);
         let (first, first_line) = mpsc::channel();
         let exit_tail = Arc::clone(&tail);
         thread::spawn(move || {
-            let mut lines = BufReader::new(stdout).lines();
+            let mut lines = BufReader::new(self.stdout).lines();
             let Some(Ok(line)) = lines.next() else {
                 // It closed its output, so it is exiting: wait for the
                 // rest of its error output first.
@@ -214,48 +244,13 @@ impl Server {
             let _ = stderr_done.recv_timeout(Duration::from_secs(1));
             on_exit(tail_text(&exit_tail));
         });
-        match first_line.recv_timeout(READY_WAIT) {
-            Ok(Some(line)) => match parse_address(&line) {
-                Some(address) => Ok((self, address)),
-                None => {
-                    self.kill();
-                    Err(Failure::NoAddress)
-                }
-            },
+        match first_line.recv_timeout(wait) {
+            Ok(Some(line)) => parse_address(&line).ok_or(Failure::NoAddress),
             Ok(None) | Err(mpsc::RecvTimeoutError::Disconnected) => {
-                let message = tail_text(&tail);
-                self.kill();
-                Err(Failure::Exited(message))
+                Err(Failure::Exited(tail_text(&tail)))
             }
-            Err(mpsc::RecvTimeoutError::Timeout) => {
-                self.kill();
-                Err(Failure::NoAddress)
-            }
+            Err(mpsc::RecvTimeoutError::Timeout) => Err(Failure::NoAddress),
         }
-    }
-
-    /// Ends the input of `trestle ui`, which tells it to stop, waits a while
-    /// for it, then ends what is left of what it started.
-    pub fn stop(mut self) {
-        drop(self.child.stdin.take());
-        let deadline = Instant::now() + STOP_WAIT;
-        while !self.ended() && Instant::now() < deadline {
-            thread::sleep(Duration::from_millis(50));
-        }
-        self.kill();
-    }
-
-    /// Ends `trestle ui` and everything it started at once.
-    fn kill(mut self) {
-        #[cfg(unix)]
-        unix::kill(&self.child);
-        #[cfg(windows)]
-        self.job.terminate();
-        let _ = self.child.wait();
-    }
-
-    fn ended(&mut self) -> bool {
-        !matches!(self.child.try_wait(), Ok(None))
     }
 }
 
@@ -447,48 +442,119 @@ mod tests {
         std::fs::remove_dir_all(&root).unwrap();
     }
 
-    #[cfg(unix)]
-    #[test]
-    fn reads_the_address_and_reports_an_early_exit() {
-        let folder = std::env::temp_dir().join(format!("open-trestle-fake-{}", std::process::id()));
+    /// An empty folder for one test.
+    fn scratch(name: &str) -> PathBuf {
+        let folder =
+            std::env::temp_dir().join(format!("open-trestle-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).unwrap();
-        let fake = folder.join("trestle");
-        let script = format!(
-            "#!/bin/sh\n[ \"$1\" = ui ] || exit 2\necho '{READY}http://127.0.0.1:5555/#token={TOKEN}'\ncat >/dev/null\nsleep 0.3\necho finished >stopped\n"
-        );
-        std::fs::write(&fake, script).unwrap();
-        let failing = folder.join("failing");
+        folder
+    }
+
+    /// Starts a script in place of trestle. `sh` runs the file that its first
+    /// argument, `ui`, names.
+    #[cfg(unix)]
+    fn fake(folder: &Path, script: &str) -> (Server, Output) {
+        std::fs::write(folder.join("ui"), script).unwrap();
+        Server::spawn(Path::new("/bin/sh"), folder).unwrap()
+    }
+
+    #[cfg(windows)]
+    fn fake(folder: &Path, script: &str) -> (Server, Output) {
+        let program = folder.join("trestle.cmd");
         std::fs::write(
-            &failing,
-            "#!/bin/sh\necho 'unknown command: ui' >&2\nexit 2\n",
+            &program,
+            format!("@echo off\n{script}").replace('\n', "\r\n"),
         )
         .unwrap();
-        for path in [&fake, &failing] {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
-        }
+        Server::spawn(&program, folder).unwrap()
+    }
 
-        let (server, stdout, stderr) = Server::spawn(&fake, &folder).unwrap();
+    /// Prints the address and starts a process that holds the output open.
+    fn serves(then: &str) -> String {
+        let address = format!("{READY}http://127.0.0.1:5555/#token={TOKEN}");
+        if cfg!(windows) {
+            format!("echo {address}\nstart /b ping -n 60 127.0.0.1\n{then}")
+        } else {
+            format!("echo '{address}'\nsleep 60 &\n{then}")
+        }
+    }
+
+    /// Waits for its input to end, then takes a moment to finish.
+    const FINISHES: &str = if cfg!(windows) {
+        "findstr x >nul\nping -n 2 127.0.0.1 >nul\necho finished>stopped\n"
+    } else {
+        "cat >/dev/null\nsleep 0.3\necho finished >stopped\n"
+    };
+    const IGNORES_INPUT: &str = if cfg!(windows) {
+        "ping -n 60 127.0.0.1 >nul\n"
+    } else {
+        "sleep 60\n"
+    };
+    /// Shorter than the time the fakes run on their own.
+    const SOON: Duration = Duration::from_secs(20);
+
+    /// Returns the address a fake prints and what receives its exit, which
+    /// comes only once no process holds the output open.
+    fn address(output: Output) -> (Url, mpsc::Receiver<String>) {
         let (exited, exit) = mpsc::channel();
-        let Ok((server, address)) =
-            server.address(stdout, stderr, move |_| exited.send(()).unwrap())
-        else {
-            panic!("the fake trestle printed an address");
-        };
-        assert_eq!(address.port(), Some(5555));
-        server.stop();
-        exit.recv_timeout(Duration::from_secs(5))
-            .expect("on_exit runs when the server stops");
-        assert_eq!(
-            std::fs::read_to_string(folder.join("stopped")).unwrap(),
-            "finished\n"
-        );
+        let address = output
+            .address(READY_WAIT, move |error| exited.send(error).unwrap())
+            .expect("the fake prints an address");
+        (address, exit)
+    }
 
-        let (server, stdout, stderr) = Server::spawn(&failing, &folder).unwrap();
-        match server.address(stdout, stderr, |_| {}) {
-            Err(Failure::Exited(message)) => assert_eq!(message, "unknown command: ui"),
-            _ => panic!("the failing trestle exits early"),
+    #[test]
+    fn a_stop_lets_it_finish_and_ends_what_it_started() {
+        let folder = scratch("finishes");
+        let (server, output) = fake(&folder, &serves(FINISHES));
+        let (address, exit) = address(output);
+        assert_eq!(address.port(), Some(5555));
+        assert_eq!(server.stop(STOP_WAIT), Some(0));
+        exit.recv_timeout(SOON).expect("what it started has ended");
+        let stopped = std::fs::read_to_string(folder.join("stopped")).unwrap();
+        assert_eq!(stopped.trim(), "finished");
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_stop_ends_one_that_ignores_its_input_and_what_it_started() {
+        let folder = scratch("ignores");
+        let (server, output) = fake(&folder, &serves(IGNORES_INPUT));
+        let (_, exit) = address(output);
+        assert!(exit.try_recv().is_err());
+        assert_ne!(server.stop(Duration::from_millis(200)), Some(0));
+        exit.recv_timeout(SOON).expect("what it started has ended");
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn an_early_exit_is_reported_with_its_code() {
+        let folder = scratch("exits");
+        let script = format!("echo usage: trestle>&2\nexit {USAGE}\n");
+        let (server, output) = fake(&folder, &script);
+        match output.address(READY_WAIT, |_| {}) {
+            Err(Failure::Exited(error)) => assert_eq!(error, "usage: trestle"),
+            other => panic!("{other:?}"),
         }
-        std::fs::remove_dir_all(&folder).unwrap();
+        assert_eq!(server.stop(EXIT_WAIT), Some(USAGE));
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn another_first_line_or_silence_is_no_address() {
+        let folder = scratch("silent");
+        for (first, wait) in [
+            ("echo hello\n", READY_WAIT),
+            ("", Duration::from_millis(200)),
+        ] {
+            let (server, output) = fake(&folder, &format!("{first}{IGNORES_INPUT}"));
+            let started = Instant::now();
+            let result = output.address(wait, |_| {});
+            assert!(matches!(result, Err(Failure::NoAddress)), "{result:?}");
+            assert!(started.elapsed() < SOON);
+            server.stop(Duration::ZERO);
+        }
+        let _ = std::fs::remove_dir_all(&folder);
     }
 }

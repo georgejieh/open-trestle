@@ -8,6 +8,8 @@ const choose = element("choose");
 const list = element("recent");
 
 let busy = false;
+// Goes back to the app with each request to open a repository.
+let visit = 0;
 
 function setBusy(text) {
   busy = text !== "";
@@ -72,7 +74,7 @@ function render(entries) {
     row.querySelector(".recent-name").textContent = name;
     row.querySelector(".recent-place").textContent = place;
     const open = row.querySelector(".recent-open");
-    open.addEventListener("click", () => run(`Opening ${name}`, () => invoke("open_recent", { path }), row));
+    open.addEventListener("click", () => run(`Opening ${name}`, () => invoke("open_recent", { path, visit }), row));
     const cross = row.querySelector(".recent-remove");
     cross.setAttribute("aria-label", `Remove ${name} from the list`);
     cross.title = "Remove from the list";
@@ -85,6 +87,7 @@ function render(entries) {
 
 async function load() {
   const state = await invoke("list_recent");
+  visit = state.visit;
   render(state.recent);
   if (state.notice) showProblem(state.notice);
 }
@@ -116,6 +119,6 @@ element("problem-copy").addEventListener("click", async () => {
 });
 
 choose.addEventListener("click", () =>
-  run("Choose a folder in the window that opened.", () => invoke("pick_folder")),
+  run("Choose a folder in the window that opened.", () => invoke("pick_folder", { visit })),
 );
 load().catch(showProblem);
