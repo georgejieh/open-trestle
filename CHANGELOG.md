@@ -87,6 +87,15 @@ All notable changes to released versions of Open Trestle will be documented in t
   so a long name no longer pushes the state off a narrow terminal.
 - `trestle review --model-checks` says why each test it ran was discarded, for example
   `Check 1 was discarded: it did not show a regression.`
+- `--model-checks` asks for each test in a request of its own, sent after the findings are judged,
+  merged and ranked. The host chooses the 3 highest-ranked confirmed findings whose language has a
+  test check that ran, and a specialist review set asks for at most 3 tests in all, each from the
+  checker of the reviewer that confirmed the finding. The checker's verification request now only
+  judges, and the test request carries only the finding, the code it cites, the nearest existing
+  test and the test frameworks of its language. It is secret-scanned, held to the token ceiling and
+  the spending limits, and counted as `check_writing` in `token_usage`. A test request that fails
+  or is refused leaves the finding as judged, and the review says why the test was not written.
+  See [model-written checks](docs/repository-checks.md#model-written-checks).
 - The setup summary of `trestle init` shows the most a review can cost with answer retries and with
   its specialist reviews, not only the cost of the general review's two requests.
 - The review context budget is in tokens. Every model request has a ceiling of 100,000 input

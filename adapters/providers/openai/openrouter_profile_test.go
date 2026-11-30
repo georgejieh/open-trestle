@@ -209,8 +209,8 @@ func TestOpenRouterStructuredVerificationSendsTheOutputSchema(t *testing.T) {
 		if format := wire.ResponseFormat; format == nil || format.Type != "json_schema" || !format.JSONSchema.Strict || format.JSONSchema.Name != "open_trestle_review" || !bytes.Equal(format.JSONSchema.Schema, schema.Bytes()) {
 			t.Fatalf("response_format = %+v", wire.ResponseFormat)
 		}
-		// The model-written check is optional, so a constrained answer never
-		// has to invent one.
+		// A verdict only judges: a model-written check is asked for in a
+		// request of its own.
 		var sent struct {
 			Defs struct {
 				Verdict struct {
@@ -219,8 +219,8 @@ func TestOpenRouterStructuredVerificationSendsTheOutputSchema(t *testing.T) {
 				} `json:"verdict"`
 			} `json:"$defs"`
 		}
-		if json.Unmarshal(wire.ResponseFormat.JSONSchema.Schema, &sent) != nil || sent.Defs.Verdict.Properties["check"] == nil || slices.Contains(sent.Defs.Verdict.Required, "check") {
-			t.Fatalf("the verdict schema does not carry an optional check: %+v", sent.Defs.Verdict.Required)
+		if json.Unmarshal(wire.ResponseFormat.JSONSchema.Schema, &sent) != nil || sent.Defs.Verdict.Properties["check"] != nil || slices.Contains(sent.Defs.Verdict.Required, "check") {
+			t.Fatalf("the verdict schema carries a check: %+v", sent.Defs.Verdict.Properties)
 		}
 	}
 	for name, change := range map[string]func(*Config){

@@ -363,7 +363,7 @@ func (h *DiscussionHandler) Execute(ctx context.Context, task controlplane.TaskE
 	if err != nil {
 		return generationFailure(controlplane.RunFailureInvalidInput)
 	}
-	proof, err := newDiscussionDispatchProof(rawArtifact, requestArtifact, receiptArtifact, h.expected)
+	proof, err := newRawRequestDispatchProof(rawArtifact, requestArtifact, receiptArtifact, h.expected)
 	if err != nil {
 		return generationFailure(controlplane.RunFailureInvalidInput)
 	}
@@ -426,10 +426,10 @@ func (h *DiscussionHandler) Format(state fmt.State, verb rune) {
 	writeModelRedacted(state, verb, "finding discussion task handler", "model.DiscussionHandler{<redacted>}")
 }
 
-// newDiscussionDispatchProof is the sanitized dispatch proof of a discussion
-// request: its raw request, kept as a host context packet artifact, and the
-// sanitized request and receipt made from it.
-func newDiscussionDispatchProof(raw, requestArtifact, receiptArtifact artifact.Artifact, expected review.ScannerBinaryDigests) (SanitizedDispatchProof, error) {
+// newRawRequestDispatchProof is the sanitized dispatch proof of a discussion
+// or check authoring request: its raw request, kept as a host context packet
+// artifact, and the sanitized request and receipt made from it.
+func newRawRequestDispatchProof(raw, requestArtifact, receiptArtifact artifact.Artifact, expected review.ScannerBinaryDigests) (SanitizedDispatchProof, error) {
 	if review.ValidateSanitizedEgressArtifacts(raw, requestArtifact, receiptArtifact, expected) != nil {
 		return SanitizedDispatchProof{}, errInvalidSanitizedDispatchProof
 	}

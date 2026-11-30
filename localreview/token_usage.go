@@ -6,6 +6,7 @@ import (
 
 	"github.com/georgejieh/open-trestle/internal/gateway"
 	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/open-trestle/internal/review"
 )
 
 // tokenUsageResultVersion is the result schema version that reports
@@ -30,12 +31,14 @@ type TokenCount struct {
 
 // TokenUsage is the token_usage of a schema version 6 result: the total over
 // every route attempt the run claimed, and the generation and verification
-// shares of it. A stage is unknown when an attempt of no known stage exists,
-// because that attempt may belong to it.
+// shares of it, with the share of the requests that asked for model-written
+// checks when the run sent any. A stage is unknown when an attempt of no
+// known stage exists, because that attempt may belong to it.
 type TokenUsage struct {
 	TokenCount
-	Generation   TokenCount `json:"generation"`
-	Verification TokenCount `json:"verification"`
+	Generation   TokenCount  `json:"generation"`
+	Verification TokenCount  `json:"verification"`
+	CheckWriting *TokenCount `json:"check_writing,omitempty"`
 }
 
 func (c TokenCount) clone() TokenCount {
@@ -50,7 +53,12 @@ func (c TokenCount) clone() TokenCount {
 }
 
 func (u TokenUsage) clone() TokenUsage {
-	return TokenUsage{TokenCount: u.TokenCount.clone(), Generation: u.Generation.clone(), Verification: u.Verification.clone()}
+	value := TokenUsage{TokenCount: u.TokenCount.clone(), Generation: u.Generation.clone(), Verification: u.Verification.clone()}
+	if u.CheckWriting != nil {
+		checkWriting := u.CheckWriting.clone()
+		value.CheckWriting = &checkWriting
+	}
+	return value
 }
 
 // validate checks that one count has its numbers exactly when known.
@@ -107,6 +115,7 @@ const (
 	tokenStageUnattributed tokenStage = iota
 	tokenStageGeneration
 	tokenStageVerification
+	tokenStageCheckWriting
 )
 
 // recordedAttempt is the usage and settled actual cost of a route attempt
@@ -168,7 +177,7 @@ type attemptAccount struct {
 // estimate is the one observed for it. A sum that would overflow makes the
 // cost unknown.
 func accountRouteAttempts(claims []string, recorded map[string]recordedAttempt, stageOf func(string) tokenStage, observed func(string) (observedAttempt, bool), settled func(string) bool) attemptAccount {
-	var total, generation, verification tokenTally
+	var total, generation, verification, checkWriting tokenTally
 	unattributed := false
 	account := attemptAccount{costKnown: true}
 	add := func(authorization string, stage tokenStage, usage provider.RouteTokenUsage, reported bool, cost provider.RouteActualCost, costSettled bool) {
@@ -179,6 +188,8 @@ func accountRouteAttempts(claims []string, recorded map[string]recordedAttempt, 
 			generation.add(usage, reported, attempt)
 		case tokenStageVerification:
 			verification.add(usage, reported, attempt)
+		case tokenStageCheckWriting:
+			checkWriting.add(usage, reported, attempt)
 		default:
 			unattributed = true
 		}
@@ -213,10 +224,14 @@ func accountRouteAttempts(claims []string, recorded map[string]recordedAttempt, 
 		add(authorization, record.stage, record.usage, true, record.cost, true)
 	}
 	if unattributed {
-		generation.unknown, verification.unknown = true, true
-		generation.unestimated, verification.unestimated = true, true
+		generation.unknown, verification.unknown, checkWriting.unknown = true, true, true
+		generation.unestimated, verification.unestimated, checkWriting.unestimated = true, true, true
 	}
 	account.tokens = TokenUsage{TokenCount: total.count(), Generation: generation.count(), Verification: verification.count()}
+	if checkWriting.attempts > 0 {
+		count := checkWriting.count()
+		account.tokens.CheckWriting = &count
+	}
 	if !account.costKnown {
 		account.costMicroUSD = 0
 	}
@@ -225,23 +240,36 @@ func accountRouteAttempts(claims []string, recorded map[string]recordedAttempt, 
 
 // validCompletedTokenUsage checks the token usage of a completed direct
 // review: a generation and a verification request, each of one attempt and at
-// most gateway.MaxRateLimitRetries same-route retries, a one-attempt stage a
-// usage report a provider adapter could return, whose counts sum to the
-// total, known exactly when the result's cost usage is known. The total has an
-// estimate when both stages do, and only then, and it is their sum.
+// most gateway.MaxRateLimitRetries same-route retries, and, when it has a
+// check_writing stage, up to review.MaxAuthoredChecks check authoring
+// requests with as many retries each; a one-attempt stage a usage report a
+// provider adapter could return, whose counts sum to the total, known exactly
+// when the result's cost usage is known. The total has an estimate when every
+// stage does, and only then, and it is their sum.
 func validCompletedTokenUsage(usage TokenUsage, usageKnown bool) bool {
-	if usage.RouteAttempts != usage.Generation.RouteAttempts+usage.Verification.RouteAttempts || usage.Known != usageKnown || !usage.TokenCount.validate() {
+	stages := []TokenCount{usage.Generation, usage.Verification}
+	if usage.CheckWriting != nil {
+		stages = append(stages, *usage.CheckWriting)
+	}
+	if usage.Known != usageKnown || !usage.TokenCount.validate() {
 		return false
 	}
-	generationEstimate, verificationEstimate := usage.Generation.EstimatedInputTokens, usage.Verification.EstimatedInputTokens
-	if estimated := generationEstimate != nil && verificationEstimate != nil; (usage.EstimatedInputTokens != nil) != estimated || estimated && *usage.EstimatedInputTokens != *generationEstimate+*verificationEstimate {
-		return false
-	}
-	known := true
-	var input, output, cached uint64
-	for _, stage := range []TokenCount{usage.Generation, usage.Verification} {
-		if stage.RouteAttempts < 1 || stage.RouteAttempts > 1+gateway.MaxRateLimitRetries || !stage.validate() {
+	known, estimated := true, true
+	var attempts uint32
+	var input, output, cached, estimate uint64
+	for index, stage := range stages {
+		bound := uint32(1 + gateway.MaxRateLimitRetries)
+		if index == 2 {
+			bound *= review.MaxAuthoredChecks
+		}
+		if stage.RouteAttempts < 1 || stage.RouteAttempts > bound || !stage.validate() {
 			return false
+		}
+		attempts += stage.RouteAttempts
+		if stage.EstimatedInputTokens == nil {
+			estimated = false
+		} else {
+			estimate += *stage.EstimatedInputTokens
 		}
 		known = known && stage.Known
 		if stage.Known {
@@ -250,6 +278,9 @@ func validCompletedTokenUsage(usage TokenUsage, usageKnown bool) bool {
 			}
 			input, output, cached = input+*stage.InputTokens, output+*stage.OutputTokens, cached+*stage.CachedInputTokens
 		}
+	}
+	if usage.RouteAttempts != attempts || (usage.EstimatedInputTokens != nil) != estimated || estimated && *usage.EstimatedInputTokens != estimate {
+		return false
 	}
 	return usage.Known == known && (!known || *usage.InputTokens == input && *usage.OutputTokens == output && *usage.CachedInputTokens == cached)
 }

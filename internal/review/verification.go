@@ -230,14 +230,14 @@ type verificationVerdictDocument struct {
 	Severity    string   `json:"severity"`
 	Rationale   string   `json:"rationale"`
 	EvidenceIDs []string `json:"evidence_ids"`
-	// Check is read only by VerificationAuthoredChecks, which drops an
-	// invalid one, so its content never refuses the verdict.
+	// Check is the optional check of a version 2 verdict. Nothing reads it,
+	// so its content never refuses the verdict.
 	Check json.RawMessage `json:"check,omitempty"`
 }
 
 // ValidateVerificationDocumentSyntax enforces the public
-// model-verification-batch-v2 schema syntax, apart from each verdict's
-// optional check. A version 1 document, which has no check, is accepted too.
+// model-verification-batch-v1 schema syntax. A model-verification-batch-v2
+// document is accepted too; the optional check of its verdicts is not read.
 func ValidateVerificationDocumentSyntax(payload []byte) error {
 	if err := rejectDuplicateCandidateJSONKeys(payload); err != nil {
 		if errors.Is(err, ErrDuplicateCandidateDocumentKey) {

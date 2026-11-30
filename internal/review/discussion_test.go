@@ -133,7 +133,7 @@ func TestDiscussionRequestCarriesTheFindingAndTheMessage(t *testing.T) {
 		t.Fatalf("candidates = %s", fields["candidates"])
 	}
 	system, err := TrustedModelRequestInstructions(request.Payload())
-	if err != nil || system != discussionOutputInstructions || !strings.HasSuffix(system, discussionSentence) || !strings.Contains(system, reviewerNoteVerificationSentence) || strings.Contains(system, testAuthoringVerificationSentence) {
+	if err != nil || system != discussionOutputInstructions || !strings.HasSuffix(system, discussionSentence) || !strings.Contains(system, reviewerNoteVerificationSentence) || strings.Contains(system, checkAuthoringTestSentence) {
 		t.Fatal("the discussion request does not bind the discussion contract")
 	}
 	if got := modelInstructionsIdentity(discussionOutputInstructions); got != discussionInstructionsIdentity {

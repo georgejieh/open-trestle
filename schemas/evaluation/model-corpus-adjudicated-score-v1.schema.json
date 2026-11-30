@@ -712,6 +712,9 @@
         },
         "verification": {
           "$ref": "#/$defs/token_count"
+        },
+        "check_writing": {
+          "$ref": "#/$defs/token_count"
         }
       },
       "if": {
@@ -749,7 +752,7 @@
           ]
         }
       },
-      "description": "A version 6 result's token_usage: the total over every route attempt the run claimed, and the generation and verification shares."
+      "description": "A version 6 result's token_usage: the total over every route attempt the run claimed, and the generation and verification shares, with the check_writing share of a run that asked for model-written checks."
     },
     "run": {
       "type": "object",
