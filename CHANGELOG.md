@@ -6,6 +6,9 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Added
 
+- `action.yml` is a GitHub Action: `uses: georgejieh/open-trestle@TAG` installs the release, runs
+  `trestle review` on a pull request, and writes SARIF, a job summary and outputs. It is untested
+  on GitHub. See [GitHub pull-request review](docs/github-pr-review.md).
 - The desktop app shows the web UI in its own window on Linux and Windows. It lists the recent
   repositories, runs `trestle ui` in the one you choose, and stops it when you switch repository or
   quit. It is built from source for now. See [desktop app](docs/desktop-app.md).

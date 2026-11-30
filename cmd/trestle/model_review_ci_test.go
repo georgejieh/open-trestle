@@ -472,10 +472,9 @@ func TestExampleGitHubWorkflowIsWellFormed(t *testing.T) {
 	}
 	text := string(data)
 	for _, want := range []string{
-		"pull_request:", "fetch-depth: 0", "contents: read", "pull-requests: write", "security-events: write",
-		"--format sarif", "--exit-code-policy", "github.event.pull_request.base.sha", "github.event.pull_request.head.sha",
-		"github/codeql-action/upload-sarif@", "reviewdog", "GITHUB_STEP_SUMMARY", "OLLAMA_API_KEY", "PLACEHOLDER",
-		"tools/vulnerability_gate.py --staging .container", "install --destdir", "--repository-checks",
+		"pull_request:", "fetch-depth: 0", "contents: read", "pull-requests: write", "security-events: write", "reviewdog/action-setup@",
+		"uses: georgejieh/open-trestle@", "steps.review.outputs.run-succeeded", "github.event.pull_request.head.sha",
+		"github/codeql-action/upload-sarif@", "OPEN_TRESTLE_PROVIDER_OLLAMA_CLOUD", "OLLAMA_API_KEY", "PLACEHOLDER",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("example workflow lacks %q", want)
@@ -493,7 +492,7 @@ func TestExampleGitHubWorkflowIsWellFormed(t *testing.T) {
 	if err != nil {
 		t.Skip("python3 not installed; structural checks only")
 	}
-	command := exec.Command(python, "-I", "-c", "import sys\ntry:\n import yaml\nexcept ImportError:\n sys.exit(3)\ndoc=yaml.safe_load(open(sys.argv[1]))\nassert isinstance(doc.get('jobs'),dict) and len(doc['jobs']['review']['steps'])>3\n", path)
+	command := exec.Command(python, "-I", "-c", "import sys\ntry:\n import yaml\nexcept ImportError:\n sys.exit(3)\ndoc=yaml.safe_load(open(sys.argv[1]))\nassert isinstance(doc.get('jobs'),dict) and len(doc['jobs']['review']['steps'])>=3\n", path)
 	if err := command.Run(); err != nil {
 		var exit *exec.ExitError
 		if asExit(err, &exit) && exit.ExitCode() == 3 {
@@ -509,4 +508,58 @@ func asExit(err error, target **exec.ExitError) bool {
 		*target = exit
 	}
 	return ok
+}
+
+// The action must stay a composite action whose scripts take every input and
+// event value through env, run under bash, and never name an API key as an
+// input.
+func TestActionManifestIsWellFormed(t *testing.T) {
+	path := filepath.Join("..", "..", "action.yml")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	for _, want := range []string{
+		"using: composite", "branding:", "set -euo pipefail", "pull_request_target",
+		"output-file:", "exit-code:", "finding-count:", "run-succeeded:", "reviewdog-file:",
+		"--exit-code-policy findings", "install.sh", "install.ps1", "OPEN_TRESTLE_PROVIDER_OLLAMA_CLOUD",
+		"OPEN_TRESTLE_PROVIDER_OPENROUTER", "fetch-depth: 0",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("action.yml lacks %q", want)
+		}
+	}
+	if strings.Contains(text, "\t") {
+		t.Error("YAML must not contain tabs")
+	}
+	for _, line := range strings.Split(text, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "uses:") || strings.HasPrefix(trimmed, "- uses:") {
+			t.Errorf("the composite action should use no other action, or pin it by commit SHA: %q", trimmed)
+		}
+		if strings.HasPrefix(trimmed, "api-key") || strings.HasPrefix(trimmed, "key:") || strings.HasPrefix(trimmed, "token:") {
+			t.Errorf("an API key must not be an input: %q", trimmed)
+		}
+	}
+	// A real YAML parse runs when python3 with PyYAML is present. It checks that
+	// no script text contains an expression and that every script step uses bash.
+	python, err := exec.LookPath("python3")
+	if err != nil {
+		t.Skip("python3 not installed; text checks only")
+	}
+	script := "import sys\ntry:\n import yaml\nexcept ImportError:\n sys.exit(3)\n" +
+		"doc=yaml.safe_load(open(sys.argv[1]))\n" +
+		"assert doc['runs']['using']=='composite'\n" +
+		"for step in doc['runs']['steps']:\n" +
+		" assert '${{' not in step['run'], step.get('name')\n" +
+		" assert step.get('shell')=='bash', step.get('name')\n"
+	command := exec.Command(python, "-I", "-c", script, path)
+	if err := command.Run(); err != nil {
+		var exit *exec.ExitError
+		if asExit(err, &exit) && exit.ExitCode() == 3 {
+			t.Skip("PyYAML not installed; text checks only")
+		}
+		t.Fatalf("action.yml does not parse or breaks the shell rules: %v", err)
+	}
 }

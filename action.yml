@@ -1,0 +1,323 @@
+name: Open Trestle review
+description: Review a pull request with Open Trestle. Writes a SARIF file, a job summary and outputs, and fails the job on verified high or critical findings.
+branding:
+  icon: search
+  color: blue
+
+inputs:
+  version:
+    description: Open Trestle release to install, such as 0.1.0-alpha.1. Default, when the action is used at a tag like v0.1.0-alpha.1, is that release. At any other ref (a branch or a commit SHA) the default is the release this action file pins.
+    required: false
+    default: ''
+  provider:
+    description: Model provider. One of ollama-cloud, openrouter or openrouter-zdr. The API key must be in the environment variable OPEN_TRESTLE_PROVIDER_OLLAMA_CLOUD for ollama-cloud, and OPEN_TRESTLE_PROVIDER_OPENROUTER for the other two. Set it with env on the step that uses this action.
+    required: false
+    default: ollama-cloud
+  generation-model:
+    description: Model that proposes findings.
+    required: true
+  verification-model:
+    description: Model that checks them. It must differ from the generation model.
+    required: true
+  specialists:
+    description: auto or none. When empty, trestle's own default applies, which is auto, the general review and then up to three specialist reviews, each a paid model run. none runs the general review only.
+    required: false
+    default: ''
+
+  repository-checks:
+    description: Runs the repository's own tests in a sandbox on base and head. On Linux the action first runs sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0, which the sandbox needs on Ubuntu 24.04 runners and which stays in effect for the rest of the job. Set to false to skip the tests and leave that setting alone.
+    required: false
+    default: 'true'
+  base:
+    description: Base commit. The review starts at its merge base with head. Default is the pull request base commit.
+    required: false
+    default: ${{ github.event.pull_request.base.sha }}
+  head:
+    description: Head commit. Default is the pull request head commit.
+    required: false
+    default: ${{ github.event.pull_request.head.sha }}
+  format:
+    description: Output format, one of sarif, markdown, json or text. The job summary is written for sarif and markdown. Only sarif sets run-succeeded and finding-count.
+    required: false
+    default: sarif
+  output-file:
+    description: Where to write the review output. A relative path is relative to working-directory. Default is a file in the runner's temporary folder.
+    required: false
+    default: ''
+  fail-on-findings:
+    description: When true, the job fails unless the review exits 0, which means it completed and found no verified high or critical finding. When false, the job fails only if the review did not run to completion.
+    required: false
+    default: 'true'
+  working-directory:
+    description: Folder inside the checkout to run in.
+    required: false
+    default: .
+
+outputs:
+  output-file:
+    description: Absolute path of the review output file.
+    value: ${{ steps.review.outputs.output-file }}
+  exit-code:
+    description: Exit status of trestle review. See docs/exit-codes.md in the Open Trestle repository.
+    value: ${{ steps.review.outputs.exit-code }}
+  finding-count:
+    description: Number of verified findings in the SARIF output. Empty for other formats.
+    value: ${{ steps.review.outputs.finding-count }}
+  run-succeeded:
+    description: true when the SARIF run status is succeeded, false when the review was refused, failed or canceled. Empty for other formats. Upload SARIF to code scanning only when it is true.
+    value: ${{ steps.review.outputs.run-succeeded }}
+  reviewdog-file:
+    description: Path of a copy of the SARIF output whose message text is escaped for GitHub Markdown, for reviewdog's pull request comments. Empty unless format is sarif and the output is valid SARIF.
+    value: ${{ steps.summary.outputs.reviewdog-file }}
+
+runs:
+  using: composite
+  steps:
+    - name: Check the inputs, the runner and the key
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        PROVIDER: ${{ inputs.provider }}
+        GENERATION_MODEL: ${{ inputs.generation-model }}
+        VERIFICATION_MODEL: ${{ inputs.verification-model }}
+        SPECIALISTS: ${{ inputs.specialists }}
+        REPOSITORY_CHECKS: ${{ inputs.repository-checks }}
+        BASE_INPUT: ${{ inputs.base }}
+        HEAD_INPUT: ${{ inputs.head }}
+        FORMAT: ${{ inputs.format }}
+        FAIL_ON_FINDINGS: ${{ inputs.fail-on-findings }}
+      run: |
+        set -euo pipefail
+        fail() { echo "::error::$*"; exit 2; }
+
+        case "$RUNNER_OS" in Linux|Windows) ;; *) fail "Open Trestle releases exist for Linux and Windows only. This runner runs another system." ;; esac
+        [ "$RUNNER_ARCH" = X64 ] || fail "Open Trestle releases are built for amd64 only. This runner uses another architecture."
+        [ "$GITHUB_EVENT_NAME" != pull_request_target ] || fail "Do not run this action on pull_request_target. That event has secrets and would send code from a pull request to a model provider and run it through the repository checks. Use pull_request."
+
+        case "$PROVIDER" in
+          ollama-cloud) key_var=OPEN_TRESTLE_PROVIDER_OLLAMA_CLOUD ;;
+          openrouter|openrouter-zdr) key_var=OPEN_TRESTLE_PROVIDER_OPENROUTER ;;
+          *) fail "provider must be ollama-cloud, openrouter or openrouter-zdr." ;;
+        esac
+        if [ -z "${!key_var:-}" ]; then
+          fail "$key_var is empty. Pass the API key with env on the step that uses this action, from a repository secret. Pull requests from forks get no secrets, so the review cannot run for them."
+        fi
+
+        model_pattern='^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$'
+        for model in "$GENERATION_MODEL" "$VERIFICATION_MODEL"; do
+          case "$model" in YOUR_*) fail "Replace the placeholder model names with real ones." ;; esac
+          [[ "$model" =~ $model_pattern ]] || fail "generation-model and verification-model must be model IDs."
+        done
+        [ "$GENERATION_MODEL" != "$VERIFICATION_MODEL" ] || fail "generation-model and verification-model must differ."
+        case "$SPECIALISTS" in ""|auto|none) ;; *) fail "specialists must be auto or none." ;; esac
+        case "$REPOSITORY_CHECKS" in true|false) ;; *) fail "repository-checks must be true or false." ;; esac
+        case "$FAIL_ON_FINDINGS" in true|false) ;; *) fail "fail-on-findings must be true or false." ;; esac
+        case "$FORMAT" in sarif|markdown|json|text) ;; *) fail "format must be sarif, markdown, json or text." ;; esac
+
+        git rev-parse --is-inside-work-tree > /dev/null 2>&1 || fail "working-directory is not inside a Git checkout. Run actions/checkout first."
+        [ -n "$BASE_INPUT" ] && [ -n "$HEAD_INPUT" ] || fail "No base or head commit. This is not a pull_request event, so set the base and head inputs."
+        case "$BASE_INPUT" in -*) fail "base must be a commit." ;; esac
+        case "$HEAD_INPUT" in -*) fail "head must be a commit." ;; esac
+        base_sha="$(git rev-parse --verify --quiet "$BASE_INPUT^{commit}")" || fail "The base commit is not in the checkout. Use actions/checkout with fetch-depth: 0."
+        head_sha="$(git rev-parse --verify --quiet "$HEAD_INPUT^{commit}")" || fail "The head commit is not in the checkout. Use actions/checkout with fetch-depth: 0."
+        merge_base="$(git merge-base "$base_sha" "$head_sha")" || fail "No merge base between base and head. Use actions/checkout with fetch-depth: 0."
+        [[ "$merge_base" =~ ^[0-9a-f]{40,64}$ ]] || fail "Unexpected merge base output."
+        [ "$merge_base" != "$head_sha" ] || fail "Nothing to review: the head commit is already part of the base."
+
+        tmp="$RUNNER_TEMP"
+        if [ "$RUNNER_OS" = Windows ]; then tmp="$(cygpath -m "$RUNNER_TEMP")"; fi
+        {
+          echo "TRESTLE_TMP=$tmp"
+          echo "TRESTLE_KEY_VAR=$key_var"
+          echo "TRESTLE_BASE=$merge_base"
+          echo "TRESTLE_HEAD=$head_sha"
+        } >> "$GITHUB_ENV"
+
+    - name: Install Open Trestle
+      shell: bash
+      env:
+        VERSION_INPUT: ${{ inputs.version }}
+        ACTION_REF: ${{ github.action_ref }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        set -euo pipefail
+        fail() { echo "::error::$*"; exit 2; }
+
+        # Release used when the action is not called at a release tag.
+        pinned=0.1.0-alpha.1
+        semver='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$'
+        version="$VERSION_INPUT"
+        if [ -z "$version" ]; then
+          version="$pinned"
+          case "$ACTION_REF" in v[0-9]*) [[ "${ACTION_REF#v}" =~ $semver ]] && version="${ACTION_REF#v}" ;; esac
+        fi
+        version="${version#v}"
+        [[ "$version" =~ $semver ]] || fail "version must be a release such as 0.1.0-alpha.1."
+        echo "Installing Open Trestle $version"
+
+        # The install scripts of this action's own checkout download the release
+        # archive and SHA256SUMS, stop on a SHA-256 mismatch, and run
+        # trestle build-info, which must report the version.
+        dest="$TRESTLE_TMP/open-trestle"
+        mkdir -p "$dest"
+        if [ "$RUNNER_OS" = Windows ]; then
+          OPEN_TRESTLE_INSTALL_ROOT="$(cygpath -w "$dest/root")" \
+            powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass \
+            -File "$(cygpath -w "$ACTION_PATH/install.ps1")" -Version "$version" -NoModifyPath
+          cygpath -w "$dest/root/$version/bin" >> "$GITHUB_PATH"
+        else
+          OPEN_TRESTLE_INSTALL_ROOT="$dest/root" OPEN_TRESTLE_BIN_DIR="$dest/bin" \
+            bash "$ACTION_PATH/install.sh" --version "$version"
+          echo "$dest/bin" >> "$GITHUB_PATH"
+        fi
+
+    - name: Set up the review
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        PROVIDER: ${{ inputs.provider }}
+        GENERATION_MODEL: ${{ inputs.generation-model }}
+        VERIFICATION_MODEL: ${{ inputs.verification-model }}
+        SPECIALISTS: ${{ inputs.specialists }}
+        REPOSITORY_CHECKS: ${{ inputs.repository-checks }}
+      run: |
+        set -euo pipefail
+
+        if [ "$REPOSITORY_CHECKS" = true ] && [ "$RUNNER_OS" = Linux ]; then
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+        fi
+
+        args=(
+          init --no-input --directory "$TRESTLE_TMP/trestle-setup"
+          --provider "$PROVIDER" --base "$TRESTLE_BASE" --head "$TRESTLE_HEAD"
+          --generation-model "$GENERATION_MODEL" --verification-model "$VERIFICATION_MODEL"
+          --credential-env "$TRESTLE_KEY_VAR" --declare-remote-route
+          --tenant ci --repository "${GITHUB_REPOSITORY#*/}"
+          --repository-authority "${GITHUB_SERVER_URL#*://}"
+          --repository-namespace "${GITHUB_REPOSITORY%%/*}" --repository-name "${GITHUB_REPOSITORY#*/}"
+        )
+        if [ -n "$SPECIALISTS" ]; then args+=(--specialists "$SPECIALISTS"); fi
+        if [ "$PROVIDER" = ollama-cloud ]; then
+          args+=(
+            --context-tokens 128000 --output-tokens 8192
+            --input-micro-usd-per-million-tokens 0 --output-micro-usd-per-million-tokens 0
+          )
+        fi
+        if [ "$REPOSITORY_CHECKS" = true ]; then args+=(--checks); fi
+
+        trestle "${args[@]}" < /dev/null
+
+    - name: Run the review
+      id: review
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        FORMAT: ${{ inputs.format }}
+        OUTPUT_FILE: ${{ inputs.output-file }}
+        REPOSITORY_CHECKS: ${{ inputs.repository-checks }}
+        OPEN_TRESTLE_UPDATE_CHECK: 'off'
+      run: |
+        set -euo pipefail
+        fail() { echo "::error::$*"; exit 2; }
+
+        case "$FORMAT" in sarif) ext=sarif ;; markdown) ext=md ;; json) ext=json ;; *) ext=txt ;; esac
+        out="${OUTPUT_FILE:-$TRESTLE_TMP/open-trestle.$ext}"
+        case "$out" in /*|[A-Za-z]:*) ;; *) out="$PWD/$out" ;; esac
+        mkdir -p "$(dirname "$out")"
+        checks_flag=--no-checks
+        if [ "$REPOSITORY_CHECKS" = true ]; then checks_flag=--checks; fi
+
+        # The review exits non-zero for a blocked or inconclusive result, so the
+        # status is recorded here and the last step decides whether the job fails.
+        set +e
+        trestle review --directory "$TRESTLE_TMP/trestle-setup" \
+          --base "$TRESTLE_BASE" --head "$TRESTLE_HEAD" \
+          --format "$FORMAT" --exit-code-policy findings "$checks_flag" \
+          < /dev/null > "$out" 2> "$TRESTLE_TMP/review.stderr"
+        status=$?
+        set -e
+        cat "$TRESTLE_TMP/review.stderr" >&2
+
+        count=""
+        succeeded=""
+        summary=none
+        if [ "$FORMAT" = sarif ]; then
+          command -v jq > /dev/null 2>&1 || fail "jq is required to read the SARIF output and was not found."
+          if jq -e '.version == "2.1.0"' "$out" > /dev/null 2>&1; then
+            summary=sarif
+            count="$(jq '.runs[0].results | length' "$out")"
+            if jq -e '.runs[0].properties.trestleRunStatus == "succeeded"' "$out" > /dev/null 2>&1; then
+              succeeded=true
+            else
+              succeeded=false
+            fi
+          else
+            succeeded=false
+          fi
+        elif [ "$FORMAT" = markdown ] && [ -s "$out" ]; then
+          summary=markdown
+        fi
+
+        if [ "$RUNNER_OS" = Windows ]; then out="$(cygpath -m "$out")"; fi
+        {
+          echo "output-file=$out"
+          echo "exit-code=$status"
+          echo "finding-count=$count"
+          echo "run-succeeded=$succeeded"
+          echo "summary=$summary"
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Write the job summary
+      id: summary
+      if: ${{ always() && steps.review.outcome == 'success' }}
+      shell: bash
+      env:
+        SUMMARY: ${{ steps.review.outputs.summary }}
+        OUTPUT_PATH: ${{ steps.review.outputs.output-file }}
+        EXIT_CODE: ${{ steps.review.outputs.exit-code }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        set -euo pipefail
+
+        module_dir="$ACTION_PATH/action"
+        if [ "$RUNNER_OS" = Windows ]; then module_dir="$(cygpath -m "$module_dir")"; fi
+
+        # Finding text, fix guidance and paths are model output and repository
+        # text. The SARIF summary escapes them through action/trestle-markdown.jq,
+        # the same module writes the escaped copy for reviewdog, and the Markdown format is escaped by trestle itself.
+        case "$SUMMARY" in
+          sarif)
+            jq -r -L "$module_dir" 'include "trestle-markdown"; trestle_summary' "$OUTPUT_PATH" >> "$GITHUB_STEP_SUMMARY"
+            # reviewdog comments are Markdown too, so it reads a copy with escaped message text.
+            jq -L "$module_dir" 'include "trestle-markdown"; trestle_reviewdog' "$OUTPUT_PATH" > "$OUTPUT_PATH.reviewdog.sarif"
+            echo "reviewdog-file=$OUTPUT_PATH.reviewdog.sarif" >> "$GITHUB_OUTPUT"
+            ;;
+          markdown) cat "$OUTPUT_PATH" >> "$GITHUB_STEP_SUMMARY" ;;
+          *) printf '## Open Trestle review\n\nNo summary could be written. trestle review exited with status %s.\n' "$EXIT_CODE" >> "$GITHUB_STEP_SUMMARY" ;;
+        esac
+
+    - name: Fail the job from the review result
+      if: ${{ always() && steps.review.outcome == 'success' }}
+      shell: bash
+      env:
+        FORMAT: ${{ inputs.format }}
+        FAIL_ON_FINDINGS: ${{ inputs.fail-on-findings }}
+        EXIT_CODE: ${{ steps.review.outputs.exit-code }}
+        RUN_SUCCEEDED: ${{ steps.review.outputs.run-succeeded }}
+      run: |
+        set -euo pipefail
+
+        echo "trestle review exit status: $EXIT_CODE"
+        if [ "$FAIL_ON_FINDINGS" = true ]; then
+          if [ "$EXIT_CODE" != 0 ]; then
+            echo "::error::The review did not finish with exit status 0. 4 means a verified high or critical finding or a refusal, 3 means the review was inconclusive, and 1 or 2 mean it failed. Read the job summary and the log."
+            exit 1
+          fi
+        elif [ "$FORMAT" = sarif ]; then
+          if [ "$RUN_SUCCEEDED" != true ]; then
+            echo "::error::The review did not run to completion. Read the log."
+            exit 1
+          fi
+        else
+          case "$EXIT_CODE" in 1|2) echo "::error::The review failed. Read the log."; exit 1 ;; esac
+        fi

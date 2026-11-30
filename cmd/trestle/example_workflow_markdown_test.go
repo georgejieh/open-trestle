@@ -12,42 +12,7 @@ import (
 	"github.com/georgejieh/open-trestle/localreview"
 )
 
-// exampleWorkflowMarkdownModule extracts the jq module the example workflow
-// writes with a heredoc, with the YAML block indentation removed, exactly as
-// the runner's shell receives it, and the rest of the workflow without it.
-func exampleWorkflowMarkdownModule(t *testing.T, workflow string) (module, outside string) {
-	t.Helper()
-	lines := strings.Split(workflow, "\n")
-	start := -1
-	for index, line := range lines {
-		if strings.Contains(line, `cat > "$RUNNER_TEMP/trestle-markdown.jq" <<'JQ'`) {
-			start = index
-			break
-		}
-	}
-	if start < 0 {
-		t.Fatal("the example workflow does not write the Markdown escaping module")
-	}
-	indent := lines[start][:len(lines[start])-len(strings.TrimLeft(lines[start], " "))]
-	var body []string
-	for offset, line := range lines[start+1:] {
-		if strings.TrimSpace(line) == "JQ" {
-			if line != indent+"JQ" {
-				t.Fatalf("the heredoc terminator is not at the block indentation: %q", line)
-			}
-			rest := append(append([]string{}, lines[:start+1]...), lines[start+2+offset:]...)
-			return strings.Join(body, "\n") + "\n", strings.Join(rest, "\n")
-		}
-		if line != "" && !strings.HasPrefix(line, indent) {
-			t.Fatalf("a module line is outside the run block: %q", line)
-		}
-		body = append(body, strings.TrimPrefix(line, indent))
-	}
-	t.Fatal("the heredoc is not terminated")
-	return "", ""
-}
-
-// runExampleJQ runs jq with the module directory, as the workflow does.
+// runExampleJQ runs jq with the module directory, as the action does.
 func runExampleJQ(t *testing.T, jq, dir string, args ...string) []byte {
 	t.Helper()
 	command := exec.Command(jq, append([]string{"-L", dir}, args...)...)
@@ -60,39 +25,45 @@ func runExampleJQ(t *testing.T, jq, dir string, args ...string) []byte {
 	return stdout.Bytes()
 }
 
-// The example workflow puts SARIF message text (model output), fix guidance
-// and paths into GitHub Markdown in the job summary and, through reviewdog,
-// in pull-request comments. Its jq module escapes them with the same rules
-// as localreview.MarkdownText and MarkdownCode, which this test checks byte
-// for byte, offline, against crafted SARIF with Markdown, HTML, mentions and
-// bare URLs.
-func TestExampleWorkflowEscapesUntrustedText(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("..", "..", "examples", "github-actions", "open-trestle-review.yml"))
+// The action puts SARIF message text (model output), fix guidance and paths
+// into GitHub Markdown in the job summary and, through reviewdog, in
+// pull-request comments. Its jq module escapes them with the
+// same rules as localreview.MarkdownText and MarkdownCode, which this test
+// checks byte for byte, offline, against crafted SARIF with Markdown, HTML,
+// mentions and bare URLs.
+func TestActionEscapesUntrustedText(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "action.yml"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	workflow := string(data)
-	module, outside := exampleWorkflowMarkdownModule(t, workflow)
-	// The workflow runs exactly these filters, and reviewdog reads the
-	// escaped copy; no other step interpolates message text.
-	for _, want := range []string{
-		`jq -L "$RUNNER_TEMP" 'include "trestle-markdown"; trestle_reviewdog' "$RUNNER_TEMP/open-trestle.sarif" > "$RUNNER_TEMP/open-trestle.reviewdog.sarif"`,
-		`-filter-mode=added -fail-level=none < "$RUNNER_TEMP/open-trestle.reviewdog.sarif"`,
-		`jq -r -L "$RUNNER_TEMP" 'include "trestle-markdown"; trestle_summary' "$RUNNER_TEMP/open-trestle.sarif" >> "$GITHUB_STEP_SUMMARY"`,
-	} {
-		if !strings.Contains(workflow, want) {
-			t.Fatalf("the example workflow lacks %q", want)
-		}
+	// The action renders the summary with exactly this filter, and no other
+	// step reads message text.
+	if !strings.Contains(string(data), `jq -r -L "$module_dir" 'include "trestle-markdown"; trestle_summary' "$OUTPUT_PATH" >> "$GITHUB_STEP_SUMMARY"`) {
+		t.Fatal("action.yml does not render the summary through the escaping module")
 	}
-	if strings.Contains(outside, ".message.text") || strings.Contains(outside, "trestleFixGuidance") || strings.Contains(outside, `< "$RUNNER_TEMP/open-trestle.sarif"`) {
-		t.Fatal("a workflow step outside the escaping module reads untrusted SARIF text")
+	if !strings.Contains(string(data), `jq -L "$module_dir" 'include "trestle-markdown"; trestle_reviewdog' "$OUTPUT_PATH" > "$OUTPUT_PATH.reviewdog.sarif"`) {
+		t.Fatal("action.yml does not write the escaped copy that reviewdog reads")
+	}
+	example, err := os.ReadFile(filepath.Join("..", "..", "examples", "github-actions", "open-trestle-review.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(example), `-filter-mode=added -fail-level=none < "$REVIEWDOG_FILE"`) || !strings.Contains(string(example), "steps.review.outputs.reviewdog-file") {
+		t.Fatal("the example workflow does not feed reviewdog the escaped copy")
+	}
+	if strings.Contains(string(data), ".message.text") || strings.Contains(string(data), "trestleFixGuidance") {
+		t.Fatal("an action step outside the escaping module reads untrusted SARIF text")
+	}
+	module, err := os.ReadFile(filepath.Join("..", "..", "action", "trestle-markdown.jq"))
+	if err != nil {
+		t.Fatal(err)
 	}
 	jq, err := exec.LookPath("jq")
 	if err != nil {
-		t.Skip("jq is not installed; the workflow text checks above still ran")
+		t.Skip("jq is not installed; the action text checks above still ran")
 	}
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "trestle-markdown.jq"), []byte(module), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "trestle-markdown.jq"), module, 0o600); err != nil {
 		t.Fatal(err)
 	}
 
