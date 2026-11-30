@@ -17,11 +17,15 @@ screen is also a command: `trestle review`, `trestle status`, `trestle doctor`,
 
 ## Home
 
-The home screen shows the setup, with the models, where reviews run, the key,
-this month's spending and any newer release. A row that needs action is marked
-`✗` or `!`, with the command that fixes it beneath it. With the setup are the
-recent reviews of this repository, newest first, with their result and cost. A
-review that did not run says why at the top.
+The home screen shows the setup, with the models, where reviews run, the key
+and any newer release. A row that needs action is marked `✗` or `!`, with the
+command that fixes it beneath it. Below it is what each API key of the setup
+spent of its limit, as [`trestle usage`](spending-limits.md#seeing-the-state)
+works it out, with the command that sets the limit when there is room for it. It
+is read from the usage folder only, so it leaves out OpenRouter's own figures,
+which `u` shows. A setup without an API key has no spending. With the setup are
+the recent reviews of this repository, newest first, with their result and cost.
+A review that did not run says why at the top.
 
 | Key | Action |
 | --- | --- |
@@ -74,12 +78,13 @@ opens its findings.
 
 ## Findings
 
-The findings are listed by rank, with their severity, title and place. The
-selected finding shows its claim, where it comes from, the reviewers that found
-it, its code, the suggested fix and any model-written test that proves it. What
-else the review says follows: why it did not finish, reviewers that stopped, the
-test regressions that the repository's own checks found, and your note. An
-advisory finding and one withdrawn by its discussion are marked in the list.
+The top line names the reviewed branch, when the review kept it. The findings
+are listed by rank, with their severity, title and place. The selected finding
+shows its claim, where it comes from, the reviewers that found it, its code, the
+suggested fix and any model-written test that proves it. What else the review
+says follows: why it did not finish, reviewers that stopped, the test
+regressions that the repository's own checks found, and your note. An advisory
+finding and one withdrawn by its discussion are marked in the list.
 
 The code comes from the reviewed commit in the repository's objects, not from
 your working tree, with a bar beside the finding's lines. A finding on removed

@@ -108,7 +108,7 @@ func TestFilterEligibleRoutesRetainsOperationalAndCostRejections(t *testing.T) {
 		newObservedRoute(t, 7, provider.ProviderZoneLocal, provider.ContentLoggingDisabled, provider.RouteRegistryApproved, provider.NewUnknownRoutePricing(), provider.RouteHealthHealthy, provider.RouteQuotaAvailable, 128_005, 16_000, provider.ModelFeatureStructuredOutput),
 		newObservedRoute(t, 7, provider.ProviderZoneLocal, provider.ContentLoggingDisabled, provider.RouteRegistryApproved, over, provider.RouteHealthHealthy, provider.RouteQuotaAvailable, 128_006, 16_000, provider.ModelFeatureStructuredOutput),
 	}
-	result, err := FilterEligibleRoutes(input, budget, 7, routes)
+	result, err := FilterEligibleRoutes(input, budget, 7, routes, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +149,7 @@ func TestFilterEligibleRoutesPreservesGateOrder(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			route := newObservedRoute(t, 1, test.zone, provider.ContentLoggingDisabled, test.status, over, test.health, provider.RouteQuotaAvailable, 128_000, 16_000, provider.ModelFeatureStructuredOutput)
-			result, err := FilterEligibleRoutes(input, budget, 1, []ObservedRouteCandidate{route})
+			result, err := FilterEligibleRoutes(input, budget, 1, []ObservedRouteCandidate{route}, nil)
 			if err != nil || len(result.RejectedRoutes()) != 1 || result.RejectedRoutes()[0].Reason() != test.want {
 				t.Fatalf("FilterEligibleRoutes() = (%#v, %v), want %v", result, err, test.want)
 			}
@@ -163,11 +163,11 @@ func TestFilterEligibleRoutesCanonicalizesAndDefendsResults(t *testing.T) {
 	free, _ := provider.NewRoutePricing(0, 0)
 	first := newObservedRoute(t, 3, provider.ProviderZoneLocal, provider.ContentLoggingDisabled, provider.RouteRegistryApproved, free, provider.RouteHealthHealthy, provider.RouteQuotaAvailable, 128_000, 16_000, provider.ModelFeatureStructuredOutput)
 	second := newObservedRoute(t, 3, provider.ProviderZoneLocal, provider.ContentLoggingDisabled, provider.RouteRegistryApproved, free, provider.RouteHealthHealthy, provider.RouteQuotaAvailable, 129_000, 16_000, provider.ModelFeatureStructuredOutput)
-	forward, err := FilterEligibleRoutes(input, budget, 3, []ObservedRouteCandidate{first, second})
+	forward, err := FilterEligibleRoutes(input, budget, 3, []ObservedRouteCandidate{first, second}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	reverse, err := FilterEligibleRoutes(input, budget, 3, []ObservedRouteCandidate{second, first})
+	reverse, err := FilterEligibleRoutes(input, budget, 3, []ObservedRouteCandidate{second, first}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,13 +212,13 @@ func TestFilterEligibleRoutesRejectsInvalidCollections(t *testing.T) {
 		{name: "duplicate", input: input, budget: budget, revision: 1, routes: []ObservedRouteCandidate{valid, valid}, want: ErrDuplicateRouteCandidate},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			result, err := FilterEligibleRoutes(test.input, test.budget, test.revision, test.routes)
+			result, err := FilterEligibleRoutes(test.input, test.budget, test.revision, test.routes, nil)
 			if !errors.Is(err, test.want) || result.RequestIdentity() != "" || result.EligibleRoutes() != nil || result.RejectedRoutes() != nil {
 				t.Fatalf("FilterEligibleRoutes() = (%#v, %v), want %v", result, err, test.want)
 			}
 		})
 	}
-	empty, err := FilterEligibleRoutes(input, budget, 1, nil)
+	empty, err := FilterEligibleRoutes(input, budget, 1, nil, nil)
 	if err != nil || empty.RequestIdentity() != input.RequestIdentity() || empty.ReviewScopeIdentity() != input.ReviewScopeIdentity() || empty.RoutingInputIdentity() != input.Identity() || empty.RegistryRevision() != 1 || empty.CostBudget() != budget || empty.EligibleRoutes() != nil || empty.RejectedRoutes() != nil {
 		t.Fatalf("empty eligibility result = (%#v, %v)", empty, err)
 	}
@@ -240,16 +240,28 @@ func TestFilterEligibleRoutesRejectsBudgetAboveApprovedCapacity(t *testing.T) {
 		name                   string
 		inputTokens, maxOutput uint64
 		want                   RouteRejectionReason
-	}{{"output", 1000, 20000, RouteRejectedInsufficientOutput}, {"total context", 120000, 16000, RouteRejectedInsufficientContext}}
+	}{
+		{"output", 1000, 20000, RouteRejectedInsufficientOutput},
+		// 130,000 reserved bytes estimate to 65,000 tokens, over the 64,000
+		// ceiling of a 128,000 window; 128,000 bytes reach it.
+		{"context ceiling", 130000, 16000, RouteRejectedInsufficientContext},
+		{"at the context ceiling", 128000, 16000, 0},
+	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			budget, err := provider.NewModelCostBudget(test.inputTokens, test.maxOutput, 100000)
 			if err != nil {
 				t.Fatal(err)
 			}
-			result, err := FilterEligibleRoutes(input, budget, 1, []ObservedRouteCandidate{route})
+			result, err := FilterEligibleRoutes(input, budget, 1, []ObservedRouteCandidate{route}, nil)
 			if err != nil {
 				t.Fatal(err)
+			}
+			if test.want == 0 {
+				if len(result.EligibleRoutes()) != 1 || result.Validate() != nil {
+					t.Fatalf("result=%#v", result)
+				}
+				return
 			}
 			if len(result.EligibleRoutes()) != 0 || len(result.RejectedRoutes()) != 1 || result.RejectedRoutes()[0].Reason() != test.want {
 				t.Fatalf("result=%#v", result)

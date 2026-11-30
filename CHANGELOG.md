@@ -6,6 +6,9 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Added
 
+- The desktop app shows the web UI in its own window on Linux and Windows. It lists the recent
+  repositories, runs `trestle ui` in the one you choose, and stops it when you switch repository or
+  quit. It is built from source for now. See [desktop app](docs/desktop-app.md).
 - `trestle ui` opens a local web UI in the browser with the home, a review with live progress, the
   findings next to their code, and the doctor checks. It listens on `127.0.0.1` only and needs a key
   for each session. See [web UI](docs/web-ui.md).
@@ -31,6 +34,19 @@ All notable changes to released versions of Open Trestle will be documented in t
   `trestle discuss` does, for past reviews and one that just finished: a multi-line message, an
   optional re-check, and the answer with its verdict and cost. See
   [terminal app](docs/terminal-app.md#discussing-a-finding).
+- The web UI discusses a finding with the checker beside the finding, as `trestle discuss` does. An
+  answer on its way carries on when the page reloads, and stopping `trestle ui` waits for the review
+  and the answer it stops, so that a request already sent is counted. See
+  [web UI](docs/web-ui.md#discussing-a-finding).
+- The homes of the web UI and the terminal app show what each API key of the setup spent of its
+  limit, as `trestle usage` works it out, with a meter and the command that sets the limit. They
+  read only the usage folder. See [web UI](docs/web-ui.md) and
+  [terminal app](docs/terminal-app.md).
+- The web UI searches the commands, the reviews of the history and their findings, with Ctrl-K
+  (Cmd-K on a Mac), `/` or the search field in the sidebar. See [web UI](docs/web-ui.md#search).
+- The web UI sets a repository up in five steps, with the same questions, checks and saved files as
+  `trestle init`, and changes a saved setup. Nothing is saved until the last step, and a key typed
+  there goes to the credential store only. See [web UI](docs/web-ui.md#setup).
 - `trestle review` and the first review of `trestle init` end by printing how long the review took,
   for example `Review took 2m 14s.`, on standard error. Standard output is unchanged.
 - `trestle update` shows a spinner with the elapsed time while it downloads and verifies a release.
@@ -46,7 +62,8 @@ All notable changes to released versions of Open Trestle will be documented in t
   the base tree, and the `drift_auditor` specialist compares the change with them. See
   [project intent documents](docs/local-model-review.md#project-intent-documents).
 - `trestle review` keeps each finished review in the repository's review history, the 50 newest
-  in the setup folder's `reviews` folder. See [environment and files](docs/environment-and-files.md).
+  in the setup folder's `reviews` folder, with the name of the reviewed branch, which titles the
+  review in the web UI and the terminal app. See [environment and files](docs/environment-and-files.md).
 
 ### Changed
 
@@ -59,9 +76,18 @@ All notable changes to released versions of Open Trestle will be documented in t
   `Check 1 was discarded: it did not show a regression.`
 - The setup summary of `trestle init` shows the most a review can cost with answer retries and with
   its specialist reviews, not only the cost of the general review's two requests.
+- The review context budget is in tokens. Every model request has a ceiling of 100,000 input
+  tokens, or half the window of a model with a window of 200,000 tokens or less, and input plus the
+  output allowance must fit the window. Token counts are estimated per route from the bytes the model
+  receives and corrected from the usage the provider reports; the setup keeps each route's ratio in
+  `token-ratios.json`. The walkthrough shows `budget N tokens (basis), M used`, and the
+  `route_context_insufficient` hint gives the estimate. See
+  [review context](docs/local-model-review.md#review-context).
 
 ### Fixed
 
+- The command that `trestle doctor` gives to set a spending limit names the provider with
+  `--provider` when the key's variable does not have a provider's usual name.
 - `trestle init` also looks for a llama.cpp server on port 9931, the server's current default, as
   well as on 8080.
 - A review is no longer refused with `provider_request_rejected` when the checker model accepts

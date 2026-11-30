@@ -82,17 +82,26 @@ func initProviderChoices() ([]initProviderInfo, []string) {
 	return menu, labels
 }
 
+// initOllamaCloudRoutes are the ways to reach Ollama Cloud, the key first.
+var initOllamaCloudRoutes = []string{"With an Ollama Cloud API key", "Through the Ollama app on this machine, signed in with ollama signin (no API key)"}
+
+// ollamaAppAnswers reports whether an Ollama app answers on this machine.
+func (w *initWizard) ollamaAppAnswers() bool {
+	endpoint := ollamaSigninDefaultBaseURL
+	if value := w.flags["endpoint"]; value != "" {
+		endpoint = value
+	}
+	_, answered, _ := ollamaReadTags(w.ctx, endpoint)
+	return answered
+}
+
 // chooseOllamaCloudRoute asks how to reach Ollama Cloud: with an API key, or
 // through the local Ollama app signed in with `ollama signin`. It asks only
 // when an Ollama app answers on this machine; otherwise the key route is
 // used. previous is the provider chosen before, which sets the default.
 func (w *initWizard) chooseOllamaCloudRoute(previous string) error {
 	signin := initProviders[slices.IndexFunc(initProviders, func(p initProviderInfo) bool { return p.key == ollamaSigninProvider })]
-	endpoint := ollamaSigninDefaultBaseURL
-	if value := w.flags["endpoint"]; value != "" {
-		endpoint = value
-	}
-	if _, answered, _ := ollamaReadTags(w.ctx, endpoint); !answered {
+	if !w.ollamaAppAnswers() {
 		w.say("  Ollama Cloud with an API key. To use the Ollama app on this machine instead, start it, sign in with ollama signin and run trestle init again.")
 		return nil
 	}
@@ -100,7 +109,7 @@ func (w *initWizard) chooseOllamaCloudRoute(previous string) error {
 	if previous == ollamaSigninProvider {
 		current = 1
 	}
-	index, err := w.prompt.choose("How should Open Trestle reach Ollama Cloud?", []string{"With an Ollama Cloud API key", "Through the Ollama app on this machine, signed in with ollama signin (no API key)"}, current)
+	index, err := w.prompt.choose("How should Open Trestle reach Ollama Cloud?", initOllamaCloudRoutes, current)
 	if err != nil {
 		return err
 	}
@@ -128,10 +137,14 @@ var initEarlierLocalServers = []struct{ name, endpoint string }{
 var initStringFlags = []string{"directory", "base", "head", "provider", "endpoint", "verification-endpoint", "transport", "generation-model", "verification-model", "credential-env", "owner", "tenant", "repository", "repository-authority", "repository-namespace", "repository-name", "context-tokens", "output-tokens", "max-output-tokens", "input-micro-usd-per-million-tokens", "output-micro-usd-per-million-tokens", "max-cost-micro-usd", "spending-limit", "spending-alert", "specialists", "generation-provider-slug", "verification-provider-slug", "generation-model-evidence", "verification-model-evidence", "broker-evidence", "account-evidence", "evidence-retrieved-at", "reviewed-at", "valid-from", "valid-until"}
 var initBoolFlags = []string{"no-input", "run-review", "checks", "allow-local-probe", "declare-local-capabilities", "declare-remote-route", "without-zdr", "declare-opencode-go-account", "declare-ollama-cloud-signin"}
 
-// initStop ends the wizard with a plain-language reason and exit code.
+// initStop ends the wizard with a plain-language reason and exit code. A form
+// shows reason and commands, when set, instead of the message, which also
+// says what to do next in the terminal.
 type initStop struct {
-	code    int
-	message string
+	code     int
+	message  string
+	reason   string
+	commands []string
 }
 
 func (s *initStop) Error() string { return s.message }
@@ -169,6 +182,7 @@ type initWizard struct {
 	out                     io.Writer
 	errOut                  io.Writer
 	prompt                  *initPrompter
+	form                    *initForm // a form's questions and answers instead of a prompt
 	flags                   map[string]string
 	bools                   map[string]bool
 	missing                 []string
@@ -452,6 +466,9 @@ type initQuestion struct {
 }
 
 func (w *initWizard) answer(q initQuestion) (string, error) {
+	if w.form != nil {
+		return w.form.answer(q, w.flags), nil
+	}
 	if raw, ok := w.flags[q.flag]; ok {
 		validate := q.validate
 		if q.validateFlag != nil {
@@ -478,6 +495,30 @@ func (w *initWizard) confirm(question string, defaultYes, noInput bool) (bool, e
 		return noInput, nil
 	}
 	return w.prompt.confirm(question, defaultYes)
+}
+
+// confirmAs is confirm for a question that a form shows as a field.
+func (w *initWizard) confirmAs(field, question string, defaultYes, noInput bool) (bool, error) {
+	if w.form != nil {
+		return w.form.confirm(field, question, defaultYes, w.flags), nil
+	}
+	return w.confirm(question, defaultYes, noInput)
+}
+
+// asks reports whether a person answers, in a terminal or in a form. Model
+// lists are read for them only.
+func (w *initWizard) asks() bool { return w.prompt != nil || w.form != nil }
+
+// tell says text after lead, and shows it in a form.
+func (w *initWizard) tell(lead, text string) {
+	w.say("%s%s", lead, text)
+	w.form.note(text, false)
+}
+
+// warn is tell for something to look at.
+func (w *initWizard) warn(lead, text string) {
+	w.say("%s%s", lead, text)
+	w.form.note(text, true)
 }
 
 // initDeclaration is one operator declaration. Its facts are read when it is
@@ -618,7 +659,15 @@ func initValidateDirectory(value string) (string, error) {
 	return absolute, nil
 }
 
+const (
+	initBaseQuestion = "Base: the starting point to compare against"
+	initHeadQuestion = "Head: the commit with your changes"
+)
+
 func (w *initWizard) stepSelection() error {
+	if w.form != nil {
+		return w.formSelection()
+	}
 	w.header(1, "What will be reviewed")
 	normalize := func(value string) (string, error) { return initNormalizeSelection(w.ctx, w.checkout, value) }
 	_, baseGiven := w.flags["base"]
@@ -648,14 +697,14 @@ func (w *initWizard) stepSelection() error {
 			}
 			var err error
 			if !askBoth {
-				if base, err = w.answer(initQuestion{flag: "base", question: "Base: the starting point to compare against", validate: normalize}); err != nil || base == "" {
+				if base, err = w.answer(initQuestion{flag: "base", question: initBaseQuestion, validate: normalize}); err != nil || base == "" {
 					return err
 				}
 			} else {
-				if base, err = w.prompt.ask("Base: the starting point to compare against", base, normalize); err != nil {
+				if base, err = w.prompt.ask(initBaseQuestion, base, normalize); err != nil {
 					return err
 				}
-				if head, err = w.prompt.ask("Head: the commit with your changes", head, normalize); err != nil {
+				if head, err = w.prompt.ask(initHeadQuestion, head, normalize); err != nil {
 					return err
 				}
 			}
@@ -734,13 +783,20 @@ func (w *initWizard) sourcePreflight() error {
 	if err == nil {
 		return nil
 	}
-	return initStopf(initExitRefused, "Open Trestle cannot read the selected commits from this repository's Git storage.\n"+
-		"  Detail: %v\n"+
-		"  Reviews read loose objects and ordinary pack files. They do not follow alternates (clones\n"+
-		"  made with --shared or --reference), a multi-pack-index or partial-clone (promisor) packs.\n"+
-		"  Make a separate full copy, then run trestle init inside it (your work must be committed):\n"+
-		"    git clone --no-local --no-hardlinks %s %s\n"+
-		"  Your repository was not changed. Nothing was written.", err, initShellQuote(w.checkout), initShellQuote(w.checkout+"-review"))
+	clone := "git clone --no-local --no-hardlinks " + initShellQuote(w.checkout) + " " + initShellQuote(w.checkout+"-review")
+	const problem = "Open Trestle cannot read the selected commits from this repository's Git storage."
+	return &initStop{
+		code: initExitRefused,
+		message: fmt.Sprintf("%s\n"+
+			"  Detail: %v\n"+
+			"  Reviews read loose objects and ordinary pack files. They do not follow alternates (clones\n"+
+			"  made with --shared or --reference), a multi-pack-index or partial-clone (promisor) packs.\n"+
+			"  Make a separate full copy, then run trestle init inside it (your work must be committed):\n"+
+			"    %s\n"+
+			"  Your repository was not changed. Nothing was written.", problem, err, clone),
+		reason:   fmt.Sprintf("%s Detail: %v. Make a separate full copy, then set that up (your work must be committed).", problem, err),
+		commands: []string{clone},
+	}
 }
 
 // initScannerBlock reports why this binary cannot review at all, or "" when
@@ -905,14 +961,15 @@ func (w *initWizard) remoteModels() error {
 	var models []modelcatalog.Model
 	_, generationGiven := w.flags["generation-model"]
 	_, verificationGiven := w.flags["verification-model"]
-	if catalog := w.a.provider.catalog; catalog != nil && w.prompt != nil && len(w.listed[catalog.URL]) != 0 {
+	if catalog := w.a.provider.catalog; catalog != nil && w.asks() && len(w.listed[catalog.URL]) != 0 {
 		models = w.listed[catalog.URL]
-	} else if catalog != nil && w.prompt != nil && !(generationGiven && verificationGiven) {
+	} else if catalog != nil && (w.form.reads(catalog.URL) || w.prompt != nil && !(generationGiven && verificationGiven)) {
 		host, _ := url.Parse(catalog.URL)
 		w.say("  Fetching the public model list from %s (no code or key is sent)...", host.Host)
 		listed, err := initListModels(w.ctx, *catalog, true, nil)
 		if err != nil || len(listed) == 0 {
-			w.say("  %s Could not read the model list. Type each model ID exactly instead (format: %s).", w.wait, w.a.provider.example)
+			w.form.unread(catalog.URL)
+			w.warn("  "+w.wait+" ", "Could not read the model list. Type each model ID exactly instead (format: "+w.a.provider.example+").")
 		} else {
 			models = listed
 			if w.listed == nil {
@@ -933,12 +990,15 @@ func (w *initWizard) pickPair(generation, verification []modelcatalog.Model) err
 	return err
 }
 
+// initCheckerRule is what the checker model must be.
+const initCheckerRule = "The checker must be a different model. A model from a different family is recommended, because different families tend to miss different problems."
+
 // pickChecker picks the checker model. It must differ from the finder, and a
 // model from another family is recommended but not required: different model
 // families tend to miss different problems.
 func (w *initWizard) pickChecker(models []modelcatalog.Model) (string, error) {
-	if w.prompt != nil {
-		w.say("\n  The checker must be a different model. A model from a different family is recommended, because different families tend to miss different problems.")
+	if w.asks() {
+		w.say("\n  %s", initCheckerRule)
 	}
 	_, given := w.flags["verification-model"]
 	for {
@@ -950,7 +1010,7 @@ func (w *initWizard) pickChecker(models []modelcatalog.Model) (string, error) {
 		if family == "" {
 			return checker, nil
 		}
-		w.say("  %s The finder and the checker are both %s models. A checker from a different family is recommended.", w.wait, family)
+		w.warn("  "+w.wait+" ", "The finder and the checker are both "+family+" models. A checker from a different family is recommended.")
 		if w.prompt == nil || given {
 			return checker, nil
 		}
@@ -987,6 +1047,14 @@ func initSmallModel(model modelcatalog.Model) bool {
 }
 
 func initModelNote(model modelcatalog.Model) string {
+	notes := initModelNotes(model)
+	if len(notes) == 0 {
+		return ""
+	}
+	return "  (" + strings.Join(notes, ", ") + ")"
+}
+
+func initModelNotes(model modelcatalog.Model) []string {
 	notes := []string{}
 	if n := initMetadataNumber(model.Metadata, "context_length", "context_window", "max_context_length", "max_model_len"); n > 0 {
 		notes = append(notes, fmt.Sprintf("context %d", n))
@@ -997,10 +1065,7 @@ func initModelNote(model modelcatalog.Model) string {
 	if initSmallModel(model) {
 		notes = append(notes, "small: weak reviews")
 	}
-	if len(notes) == 0 {
-		return ""
-	}
-	return "  (" + strings.Join(notes, ", ") + ")"
+	return notes
 }
 
 func initValidSelector(value string) error {
@@ -1017,6 +1082,7 @@ func initValidSelector(value string) error {
 // list, or from the list (chooseModel). keep, when set, is the current model,
 // which Enter keeps.
 func (w *initWizard) pickModel(flagName, question string, models []modelcatalog.Model, exclude, keep string) (string, error) {
+	w.form.offer(flagName, models)
 	validate := func(value string) (string, error) {
 		if err := initValidSelector(value); err != nil {
 			return "", err
@@ -1027,10 +1093,17 @@ func (w *initWizard) pickModel(flagName, question string, models []modelcatalog.
 		if w.a.provider.key == "local" {
 			// A model the local Ollama relays to Ollama Cloud is refused here, not warned about.
 			if err := ollamaLocalModelError(w.ctx, w.modelEndpoint, value); err != nil {
-				return "", fmt.Errorf("%v. Choose a model that runs on this machine, or run trestle init again, choose Ollama Cloud and then \"Through the Ollama app on this machine\".", err)
+				again := "run trestle init again, choose"
+				if w.form != nil {
+					again = "go back and choose"
+				}
+				return "", fmt.Errorf("%v. Choose a model that runs on this machine, or %s Ollama Cloud and then \"Through the Ollama app on this machine\".", err, again)
 			}
 		}
 		if w.a.provider.key == ollamaSigninProvider && !slices.ContainsFunc(models, func(m modelcatalog.Model) bool { return m.Selector == value }) {
+			if w.form != nil {
+				return "", fmt.Errorf("%s is not one of the Ollama Cloud models your local Ollama lists. Pick one from the list, or add the model with `ollama pull %s` and check again.", value, value)
+			}
 			return "", fmt.Errorf("%s is not one of the Ollama Cloud models your local Ollama lists. Pick a number from the list, or add the model with `ollama pull %s` and run trestle init again.", value, value)
 		}
 		return value, nil
@@ -1058,11 +1131,11 @@ func (w *initWizard) pickModel(flagName, question string, models []modelcatalog.
 	model := modelcatalog.Model{Selector: choice}
 	if index >= 0 {
 		model = models[index]
-	} else if len(models) > 0 && w.prompt != nil {
-		w.say("    Note: %s is not in the list above; it will be used exactly as typed.", choice)
+	} else if len(models) > 0 && w.asks() {
+		w.tell("    ", "Note: "+choice+" is not in the list above; it will be used exactly as typed.")
 	}
 	if initSmallModel(model) {
-		w.say("    %s Warning: %s looks like a small model (7B parameters or fewer). Small models miss real problems and report false ones; expect weak reviews.", w.wait, choice)
+		w.warn("    "+w.wait+" ", "Warning: "+choice+" looks like a small model (7B parameters or fewer). Small models miss real problems and report false ones; expect weak reviews.")
 	}
 	w.models[flagName] = []modelcatalog.Model{model}
 	return choice, nil
@@ -1235,6 +1308,14 @@ func (w *initWizard) localEndpoint(flagName, question, proposed string) (string,
 		}
 		return value, nil
 	}
+	if w.form != nil {
+		// A server that answers is the proposal, and a single one the answer.
+		found := w.detectLocalServers()
+		if len(found) != 0 {
+			proposed = found[0].endpoint
+		}
+		return w.answer(initQuestion{flag: flagName, question: question, proposed: proposed, acceptProposal: len(found) == 1, validate: validate})
+	}
 	if _, given := w.flags[flagName]; given || w.prompt == nil || proposed != "" {
 		return w.answer(initQuestion{flag: flagName, question: question, proposed: proposed, acceptProposal: proposed != "", validate: validate})
 	}
@@ -1292,7 +1373,7 @@ var initDetectLocalServers = func(ctx context.Context) []initLocalServer {
 // remembers their model lists, so they are not read twice.
 func (w *initWizard) detectLocalServers() []initLocalServer {
 	found := []initLocalServer{}
-	for _, server := range initDetectLocalServers(w.ctx) {
+	for _, server := range w.form.servers(w.ctx) {
 		if server.endpoint == w.a.generationEndpoint {
 			continue
 		}
@@ -1308,12 +1389,15 @@ func (w *initWizard) detectLocalServers() []initLocalServer {
 // probeLocal reads the server's model list: one bounded GET to a loopback
 // address through the existing catalog fetch. No model request is made.
 func (w *initWizard) probeLocal(endpoint string) ([]modelcatalog.Model, error) {
-	if w.prompt == nil {
+	if !w.asks() {
 		return nil, nil
 	}
 	if models, ok := w.listed[endpoint]; ok {
 		w.say("  %s Found %d model%s.", w.ok, len(models), initPlural(len(models)))
 		return models, nil
+	}
+	if w.form != nil && !w.form.reads(endpoint) {
+		return nil, nil
 	}
 	for {
 		w.say("  Reading the model list from %s/models ...", endpoint)
@@ -1330,7 +1414,11 @@ func (w *initWizard) probeLocal(endpoint string) ([]modelcatalog.Model, error) {
 		if err != nil {
 			reason = "no usable answer (is the server running and listening on that port?)"
 		}
-		w.say("  %s Could not read the model list: %s.", w.wait, reason)
+		w.warn("  "+w.wait+" ", "Could not read the model list: "+reason+".")
+		if w.form != nil {
+			w.form.unread(endpoint)
+			return nil, nil
+		}
 		again, err := w.prompt.confirm("Try again?", true)
 		if err != nil {
 			return nil, err
@@ -1343,11 +1431,11 @@ func (w *initWizard) probeLocal(endpoint string) ([]modelcatalog.Model, error) {
 }
 
 func (w *initWizard) localModels() error {
-	if w.prompt != nil {
-		w.say("  Note: local models are only as good as their size allows. Models with 7B parameters or fewer give weak reviews; larger models need more memory.")
+	if w.asks() {
+		w.tell("  ", "Note: local models are only as good as their size allows. Models with 7B parameters or fewer give weak reviews; larger models need more memory.")
 	}
 	var err error
-	if w.a.generationEndpoint, err = w.localEndpoint("endpoint", "Where is the finder model's server?", ""); err != nil {
+	if w.a.generationEndpoint, err = w.localEndpoint("endpoint", "Where is the finder model's server?", ""); err != nil || w.form != nil && w.a.generationEndpoint == "" {
 		return err
 	}
 	generation, err := w.probeLocal(w.a.generationEndpoint)
@@ -1360,15 +1448,15 @@ func (w *initWizard) localModels() error {
 	}
 	_, flagged := w.flags["verification-endpoint"]
 	sameServer := !flagged
-	if w.prompt != nil && !flagged && len(generation) == 1 {
-		w.say("\n  This server offers one model. llama.cpp and vLLM usually run the second model as a separate server on another port, such as http://127.0.0.1:8081/v1.")
+	if w.asks() && !flagged && len(generation) == 1 {
+		w.tell("\n  ", "This server offers one model. llama.cpp and vLLM usually run the second model as a separate server on another port, such as http://127.0.0.1:8081/v1.")
 		sameServer = false
 	}
 	verification := generation
 	if sameServer {
 		w.a.verificationEndpoint = w.a.generationEndpoint
 	} else {
-		if w.a.verificationEndpoint, err = w.localEndpoint("verification-endpoint", "Where is the checker model's server?", ""); err != nil {
+		if w.a.verificationEndpoint, err = w.localEndpoint("verification-endpoint", "Where is the checker model's server?", ""); err != nil || w.form != nil && w.a.verificationEndpoint == "" {
 			return err
 		}
 		if verification, err = w.probeLocal(w.a.verificationEndpoint); err != nil {
@@ -1444,13 +1532,13 @@ func (w *initWizard) capacities() error {
 		if w.a.provider.key == "local" {
 			source = "start both servers with this context length (llama.cpp --ctx-size, Ollama OLLAMA_CONTEXT_LENGTH, vLLM --max-model-len, LM Studio --context-length; docs/named-local-runtimes.md#context-length)"
 		}
-		w.say("\n  Limits: context %s and output %s tokens; %s.", w.a.contextTokens, w.a.outputTokens, source)
+		w.tell("\n  ", "Limits: context "+w.a.contextTokens+" and output "+w.a.outputTokens+" tokens; "+source+".")
 		return nil
 	}
-	if w.prompt != nil {
-		w.say("\n  Model capacity. Check each model's page (or your server's settings) and give the smaller of the two values. A review reads up to the context and writes up to 4096 tokens, so models must support at least 8192 and 4096.")
+	if w.asks() {
+		w.tell("\n  ", "Model capacity. Check each model's page (or your server's settings) and give the smaller of the two values. A review reads up to the context and writes up to 4096 tokens, so models must support at least 8192 and 4096.")
 		if w.a.provider.key == "local" {
-			w.say("  Start both servers with the same context length you give here (llama.cpp --ctx-size, Ollama OLLAMA_CONTEXT_LENGTH, vLLM --max-model-len, LM Studio --context-length). Reviews reserve input by bytes, so 32768 is proposed; see docs/named-local-runtimes.md#context-length.")
+			w.tell("  ", "Start both servers with the same context length you give here (llama.cpp --ctx-size, Ollama OLLAMA_CONTEXT_LENGTH, vLLM --max-model-len, LM Studio --context-length). Reviews reserve input by bytes, so 32768 is proposed; see docs/named-local-runtimes.md#context-length.")
 		} else if contextProposal > 0 {
 			w.say("  The value in brackets comes from the model list you just read.")
 		}
@@ -1463,13 +1551,16 @@ func (w *initWizard) capacities() error {
 	}
 	var err error
 	w.a.contextTokens, err = w.answer(initQuestion{flag: "context-tokens", question: "Context window in tokens (how much each model can read)", proposed: proposal(contextProposal), validate: initTokens(8192, 1<<31, "The context must be at least 8192 tokens.")})
-	if err != nil || w.a.contextTokens == "" {
+	if (err != nil || w.a.contextTokens == "") && w.form == nil {
 		if _, given := w.flags["output-tokens"]; err == nil && !given && w.prompt == nil {
 			w.missing = append(w.missing, "--output-tokens")
 		}
 		return err
 	}
-	limit, _ := strconv.ParseUint(w.a.contextTokens, 10, 64)
+	limit, err := strconv.ParseUint(w.a.contextTokens, 10, 64)
+	if err != nil {
+		limit = 1 << 31 // a form asks both at once
+	}
 	if outputProposal > limit {
 		outputProposal = limit
 	}
@@ -1494,20 +1585,20 @@ func (w *initWizard) prices() error {
 		flagged = flagged || given
 	}
 	perToken := true
-	if !flagged && w.prompt != nil {
+	if w.form != nil || !flagged && w.prompt != nil {
 		w.say("")
 		if w.a.provider.key != "openrouter" {
 			var err error
-			if perToken, err = w.prompt.confirm("Does your "+w.a.provider.short+" plan charge per token?", false); err != nil {
+			if perToken, err = w.confirmAs("per-token", "Does your "+w.a.provider.short+" plan charge per token?", false, false); err != nil {
 				return err
 			}
 			if !perToken {
-				w.say("  Recording zero per-token prices and a zero cost limit. Plan quotas still apply and are not checked by Open Trestle.")
+				w.tell("  ", "Recording zero per-token prices and a zero cost limit. Plan quotas still apply and are not checked by Open Trestle.")
 				w.a.inputPrice, w.a.outputPrice, w.a.maxCost = "0", "0", "0"
 				return nil
 			}
 		}
-		w.say("  Give prices in US dollars per million tokens. Use the higher of the two models.")
+		w.tell("  ", "Give prices in US dollars per million tokens. Use the higher of the two models.")
 	}
 	var err error
 	if w.a.inputPrice, err = w.answer(initQuestion{flag: "input-micro-usd-per-million-tokens", question: "Input price, USD per million tokens", validate: initUSD, validateFlag: initMicro}); err != nil {
@@ -1607,9 +1698,19 @@ func initCredentialName(value string) (string, error) {
 // model lists were read without one; otherwise the operator says whether it
 // does.
 func (w *initWizard) stepCredentials() error {
+	keyed, err := w.chooseCredential()
+	if err != nil || !keyed {
+		return err
+	}
+	return w.spendingLimit()
+}
+
+// chooseCredential is stepCredentials up to the key, and whether the setup
+// has one.
+func (w *initWizard) chooseCredential() (bool, error) {
 	if w.a.provider.key == ollamaSigninProvider {
 		w.say("  No API key: your local Ollama sends requests to Ollama Cloud with the account it is signed in to (`ollama signin`). Open Trestle stores and sends no key.")
-		return nil
+		return false, nil
 	}
 	if w.a.provider.key == "local" {
 		if _, given := w.flags["credential-env"]; !given {
@@ -1618,32 +1719,33 @@ func (w *initWizard) stepCredentials() error {
 			needs := false
 			if !generationListed || !verificationListed {
 				var err error
-				if needs, err = w.confirm("Does your local server require an API key?", false, false); err != nil {
-					return err
+				if needs, err = w.confirmAs("local-key", "Does your local server require an API key?", false, false); err != nil {
+					return false, err
 				}
 			}
 			if !needs {
 				w.say("  No key: requests to your local server are sent without one.")
-				return nil
+				return false, nil
 			}
 		}
 	}
-	proposal := w.a.provider.credentialProposal
-	if proposal == "" {
-		proposal = "OPEN_TRESTLE_PROVIDER_LOCAL"
-	}
-	w.a.credentialEnv = proposal
+	w.a.credentialEnv = initKeyVariable(w.a.provider)
 	if raw, ok := w.flags["credential-env"]; ok {
 		name, err := initCredentialName(raw)
 		if err != nil {
-			return initStopf(initExitUsage, "--credential-env: %v", err)
+			return false, initStopf(initExitUsage, "--credential-env: %v", err)
 		}
 		w.a.credentialEnv = name
 	}
-	if err := w.askProviderKey(w.a.credentialEnv, w.a.provider.key, w.a.provider.short, false); err != nil {
-		return err
+	return true, w.askProviderKey(w.a.credentialEnv, w.a.provider.key, w.a.provider.short, false)
+}
+
+// initKeyVariable is the usual key variable of a provider.
+func initKeyVariable(provider initProviderInfo) string {
+	if provider.credentialProposal == "" {
+		return "OPEN_TRESTLE_PROVIDER_LOCAL"
 	}
-	return w.spendingLimit()
+	return provider.credentialProposal
 }
 
 // stepDeclarations collects the declarations the summary confirms, after any
@@ -1700,7 +1802,7 @@ func (w *initWizard) stepDeclarations() error {
 		})
 		return nil
 	default:
-		w.say("\n  Ollama Cloud: Open Trestle records no retention or zero-data promise for this provider. Read Ollama's current privacy terms and your plan before you send private source (https://docs.ollama.com/cloud).")
+		w.warn("\n  ", "Ollama Cloud: Open Trestle records no retention or zero-data promise for this provider. Read Ollama's current privacy terms and your plan before you send private source (https://docs.ollama.com/cloud).")
 		return nil
 	}
 }
@@ -1725,6 +1827,16 @@ func (w *initWizard) evidenceItem(item initEvidence) (string, error) {
 		}
 		return raw, nil
 	}
+	address := initQuestion{flag: item.flag + "-url", question: "Web address you read (https://...)", proposed: item.proposedURL, validate: func(value string) (string, error) {
+		if check(value+","+strings.Repeat("ab", 32)) != nil {
+			return "", errors.New("Use an https:// address with no ?query, #fragment or user name in it.")
+		}
+		return value, nil
+	}}
+	copied := initQuestion{flag: item.flag + "-digest", question: "SHA-256 of the copy you saved, or that file's path (computed here)", validate: initEvidenceDigest}
+	if w.form != nil {
+		return w.formEvidence(item, address, copied), nil
+	}
 	if w.prompt == nil {
 		w.missing = append(w.missing, "--"+item.flag)
 		return "", nil
@@ -1744,14 +1856,9 @@ func (w *initWizard) evidenceItem(item initEvidence) (string, error) {
 		w.say("    Proposed: the page the profile documentation cites for this. Press Enter to use it, or type the address of the page you actually reviewed.")
 	}
 	if item.account {
-		w.say("    This is your own account page, so it is never fetched: save a copy of it (for example print it to PDF) and give the address you read plus that file's path.")
+		w.say("    %s", initAccountEvidence)
 	}
-	location, err := w.prompt.ask("Web address you read (https://...)", item.proposedURL, func(value string) (string, error) {
-		if check(value+","+strings.Repeat("ab", 32)) != nil {
-			return "", errors.New("Use an https:// address with no ?query, #fragment or user name in it.")
-		}
-		return value, nil
-	})
+	location, err := w.prompt.ask(address.question, address.proposed, address.validate)
 	if err != nil {
 		return "", err
 	}
@@ -1761,12 +1868,15 @@ func (w *initWizard) evidenceItem(item initEvidence) (string, error) {
 			return recorded + "," + digest, err
 		}
 	}
-	digest, err := w.prompt.ask("SHA-256 of the copy you saved, or that file's path (computed here)", "", initEvidenceDigest)
+	digest, err := w.prompt.ask(copied.question, "", copied.validate)
 	if err != nil {
 		return "", err
 	}
 	return location + "," + digest, nil
 }
+
+// initAccountEvidence says how evidence of the operator's own account is given.
+const initAccountEvidence = "This is your own account page, so it is never fetched: save a copy of it (for example print it to PDF) and give the address you read plus that file's path."
 
 // offerFetch offers one bounded, credential-free GET of a public page and shows
 // the SHA-256 computed here for confirmation. An empty digest means the operator
@@ -1798,13 +1908,15 @@ func (w *initWizard) offerFetch(location string) (string, string, error) {
 	w.say("    %s Read %d bytes. SHA-256 of exactly that content:", w.ok, got.size)
 	w.say("      %s", got.digest)
 	w.say("    The digest records which version you reviewed. Read the page there if you have not.")
-	use, err := w.prompt.confirm("Record this address and SHA-256?", true)
+	use, err := w.prompt.confirm(initRecordEvidence, true)
 	if err != nil || !use {
 		return "", "", err
 	}
 	w.fetched[location] = got
 	return got.url, got.digest, nil
 }
+
+const initRecordEvidence = "Record this address and SHA-256?"
 
 // initEvidenceDigest accepts a SHA-256 or hashes a saved local copy. It reads
 // only the named regular file and never fetches anything.
@@ -1820,14 +1932,25 @@ func initEvidenceDigest(value string) (string, error) {
 	if err != nil {
 		return "", errors.New("Type a 64-character SHA-256 (from sha256sum) or the path to the saved file.")
 	}
-	file, err := os.Open(path)
+	unopened := errors.New("Could not open that file. Type its path or its 64-character SHA-256.")
+	if path, err = filepath.EvalSymlinks(path); err != nil {
+		return "", unopened
+	}
+	// A pipe or device is refused before it is opened.
+	regular := func(info os.FileInfo, err error) bool {
+		return err == nil && info.Mode().IsRegular() && info.Size() <= 256<<20
+	}
+	irregular := errors.New("That is not a regular file of at most 256 MiB.")
+	if !regular(os.Lstat(path)) {
+		return "", irregular
+	}
+	file, err := openRegularInputFileNative(path)
 	if err != nil {
-		return "", errors.New("Could not open that file. Type its path or its 64-character SHA-256.")
+		return "", unopened
 	}
 	defer file.Close()
-	info, err := file.Stat()
-	if err != nil || !info.Mode().IsRegular() || info.Size() > 256<<20 {
-		return "", errors.New("That is not a regular file of at most 256 MiB.")
+	if !regular(file.Stat()) {
+		return "", irregular
 	}
 	sum := sha256.New()
 	if _, err := io.Copy(sum, file); err != nil {
@@ -1854,15 +1977,15 @@ func (w *initWizard) reviewWindow() ([]string, string, error) {
 		}
 		return value, nil
 	}
-	if w.prompt != nil {
+	if w.asks() {
 		w.say("\n  Review window. Remote reviews are refused outside the window you declare, so you review the provider's terms and your account again when it ends.")
 	}
-	reviewed, err := w.answer(initQuestion{flag: "reviewed-at", question: "When did you review the evidence and your account (UTC, or now)", proposed: "now", validate: canonical})
+	reviewed, err := w.answer(initQuestion{flag: "reviewed-at", question: "When did you review the evidence and your account (UTC, or now)", proposed: "now", acceptProposal: w.form != nil, validate: canonical})
 	if err != nil {
 		return nil, "", err
 	}
 	retrieved, validFrom := reviewed, reviewed
-	if w.prompt == nil {
+	if !w.asks() {
 		if retrieved, err = w.answer(initQuestion{flag: "evidence-retrieved-at", validate: canonical}); err != nil {
 			return nil, "", err
 		}
@@ -1890,19 +2013,20 @@ func (w *initWizard) reviewWindow() ([]string, string, error) {
 	if parseErr != nil && w.prompt != nil {
 		return nil, "", parseErr
 	}
+	period := initQuestion{flag: "valid-days", question: "How many days should this review stay valid (1-365)", proposed: "30", acceptProposal: true, validate: func(value string) (string, error) {
+		n, err := strconv.Atoi(value)
+		if err != nil || n < 1 || n > 365 {
+			return "", errors.New("Type a whole number of days from 1 to 365.")
+		}
+		return value, nil
+	}}
 	var until string
 	if raw, ok := w.flags["valid-until"]; ok {
 		until = raw
-	} else if w.prompt == nil {
+	} else if !w.asks() {
 		w.missing = append(w.missing, "--valid-until")
 	} else {
-		days, err := w.prompt.ask("How many days should this review stay valid (1-365)", "30", func(value string) (string, error) {
-			n, err := strconv.Atoi(value)
-			if err != nil || n < 1 || n > 365 {
-				return "", errors.New("Type a whole number of days from 1 to 365.")
-			}
-			return value, nil
-		})
+		days, err := w.answer(period)
 		if err != nil {
 			return nil, "", err
 		}
@@ -1915,10 +2039,10 @@ func (w *initWizard) reviewWindow() ([]string, string, error) {
 }
 
 func (w *initWizard) witnessIntro(provider string) {
-	if w.prompt == nil {
+	if !w.asks() {
 		return
 	}
-	w.say("\n  %s needs a record of what you reviewed. For each item, give the web address you read and a SHA-256 of that exact content. For a public page, Open Trestle can fetch it once and compute the SHA-256 here (you confirm it). Otherwise give the SHA-256 of a copy you saved, or that file's path. Your account page is never fetched.", provider)
+	w.tell("\n  ", provider+" needs a record of what you reviewed. For each item, give the web address you read and a SHA-256 of that exact content. For a public page, Open Trestle can fetch it once and compute the SHA-256 here (you confirm it). Otherwise give the SHA-256 of a copy you saved, or that file's path. Your account page is never fetched.")
 }
 
 func (w *initWizard) openCodeGoDeclarations() error {

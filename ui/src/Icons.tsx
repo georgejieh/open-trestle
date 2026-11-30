@@ -30,17 +30,23 @@ function Svg({
   );
 }
 
-export function Diamond() {
+// Mark is the app icon's trestle (desktop/icons/icon-small.svg) in one colour.
+export function Mark() {
   return (
     <svg
       className="brand-mark"
-      viewBox="0 0 16 16"
-      width="14"
-      height="14"
+      viewBox="60 77 392 392"
+      width="18"
+      height="18"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="44"
+      strokeLinecap="round"
+      strokeLinejoin="round"
       aria-hidden="true"
       focusable="false"
     >
-      <path d="M8 1 15 8 8 15 1 8Z" fill="currentColor" />
+      <path d="M92 158H420M204 158 138 388M308 158 374 388M172 274H340" />
     </svg>
   );
 }
@@ -83,6 +89,23 @@ export function RunningIcon() {
     <Svg className="spin">
       <circle cx="8" cy="8" r="5.5" strokeOpacity="0.25" />
       <path d="M8 2.5a5.5 5.5 0 0 1 5.5 5.5" />
+    </Svg>
+  );
+}
+
+export function SearchIcon() {
+  return (
+    <Svg>
+      <circle cx="7" cy="7" r="4.25" />
+      <path d="m10.25 10.25 3.25 3.25" />
+    </Svg>
+  );
+}
+
+export function PlayIcon() {
+  return (
+    <Svg size={20}>
+      <path d="M5 3.5v9l7.5-4.5Z" />
     </Svg>
   );
 }

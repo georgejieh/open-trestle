@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { severityName, verdict, type Tone } from "./format";
+import { sentence, severityName, verdict, type Tone } from "./format";
 import { AlertIcon, CheckIcon, CrossIcon, DashIcon, StateIcon } from "./Icons";
 import type { Finding, Review, Row } from "./types";
 
@@ -42,16 +42,18 @@ export function Command({ command }: { command: string }) {
 }
 
 // Rows is a list of status rows: a mark, the label, the value and the
-// commands that fix the row.
+// commands that fix the row. Wide rows have the value under the label.
 export function Rows({
   rows,
   rename,
+  wide = false,
 }: {
   rows: Row[];
   rename?: (label: string) => string;
+  wide?: boolean;
 }) {
   return (
-    <dl className="rows">
+    <dl className={wide ? "rows rows-wide" : "rows"}>
       {rows.map((row, index) => (
         <div className="row" key={`${row.label}-${index}`}>
           <dt>
@@ -98,7 +100,7 @@ export function ErrorCard({
   return (
     <div className="callout tone-box-high" role="alert" data-align="page">
       <p className="callout-title">Something went wrong</p>
-      <p>{message}</p>
+      <p>{sentence(message)}</p>
       {retry && (
         <div>
           <button type="button" className="button" onClick={retry}>
@@ -176,15 +178,22 @@ export function VerdictBanner({
   );
 }
 
-// SeverityBadge names a finding's severity; an advisory finding gets a
-// separate quiet marker.
-export function SeverityBadge({ finding }: { finding: Finding }) {
+// SeverityBadge names a finding's severity; an advisory finding and one that
+// its discussion withdrew get a separate quiet marker.
+export function SeverityBadge({
+  finding,
+  withdrawn = false,
+}: {
+  finding: Finding;
+  withdrawn?: boolean;
+}) {
   return (
     <span className="severity">
       <span className={`badge badge-${finding.severity}`}>
         {severityName(finding.severity)}
       </span>
       {!finding.blocking && <span className="advisory">Advisory</span>}
+      {withdrawn && <span className="advisory">Withdrawn</span>}
     </span>
   );
 }

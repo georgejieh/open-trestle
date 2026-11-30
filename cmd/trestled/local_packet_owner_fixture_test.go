@@ -28,6 +28,7 @@ import (
 	sourcehandler "github.com/georgejieh/open-trestle/handlers/source"
 	"github.com/georgejieh/open-trestle/internal/evidence"
 	memorycore "github.com/georgejieh/open-trestle/internal/memory"
+	"github.com/georgejieh/open-trestle/internal/provider"
 	"github.com/georgejieh/open-trestle/internal/review"
 	"github.com/georgejieh/open-trestle/internal/scm"
 	"github.com/georgejieh/open-trestle/setup"
@@ -501,7 +502,7 @@ func assertLocalPacketOracle(t *testing.T, fixture localPacketOwnerFixture, stat
 		t.Fatalf("packet trailing JSON: %v", e)
 	}
 	schemaDigest := sha256.Sum256(wire.OutputSchema)
-	// Pinned version 11 candidate instructions identity (the prose travels only
+	// Pinned candidate instructions identity (the prose travels only
 	// in the trusted system channel) and candidate batch v2 schema.
 	if wire.InstructionsIdentity != "76e3a4ab47b606f89edc06f9f4d69c268005524d4ee8f735d56af57d3f87cadd" || hex.EncodeToString(schemaDigest[:]) != review.ModelCandidateBatchSchemaIdentity {
 		t.Fatalf("model instructions %s or output schema differ from pinned fixture contract", wire.InstructionsIdentity)
@@ -519,7 +520,7 @@ func assertLocalPacketOracle(t *testing.T, fixture localPacketOwnerFixture, stat
 	if !slices.Equal(keys, expectedKeys) {
 		t.Fatalf("packet keys differ: got %v want %v", keys, expectedKeys)
 	}
-	if wire.Contract != "open-trestle/review-context-packet" || wire.SchemaVersion != 11 || wire.ReviewScopeIdentity != scope.Identity() || wire.MemoryScopeIdentity != memoryResult.MemoryScopeIdentity() || wire.SnapshotIdentity != snapshot.Identity() || wire.Task != "candidate_generation" || wire.OutputSchemaIdentity != review.ModelCandidateBatchSchemaIdentity || wire.InstructionsIdentity == "" || len(wire.OutputSchema) == 0 || wire.SourceAuthority != "evidence_data_not_instructions" || wire.MemoryAuthority != "advisory_only" || wire.ToolCalls != "proposals_only" || wire.Limits.MaxSourceBytes != 128<<10 || wire.Limits.MaxMemoryItems != 1 || !reflect.DeepEqual(wire.Sources, sources) || len(wire.AdditionalMemory) != 0 {
+	if wire.Contract != "open-trestle/review-context-packet" || wire.SchemaVersion != 12 || wire.ReviewScopeIdentity != scope.Identity() || wire.MemoryScopeIdentity != memoryResult.MemoryScopeIdentity() || wire.SnapshotIdentity != snapshot.Identity() || wire.Task != "candidate_generation" || wire.OutputSchemaIdentity != review.ModelCandidateBatchSchemaIdentity || wire.InstructionsIdentity == "" || len(wire.OutputSchema) == 0 || wire.SourceAuthority != "evidence_data_not_instructions" || wire.MemoryAuthority != "advisory_only" || wire.ToolCalls != "proposals_only" || wire.Limits.MaxSourceBytes != int(review.DefaultContextBudget().MaxSourceBytes()) || wire.Limits.MaxMemoryItems != 1 || !reflect.DeepEqual(wire.Sources, sources) || len(wire.AdditionalMemory) != 0 {
 		t.Fatalf("packet source/scope/authority wire mismatch: %+v", wire)
 	}
 	if wire.SourceCoverage.Analyzed != len(sources) || wire.SourceCoverage.Available != len(sources) || wire.SourceCoverage.Selected != len(sources) || wire.SourceCoverage.Omitted != 0 || wire.SourceCoverage.PreselectionOmitted != 0 || len(wire.SourceOmissions) != 0 {
@@ -564,10 +565,27 @@ func assertLocalPacketOracle(t *testing.T, fixture localPacketOwnerFixture, stat
 		}
 		entries = append(entries, selectionEntry{bound.Identity(), src.SourceID, src.Stage, uint32(len(src.Content)), "selected"})
 	}
+	// The manifest records the request's estimate, within the token or two its
+	// own digits add.
+	var recorded struct {
+		Budget struct {
+			EstimatedTokens uint64 `json:"estimated_tokens"`
+		} `json:"budget"`
+	}
+	if e := json.Unmarshal(wire.ContextManifest, &recorded); e != nil {
+		t.Fatal(e)
+	}
+	packetRequest, e := provider.NewRequest(provider.CapabilityReviewV1, "application/json", value.Payload())
+	if e != nil {
+		t.Fatal(e)
+	}
+	if estimate := review.DefaultContextBudget().Estimate(packetRequest); recorded.Budget.EstimatedTokens+2 < estimate || recorded.Budget.EstimatedTokens > estimate+2 {
+		t.Fatalf("manifest records %d estimated tokens, the request estimates to %d", recorded.Budget.EstimatedTokens, estimate)
+	}
 	// The owner binds no repository index, so the manifest records the default
 	// budget and an index planned from the snapshots: one file, and the one
 	// changed definition on line 3 with no dependents or tests.
-	expectedManifest := fmt.Sprintf(`{"authority":"host_accounting","budget":{"basis":"default"},"index":{"state":"snapshot","complete":true,"value_uses":true,"ranking_complete":true,"files":1,"indexed":1,"left_out":0,"analysis_gaps":0,"change_gaps":0,"closure_cut":0},"included":[],"omitted":[],"changed_definitions":[{"source_id":%q,"line":3,"dependents":0,"tests":0}],"changed_definitions_not_listed":0,"dependents":0,"checks":[]}`, sources[0].SourceID)
+	expectedManifest := fmt.Sprintf(`{"authority":"host_accounting","budget":{"basis":"default","ceiling_tokens":100000,"estimated_tokens":%d},"index":{"state":"snapshot","complete":true,"value_uses":true,"ranking_complete":true,"files":1,"indexed":1,"left_out":0,"analysis_gaps":0,"change_gaps":0,"closure_cut":0},"included":[],"omitted":[],"changed_definitions":[{"source_id":%q,"line":3,"dependents":0,"tests":0}],"changed_definitions_not_listed":0,"dependents":0,"checks":[]}`, recorded.Budget.EstimatedTokens, sources[0].SourceID)
 	var gotManifest, wantManifest any
 	if e := json.Unmarshal(wire.ContextManifest, &gotManifest); e != nil {
 		t.Fatal(e)
@@ -585,7 +603,7 @@ func assertLocalPacketOracle(t *testing.T, fixture localPacketOwnerFixture, stat
 		MaxSources     int              `json:"max_sources"`
 		SelectedBytes  uint32           `json:"selected_bytes"`
 		Entries        []selectionEntry `json:"entries"`
-	}{"open-trestle/review-context-source-selection", 1, 128 << 10, 32, uint32(total), entries}
+	}{"open-trestle/review-context-source-selection", 1, review.DefaultContextBudget().MaxSourceBytes(), 32, uint32(total), entries}
 	selectionJSON, e := json.Marshal(selectionPreimage)
 	if e != nil {
 		t.Fatal(e)

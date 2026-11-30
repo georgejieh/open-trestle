@@ -57,6 +57,7 @@ export interface Review {
   failure_hint?: string;
   base: string;
   head: string;
+  branch?: string;
   reviewers?: string[];
   unfinished?: string[];
   findings: Finding[];
@@ -72,6 +73,66 @@ export interface HistoryRecord {
   id: string;
   recorded_at: string;
   review: Review;
+  discussions?: Discussion[];
+}
+
+export interface DiscussionRequest {
+  record_id: string;
+  finding: string;
+  message: string;
+  recheck?: boolean;
+}
+
+export interface DiscussionTurn {
+  at: string;
+  message: string;
+  recheck?: boolean;
+  answer: string;
+  verdict: "stands" | "withdrawn" | "unclear";
+  cost_micro_usd: number;
+  cost_known: boolean;
+}
+
+export interface Discussion {
+  finding: string;
+  withdrawn?: boolean;
+  turns: DiscussionTurn[];
+}
+
+// A result may carry both a turn and a problem: the checker answered, but
+// the answer was not kept.
+export interface DiscussionResult {
+  code: number;
+  problem?: string;
+  hint?: string;
+  turn?: DiscussionTurn;
+  discussion?: Discussion;
+  notices?: string[];
+}
+
+// Turn is a message of this session: on its way to the checker until it has
+// a result.
+export interface Turn {
+  id: string;
+  request: DiscussionRequest;
+  started_at: string;
+  stopping?: boolean;
+  result?: DiscussionResult;
+}
+
+// KeySpending is what one API key spent of its limit in the period; only
+// label, state and next count when there is a problem.
+export interface KeySpending {
+  label: string;
+  period: "week" | "month" | "year" | "";
+  spent: string;
+  limit?: string;
+  percent: number;
+  alerts?: string;
+  state: RowState;
+  unreported?: number;
+  problem?: string;
+  next: string;
 }
 
 export interface Home {
@@ -80,6 +141,7 @@ export interface Home {
   checks?: "allowed" | "denied" | "";
   change?: string;
   rows: Row[];
+  spending?: KeySpending[];
   history: HistoryRecord[];
 }
 
@@ -123,4 +185,136 @@ export interface ReviewRequest {
   checks: "run" | "skip";
   model_checks: boolean;
   note?: string;
+}
+
+// SetupState is a setup session, the steps of trestle init as a form. A key's
+// text is never in it.
+export interface SetupState {
+  session: string;
+  revision: number;
+  phase: "opening" | "choose" | "steps" | "saved" | "blocked";
+  busy?: boolean;
+  step: number;
+  repository: string;
+  folder?: string;
+  problem?: SetupProblem;
+  notice?: SetupNote;
+  changes?: SetupChange[];
+  scanner?: SetupProblem;
+  providers?: SetupProvider[];
+  provider?: string;
+  // current is the provider of the saved setup.
+  current?: string;
+  routes?: { value: string; label: string }[];
+  route?: string;
+  hint?: SetupProblem;
+  destination?: string;
+  servers?: SetupServer[];
+  key?: SetupKey;
+  questions?: SetupQuestion[];
+  notes?: SetupNote[];
+  finder?: SetupModel[];
+  checker?: SetupModel[];
+  // same_models leaves checker out: its models are the finder's.
+  same_models?: boolean;
+  rule?: string;
+  finder_facts?: string[];
+  checker_facts?: string[];
+  signin?: SetupSignin;
+  spending?: { about: string; unset?: string };
+  sandbox?: string;
+  summary?: Row[];
+  declarations?: { title: string; facts: string[]; doc: string }[];
+  probe?: string;
+  saved?: SetupSaved;
+}
+
+export interface SetupProblem {
+  text: string;
+  commands?: string[];
+  again?: boolean;
+}
+
+export interface SetupNote {
+  step?: number;
+  text: string;
+  warning?: boolean;
+}
+
+export interface SetupChange {
+  setting: "route" | "key" | "spending" | "checks";
+  label: string;
+  value: string;
+  question?: string;
+  proposed?: string;
+}
+
+export interface SetupProvider {
+  key: string;
+  name: string;
+  about: string;
+  detail: string;
+}
+
+// SetupSignin says what the sign-in check sends, and how the last check of
+// the chosen finder model went.
+export interface SetupSignin {
+  about: string;
+  result?: string;
+  ok?: boolean;
+  commands?: string[];
+}
+
+export interface SetupServer {
+  name: string;
+  endpoint: string;
+  models: number;
+}
+
+// SetupKey says where the provider's key is, never what it is: set when one
+// was found, entered with the length of one typed for this setup and ending
+// with its last four characters.
+export interface SetupKey {
+  variable: string;
+  provider: string;
+  set?: string;
+  entered?: number;
+  ending?: string;
+  checked?: string;
+  warning?: boolean;
+  problem?: string;
+  // unusable says why a saved key cannot be used.
+  unusable?: string;
+  saves: string;
+  later: string;
+}
+
+export interface SetupQuestion {
+  step: number;
+  name: string;
+  kind: "text" | "yesno" | "evidence";
+  group?: string;
+  label: string;
+  value: string;
+  proposed?: string;
+  missing?: boolean;
+  problem?: string;
+  fetched?: string;
+  fetched_from?: string;
+  fetched_bytes?: number;
+}
+
+export interface SetupModel {
+  id: string;
+  family?: string;
+  price?: string;
+  notes?: string[];
+}
+
+export interface SetupSaved {
+  ready: boolean;
+  folder: string;
+  summary: string;
+  rows: Row[] | null;
+  checks: Row[] | null;
 }

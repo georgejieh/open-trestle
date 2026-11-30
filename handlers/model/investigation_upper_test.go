@@ -771,11 +771,8 @@ func TestInvestigationUpperPinnedCapacityGrowthCannotReroute(t *testing.T) {
 	upperCheck(t, err)
 	first, err := baseline.Step(context.Background())
 	upperCheck(t, err)
-	need := func(request provider.Request) uint64 {
-		return uint64(len(request.Payload())) + uint64(review.ModelRequestSystemChannelBytes(request)) + 256 + 4096
-	}
-	initialNeed := need(modelA.calls[0].Request())
-	nextNeed := need(first.NextRequest())
+	_, initialNeed := turnFit(modelA.calls[0].Request())
+	_, nextNeed := turnFit(first.NextRequest())
 	if nextNeed <= initialNeed+32 {
 		t.Fatal("listing did not create a meaningful larger model request")
 	}

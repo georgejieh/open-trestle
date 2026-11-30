@@ -353,7 +353,7 @@ describe("API client", () => {
         declared_context_tokens: 4097,
       }),
     ).toBe(
-      "the review needs up to 14282 tokens (a byte-based upper bound: 10186 input plus 4096 output) but the route declares max_context_tokens 4097; raise max_context_tokens on the route and the model server's context length to at least 14282 (docs/named-local-runtimes.md#context-length)",
+      "the review needs about 14282 tokens (an estimate: 10186 input plus 4096 output) but the routes allow at most 4097 (the input ceiling plus the output); raise max_context_tokens on the route and the model server's context length to at least 20372 (docs/named-local-runtimes.md#context-length)",
     );
   });
   it("rejects duplicate durable task identities", () => {

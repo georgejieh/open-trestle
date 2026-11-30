@@ -14,8 +14,8 @@ import (
 )
 
 // The routes declare 4097 context tokens with a 4096-token output allowance and
-// a one-token declared input floor, so the pair resolves while the byte-based
-// estimate of the actual request outgrows the route.
+// a one-token declared input floor, so the pair resolves while the actual
+// request is over the route's one-token context ceiling.
 var refusingTestCapacity = localGenerationTestCapacity{context: 4097, output: 4096, minContext: 4097, estimatedInput: 1}
 
 // The route refusal is found under the preflight gate and settled under a

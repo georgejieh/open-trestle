@@ -28,7 +28,9 @@ func TestDaemonFullLocalReviewPersistsLinkedContextAbstention(t *testing.T) {
 		content            []byte
 	}{
 		{"all-oversized-go", "large.go", "source_size_limit", []byte("package main\n//" + strings.Repeat("oversized-marker", 22000) + "\nfunc Large() {}\n")},
-		{"packet-budget-zero-selection", "large.go", "packet_budget", []byte("package main\n//" + strings.Repeat("budget-marker", 12000) + "\nfunc Large() {}\n")},
+		// One hunk of about 208,000 bytes: within the 256 KiB source limit but
+		// over the 200,000 source bytes the default token budget starts from.
+		{"packet-budget-zero-selection", "large.go", "packet_budget", []byte("package main\n//" + strings.Repeat("budget-marker", 16000) + "\nfunc Large() {}\n")},
 		{"excluded-lockfile-only", "package-lock.json", "excluded_path", []byte("{\"lockfileVersion\": \"unsupported-marker\"}\n")},
 	}
 	for _, test := range cases {

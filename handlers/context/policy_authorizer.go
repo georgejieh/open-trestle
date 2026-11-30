@@ -29,6 +29,17 @@ type PolicyAuthorizer struct {
 	routes                                []gateway.ObservedRouteCandidate
 	rankingPolicy                         gateway.RouteRankingPolicy
 	observations                          []provider.RoutePerformanceObservation
+	// tokens estimates request tokens for the context ceiling. It is not
+	// bound into the identity: it only refuses a request over the ceiling.
+	tokens *gateway.TokenEstimator
+}
+
+// WithTokenEstimator returns a copy that estimates request tokens with
+// tokens.
+func (a *PolicyAuthorizer) WithTokenEstimator(tokens *gateway.TokenEstimator) *PolicyAuthorizer {
+	value := *a
+	value.tokens = tokens
+	return &value
 }
 
 // NewPolicyAuthorizerForTransport builds a PolicyAuthorizer for routes whose
@@ -95,12 +106,12 @@ func (a *PolicyAuthorizer) Authorize(ctx context.Context, scope audit.ReviewScop
 	if err != nil {
 		return gateway.RouteAttemptAuthorization{}, err
 	}
-	eligibility, err := gateway.FilterEligibleRoutes(input, budget, a.registryRevision, a.routes)
+	eligibility, err := gateway.FilterEligibleRoutes(input, budget, a.registryRevision, a.routes, a.tokens)
 	if err != nil {
 		return gateway.RouteAttemptAuthorization{}, err
 	}
 	// A refusal names any context shortfall before ranking reports no route.
-	if refusal := gateway.RouteEligibilityRefusal(eligibility, a.routes); refusal != nil {
+	if refusal := gateway.RouteEligibilityRefusal(eligibility); refusal != nil {
 		return gateway.RouteAttemptAuthorization{}, refusal
 	}
 	eligibleRecords := make(map[string]bool, len(eligibility.EligibleRoutes()))

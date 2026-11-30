@@ -135,6 +135,17 @@ type PolicyVerificationAuthorizer struct {
 	independence gateway.RouteIndependencePolicy
 	ledger       audit.Ledger
 	clock        artifact.Clock
+	// tokens estimates request tokens for the context ceiling. It is not
+	// bound into the identity: it only refuses a request over the ceiling.
+	tokens *gateway.TokenEstimator
+}
+
+// WithTokenEstimator returns a copy that estimates request tokens with
+// tokens.
+func (a *PolicyVerificationAuthorizer) WithTokenEstimator(tokens *gateway.TokenEstimator) *PolicyVerificationAuthorizer {
+	value := *a
+	value.tokens = tokens
+	return &value
 }
 
 // NewPolicyVerificationAuthorizer binds exact route policy, inventory, accounting, and audit inputs.
@@ -245,12 +256,12 @@ func (a *PolicyVerificationAuthorizer) authorizeIndependentOf(ctx context.Contex
 	if err != nil {
 		return gateway.RouteAttemptAuthorization{}, ErrInvalidVerificationAuthority
 	}
-	eligibility, err := gateway.FilterEligibleRoutes(routing, budget, snapshot.registryRevision, independent)
+	eligibility, err := gateway.FilterEligibleRoutes(routing, budget, snapshot.registryRevision, independent, a.tokens)
 	if err != nil {
 		return gateway.RouteAttemptAuthorization{}, ErrInvalidVerificationAuthority
 	}
 	// A context shortfall is reported with its counts; it is still a refusal.
-	if refusal := gateway.RouteEligibilityRefusal(eligibility, independent); refusal != nil {
+	if refusal := gateway.RouteEligibilityRefusal(eligibility); refusal != nil {
 		if _, ok := gateway.RouteContextShortfallOf(refusal); ok {
 			return gateway.RouteAttemptAuthorization{}, fmt.Errorf("%w: %w", ErrInvalidVerificationAuthority, refusal)
 		}

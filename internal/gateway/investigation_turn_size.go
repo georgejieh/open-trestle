@@ -8,7 +8,7 @@ import (
 )
 
 const (
-	investigationTurnSizeRequestLimit  = uint64(8 << 20)
+	investigationTurnSizeRequestLimit  = uint64(MaxCeilingInputBytes)
 	investigationTurnSizeResponseLimit = uint64(8 << 20)
 	investigationTurnSizePartLimit     = 2 << 20
 	investigationTurnSizePartCount     = 64
@@ -18,8 +18,9 @@ const (
 var errInvestigationTurnSize = errors.New("invalid investigation turn size estimate")
 
 // EstimateInvestigationTurnPayloadBytes bounds raw retained-turn encoding before dispatch.
-// The caller must measure the same request it dispatches and separately check artifact
-// payload admission, exact artifact metadata and actual framing. No authority is issued.
+// It refuses a request payload over MaxCeilingInputBytes, and every bound it returns is
+// within the 16 MiB artifact payload limit, whose encoded artifact fits 22 MiB. The
+// caller must measure the same request it dispatches. No authority is issued.
 func EstimateInvestigationTurnPayloadBytes(requestPayloadBytes uint64) (uint64, error) {
 	if requestPayloadBytes == 0 || requestPayloadBytes > investigationTurnSizeRequestLimit {
 		return 0, errInvestigationTurnSize

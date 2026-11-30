@@ -11,7 +11,8 @@ import (
 func contextFixtureManifest() review.ContextManifestSummary {
 	return review.ContextManifestSummary{
 		Present: true, State: review.ContextIndexUsed, Complete: true,
-		Budget: review.ContextBudget{Basis: review.ContextBudgetRouteWindow, RouteContextTokens: 64000, OutputTokens: 4096, MaxSourceBytes: 29 << 10},
+		EstimatedTokens: 20_000,
+		Budget:          review.ContextBudget{Basis: review.ContextBudgetRouteWindow, RouteContextTokens: 64000, OutputTokens: 4096, CeilingTokens: 27_904},
 		Included: []review.ContextManifestSummarySource{
 			{SourceID: "s1", Path: "calc/div.go", Stage: review.ContextStageEnclosingSymbol, StartLine: 3, EndLine: 6, Rank: 1},
 			{SourceID: "s2", Path: "calc/half.go", Stage: review.ContextStageDirectReference, StartLine: 4, EndLine: 6, Rank: 1, Depth: 1},
@@ -33,7 +34,7 @@ func TestContextWalkthroughCountsIncludedSourcesByStage(t *testing.T) {
 	if w == nil || !w.valid() {
 		t.Fatalf("walkthrough context = %+v", w)
 	}
-	if w.Index != "used" || !w.Complete || w.Budget != "route_window" || w.MaxSourceBytes != 29<<10 || w.RouteContextTokens != 64000 {
+	if w.Index != "used" || !w.Complete || w.Budget != "route_window" || w.CeilingTokens != 27_904 || w.RouteContextTokens != 64000 {
 		t.Fatalf("index and budget = %+v", w)
 	}
 	if w.Definitions != 1 || w.Callers != 1 || w.Tests != 1 || w.MapEntries != 1 || len(w.Included) != 4 || w.Included[1] != (WalkthroughContextSource{Stage: "direct_reference", Path: "calc/half.go", StartLine: 4, EndLine: 6, Rank: 1, Depth: 1}) {
@@ -62,6 +63,8 @@ func TestContextWalkthroughValidationRefusesInconsistentRecords(t *testing.T) {
 		"source line before one":     func(w *WalkthroughContext) { w.Included[0].StartLine = 0 },
 		"zero omission count":        func(w *WalkthroughContext) { w.Omitted[0].Count = 0 },
 		"missing source list":        func(w *WalkthroughContext) { w.Included = nil },
+		"no ceiling":                 func(w *WalkthroughContext) { w.CeilingTokens = 0 },
+		"no estimate":                func(w *WalkthroughContext) { w.EstimatedTokens = 0 },
 	} {
 		w := contextWalkthrough(contextFixtureManifest())
 		mutate(w)
@@ -77,7 +80,7 @@ func TestContextTextWordsTheIndexStateBudgetAndChecks(t *testing.T) {
 	}
 	lines := contextText(contextWalkthrough(contextFixtureManifest()))
 	want := []string{
-		"context used: 1 enclosing definition, 1 caller, 1 test, 1 map entry; left out: 3 callers (stage limit), 1 map entry (packet budget); budget 29 KiB (route window)",
+		"context used: 1 enclosing definition, 1 caller, 1 test, 1 map entry; left out: 3 callers (stage limit), 1 map entry (packet budget); budget 27904 tokens (route window), 20000 used",
 		"checks the repository's CI enforces: lint, unit_tests",
 	}
 	if !reflect.DeepEqual(lines, want) {
@@ -93,9 +96,9 @@ func TestContextTextWordsTheIndexStateBudgetAndChecks(t *testing.T) {
 		review.ContextIndexOverBudget:  "changed code only (the repository index was not ready within its time budget)",
 		review.ContextIndexFailed:      "changed code only (the repository index could not be read)",
 	} {
-		manifest := review.ContextManifestSummary{Present: true, State: state, Budget: review.DefaultContextBudget()}
+		manifest := review.ContextManifestSummary{Present: true, State: state, Budget: review.DefaultContextBudget(), EstimatedTokens: 1_000}
 		lines := contextText(contextWalkthrough(manifest))
-		if len(lines) != 1 || !strings.Contains(lines[0], fragment) || !strings.HasSuffix(lines[0], "budget 128 KiB (default)") {
+		if len(lines) != 1 || !strings.Contains(lines[0], fragment) || !strings.HasSuffix(lines[0], "budget 100000 tokens (default), 1000 used") {
 			t.Fatalf("%s: lines = %q", state, lines)
 		}
 	}

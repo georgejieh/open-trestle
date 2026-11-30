@@ -70,11 +70,11 @@ func (p *initPrompter) askSecret(question string, terminal echoTerminal) (string
 			return "", err
 		}
 		if answer == "\x00too-long" {
-			p.say("    That is longer than any API key. Please try again.")
+			p.say("    " + secretTooLong + " Please try again.")
 			continue
 		}
-		if half := len(answer) / 2; half >= minSecretReceiptLength && answer[:half] == answer[half:] {
-			p.say(fmt.Sprintf("    That is the same text twice (%d characters each). Paste the key once.", half))
+		if problem := secretPastedTwice(answer); problem != "" {
+			p.say("    " + problem)
 			continue
 		}
 		if answer != "" {
@@ -169,6 +169,16 @@ func (p *initPrompter) typeSecret(prompt string) (string, error) {
 	}
 }
 
+const secretTooLong = "That is longer than any API key."
+
+// secretPastedTwice says that an answer is one text pasted twice, or "".
+func secretPastedTwice(answer string) string {
+	if half := len(answer) / 2; half >= minSecretReceiptLength && answer[:half] == answer[half:] {
+		return fmt.Sprintf("That is the same text twice (%d characters each). Paste the key once.", half)
+	}
+	return ""
+}
+
 // minSecretReceiptLength is the shortest answer whose last four characters
 // are shown; a shorter one would show too much of itself.
 const minSecretReceiptLength = 12
@@ -176,9 +186,20 @@ const minSecretReceiptLength = 12
 // secretReceipt describes a typed key without showing it: its length, and
 // its last four characters when it is long enough.
 func secretReceipt(answer string) string {
+	length := utf8.RuneCountInString(answer)
+	ending := secretEnding(answer)
+	if ending == "" {
+		return fmt.Sprintf("%d characters", length)
+	}
+	return fmt.Sprintf("********%s (%d characters)", ending, length)
+}
+
+// secretEnding is the last four characters of a key that is long enough to
+// show them, and empty for a shorter one.
+func secretEnding(answer string) string {
 	characters := []rune(answer)
 	if len(characters) < minSecretReceiptLength {
-		return fmt.Sprintf("%d characters", len(characters))
+		return ""
 	}
-	return fmt.Sprintf("********%s (%d characters)", string(characters[len(characters)-4:]), len(characters))
+	return string(characters[len(characters)-4:])
 }

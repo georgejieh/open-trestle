@@ -38,7 +38,7 @@ func newSelectionFixture(t *testing.T, operationalRevision, performanceRevision 
 	}
 	rejected := newObservedRouteWithQuality(t, 11, provider.ProviderZoneLocal, provider.ContentLoggingDisabled, provider.RouteRegistryApproved, free, provider.RouteQualityTier4, provider.RouteHealthUnhealthy, provider.RouteQuotaAvailable, 129_001, 16_000, provider.ModelFeatureStructuredOutput)
 	input := newContentLoggingInput(t, false)
-	eligibility, err := FilterEligibleRoutes(input, budget, 11, []ObservedRouteCandidate{rejected, selected})
+	eligibility, err := FilterEligibleRoutes(input, budget, 11, []ObservedRouteCandidate{rejected, selected}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,8 +183,8 @@ func TestRouteSelectionReceiptBindsRoutingPolicyInput(t *testing.T) {
 	free := mustKnownFreePricing(t)
 	route := newFixtureRoute(t, 160_000, provider.ProviderZoneLocal, provider.ContentLoggingDisabled, provider.RouteQualityTier4, free)
 	budget, _ := provider.NewModelCostBudget(1, 16_000, 0)
-	baselineEligibility, _ := FilterEligibleRoutes(baselineInput, budget, 21, []ObservedRouteCandidate{route})
-	otherEligibility, _ := FilterEligibleRoutes(otherInput, budget, 21, []ObservedRouteCandidate{route})
+	baselineEligibility, _ := FilterEligibleRoutes(baselineInput, budget, 21, []ObservedRouteCandidate{route}, nil)
+	otherEligibility, _ := FilterEligibleRoutes(otherInput, budget, 21, []ObservedRouteCandidate{route}, nil)
 	rankingPolicy, _ := NewRouteRankingPolicy(nil)
 	observation := routePerformance(t, route, 9, 100)
 	baselineRanking, _ := RankEligibleRoutes(baselineEligibility, rankingPolicy, 9, []provider.RoutePerformanceObservation{observation})
@@ -196,22 +196,34 @@ func TestRouteSelectionReceiptBindsRoutingPolicyInput(t *testing.T) {
 	}
 }
 
-func TestRouteSelectionReceiptRejectsBudgetAboveBoundCapacity(t *testing.T) {
+// A receipt does not know the ratio a route's estimate used, so the context
+// ceiling is decided by eligibility alone: a reservation of more bytes than the
+// window still validates, and an output allowance above the route's does not.
+func TestRouteSelectionReceiptLeavesTheContextCeilingToEligibility(t *testing.T) {
 	fixture := newSelectionFixture(t, 7, 9, 250, 200000, true)
-	receipt, err := NewRouteSelectionReceipt(fixture.eligibility, fixture.ranking)
-	if err != nil {
-		t.Fatal(err)
-	}
-	budget, err := provider.NewModelCostBudget(120000, 16000, 200000)
-	if err != nil {
-		t.Fatal(err)
-	}
-	receipt.costBudget = budget
-	receipt.identity, err = deriveRouteSelectionReceiptIdentity(receipt)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !errors.Is(receipt.Validate(), ErrInvalidRouteSelectionReceiptCandidates) {
-		t.Fatal("receipt accepted token budget above bound route capacity")
+	for _, test := range []struct {
+		name        string
+		input, out  uint64
+		wantInvalid bool
+	}{
+		{"reservation above the window", 300000, 16000, false},
+		{"output above the route", 1000, 1 << 20, true},
+	} {
+		receipt, err := NewRouteSelectionReceipt(fixture.eligibility, fixture.ranking)
+		if err != nil {
+			t.Fatal(err)
+		}
+		budget, err := provider.NewModelCostBudget(test.input, test.out, 200000)
+		if err != nil {
+			t.Fatal(err)
+		}
+		receipt.costBudget = budget
+		receipt.identity, err = deriveRouteSelectionReceiptIdentity(receipt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if invalid := errors.Is(receipt.Validate(), ErrInvalidRouteSelectionReceiptCandidates); invalid != test.wantInvalid {
+			t.Fatalf("%s: invalid = %t", test.name, invalid)
+		}
 	}
 }

@@ -11,17 +11,23 @@ import (
 
 const (
 	// RouteContextInsufficient explains the route_context_insufficient reason.
-	RouteContextInsufficient = "the review request needs more context than the route declares"
+	RouteContextInsufficient = "the review request needs more context than the route allows"
 	// NoEligibleRoute explains the no_eligible_route reason.
 	NoEligibleRoute = "no configured route met the runtime policy for this request"
 )
 
 // ContextShortfall is the hint for a route_context_insufficient refusal: the
-// byte-based reservation, its input and output parts, the route's declared
-// context, and the context length to raise. The web console renders the same
-// text from the same counts.
-func ContextShortfall(required uint64, input, output, declared uint32) string {
-	return fmt.Sprintf("the review needs up to %d tokens (a byte-based upper bound: %d input plus %d output) but the route declares max_context_tokens %d; raise max_context_tokens on the route and the model server's context length to at least %d (docs/named-local-runtimes.md#context-length)", required, input, output, declared, required)
+// estimated input plus the output allowance, its two parts, the most context
+// a route allowed, and the context length to raise, or, for an input over
+// gateway.ContextCeilingTokens, that no context length holds it. The web
+// console renders the same text from the same counts.
+func ContextShortfall(required uint64, input, output, allowed uint32) string {
+	hint := fmt.Sprintf("the review needs about %d tokens (an estimate: %d input plus %d output) but the routes allow at most %d (the input ceiling plus the output)", required, input, output, allowed)
+	window, ok := gateway.ContextWindowFor(uint64(input), uint64(output))
+	if !ok {
+		return hint + fmt.Sprintf("; the input is over the %d-token ceiling of every route, so review a smaller range with --base and --head", gateway.ContextCeilingTokens)
+	}
+	return hint + fmt.Sprintf("; raise max_context_tokens on the route and the model server's context length to at least %d (docs/named-local-runtimes.md#context-length)", window)
 }
 
 // providerRefusal is the content-free detail and fixed words of one refusal a

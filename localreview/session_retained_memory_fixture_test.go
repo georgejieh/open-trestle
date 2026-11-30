@@ -177,8 +177,8 @@ func (m *rmModelEndpoint) serve(t *testing.T, w http.ResponseWriter, r *http.Req
 	payload := []byte(wire.Input[0].Content[0].Text)
 	var packet rmModelPacket
 	request, requestErr := provider.NewRequest(provider.CapabilityReviewV1, "application/json", payload)
-	if json.Unmarshal(payload, &packet) != nil || requestErr != nil || packet.Task == "candidate_generation" && packet.Version != 11 || packet.Task != "candidate_generation" && packet.Version != 11 {
-		t.Error("model did not receive the actual v11 generation or v11 verification context")
+	if json.Unmarshal(payload, &packet) != nil || requestErr != nil || packet.Task == "candidate_generation" && packet.Version != 12 || packet.Task != "candidate_generation" && packet.Version != 11 {
+		t.Error("model did not receive the actual v12 generation or v11 verification context")
 		http.Error(w, "invalid context", http.StatusBadRequest)
 		return
 	}

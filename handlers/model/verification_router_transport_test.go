@@ -51,7 +51,7 @@ func TestPolicyVerificationAuthorizerIdentityBindsTheTransport(t *testing.T) {
 			MaxCost              uint64   `json:"max_cost"`
 			Ranking              string   `json:"ranking"`
 			Independence         string   `json:"independence"`
-		}{"open-trestle/policy-verification-authorizer", version, inventory.identity, 1, 1, []string{"structured_output"}, "confidential", []string{"local"}, false, 7, 1, transport, 100, 0, ranking.Identity(), independence.Identity()})
+		}{"open-trestle/policy-verification-authorizer", version, inventory.identity, 1, 1, []string{"structured_output"}, "confidential", []string{"local"}, false, 7, review.ModelRequestBudgetVersion, transport, 100, 0, ranking.Identity(), independence.Identity()})
 		if err != nil {
 			t.Fatal(err)
 		}

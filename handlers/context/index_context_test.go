@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/open-trestle/internal/gateway"
 	"github.com/georgejieh/open-trestle/internal/review"
 )
 
@@ -92,7 +93,7 @@ func renderIndexContext(t *testing.T, result textFallbackResult) string {
 		r := source.EvidenceItem().SourceRange()
 		fmt.Fprintf(&b, "source %s %s:%d-%d\n", source.Stage(), r.Path(), r.StartLine(), r.EndLine())
 	}
-	fmt.Fprintf(&b, "budget %s %d bytes\n", summary.Budget.Basis, summary.Budget.MaxSourceBytes)
+	fmt.Fprintf(&b, "budget %s %d tokens\n", summary.Budget.Basis, summary.Budget.CeilingTokens)
 	fmt.Fprintf(&b, "index %s complete %t dependents %d\n", summary.State, summary.Complete, summary.Dependents)
 	for _, source := range summary.Included {
 		fmt.Fprintf(&b, "included %s rank %d depth %d %s:%d-%d\n", source.Stage, source.Rank, source.Depth, source.Path, source.StartLine, source.EndLine)
@@ -125,9 +126,9 @@ func checkIndexGolden(t *testing.T, name, got string) {
 }
 
 func TestIndexContextFollowsThePlanInPriorityOrder(t *testing.T) {
-	result := assembleWithIndex(t, fakeIndexSource{plan: indexPlan()}, review.RouteContextBudget(200_000, 8_000))
+	result := assembleWithIndex(t, fakeIndexSource{plan: indexPlan()}, review.RouteContextBudget(200_000, 8_000, gateway.DefaultTokenRatio()))
 	checkIndexGolden(t, "full", renderIndexContext(t, result))
-	again := assembleWithIndex(t, fakeIndexSource{plan: indexPlan()}, review.RouteContextBudget(200_000, 8_000))
+	again := assembleWithIndex(t, fakeIndexSource{plan: indexPlan()}, review.RouteContextBudget(200_000, 8_000, gateway.DefaultTokenRatio()))
 	if !bytes.Equal(result.request.Payload(), again.request.Payload()) {
 		t.Fatal("equal plans gave different packets")
 	}
@@ -144,11 +145,49 @@ func TestIndexContextFollowsThePlanInPriorityOrder(t *testing.T) {
 	}
 }
 
-func TestIndexContextCutsByBytes(t *testing.T) {
-	// The changed hunk and the stated budget leave room for the enclosing
-	// definition only; later items are left out with their reasons.
-	budget := review.ContextBudget{Basis: review.ContextBudgetRouteWindow, RouteContextTokens: 1, MaxSourceBytes: uint32(len("\tq := a / (b + 0)\n") + len("func Div(a, b int) int {\n\tq := a / (b + 0)\n\treturn q\n}\n") + 20)}
-	checkIndexGolden(t, "bytes", renderIndexContext(t, assembleWithIndex(t, fakeIndexSource{plan: indexPlan()}, budget)))
+func TestIndexContextFitsTheTokenCeiling(t *testing.T) {
+	full := assembleWithIndex(t, fakeIndexSource{plan: indexPlan()}, review.DefaultContextBudget())
+	if full.failure != 0 {
+		t.Fatalf("assembly failed: %s", full.failure)
+	}
+	estimate := review.DefaultContextBudget().Estimate(full.request)
+	// One token below the whole packet's estimate: the packet is assembled
+	// again and leaves index context out until the request fits.
+	budget := review.ContextBudget{Basis: review.ContextBudgetRouteWindow, RouteContextTokens: 1_000_000, OutputTokens: 1, CeilingTokens: uint32(estimate - 1)}
+	cut := assembleWithIndex(t, fakeIndexSource{plan: indexPlan()}, budget)
+	if cut.failure != 0 {
+		t.Fatalf("assembly failed: %s", cut.failure)
+	}
+	if got := budget.Estimate(cut.request); got > uint64(budget.CeilingTokens) {
+		t.Fatalf("request estimated at %d tokens over the %d ceiling", got, budget.CeilingTokens)
+	}
+	whole, err := review.ContextManifestOf(full.request.Payload())
+	if err != nil {
+		t.Fatal(err)
+	}
+	summary, err := review.ContextManifestOf(cut.request.Payload())
+	if err != nil || summary.Budget.CeilingTokens != budget.CeilingTokens || len(summary.Included) >= len(whole.Included) {
+		t.Fatalf("manifest = %+v, %v", summary, err)
+	}
+	// The manifest records the estimate of the request that carries it,
+	// within the token or two its own digits add.
+	if got := budget.Estimate(cut.request); uint64(summary.EstimatedTokens)+2 < got || uint64(summary.EstimatedTokens) > got+2 {
+		t.Fatalf("manifest records %d estimated tokens, the request estimates to %d", summary.EstimatedTokens, got)
+	}
+	left := false
+	for _, omitted := range summary.Omitted {
+		left = left || omitted.Reason == review.ContextOmittedPacketBudget
+	}
+	if first := cut.assembly.Packet.Sources()[0]; !left || first.Stage() != review.ContextStageChangedHunk {
+		t.Fatalf("the cut packet starts with %s and records no packet_budget omission", first.Stage())
+	}
+	// Below what the rest of the request takes, no cut helps: the packet is
+	// returned over the ceiling for the route check to refuse with its counts.
+	budget.CeilingTokens = 100
+	kept := assembleWithIndex(t, fakeIndexSource{plan: indexPlan()}, budget)
+	if kept.failure != 0 || len(kept.assembly.Packet.Sources()) == 0 || budget.Estimate(kept.request) <= 100 {
+		t.Fatalf("a packet no cut fits was assembled as %d sources, failure %s", len(kept.assembly.Packet.Sources()), kept.failure)
+	}
 }
 
 func TestManyFilesWithoutAnalysisFitTheScannedFieldBound(t *testing.T) {
@@ -221,21 +260,36 @@ func TestInvestigationPlanKeepsItsContractStages(t *testing.T) {
 }
 
 func TestRouteContextBudget(t *testing.T) {
+	// A route that reported one token per eight bytes, the lowest ratio kept.
+	eighth, ok := gateway.ReportedTokenRatio(10_000, 80_000)
+	if !ok {
+		t.Fatal("one token per eight bytes is out of bounds")
+	}
+	standard := gateway.DefaultTokenRatio()
 	cases := []struct {
 		window, output uint32
-		bytes          uint32
+		ratio          gateway.TokenRatio
+		ceiling, bytes uint32
 		basis          string
 	}{
-		{0, 4096, 128 << 10, review.ContextBudgetDefault},
-		{32768, 4096, 14336, review.ContextBudgetRouteWindow},
-		{4096, 8192, 8 << 10, review.ContextBudgetRouteWindow},
-		{400_000, 16_000, 192_000, review.ContextBudgetRouteWindow},
-		{10_000_000, 16_000, 1 << 20, review.ContextBudgetRouteWindow},
+		{0, 4096, standard, 100_000, 200_000, review.ContextBudgetDefault},
+		// Half of 32,768 is 16,384, less 4,096 kept for the checker's
+		// candidates.
+		{32768, 4096, standard, 12_288, 24_576, review.ContextBudgetRouteWindow},
+		// The reserve for candidates never takes more than half the ceiling.
+		{128_000, 100_000, standard, 14_000, 28_000, review.ContextBudgetRouteWindow},
+		{4096, 8192, standard, 0, 0, review.ContextBudgetRouteWindow},
+		{400_000, 16_000, standard, 84_000, 168_000, review.ContextBudgetRouteWindow},
+		// A reported ratio sizes the packet: 84,000 tokens at eight bytes each.
+		{10_000_000, 16_000, eighth, 84_000, 672_000, review.ContextBudgetRouteWindow},
 	}
 	for _, c := range cases {
-		got := review.RouteContextBudget(c.window, c.output)
-		if got.MaxSourceBytes != c.bytes || got.Basis != c.basis {
-			t.Errorf("RouteContextBudget(%d, %d) = %+v", c.window, c.output, got)
+		got := review.RouteContextBudget(c.window, c.output, c.ratio)
+		if got.CeilingTokens != c.ceiling || got.MaxSourceBytes() != c.bytes || got.Basis != c.basis {
+			t.Errorf("RouteContextBudget(%d, %d) = %+v, %d bytes", c.window, c.output, got, got.MaxSourceBytes())
 		}
+	}
+	if _, err := review.RouteContextBudget(4096, 8192, gateway.DefaultTokenRatio()).Limits(0); err == nil {
+		t.Fatal("a window the output fills gave packet limits")
 	}
 }

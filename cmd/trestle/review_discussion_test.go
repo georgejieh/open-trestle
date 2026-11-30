@@ -16,6 +16,7 @@ import (
 
 	"github.com/georgejieh/open-trestle/internal/review"
 	"github.com/georgejieh/open-trestle/internal/reviewapp"
+	"github.com/georgejieh/open-trestle/internal/webui"
 	"github.com/georgejieh/open-trestle/localreview"
 	"github.com/georgejieh/open-trestle/runtimeconfig"
 	"github.com/georgejieh/open-trestle/spending"
@@ -208,6 +209,16 @@ func TestServiceDiscussionReturnsTheTurn(t *testing.T) {
 	}
 	if encoded, err := json.Marshal(result); err != nil || !bytes.Contains(encoded, []byte(`"answer":"`+remoteDiscussionAnswer+`"`)) {
 		t.Fatalf("result JSON = %s, %v", encoded, err)
+	}
+}
+
+// The web UI waits for the cost of a request that was sent before it stopped.
+func TestTheWebUIWaitsForACostToBeRecorded(t *testing.T) {
+	const readBack = 30 * time.Second // the most a stopped run reads back
+	turn := 2*readBack + spendingRecordTimeout
+	wave := readBack + maxConcurrentSpecialists*spendingRecordTimeout
+	if webui.CloseWait <= max(turn, wave) {
+		t.Fatalf("it waits %s, a turn may take %s and a review %s", webui.CloseWait, turn, wave)
 	}
 }
 

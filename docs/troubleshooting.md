@@ -133,14 +133,14 @@ prints a hint, and these fixes say what else to check.
 | `provider_response_invalid` | Run the review again. If it repeats, choose another model or route. |
 | `model_output_invalid` | The hint names the class of the problem, for example `unknown_candidate` when the checker named a candidate the request does not have. Open Trestle already sent the request once more, unless the class is `refusal` or the retry could pass a spending limit. Run the review again, and if the same class repeats, choose another model for that role. See [failure details](failure-details.md). |
 | `model_output_exhausted` | The model spent its output allowance on reasoning, on the one retry too. OpenRouter requests already ask for low reasoning effort where every pinned endpoint accepts it; the wizard says when a reasoning model's endpoints do not. Choose a model that does not reason at length for that role, or set up again with a larger allowance: `trestle init --directory NEW_FOLDER --max-output-tokens N`. |
-| `route_context_insufficient` | The route's declared context is too small. Raise `max_context_tokens` on the route and the model server's context length to at least the number the hint prints. See [named local runtimes](named-local-runtimes.md#context-length). |
+| `route_context_insufficient` | The request is over the context ceiling of every route. Raise `max_context_tokens` on the route and the model server's context length to at least the number the hint prints, or, when the hint says no context length holds it, review a smaller range. See [named local runtimes](named-local-runtimes.md#context-length). |
 | `spending_limit_reached` | Run `trestle usage`, then raise or clear the limit (`trestle usage set`, `trestle usage clear`) or wait for the next period. Nothing was sent. |
 
 A failure with no detail:
 
 - `policy (task context)`: usually no changed source could be supplied to the
   model. Look at the source omissions in the result.
-- `resource_limit (task context)`: the changed source did not fit the context
+- `resource_limit (task context)`: the changed source did not fit the token
   budget. Review a smaller range with `--base` and `--head`.
 - `transient`: a network or provider error. Run the review again.
 

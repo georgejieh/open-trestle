@@ -21,9 +21,10 @@ func (w *initWizard) openRouterModels() error {
 	if raw, ok := w.flags["provider"]; ok && raw == "openrouter-zdr" && w.bools["without-zdr"] {
 		return initStopf(initExitUsage, "--provider openrouter-zdr requires zero data retention; --without-zdr cannot be combined with it. Use --provider openrouter --without-zdr instead.")
 	}
-	if w.openRouter == nil || w.openRouter.err != nil {
+	if w.openRouter == nil || w.openRouter.err != nil && w.form == nil {
 		w.openRouter = w.readOpenRouter()
 	}
+	w.form.note(w.openRouterUnread(), true)
 	if err := w.pickPair(w.openRouter.catalog, w.openRouter.catalog); err != nil {
 		return err
 	}
@@ -60,6 +61,14 @@ func (w *initWizard) readOpenRouter() *openRouterObservation {
 	}
 	w.say("  %s %d models listed; %d have zero-data-retention endpoints.", w.ok, len(observation.catalog), observation.zdrModelCount)
 	return observation
+}
+
+// openRouterUnread is what a form says when OpenRouter's API was not read.
+func (w *initWizard) openRouterUnread() string {
+	if w.openRouter.err == nil {
+		return ""
+	}
+	return fmt.Sprintf("Could not read OpenRouter's API: %v. Type each model ID exactly (format: %s); its limits and prices are asked instead.", w.openRouter.err, w.a.provider.example)
 }
 
 func (w *initWizard) roleModel(role string) string {
@@ -118,51 +127,68 @@ func (w *initWizard) openRouterSummary() {
 			facts = observation.facts(w.roleModel(role))
 		}
 		w.say("    %-8s %s", initRoleName(role)+":", facts.model)
-		zdr := "no zero-data-retention endpoint"
-		if facts.hasZDR() {
-			slugs := facts.slugs()
-			shown := strings.Join(slugs[:min(len(slugs), 3)], ", ")
-			if len(slugs) > 3 {
-				shown += fmt.Sprintf(" and %d more", len(slugs)-3)
-			}
-			zdr = fmt.Sprintf("zero data retention on %d endpoint%s (%s)", len(slugs), initPlural(len(slugs)), shown)
-		} else if len(facts.safetyExcluded) != 0 {
-			zdr += " without Safety Retention"
+		lines := facts.lines()
+		for _, line := range lines {
+			w.say("             %s", line)
 		}
-		limits := ""
-		if context, output, ok := facts.capacity(facts.hasZDR()); ok {
-			limits = fmt.Sprintf("context %d, output %d", context, output)
-		}
-		if input, output, ok := facts.prices(facts.hasZDR()); ok {
-			if limits != "" {
-				limits += ", "
-			}
-			limits += fmt.Sprintf("up to %s in / %s out per million tokens", initFormatUSD(input), initFormatUSD(output))
-		}
-		if facts.structured(facts.hasZDR()) {
-			limits += ", structured output"
-		}
-		w.say("             %s", zdr)
-		if limits != "" {
-			w.say("             %s", strings.TrimPrefix(limits, ", "))
-		}
-		if facts.listed && facts.listedFacts.reasoning {
-			if facts.reasoning(facts.hasZDR()) {
-				w.say("             reasoning model; reviews ask it for low reasoning effort")
-			} else {
-				w.say("             reasoning model; its endpoints take no reasoning setting, so it may spend the output allowance reasoning")
-			}
-		}
+		w.form.facts(role, lines)
 	}
 	for _, role := range []string{"generation", "verification"} {
 		if len(observation.facts(w.roleModel(role)).safetyExcluded) != 0 {
-			w.say("  Endpoints that may keep prompts for Safety Retention are left out.")
+			w.tell("  ", "Endpoints that may keep prompts for Safety Retention are left out.")
 			break
 		}
 	}
 	if count := route.excluded(); count != 0 {
-		w.say("  %s", openRouterExcludedLine(count, route.floor))
+		w.tell("  ", openRouterExcludedLine(count, route.floor))
 	}
+}
+
+// openRouterPrice words the most a model charges.
+func openRouterPrice(input, output uint64) string {
+	return fmt.Sprintf("up to %s in / %s out per million tokens", initFormatUSD(input), initFormatUSD(output))
+}
+
+// lines is what the API reported for the model: its data retention, its
+// limits and prices, and how it reasons.
+func (f openRouterModelFacts) lines() []string {
+	lines := []string{}
+	zdr := "no zero-data-retention endpoint"
+	if f.hasZDR() {
+		slugs := f.slugs()
+		shown := strings.Join(slugs[:min(len(slugs), 3)], ", ")
+		if len(slugs) > 3 {
+			shown += fmt.Sprintf(" and %d more", len(slugs)-3)
+		}
+		zdr = fmt.Sprintf("zero data retention on %d endpoint%s (%s)", len(slugs), initPlural(len(slugs)), shown)
+	} else if len(f.safetyExcluded) != 0 {
+		zdr += " without Safety Retention"
+	}
+	limits := ""
+	if context, output, ok := f.capacity(f.hasZDR()); ok {
+		limits = fmt.Sprintf("context %d, output %d", context, output)
+	}
+	if input, output, ok := f.prices(f.hasZDR()); ok {
+		if limits != "" {
+			limits += ", "
+		}
+		limits += openRouterPrice(input, output)
+	}
+	if f.structured(f.hasZDR()) {
+		limits += ", structured output"
+	}
+	lines = append(lines, zdr)
+	if limits != "" {
+		lines = append(lines, strings.TrimPrefix(limits, ", "))
+	}
+	if f.listed && f.listedFacts.reasoning {
+		if f.reasoning(f.hasZDR()) {
+			lines = append(lines, "reasoning model; reviews ask it for low reasoning effort")
+		} else {
+			lines = append(lines, "reasoning model; its endpoints take no reasoning setting, so it may spend the output allowance reasoning")
+		}
+	}
+	return lines
 }
 
 // openRouterChooseZDR requires zero data retention on every request unless
@@ -176,7 +202,9 @@ func (w *initWizard) openRouterChooseZDR() error {
 	}
 	if observation.err != nil {
 		w.zdr = true
-		w.say("\n  Without OpenRouter's API, Open Trestle cannot check which models have zero-data-retention endpoints. Every request still requires zero data retention, so OpenRouter refuses a model without one (--without-zdr turns this off).")
+		const unchecked = "Without OpenRouter's API, Open Trestle cannot check which models have zero-data-retention endpoints. Every request still requires zero data retention, so OpenRouter refuses a model without one"
+		w.say("\n  %s (--without-zdr turns this off).", unchecked)
+		w.form.note(unchecked+".", true)
 		return nil
 	}
 	for range initMaxTries {
@@ -191,7 +219,7 @@ func (w *initWizard) openRouterChooseZDR() error {
 			break
 		}
 		model := w.roleModel(missing)
-		w.say("\n  %s %s has no zero-data-retention endpoint on OpenRouter. If your OpenRouter account or key requires zero data retention, its requests will fail.", w.wait, model)
+		w.warn("\n  "+w.wait+" ", model+" has no zero-data-retention endpoint on OpenRouter. If your OpenRouter account or key requires zero data retention, its requests will fail.")
 		_, given := w.flags[missing+"-model"]
 		if w.prompt == nil || given {
 			if required {
@@ -221,7 +249,9 @@ func (w *initWizard) openRouterChooseZDR() error {
 		}
 	}
 	w.zdr = true
-	w.say("\n  Both models have zero-data-retention endpoints. Every request will require zero data retention and use only the endpoints listed above (--without-zdr turns this off).")
+	const pinned = "Both models have zero-data-retention endpoints. Every request will require zero data retention and use only the endpoints listed above"
+	w.say("\n  %s (--without-zdr turns this off).", pinned)
+	w.form.note(pinned+".", false)
 	return nil
 }
 
@@ -261,7 +291,11 @@ func (w *initWizard) repickWithZDR(role, keep string) (string, error) {
 // before the one confirmation.
 func (w *initWizard) declineZDR() error {
 	w.zdr = false
-	w.say("  Without zero data retention, the model provider may keep your prompts under its own terms (%s). Open Trestle will not require it; your account or key settings still may.", openRouterDocsZDR)
+	w.warn("  ", "Without zero data retention, the model provider may keep your prompts under its own terms ("+openRouterDocsZDR+"). Open Trestle will not require it; your account or key settings still may.")
+	if w.form != nil {
+		w.form.require("without-zdr", "Continue without zero data retention", w.flags)
+		return nil
+	}
 	if w.bools["without-zdr"] {
 		w.say("  Continuing without zero data retention (--without-zdr).")
 		return nil
@@ -328,7 +362,7 @@ func (w *initWizard) openRouterLimits() error {
 		} else if _, given := w.flags["output-tokens"]; given {
 			source = ""
 		}
-		w.say("\n  Limits: context %s and output %s tokens%s.", w.a.contextTokens, w.a.outputTokens, source)
+		w.tell("\n  ", "Limits: context "+w.a.contextTokens+" and output "+w.a.outputTokens+" tokens"+source+".")
 	} else if err := w.capacities(); err != nil || w.a.contextTokens == "" {
 		return err
 	}
@@ -344,7 +378,7 @@ func (w *initWizard) openRouterLimits() error {
 		return w.prices()
 	}
 	w.a.inputPrice, w.a.outputPrice = strconv.FormatUint(input, 10), strconv.FormatUint(outputPrice, 10)
-	w.say("  Prices: up to %s input and %s output per million tokens, the higher of the two models.", initFormatUSD(input), initFormatUSD(outputPrice))
+	w.tell("  ", fmt.Sprintf("Prices: up to %s input and %s output per million tokens, the higher of the two models.", initFormatUSD(input), initFormatUSD(outputPrice)))
 	return w.costLimit()
 }
 
@@ -363,13 +397,13 @@ func (w *initWizard) openRouterAllowance(route openRouterRoute, target uint64, e
 	w.a.reviewOutput = min(route.floor, output)
 	if w.zdr && w.openRouter.err == nil {
 		for _, role := range route.short {
-			w.say("  %s has no zero-data-retention endpoint that allows %d output tokens, so its usable endpoints are pinned and each model request may write up to %d tokens.", w.roleModel(role), target, w.a.reviewOutput)
+			w.tell("  ", fmt.Sprintf("%s has no zero-data-retention endpoint that allows %d output tokens, so its usable endpoints are pinned and each model request may write up to %d tokens.", w.roleModel(role), target, w.a.reviewOutput))
 		}
 		if len(route.short) != 0 {
 			return nil
 		}
 	}
-	w.say("  Each model request may write up to %d tokens.", w.a.reviewOutput)
+	w.tell("  ", fmt.Sprintf("Each model request may write up to %d tokens.", w.a.reviewOutput))
 	return nil
 }
 

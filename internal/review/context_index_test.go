@@ -10,6 +10,7 @@ import (
 
 	"github.com/georgejieh/open-trestle/audit"
 	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/open-trestle/internal/gateway"
 	"github.com/georgejieh/open-trestle/internal/memory"
 )
 
@@ -47,7 +48,7 @@ func indexPacketFixture(t *testing.T, limits ContextLimits) (ContextPacket, Revi
 
 func indexManifestSpec(changed, caller ContextSource) ContextManifestSpec {
 	return ContextManifestSpec{
-		Budget: RouteContextBudget(64000, 4096),
+		Budget: RouteContextBudget(64000, 4096, gateway.DefaultTokenRatio()),
 		Plan: ContextPlan{
 			State: ContextIndexUsed, Complete: true, Dependents: 1,
 			Coverage: ContextIndexCoverage{Files: 3, Indexed: 2, LeftOut: 1},

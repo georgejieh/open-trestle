@@ -13,14 +13,14 @@ import (
 	"github.com/georgejieh/open-trestle/internal/routehint"
 )
 
-// FailureDetailRouteContextInsufficient records that a request's reservation, a
-// byte-based upper bound on its input tokens plus the output allowance,
-// exceeded every candidate route's declared max_context_tokens.
+// FailureDetailRouteContextInsufficient records that a request's estimated
+// input tokens exceeded the context ceiling of every candidate route.
 const FailureDetailRouteContextInsufficient = "route_context_insufficient"
 
 // ReportContextShortfall is the content-free count detail of a
-// FailureDetailRouteContextInsufficient failure: the byte-based reservation,
-// its input and output parts, and the largest declared route context.
+// FailureDetailRouteContextInsufficient failure: the estimated input plus the
+// output allowance, its two parts, and the most context a route allowed (see
+// gateway.RouteContextShortfall).
 type ReportContextShortfall struct {
 	RequiredTokens        uint64
 	EstimatedInputTokens  uint32

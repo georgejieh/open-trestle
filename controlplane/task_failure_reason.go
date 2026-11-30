@@ -22,9 +22,8 @@ const (
 	// report a usable merge base.
 	TaskFailureReasonMergeBaseUnavailable
 	// TaskFailureReasonRouteContextInsufficient records that a context task's
-	// model request reservation, a byte-based upper bound on its input tokens
-	// plus the output allowance, exceeds every candidate route's declared
-	// context. It always carries a TaskFailureContextShortfall.
+	// model request is estimated over every candidate route's context
+	// ceiling. It always carries a TaskFailureContextShortfall.
 	TaskFailureReasonRouteContextInsufficient
 	// TaskFailureReasonNoEligibleRoute records that no candidate route was
 	// eligible for a context task's model request for another reason.
@@ -63,9 +62,10 @@ const (
 )
 
 // TaskFailureContextShortfall carries the counts of a
-// route_context_insufficient refusal: the reservation, its input and output
-// parts, and the largest declared context among the routes too small. It is
-// content-free; the zero value is absent.
+// route_context_insufficient refusal: the estimated input plus the output
+// allowance, its two parts, and the most context a route allowed: its
+// ceiling plus the output allowance. It is content-free; the zero value is
+// absent.
 type TaskFailureContextShortfall struct {
 	RequiredTokens        uint64
 	EstimatedInputTokens  uint32

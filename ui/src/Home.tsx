@@ -1,24 +1,29 @@
 import {
   cost,
+  homeHeading,
   plural,
   problemCount,
   recordedWhen,
   shortCommit,
-  splitChange,
   verdict,
 } from "./format";
 import { RunningIcon, StateIcon, Trestle } from "./Icons";
-import { Command, ErrorCard, Rows, Skeleton } from "./parts";
+import { ErrorCard, Rows, Skeleton } from "./parts";
+import { withoutInit } from "./Setup";
+import { SpendingCard } from "./Spending";
 import type { HistoryRecord, Home as HomeData, Section } from "./types";
 
-// Rows the home screen shows elsewhere: the repository in the sidebar and
-// the last review in the history.
-const hiddenRows = ["Repository", "Last run"];
+// Rows the home screen shows elsewhere: the repository in the sidebar, the
+// spending in its own card and the last review in the history.
+const hiddenRows = ["Repository", "Spending", "Last run"];
 
 interface Props {
   home: HomeData | null;
   error: string;
   running: boolean;
+  // settingUp is a setup in progress, and notice what one just did.
+  settingUp: boolean;
+  notice: string;
   doctor: Section[] | null;
   checking: boolean;
   onRetry: () => void;
@@ -26,7 +31,7 @@ interface Props {
   onWatch: () => void;
   onOpen: (record: HistoryRecord) => void;
   onDoctor: () => void;
-  onSetup: () => void;
+  onChangeSetup: () => void;
 }
 
 export function HomeScreen(props: Props) {
@@ -34,6 +39,7 @@ export function HomeScreen(props: Props) {
   if (props.error !== "") {
     return (
       <div className="page">
+        <h1 className="visually-hidden">Home</h1>
         <ErrorCard message={props.error} retry={props.onRetry} />
       </div>
     );
@@ -51,8 +57,11 @@ export function HomeScreen(props: Props) {
       </div>
     );
   }
-  const [branch, detail] = splitChange(home.change ?? "");
-  const rows = home.rows.filter((row) => !hiddenRows.includes(row.label));
+  const [heading, detail] = homeHeading(home);
+  const rows = withoutInit(
+    home.rows.filter((row) => !hiddenRows.includes(row.label)),
+  );
+  const spending = home.spending ?? [];
   const first = home.history.length === 0;
   const problems = props.doctor ? problemCount(props.doctor) : 0;
 
@@ -68,7 +77,7 @@ export function HomeScreen(props: Props) {
         Watch the review
       </button>
     );
-  } else if (home.ready) {
+  } else {
     action = (
       <button
         type="button"
@@ -82,34 +91,39 @@ export function HomeScreen(props: Props) {
 
   return (
     <div className="page">
+      {props.notice !== "" && (
+        <div className="callout tone-box-ok" role="status" data-align="page">
+          <p>{props.notice}</p>
+        </div>
+      )}
       <section
         className={first ? "card hero is-first" : "card hero"}
         aria-label="Current branch"
         data-align="page"
       >
-        {first && home.ready && <Trestle />}
+        {first && <Trestle />}
         <div className="hero-text">
           <h1 className="title" data-align="card-text">
-            {branch || "No change found"}
+            {heading}
           </h1>
           {detail !== "" && <p className="caption">{detail}</p>}
-          {first && home.ready && (
+          {first && (
             <p className="hero-note">
               Your first review takes a few minutes. You can leave this page
               while it runs.
             </p>
           )}
-          {!home.ready && (
-            <div className="hero-setup">
-              <p>Set up this repository first. Run this in a terminal:</p>
-              <Command command="trestle init" />
-            </div>
-          )}
         </div>
-        {action && <div className="hero-action">{action}</div>}
+        <div className="hero-action">{action}</div>
       </section>
 
-      <div className={first ? "home-grid is-single" : "home-grid"}>
+      <div
+        className={
+          first
+            ? `home-grid is-single${spending.length > 0 ? " is-wide" : ""}`
+            : "home-grid"
+        }
+      >
         {!first && (
           <section
             className="card list-card"
@@ -165,45 +179,46 @@ export function HomeScreen(props: Props) {
           </section>
         )}
 
-        <section className="card" aria-labelledby="setup-title">
-          <div className="card-head">
-            <h2 id="setup-title" className="headline">
-              {home.ready ? "Setup" : "Setup needed"}
-            </h2>
-            <button
-              type="button"
-              className="link-button"
-              onClick={props.onSetup}
-            >
-              Change setup
-            </button>
-          </div>
-          <Rows
-            rows={rows}
-            rename={(label) =>
-              label === "Setup" && home.ready ? "Folder" : label
-            }
-          />
-          <div className="status-line">
-            {props.doctor && !props.checking && (
-              <StateIcon state={problems > 0 ? "fail" : "ok"} />
-            )}
-            <span className="muted">
-              {props.checking || props.doctor === null
-                ? "Doctor checks the install, the repository, the setup and the keys."
-                : problems > 0
-                  ? `${plural(problems, "problem", "problems")} found by doctor.`
-                  : "No problems found by doctor."}
-            </span>
-            <button
-              type="button"
-              className="link-button"
-              onClick={props.onDoctor}
-            >
-              {problems > 0 ? "Open doctor" : "Run doctor"}
-            </button>
-          </div>
-        </section>
+        <div className="home-side">
+          <section className="card" aria-labelledby="setup-title">
+            <div className="card-head">
+              <h2 id="setup-title" className="headline">
+                Setup
+              </h2>
+              <button
+                type="button"
+                className="link-button"
+                onClick={props.onChangeSetup}
+              >
+                {props.settingUp ? "Continue the setup" : "Change setup"}
+              </button>
+            </div>
+            <Rows
+              rows={rows}
+              rename={(label) => (label === "Setup" ? "Folder" : label)}
+            />
+            <div className="status-line">
+              {props.doctor && !props.checking && (
+                <StateIcon state={problems > 0 ? "fail" : "ok"} />
+              )}
+              <span className="muted">
+                {props.checking || props.doctor === null
+                  ? "Doctor checks the install, the repository, the setup and the keys."
+                  : problems > 0
+                    ? `${plural(problems, "problem", "problems")} found by doctor.`
+                    : "No problems found by doctor."}
+              </span>
+              <button
+                type="button"
+                className="link-button"
+                onClick={props.onDoctor}
+              >
+                {problems > 0 ? "Open doctor" : "Run doctor"}
+              </button>
+            </div>
+          </section>
+          {spending.length > 0 && <SpendingCard keys={spending} />}
+        </div>
       </div>
     </div>
   );

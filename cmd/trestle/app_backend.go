@@ -7,9 +7,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/georgejieh/open-trestle/internal/reviewapp"
+	"github.com/georgejieh/open-trestle/spending"
 )
 
 // appRows is rows in the shared model.
@@ -33,6 +35,9 @@ func appHome(ctx context.Context) reviewapp.Home {
 	if ready {
 		dir := discoverSetupDirectory(ctx, checkout)
 		home.History = readReviewHistory(dir)
+		if repo, err := loadRepositorySetup(ctx, checkout, dir); err == nil {
+			home.Spending = appSpending(repo.setup)
+		}
 		if allowed, decided := readChecksConsent(dir, checksRepository(ctx, checkout)); decided {
 			home.Checks = "denied"
 			if allowed {
@@ -58,6 +63,49 @@ func appHome(ctx context.Context) reviewapp.Home {
 	}
 	home.Change = change
 	return home
+}
+
+// appSpending is the spending of the setup's keys as `trestle usage` works it
+// out, from the usage folder only, or nothing for a setup whose requests cost
+// nothing.
+func appSpending(setup initSetup) []reviewapp.KeySpending {
+	provider := initSpendingProvider(setup.provider.key)
+	if !setup.remote || provider == "" {
+		return nil
+	}
+	recorded, problem := []usageKey{}, ""
+	if store, err := usageStore(); err != nil {
+		problem = "the usage folder cannot be found (set HOME or XDG_STATE_HOME)"
+	} else if recorded, err = recordedUsage(store); err != nil {
+		problem = appText("the usage folder cannot be used: " + err.Error())
+	}
+	var out []reviewapp.KeySpending
+	for _, name := range setup.credentials {
+		scope, err := spending.NewScope(provider, name)
+		if err != nil {
+			continue
+		}
+		if problem != "" {
+			out = append(out, reviewapp.KeySpending{Label: usageKeyLabel(scope), State: string(healthFail), Problem: problem, Next: "trestle usage"})
+			continue
+		}
+		key := usageKey{scope: scope}
+		if index := slices.IndexFunc(recorded, func(key usageKey) bool { return key.scope == scope }); index >= 0 {
+			key = recorded[index]
+		}
+		row := reviewapp.KeySpending{Label: usageKeyLabel(scope), Period: string(spending.PeriodMonth), State: string(healthOptional), Next: usageSetCommand(scope)}
+		spend := key.spend
+		if status := key.status; status != nil {
+			state, _ := spendingLevel(*status)
+			spend = status.Spend
+			row.Period, row.State = string(status.Limit.Period), string(state)
+			row.Limit, row.Percent = spending.FormatUSD(status.Limit.AmountMicroUSD), status.Percent()
+			row.Alerts = spending.AlertList(status.Limit.AlertPercents)
+		}
+		row.Spent, row.Unreported = spending.FormatUSD(spend.MicroUSD), spend.UpperBound
+		out = append(out, row)
+	}
+	return out
 }
 
 // appDoctor is the sections of `trestle doctor`.
@@ -115,6 +163,10 @@ func appTurns(turns []reviewapp.DiscussionTurn) {
 
 func (b terminalBackend) Doctor(ctx context.Context) []reviewapp.Section {
 	return appDoctor(ctx, false)
+}
+
+func (b terminalBackend) OpenSetup(ctx context.Context) reviewapp.SetupSession {
+	return openSetupSession(ctx, b.checkout, systemSetupClock{})
 }
 
 func (b terminalBackend) Editor(path string, line uint32) (*exec.Cmd, error) {

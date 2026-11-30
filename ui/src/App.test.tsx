@@ -9,7 +9,14 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { takeToken } from "./api";
 import { App } from "./App";
-import type { EventsPage, Home, Review } from "./types";
+import type {
+  DiscussionTurn,
+  EventsPage,
+  Home,
+  KeySpending,
+  Review,
+  Turn,
+} from "./types";
 
 const token = "ab".repeat(32);
 const head = "1".repeat(40);
@@ -130,6 +137,7 @@ function defaults(): Record<string, Handler> {
     "GET /api/reviews/current": () => ({ id: "" }),
     "GET /api/source": () => ({ lines: sourceLines }),
     "GET /api/doctor": () => [],
+    "GET /api/discussions": () => ({ turns: [] }),
   };
 }
 
@@ -143,11 +151,18 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// sentTokens are the tokens of the requests made.
+function sentTokens(fetchMock: ReturnType<typeof mockServer>): string[] {
+  return fetchMock.mock.calls.map(([url, init]) => {
+    expect(String(url)).not.toContain(token);
+    const headers = (init as RequestInit).headers as Record<string, string>;
+    return headers.Authorization ?? "";
+  });
+}
+
 describe("token", () => {
-  it("is removed from the address, sent as a header and never stored", async () => {
-    // Node's own web storage can stand in for the browser's, so the check
-    // is that nothing was written to any storage at all.
-    const storageWrites = vi.spyOn(Storage.prototype, "setItem");
+  it("is removed from the address, sent as a header and kept only for the tab", async () => {
+    window.sessionStorage.clear();
     window.history.replaceState(null, "", `/#token=${token}`);
     expect(takeToken()).toBe(true);
     expect(window.location.hash).toBe("");
@@ -159,19 +174,57 @@ describe("token", () => {
     await screen.findByText("Recent reviews");
 
     expect(fetchMock).toHaveBeenCalled();
-    for (const call of fetchMock.mock.calls) {
-      const headers = (call[1] as RequestInit).headers as Record<
-        string,
-        string
-      >;
-      expect(headers.Authorization).toBe(`Bearer ${token}`);
-      expect(String(call[0])).not.toContain(token);
-    }
-    expect(storageWrites).not.toHaveBeenCalled();
+    expect(new Set(sentTokens(fetchMock))).toEqual(
+      new Set([`Bearer ${token}`]),
+    );
+    expect(Object.values({ ...window.sessionStorage })).toEqual([token]);
+    expect({ ...window.localStorage }).toEqual({});
     expect(document.cookie).toBe("");
   });
 
+  it("keeps working after a reload of the tab", async () => {
+    // A reload loads the page again without the token in the address.
+    window.history.replaceState(null, "", "/");
+    expect(takeToken()).toBe(true);
+    expect(window.location.href).not.toContain(token);
+    const fetchMock = mockServer(defaults());
+    render(<App hasToken />);
+    await screen.findByText("Recent reviews");
+    expect(new Set(sentTokens(fetchMock))).toEqual(
+      new Set([`Bearer ${token}`]),
+    );
+  });
+
+  it("works for the page without storage, until a reload", async () => {
+    // A browser that blocks the storage throws when the page reaches for it.
+    vi.spyOn(window, "sessionStorage", "get").mockImplementation(() => {
+      throw new DOMException("denied", "SecurityError");
+    });
+    window.history.replaceState(null, "", `/#token=${token}`);
+    expect(takeToken()).toBe(true);
+    const fetchMock = mockServer(defaults());
+    render(<App hasToken />);
+    await screen.findByText("Recent reviews");
+    expect(new Set(sentTokens(fetchMock))).toEqual(
+      new Set([`Bearer ${token}`]),
+    );
+    window.history.replaceState(null, "", "/");
+    expect(takeToken()).toBe(false);
+  });
+
+  it("forgets a token that the server refuses", async () => {
+    mockServer({
+      ...defaults(),
+      "GET /api/home": () => ({ status: 401, body: { error: "no" } }),
+    });
+    render(<App hasToken />);
+    await screen.findByText("Open the address that trestle ui printed.");
+    window.history.replaceState(null, "", "/");
+    expect(takeToken()).toBe(false);
+  });
+
   it("asks for the printed address without a token", () => {
+    window.sessionStorage.clear();
     window.history.replaceState(null, "", "/");
     expect(takeToken()).toBe(false);
     const fetchMock = mockServer(defaults());
@@ -182,10 +235,11 @@ describe("token", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("rejects a malformed token and still clears the address", () => {
+  it("rejects a malformed token, clears the address and keeps no token", () => {
     window.history.replaceState(null, "", "/#token=xyz");
     expect(takeToken()).toBe(false);
     expect(window.location.hash).toBe("");
+    expect(takeToken()).toBe(false);
   });
 
   it("shows the address page when the server refuses the token", async () => {
@@ -224,6 +278,32 @@ describe("home", () => {
     ).toBeInTheDocument();
   });
 
+  it("skips to the content without changing the address", async () => {
+    mockServer(defaults());
+    render(<App hasToken />);
+    await screen.findByText("Recent reviews");
+    const address = window.location.href;
+    const link = screen.getByRole("link", { name: "Skip to content" });
+    link.focus();
+    expect(fireEvent.click(link)).toBe(false);
+    expect(screen.getByRole("main")).toHaveFocus();
+    expect(window.location.href).toBe(address);
+  });
+
+  it("reads the last doctor result, and runs the checks on the doctor screen", async () => {
+    const fetchMock = mockServer(defaults());
+    const doctorCalls = () =>
+      fetchMock.mock.calls
+        .map(([url]) => String(url))
+        .filter((url) => url.startsWith("/api/doctor"));
+    render(<App hasToken />);
+    await screen.findByText("No problems found by doctor.");
+    expect(doctorCalls()).toEqual(["/api/doctor?last"]);
+    fireEvent.click(screen.getByRole("button", { name: "Doctor" }));
+    await screen.findByText("No problems");
+    expect(doctorCalls()).toEqual(["/api/doctor?last", "/api/doctor"]);
+  });
+
   it("teaches the first review when there is no history", async () => {
     mockServer({
       ...defaults(),
@@ -237,6 +317,206 @@ describe("home", () => {
       screen.getByRole("button", { name: "Review this branch" }),
     ).toBeInTheDocument();
     expect(screen.queryByText("Recent reviews")).toBeNull();
+  });
+});
+
+describe("spending", () => {
+  const key = (rest: Partial<KeySpending> = {}): KeySpending => ({
+    label: "OPEN_TRESTLE_PROVIDER_OPENROUTER (openrouter)",
+    period: "month",
+    spent: "$3.94",
+    limit: "$20.00",
+    percent: 19,
+    alerts: "80% and 100%",
+    state: "ok",
+    next: "trestle usage set --limit USD",
+    ...rest,
+  });
+  const card = async (spending: KeySpending[]) => {
+    mockServer({
+      ...defaults(),
+      "GET /api/home": () => ({ ...home(), spending }),
+    });
+    render(<App hasToken />);
+    return within(await screen.findByRole("region", { name: /^Spending/ }));
+  };
+
+  it("shows a key with a labelled meter and the command", async () => {
+    const shown = await card([key()]);
+    expect(shown.getByText("Spending this month")).toBeInTheDocument();
+    expect(shown.getByText("of $20.00")).toBeInTheDocument();
+    expect(shown.getByText("19% used")).toBeInTheDocument();
+    expect(shown.getByText("Alerts at 80% and 100%")).toBeInTheDocument();
+    const meter = shown.getByRole("meter", {
+      name: "Spending of OPEN_TRESTLE_PROVIDER_OPENROUTER (openrouter)",
+    });
+    expect(meter).toHaveAttribute("aria-valuenow", "19");
+    expect(meter).toHaveAttribute("aria-valuetext", "$3.94 of $20.00, 19%");
+    expect(
+      shown.getByText("trestle usage set --limit USD"),
+    ).toBeInTheDocument();
+  });
+
+  it("says in words that a key is near, at or over its limit", async () => {
+    const shown = await card([
+      key({ label: "a", percent: 85, state: "attention" }),
+      key({ label: "b", percent: 100, state: "fail" }),
+      key({ label: "c", percent: 102, state: "fail", period: "week" }),
+    ]);
+    expect(shown.getByText("Spending")).toBeInTheDocument();
+    expect(shown.getByText("85% used, past an alert")).toBeInTheDocument();
+    expect(shown.getByText(/^100% used, at the limit/)).toBeInTheDocument();
+    expect(
+      shown.getByText(
+        "102% used, over the limit. No review starts until you raise it or the week ends.",
+      ),
+    ).toBeInTheDocument();
+    expect(shown.getByText("of $20.00 this week")).toBeInTheDocument();
+    expect(
+      shown
+        .getAllByRole("meter")
+        .map((meter) => meter.getAttribute("aria-valuenow")),
+    ).toEqual(["85", "100", "100"]);
+  });
+
+  it("shows a key without a limit, and spending it cannot read", async () => {
+    const shown = await card([
+      key({ label: "a", limit: undefined, alerts: undefined, unreported: 2 }),
+      key({ label: "b", problem: "the ledger is broken", state: "fail" }),
+    ]);
+    expect(shown.getByText("No limit set")).toBeInTheDocument();
+    expect(
+      shown.getByText(
+        "2 reviews count at their reserved cost, because their usage was not reported.",
+      ),
+    ).toBeInTheDocument();
+    expect(shown.getByText("The ledger is broken")).toBeInTheDocument();
+    expect(shown.queryByRole("meter")).toBeNull();
+  });
+
+  it("shows nothing for a setup without a key that costs money", async () => {
+    mockServer({
+      ...defaults(),
+      "GET /api/home": () => ({
+        ...home(),
+        rows: [
+          {
+            label: "Spending",
+            value: "not tracked: these models cost nothing per request",
+            state: "ok",
+          },
+        ],
+      }),
+    });
+    render(<App hasToken />);
+    await screen.findByText("Recent reviews");
+    expect(screen.queryByText(/Spending|not tracked/)).toBeNull();
+  });
+});
+
+describe("search", () => {
+  const press = (key: string, rest = {}, target: Element = document.body) =>
+    fireEvent.keyDown(target, { key, ...rest });
+  const input = () => screen.queryByRole("combobox");
+
+  it("opens with Ctrl-K, with / outside a field and from the sidebar", async () => {
+    mockServer(defaults());
+    render(<App hasToken />);
+    await screen.findByText("Recent reviews");
+    const button = screen.getByRole("button", { name: /^Search reviews/ });
+    button.focus();
+    for (const show of [
+      () => press("k", { ctrlKey: true }),
+      () => press("/"),
+      () => fireEvent.click(button),
+    ]) {
+      show();
+      expect(input()).toHaveFocus();
+      press("k", { ctrlKey: true }, input()!);
+      expect(input()).toBeNull();
+      expect(button).toHaveFocus();
+    }
+    press("k");
+    press("k", { metaKey: true });
+    press("/", { ctrlKey: true });
+    expect(input()).toBeNull();
+  });
+
+  it("uses Cmd-K on a Mac", async () => {
+    vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+    mockServer(defaults());
+    render(<App hasToken />);
+    await screen.findByText("Cmd K");
+    press("k", { ctrlKey: true });
+    expect(input()).toBeNull();
+    press("k", { metaKey: true });
+    expect(input()).toHaveFocus();
+  });
+
+  it("leaves / to a text field", async () => {
+    mockServer(defaults());
+    render(<App hasToken />);
+    await openStart();
+    const note = screen.getByRole("textbox");
+    press("/", {}, note);
+    expect(input()).toBeNull();
+    press("/", {}, screen.getByRole("switch", { name: "Repository checks" }));
+    expect(input()).toHaveFocus();
+  });
+
+  it("opens the finding that was chosen", async () => {
+    const two = review({
+      findings: ["f1", "f2"].map((identity, index) => ({
+        ...review().findings[0]!,
+        rank: index + 1,
+        identity,
+        title: `Problem ${identity}`,
+      })),
+    });
+    mockServer({
+      ...defaults(),
+      "GET /api/home": () => ({
+        ...home(),
+        history: [
+          ...home().history,
+          { id: "r3", recorded_at: "2026-01-02T10:00:00Z", review: two },
+        ],
+      }),
+    });
+    render(<App hasToken />);
+    await screen.findByText("Recent reviews");
+    press("/");
+    fireEvent.change(input()!, { target: { value: "problem f2" } });
+    press("Enter", {}, input()!);
+    expect(
+      await screen.findByRole("heading", { name: "Problem f2" }),
+    ).toBeInTheDocument();
+    expect(input()).toBeNull();
+    await waitFor(() =>
+      expect(document.activeElement).toHaveTextContent("Problem f2"),
+    );
+  });
+
+  it("runs a command", async () => {
+    mockServer(defaults());
+    render(<App hasToken />);
+    await screen.findByText("Recent reviews");
+    press("/");
+    fireEvent.change(input()!, { target: { value: "doc" } });
+    press("Enter", {}, input()!);
+    expect(await screen.findByText("No problems")).toBeInTheDocument();
+  });
+
+  it("does not open on the page of the first setup", async () => {
+    mockServer({
+      ...defaults(),
+      "GET /api/home": () => ({ ...home(), ready: false, history: [] }),
+    });
+    render(<App hasToken />);
+    await screen.findByText("Setup needed");
+    press("/");
+    press("k", { ctrlKey: true });
+    expect(input()).toBeNull();
   });
 });
 
@@ -480,6 +760,25 @@ describe("the events loop", () => {
 });
 
 describe("findings", () => {
+  it("opens the newest review once the history is here", async () => {
+    let arrive: (value: Home) => void = () => undefined;
+    mockServer({
+      ...defaults(),
+      "GET /api/home": () =>
+        new Promise<Home>((resolve) => {
+          arrive = resolve;
+        }),
+    });
+    render(<App hasToken />);
+    fireEvent.click(screen.getByRole("button", { name: "Reviews" }));
+    expect(screen.getByText("Loading the reviews")).toBeInTheDocument();
+    expect(screen.queryByText("No review yet")).toBeNull();
+    await act(async () => arrive(home()));
+    expect(
+      await screen.findByRole("heading", { name: /^Rounding/ }),
+    ).toBeInTheDocument();
+  });
+
   it("shows the code with the finding's lines highlighted and model text as plain text", async () => {
     const fetchMock = mockServer(defaults());
     const { container } = render(<App hasToken />);
@@ -520,6 +819,36 @@ describe("findings", () => {
     expect(query.get("path")).toBe("ledger/round.go");
 
     expect(screen.getByText("Use math.RoundToEven(x).")).toBeInTheDocument();
+  });
+
+  it("names the branch of a past review, or its time when none was kept", async () => {
+    mockServer({
+      ...defaults(),
+      "GET /api/home": () => ({
+        ...home(),
+        history: [
+          {
+            id: "r1",
+            recorded_at: new Date().toISOString(),
+            review: review({ branch: "fix/<b>rounding" }),
+          },
+          home().history[1],
+        ],
+      }),
+    });
+    render(<App hasToken />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Blocked/ }));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "fix/<b>rounding" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/· Today \d\d:\d\d · \$0\.41/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Home" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /^Nothing confirmed/ }),
+    );
+    expect(
+      await screen.findByRole("heading", { level: 1, name: /^Review from/ }),
+    ).toBeInTheDocument();
   });
 
   it("reads removed lines from the base commit", async () => {
@@ -606,5 +935,275 @@ describe("findings", () => {
     for (const call of fetchMock.mock.calls) {
       expect((call[1] as RequestInit).method ?? "GET").toBe("GET");
     }
+  });
+});
+
+const turnId = "0011223344556677";
+const turnPath = `/api/discussions/${turnId}`;
+
+function sent(overrides: Partial<Turn> = {}): Turn {
+  return {
+    id: turnId,
+    request: { record_id: "r1", finding: "f1", message: "Why?" },
+    started_at: new Date().toISOString(),
+    ...overrides,
+  };
+}
+
+function answer(overrides: Partial<DiscussionTurn> = {}): DiscussionTurn {
+  return {
+    at: "2026-11-28T09:20:00Z",
+    message: "Why?",
+    answer: "Because <b>int64</b> truncates.",
+    verdict: "stands",
+    cost_micro_usd: 18200,
+    cost_known: true,
+    ...overrides,
+  };
+}
+
+async function openDiscussion() {
+  fireEvent.click(await screen.findByRole("button", { name: /^Blocked/ }));
+  return screen.findByRole("region", { name: "Discuss this finding" });
+}
+
+function write(chat: HTMLElement, text: string) {
+  fireEvent.change(
+    within(chat).getByRole("textbox", { name: "Your message" }),
+    { target: { value: text } },
+  );
+}
+
+describe("the discussion of a finding", () => {
+  it("says what is sent and where, and sends nothing on its own", async () => {
+    const fetchMock = mockServer(defaults());
+    render(<App hasToken />);
+    const chat = await openDiscussion();
+    expect(chat).toHaveTextContent(
+      "Sends your message, the earlier ones, the finding, its code and related source of this review to the checker's provider, after the secret scan. Runs on: OpenRouter, zero data retention.",
+    );
+    expect(within(chat).getByRole("button", { name: "Send" })).toBeDisabled();
+    write(chat, "  \n ");
+    expect(within(chat).getByRole("button", { name: "Send" })).toBeDisabled();
+    write(chat, "é".repeat(1025));
+    expect(chat).toHaveTextContent("2050 of 2048 bytes");
+    expect(
+      within(chat).getByRole("button", { name: "Re-check with this" }),
+    ).toBeDisabled();
+    write(chat, `  ${"é".repeat(1024)}  `);
+    expect(within(chat).getByRole("button", { name: "Send" })).toBeEnabled();
+    for (const call of fetchMock.mock.calls) {
+      expect((call[1] as RequestInit).method ?? "GET").toBe("GET");
+    }
+  });
+
+  it("sends a question and shows the kept answer as plain text", async () => {
+    let end: (turn: Turn) => void = () => undefined;
+    const fetchMock = mockServer({
+      ...defaults(),
+      "POST /api/discussions": () => ({ status: 201, body: sent() }),
+      [`GET ${turnPath}`]: () =>
+        new Promise<Turn>((resolve) => {
+          end = resolve;
+        }),
+    });
+    const { container } = render(<App hasToken />);
+    const chat = await openDiscussion();
+    write(chat, " Why?\nReally? ");
+    fireEvent.keyDown(within(chat).getByRole("textbox"), { key: "Enter" });
+    expect(bodyOf(fetchMock, "POST /api/discussions")).toBeUndefined();
+    fireEvent.keyDown(within(chat).getByRole("textbox"), {
+      key: "Enter",
+      ctrlKey: true,
+    });
+    expect(await within(chat).findByText("Answering")).toBeInTheDocument();
+    expect(bodyOf(fetchMock, "POST /api/discussions")).toEqual({
+      record_id: "r1",
+      finding: "f1",
+      message: "Why?\nReally?",
+    });
+    expect(within(chat).getByRole("textbox")).toHaveValue("");
+    expect(within(chat).getByRole("textbox")).toHaveAttribute("readonly");
+    const turn = answer();
+    await act(async () =>
+      end(
+        sent({
+          result: {
+            code: 0,
+            turn,
+            discussion: { finding: "f1", turns: [turn] },
+          },
+        }),
+      ),
+    );
+    expect(
+      within(chat).getByText("Because <b>int64</b> truncates."),
+    ).toBeInTheDocument();
+    expect(container.querySelector("b")).toBeNull();
+    expect(chat).toHaveTextContent("The finding stands");
+    expect(chat).toHaveTextContent("Cost $0.02");
+    expect(chat).not.toHaveTextContent("Not kept");
+  });
+
+  it("re-checks, marks a withdrawn finding and words an unknown cost", async () => {
+    const turn = answer({
+      recheck: true,
+      verdict: "withdrawn",
+      cost_micro_usd: 41000,
+      cost_known: false,
+    });
+    const fetchMock = mockServer({
+      ...defaults(),
+      "POST /api/discussions": () => ({ status: 201, body: sent() }),
+      [`GET ${turnPath}`]: () =>
+        sent({
+          result: {
+            code: 0,
+            turn,
+            discussion: { finding: "f1", withdrawn: true, turns: [turn] },
+          },
+        }),
+    });
+    render(<App hasToken />);
+    const chat = await openDiscussion();
+    write(chat, "Why?");
+    fireEvent.click(
+      within(chat).getByRole("button", { name: "Re-check with this" }),
+    );
+    expect(
+      await within(chat).findByText("Withdrawn by this discussion"),
+    ).toBeInTheDocument();
+    expect(bodyOf(fetchMock, "POST /api/discussions")).toEqual({
+      record_id: "r1",
+      finding: "f1",
+      message: "Why?",
+      recheck: true,
+    });
+    expect(chat).toHaveTextContent("You · re-check");
+    expect(chat).toHaveTextContent("so up to $0.05 is counted");
+    const list = screen.getByRole("list", { name: "Findings, by rank" });
+    expect(within(list).getByText("Withdrawn")).toBeInTheDocument();
+    // The review's own result stays.
+    expect(screen.getByRole("region", { name: "Verdict" })).toHaveTextContent(
+      "Blocked: 1 confirmed problem",
+    );
+  });
+
+  it("shows a refusal with its commands and gives the message back", async () => {
+    mockServer({
+      ...defaults(),
+      "POST /api/discussions": () => ({ status: 201, body: sent() }),
+      [`GET ${turnPath}`]: () =>
+        sent({
+          result: {
+            code: 3,
+            problem: "no API key for X. Nothing was sent.",
+            hint: "trestle keys set X\ntrestle doctor",
+            notices: ["A notice."],
+          },
+        }),
+    });
+    render(<App hasToken />);
+    const chat = await openDiscussion();
+    write(chat, "Why?");
+    fireEvent.click(within(chat).getByRole("button", { name: "Send" }));
+    expect(
+      await within(chat).findByText("No API key for X. Nothing was sent."),
+    ).toBeInTheDocument();
+    expect(within(chat).getByText("trestle keys set X")).toBeInTheDocument();
+    expect(within(chat).getByText("trestle doctor")).toBeInTheDocument();
+    expect(within(chat).getByText("A notice.")).toBeInTheDocument();
+    expect(within(chat).getByRole("textbox")).toHaveValue("Why?");
+  });
+
+  it("shows an answer that was not kept, also after a reload", async () => {
+    mockServer({
+      ...defaults(),
+      "GET /api/discussions": () => ({
+        turns: [
+          sent({
+            result: {
+              code: 1,
+              problem: "the turn could not be kept",
+              turn: answer(),
+            },
+          }),
+        ],
+      }),
+    });
+    render(<App hasToken />);
+    const chat = await openDiscussion();
+    expect(
+      await within(chat).findByText("Not kept in the review history"),
+    ).toBeInTheDocument();
+    expect(
+      within(chat).getByText("The turn could not be kept"),
+    ).toBeInTheDocument();
+    expect(within(chat).getByRole("textbox")).toHaveValue("");
+  });
+
+  it("finds a running turn after a reload and stops it", async () => {
+    const fetchMock = mockServer({
+      ...defaults(),
+      "GET /api/discussions": () => ({ turns: [sent()] }),
+      [`GET ${turnPath}`]: neverEnding,
+      [`POST ${turnPath}/cancel`]: () => ({
+        status: 202,
+        body: { canceling: true },
+      }),
+    });
+    render(<App hasToken />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Checker answering/ }),
+    );
+    const chat = await screen.findByRole("region", {
+      name: "Discuss this finding",
+    });
+    fireEvent.click(
+      within(chat).getByRole("button", { name: "Stop the answer" }),
+    );
+    expect(
+      within(chat).getByRole("button", { name: "Stopping…" }),
+    ).toBeDisabled();
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(
+          ([url]) => String(url) === `${turnPath}/cancel`,
+        ),
+      ).toBe(true),
+    );
+  });
+
+  it("keeps the message and finds the other turn when one is running", async () => {
+    let busy = false;
+    const other = sent({
+      request: { record_id: "r2", finding: "f9", message: "Other" },
+    });
+    mockServer({
+      ...defaults(),
+      "GET /api/discussions": () => ({ turns: busy ? [other] : [] }),
+      "POST /api/discussions": () => {
+        busy = true;
+        return {
+          status: 409,
+          body: { error: "the checker is answering another message" },
+        };
+      },
+      [`GET ${turnPath}`]: neverEnding,
+    });
+    render(<App hasToken />);
+    const chat = await openDiscussion();
+    write(chat, "Why?");
+    fireEvent.click(within(chat).getByRole("button", { name: "Send" }));
+    expect(
+      await within(chat).findByText("The checker is answering another message"),
+    ).toBeInTheDocument();
+    expect(
+      await within(chat).findByText(
+        "The checker is answering about another finding.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(chat).getByRole("textbox")).toHaveValue("Why?");
+    expect(within(chat).getByRole("button", { name: "Send" })).toBeDisabled();
   });
 });

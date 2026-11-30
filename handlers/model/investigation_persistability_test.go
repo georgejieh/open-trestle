@@ -27,8 +27,6 @@ import (
 	"github.com/georgejieh/open-trestle/runtimeconfig"
 )
 
-// The retained-turn cap minus worst-case metadata and response base64 leaves request capacity.
-const persistTurnRequestBoundary = ((16 << 20) - 941490 - 11185064) / 4 * 3
 const persistBudget = uint64(1 << 40)
 
 type persistStore struct {
@@ -369,7 +367,7 @@ func (f *persistFixtureData) preflight() {
 	upperCheck(t, err)
 	input, err := gateway.NewReviewRoutingInput(o.Scope, f.request, o.Routing.Requirements, o.Routing.Constraints)
 	upperCheck(t, err)
-	eligible, err := gateway.FilterEligibleRoutes(input, budget, o.Routing.RegistryRevision, []gateway.ObservedRouteCandidate{o.Routing.Generation})
+	eligible, err := gateway.FilterEligibleRoutes(input, budget, o.Routing.RegistryRevision, []gateway.ObservedRouteCandidate{o.Routing.Generation}, nil)
 	upperCheck(t, err)
 	pin, err := gateway.NewPinnedRouteRankingPolicy(o.Routing.Generation.ResolvedRecord().RouteRegistryRecord().RouteCandidateDeclaration().RouteCapabilityDeclaration().RouteReference(), nil)
 	upperCheck(t, err)
@@ -408,80 +406,23 @@ func (f *persistFixtureData) readerGets(start int) (int, int) {
 	return head, files
 }
 
-func TestInvestigationPersistabilityInitialTurnGateUsesActualRequest(t *testing.T) {
-	base := persistFixture(t, "terminal", 16, 2, 8000, 65536, 262144)
-	baseBytes := len(base.request.Payload())
-	if baseBytes >= persistTurnRequestBoundary {
-		t.Fatal("baseline leaves no controlled escape-expansion interval")
+// A first turn inside the retained-turn cap but over the context ceiling is
+// refused at planning, with its counts, before any dispatch.
+func TestInvestigationInitialTurnOverTheCeilingIsRefusedBeforeDispatch(t *testing.T) {
+	f := persistFixture(t, "terminal", 16, 2, 8000, 65536, 262144)
+	estimate, _ := turnFit(f.request)
+	if estimate <= gateway.ContextCeilingTokens {
+		t.Fatalf("fixture request is estimated at %d tokens, within the ceiling", estimate)
 	}
-	angles := 8000 + (persistTurnRequestBoundary-baseBytes)/(6*32)
-	if angles < 8000 || angles >= 9998 {
-		t.Fatal("turn threshold crossed a fixture scalar-width or reader-projection boundary")
-	}
-	positive := persistFixture(t, "terminal", 16, 2, angles, 65536, 262144)
-	negative := persistFixture(t, "terminal", 16, 2, angles+1, 65536, 262144)
-	small, large := len(positive.request.Payload()), len(negative.request.Payload())
-	if small > persistTurnRequestBoundary || large <= persistTurnRequestBoundary || large-small != 6*32 || persistTurnRequestBoundary-small >= 6*32 {
-		t.Fatal("real context requests do not tightly straddle the accepted turn limit")
-	}
-	for _, f := range []*persistFixtureData{positive, negative} {
-		f.preflight()
-		if f.options.InitialContext.SourceCount() != 32 || len(f.options.InitialContext.SourceOmissions()) != 8192 {
-			t.Fatal("selected-count or bounded host omission fixture changed")
-		}
-		referenceWork := uint64(f.head.PayloadSizeBytes())
-		for _, file := range f.files {
-			metadata := upperJSON(t, map[string]any{"contract": "open-trestle/source-file", "schema_version": 1, "acquisition_execution_identity": f.snapshot.AcquisitionExecutionIdentity(), "path": file.Path(), "digest": file.Digest(), "size_bytes": file.SizeBytes(), "content": ""})
-			referenceWork += 2 * uint64(len(metadata)+base64.StdEncoding.EncodedLen(file.SizeBytes()))
-		}
-		if referenceWork > 16<<20 {
-			t.Fatal("turn fixture also exceeds retained source framing admission")
-		}
-		wantAngles := angles
-		if f == negative {
-			wantAngles++
-		}
-		if f.bootstrap != uint64(16*2*(2*(wantAngles+1)+512*2)) {
-			t.Fatal("initial ranges lost repeated full-file scan accounting")
-		}
-	}
-	measuredSmall, smallErr := gateway.EstimateInvestigationTurnPayloadBytes(uint64(small))
-	measuredLarge, largeErr := gateway.EstimateInvestigationTurnPayloadBytes(uint64(large))
-	if smallErr != nil || largeErr != nil || measuredSmall > 16<<20 || measuredLarge <= 16<<20 {
-		t.Fatalf("actual requests do not straddle conservative turn admission: small=%d bound=%d err=%v large=%d bound=%d err=%v", small, measuredSmall, smallErr, large, measuredLarge, largeErr)
-	}
-	admitted, err := model.NewInvestigation(context.Background(), positive.options)
-	upperCheck(t, err)
-	persistClose(t, admitted.Close)
-	generation, err := admitted.Generate(context.Background())
-	upperCheck(t, err)
-	if len(positive.generation.calls) != 1 || generation.FinalTurn().RequestIdentity() != positive.request.Identity() || !bytes.Equal(positive.generation.calls[0].Request().Payload(), positive.request.Payload()) {
-		t.Fatal("controller dispatched a different request than the measured/admitted one")
-	}
-	encoded, err := gateway.EncodeInvestigationTurnRecord(generation.FinalTurn())
-	upperCheck(t, err)
-	bound, err := gateway.EstimateInvestigationTurnPayloadBytes(uint64(small))
-	upperCheck(t, err)
-	if uint64(len(encoded)) > bound || bound > 16<<20 {
-		t.Fatal("admitted actual turn exceeds retained payload bound")
-	}
-	refused, err := model.NewInvestigation(context.Background(), negative.options)
+	recorder := &shortfallRecorder{}
+	f.options.PlanningRefusals = recorder.refused
+	controller, err := model.NewInvestigation(context.Background(), f.options)
 	if err == nil {
-		persistClose(t, refused.Close)
-		step, stepErr := refused.Step(context.Background())
-		if stepErr == nil || step.NextRequest().Identity() != "" {
-			t.Fatal("oversize actual initial request retained next authority")
-		}
-		if _, generateErr := refused.Generate(context.Background()); generateErr == nil {
-			t.Fatal("Generate bypassed the same size refusal")
-		}
-	} else if refused != nil {
-		t.Fatal("refused constructor exposed a controller")
+		persistClose(t, controller.Close)
+		_, err = controller.Step(context.Background())
 	}
-	events, err := negative.options.Ledger.Read(context.Background(), negative.options.Scope, 0, 100)
-	upperCheck(t, err)
-	if len(events) != 0 || len(negative.generation.calls) != 0 || len(negative.verification.calls) != 0 {
-		t.Fatal("oversize turn selected, claimed or dispatched before storage admission")
+	if err == nil || len(f.generation.calls) != 0 || len(recorder.shortfall) != 1 || uint64(recorder.shortfall[0].EstimatedInputTokens) < estimate {
+		t.Fatalf("refusal %v after %d dispatches with shortfalls %+v", err, len(f.generation.calls), recorder.shortfall)
 	}
 }
 

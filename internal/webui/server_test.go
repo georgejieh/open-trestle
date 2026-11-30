@@ -18,6 +18,9 @@ import (
 type fakeBackend struct {
 	requests []reviewapp.ReviewRequest
 	runs     []*reviewapp.Run
+	doctors  int
+	setups   func(context.Context) reviewapp.SetupSession
+	discuss  func(context.Context, reviewapp.DiscussionRequest) reviewapp.DiscussionResult
 }
 
 func (f *fakeBackend) Home(context.Context) reviewapp.Home {
@@ -38,7 +41,16 @@ func (f *fakeBackend) Source(_ context.Context, commit, path string) ([]string, 
 	return []string{"package calc"}, nil
 }
 
+func (f *fakeBackend) Discuss(ctx context.Context, request reviewapp.DiscussionRequest) reviewapp.DiscussionResult {
+	return f.discuss(ctx, request)
+}
+
+func (f *fakeBackend) OpenSetup(ctx context.Context) reviewapp.SetupSession {
+	return f.setups(ctx)
+}
+
 func (f *fakeBackend) Doctor(context.Context) []reviewapp.Section {
+	f.doctors++
 	return []reviewapp.Section{{Title: "Install", Rows: []reviewapp.Row{}}}
 }
 
@@ -75,8 +87,31 @@ func do(t *testing.T, server *Server, method, path, token, body string, edit fun
 		edit(request)
 	}
 	recorder := httptest.NewRecorder()
-	server.ServeHTTP(recorder, request)
+	server.ServeHTTP(lockedWriter{recorder, t, server}, request)
 	return recorder
+}
+
+// lockedWriter fails its test when an answer is written under the server's
+// lock, where a client that does not read it would stop the server.
+type lockedWriter struct {
+	*httptest.ResponseRecorder
+	t      *testing.T
+	server *Server
+}
+
+func (w lockedWriter) Write(b []byte) (int, error) {
+	free := make(chan struct{})
+	go func() {
+		w.server.mu.Lock()
+		defer w.server.mu.Unlock()
+		close(free)
+	}()
+	select {
+	case <-free:
+	case <-time.After(time.Second):
+		w.t.Error("an answer is written under the server's lock")
+	}
+	return w.ResponseRecorder.Write(b)
 }
 
 func TestRequestsNeedTheTokenAndTheLoopbackHost(t *testing.T) {
@@ -159,6 +194,24 @@ func TestEventsArriveInOrderAndEndWithTheResult(t *testing.T) {
 	}
 	if cancel := do(t, server, http.MethodPost, "/api/reviews/"+created.ID+"/cancel", token, "", nil); cancel.Code != http.StatusAccepted {
 		t.Fatalf("cancel: %d", cancel.Code)
+	}
+}
+
+// The last doctor result of the session is kept for the home screen, unless
+// the reader left before the checks ended.
+func TestTheLastDoctorResultIsKept(t *testing.T) {
+	server, backend, token := newTestServer(t)
+	left, leave := context.WithCancel(t.Context())
+	leave()
+	do(t, server, http.MethodGet, "/api/doctor?last", token, "", func(r *http.Request) { *r = *r.WithContext(left) })
+	for index, want := range []struct {
+		path string
+		runs int
+	}{{"/api/doctor?last", 2}, {"/api/doctor?last", 2}, {"/api/doctor", 3}, {"/api/doctor?last", 3}} {
+		got := do(t, server, http.MethodGet, want.path, token, "", nil)
+		if got.Code != http.StatusOK || !strings.Contains(got.Body.String(), "Install") || backend.doctors != want.runs {
+			t.Fatalf("request %d: %d %s after %d runs", index, got.Code, got.Body.String(), backend.doctors)
+		}
 	}
 }
 

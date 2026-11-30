@@ -24,27 +24,34 @@ func (r *shortfallRecorder) refused(err error) {
 	}
 }
 
-// An investigation reports a turn that outgrows the pinned route's declared
-// context with its counts, both for the first turn and for a later turn the
-// route owner plans.
+// turnFit is a turn request's estimated input tokens at the default ratio and
+// the smallest route window whose context ceiling holds them beside the
+// fixture's 4096 output tokens.
+func turnFit(request provider.Request) (estimate, window uint64) {
+	estimate = gateway.DefaultTokenRatio().Estimate(uint64(len(request.Payload())) + uint64(review.ModelRequestSystemChannelBytes(request)) + 256)
+	window, _ = gateway.ContextWindowFor(estimate, 4096)
+	return estimate, window
+}
+
+// An investigation reports a turn over the pinned route's context ceiling
+// with its counts, both for the first turn and for a later turn the route
+// owner plans.
 func TestInvestigationReportsRouteContextShortfalls(t *testing.T) {
 	control, _, modelA, _, _, _ := upperFixture(t, "")
 	baseline, err := model.NewInvestigation(context.Background(), control)
 	upperCheck(t, err)
 	first, err := baseline.Step(context.Background())
 	upperCheck(t, err)
-	need := func(request provider.Request) uint64 {
-		return uint64(len(request.Payload())) + uint64(review.ModelRequestSystemChannelBytes(request)) + 256 + 4096
-	}
-	initialNeed, nextNeed := need(modelA.calls[0].Request()), need(first.NextRequest())
+	initialEstimate, initialNeed := turnFit(modelA.calls[0].Request())
+	nextEstimate, nextNeed := turnFit(first.NextRequest())
 	for _, tc := range []struct {
 		name     string
 		capacity uint64
 		later    bool
 		required uint64
 	}{
-		{"first turn", initialNeed - 1, false, initialNeed},
-		{"later owner turn", (initialNeed + nextNeed) / 2, true, nextNeed},
+		{"first turn", initialNeed - 1, false, initialEstimate + 4096},
+		{"later owner turn", (initialNeed + nextNeed) / 2, true, nextEstimate + 4096},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			options, _, _, _, _, _ := upperFixture(t, "", tc.capacity)
@@ -61,7 +68,7 @@ func TestInvestigationReportsRouteContextShortfalls(t *testing.T) {
 			if err == nil || len(recorder.shortfall) != 1 {
 				t.Fatalf("refusal %v reported %d shortfalls", err, len(recorder.shortfall))
 			}
-			if shortfall := recorder.shortfall[0]; shortfall.DeclaredContextTokens != uint32(tc.capacity) || shortfall.RequiredTokens != tc.required || shortfall.RequiredTokens != uint64(shortfall.EstimatedInputTokens)+uint64(shortfall.MaxOutputTokens) {
+			if shortfall := recorder.shortfall[0]; shortfall.DeclaredContextTokens != gateway.ContextCeiling(uint32(tc.capacity), 4096)+4096 || shortfall.RequiredTokens != tc.required || shortfall.RequiredTokens != uint64(shortfall.EstimatedInputTokens)+uint64(shortfall.MaxOutputTokens) {
 				t.Fatalf("shortfall = %+v, want required %d against %d", shortfall, tc.required, tc.capacity)
 			}
 		})
@@ -78,10 +85,7 @@ func TestInvestigationPrePlanRefusesExactlyWhenTheFirstTurnWould(t *testing.T) {
 	upperCheck(t, err)
 	_, err = baseline.Step(context.Background())
 	upperCheck(t, err)
-	needOf := func(request provider.Request) uint64 {
-		return uint64(len(request.Payload())) + uint64(review.ModelRequestSystemChannelBytes(request)) + 256 + 4096
-	}
-	need := needOf(modelA.calls[0].Request())
+	estimate, need := turnFit(modelA.calls[0].Request())
 	for _, tc := range []struct {
 		capacity uint64
 		refused  bool
@@ -91,16 +95,19 @@ func TestInvestigationPrePlanRefusesExactlyWhenTheFirstTurnWould(t *testing.T) {
 		options.PlanningRefusals = recorder.refused
 		controller, err := model.NewInvestigation(context.Background(), options)
 		if tc.refused {
-			if err == nil || a.count() != 0 || b.count() != 0 || len(recorder.shortfall) != 1 || recorder.shortfall[0].RequiredTokens != need {
-				t.Fatalf("capacity %d: constructor err=%v dispatches=%d/%d shortfalls=%+v, want a refusal needing %d", tc.capacity, err, a.count(), b.count(), recorder.shortfall, need)
+			if err == nil || a.count() != 0 || b.count() != 0 || len(recorder.shortfall) != 1 || recorder.shortfall[0].RequiredTokens != estimate+4096 {
+				t.Fatalf("capacity %d: constructor err=%v dispatches=%d/%d shortfalls=%+v, want a refusal needing %d", tc.capacity, err, a.count(), b.count(), recorder.shortfall, estimate+4096)
 			}
 			continue
 		}
 		upperCheck(t, err)
 		step, err := controller.Step(context.Background())
 		upperCheck(t, err)
-		if a.count() != 1 || len(recorder.shortfall) != 0 || step.Turn().RequestIdentity() != a.calls[0].Request().Identity() || needOf(a.calls[0].Request()) != tc.capacity {
+		if a.count() != 1 || len(recorder.shortfall) != 0 || step.Turn().RequestIdentity() != a.calls[0].Request().Identity() {
 			t.Fatalf("capacity %d: exact fit did not dispatch the planned first turn", tc.capacity)
+		}
+		if _, window := turnFit(a.calls[0].Request()); window != tc.capacity {
+			t.Fatalf("capacity %d: the dispatched turn needs a %d-token window", tc.capacity, window)
 		}
 	}
 }

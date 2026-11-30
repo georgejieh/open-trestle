@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { setups } from "./setups.mjs";
 
 const dist = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -32,6 +33,7 @@ const review = {
   finished: true,
   base,
   head,
+  branch: "fix/rounding",
   reviewers: ["general", "bug_hunter", "security_probe", "drift_auditor"],
   findings: [
     {
@@ -114,7 +116,11 @@ const history = [
     recorded_at: "2026-11-27T17:40:00Z",
     review: { ...review, ci: "pass", findings: review.findings.slice(2) },
   },
-  { id: "r3", recorded_at: "2026-11-25T10:00:00Z", review: clean },
+  {
+    id: "r3",
+    recorded_at: "2026-11-25T10:00:00Z",
+    review: { ...clean, branch: undefined },
+  },
 ];
 
 const rows = [
@@ -124,6 +130,11 @@ const rows = [
   { label: "Finder", value: "deepseek-v4-flash", state: "ok" },
   { label: "Checker", value: "claude-haiku-5.5", state: "ok" },
   {
+    label: "Spending",
+    value: "$3.94 of your $20.00 monthly limit this month (19%)",
+    state: "ok",
+  },
+  {
     label: "Update",
     value: "A newer version is available: 0.1.1",
     state: "attention",
@@ -131,7 +142,24 @@ const rows = [
   },
 ];
 
-function home(list) {
+// key is what one API key spent of a limit of $20.00 a month.
+function key({ name = "OPENROUTER", ...rest } = {}) {
+  const variable = `OPEN_TRESTLE_PROVIDER_${name}`;
+  return {
+    label: `${variable} (openrouter)`,
+    period: "month",
+    spent: "$3.94",
+    limit: "$20.00",
+    percent: 19,
+    alerts: "80% and 100%",
+    state: "ok",
+    next: `trestle usage set --credential-env ${variable} --limit USD`,
+    ...rest,
+  };
+}
+const unlimited = { limit: undefined, alerts: undefined, state: "optional" };
+
+function home(list, spending = [key()]) {
   return {
     title: "~/src/ledger",
     ready: true,
@@ -139,6 +167,7 @@ function home(list) {
     change:
       "fix/rounding → main · 3 commits · 4 files changed, 61 insertions(+), 18 deletions(-)",
     rows,
+    spending,
     history: list,
   };
 }
@@ -240,9 +269,64 @@ const finished = [
 ];
 
 const runId = "0123456789abcdef";
+const turnId = "fedcba9876543210";
 const scenarios = {
   standard: { home: home(history) },
   first: { home: home([]) },
+  "no-spending": {
+    home: home(history, [key({ ...unlimited, spent: "$0.00", percent: 0 })]),
+  },
+  "no-limit": { home: home(history, [key({ ...unlimited, unreported: 1 })]) },
+  near: {
+    home: home(history, [
+      key({ spent: "$17.02", percent: 85, state: "attention" }),
+    ]),
+  },
+  over: {
+    home: home(history, [
+      key({ spent: "$20.41", percent: 102, state: "fail" }),
+    ]),
+  },
+  "many-keys": {
+    home: home(history, [
+      key({ spent: "$20.00", percent: 100, state: "fail", unreported: 2 }),
+      key({
+        name: "SECOND_KEY_OF_THE_TEAM",
+        period: "week",
+        spent: "$4.40",
+        limit: "$5.00",
+        percent: 88,
+        state: "attention",
+      }),
+      key({
+        ...unlimited,
+        name: "THIRD",
+        spent: "$0.07",
+      }),
+    ]),
+  },
+  unreadable: {
+    home: home(history, [
+      {
+        label: "OPEN_TRESTLE_PROVIDER_OPENROUTER (openrouter)",
+        period: "",
+        spent: "",
+        percent: 0,
+        state: "fail",
+        problem: "the usage folder cannot be used: a record is not valid",
+        next: "trestle usage",
+      },
+    ]),
+  },
+  local: { home: home(history, []) },
+  "many-reviews": {
+    home: home(
+      Array.from({ length: 24 }, (_, index) => ({
+        ...history[index % 3],
+        id: `m${index}`,
+      })),
+    ),
+  },
   clean: {
     home: home([{ ...history[2], recorded_at: history[0].recorded_at }]),
   },
@@ -252,6 +336,133 @@ const scenarios = {
     run: { events: finished, result: { code: 1, record_id: "r9", review } },
   },
 };
+
+const unset = {
+  ...home([], []),
+  ready: false,
+  change: "main → main · 0 commits",
+  rows: [
+    rows[0],
+    {
+      label: "Setup",
+      value: "none yet",
+      state: "fail",
+      next: ["trestle init"],
+    },
+  ],
+};
+
+// The discussion of the first finding: a question, then a re-check. The text
+// holds markup, which must show as text.
+const asked = [
+  {
+    at: "2026-11-28T09:20:00Z",
+    message: "Refunds are always negative. Would math.Round be enough?",
+    answer:
+      "No. math.Round rounds half away from zero, so -2.5 becomes -3, but the bank's export rounds it to -2.\n\nUse `math.RoundToEven`, which matches the export for both signs. **Plain text only** <img src=x onerror=alert(1)>",
+    verdict: "stands",
+    cost_micro_usd: 18000,
+    cost_known: true,
+  },
+  {
+    at: "2026-11-28T09:24:00Z",
+    message:
+      "The caller rounds each amount before it gets here:\nledger/api.go does it for every refund.",
+    recheck: true,
+    answer:
+      "ledger/api.go:131 rounds the amount, so no half reaches this function.",
+    verdict: "withdrawn",
+    cost_micro_usd: 50000,
+    cost_known: false,
+  },
+];
+const discussed = [
+  {
+    ...history[0],
+    discussions: [{ finding: "f1", withdrawn: true, turns: asked }],
+  },
+  ...history.slice(1),
+];
+
+function turn(finding, rest) {
+  return {
+    id: turnId,
+    request: {
+      record_id: "r1",
+      finding,
+      message:
+        "Padding happens in the API layer, which this change does not touch.",
+      recheck: true,
+    },
+    started_at: at("11:59:48"),
+    ...rest,
+  };
+}
+const refused = {
+  code: 3,
+  problem:
+    "an API key of this setup is at its spending limit. Nothing was sent.",
+  hint: "trestle usage",
+  notices: [
+    "A turn sends the finding, its code and your message to OpenRouter.",
+  ],
+};
+const unkept = {
+  code: 1,
+  problem:
+    "the checker answered, but the turn could not be kept in the review history (the disk is full), so it is not part of the discussion. Its cost is counted.",
+  turn: {
+    at: at("11:59:55"),
+    message:
+      "Padding happens in the API layer, which this change does not touch.",
+    recheck: true,
+    answer: "The source does not show the API layer.",
+    verdict: "unclear",
+    cost_micro_usd: 20000,
+    cost_known: true,
+  },
+};
+Object.assign(scenarios, {
+  loading: { hangs: true },
+  failing: { fails: "the repository cannot be read: the index is locked" },
+  lost: { home: home(history), run: { events: running }, drops: true },
+  unsaved: {
+    home: home([]),
+    run: { events: finished, result: { code: 1, review } },
+  },
+  discussed: { home: home(discussed) },
+  answering: { home: home(discussed), turns: [turn("f1", {})] },
+  stopping: { home: home(discussed), turns: [turn("f1", { stopping: true })] },
+  elsewhere: { home: home(history), turns: [turn("f2", {})] },
+  refused: { home: home(history), turns: [turn("f1", { result: refused })] },
+  unkept: { home: home(history), turns: [turn("f1", { result: unkept })] },
+  unreachable: {
+    home: home(history),
+    turns: [turn("f1", {})],
+    drops: true,
+  },
+});
+
+// A scenario with a setup in progress; a page that sends to it gets the setup
+// back as it is.
+for (const [name, setup] of Object.entries(setups)) {
+  scenarios[name] = {
+    home: ["choose", "saved"].includes(setup.phase) ? home(history) : unset,
+    setup,
+  };
+}
+Object.assign(scenarios, {
+  "setup-refused": {
+    home: home(history),
+    refuses: "a review is running. Set up when it has ended",
+  },
+  // A repository without a setup and no session yet: the page opens one.
+  "setup-opens": { home: unset, opens: setups["setup-start"] },
+  "setup-first-refused": {
+    home: unset,
+    refuses: "a setup is already in progress",
+  },
+});
 
 const source = Array.from({ length: 12 }, (_, index) =>
   index === 4
@@ -317,6 +528,20 @@ createServer((request, response) => {
       error: "the session token is missing or wrong",
     });
   }
+  if (scenario.hangs) {
+    return undefined;
+  }
+  if (path === "/api/home" && scenario.fails) {
+    return json(response, 500, { error: scenario.fails });
+  }
+  // Only the first read of a run reaches a page that loses the connection.
+  if (
+    scenario.drops &&
+    (path.startsWith("/api/discussions/") ||
+      (path.endsWith("/events") && url.searchParams.get("from") !== "0"))
+  ) {
+    return request.socket.destroy();
+  }
   if (path === "/api/home") {
     return json(response, 200, scenario.home);
   }
@@ -331,6 +556,29 @@ createServer((request, response) => {
   }
   if (path === "/api/reviews" && request.method === "POST") {
     return json(response, 409, { error: "a review is already running" });
+  }
+  if (path === "/api/setup" && request.method === "POST" && scenario.refuses) {
+    return json(response, 409, { error: scenario.refuses });
+  }
+  if (path === "/api/setup" && scenario.opens) {
+    return json(response, 200, {
+      setup: request.method === "POST" ? scenario.opens : null,
+    });
+  }
+  if (path === "/api/setup" || path.startsWith("/api/setup/")) {
+    return json(response, 200, { setup: scenario.setup ?? null });
+  }
+  if (path === "/api/discussions" && request.method === "GET") {
+    return json(response, 200, { turns: scenario.turns ?? [] });
+  }
+  if (path === `/api/discussions/${turnId}`) {
+    // A turn holds the long poll open until it ends.
+    const timer = setTimeout(
+      () => json(response, 200, scenario.turns[0]),
+      20000,
+    );
+    request.on("close", () => clearTimeout(timer));
+    return undefined;
   }
   if (path === `/api/reviews/${runId}/events` && scenario.run) {
     const { events, result } = scenario.run;

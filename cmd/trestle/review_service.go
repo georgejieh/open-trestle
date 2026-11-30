@@ -51,7 +51,7 @@ func serviceReview(ctx context.Context, checkout string, request reviewapp.Revie
 		return result
 	}
 	result.Review = appReview(latest.outcome.view, latest.base, latest.head)
-	result.Review.Note = note
+	result.Review.Note, result.Review.Branch = note, latest.branch
 	return result
 }
 

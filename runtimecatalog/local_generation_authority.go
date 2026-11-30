@@ -142,7 +142,7 @@ func ResolveLocalGenerationRoutePair(configuration runtimeconfig.RuntimePolicy, 
 	if err != nil {
 		return fail()
 	}
-	eligible, err := gateway.FilterEligibleRoutes(input, configuration.Budget(), inventory.RegistryRevision(), []gateway.ObservedRouteCandidate{generation, verification})
+	eligible, err := gateway.FilterEligibleRoutes(input, configuration.Budget(), inventory.RegistryRevision(), []gateway.ObservedRouteCandidate{generation, verification}, nil)
 	if err != nil || len(eligible.EligibleRoutes()) != 2 {
 		return fail()
 	}
@@ -150,7 +150,7 @@ func ResolveLocalGenerationRoutePair(configuration runtimeconfig.RuntimePolicy, 
 	if err != nil {
 		return fail()
 	}
-	generationEligibility, err := gateway.FilterEligibleRoutes(input, configuration.Budget(), inventory.RegistryRevision(), []gateway.ObservedRouteCandidate{generation})
+	generationEligibility, err := gateway.FilterEligibleRoutes(input, configuration.Budget(), inventory.RegistryRevision(), []gateway.ObservedRouteCandidate{generation}, nil)
 	if err != nil {
 		return fail()
 	}
@@ -279,16 +279,16 @@ func PlanLocalGenerationRoute(ctx context.Context, scope audit.ReviewScope, requ
 	}
 	// An ineligible bound route is a route refusal: it carries the context
 	// shortfall counts when the request outgrows the route.
-	verifierEligibility, err := gateway.FilterEligibleRoutes(input, budget, inventory.RegistryRevision(), []gateway.ObservedRouteCandidate{verifier})
+	verifierEligibility, err := gateway.FilterEligibleRoutes(input, budget, inventory.RegistryRevision(), []gateway.ObservedRouteCandidate{verifier}, nil)
 	if err == nil && len(verifierEligibility.EligibleRoutes()) == 0 {
-		return LocalGenerationRoutePlan{}, errors.Join(ErrInvalidLocalGenerationRoutePair, gateway.RouteEligibilityRefusal(verifierEligibility, []gateway.ObservedRouteCandidate{verifier}))
+		return LocalGenerationRoutePlan{}, errors.Join(ErrInvalidLocalGenerationRoutePair, gateway.RouteEligibilityRefusal(verifierEligibility))
 	}
 	if err != nil || len(verifierEligibility.EligibleRoutes()) != 1 || len(verifierEligibility.RejectedRoutes()) != 0 {
 		return fail()
 	}
-	eligibility, err := gateway.FilterEligibleRoutes(input, budget, inventory.RegistryRevision(), []gateway.ObservedRouteCandidate{candidate})
+	eligibility, err := gateway.FilterEligibleRoutes(input, budget, inventory.RegistryRevision(), []gateway.ObservedRouteCandidate{candidate}, nil)
 	if err == nil && len(eligibility.EligibleRoutes()) == 0 {
-		return LocalGenerationRoutePlan{}, errors.Join(ErrInvalidLocalGenerationRoutePair, gateway.RouteEligibilityRefusal(eligibility, []gateway.ObservedRouteCandidate{candidate}))
+		return LocalGenerationRoutePlan{}, errors.Join(ErrInvalidLocalGenerationRoutePair, gateway.RouteEligibilityRefusal(eligibility))
 	}
 	if err != nil || len(eligibility.EligibleRoutes()) != 1 || len(eligibility.RejectedRoutes()) != 0 {
 		return fail()

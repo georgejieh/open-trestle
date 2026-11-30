@@ -7,7 +7,6 @@ import (
 	"reflect"
 	"slices"
 	"sort"
-	"strings"
 	"sync"
 	"time"
 
@@ -69,6 +68,9 @@ type InvestigationOptions struct {
 	// a gateway.RouteContextShortfall. It observes only; it never changes the
 	// refusal or the investigation.
 	PlanningRefusals func(error)
+	// Tokens estimates each turn's input tokens for the context ceiling; the
+	// route owner plans with the same estimator.
+	Tokens *gateway.TokenEstimator
 }
 type Investigation struct {
 	mu                                              sync.Mutex
@@ -345,7 +347,7 @@ func NewInvestigation(ctx context.Context, o InvestigationOptions) (*Investigati
 	if current, err := c.current.ProviderRequest(); err != nil || c.scanned != initialScanned || current.Identity() != request.Identity() {
 		return nil, ErrInvestigation
 	}
-	c.owner, err = gateway.NewInvestigationRouteOwner(gateway.InvestigationRouteOwnerOptions{Scope: o.Scope, SessionIdentity: c.binding.Identity(), PolicyIdentity: p.Identity(), Deadline: o.Deadline, MaxTurns: uint8(p.MaxModelTurns()), Budget: r.Budget, Requirements: r.Requirements, Constraints: r.Constraints, Generation: generationPlan, Verification: verificationPlan, Catalog: o.Catalog, Ledger: o.Ledger, Clock: o.Clock, SystemChannelBytes: review.ModelRequestSystemChannelBytes, GenerationResponseFormatBytes: responseFormatBytes(r.GenerationTransport), VerificationResponseFormatBytes: responseFormatBytes(r.VerificationTransport), PlanningRefusals: o.PlanningRefusals})
+	c.owner, err = gateway.NewInvestigationRouteOwner(gateway.InvestigationRouteOwnerOptions{Scope: o.Scope, SessionIdentity: c.binding.Identity(), PolicyIdentity: p.Identity(), Deadline: o.Deadline, MaxTurns: uint8(p.MaxModelTurns()), Budget: r.Budget, Requirements: r.Requirements, Constraints: r.Constraints, Generation: generationPlan, Verification: verificationPlan, Catalog: o.Catalog, Ledger: o.Ledger, Clock: o.Clock, SystemChannelBytes: review.ModelRequestSystemChannelBytes, GenerationResponseFormatBytes: responseFormatBytes(r.GenerationTransport), VerificationResponseFormatBytes: responseFormatBytes(r.VerificationTransport), PlanningRefusals: o.PlanningRefusals, Tokens: o.Tokens})
 	if err != nil {
 		return nil, ErrInvestigation
 	}
@@ -394,11 +396,11 @@ func (c *Investigation) plan(role gateway.InvestigationTurnRole, request provide
 	if err != nil {
 		return gateway.RouteAttemptAuthorization{}, err
 	}
-	eligible, err := gateway.FilterEligibleRoutes(input, budget, r.RegistryRevision, routes)
+	eligible, err := gateway.FilterEligibleRoutes(input, budget, r.RegistryRevision, routes, c.options.Tokens)
 	if err != nil {
 		return gateway.RouteAttemptAuthorization{}, err
 	}
-	if refusal := gateway.RouteEligibilityRefusal(eligible, routes); refusal != nil {
+	if refusal := gateway.RouteEligibilityRefusal(eligible); refusal != nil {
 		if c.options.PlanningRefusals != nil {
 			c.options.PlanningRefusals(refusal)
 		}
@@ -523,20 +525,12 @@ func (c *Investigation) put(ctx context.Context, value artifact.Artifact) error 
 	}
 	return c.live(ctx)
 }
+
+// preflightTurn refuses a turn request too large to retain. Every request
+// within the bound retains in a 16 MiB artifact payload (see
+// gateway.EstimateInvestigationTurnPayloadBytes).
 func (c *Investigation) preflightTurn(request provider.Request) error {
-	bound, err := gateway.EstimateInvestigationTurnPayloadBytes(uint64(len(request.Payload())))
-	if err != nil || bound > 16<<20 {
-		return ErrInvestigation
-	}
-	// Exact artifact framing vocabulary, worst timestamp widths and provenance32.
-	ids := make([]string, 32)
-	for i := range ids {
-		ids[i] = strings.Repeat("f", 64)
-	}
-	id := strings.Repeat("f", 64)
-	metadata := map[string]any{"contract": "open-trestle/runtime-artifact", "schema_version": 1, "identity": id, "tenant_id": c.options.Scope.TenantID(), "repository_id": c.options.Scope.RepositoryID(), "review_run_id": c.options.Scope.ReviewRunID(), "kind": "investigation_turn", "media_type": "application/json", "classification": c.head.Classification().String(), "origin": artifact.OriginHost.String(), "protection": c.head.Protection().String(), "provenance": ids, "payload_digest": id, "payload": "", "created_at_milliseconds": int64(253402300799999), "expires_at_milliseconds": int64(253402300799999)}
-	encoded, err := json.Marshal(metadata)
-	if err != nil || uint64(len(encoded))+4*((bound+2)/3) > 22<<20 {
+	if _, err := gateway.EstimateInvestigationTurnPayloadBytes(uint64(len(request.Payload()))); err != nil {
 		return ErrInvestigation
 	}
 	return nil
@@ -550,7 +544,7 @@ func (c *Investigation) dispatch(ctx context.Context, role gateway.Investigation
 		return turn, artifact.Artifact{}, ErrInvestigation
 	}
 	payload, err := gateway.EncodeInvestigationTurnRecord(turn)
-	if err != nil || len(payload) > 16<<20 {
+	if err != nil {
 		return turn, artifact.Artifact{}, ErrInvestigation
 	}
 	var header toolRecordTurnHeader

@@ -18,7 +18,7 @@ import (
 
 var hintShortfall = controlplane.TaskFailureContextShortfall{RequiredTokens: 14282, EstimatedInputTokens: 10186, MaxOutputTokens: 4096, DeclaredContextTokens: 4097}
 
-const wantShortfallHint = "runs status: task context refused: route_context_insufficient (the review request needs more context than the route declares)\nhint: the review needs up to 14282 tokens (a byte-based upper bound: 10186 input plus 4096 output) but the route declares max_context_tokens 4097; raise max_context_tokens on the route and the model server's context length to at least 14282 (docs/named-local-runtimes.md#context-length)\n"
+const wantShortfallHint = "runs status: task context refused: route_context_insufficient (the review request needs more context than the route allows)\nhint: the review needs about 14282 tokens (an estimate: 10186 input plus 4096 output) but the routes allow at most 4097 (the input ceiling plus the output); raise max_context_tokens on the route and the model server's context length to at least 20372 (docs/named-local-runtimes.md#context-length)\n"
 
 // refusedContextReceipt records a context task refused for its route.
 func refusedContextReceipt(t *testing.T, reason controlplane.TaskFailureReason, shortfall controlplane.TaskFailureContextShortfall) controlplane.ReviewRunReceipt {

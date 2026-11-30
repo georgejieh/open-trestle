@@ -50,7 +50,7 @@ A provider refusal shows a label, the explanation and a `Hint` with the same act
 - `transient`: `provider_rate_limited`.
 - `internal`: `provider_response_invalid` (labeled Provider reply refused) and `model_output_invalid` (labeled Model answer not a review document).
 
-A `route_context_insufficient` refusal carries its token counts and shows the same hint as the local review: the required, input, output and declared counts, and the context length to raise. A `no_eligible_route` refusal carries no counts.
+A `route_context_insufficient` refusal carries its token counts and shows the same hint as the local review: the required, input, output and allowed counts, and the context length to raise. A `no_eligible_route` refusal carries no counts.
 
 When a run is not found, the console reads the scope's delivery refusal (`GET .../refusal`). If intake refused that webhook delivery instead of opening its run, the connection ends with a message that names the reason token, a fixed explanation and the time of the refusal. The console validates the refusal against the scope, and the refusal carries no delivery content.
 

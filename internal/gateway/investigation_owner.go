@@ -159,6 +159,9 @@ type InvestigationRouteOwnerOptions struct {
 	// such as a *RouteContextShortfall. It observes only and is not bound into
 	// the owner identity, since it never changes a decision.
 	PlanningRefusals func(error)
+	// Tokens estimates each turn's input tokens for the context ceiling; nil
+	// uses DefaultTokenRatio.
+	Tokens *TokenEstimator
 }
 
 // investigationTurnTransport is what one turn reserved beyond its payload.
@@ -285,11 +288,11 @@ func (o *InvestigationRouteOwner) planning(request provider.Request, role Invest
 	if role == InvestigationVerificationTurn {
 		plan = o.options.Verification
 	}
-	eligible, err := FilterEligibleRoutes(input, budget, plan.registryRevision, plan.routes)
+	eligible, err := FilterEligibleRoutes(input, budget, plan.registryRevision, plan.routes, o.options.Tokens)
 	if err != nil {
 		return RouteSelectionReceipt{}, RouteRankingResult{}, RouteAttemptAuthorization{}, investigationTurnTransport{}, err
 	}
-	if refusal := RouteEligibilityRefusal(eligible, plan.routes); refusal != nil {
+	if refusal := RouteEligibilityRefusal(eligible); refusal != nil {
 		if o.options.PlanningRefusals != nil {
 			o.options.PlanningRefusals(refusal)
 		}

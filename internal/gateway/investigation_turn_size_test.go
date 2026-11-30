@@ -20,7 +20,7 @@ import (
 )
 
 const (
-	turnSizeRequestLimit          = 8 << 20
+	turnSizeRequestLimit          = MaxCeilingInputBytes
 	turnSizeResponseLimit         = 8 << 20
 	turnSizePartLimit             = 2 << 20
 	turnSizePartCount             = 64
@@ -128,7 +128,7 @@ func TestInvestigationTurnSizeIndependentMetadataAndBase64Proof(t *testing.T) {
 	if response != turnSizeResponseBase64Ceiling {
 		t.Fatalf("response aggregate expansion = %d", response)
 	}
-	for _, size := range []uint64{1, 2, 3, 4, 1024, 65536, 1 << 20, turnSizeRequestLimit} {
+	for _, size := range []uint64{1, 2, 3, 4, 1024, 65536, 1 << 19, turnSizeRequestLimit} {
 		got, err := estimate(size)
 		want := metadata + uint64(base64.StdEncoding.EncodedLen(int(size))) + response
 		if err != nil || got != want {
@@ -152,28 +152,20 @@ func TestInvestigationTurnSizeUsefulAdmissionMonotonicityAndOverflow(t *testing.
 			t.Fatalf("invalid request length %d returned bound %d without error", size, bound)
 		}
 	}
-	for _, size := range []uint64{1, 1024, 65536, 1 << 20} {
-		bound, err := EstimateInvestigationTurnPayloadBytes(size)
-		if err != nil || bound > turnSizeArtifactPayloadLimit {
-			t.Fatalf("useful small request %d refused: (%d, %v)", size, bound, err)
-		}
-	}
-	oversized, err := EstimateInvestigationTurnPayloadBytes(turnSizeRequestLimit)
-	if err != nil || oversized != 23311435 || oversized <= turnSizeArtifactPayloadLimit {
-		t.Fatalf("valid maximum request must return an inadmissible bound, not an error: (%d, %v)", oversized, err)
+	// The ceiling bounds a request well inside the retained turn: the largest
+	// request it admits still fits the 16 MiB artifact payload.
+	largest, err := EstimateInvestigationTurnPayloadBytes(turnSizeRequestLimit)
+	if err != nil || largest > turnSizeArtifactPayloadLimit {
+		t.Fatalf("largest request bound = (%d, %v) over the artifact payload limit", largest, err)
 	}
 	base := uint64(turnSizeMetadataCeiling + turnSizeResponseBase64Ceiling)
-	lastAdmitted := (uint64(turnSizeArtifactPayloadLimit) - base) / 4 * 3
-	for _, start := range []uint64{1, 1020, lastAdmitted - 6, turnSizeRequestLimit - 12} {
+	for _, start := range []uint64{1, 1020, turnSizeRequestLimit / 2, turnSizeRequestLimit - 12} {
 		previous := uint64(0)
 		for size := start; size <= start+12 && size <= turnSizeRequestLimit; size++ {
 			bound, err := EstimateInvestigationTurnPayloadBytes(size)
 			want := base + uint64(base64.StdEncoding.EncodedLen(int(size)))
 			if err != nil || bound != want || bound < previous {
 				t.Fatalf("base64 staircase at %d = (%d, %v), previous %d, want %d", size, bound, err, previous, want)
-			}
-			if (bound <= turnSizeArtifactPayloadLimit) != (size <= lastAdmitted) {
-				t.Fatalf("admission boundary mismatch at %d", size)
 			}
 			previous = bound
 		}
@@ -422,7 +414,7 @@ func TestInvestigationTurnSizeEstimatorDoesNotMaterializePayloads(t *testing.T) 
 	result := testing.Benchmark(func(b *testing.B) {
 		for i := 0; i < b.N; i++ {
 			bound, err := EstimateInvestigationTurnPayloadBytes(turnSizeRequestLimit)
-			if err != nil || bound <= turnSizeArtifactPayloadLimit {
+			if err != nil || bound > turnSizeArtifactPayloadLimit {
 				b.Fatal("maximum-length estimate changed")
 			}
 		}
@@ -629,7 +621,7 @@ func TestInvestigationTurnSizeBoundsActualOwnerEncodings(t *testing.T) {
 		{"escaped fragments and rejections", 65536, 64, 64, 64, 31, true},
 		{"maximum single part", 3, turnSizePartLimit, 1, 1, 0, false},
 		{"maximum aggregate four parts", 2, turnSizeResponseLimit, 4, 1, 0, false},
-		{"maximum aggregate sixty four parts", 1 << 20, turnSizeResponseLimit, 64, 64, 0, true},
+		{"maximum aggregate sixty four parts", 128 << 10, turnSizeResponseLimit, 64, 64, 0, true},
 		{"maximum rejection count", 1, 1, 1, 64, 63, true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -709,19 +701,19 @@ func TestInvestigationTurnSizeBoundsActualOwnerEncodings(t *testing.T) {
 func TestInvestigationTurnSizeLocalAdmissionRefusesBeforeModelEffect(t *testing.T) {
 	dispatcher := &turnSizeDispatcher{responseBytes: turnSizeResponseLimit, responseParts: 64}
 	owner := turnSizeOwner(t, 1, 0, false, dispatcher)
-	payload := bytes.Repeat([]byte{0xff}, turnSizeRequestLimit)
+	// One byte over the largest request the ceiling admits: the size estimate
+	// refuses it, and so does the owner's context ceiling, before any effect.
+	payload := bytes.Repeat([]byte{0xff}, turnSizeRequestLimit+1)
 	request, err := provider.NewRequest(provider.CapabilityReviewV1, "application/octet-stream", payload)
 	if err != nil {
 		t.Fatal(err)
 	}
 	before := owner.State()
-	bound, err := EstimateInvestigationTurnPayloadBytes(uint64(len(payload)))
-	if err != nil || bound <= turnSizeArtifactPayloadLimit {
-		t.Fatalf("maximum request lacks pre-dispatch refusal bound: (%d, %v)", bound, err)
+	if bound, err := EstimateInvestigationTurnPayloadBytes(uint64(len(payload))); err == nil {
+		t.Fatalf("an over-limit request has a retention bound %d", bound)
 	}
-	// This branch is test-local orchestration, not an implemented controller gate.
-	if err == nil && bound <= turnSizeArtifactPayloadLimit {
-		_, _ = owner.Dispatch(context.Background(), InvestigationGenerationTurn, request)
+	if _, err := owner.Dispatch(context.Background(), InvestigationGenerationTurn, request); err == nil {
+		t.Fatal("the owner dispatched a request over the context ceiling")
 	}
 	events, readErr := dispatcher.ledger.Read(context.Background(), dispatcher.scope, 0, 100)
 	if readErr != nil || len(events) != 0 || dispatcher.calls != 0 || owner.State() != before {

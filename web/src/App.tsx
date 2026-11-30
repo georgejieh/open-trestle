@@ -64,7 +64,7 @@ const failureReasonLabels: Record<FailureReason, string> = {
   merge_base_unavailable:
     "Merge base unavailable: the forge did not report a merge base",
   route_context_insufficient:
-    "Route context insufficient: the review request needs more context than the route declares",
+    "Route context insufficient: the review request needs more context than the route allows",
   no_eligible_route:
     "No eligible route: no configured route met the runtime policy for this request",
   provider_payment_required:

@@ -5,6 +5,9 @@ import (
 	"errors"
 	"slices"
 	"time"
+
+	"github.com/georgejieh/open-trestle/internal/gateway"
+	"github.com/georgejieh/open-trestle/internal/provider"
 )
 
 // ErrInvalidContextManifest identifies malformed context accounting.
@@ -22,52 +25,72 @@ const (
 	ContextBudgetRouteWindow = "route_window"
 )
 
-const (
-	minimumRouteSourceBytes = 8 << 10
-	maximumRouteSourceBytes = 1 << 20
-	// defaultContextSourceBytes is the source byte bound of a packet whose
-	// routes declare no context window.
-	defaultContextSourceBytes = 128 << 10
-)
-
-// ContextBudget is the source byte budget of a packet and how it was chosen.
-// Every packet keeps at most 32 sources.
+// ContextBudget is the token budget of a generation request and how it was
+// chosen. Every packet keeps at most 32 sources.
 type ContextBudget struct {
 	Basis              string
 	RouteContextTokens uint32
 	OutputTokens       uint32
-	MaxSourceBytes     uint32
+	// CeilingTokens is the most estimated input tokens the generation request
+	// may carry.
+	CeilingTokens uint32
+	// Ratio estimates the request's tokens from its bytes; the zero value is
+	// gateway.DefaultTokenRatio.
+	Ratio gateway.TokenRatio
 }
 
 // DefaultContextBudget is the budget of a packet whose routes declare no
-// context window: 128 KiB.
+// context window: gateway.ContextCeilingTokens at the default ratio.
 func DefaultContextBudget() ContextBudget {
-	return ContextBudget{Basis: ContextBudgetDefault, MaxSourceBytes: defaultContextSourceBytes}
+	return ContextBudget{Basis: ContextBudgetDefault, CeilingTokens: gateway.ContextCeilingTokens}
 }
 
 // RouteContextBudget derives a budget from the smallest context window of
-// the routes that may receive the packet and the output tokens reserved for
-// the answer. A request reserves one token per payload byte, so half of the
-// window left after the answer goes to source text; the other half covers
-// the JSON framing, the instructions, memory and, for the verifier, the
-// candidates. The result stays between 8 KiB and 1 MiB, within what the
-// secret scanner reads in one request. A window of zero is unknown and gives
-// the default.
-func RouteContextBudget(windowTokens, outputTokens uint32) ContextBudget {
+// the routes that may receive the packet, the output tokens reserved for the
+// answer and the routes' most conservative ratio. It starts from the routes'
+// gateway.ContextCeiling. The checker's request carries the packet's sources
+// and the finder's candidates, which are at most one answer, so the generation
+// request keeps outputTokens of the ceiling free, and never more than half of
+// it. A window of zero is unknown and gives the default ceiling.
+func RouteContextBudget(windowTokens, outputTokens uint32, ratio gateway.TokenRatio) ContextBudget {
 	if windowTokens == 0 {
-		return DefaultContextBudget()
+		budget := DefaultContextBudget()
+		budget.Ratio = ratio
+		return budget
 	}
-	available := uint32(0)
-	if windowTokens > outputTokens {
-		available = windowTokens - outputTokens
+	ceiling := gateway.ContextCeiling(windowTokens, outputTokens)
+	ceiling -= min(outputTokens, ceiling/2)
+	return ContextBudget{Basis: ContextBudgetRouteWindow, RouteContextTokens: windowTokens, OutputTokens: outputTokens, CeilingTokens: ceiling, Ratio: ratio}
+}
+
+// MaxSourceBytes is the source byte limit a packet's selection starts from:
+// the bytes the ceiling estimates to. A ratio is never below one token per
+// eight bytes, so the limit stays at or below 800,000 bytes, within the 2 MiB
+// the secret scanner reads in one request.
+func (b ContextBudget) MaxSourceBytes() uint32 {
+	return uint32(b.Ratio.BytesFor(uint64(b.CeilingTokens)))
+}
+
+// Estimate is the estimated input tokens of a generation request: the bytes
+// the model receives at the budget's ratio.
+func (b ContextBudget) Estimate(request provider.Request) uint64 {
+	return b.Ratio.Estimate(ModelRequestInputBytes(request))
+}
+
+// ExcessSourceBytes is how many source bytes a generation request must lose
+// to fit the ceiling, or zero when it fits. A source byte costs at least one
+// byte of the request.
+func (b ContextBudget) ExcessSourceBytes(request provider.Request) uint64 {
+	estimate := b.Estimate(request)
+	if estimate <= uint64(b.CeilingTokens) {
+		return 0
 	}
-	bytes := min(max(available/2, minimumRouteSourceBytes), maximumRouteSourceBytes)
-	return ContextBudget{Basis: ContextBudgetRouteWindow, RouteContextTokens: windowTokens, OutputTokens: outputTokens, MaxSourceBytes: bytes}
+	return b.Ratio.BytesFor(estimate-uint64(b.CeilingTokens)) + 1
 }
 
 // Limits returns the packet limits of the budget.
 func (b ContextBudget) Limits(maxMemoryItems uint8) (ContextLimits, error) {
-	return NewContextLimits(b.MaxSourceBytes, maxMemoryItems)
+	return NewContextLimits(b.MaxSourceBytes(), maxMemoryItems)
 }
 
 func (l ContextLimits) wire() contextLimitsWire {
@@ -211,7 +234,7 @@ type ContextManifestSpec struct {
 	ChangedNotListed int
 }
 
-// ContextManifest records how a packet's source budget was chosen, what the
+// ContextManifest records how a packet's token budget was chosen, what the
 // repository index proposed and which of it the packet includes or leaves
 // out, and the repository's own checks. It holds host-issued source IDs,
 // closed tokens and numbers, never repository text.
@@ -237,6 +260,9 @@ type contextBudgetWire struct {
 	Basis              string `json:"basis"`
 	RouteContextTokens uint32 `json:"route_context_tokens,omitempty"`
 	OutputTokens       uint32 `json:"output_tokens,omitempty"`
+	CeilingTokens      uint32 `json:"ceiling_tokens"`
+	// EstimatedTokens is the generation request's estimated input tokens.
+	EstimatedTokens uint32 `json:"estimated_tokens"`
 }
 
 type contextIndexWire struct {
@@ -301,7 +327,7 @@ func (p ContextPacket) WithContextManifest(spec ContextManifestSpec) (ContextPac
 	plan := spec.Plan
 	wire := &contextManifestWire{
 		Authority: contextManifestAuthority,
-		Budget:    contextBudgetWire{Basis: spec.Budget.Basis, RouteContextTokens: spec.Budget.RouteContextTokens, OutputTokens: spec.Budget.OutputTokens},
+		Budget:    contextBudgetWire{Basis: spec.Budget.Basis, RouteContextTokens: spec.Budget.RouteContextTokens, OutputTokens: spec.Budget.OutputTokens, CeilingTokens: spec.Budget.CeilingTokens, EstimatedTokens: spec.Budget.CeilingTokens},
 		Index: contextIndexWire{State: plan.State, Complete: plan.Complete, ValueUses: plan.ValueUses, RankingComplete: plan.RankingComplete, Files: plan.Coverage.Files, Indexed: plan.Coverage.Indexed, LeftOut: plan.Coverage.LeftOut,
 			AnalysisGaps: plan.Coverage.AnalysisGaps, ChangeGaps: plan.Coverage.ChangeGaps, ClosureCut: plan.Coverage.ClosureCut},
 		Included: []contextManifestSourceWire{}, Omitted: []contextManifestOmissionWire{}, Changed: []contextManifestDefinitionWire{},
@@ -365,6 +391,27 @@ func (p ContextPacket) WithContextManifest(spec ContextManifestSpec) (ContextPac
 	return value, nil
 }
 
+// WithEstimatedTokens returns a copy whose context manifest records tokens as
+// the generation request's estimated input. WithContextManifest records the
+// ceiling until then.
+func (p ContextPacket) WithEstimatedTokens(tokens uint32) (ContextPacket, error) {
+	if err := p.Validate(); err != nil {
+		return ContextPacket{}, err
+	}
+	if p.manifest.IsZero() || tokens == 0 {
+		return ContextPacket{}, ErrInvalidContextManifest
+	}
+	wire := *p.manifest.manifest
+	wire.Budget.EstimatedTokens = tokens
+	value := p
+	value.manifest = ContextManifest{manifest: &wire, checks: p.manifest.checks}
+	value.identity = deriveContextPacketIdentity(value)
+	if err := value.Validate(); err != nil {
+		return ContextPacket{}, err
+	}
+	return value, nil
+}
+
 func stageByName(name string) ContextStage {
 	for stage := ContextStageChangedHunk; stage <= ContextStageRepositoryContext; stage++ {
 		if stage.String() == name {
@@ -392,16 +439,16 @@ func validContextManifestWire(wire *contextManifestWire, sources []contextSource
 	if wire == nil {
 		return true
 	}
-	if wire.Authority != contextManifestAuthority || wire.Included == nil || wire.Omitted == nil || wire.Changed == nil {
+	if wire.Authority != contextManifestAuthority || wire.Included == nil || wire.Omitted == nil || wire.Changed == nil || wire.Budget.EstimatedTokens == 0 {
 		return false
 	}
 	switch wire.Budget.Basis {
 	case ContextBudgetDefault:
-		if wire.Budget.RouteContextTokens != 0 || wire.Budget.OutputTokens != 0 {
+		if wire.Budget.RouteContextTokens != 0 || wire.Budget.OutputTokens != 0 || wire.Budget.CeilingTokens != gateway.ContextCeilingTokens {
 			return false
 		}
 	case ContextBudgetRouteWindow:
-		if wire.Budget.RouteContextTokens == 0 {
+		if wire.Budget.RouteContextTokens == 0 || wire.Budget.CeilingTokens == 0 || wire.Budget.CeilingTokens > gateway.ContextCeiling(wire.Budget.RouteContextTokens, wire.Budget.OutputTokens) {
 			return false
 		}
 	default:
@@ -496,8 +543,10 @@ func validRepositoryChecks(checks []string) bool {
 // ContextManifestSummary is the manifest of a recorded context, with each
 // listed source's path and lines resolved from the packet.
 type ContextManifestSummary struct {
-	Present          bool
-	Budget           ContextBudget
+	Present bool
+	Budget  ContextBudget
+	// EstimatedTokens is the generation request's estimated input tokens.
+	EstimatedTokens  uint32
 	State            string
 	Complete         bool
 	Coverage         ContextIndexCoverage
@@ -541,8 +590,8 @@ func ContextManifestOf(payload []byte) (ContextManifestSummary, error) {
 	if manifest == nil {
 		return ContextManifestSummary{}, nil
 	}
-	summary := ContextManifestSummary{Present: true, State: manifest.Index.State, Complete: manifest.Index.Complete, ChangedNotListed: manifest.ChangedNotListed, Dependents: manifest.Dependents, Checks: slices.Clone(manifest.Checks), ValueUses: manifest.Index.ValueUses, RankingComplete: manifest.Index.RankingComplete,
-		Budget:   ContextBudget{Basis: manifest.Budget.Basis, RouteContextTokens: manifest.Budget.RouteContextTokens, OutputTokens: manifest.Budget.OutputTokens, MaxSourceBytes: wire.Limits.MaxSourceBytes},
+	summary := ContextManifestSummary{Present: true, EstimatedTokens: manifest.Budget.EstimatedTokens, State: manifest.Index.State, Complete: manifest.Index.Complete, ChangedNotListed: manifest.ChangedNotListed, Dependents: manifest.Dependents, Checks: slices.Clone(manifest.Checks), ValueUses: manifest.Index.ValueUses, RankingComplete: manifest.Index.RankingComplete,
+		Budget:   ContextBudget{Basis: manifest.Budget.Basis, RouteContextTokens: manifest.Budget.RouteContextTokens, OutputTokens: manifest.Budget.OutputTokens, CeilingTokens: manifest.Budget.CeilingTokens},
 		Coverage: ContextIndexCoverage{Files: manifest.Index.Files, Indexed: manifest.Index.Indexed, LeftOut: manifest.Index.LeftOut, AnalysisGaps: manifest.Index.AnalysisGaps, ChangeGaps: manifest.Index.ChangeGaps, ClosureCut: manifest.Index.ClosureCut}}
 	byID := map[string]contextSourceWire{}
 	for _, source := range wire.Sources {
