@@ -40,6 +40,7 @@ import (
 
 const (
 	reviewDiscussionContract = "open-trestle/review-discussion"
+	discussionAnswerContract = "open-trestle/discussion-answer"
 	discussionSuffix         = ".discussion.json"
 	// maxDiscussionTurnBytes bounds one kept turn as JSON, escaping included,
 	// so a turn is refused before it is sent when the file has no room for it.
@@ -390,15 +391,34 @@ func serviceDiscussion(ctx context.Context, checkout string, request reviewapp.D
 }
 
 func writeDiscussUsage(w io.Writer) {
-	fmt.Fprintln(w, "usage: trestle discuss [--review RECORD_ID] --finding RANK [--recheck] [--directory PATH] MESSAGE")
+	fmt.Fprintln(w, "usage: trestle discuss [--review RECORD_ID] --finding RANK [--recheck] [--format text|json] [--directory PATH] MESSAGE")
 	fmt.Fprintln(w, "       ask the checker about a confirmed finding of a saved review (default: the newest), or give it context and ask it to check the finding again (--recheck)")
 	fmt.Fprintln(w, "       MESSAGE is at most 2 KiB; it is unverified context and never evidence, and it is secret-scanned before it is sent")
 }
 
+// discussionAnswerDocument is what `trestle discuss --format json` prints.
+// Finding is the finding's identity as the review's JSON names it; Rank is
+// its place in the review's result.
+type discussionAnswerDocument struct {
+	Contract     string `json:"contract"`
+	Version      int    `json:"schema_version"`
+	Review       string `json:"review_id"`
+	Finding      string `json:"finding_identity"`
+	Rank         int    `json:"rank"`
+	Question     string `json:"question"`
+	Recheck      bool   `json:"recheck"`
+	Answer       string `json:"answer"`
+	Verdict      string `json:"verdict"`
+	CostMicroUSD uint64 `json:"cost_micro_usd"`
+	CostKnown    bool   `json:"cost_known"`
+}
+
 // runDiscuss is `trestle discuss`: one turn of a finding's discussion. It
-// prints the checker's answer, its verdict and the turn's cost.
+// prints the checker's answer, its verdict and the turn's cost, as text or
+// as one JSON document.
 func runDiscuss(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	var recordID, directory string
+	format := "text"
 	var rank int
 	var recheck bool
 	flags := flag.NewFlagSet("trestle discuss", flag.ContinueOnError)
@@ -406,6 +426,7 @@ func runDiscuss(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	flags.StringVar(&recordID, "review", "", "review")
 	flags.IntVar(&rank, "finding", 0, "finding")
 	flags.BoolVar(&recheck, "recheck", false, "recheck")
+	flags.StringVar(&format, "format", "text", "format")
 	flags.StringVar(&directory, "directory", "", "directory")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -419,6 +440,10 @@ func runDiscuss(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if rank < 1 || flags.NArg() != 1 {
 		fmt.Fprintln(stderr, "trestle discuss: give --finding RANK and one message.")
 		writeDiscussUsage(stderr)
+		return 2
+	}
+	if format != "text" && format != "json" {
+		fmt.Fprintln(stderr, "trestle discuss: --format must be text or json.")
 		return 2
 	}
 	checkout, err := findRepositoryCheckout(ctx)
@@ -453,7 +478,14 @@ func runDiscuss(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	finding := record.Review.Findings[index]
 	fmt.Fprintf(stderr, "Finding %d of review %s: %s\n", rank, record.ID, terminalText(finding.Title, 200))
 	result := discussFinding(ctx, checkout, dir, reviewapp.DiscussionRequest{RecordID: record.ID, Finding: finding.Identity, Message: flags.Arg(0), Recheck: recheck}, stderr)
-	if result.Turn != nil {
+	if result.Turn != nil && format == "json" {
+		turn := result.Turn
+		encoded, err := json.Marshal(discussionAnswerDocument{Contract: discussionAnswerContract, Version: 1, Review: record.ID, Finding: finding.Identity, Rank: rank, Question: turn.Message, Recheck: turn.Recheck, Answer: turn.Answer, Verdict: turn.Verdict, CostMicroUSD: turn.CostMicroUSD, CostKnown: turn.CostKnown})
+		if err != nil {
+			return commandFail(stderr, 1, "discuss", fmt.Sprintf("the answer could not be written (%v).", err))
+		}
+		fmt.Fprintf(stdout, "%s\n", encoded)
+	} else if result.Turn != nil {
 		fmt.Fprintf(stdout, "%s\n\n%s\n%s\n", result.Turn.Answer, discussionVerdictLine(result.Turn.Verdict), discussionCostLine(*result.Turn))
 	}
 	if result.Code != 0 {

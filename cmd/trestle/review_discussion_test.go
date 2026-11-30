@@ -149,6 +149,31 @@ func TestDiscussAsksTheCheckerAndKeepsTheTurn(t *testing.T) {
 	}
 }
 
+// --format json prints the turn as one document and nothing else on standard
+// output; --format text prints the text form.
+func TestDiscussFormatPrintsTheTurnAsJSONOrText(t *testing.T) {
+	checkout, _, transport, record := reviewedChange(t)
+	transport.discussionOutcome = "rejected"
+	code, stdout, stderr := runDiscussCommand(t, checkout, "--review", record.ID, "--finding", "1", "--recheck", "--format", "json", "  Callers never pass zero.  ")
+	if code != 0 || strings.Count(stdout, "\n") != 1 || !strings.Contains(stderr, "Finding 1 of review "+record.ID+": Zero-valued caller now panics\n") {
+		t.Fatalf("trestle discuss --format json: exit=%d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+	}
+	var got discussionAnswerDocument
+	decoder := json.NewDecoder(strings.NewReader(stdout))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&got); err != nil {
+		t.Fatalf("document %q: %v", stdout, err)
+	}
+	want := discussionAnswerDocument{Contract: "open-trestle/discussion-answer", Version: 1, Review: record.ID, Finding: record.Review.Findings[0].Identity, Rank: 1, Question: "Callers never pass zero.", Recheck: true, Answer: remoteDiscussionAnswer, Verdict: "withdrawn", CostKnown: true}
+	if got != want {
+		t.Fatalf("document %+v, want %+v", got, want)
+	}
+	code, stdout, _ = runDiscussCommand(t, checkout, "--finding", "1", "--format", "text", "Why does a zero matter?")
+	if code != 0 || !strings.HasPrefix(stdout, remoteDiscussionAnswer+"\n\nVerdict:") {
+		t.Fatalf("trestle discuss --format text: exit=%d\n%s", code, stdout)
+	}
+}
+
 // Usage errors exit 2 and refusals 3, and neither sends anything.
 func TestDiscussRefusesWithoutSending(t *testing.T) {
 	checkout, dir, transport, record := reviewedChange(t)
@@ -162,6 +187,7 @@ func TestDiscussRefusesWithoutSending(t *testing.T) {
 		"unknown review":   {[]string{"--review", "20990101T000000Z-aaaaaaaaaaaa", "--finding", "1", "why?"}, 2, "no saved review \"20990101T000000Z-aaaaaaaaaaaa\""},
 		"unknown finding":  {[]string{"--review", record.ID, "--finding", "2", "why?"}, 2, "has no finding 2; it has 1."},
 		"long message":     {[]string{"--review", record.ID, "--finding", "1", strings.Repeat("x", 2049)}, 2, "the message is over 2 KiB. Nothing was sent."},
+		"bad format":       {[]string{"--review", record.ID, "--finding", "1", "--format", "sarif", "why?"}, 2, "trestle discuss: --format must be text or json."},
 		"control in input": {[]string{"--review", record.ID, "--finding", "1", "a\x1b[2Jb"}, 2, "control characters"},
 	} {
 		if code, _, stderr := runDiscussCommand(t, checkout, test.args...); code != test.code || !strings.Contains(stderr, test.want) {

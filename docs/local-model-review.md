@@ -662,6 +662,19 @@ trestle discuss --finding 1 "Why is a zero a problem here?"
 trestle discuss --finding 1 --recheck "n is always padded by the caller; see pad in reader.go."
 ```
 
+`--format json` prints one JSON document in place of the text, and nothing else
+goes to standard output; the notices stay on standard error:
+
+```json
+{"contract":"open-trestle/discussion-answer","schema_version":1,"review_id":"20260101T120000Z-0123456789ab","finding_identity":"...","rank":1,"question":"Why is a zero a problem here?","recheck":false,"answer":"...","verdict":"stands","cost_micro_usd":1200,"cost_known":true}
+```
+
+`finding_identity` is the finding's `identity` in the saved review, `verdict` is
+`stands`, `withdrawn` or `unclear`, and the cost is in millionths of a US dollar.
+When `cost_known` is false, `cost_micro_usd` is the most the turn can have cost.
+A turn that fails prints no document, except when the checker answered and the
+turn could not be kept: the document is printed and the command exits `1`.
+
 `--finding` is the finding's rank in the saved review. Without `--review
 RECORD_ID`, the turn is about the newest review in the
 [review history](terminal-app.md#review-history). A record ID is the file name
