@@ -24,7 +24,7 @@ import (
 // It reads and writes only the usage folder, and for an OpenRouter key whose
 // variable is set, OpenRouter's usage report (one GET that costs nothing and
 // sends no source). The key's value is read only to send that GET and is never
-// printed or stored.
+// printed or stored. ChatGPT plan usage is shown in tokens, never in dollars.
 
 // Tests replace the OpenRouter transport; production leaves it nil, a direct
 // HTTPS transport.
@@ -44,7 +44,7 @@ func usageUsualProviders() map[string]string {
 }
 
 func writeUsageUsage(w io.Writer) {
-	fmt.Fprintln(w, "usage: trestle usage   (spending recorded this period against each API key's limit)")
+	fmt.Fprintln(w, "usage: trestle usage   (spending recorded this period against each API key's limit, and ChatGPT plan usage in tokens)")
 	fmt.Fprintln(w, "       trestle usage set --credential-env OPEN_TRESTLE_PROVIDER_NAME --limit USD [--period week|month|year] [--alert 80,100] [--provider ID]")
 	fmt.Fprintln(w, "       trestle usage clear --credential-env OPEN_TRESTLE_PROVIDER_NAME [--provider ID]")
 }
@@ -198,6 +198,10 @@ func runUsageStatus(ctx context.Context, stdout, stderr io.Writer) int {
 		return usageFail(stderr, 1, "the usage folder %s cannot be used: %v", spending.DisplayDirectory(store.Directory()), err)
 	}
 	folder := spending.DisplayDirectory(store.Directory())
+	plan, planned, err := usagePlan(store)
+	if err != nil {
+		return usageFail(stderr, 1, "the usage folder %s cannot be used: %v", folder, err)
+	}
 	p := newOutPrinter(ctx, stdout)
 	if !p.terminal {
 		fmt.Fprintln(stdout, "Spending recorded by Open Trestle (usage folder "+folder+"):")
@@ -210,6 +214,10 @@ func runUsageStatus(ctx context.Context, stdout, stderr io.Writer) int {
 		if len(keys) == 0 {
 			fmt.Fprintln(stdout, "  No spending limit is set and no spend is recorded this month.")
 			fmt.Fprintln(stdout, "  Set one: trestle usage set --credential-env OPEN_TRESTLE_PROVIDER_NAME --limit USD [--period week|month|year]")
+		}
+		if planned {
+			fmt.Fprintln(stdout, "  "+plan)
+			fmt.Fprintln(stdout, "  "+chatGPTManageUsage())
 		}
 		fmt.Fprintln(stdout, spending.Note)
 		return 0
@@ -230,6 +238,11 @@ func runUsageStatus(ctx context.Context, stdout, stderr io.Writer) int {
 	if len(keys) == 0 {
 		p.rows(outRow{mark: p.optional, value: "No spending limit is set and no spend is recorded this month."})
 		p.next("trestle usage set --credential-env OPEN_TRESTLE_PROVIDER_NAME --limit USD [--period week|month|year]")
+	}
+	if planned {
+		p.rows(outRow{mark: p.optional, value: chatGPTUsingPlanLabel})
+		p.detail(strings.TrimPrefix(plan, chatGPTUsingPlanLabel+": "), initToneBody)
+		p.detail(chatGPTManageUsage(), initToneDim)
 	}
 	p.aside(spending.Note)
 	return 0
@@ -343,4 +356,37 @@ func usageProviderLines(ctx context.Context, scope spending.Scope) []string {
 		return []string{"    " + err.Error() + "."}
 	}
 	return []string{"    " + usage.Line() + "."}
+}
+
+// usagePlan sums this month's ChatGPT plan entries into one line of tokens,
+// labelled "Using ChatGPT plan". Plan usage has no dollar figure. planned is
+// false when no plan entry is recorded this month.
+func usagePlan(store *spending.Store) (line string, planned bool, err error) {
+	start, end := spending.PeriodMonth.Bounds(spendingNow())
+	entries, err := store.Entries(start, end)
+	if err != nil {
+		return "", false, err
+	}
+	var requests, input, output, reasoning uint64
+	known := true
+	for _, entry := range entries {
+		if !entry.Plan {
+			continue
+		}
+		planned = true
+		requests += uint64(entry.RequestsSent)
+		input, output, reasoning = input+entry.InputTokens, output+entry.OutputTokens, reasoning+entry.ReasoningTokens
+		known = known && entry.UsageKnown
+	}
+	if !planned {
+		return "", false, nil
+	}
+	line = fmt.Sprintf("%s: %d request%s this month, %d input tokens, %d output tokens", chatGPTUsingPlanLabel, requests, initPlural(int(min(requests, 2))), input, output)
+	if reasoning > 0 {
+		line += fmt.Sprintf(" (%d of them reasoning)", reasoning)
+	}
+	if !known {
+		line += "; some requests reported no token counts"
+	}
+	return line + ". It counts against your ChatGPT plan's limits, not a spending limit.", true, nil
 }

@@ -101,6 +101,7 @@ func TestInitMenuFrameShowsThePointerAndWrapsLabels(t *testing.T) {
 		"    3) OpenCode Go (remote, needs an API key)",
 		"    4) A model server on this machine (Ollama, llama.cpp,",
 		"       vLLM, LM Studio)",
+		"    5) Continue with ChatGPT",
 	}, "\n")
 	if got := strings.Join(menu.frame(initStyle{}), "\n"); got != want {
 		t.Fatalf("frame:\n%s\nwant:\n%s", got, want)
@@ -121,7 +122,7 @@ func TestInitMenuKeys(t *testing.T) {
 		err        error
 	}{
 		{"Enter takes the proposed item", "\r", 2, 2, nil},
-		{"arrows wrap around", "\x1b[A\x1b[A\r", 0, 2, nil},
+		{"arrows wrap around", "\x1b[A\x1b[A\r", 0, 3, nil},
 		{"j and k move", "jjk\r", 0, 1, nil},
 		{"a number picks at once", "4", 0, 3, nil},
 		{"Esc goes back", "\x1b", 0, 0, errInitBack},
@@ -324,7 +325,7 @@ func TestInitMenusGoBackToEarlierAnswers(t *testing.T) {
 		t.Fatalf("after back the provider menu did not start on the earlier choice (%d frames on OpenRouter)", n)
 	}
 	initAssertOutput(t, result, "Enter accepts the highlighted answer; Esc goes back.", "Choose: Ollama Cloud (remote)", "Next commands", "trestle review --directory", "the terminal app: reviews and findings", "trestle keys set NAME   replace the API key", "trestle init --directory")
-	if strings.Contains(result.stdout, "(1-4)") {
+	if strings.Contains(result.stdout, "(1-5)") {
 		t.Fatal("numbered line prompts were shown beside the menus")
 	}
 }

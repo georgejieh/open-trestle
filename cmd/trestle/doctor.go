@@ -8,10 +8,12 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/georgejieh/open-trestle/adapters/providers/chatgpt"
 	"github.com/georgejieh/open-trestle/internal/checksandbox"
 	"github.com/georgejieh/open-trestle/internal/secretscan"
 	"github.com/georgejieh/open-trestle/modelcatalog"
@@ -22,10 +24,12 @@ import (
 
 // `trestle doctor` checks this program, the repository in the current
 // directory and its setup, and names the command that fixes each problem. It
-// reads local files and runs read-only Git queries: it writes nothing and
-// sends nothing, and the update row reads only the cached notice. --live adds
-// network checks that read the provider's model list, with the key where the
-// provider takes one; they send no source either.
+// reads local files and runs read-only Git queries: it sends no source, and
+// the update row reads only the cached notice. It writes and sends nothing,
+// except that the access token of a ChatGPT sign-in that is due for renewal
+// is renewed with OpenAI. --live adds network checks that read the
+// provider's model list, with the key where the provider takes one; they send
+// no source either.
 
 const doctorContract = "open-trestle/doctor"
 
@@ -49,7 +53,7 @@ type doctorReport struct {
 
 func writeDoctorUsage(w io.Writer) {
 	fmt.Fprintln(w, "usage: trestle doctor [--live] [--json]")
-	fmt.Fprintln(w, "       check this install, the repository and its setup, and name the command that fixes each problem; it changes nothing and sends no source")
+	fmt.Fprintln(w, "       check this install, the repository and its setup, and name the command that fixes each problem; it sends no source and changes nothing, except that it renews a ChatGPT access token that is due")
 	fmt.Fprintln(w, "       --live also reads the provider's model list with the key (network checks)")
 }
 
@@ -98,7 +102,7 @@ func renderDoctor(p outPrinter, report doctorReport) {
 		title += " --live"
 	}
 	p.heading(title)
-	p.hint("  Read-only: nothing is changed and no source is sent.")
+	p.hint("  No source is sent, and nothing is changed except a ChatGPT access token that is due for renewal.")
 	width := 0
 	for _, section := range report.Sections {
 		for _, row := range section.Rows {
@@ -157,6 +161,9 @@ func doctorSections(ctx context.Context, live bool) []doctorSection {
 	spend := doctorSection{Title: "Spending", Rows: []healthRow{doctorNotChecked("Spending", "no usable setup")}}
 	if repo != nil {
 		keys.Rows, spend.Rows = doctorKeys(repo.setup), doctorSpending(repo.setup)
+		if clientID, plan := chatGPTPlanAccount(ctx, repo.directory); plan {
+			keys.Rows, spend.Rows = doctorChatGPT(ctx, repo.directory, clientID), []healthRow{{Label: "Spending", Value: chatGPTUsingPlanLabel + ": no spending limit applies; plan usage counts against the ChatGPT plan's own limits", State: healthOptional, Next: []string{"trestle usage"}}}
+		}
 	}
 	sections := []doctorSection{
 		{Title: "Install", Rows: doctorInstall()},
@@ -429,6 +436,9 @@ func doctorLive(ctx context.Context, repo *repositorySetup) []healthRow {
 		return []healthRow{doctorNotChecked("Model list", "no usable setup")}
 	}
 	setup := repo.setup
+	if clientID, plan := chatGPTPlanAccount(ctx, repo.directory); plan {
+		return doctorChatGPTModels(ctx, clientID, setup.generationModel, setup.verificationModel)
+	}
 	name, key := "", ""
 	if setup.remote && len(setup.credentials) > 0 {
 		name = setup.credentials[0]
@@ -500,6 +510,33 @@ func doctorLive(ctx context.Context, repo *repositorySetup) []healthRow {
 	return rows
 }
 
+// doctorChatGPTModels reads the ChatGPT plan's model list with the account's
+// access token (GET https://api.openai.com/v1/models) and finds both models
+// in it.
+func doctorChatGPTModels(ctx context.Context, clientID, finder, checker string) []healthRow {
+	client, err := newChatGPTClient()
+	if err != nil {
+		return []healthRow{{Label: "Model list", Value: "the ChatGPT sign-in cannot be read: " + chatGPTSignInProblem(err), State: healthFail, Next: []string{"trestle init"}}}
+	}
+	models, err := client.Models(ctx, clientID)
+	if err != nil {
+		return []healthRow{{Label: "Model list", Value: "could not be read from api.openai.com (" + chatGPTModelsProblem(err) + ")", State: healthFail, Next: []string{"trestle init"}}}
+	}
+	listed := map[string]bool{}
+	for _, model := range models {
+		listed[model.Slug] = true
+	}
+	rows := []healthRow{{Label: "Model list", Value: fmt.Sprintf("read from api.openai.com with the ChatGPT sign-in, %d models", len(models)), State: healthOK}}
+	for _, model := range [][2]string{{"Finder", finder}, {"Checker", checker}} {
+		row := healthRow{Label: model[0], Value: model[1] + " is listed", State: healthOK}
+		if !listed[model[1]] {
+			row = healthRow{Label: model[0], Value: model[1] + " is no longer listed for this ChatGPT plan", State: healthFail, Next: []string{"trestle init"}}
+		}
+		rows = append(rows, row)
+	}
+	return rows
+}
+
 // doctorOpenRouterKey asks OpenRouter whether it accepts the key, with the
 // GET that `trestle keys set` uses, which costs nothing.
 func doctorOpenRouterKey(ctx context.Context, name, key string) healthRow {
@@ -512,4 +549,64 @@ func doctorOpenRouterKey(ctx context.Context, name, key string) healthRow {
 		return healthRow{Label: "Key check", Value: fmt.Sprintf("OpenRouter refuses %s (HTTP %d)", name, status.StatusCode), State: healthFail, Next: []string{"trestle keys set " + name}}
 	}
 	return healthRow{Label: "Key check", Value: "could not be checked (" + strings.TrimPrefix(err.Error(), spending.ErrOpenRouterKeyUnreadable.Error()+": ") + ")", State: healthAttention, Next: []string{"trestle doctor --live"}}
+}
+
+// chatGPTPlanAccount returns the client ID of the ChatGPT account the setup's
+// policy names, and false for a setup with no ChatGPT plan connection.
+func chatGPTPlanAccount(ctx context.Context, dir string) (string, bool) {
+	_, policy, err := runtimeconfig.LoadProtectedConfiguration(ctx, filepath.Join(dir, "routes.json"), filepath.Join(dir, "policy.json"))
+	if err != nil {
+		return "", false
+	}
+	for _, connection := range policy.Connections() {
+		if connection.RequestProfile() == runtimeconfig.ChatGPTPlanProfile {
+			return connection.ChatGPTAccount(), true
+		}
+	}
+	return "", false
+}
+
+// doctorChatGPT checks the ChatGPT sign-in of a setup on a ChatGPT plan: that
+// the account is signed in with plan usage allowed, until when its access
+// token is valid (never the token), and whether a usage-limit pause is in
+// force.
+func doctorChatGPT(ctx context.Context, dir, clientID string) []healthRow {
+	again := []string{"trestle init"}
+	client, err := newChatGPTClient()
+	if err != nil {
+		return []healthRow{{Label: "ChatGPT", Value: "the sign-in folder cannot be found (set HOME or XDG_CONFIG_HOME)", State: healthFail, Next: again}}
+	}
+	accounts, err := client.Accounts(ctx)
+	if err != nil {
+		return []healthRow{{Label: "ChatGPT", Value: "the sign-in cannot be read: " + chatGPTSignInProblem(err), State: healthFail, Next: again}}
+	}
+	index := slices.IndexFunc(accounts, func(account chatgpt.Account) bool { return account.ClientID == clientID })
+	if index < 0 {
+		return []healthRow{{Label: "ChatGPT", Value: "no sign-in on this machine for this setup's ChatGPT account", State: healthFail, Next: again}}
+	}
+	account := accounts[index]
+	sign := healthRow{Label: "ChatGPT", Value: chatGPTAccountName(account) + " " + chatGPTAccountState(account), State: healthOK}
+	if !account.SignedIn || !account.PlanUsage {
+		sign.State, sign.Next = healthFail, again
+		return []healthRow{sign}
+	}
+	sign.Value = chatGPTAccountName(account) + " signed in · " + chatGPTUsingPlanLabel
+	token := healthRow{Label: "Token", State: healthOK}
+	switch access, err := client.AccessToken(ctx, clientID); {
+	case err == nil:
+		token.Value = "valid until " + access.ExpiresAt().UTC().Format("2006-01-02 15:04 UTC") + "; renewed when due"
+	case errors.Is(err, chatgpt.ErrTemporary):
+		token.Value, token.State, token.Next = "could not be renewed: OpenAI's sign-in service did not answer; try again later", healthAttention, []string{"trestle doctor"}
+	case errors.Is(err, chatgpt.ErrSignInRequired):
+		token.Value, token.State, token.Next = "the sign-in has ended; sign in again", healthFail, again
+	case errors.Is(err, chatgpt.ErrPlanUsageDisabled):
+		token.Value, token.State, token.Next = "the sign-in does not allow ChatGPT plan usage; sign in again and allow it", healthFail, again
+	default:
+		token.Value, token.State, token.Next = "cannot be used: "+chatGPTSignInProblem(err), healthFail, again
+	}
+	limit := healthRow{Label: "Usage limit", Value: "no pause in force", State: healthOK}
+	if pause, paused := readChatGPTPause(ctx, dir, spendingNow()); paused {
+		limit = healthRow{Label: "Usage limit", Value: chatGPTPauseLine(pause), State: healthAttention, Next: []string{chatGPTManageUsage()}}
+	}
+	return []healthRow{sign, token, limit}
 }

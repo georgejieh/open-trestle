@@ -342,7 +342,8 @@ func (s *setupSession) Answer(step int, answers map[string]string) error {
 		}
 	}
 	provider, given := answers["provider"]
-	if given && !slices.ContainsFunc(initProviders, func(p initProviderInfo) bool { return p.key == provider }) {
+	// The browser setup does not offer ChatGPT sign-in; `trestle init` does.
+	if given && (provider == chatGPTPlanProvider || !slices.ContainsFunc(initProviders, func(p initProviderInfo) bool { return p.key == provider })) {
 		return errors.New("there is no such provider")
 	}
 	if changed := given && provider != s.answers["provider"]; changed {
@@ -903,6 +904,9 @@ func initProviderCards() []reviewapp.SetupProvider {
 	menu, _ := initProviderChoices()
 	cards := make([]reviewapp.SetupProvider, 0, len(menu))
 	for _, p := range menu {
+		if p.key == chatGPTPlanProvider {
+			continue
+		}
 		card := setupProviderCards[p.key]
 		cards = append(cards, reviewapp.SetupProvider{Key: p.key, Name: card[0], About: card[1], Detail: card[2]})
 	}

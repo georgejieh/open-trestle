@@ -59,7 +59,7 @@ func recordReviewHistory(ctx context.Context, dir string, review *reviewapp.Revi
 	if len(encoded)+1 > maxReviewRecordBytes {
 		return "", errors.New("the review is too large to keep")
 	}
-	if err := replaceProtectedFileLimit(context.WithoutCancel(ctx), filepath.Join(folder, id+".json"), append(encoded, '\n'), maxReviewRecordBytes); err != nil {
+	if err := fileauthority.ReplaceProtectedFile(context.WithoutCancel(ctx), filepath.Join(folder, id+".json"), append(encoded, '\n'), maxReviewRecordBytes, nil); err != nil {
 		return "", err
 	}
 	pruneReviewHistory(context.WithoutCancel(ctx), dir)

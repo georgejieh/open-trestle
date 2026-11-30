@@ -566,15 +566,21 @@ func (w *initWizard) bootstrapArgs() []string {
 		providerName = w.openRouterBootstrapProvider()
 	}
 	args := append([]string{"init", "--provider", providerName}, common...)
-	if a.provider.key == ollamaSigninProvider {
+	switch a.provider.key {
+	case ollamaSigninProvider:
 		// No key: the local Ollama uses its own `ollama signin` account.
 		if a.generationEndpoint != ollamaSigninDefaultBaseURL {
 			args = append(args, "--endpoint", a.generationEndpoint)
 		}
-	} else {
+	case chatGPTPlanProvider:
+		// No key and no per-token price: requests use the signed-in account.
+	default:
 		args = append(args, "--generation-credential-environment", a.credentialEnv)
 	}
-	args = append(args, "--declared-by", a.owner, "--input-micro-usd-per-million-tokens", a.inputPrice, "--output-micro-usd-per-million-tokens", a.outputPrice, "--max-cost-micro-usd", a.maxCost)
+	args = append(args, "--declared-by", a.owner)
+	if a.provider.key != chatGPTPlanProvider {
+		args = append(args, "--input-micro-usd-per-million-tokens", a.inputPrice, "--output-micro-usd-per-million-tokens", a.outputPrice, "--max-cost-micro-usd", a.maxCost)
+	}
 	args = append(args, w.reviewOutputArgs()...)
 	args = append(args, "--specialists", w.specialists())
 	args = append(args, a.extra...)
@@ -793,9 +799,12 @@ func (w *initWizard) remoteCheckRows(result remoteBootstrapResult, setup initSet
 		keys = append(keys, "privacy_declaration_current")
 	}
 	keys = append(keys, "dispatch_catalog_validated")
-	if setup.provider.key == ollamaSigninProvider {
+	switch setup.provider.key {
+	case ollamaSigninProvider:
 		keys = append(keys, "ollama_cloud_models_listed")
-	} else {
+	case chatGPTPlanProvider:
+		keys = append(keys, "chatgpt_signed_in")
+	default:
 		keys = append(keys, "credential_environment_present")
 	}
 	keys = append(keys, "sanitized_egress_scanner")
@@ -804,6 +813,7 @@ func (w *initWizard) remoteCheckRows(result remoteBootstrapResult, setup initSet
 		"dispatch_catalog_validated":     "The saved configuration loads into the model dispatcher",
 		"credential_environment_present": initKeyCheckLabel(setup.credentials),
 		"ollama_cloud_models_listed":     "Your local Ollama lists both models as Ollama Cloud models",
+		"chatgpt_signed_in":              "Your ChatGPT account is signed in with plan usage allowed",
 		"sanitized_egress_scanner":       initScannerLabel,
 	}
 	state := func(key string) string {
@@ -833,6 +843,7 @@ func (w *initWizard) remoteCheckRows(result remoteBootstrapResult, setup initSet
 		"credential_environment_present/pending": "Save the key once (the input is hidden), or export it in this shell without showing it, then run `trestle init` again in this repository:",
 		"ollama_cloud_models_listed/pending":     "Start Ollama on this machine (`ollama serve`, or the Ollama app), then run `trestle init` again in this repository.",
 		"ollama_cloud_models_listed/refused":     "A chosen model is no longer listed as an Ollama Cloud model by your local Ollama. Set up again with trestle init --directory NEW_FOLDER.",
+		"chatgpt_signed_in/pending":              "Run `trestle init` again in this repository and choose " + chatGPTContinueLabel + " to sign in.",
 		"sanitized_egress_scanner/pending":       initScannerPendingHint,
 		"sanitized_egress_scanner/refused":       initScannerRefusedHint + scannerDetail,
 	}

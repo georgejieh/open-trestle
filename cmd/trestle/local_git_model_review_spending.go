@@ -43,7 +43,9 @@ type reviewSpending struct {
 	store  *spending.Store
 	scopes []spending.Scope
 	models []string
-	policy string
+	// planModels are the models of the ChatGPT plan routes.
+	planModels []string
+	policy     string
 	// worst is the most one review run may cost: the per-request bound for
 	// each of its two requests, or an investigation policy's run budget.
 	worst uint64
@@ -91,18 +93,23 @@ func timesRuns(bound uint64, runs int) uint64 {
 	return bound * uint64(runs)
 }
 
-// newReviewSpending returns nil when no remote route uses an API key: the
-// Ollama sign-in route sends none, and a model server on this machine costs
-// nothing per request, so there is nothing to limit.
+// newReviewSpending returns nil when no remote route uses an API key or a
+// ChatGPT plan: the Ollama sign-in route sends no key, and a model server on
+// this machine costs nothing per request, so there is nothing to record.
+// Plan routes count against no limit; their runs get plan entries.
 func newReviewSpending(inputs localModelReviewInputs, options localModelReviewOptions, stderr io.Writer) *reviewSpending {
 	providers := map[string]string{}
 	remote := map[string]bool{}
-	var models []string
+	var models, planModels []string
 	for _, candidate := range inputs.inventory.Candidates() {
 		route := candidate.ResolvedRecord().RouteRegistryRecord().RouteCandidateDeclaration().RouteCapabilityDeclaration().RouteReference()
 		providers[route.AdapterID()] = route.ProviderID()
-		remote[route.AdapterID()] = route.Zone() != provider.ProviderZoneLocal
-		if !slices.Contains(models, route.ModelID()) {
+		remote[route.AdapterID()] = route.Zone() != provider.ProviderZoneLocal && route.Zone() != provider.ProviderZoneSubscriptionOAuth
+		if route.Zone() == provider.ProviderZoneSubscriptionOAuth {
+			if !slices.Contains(planModels, route.ModelID()) {
+				planModels = append(planModels, route.ModelID())
+			}
+		} else if !slices.Contains(models, route.ModelID()) {
 			models = append(models, route.ModelID())
 		}
 	}
@@ -117,7 +124,7 @@ func newReviewSpending(inputs localModelReviewInputs, options localModelReviewOp
 		}
 		scopes = append(scopes, scope)
 	}
-	if len(scopes) == 0 {
+	if len(scopes) == 0 && len(planModels) == 0 {
 		return nil
 	}
 	worst := inputs.policy.Budget().MaxCostMicroUSD()
@@ -129,7 +136,7 @@ func newReviewSpending(inputs localModelReviewInputs, options localModelReviewOp
 	if options.investigation != "" {
 		worst = inputs.investigationPolicy.MaxCostMicroUSD()
 	}
-	s := &reviewSpending{scopes: scopes, models: models, policy: inputs.policy.Identity(), worst: worst, runs: invocationRuns(options), text: options.format == "text", stderr: stderr, shown: map[spending.Scope]bool{}}
+	s := &reviewSpending{scopes: scopes, models: models, planModels: planModels, policy: inputs.policy.Identity(), worst: worst, runs: invocationRuns(options), text: options.format == "text", stderr: stderr, shown: map[spending.Scope]bool{}}
 	dir, err := spending.DefaultDirectory(os.Getenv)
 	if err == nil {
 		s.store, err = spending.NewStore(dir)
@@ -238,7 +245,7 @@ func (s *reviewSpending) allowAnswerRetry(reserved uint64) bool {
 // upper bound, in which every request of unknown usage counts at its
 // reservation. It then prints any alert percentage the run crossed.
 func (s *reviewSpending) record(runID string, result localreview.Result, observed localreview.SpendObservation) {
-	if s == nil || observed.RequestsSent == 0 || s.store == nil {
+	if s == nil || s.store == nil {
 		return
 	}
 	cost, known := observed.UpperBoundMicroUSD, false
@@ -248,16 +255,23 @@ func (s *reviewSpending) record(runID string, result localreview.Result, observe
 	s.recordCost(runID, observed, cost, known)
 }
 
-// recordCost appends the ledger entry of a run that sent observed's requests
-// and cost cost, known when the provider reported every request's usage, and
-// prints any alert percentage it crossed.
+// recordCost appends the ledger entries of a run: a plan entry for the
+// requests it sent through ChatGPT plan routes, and an entry for the requests
+// it sent through keyed routes with cost cost, known when the provider
+// reported every request's usage. A run that used both writes both, so that
+// key totals count only key spend and plan totals only plan tokens. It then
+// prints any alert percentage the keyed entry crossed.
 func (s *reviewSpending) recordCost(runID string, observed localreview.SpendObservation, cost uint64, known bool) {
-	if s == nil || observed.RequestsSent == 0 || s.store == nil {
+	if s == nil || s.store == nil {
 		return
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := spendingNow()
+	s.recordPlan(runID, observed.Plan, now)
+	if observed.RequestsSent == 0 || len(s.scopes) == 0 {
+		return
+	}
 	entry := spending.Entry{RecordedAt: now, ReviewRunID: runID, RuntimePolicyIdentity: s.policy, Scopes: s.scopes, Models: s.models, RequestsSent: min(observed.RequestsSent, spending.MaxRequestsSent), UsageKnown: known, CostMicroUSD: min(cost, spending.MaxEntryCostMicroUSD)}
 	// Read each limited key's spend before the append, to see what it crossed.
 	before := map[spending.Scope]spending.Status{}
@@ -292,6 +306,24 @@ func (s *reviewSpending) recordCost(runID string, observed localreview.SpendObse
 	}
 	if len(lines) != 0 {
 		s.say(lines...)
+	}
+}
+
+// recordPlan appends the plan entry of a run that sent plan's requests. The
+// caller holds s.mu.
+func (s *reviewSpending) recordPlan(runID string, plan localreview.PlanObservation, now time.Time) {
+	if plan.RequestsSent == 0 || len(s.planModels) == 0 {
+		return
+	}
+	entry := spending.Entry{RecordedAt: now, ReviewRunID: runID, RuntimePolicyIdentity: s.policy, Models: s.planModels, RequestsSent: min(plan.RequestsSent, spending.MaxRequestsSent), UsageKnown: plan.UsageKnown, Plan: true, InputTokens: plan.InputTokens, OutputTokens: plan.OutputTokens, ReasoningTokens: min(plan.ReasoningTokens, plan.OutputTokens)}
+	ctx, cancel := context.WithTimeout(context.Background(), spendingRecordTimeout)
+	defer cancel()
+	if err := s.store.Append(ctx, entry); err != nil {
+		line := fmt.Sprintf("This review's ChatGPT plan usage was not recorded in the usage ledger: %v.", err)
+		if s.turn {
+			line = turnWords.Replace(line)
+		}
+		fmt.Fprintln(s.stderr, line)
 	}
 }
 

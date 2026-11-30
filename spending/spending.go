@@ -299,9 +299,12 @@ type Entry struct {
 	CostMicroUSD uint64
 	// Plan marks a plan entry. InputTokens and OutputTokens are the tokens
 	// its requests reported, all of them when UsageKnown is set.
-	Plan         bool
-	InputTokens  uint64
-	OutputTokens uint64
+	// ReasoningTokens is the part of OutputTokens the requests reported as
+	// hidden reasoning, when they reported it.
+	Plan            bool
+	InputTokens     uint64
+	OutputTokens    uint64
+	ReasoningTokens uint64
 }
 
 // CostKind is CostSettledUsage or CostReservationUpperBound.
@@ -332,6 +335,7 @@ type entryWire struct {
 	PriceBasis            string      `json:"price_basis"`
 	InputTokens           uint64      `json:"input_tokens,omitempty"`
 	OutputTokens          uint64      `json:"output_tokens,omitempty"`
+	ReasoningTokens       uint64      `json:"reasoning_tokens,omitempty"`
 }
 
 func (e Entry) priceBasis() string {
@@ -355,7 +359,7 @@ func NewEntry(entry Entry) (Entry, error) {
 	if entry.Plan != (len(entry.Scopes) == 0) || len(entry.Scopes) > maxScopes || len(entry.Models) == 0 || len(entry.Models) > maxModels {
 		return Entry{}, ErrInvalidRecord
 	}
-	if entry.Plan && entry.CostMicroUSD != 0 || !entry.Plan && (entry.InputTokens != 0 || entry.OutputTokens != 0) {
+	if entry.Plan && (entry.CostMicroUSD != 0 || entry.ReasoningTokens > entry.OutputTokens) || !entry.Plan && (entry.InputTokens != 0 || entry.OutputTokens != 0 || entry.ReasoningTokens != 0) {
 		return Entry{}, ErrInvalidRecord
 	}
 	for i, scope := range entry.Scopes {
@@ -384,7 +388,7 @@ func EncodeEntry(entry Entry) ([]byte, error) {
 	for i, scope := range entry.Scopes {
 		keys[i] = wireScope(scope)
 	}
-	encoded, err := encodeCanonical(entryWire{Contract: EntryContract, SchemaVersion: 1, RecordedAt: formatTime(entry.RecordedAt), ReviewRunID: entry.ReviewRunID, RuntimePolicyIdentity: entry.RuntimePolicyIdentity, Keys: keys, Models: entry.Models, RequestsSent: entry.RequestsSent, UsageKnown: entry.UsageKnown, CostMicroUSD: entry.CostMicroUSD, Cost: entry.CostKind(), PriceBasis: entry.priceBasis(), InputTokens: entry.InputTokens, OutputTokens: entry.OutputTokens})
+	encoded, err := encodeCanonical(entryWire{Contract: EntryContract, SchemaVersion: 1, RecordedAt: formatTime(entry.RecordedAt), ReviewRunID: entry.ReviewRunID, RuntimePolicyIdentity: entry.RuntimePolicyIdentity, Keys: keys, Models: entry.Models, RequestsSent: entry.RequestsSent, UsageKnown: entry.UsageKnown, CostMicroUSD: entry.CostMicroUSD, Cost: entry.CostKind(), PriceBasis: entry.priceBasis(), InputTokens: entry.InputTokens, OutputTokens: entry.OutputTokens, ReasoningTokens: entry.ReasoningTokens})
 	if err != nil || len(encoded) > maxEntryBytes {
 		return nil, ErrInvalidRecord
 	}
@@ -401,7 +405,7 @@ func ParseEntry(encoded []byte) (Entry, error) {
 	if err != nil {
 		return Entry{}, err
 	}
-	entry := Entry{RecordedAt: recordedAt, ReviewRunID: wire.ReviewRunID, RuntimePolicyIdentity: wire.RuntimePolicyIdentity, Models: wire.Models, RequestsSent: wire.RequestsSent, UsageKnown: wire.UsageKnown, CostMicroUSD: wire.CostMicroUSD, Plan: wire.PriceBasis == PriceBasisChatGPTPlan, InputTokens: wire.InputTokens, OutputTokens: wire.OutputTokens}
+	entry := Entry{RecordedAt: recordedAt, ReviewRunID: wire.ReviewRunID, RuntimePolicyIdentity: wire.RuntimePolicyIdentity, Models: wire.Models, RequestsSent: wire.RequestsSent, UsageKnown: wire.UsageKnown, CostMicroUSD: wire.CostMicroUSD, Plan: wire.PriceBasis == PriceBasisChatGPTPlan, InputTokens: wire.InputTokens, OutputTokens: wire.OutputTokens, ReasoningTokens: wire.ReasoningTokens}
 	for _, key := range wire.Keys {
 		scope, err := key.scope()
 		if err != nil {

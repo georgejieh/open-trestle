@@ -156,6 +156,9 @@ type Config struct {
 	// OpenAI's status, error code and request ID, which the dispatch result
 	// does not carry.
 	OnPlanFailure func(*chatgpt.PlanError)
+	// OnPlanReasoning, when set, receives the reasoning tokens a ChatGPT plan
+	// response reports in its usage. They are part of its output tokens.
+	OnPlanReasoning func(tokens uint64)
 }
 
 // Adapter executes exact authorized requests against its configured protocol.
@@ -181,9 +184,10 @@ type Adapter struct {
 	httpClient               *http.Client
 	// scaledTimeout reports the default client, whose per-request deadline
 	// grows with the request's output allowance (DefaultClientRequestTimeout).
-	scaledTimeout bool
-	planTokens    PlanTokenSource
-	onPlanFailure func(*chatgpt.PlanError)
+	scaledTimeout   bool
+	planTokens      PlanTokenSource
+	onPlanFailure   func(*chatgpt.PlanError)
+	onPlanReasoning func(uint64)
 	// planPaused is set by a ChatGPT plan usage limit; later plan requests
 	// are refused without being sent.
 	planPaused atomic.Bool
@@ -271,6 +275,7 @@ func New(config Config) (*Adapter, error) {
 		scaledTimeout:            config.HTTPClient == nil,
 		planTokens:               config.PlanTokens,
 		onPlanFailure:            config.OnPlanFailure,
+		onPlanReasoning:          config.OnPlanReasoning,
 	}
 	if !adapter.validServiceProfile() || !adapter.serviceProfileCurrent() {
 		return nil, ErrInvalidConfig
@@ -972,13 +977,17 @@ type incompleteDetailsWire struct {
 	Reason string `json:"reason"`
 }
 type usageWire struct {
-	InputTokens       uint64                 `json:"input_tokens"`
-	OutputTokens      uint64                 `json:"output_tokens"`
-	TotalTokens       uint64                 `json:"total_tokens"`
-	InputTokenDetails *inputTokenDetailsWire `json:"input_tokens_details"`
+	InputTokens        uint64                  `json:"input_tokens"`
+	OutputTokens       uint64                  `json:"output_tokens"`
+	TotalTokens        uint64                  `json:"total_tokens"`
+	InputTokenDetails  *inputTokenDetailsWire  `json:"input_tokens_details"`
+	OutputTokenDetails *outputTokenDetailsWire `json:"output_tokens_details"`
 }
 type inputTokenDetailsWire struct {
 	CachedTokens uint64 `json:"cached_tokens"`
+}
+type outputTokenDetailsWire struct {
+	ReasoningTokens uint64 `json:"reasoning_tokens"`
 }
 type outputHeaderWire struct {
 	Type string `json:"type"`

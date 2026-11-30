@@ -50,6 +50,29 @@ func TestPlanEntryRecordsTokensWithoutCost(t *testing.T) {
 	}
 }
 
+func TestPlanEntryRecordsReasoningTokens(t *testing.T) {
+	entry := testPlanEntry(t, "2026-11-13T10:00:00Z")
+	entry.ReasoningTokens = 600
+	encoded, err := EncodeEntry(entry)
+	if err != nil || !strings.HasSuffix(string(encoded), `"input_tokens":12000,"output_tokens":900,"reasoning_tokens":600}`+"\n") {
+		t.Fatalf("encoding %s, %v", encoded, err)
+	}
+	validateSchema(t, "urn:open-trestle:schema:runtime:usage-ledger-entry:v1", encoded)
+	if parsed, err := ParseEntry(encoded); err != nil || parsed.ReasoningTokens != 600 {
+		t.Fatalf("round trip: %v %+v", err, parsed)
+	}
+	key := mustScope(t, "openrouter", "OPEN_TRESTLE_PROVIDER_OPENROUTER")
+	keyed := testEntry(t, "2026-11-13T10:00:00Z", 10, true, key)
+	keyed.ReasoningTokens = 1
+	more := testPlanEntry(t, "2026-11-13T10:00:00Z")
+	more.ReasoningTokens = more.OutputTokens + 1
+	for name, entry := range map[string]Entry{"keyed with reasoning tokens": keyed, "more reasoning than output": more} {
+		if _, err := EncodeEntry(entry); err == nil {
+			t.Errorf("%s was encoded", name)
+		}
+	}
+}
+
 func TestPlanEntriesCountAgainstNoLimit(t *testing.T) {
 	store := testStore(t)
 	ctx := context.Background()

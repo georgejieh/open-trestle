@@ -252,35 +252,17 @@ func (c *Client) read(pin *fileauthority.DirectoryPin, name string, limit int) (
 	return data, true, nil
 }
 
-// replace installs content as name through a new protected temporary file
-// and a rename, then syncs the folder.
+// replace installs content as name with fileauthority.ReplaceProtectedFile,
+// checking the folder pin just before the rename.
 func (c *Client) replace(ctx context.Context, pin *fileauthority.DirectoryPin, name string, content []byte, limit int) error {
-	target := filepath.Join(c.dir, name)
-	if info, err := os.Lstat(target); err == nil && (info.Mode()&os.ModeSymlink != 0 || !fileauthority.PrivateFile(target, info)) {
+	err := fileauthority.ReplaceProtectedFile(ctx, filepath.Join(c.dir, name), content, limit, pin.Recheck)
+	switch {
+	case err == nil:
+		return nil
+	case ctx.Err() != nil:
+		return ctx.Err()
+	case errors.Is(err, fileauthority.ErrProtectedWriteRefused):
 		return fmt.Errorf("%w: %s must be %s", ErrUnavailable, name, fileauthority.PrivateFileRequirement())
-	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return ErrUnavailable
 	}
-	suffix := make([]byte, 8)
-	if _, err := rand.Read(suffix); err != nil {
-		return ErrUnavailable
-	}
-	temporary := filepath.Join(c.dir, "."+name+"."+hex.EncodeToString(suffix)+".tmp")
-	defer func() { _ = os.Remove(temporary) }()
-	if err := fileauthority.WriteNewProtectedFile(ctx, temporary, content, limit); err != nil {
-		return fmt.Errorf("%w: cannot write in %s", ErrUnavailable, c.dir)
-	}
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	if pin.Recheck() != nil {
-		return fmt.Errorf("%w: %s changed while %s was replaced", ErrUnavailable, c.dir, name)
-	}
-	if err := os.Rename(temporary, target); err != nil {
-		return fmt.Errorf("%w: cannot replace %s", ErrUnavailable, name)
-	}
-	if err := fileauthority.SyncDirectory(c.dir); err != nil {
-		return fmt.Errorf("%w: cannot sync %s", ErrUnavailable, c.dir)
-	}
-	return nil
+	return fmt.Errorf("%w: cannot replace %s in %s", ErrUnavailable, name, c.dir)
 }

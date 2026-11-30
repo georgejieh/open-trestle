@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -188,8 +189,9 @@ func TestChatGPTPlanProfileShape(t *testing.T) {
 		t.Fatalf("API key adapter refused: %v", err)
 	}
 	for name, mutate := range map[string]func(*Config){
-		"plan tokens":   func(c *Config) { c.PlanTokens = &planTokenSource{} },
-		"plan observer": func(c *Config) { c.OnPlanFailure = func(*chatgpt.PlanError) {} },
+		"plan tokens":             func(c *Config) { c.PlanTokens = &planTokenSource{} },
+		"plan observer":           func(c *Config) { c.OnPlanFailure = func(*chatgpt.PlanError) {} },
+		"plan reasoning observer": func(c *Config) { c.OnPlanReasoning = func(uint64) {} },
 	} {
 		config := keyed
 		mutate(&config)
@@ -254,6 +256,46 @@ func TestChatGPTPlanCompletedStreamSucceeds(t *testing.T) {
 	usage := result.Usage()
 	if !usage.IsKnown() || usage.InputTokens() != 120 || usage.OutputTokens() != 30 || usage.CachedInputTokens() != 20 {
 		t.Fatalf("completed stream usage = %v", usage)
+	}
+}
+
+func TestChatGPTPlanReportsReasoningTokens(t *testing.T) {
+	for name, reasoning := range map[string]any{"reported": 12, "more than the output": 31, "absent": nil} {
+		t.Run(name, func(t *testing.T) {
+			response := completedResponse(t)
+			if reasoning != nil {
+				response["usage"].(map[string]any)["output_tokens_details"] = map[string]any{"reasoning_tokens": reasoning}
+			}
+			fixture := newPlanFixture(t, func(w http.ResponseWriter, _ *http.Request) {
+				writeEvents(w, delta(`{"summary":"ok","findings":[]}`), map[string]any{"type": "response.completed", "sequence_number": 9, "response": response})
+			})
+			var reported []uint64
+			fixture.adapter.onPlanReasoning = func(tokens uint64) { reported = append(reported, tokens) }
+			if result := fixture.dispatch(t, 4096); result.Status() != gateway.RouteDispatchSucceeded {
+				t.Fatalf("result = %v %s", result.Status(), result.Failure())
+			}
+			want := []uint64{}
+			if name == "reported" {
+				want = []uint64{12}
+			}
+			if !slices.Equal(reported, want) {
+				t.Fatalf("reported reasoning tokens %v, want %v", reported, want)
+			}
+		})
+	}
+}
+
+func TestChatGPTPlanUsageLimitKeepsRetryAfter(t *testing.T) {
+	fixture := newPlanFixture(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Retry-After", "1800")
+		w.WriteHeader(http.StatusTooManyRequests)
+		_, _ = io.WriteString(w, `{"error":{"code":"subscription_sharing_usage_limit_exceeded"}}`)
+	})
+	if result := fixture.dispatch(t, 4096); result.Failure() != gateway.RouteFailurePaymentRequired {
+		t.Fatalf("usage limit = %s", result.Failure())
+	}
+	if failure := fixture.failure(t); failure.RetryAfter != 30*time.Minute || failure.Recovery() != chatgpt.RecoveryPause {
+		t.Fatalf("usage limit failure = %+v", *failure)
 	}
 }
 
@@ -336,7 +378,7 @@ func TestChatGPTPlanErrorCodes(t *testing.T) {
 		class  gateway.RouteFailureClass
 	}{
 		{"subscription_sharing_usage_limit_exceeded", 429, gateway.RouteFailurePaymentRequired},
-		{"subscription_sharing_usage_unavailable", 503, gateway.RouteFailureProviderServer},
+		{"subscription_sharing_usage_unavailable", 503, gateway.RouteFailurePaymentRequired},
 		{"subscription_sharing_user_unavailable", 503, gateway.RouteFailureProviderServer},
 		{"subscription_sharing_user_not_eligible", 403, gateway.RouteFailureAuthorization},
 		{"subscription_sharing_unsupported_capability", 400, gateway.RouteFailureRequestRejected},

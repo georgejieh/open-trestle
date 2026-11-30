@@ -20,7 +20,7 @@ import (
 //   - The route does not accept max_output_tokens, so the client bounds the
 //     output: it stops the stream once the streamed text passes
 //     planOutputBytesPerToken bytes for each token of the allowance.
-//   - Requests set store to false, but the route is not zero data retention.
+//   - Requests set store to false. Nothing more about retention is assumed.
 //     The adapter's zone is subscription_oauth, and every dispatch requires a
 //     sanitized egress proof, as for any remote route.
 const RequestProfileChatGPTPlanResponsesV1 RequestProfile = "chatgpt_plan_responses_v1"

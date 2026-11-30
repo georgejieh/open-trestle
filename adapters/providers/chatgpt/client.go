@@ -90,16 +90,22 @@ type Client struct {
 // NewClient names a credential folder by its absolute path. It touches
 // nothing.
 func NewClient(dir string) (*Client, error) {
-	if dir == "" || !filepath.IsAbs(dir) || filepath.Clean(dir) != dir || len(dir) > 4096 {
-		return nil, ErrUnavailable
-	}
-	transport := &http.Transport{
+	return NewClientWithTransport(dir, &http.Transport{
 		DialContext:            (&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
 		ForceAttemptHTTP2:      true,
 		IdleConnTimeout:        90 * time.Second,
 		TLSHandshakeTimeout:    10 * time.Second,
 		TLSClientConfig:        &tls.Config{MinVersion: tls.VersionTLS12},
 		MaxResponseHeaderBytes: maxHeaderBytes,
+	})
+}
+
+// NewClientWithTransport is NewClient with the transport that carries every
+// request to OpenAI. Requests keep their timeout and never follow a
+// redirect.
+func NewClientWithTransport(dir string, transport http.RoundTripper) (*Client, error) {
+	if dir == "" || !filepath.IsAbs(dir) || filepath.Clean(dir) != dir || len(dir) > 4096 || transport == nil {
+		return nil, ErrUnavailable
 	}
 	return &Client{
 		dir:        dir,

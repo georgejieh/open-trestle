@@ -26,6 +26,7 @@ The supported providers are:
 | `opencode-go` | `https://opencode.ai/inference/go/openai/v1` | `brokered_remote` | [`opencode_go_chat_v1`](opencode-go-profile.md) |
 | `ollama-cloud` | `https://ollama.com/v1` | `private_remote` | none (generic Chat Completions) |
 | `ollama-signin` | `http://127.0.0.1:11434/v1` (your local Ollama, relaying to Ollama Cloud) | `private_remote` | `ollama_signin_chat_v1`, no credential |
+| `chatgpt-plan` | `https://api.openai.com/v1` (your ChatGPT sign-in) | `subscription_oauth` | `chatgpt_plan_responses_v1`, no API key; see [ChatGPT plan](#chatgpt-plan) |
 
 Generation and verification use the same provider with two different models,
 because the verification mode is `distinct_model`.
@@ -249,6 +250,13 @@ sooner. When the allowance gives a request more than four minutes, setup saves
 a `--timeout` that leaves room for two such requests plus two minutes, up to 15
 minutes.
 
+On a ChatGPT plan the request sends no `max_output_tokens`, so Open Trestle
+bounds the output itself: it stops the stream once the streamed text passes
+about 4 bytes for each token of the output allowance, and the request fails
+with `model_output_exhausted`. Hidden reasoning tokens are not streamed, so this
+cap does not count them; the request deadline above bounds them instead. The
+usage ledger records the reasoning tokens the response reports.
+
 ## OpenRouter
 
 Bootstrap reads `https://openrouter.ai/api/v1/endpoints/zdr` and
@@ -421,6 +429,59 @@ ever showing the body of an error answer:
   review's hint and asks whether to continue.
 - On 404 or 410 (the model is not served or has been retired), it prints the
   review's hint and stops before it writes anything.
+
+## ChatGPT plan
+
+`--provider chatgpt-plan` reviews on your ChatGPT plan instead of an API key.
+In `trestle init`, choose "Continue with ChatGPT". Open Trestle opens the
+ChatGPT sign-in in your browser and waits for it on
+`http://127.0.0.1:PORT/auth/callback`. It shows the account you signed in
+with, lists the models your plan offers, and saves a setup whose routes use the
+plan. The summary shows "Using ChatGPT plan" and a "Manage usage" link to
+`https://chatgpt.com/settings/usage`.
+
+- **Your repository source leaves this machine.** Each review sends the selected
+  source, after secret scanning, to OpenAI under your ChatGPT account. Requests
+  are sent with `store` set to `false`, and the sign-in gives no access to your
+  ChatGPT conversations or memories. Open Trestle states nothing more about what
+  OpenAI keeps. The setup
+  needs `--declare-chatgpt-plan` (or the summary's confirmation) to say you
+  accept that.
+- Reviews use only `POST https://api.openai.com/v1/responses`, streamed, with
+  the access token of the sign-in. The model list is
+  `GET https://api.openai.com/v1/models`.
+- Usage counts against your ChatGPT plan's limits. Open Trestle sets no
+  spending limit for it and records it in tokens, never in dollars (see
+  [spending limits](spending-limits.md#seeing-the-state)).
+- The sign-in is saved in the chatgpt folder beside the credential folder
+  (see [environment and files](environment-and-files.md#paths)). The setup
+  names the account only by the client ID OpenAI issued for this machine
+  (`--chatgpt-account`). The access token is renewed when it is due.
+  `trestle keys` shows the account, and `trestle keys sign-out chatgpt` revokes
+  the sign-in and deletes its tokens. OpenAI's refresh token lasts 30 days,
+  and each renewal returns a replacement; when it can no longer be renewed,
+  sign in again with `trestle init`. If you disconnect Open Trestle in your
+  ChatGPT settings, OpenAI does not tell Open Trestle: the next request is
+  refused and asks for a new sign-in.
+- When OpenAI answers that the plan's usage limit is reached, the review fails
+  and the setup folder keeps `chatgpt-pause.json`. Until it ends, a review on
+  the plan is refused before it sends anything. It ends at the time OpenAI
+  asked to wait until, or ten minutes later when OpenAI named none, or when you
+  sign in again with `trestle init`. That is when the next try is allowed;
+  OpenAI does not say when the limit resets. "Manage usage"
+  (https://chatgpt.com/settings/usage) shows your usage. `trestle doctor`
+  shows the pause.
+- When OpenAI answers that plan usage is unavailable
+  (`subscription_sharing_usage_unavailable`), the request fails, is not
+  retried, and no pause is written.
+- A refused or failed plan request is never sent again on another route, such
+  as an API key's, in the same review, because the setup pins both of its
+  routes (see [protocol contracts](protocol-contracts.md)).
+- Plan refusals are classified by the error code OpenAI documents for them,
+  not by status alone: a usage limit or unavailable plan usage is `payment_required`, an account the plan
+  does not admit is `authorization`, a capability the plan does not support is
+  `request_rejected`, and a sign-in OpenAI does not accept is
+  `authentication`. Only `response.completed` is an answer.
 
 ## Provider failures
 

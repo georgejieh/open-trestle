@@ -4,6 +4,9 @@ A remote provider (OpenRouter, Ollama Cloud or OpenCode Go) needs an API key.
 This page explains where Open Trestle looks for the key, how to save, list and
 remove keys, and how it keeps them private.
 
+A setup on your ChatGPT plan needs no API key. Its sign-in is described in
+[the ChatGPT sign-in](#the-chatgpt-sign-in) below.
+
 Setups and policies name only the key's variable, such as
 `OPEN_TRESTLE_PROVIDER_OPENROUTER`, and never the key itself. Open Trestle looks
 for the key for that variable in this order:
@@ -136,6 +139,36 @@ used. The other exit codes are in
 In the [terminal app](terminal-app.md), `k` runs `trestle keys`, and a key
 row that needs action names the `trestle keys set` command to run.
 
+## The ChatGPT sign-in
+
+`trestle init` saves the sign-in of "Continue with ChatGPT" in
+`/open-trestle/chatgpt`, or `~/.config/open-trestle/chatgpt`,
+beside the credential folder and protected the same way: one owner-only file
+per account. The setup names the account only by the client ID OpenAI issued
+for this machine. The access token is renewed when it is due, one program at a
+time.
+
+```sh
+trestle keys                              # also lists each ChatGPT account
+trestle keys sign-out chatgpt             # sign out the signed-in account
+trestle keys sign-out chatgpt EMAIL       # when more than one is signed in
+```
+
+`trestle keys` lists each account by its email (when the sign-in gave one) and a short tag that tells accounts apart, whether it is signed in, and
+whether the sign-in allows ChatGPT plan usage:
+
+```text
+ChatGPT sign-in (saved in ~/.config/open-trestle/chatgpt):
+  someone@example.com  signed in · ChatGPT plan usage allowed
+Sign out: trestle keys sign-out chatgpt · sign in again: trestle init
+```
+
+`sign-out chatgpt` asks OpenAI to revoke the sign-in and deletes its tokens on
+this machine. It says whether OpenAI confirmed the revocation; when it did not,
+the tokens are still deleted here. The account's client ID is kept, so the next
+`trestle init` signs in to the same registration. To sign in again, run
+`trestle init`.
+
 ## Where keys are stored
 
 The credential store is `$XDG_CONFIG_HOME/open-trestle/credentials` when
@@ -172,3 +205,7 @@ Open Trestle never shows the key, never writes it to scrollback, never passes it
 as a command argument, and never writes it to the setup folder, `NEXT-STEPS.txt`,
 the usage ledger, a review result, or any log. It sends the key to the provider
 only as the `Authorization` bearer credential, and never in a model request body.
+
+The same holds for the ChatGPT tokens, which also never appear in the browser
+command: the browser opens a one-time `127.0.0.1` address that redirects to
+OpenAI's sign-in page.

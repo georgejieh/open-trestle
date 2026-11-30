@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 )
@@ -99,6 +100,9 @@ type PlanError struct {
 	Reason string
 	// RequestID is the x-request-id header of the answer.
 	RequestID string
+	// RetryAfter is the delay an admission answer's Retry-After header
+	// named in seconds, or zero.
+	RetryAfter time.Duration
 }
 
 var (

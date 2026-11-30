@@ -70,16 +70,68 @@ func (o *routeFailureObserver) observeTokens(authorization string, route provide
 }
 
 // SpendObservation is what one run's model requests may have cost, for the
-// local usage ledger. RequestsSent counts every dispatch that may have reached
-// the provider: a success, or a failure after the request was sent. Each
-// counts at the actual cost its settlement derives from the reported usage,
-// or, when that is unknown, at the cost reserved for it. UpperBoundMicroUSD is
-// their sum, saturating, and AllKnown reports that no request needed its
-// reservation. It is an estimate at the route's declared price, not a bill.
+// local usage ledger. RequestsSent counts every dispatch outside a ChatGPT
+// plan route that may have reached the provider: a success, or a failure
+// after the request was sent. Each counts at the actual cost its settlement
+// derives from the reported usage, or, when that is unknown, at the cost
+// reserved for it. UpperBoundMicroUSD is their sum, saturating, and AllKnown
+// reports that no request needed its reservation. It is an estimate at the
+// route's declared price, not a bill. Plan holds the dispatches through
+// ChatGPT plan routes.
 type SpendObservation struct {
 	RequestsSent       uint32
 	UpperBoundMicroUSD uint64
 	AllKnown           bool
+	Plan               PlanObservation
+}
+
+// PlanObservation is the dispatches of one run through ChatGPT plan routes
+// that may have reached OpenAI and the tokens they reported: they have no
+// cost. ReasoningTokens is the part of OutputTokens reported as reasoning,
+// and UsageKnown reports that every dispatch reported its usage.
+type PlanObservation struct {
+	RequestsSent                               uint32
+	InputTokens, OutputTokens, ReasoningTokens uint64
+	UsageKnown                                 bool
+}
+
+// recordPlan adds one dispatch through a ChatGPT plan route to the plan
+// observation when it may have reached OpenAI. It runs after record, whose
+// usage it reuses.
+func (o *routeFailureObserver) recordPlan(authorization string, result gateway.RouteDispatchResult) {
+	if result.Status() == gateway.RouteDispatchFailed && result.ReplaySafety() == gateway.RouteReplayNotDispatched {
+		return
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	plan := &o.spend.Plan
+	if plan.RequestsSent == 0 {
+		plan.UsageKnown = true
+	}
+	plan.RequestsSent++
+	attempt, ok := o.attempts[authorization]
+	if !ok || !attempt.usage.IsKnown() {
+		plan.UsageKnown = false
+		return
+	}
+	plan.InputTokens += uint64(attempt.usage.InputTokens())
+	plan.OutputTokens += uint64(attempt.usage.OutputTokens())
+}
+
+// recordReasoning adds the reasoning tokens a plan response reported.
+func (o *routeFailureObserver) recordReasoning(tokens uint64) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.spend.Plan.ReasoningTokens += tokens
+}
+
+// recordSpend adds one dispatch to the plan observation or to the spend.
+func (o *routeFailureObserver) recordSpend(authorization gateway.RouteAttemptAuthorization, result gateway.RouteDispatchResult) {
+	if authorization.RouteReference().Zone() == provider.ProviderZoneSubscriptionOAuth {
+		o.recordPlan(authorization.Identity(), result)
+		return
+	}
+	o.recordSent(authorization.Identity(), authorization.ReservedCostMicroUSD(), result)
 }
 
 // recordSent adds one dispatch to the spend when it may have reached the
@@ -320,7 +372,7 @@ func (d observedRouteDispatcher) DispatchRoute(ctx context.Context, request gate
 	d.observer.started(request.Authorization())
 	result := d.RouteDispatcher.DispatchRoute(ctx, request)
 	d.observer.record(request.Authorization().Identity(), request.Request().Capability(), request.Authorization().Pricing(), result)
-	d.observer.recordSent(request.Authorization().Identity(), request.Authorization().ReservedCostMicroUSD(), result)
+	d.observer.recordSpend(request.Authorization(), result)
 	d.observer.observeTokens(request.Authorization().Identity(), request.Authorization().RouteReference(), request.Authorization().CostBudget().EstimatedInputTokens())
 	d.observer.recordRoute(request.Authorization().RouteReference())
 	d.observer.recordRequest(request.Authorization().Identity(), request.Authorization().RequestIdentity())
@@ -339,7 +391,7 @@ func (d observedSanitizedRouteDispatcher) DispatchSanitizedRoute(ctx context.Con
 	d.observer.started(request.Authorization())
 	result := d.sanitized.DispatchSanitizedRoute(ctx, request, proof)
 	d.observer.record(request.Authorization().Identity(), request.Request().Capability(), request.Authorization().Pricing(), result)
-	d.observer.recordSent(request.Authorization().Identity(), request.Authorization().ReservedCostMicroUSD(), result)
+	d.observer.recordSpend(request.Authorization(), result)
 	d.observer.observeTokens(request.Authorization().Identity(), request.Authorization().RouteReference(), request.Authorization().CostBudget().EstimatedInputTokens())
 	d.observer.recordRoute(request.Authorization().RouteReference())
 	d.observer.recordRequest(request.Authorization().Identity(), request.Authorization().RequestIdentity())

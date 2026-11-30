@@ -32,6 +32,8 @@ type OpenAIConnectionDefinition struct {
 	Credentials              openai.APIKeyProvider
 	HTTPClient               *http.Client
 	HTTPClientIdentity       string
+	// Plan is set for a ChatGPT plan connection, which has no Credentials.
+	Plan ChatGPTPlanConnection
 }
 
 func NewOpenAIRouteDispatcherCatalog(inventory runtimeconfig.RouteInventory, connections []OpenAIConnectionDefinition) (gateway.RouteDispatcherCatalog, error) {
@@ -64,7 +66,7 @@ func NewOpenAIRouteDispatcherCatalog(inventory runtimeconfig.RouteInventory, con
 		}
 		seen[connection.AdapterID] = struct{}{}
 		route := candidate.RouteCapabilityDeclaration().RouteReference()
-		adapter, err := openai.New(openai.Config{LocalStructuredOutput: connection.LocalStructuredOutput, RequestProfile: connection.RequestProfile, OpenRouterAuthority: connection.OpenRouterAuthority, OpenCodeGoAuthority: connection.OpenCodeGoAuthority, OpenCodeConsoleAuthority: connection.OpenCodeConsoleAuthority, Clock: connection.Clock, CredentialMode: connection.CredentialMode, Protocol: connection.Protocol, AdapterID: connection.AdapterID, ProviderID: route.ProviderID(), ConnectionID: route.ConnectionID(), Zone: route.Zone(), ContentLoggingMode: candidate.ContentLoggingMode(), Endpoint: connection.Endpoint, Credentials: connection.Credentials, CredentialIdentity: connection.CredentialIdentity, HTTPClient: connection.HTTPClient, HTTPClientIdentity: connection.HTTPClientIdentity})
+		adapter, err := openai.New(openai.Config{LocalStructuredOutput: connection.LocalStructuredOutput, RequestProfile: connection.RequestProfile, OpenRouterAuthority: connection.OpenRouterAuthority, OpenCodeGoAuthority: connection.OpenCodeGoAuthority, OpenCodeConsoleAuthority: connection.OpenCodeConsoleAuthority, Clock: connection.Clock, CredentialMode: connection.CredentialMode, Protocol: connection.Protocol, AdapterID: connection.AdapterID, ProviderID: route.ProviderID(), ConnectionID: route.ConnectionID(), Zone: route.Zone(), ContentLoggingMode: candidate.ContentLoggingMode(), Endpoint: connection.Endpoint, Credentials: connection.Credentials, CredentialIdentity: connection.CredentialIdentity, HTTPClient: connection.HTTPClient, HTTPClientIdentity: connection.HTTPClientIdentity, PlanTokens: connection.Plan.Tokens, OnPlanFailure: connection.Plan.OnFailure, OnPlanReasoning: connection.Plan.OnReasoning})
 		if err != nil {
 			return gateway.RouteDispatcherCatalog{}, ErrInvalidRouteAuthority
 		}
@@ -128,6 +130,9 @@ func NewOpenAIRouteDispatcherCatalogWithOptions(inventory runtimeconfig.RouteInv
 		case runtimeconfig.OllamaSigninChatProfile:
 			// No time-bounded declaration: the policy already bound the loopback
 			// endpoint, anonymous mode and Ollama cloud model suffix.
+		case runtimeconfig.ChatGPTPlanProfile:
+			// No time-bounded declaration: the policy already bound the endpoint,
+			// the account's client ID and the pinned routes.
 		default:
 			return gateway.RouteDispatcherCatalog{}, ErrInvalidRouteAuthority
 		}
@@ -138,7 +143,17 @@ func NewOpenAIRouteDispatcherCatalogWithOptions(inventory runtimeconfig.RouteInv
 			return gateway.RouteDispatcherCatalog{}, ErrInvalidRouteAuthority
 		}
 		var credentials openai.APIKeyProvider
-		if connection.CredentialMode() == "bearer" {
+		var plan ChatGPTPlanConnection
+		if connection.RequestProfile() == runtimeconfig.ChatGPTPlanProfile {
+			planResolver, ok := resolver.(ChatGPTPlanResolver)
+			if !ok {
+				return gateway.RouteDispatcherCatalog{}, ErrInvalidRouteAuthority
+			}
+			var err error
+			if plan, err = planResolver.ResolveChatGPTPlan(connection.ChatGPTAccount()); err != nil || plan.Tokens == nil {
+				return gateway.RouteDispatcherCatalog{}, ErrInvalidRouteAuthority
+			}
+		} else if connection.CredentialMode() == "bearer" {
 			var err error
 			credentials, err = resolver.ResolveOpenAICredentials(connection.CredentialEnvironment())
 			if err != nil || credentials == nil {
@@ -191,7 +206,7 @@ func NewOpenAIRouteDispatcherCatalogWithOptions(inventory runtimeconfig.RouteInv
 			consoleAuthority = &openai.OpenCodeConsoleRouteAuthority{Route: route, RouteRecordIdentity: authority.RouteRecordIdentity(), EvidenceIdentity: authority.EvidenceManifestDigest(), AccountPolicyIdentity: authority.AccountPolicyIdentity(), CredentialIdentity: connection.CredentialIdentity(), TenantID: authority.TenantID(), RepositoryID: authority.RepositoryID(), ValidFrom: authority.ValidFrom(), ValidUntil: authority.ValidUntil()}
 			profileClock = options.Clock
 		}
-		definitions[i] = OpenAIConnectionDefinition{LocalStructuredOutput: connection.LocalStructuredOutput(), RequestProfile: openai.RequestProfile(connection.RequestProfile()), OpenRouterAuthority: profileAuthority, OpenCodeGoAuthority: goAuthority, OpenCodeConsoleAuthority: consoleAuthority, Clock: profileClock, HTTPClient: options.HTTPClient, HTTPClientIdentity: options.HTTPClientIdentity, CredentialMode: openai.CredentialMode(connection.CredentialMode()), Protocol: openai.Protocol(connection.Implementation()), AdapterID: connection.AdapterID(), Endpoint: connection.Endpoint(), CredentialIdentity: connection.CredentialIdentity(), Credentials: credentials}
+		definitions[i] = OpenAIConnectionDefinition{LocalStructuredOutput: connection.LocalStructuredOutput(), RequestProfile: openai.RequestProfile(connection.RequestProfile()), OpenRouterAuthority: profileAuthority, OpenCodeGoAuthority: goAuthority, OpenCodeConsoleAuthority: consoleAuthority, Clock: profileClock, HTTPClient: options.HTTPClient, HTTPClientIdentity: options.HTTPClientIdentity, CredentialMode: openai.CredentialMode(connection.CredentialMode()), Protocol: openai.Protocol(connection.Implementation()), AdapterID: connection.AdapterID(), Endpoint: connection.Endpoint(), CredentialIdentity: connection.CredentialIdentity(), Credentials: credentials, Plan: plan}
 	}
 	return NewOpenAIRouteDispatcherCatalog(inventory, definitions)
 }

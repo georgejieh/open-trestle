@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/georgejieh/open-trestle/internal/fileauthority"
 	"github.com/georgejieh/open-trestle/internal/review"
 	"github.com/georgejieh/open-trestle/internal/reviewapp"
 	"github.com/georgejieh/open-trestle/internal/webui"
@@ -69,7 +70,7 @@ func rewriteRecord(t *testing.T, dir string, record reviewapp.Record) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := replaceProtectedFileLimit(t.Context(), filepath.Join(dir, "reviews", record.ID+".json"), append(encoded, '\n'), maxReviewRecordBytes); err != nil {
+	if err := fileauthority.ReplaceProtectedFile(t.Context(), filepath.Join(dir, "reviews", record.ID+".json"), append(encoded, '\n'), maxReviewRecordBytes, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -332,7 +333,7 @@ func TestDiscussTurnsAreSerialized(t *testing.T) {
 	if encoded, err = json.Marshal(filler); err != nil {
 		t.Fatal(err)
 	}
-	if err := replaceProtectedFileLimit(t.Context(), reviewDiscussionPath(dir, record.ID), append(encoded, '\n'), maxReviewRecordBytes); err != nil {
+	if err := fileauthority.ReplaceProtectedFile(t.Context(), reviewDiscussionPath(dir, record.ID), append(encoded, '\n'), maxReviewRecordBytes, nil); err != nil {
 		t.Fatal(err)
 	}
 	var second reviewapp.DiscussionResult

@@ -118,3 +118,34 @@ func TestRouteObserverCountsSentRequestsAtTheirSettledCostOrReservation(t *testi
 		t.Fatal("a missing observer reports spend")
 	}
 }
+
+func TestRouteObserverCountsPlanRequestsAsTokensOnly(t *testing.T) {
+	observer := &routeFailureObserver{}
+	zero, err := provider.NewRoutePricing(0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dispatch := func(authorization string, result gateway.RouteDispatchResult) {
+		observer.record(authorization, provider.CapabilityReviewV1, zero, result)
+		observer.recordPlan(authorization, result)
+	}
+	dispatch("plan-generation", observerSuccess(t, observerUsage(t, 120, 30, 20)))
+	observer.recordReasoning(12)
+	notSent, err := gateway.NewFailedRouteDispatchResult(gateway.RouteFailurePaymentRequired, gateway.RouteReplayNotDispatched, provider.NewUnknownRouteTokenUsage(), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dispatch("plan-paused", notSent)
+	spent := observer.spent()
+	if spent.RequestsSent != 0 || spent.UpperBoundMicroUSD != 0 || spent.Plan != (PlanObservation{RequestsSent: 1, InputTokens: 120, OutputTokens: 30, ReasoningTokens: 12, UsageKnown: true}) {
+		t.Fatalf("plan observation = %+v", spent)
+	}
+	dispatch("plan-verification", observerFailure(t, provider.NewUnknownRouteTokenUsage()))
+	if plan := observer.spent().Plan; plan.RequestsSent != 2 || plan.UsageKnown || plan.InputTokens != 120 {
+		t.Fatalf("a plan request of unknown usage = %+v", plan)
+	}
+	observer.reset()
+	if spent := observer.spent(); spent != (SpendObservation{}) {
+		t.Fatalf("reset kept an earlier run's plan usage: %+v", spent)
+	}
+}

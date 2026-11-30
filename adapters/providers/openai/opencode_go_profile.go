@@ -43,7 +43,7 @@ func (a *Adapter) validServiceProfile() bool {
 	if a.requestProfile == RequestProfileChatGPTPlanResponsesV1 {
 		return a.validChatGPTPlanProfile()
 	}
-	if !nilInterface(a.planTokens) || a.onPlanFailure != nil {
+	if !nilInterface(a.planTokens) || a.onPlanFailure != nil || a.onPlanReasoning != nil {
 		return false
 	}
 	if a.requestProfile == RequestProfileOllamaSigninChatV1 {

@@ -10,6 +10,7 @@ import (
 	"mime"
 	"net/http"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/georgejieh/open-trestle/adapters/providers/chatgpt"
@@ -52,7 +53,9 @@ func (a *Adapter) planResult(ctx context.Context, response *http.Response, route
 	if response.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(io.LimitReader(response.Body, maximumErrorBodyBytes))
 		drainAndClose(response.Body)
-		return a.planFailure(chatgpt.AdmissionError(response.StatusCode, requestID, body), statusFailure(response.StatusCode, response.Header))
+		refusal := chatgpt.AdmissionError(response.StatusCode, requestID, body)
+		refusal.RetryAfter = time.Duration(retryAfterMilliseconds(response.Header.Get("Retry-After"))) * time.Millisecond
+		return a.planFailure(refusal, statusFailure(response.StatusCode, response.Header))
 	}
 	mediaType, _, err := mime.ParseMediaType(response.Header.Get("Content-Type"))
 	if err != nil || mediaType != "text/event-stream" {
@@ -85,6 +88,9 @@ func (a *Adapter) planResult(ctx context.Context, response *http.Response, route
 	}
 	if len(event.Response) != 0 && json.Unmarshal(event.Response, &wire) != nil {
 		return failed(gateway.RouteFailureInvalidResponse, gateway.RouteReplayOutcomeUnknown, 0)
+	}
+	if event.Type == "response.completed" || event.Type == "response.incomplete" {
+		a.planReasoning(wire.Usage)
 	}
 	switch event.Type {
 	case "response.completed":
@@ -125,6 +131,18 @@ func (a *Adapter) planResult(ctx context.Context, response *http.Response, route
 	}
 }
 
+// planReasoning reports the reasoning tokens of a terminal event's usage to
+// the configured observer, when the usage names them within its output
+// tokens.
+func (a *Adapter) planReasoning(usage *usageWire) {
+	if a.onPlanReasoning == nil || usage == nil || usage.OutputTokenDetails == nil {
+		return
+	}
+	if reasoning := usage.OutputTokenDetails.ReasoningTokens; reasoning != 0 && reasoning <= usage.OutputTokens {
+		a.onPlanReasoning(reasoning)
+	}
+}
+
 // planFailure reports err to the configured observer and returns the result
 // of its documented recovery, or fallback when OpenAI documents none. A
 // usage limit pauses the adapter's later plan requests.
@@ -137,6 +155,11 @@ func (a *Adapter) planFailure(err *chatgpt.PlanError, fallback gateway.RouteDisp
 		a.planPaused.Store(true)
 		return failed(gateway.RouteFailurePaymentRequired, gateway.RouteReplayNoSideEffect, 0)
 	case chatgpt.RecoveryRetryLater:
+		// Plan usage that is unavailable stops inference like a usage limit,
+		// without pausing the plan; the review is not retried.
+		if err.Code == "subscription_sharing_usage_unavailable" {
+			return failed(gateway.RouteFailurePaymentRequired, gateway.RouteReplayNoSideEffect, 0)
+		}
 		return failed(gateway.RouteFailureProviderServer, gateway.RouteReplayNoSideEffect, 0)
 	case chatgpt.RecoveryNotEligible, chatgpt.RecoveryFixConfiguration:
 		return failed(gateway.RouteFailureAuthorization, gateway.RouteReplayNoSideEffect, 0)

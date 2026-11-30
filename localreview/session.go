@@ -343,20 +343,20 @@ func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolic
 	if o.Egress == EgressLocalOnly && (o.ModelHTTPClient != nil || o.ModelHTTPClientIdentity != "") {
 		return nil, ErrInvalidSession
 	}
+	tokens := o.Tokens
+	if tokens == nil {
+		tokens = gateway.NewTokenEstimator()
+	}
+	routeFailures := &routeFailureObserver{progress: o.Progress, tokens: tokens}
 	var dispatchers gateway.RouteDispatcherCatalog
 	if o.Egress == EgressPolicyApproved {
-		dispatchers, err = runtimecatalog.NewOpenAIRouteDispatcherCatalogWithOptions(o.Inventory, o.Policy, o.Credentials, runtimecatalog.OpenAICatalogOptions{Clock: o.Clock, HTTPClient: o.ModelHTTPClient, HTTPClientIdentity: o.ModelHTTPClientIdentity})
+		dispatchers, err = runtimecatalog.NewOpenAIRouteDispatcherCatalogWithOptions(o.Inventory, o.Policy, observePlanResolver(o.Credentials, routeFailures), runtimecatalog.OpenAICatalogOptions{Clock: o.Clock, HTTPClient: o.ModelHTTPClient, HTTPClientIdentity: o.ModelHTTPClientIdentity})
 	} else {
 		dispatchers, err = runtimecatalog.NewLocalOpenAIRouteDispatcherCatalogFromRuntimePolicy(o.Inventory, o.Policy, o.Credentials)
 	}
 	if err != nil {
 		return nil, ErrInvalidSession
 	}
-	tokens := o.Tokens
-	if tokens == nil {
-		tokens = gateway.NewTokenEstimator()
-	}
-	routeFailures := &routeFailureObserver{progress: o.Progress, tokens: tokens}
 	if dispatchers, err = observeRouteDispatchers(dispatchers, routeFailures); err != nil {
 		return nil, ErrInvalidSession
 	}

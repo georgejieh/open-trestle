@@ -167,10 +167,15 @@ func (w *initWizard) summaryRows() [][2]string {
 		// The per-request bound is set for you; it is shown, not asked.
 		rows = append(rows, [2]string{"Cost", prices + " · " + initCostBound(limit, w.specialists() != specialistModeNone)})
 	}
+	if a.provider.key == chatGPTPlanProvider {
+		rows = append(rows, [2]string{"Usage", chatGPTUsingPlanLabel + " · " + chatGPTManageUsage()})
+	}
 	if row, ok := w.spendingRow(); ok {
 		rows = append(rows, [2]string{"Spending", row})
 	}
 	switch state := providerKeyStatus(a.credentialEnv); {
+	case a.provider.key == chatGPTPlanProvider:
+		rows = append(rows, [2]string{"Key", "none: your ChatGPT sign-in"})
 	case a.credentialEnv == "":
 		rows = append(rows, [2]string{"Key", "none"})
 	case slices.Contains(w.enteredKeys, a.credentialEnv) && (state.source == providerKeyFromSession || w.form != nil):
@@ -302,7 +307,7 @@ func (w *initWizard) changeLimits() error {
 		// The allowance never exceeds the output limit it is written within.
 		w.a.reviewOutput = written
 	}
-	if w.a.provider.key == "local" {
+	if w.a.provider.key == "local" || w.a.provider.key == chatGPTPlanProvider {
 		return nil
 	}
 	dollars := func(micro string) string {

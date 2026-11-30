@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/georgejieh/open-trestle/internal/fileauthority"
 	"github.com/georgejieh/open-trestle/internal/reviewapp"
 )
 
@@ -148,7 +149,7 @@ func TestARecordWithoutABranchLoads(t *testing.T) {
 	}
 	id := "20261101T090000Z-abababababab"
 	old := `{"contract":"open-trestle/review-record","schema_version":1,"record":{"id":"` + id + `","recorded_at":"2026-11-01T09:00:00Z","review":{"status":"no_candidates","ci":"pass","finished":true,"base":"","head":"` + head + `","findings":[],"cost_micro_usd":0,"cost_known":false}}}` + "\n"
-	if err := replaceProtectedFileLimit(t.Context(), filepath.Join(dir, "reviews", id+".json"), []byte(old), maxReviewRecordBytes); err != nil {
+	if err := fileauthority.ReplaceProtectedFile(t.Context(), filepath.Join(dir, "reviews", id+".json"), []byte(old), maxReviewRecordBytes, nil); err != nil {
 		t.Fatal(err)
 	}
 	records := readReviewHistory(dir)
