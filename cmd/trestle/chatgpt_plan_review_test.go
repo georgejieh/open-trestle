@@ -182,8 +182,10 @@ func chatGPTFixtureMint(claims map[string]any) string {
 type fakeChatGPTResponses struct {
 	t        *testing.T
 	accounts *fakeChatGPTAccounts
-	// refusal is "", "not_eligible", "invalid_user", "usage_limit" or
-	// "usage_unavailable".
+	// refusal is "", "not_eligible", "invalid_user", "usage_limit",
+	// "usage_unavailable" (in the stream), "usage_unavailable_admission" (a
+	// 503 for every request) or "usage_unavailable_admission_once" (a 503
+	// for the first request only).
 	refusal  string
 	mu       sync.Mutex
 	requests []string
@@ -271,9 +273,19 @@ func (f *fakeChatGPTResponses) RoundTrip(request *http.Request) (*http.Response,
 	}
 	f.mu.Lock()
 	f.requests = append(f.requests, packet.Task+":"+wire.Model)
+	count := len(f.requests)
 	f.mu.Unlock()
 	requestID := http.Header{"X-Request-Id": []string{"req_fixture"}}
+	unavailable := `{"error":{"code":"subscription_sharing_usage_unavailable","param":null}}`
 	switch f.refusal {
+	case "usage_unavailable_admission":
+		requestID.Set("Retry-After", "1")
+		return chatGPTFixtureResponse(request, http.StatusServiceUnavailable, requestID, unavailable), nil
+	case "usage_unavailable_admission_once":
+		if count == 1 {
+			requestID.Set("Retry-After", "1")
+			return chatGPTFixtureResponse(request, http.StatusServiceUnavailable, requestID, unavailable), nil
+		}
 	case "not_eligible":
 		return chatGPTFixtureResponse(request, http.StatusForbidden, requestID, `{"error":{"code":"subscription_sharing_user_not_eligible","param":null}}`), nil
 	case "invalid_user":
@@ -601,6 +613,43 @@ func TestChatGPTPlanUsageUnavailableStopsWithoutAPause(t *testing.T) {
 		t.Fatalf("the review did not say that plan usage is unavailable:\n%s", stderr.String())
 	}
 	requireNoChatGPTSecret(t, accounts, output.String(), directory, os.Getenv("XDG_STATE_HOME"))
+}
+
+// Unavailable plan usage at admission is sent again on the plan route after
+// OpenAI's Retry-After, as OpenAI documents for it: once it passes the review
+// completes, and three in a row fail it as a rate limit to wait for. No pause
+// is written either way.
+func TestChatGPTPlanUsageUnavailableAtAdmissionIsSentAgain(t *testing.T) {
+	spendingTestStore(t)
+	accounts, responses, directory, command, output := chatGPTPlanFixture(t, "usage_unavailable_admission_once")
+	var stdout, stderr bytes.Buffer
+	code := run(command, &stdout, &stderr)
+	output.WriteString(stdout.String() + stderr.String())
+	var receipt localModelReceipt
+	if code != 4 || json.Unmarshal(stdout.Bytes(), &receipt) != nil || receipt.RunStatus != "succeeded" {
+		t.Fatalf("plan review exit=%d out=%s err=%s", code, stdout.String(), stderr.String())
+	}
+	generation := "candidate_generation:" + chatGPTFixtureFinder
+	if sent := responses.sent(); !slices.Equal(sent, []string{generation, generation, "candidate_verification:" + chatGPTFixtureChecker}) {
+		t.Fatalf("requests %v", sent)
+	}
+	if _, paused := chatGPTPlanPause(t); paused || strings.Contains(stderr.String(), chatGPTUsageUnavailableLine) {
+		t.Fatalf("a passing retry paused the plan or reported a failure:\n%s", stderr.String())
+	}
+	requireNoChatGPTSecret(t, accounts, output.String(), directory, os.Getenv("XDG_STATE_HOME"))
+
+	responses.mu.Lock()
+	responses.refusal, responses.requests = "usage_unavailable_admission", nil
+	responses.mu.Unlock()
+	stdout.Reset()
+	stderr.Reset()
+	run(command, &stdout, &stderr)
+	if sent := responses.sent(); !slices.Equal(sent, []string{generation, generation, generation}) || !strings.Contains(stdout.String(), `"failure_detail":"provider_rate_limited"`) {
+		t.Fatalf("requests %v, out=%s", sent, stdout.String())
+	}
+	if _, paused := chatGPTPlanPause(t); paused {
+		t.Fatal("unavailable plan usage paused the plan")
+	}
 }
 
 // TestDoctorOnAChatGPTPlanSetup runs `trestle doctor --live` on a setup that

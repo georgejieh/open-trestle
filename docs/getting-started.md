@@ -364,7 +364,9 @@ What you confirm depends on the provider:
 - For "Continue with ChatGPT", you confirm that each review sends your source,
   after secret scanning, to OpenAI under your ChatGPT plan. Requests are
   sent with `store` set to false, and the sign-in gives no access to your
-  ChatGPT conversations or memories (`--declare-chatgpt-plan`).
+  ChatGPT conversations or memories (`--declare-chatgpt-plan`). Open Trestle
+  treats the plan route as not zero data retention, as its own cautious
+  choice; it makes no claim about what OpenAI keeps.
 - For a local server, you confirm the
   [local capability declaration](local-first-bootstrap.md#choose-the-repository-and-model-pair).
 

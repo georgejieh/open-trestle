@@ -161,8 +161,15 @@ func (a *Adapter) planFailure(err *chatgpt.PlanError, fallback gateway.RouteDisp
 		a.planPaused.Store(true)
 		return failed(gateway.RouteFailurePaymentRequired, safety, 0)
 	case chatgpt.RecoveryRetryLater:
-		// Plan usage that is unavailable stops inference like a usage limit,
-		// without pausing the plan; the review is not retried.
+		// OpenAI documents a retry later with bounded backoff. A refusal at
+		// admission processed nothing, so it is a rate limit: the gateway
+		// sends it again on the same route a bounded number of times, after
+		// its Retry-After. It pauses nothing.
+		if err.Failure == chatgpt.FailureAdmission {
+			return failed(gateway.RouteFailureRateLimited, safety, uint32(min(err.RetryAfter.Milliseconds(), int64(^uint32(0)))))
+		}
+		// After the request was accepted it may have run, so it is not sent
+		// again; unavailable plan usage stops inference like a usage limit.
 		if err.Code == "subscription_sharing_usage_unavailable" {
 			return failed(gateway.RouteFailurePaymentRequired, safety, 0)
 		}

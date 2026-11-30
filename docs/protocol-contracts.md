@@ -315,7 +315,7 @@ Versions 3 to 7, the `openrouter_zdr_chat_v1` profile and witness version 2 keep
 Runtime policy v9 accepts generic connections and the `chatgpt_plan_responses_v1` profile, which sends review requests to `https://api.openai.com/v1` with the access token of a ChatGPT sign-in, so that they count against the account's ChatGPT plan. A plan connection must:
 
 - use `implementation: openai_responses` and the endpoint `https://api.openai.com/v1`;
-- carry exactly `request_profile: chatgpt_plan_responses_v1` and `chatgpt_account`, the client ID OpenAI issued for this machine, and no `credential_mode` or `credential_environment`;
+- carry exactly `request_profile: chatgpt_plan_responses_v1` and `chatgpt_account`, the client ID OpenAI issued for the ChatGPT account and workspace at sign-in, and no `credential_mode` or `credential_environment`;
 - have as its credential identity the SHA-256 of `open-trestle/chatgpt-account/` followed by the client ID, which names the account and never a token;
 - have only approved `subscription_oauth` routes of provider `chatgpt-plan` in its adapter namespace, with no model version, content logging disabled and a known price of zero.
 

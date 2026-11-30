@@ -30,9 +30,9 @@ import (
 //
 // When OpenAI answers that the plan's usage limit is reached, the account is
 // paused beside its record in the chatgpt folder, and no plan request of the
-// account is sent until the pause ends, by any review, setup or process: at
-// the time OpenAI named, or chatgpt.PauseWithoutReset after the refusal when
-// it named none. A new sign-in of the account ends it too.
+// account is sent until the pause ends, by any review, setup or process:
+// after the refusal's Retry-After, or chatgpt.PauseWithoutReset after the
+// refusal when it has none. A new sign-in of the account ends it too.
 
 const (
 	chatGPTPlanProvider     = provider.ChatGPTPlanProviderID
@@ -284,8 +284,9 @@ func chatGPTPauseLine(pause chatgpt.Pause) string {
 	return fmt.Sprintf("OpenAI answered that the ChatGPT plan's usage limit is reached. Requests on the plan are paused; the next try is allowed at %s.", until)
 }
 
-// chatGPTUsageUnavailableLine is the line after a request OpenAI answered
-// with subscription_sharing_usage_unavailable. It writes no pause.
+// chatGPTUsageUnavailableLine is the line after a request that OpenAI had
+// accepted failed with subscription_sharing_usage_unavailable, which may have
+// run, so it is not sent again. It writes no pause.
 const chatGPTUsageUnavailableLine = "OpenAI answered that ChatGPT plan usage is unavailable right now, so the request failed and was not retried. Try the review again later."
 
 // chatGPTSignInAgainLine is the line after OpenAI refused the sign-in, or
@@ -315,7 +316,9 @@ func (p *planReview) observe(failure *chatgpt.PlanError) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	switch {
-	case failure.Code == "subscription_sharing_usage_unavailable":
+	// At admission the gateway sends the request again; a review that still
+	// fails says to wait, as for any rate limit.
+	case failure.Code == "subscription_sharing_usage_unavailable" && failure.Failure != chatgpt.FailureAdmission:
 		p.unavailable = true
 	case failure.Recovery() == chatgpt.RecoveryCheckCredential:
 		p.signIn = true

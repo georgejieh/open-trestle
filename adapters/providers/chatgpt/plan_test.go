@@ -106,6 +106,7 @@ func TestModelsErrors(t *testing.T) {
 			return errors.As(err, &planErr) && planErr.Recovery() == RecoveryNotEligible
 		}, "not eligible plan error"},
 		{"no models array", 200, `{"data":["%s"]}`, func(err error) bool { return errors.Is(err, ErrProtocol) }, "protocol error"},
+		{"API key catalog shape", 200, `{"object":"list","data":[{"id":"gpt-x","owner":"%s"}]}`, func(err error) bool { return errors.Is(err, ErrProtocol) }, "protocol error"},
 		{"bad slug", 200, `{"models":[{"slug":"a b %s","display_name":"x","visibility":"list"}]}`, func(err error) bool { return errors.Is(err, ErrProtocol) }, "protocol error"},
 		{"control character", 200, `{"models":[{"slug":"gpt-x","display_name":"a\u0007%s","visibility":"list"}]}`, func(err error) bool { return errors.Is(err, ErrProtocol) }, "protocol error"},
 	} {
@@ -121,24 +122,6 @@ func TestModelsErrors(t *testing.T) {
 			}
 			f.requireNoSecret(t, err.Error())
 		})
-	}
-}
-
-func TestModelsReadsThePublicListShape(t *testing.T) {
-	f := newFakeOpenAI(t)
-	c := signedIn(t, f)
-	f.models = func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = io.WriteString(w, `{"object":"list","data":[{"id":"gpt-6.1-sol","object":"model","created":1,"owned_by":"openai"},{"id":"gpt-6-luna","object":"model"}]}`)
-	}
-	models, err := c.Models(context.Background(), f.issuedID)
-	if err != nil || !slices.Equal(models, []Model{{"gpt-6.1-sol", "gpt-6.1-sol"}, {"gpt-6-luna", "gpt-6-luna"}}) {
-		t.Fatalf("models = %v %v", models, err)
-	}
-	f.models = func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = io.WriteString(w, `{"object":"list","data":[{"id":"a b"}]}`)
-	}
-	if _, err := c.Models(context.Background(), f.issuedID); !errors.Is(err, ErrProtocol) {
-		t.Fatalf("an unusable ID was accepted: %v", err)
 	}
 }
 

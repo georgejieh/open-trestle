@@ -16,20 +16,21 @@ import (
 	"github.com/georgejieh/open-trestle/internal/fileauthority"
 )
 
-// A usage-limit pause stops one account's plan requests until a time: the
-// one OpenAI named, or PauseWithoutReset after the refusal when it named
-// none. It is kept owner-only beside the account's record, so every review,
+// A usage-limit pause stops one account's plan requests until a time: after
+// the seconds the refusal's Retry-After header named, or PauseWithoutReset
+// after the refusal when it had none. The refusal carries no reset time. The
+// pause is kept owner-only beside the account's record, so every review,
 // setup and process that uses the account honours it, and a new sign-in of
 // the account ends it.
 
 const (
 	pauseContract = "open-trestle/chatgpt-plan-pause"
 	maxPauseBytes = 4096
-	// PauseWithoutReset is how long a pause lasts when OpenAI's answer names
-	// no time to wait. It is when the next try is allowed, not when the limit
-	// resets, which OpenAI does not say.
+	// PauseWithoutReset is how long a pause lasts when the refusal has no
+	// Retry-After header, a wait of this package's choosing. It is when the
+	// next try is allowed, not when the limit resets.
 	PauseWithoutReset = 10 * time.Minute
-	// maxPause bounds a time OpenAI names.
+	// maxPause bounds a Retry-After.
 	maxPause = 31 * 24 * time.Hour
 )
 
@@ -38,7 +39,7 @@ const (
 var ErrPlanPaused = errors.New("ChatGPT plan usage limit reached; plan requests are paused")
 
 // Pause is a usage-limit pause: no plan request of the account is sent before
-// Until. ResetKnown reports whether OpenAI named that time.
+// Until. ResetKnown reports whether the refusal's Retry-After set that time.
 type Pause struct {
 	PausedAt, Until time.Time
 	ResetKnown      bool

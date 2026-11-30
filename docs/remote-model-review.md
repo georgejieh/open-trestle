@@ -445,19 +445,28 @@ desktop app offers the same choice and saves the same setup; see
 - **Your repository source leaves this machine.** Each review sends the selected
   source, after secret scanning, to OpenAI under your ChatGPT account. Requests
   are sent with `store` set to `false`, and the sign-in gives no access to your
-  ChatGPT conversations or memories. Open Trestle states nothing more about what
-  OpenAI keeps. The setup
-  needs `--declare-chatgpt-plan` (or the summary's confirmation) to say you
-  accept that.
+  ChatGPT conversations or memories. `store` set to `false` is what Open
+  Trestle sends, not a statement about what OpenAI keeps: Open Trestle treats
+  the plan route as not zero data retention, as its own cautious choice, and
+  its consent asks you to accept that. The setup needs `--declare-chatgpt-plan`
+  (or the summary's confirmation) to say you accept it.
 - Reviews use only `POST https://api.openai.com/v1/responses`, streamed, with
   the access token of the sign-in. The model list is
-  `GET https://api.openai.com/v1/models`.
+  `GET https://api.openai.com/v1/models`, read in the shape OpenAI documents
+  for plan usage: the top-level `models` list, of which only the entries with
+  visibility `list` are offered, in OpenAI's order, by their display name;
+  requests send the entry's slug. Open Trestle accepts an answer only when its
+  `model` is the slug it sent; that is its own check.
 - Usage counts against your ChatGPT plan's limits. Open Trestle sets no
   spending limit for it and records it in tokens, never in dollars (see
   [spending limits](spending-limits.md#seeing-the-state)).
 - The sign-in is saved in the chatgpt folder beside the credential folder
-  (see [environment and files](environment-and-files.md#paths)). The setup
-  names the account only by the client ID OpenAI issued for this machine;
+  (see [environment and files](environment-and-files.md#paths)). OpenAI issues
+  a client ID at the first sign-in; the registration belongs to your ChatGPT
+  account and the workspace you choose, not to this machine, and one client ID
+  can serve several machines, each with its own host identifier. Open Trestle
+  keeps the client ID with the account's tokens, and this machine's identifier
+  in the `host-id` file. The setup names the account only by its client ID;
   `--chatgpt-account` takes the account's tag, which `trestle keys` shows. The
   access token is renewed when it is due. `trestle keys` shows the account, and
   `trestle keys sign-out chatgpt` revokes the sign-in and deletes its tokens.
@@ -471,22 +480,40 @@ desktop app offers the same choice and saves the same setup; see
   and the account is paused: the chatgpt folder keeps a pause file beside the
   account's record. Until it ends, no plan request of the account is sent, by
   this review, another review or setup on the same account, or another
-  program; each request checks it first. It ends at the time OpenAI asked to
-  wait until, or ten minutes later when OpenAI named none, or when you sign in
-  again. That is when the next try is allowed; OpenAI does not say when the
-  limit resets. "Manage usage" (https://chatgpt.com/settings/usage) shows your
-  usage. `trestle doctor` shows the pause.
-- When OpenAI answers that plan usage is unavailable
-  (`subscription_sharing_usage_unavailable`), the request fails, is not
-  retried, and no pause is written.
+  program; each request checks it first. The usage-limit answer carries no
+  reset time. When it has a `Retry-After` header, Open Trestle reads it and
+  ends the pause after that many seconds, at most 31 days. Without one, Open
+  Trestle ends the pause after ten minutes, a wait of its own choosing. A new
+  sign-in ends it too. The end of the pause is when Open Trestle tries again,
+  not when the limit resets; "Manage usage"
+  (https://chatgpt.com/settings/usage) shows your usage and when your limit
+  resets. `trestle doctor` shows the pause.
+- When OpenAI refuses a request before processing it, with HTTP 503 and
+  `subscription_sharing_usage_unavailable` (or
+  `subscription_sharing_user_unavailable`, or a 503 without a code), OpenAI
+  asks clients to keep the credentials and try again later with bounded
+  backoff. Open Trestle sends the request again on the same plan route, up to
+  two more times, each after the answer's `Retry-After` and no sooner than the
+  review's retry delay. It writes no pause. When the last try is refused too,
+  the review fails as `provider_rate_limited` and says to wait and run it
+  again. When `subscription_sharing_usage_unavailable` arrives after OpenAI
+  accepted the request, in a `response.failed` event, the request may have
+  run, so it is not sent again; the review fails and says to try again later.
 - A refused or failed plan request is never sent again on another route, such
   as an API key's, in the same review, because the setup pins both of its
   routes (see [protocol contracts](protocol-contracts.md)).
-- Plan refusals are classified by the error code OpenAI documents for them,
-  not by status alone: a usage limit or unavailable plan usage is `payment_required`, an account the plan
-  does not admit is `authorization`, a capability the plan does not support is
-  `request_rejected`, and a sign-in OpenAI does not accept is
-  `authentication`. Only `response.completed` is an answer.
+- Plan refusals are classified by OpenAI's error code, not by status alone,
+  into Open Trestle's own failure classes: OpenAI's
+  `subscription_sharing_usage_limit_exceeded`, and
+  `subscription_sharing_usage_unavailable` after a request was accepted,
+  become `payment_required`; `subscription_sharing_user_not_eligible`,
+  `chatpass_v2_scope_not_authorized` and
+  `chatpass_v2_invalid_authorization_context` become `authorization`;
+  `subscription_sharing_unsupported_capability` and
+  `subscription_sharing_route_not_supported` become `request_rejected`;
+  `subscription_sharing_invalid_user` becomes `authentication`; and a refusal
+  at admission that OpenAI says to retry later becomes `rate_limited`. Only
+  `response.completed` is an answer.
 
 ## Provider failures
 

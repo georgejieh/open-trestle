@@ -59,7 +59,9 @@ All notable changes to released versions of Open Trestle will be documented in t
   browser, lists the plan's models and saves the same setup. Every output names the account by its
   tag, never its email. The page can cancel a sign-in under way and signs out with revocation; it
   never receives a token, code or client ID. A usage-limit answer pauses the account's plan
-  requests for every review, setup and program until the time OpenAI names. See
+  requests for every review, setup and program: for the seconds its `Retry-After` header names,
+  or ten minutes without one. A request refused at admission because plan usage is unavailable is
+  sent again on the plan route, at most twice, after a wait. See
   [ChatGPT plan](docs/remote-model-review.md#chatgpt-plan).
 - `trestle review` and the first review of `trestle init` end by printing how long the review took,
   for example `Review took 2m 14s.`, on standard error. Standard output is unchanged.

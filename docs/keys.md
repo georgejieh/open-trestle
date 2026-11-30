@@ -145,8 +145,11 @@ row that needs action names the `trestle keys set` command to run.
 `$XDG_CONFIG_HOME/open-trestle/chatgpt` when `XDG_CONFIG_HOME` is an absolute
 path, and otherwise in `~/.config/open-trestle/chatgpt` (on Windows, the
 `.config` folder of your user profile): beside the credential folder and
-protected the same way, with one owner-only file per account. The setup names
-the account only by the client ID OpenAI issued for this machine. The access
+protected the same way, with one owner-only file per account. That file keeps
+the client ID OpenAI issued at the first sign-in, which belongs to your ChatGPT
+account and the workspace you chose, not to this machine: one client ID can
+serve several machines. This machine's own identifier is kept apart, in the
+`host-id` file. The setup names the account only by its client ID. The access
 token is renewed when it is due, one program at a time.
 
 ```sh

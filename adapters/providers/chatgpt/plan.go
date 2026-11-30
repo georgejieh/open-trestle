@@ -227,9 +227,9 @@ const maxDisplayNameBytes = 256
 
 // Models lists the models of the account's ChatGPT plan that OpenAI marks
 // for display, in OpenAI's order. The list depends on the account. It reads
-// {"models":[{"slug","display_name","visibility"}]}, keeping the entries
-// whose visibility is "list", or the public API's list
-// {"object":"list","data":[{"id"}]}, keeping every entry. An error answer
+// {"models":[{"slug","display_name","visibility"}]}, as OpenAI documents it
+// for plan usage, and keeps only the entries whose visibility is "list".
+// Requests send the slug; the screen shows the display name. An error answer
 // from OpenAI returns a *PlanError.
 func (c *Client) Models(ctx context.Context, clientID string) ([]Model, error) {
 	token, err := c.AccessToken(ctx, clientID)
@@ -265,27 +265,11 @@ func (c *Client) Models(ctx context.Context, clientID string) ([]Model, error) {
 			DisplayName string `json:"display_name"`
 			Visibility  string `json:"visibility"`
 		} `json:"models"`
-		Object string `json:"object"`
-		Data   []struct {
-			ID string `json:"id"`
-		} `json:"data"`
 	}
-	if len(body) > maxResponseBytes || json.Unmarshal(body, &listing) != nil {
+	if len(body) > maxResponseBytes || json.Unmarshal(body, &listing) != nil || listing.Models == nil {
 		return nil, fmt.Errorf("%w: unreadable model list", ErrProtocol)
 	}
 	models := []Model{}
-	if listing.Models == nil && listing.Object == "list" && listing.Data != nil {
-		for _, entry := range listing.Data {
-			if !modelSlugPattern.MatchString(entry.ID) {
-				return nil, fmt.Errorf("%w: model list entry unusable", ErrProtocol)
-			}
-			models = append(models, Model{Slug: entry.ID, DisplayName: entry.ID})
-		}
-		return models, nil
-	}
-	if listing.Models == nil {
-		return nil, fmt.Errorf("%w: unreadable model list", ErrProtocol)
-	}
 	for _, entry := range listing.Models {
 		if entry.Visibility != "list" {
 			continue

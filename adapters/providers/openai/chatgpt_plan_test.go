@@ -385,20 +385,23 @@ func TestChatGPTPlanOutputCapHoldsTheFinalText(t *testing.T) {
 }
 
 func TestChatGPTPlanErrorCodes(t *testing.T) {
+	// admission is the class of a refusal at admission when it differs: the
+	// codes OpenAI documents a retry later for are sent again as a rate limit.
 	for _, test := range []struct {
-		code   string
-		status int
-		class  gateway.RouteFailureClass
+		code      string
+		status    int
+		class     gateway.RouteFailureClass
+		admission gateway.RouteFailureClass
 	}{
-		{"subscription_sharing_usage_limit_exceeded", 429, gateway.RouteFailurePaymentRequired},
-		{"subscription_sharing_usage_unavailable", 503, gateway.RouteFailurePaymentRequired},
-		{"subscription_sharing_user_unavailable", 503, gateway.RouteFailureProviderServer},
-		{"subscription_sharing_user_not_eligible", 403, gateway.RouteFailureAuthorization},
-		{"subscription_sharing_unsupported_capability", 400, gateway.RouteFailureRequestRejected},
-		{"subscription_sharing_route_not_supported", 403, gateway.RouteFailureRequestRejected},
-		{"subscription_sharing_invalid_user", 401, gateway.RouteFailureAuthentication},
-		{"chatpass_v2_scope_not_authorized", 403, gateway.RouteFailureAuthorization},
-		{"chatpass_v2_invalid_authorization_context", 403, gateway.RouteFailureAuthorization},
+		{"subscription_sharing_usage_limit_exceeded", 429, gateway.RouteFailurePaymentRequired, 0},
+		{"subscription_sharing_usage_unavailable", 503, gateway.RouteFailurePaymentRequired, gateway.RouteFailureRateLimited},
+		{"subscription_sharing_user_unavailable", 503, gateway.RouteFailureProviderServer, gateway.RouteFailureRateLimited},
+		{"subscription_sharing_user_not_eligible", 403, gateway.RouteFailureAuthorization, 0},
+		{"subscription_sharing_unsupported_capability", 400, gateway.RouteFailureRequestRejected, 0},
+		{"subscription_sharing_route_not_supported", 403, gateway.RouteFailureRequestRejected, 0},
+		{"subscription_sharing_invalid_user", 401, gateway.RouteFailureAuthentication, 0},
+		{"chatpass_v2_scope_not_authorized", 403, gateway.RouteFailureAuthorization, 0},
+		{"chatpass_v2_invalid_authorization_context", 403, gateway.RouteFailureAuthorization, 0},
 	} {
 		for _, stage := range []chatgpt.Failure{chatgpt.FailureAdmission, chatgpt.FailureResponse} {
 			t.Run(test.code+"/"+stage.String(), func(t *testing.T) {
@@ -416,11 +419,14 @@ func TestChatGPTPlanErrorCodes(t *testing.T) {
 				failure := fixture.failure(t)
 				// A failure in the stream of an accepted request may have run
 				// the model; only a refusal at admission had no side effect.
-				wantStatus, wantRequest, wantSafety := http.StatusOK, "req_stream1", gateway.RouteReplayOutcomeUnknown
+				wantStatus, wantRequest, wantSafety, wantClass := http.StatusOK, "req_stream1", gateway.RouteReplayOutcomeUnknown, test.class
 				if stage == chatgpt.FailureAdmission {
 					wantStatus, wantRequest, wantSafety = test.status, "req_admission1", gateway.RouteReplayNoSideEffect
+					if test.admission != 0 {
+						wantClass = test.admission
+					}
 				}
-				if result.Failure() != test.class || result.ReplaySafety() != wantSafety || failure.Failure != stage || failure.Status != wantStatus || failure.Code != test.code || failure.Param != "tools[0].type" || failure.RequestID != wantRequest {
+				if result.Failure() != wantClass || result.ReplaySafety() != wantSafety || failure.Failure != stage || failure.Status != wantStatus || failure.Code != test.code || failure.Param != "tools[0].type" || failure.RequestID != wantRequest {
 					t.Fatalf("result %s %s, failure %+v", result.Failure(), result.ReplaySafety(), *failure)
 				}
 				if strings.Contains(failure.Error(), "echo") {
@@ -434,6 +440,22 @@ func TestChatGPTPlanErrorCodes(t *testing.T) {
 	}
 }
 
+// Unavailable plan usage at admission is a rate limit that keeps OpenAI's
+// Retry-After, so the gateway sends it again on the same route after it; it
+// pauses nothing.
+func TestChatGPTPlanUsageUnavailableAtAdmissionIsSentAgain(t *testing.T) {
+	fixture := newPlanFixture(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Retry-After", "2")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = io.WriteString(w, `{"error":{"code":"subscription_sharing_usage_unavailable"}}`)
+	})
+	result := fixture.dispatch(t, 4096)
+	failure := fixture.failure(t)
+	if result.Failure() != gateway.RouteFailureRateLimited || result.ReplaySafety() != gateway.RouteReplayNoSideEffect || result.RetryAfterMilliseconds() != 2000 || failure.Recovery() != chatgpt.RecoveryRetryLater || fixture.adapter.planPaused.Load() {
+		t.Fatalf("result %s %s after %d ms, failure %+v", result.Failure(), result.ReplaySafety(), result.RetryAfterMilliseconds(), *failure)
+	}
+}
+
 func TestChatGPTPlanAdmissionWithoutCode(t *testing.T) {
 	for _, test := range []struct {
 		status int
@@ -442,7 +464,7 @@ func TestChatGPTPlanAdmissionWithoutCode(t *testing.T) {
 	}{
 		{401, gateway.RouteFailureAuthentication, gateway.RouteReplayNoSideEffect},
 		{403, gateway.RouteFailureAuthorization, gateway.RouteReplayNoSideEffect},
-		{503, gateway.RouteFailureProviderServer, gateway.RouteReplayNoSideEffect},
+		{503, gateway.RouteFailureRateLimited, gateway.RouteReplayNoSideEffect},
 		{429, gateway.RouteFailureRateLimited, gateway.RouteReplayNoSideEffect},
 		{404, gateway.RouteFailureModelUnavailable, gateway.RouteReplayNoSideEffect},
 	} {
