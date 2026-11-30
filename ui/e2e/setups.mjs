@@ -205,20 +205,23 @@ const last = {
   ],
 };
 const evidence = [
-  [
-    "broker-evidence",
-    "OpenCode Go's privacy documentation",
-  ],
+  ["broker-evidence", "OpenCode Go's privacy documentation"],
   [
     "account-evidence",
     "the settings of the OpenCode Go workspace this key belongs to (your own workspace page, not a public page)",
   ],
 ].flatMap(([name, group], index) => [
   {
-    ...text(5, `${name}-url`, "Address of the page you read (https://...)", "", {
-      group,
-      missing: index === 1,
-    }),
+    ...text(
+      5,
+      `${name}-url`,
+      "Address of the page you read (https://...)",
+      "",
+      {
+        group,
+        missing: index === 1,
+      },
+    ),
     kind: index === 0 ? "evidence" : "text",
     ...(index === 0
       ? {
