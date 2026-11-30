@@ -204,6 +204,9 @@ func TestEscapeForkBombIsBounded(t *testing.T) {
 		t.Skip("this system has no per-tree process limit; its per-user limit applies")
 	}
 	spec := probeSpec(t, "spawn", "500")
+	// Enough memory that the process limit, not the memory limit, is the one
+	// that stops the spawning.
+	spec.Limits.MemoryBytes = 4 << 30
 	result := runProbe(t, spec)
 	alive, ok := strings.CutPrefix(strings.TrimSpace(string(result.Stdout)), "alive ")
 	count, err := strconv.Atoi(alive)
