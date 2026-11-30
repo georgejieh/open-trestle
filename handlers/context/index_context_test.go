@@ -8,11 +8,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/georgejieh/open-trestle/internal/evidence"
 	"github.com/georgejieh/open-trestle/internal/gateway"
+	memorycore "github.com/georgejieh/open-trestle/internal/memory"
 	"github.com/georgejieh/open-trestle/internal/review"
 )
 
@@ -291,5 +293,34 @@ func TestRouteContextBudget(t *testing.T) {
 	}
 	if _, err := review.RouteContextBudget(4096, 8192, gateway.DefaultTokenRatio()).Limits(0); err == nil {
 		t.Fatal("a window the output fills gave packet limits")
+	}
+}
+
+// The items left out are listed with their lines for an investigation; the
+// planner's own cuts, which name no lines, are counted.
+func TestIndexContextListsTheItemsItLeavesOut(t *testing.T) {
+	scope, err := memorycore.NewScope("tenant", "repository", "actor", memorycore.RefVisibilityExact, strings.Repeat("a", 64), []string{"."})
+	if err != nil {
+		t.Fatal(err)
+	}
+	contents := map[string][]byte{"a.go": []byte("package p\nfunc A() {}\nfunc B() {}\n")}
+	plan := review.ContextPlan{
+		Items: []review.ContextPlanItem{
+			{Stage: review.ContextStageEnclosingSymbol, Path: "a.go", StartLine: 2, EndLine: 2, Rank: 1},
+			{Stage: review.ContextStageDirectReference, Path: "a.go", StartLine: 3, EndLine: 3, Rank: 1, Depth: 1},
+			{Stage: review.ContextStageDirectReference, Path: "missing.go", StartLine: 1, EndLine: 1, Rank: 2, Depth: 1},
+		},
+		StageOmitted: map[review.ContextStage]int{review.ContextStageRelatedTest: 2},
+	}
+	fit, failure := fitIndexContext(plan, contents, scope, nil, len("func A() {}\n"), 8, 8)
+	if failure != 0 || len(fit.sources) != 1 {
+		t.Fatalf("fit failure=%d sources=%d", failure, len(fit.sources))
+	}
+	want := []review.InvestigationOmittedSource{
+		{Stage: review.ContextStageDirectReference, Reason: review.ContextOmittedPacketBudget, Path: "a.go", StartLine: 3, EndLine: 3},
+		{Stage: review.ContextStageDirectReference, Reason: review.ContextOmittedRange, Path: "missing.go", StartLine: 1, EndLine: 1},
+	}
+	if !reflect.DeepEqual(fit.omittedSources, want) || fit.omittedNotListed != 2 {
+		t.Fatalf("omitted = %+v, %d not listed", fit.omittedSources, fit.omittedNotListed)
 	}
 }

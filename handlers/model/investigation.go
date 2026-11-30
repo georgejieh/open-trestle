@@ -64,6 +64,10 @@ type InvestigationOptions struct {
 	HeadSnapshotArtifactIdentity string
 	InitialContext               review.ContextPacket
 	InitialSnapshot              review.ReviewSnapshot
+	// OmittedSources and OmittedSourcesNotListed are the repository index
+	// context the initial context left out.
+	OmittedSources          []review.InvestigationOmittedSource
+	OmittedSourcesNotListed int
 	// PlanningRefusals, when set, receives each turn planning refusal, such as
 	// a gateway.RouteContextShortfall. It observes only; it never changes the
 	// refusal or the investigation.
@@ -93,6 +97,7 @@ type Investigation struct {
 	limits                                          review.ContextLimits
 	candidates                                      []review.ContextSource
 	tools                                           []investigationHeldTool
+	referenced                                      uint8
 	calls, operations                               map[string]bool
 	scanned, returned, reservedScan, reservedReturn uint64
 	current                                         review.InvestigationGenerationContext
@@ -274,7 +279,7 @@ func NewInvestigation(ctx context.Context, o InvestigationOptions) (*Investigati
 	for _, route := range r.Verification {
 		verifiers = append(verifiers, claim(route))
 	}
-	c.binding, err = review.NewInvestigationContextBinding(review.InvestigationContextBindingOptions{Scope: o.Scope, HostSessionIdentity: o.SessionIdentity, Policy: p, HeadSnapshotArtifactIdentity: head.Identity(), HeadSnapshotIdentity: snapshot.Identity(), HeadManifestIdentity: snapshot.ManifestIdentity(), HeadRevisionIdentity: snapshot.RevisionIdentity(), InitialContext: o.InitialContext, InitialSnapshot: o.InitialSnapshot, Deadline: o.Deadline, Routing: review.InvestigationContextRouting{RegistryRevision: r.RegistryRevision, PerformanceRevision: r.PerformanceRevision, Generation: claim(r.Generation), Verification: verifiers, Performance: r.Observations, Requirements: r.Requirements, Constraints: r.Constraints, Budget: r.Budget, VerificationRanking: r.VerificationRanking, Independence: r.Independence, CatalogIdentity: o.Catalog.Identity()}})
+	c.binding, err = review.NewInvestigationContextBinding(review.InvestigationContextBindingOptions{Scope: o.Scope, HostSessionIdentity: o.SessionIdentity, Policy: p, HeadSnapshotArtifactIdentity: head.Identity(), HeadSnapshotIdentity: snapshot.Identity(), HeadManifestIdentity: snapshot.ManifestIdentity(), HeadRevisionIdentity: snapshot.RevisionIdentity(), InitialContext: o.InitialContext, InitialSnapshot: o.InitialSnapshot, OmittedSources: o.OmittedSources, OmittedSourcesNotListed: o.OmittedSourcesNotListed, Deadline: o.Deadline, Routing: review.InvestigationContextRouting{RegistryRevision: r.RegistryRevision, PerformanceRevision: r.PerformanceRevision, Generation: claim(r.Generation), Verification: verifiers, Performance: r.Observations, Requirements: r.Requirements, Constraints: r.Constraints, Budget: r.Budget, VerificationRanking: r.VerificationRanking, Independence: r.Independence, CatalogIdentity: o.Catalog.Identity()}})
 	if err != nil {
 		return nil, ErrInvestigation
 	}

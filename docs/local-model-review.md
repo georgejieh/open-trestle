@@ -425,6 +425,10 @@ The example permits five model turns in total, including the final generation an
 
 The tools list files, read inclusive line ranges and search for a literal string within the immutable snapshot. They do not run shell commands or regular expressions. The model's proposals carry opaque references that the host issued, and the controller checks each proposal against the source bindings and the remaining limits before it runs a tool. Each read or search is charged the full bytes of the file it loaded. Every string in the request, including tool results, is untrusted repository data (see [prompt-injection boundary](prompt-injection-boundary.md)).
 
+Each turn carries the earlier tool results in the order they were returned. The lines a read or search returns become a source of the next turn, and the tool result then omits their text. Each turn is held to the [context ceiling](#review-context) of the generation route. When the next turn would not fit, the host sends the oldest earlier results as references, one more at a time, until it fits. A reference names the artifact, the tool and its arguments, the paths it returned, its size and its first line. A result sent as a reference stays one for the rest of the run, and the model can ask for it again with the same call. The newest result is always sent in full, and a turn that does not fit even then is refused with [`route_context_insufficient`](#route-context-too-small).
+
+The investigation also tells the model which repository index context the first turn left out, as `investigation.omitted_sources`: at most 32 entries with their stage, reason, path and lines, and `omitted_sources_not_listed` for the rest. The result lists the same entries in `investigation.omitted_sources`, each with `read: true` when a later tool call returned any of its lines.
+
 If the effects on the model are unknown, persistence fails or the usage is uncertain, the run stops and is not replayed automatically. Running the command again is new paid work, not a recovery. The result includes every retained turn with its token counts, and `token_usage` sums the turns by role. An investigation run has no walkthrough and classifies no finding as pre-existing.
 
 ## Deletion-only changes
@@ -801,7 +805,7 @@ tokens: input=200 output=200 cached_input=0 over 2 route attempts
 tokens: unknown over 2 route attempts (not every attempt reported usage)
 ```
 
-The walkthrough's `tokens` object gives, for the generation stage (`finder`, or `specialist` with its `profile`) and the `checker`, the reported input as `budget_percent` of the generation request's ceiling and the cached share of that input as `cached_percent`. Each is absent when it is unknown. `confirmed_findings` counts the confirmed findings, and `evidence_not_sent` counts those whose verdict cites a source that the checker's request did not carry, which is a defect. With `--verbose`, text output adds one line after the token line, and a review set adds one line for each member:
+The walkthrough's `tokens` object gives, for the generation stage (`finder`, or `specialist` with its `profile`) and the `checker`, the reported input as `budget_percent` of the generation request's ceiling and the cached share of that input as `cached_percent`. Each is absent when it is unknown. `confirmed_findings` counts the confirmed findings, and `evidence_not_sent` counts those whose verdict cites a source that the checker's request did not carry, which is a defect. A direct review has no later stage that can ask for a source the context left out, so the question whether one asked does not apply to it; for investigation runs, see [snapshot investigation](#snapshot-investigation-opt-in). With `--verbose`, text output adds one line after the token line, and a review set adds one line for each member:
 
 ```text
 token budget: finder 4% of budget (0% cached), checker 3% of budget (0% cached); cited evidence sent for 1 of 1 confirmed finding

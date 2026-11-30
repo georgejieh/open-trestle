@@ -3,7 +3,9 @@ package localreview
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/georgejieh/open-trestle/artifact"
@@ -209,6 +211,7 @@ func (s *Session) rememberInvestigationResult(result Result) {
 				wire.Turns[index].EstimatedInputTokens = &copied
 			}
 		}
+		wire.OmittedSources = slices.Clone(wire.OmittedSources)
 		result.wire.Investigation = &wire
 	}
 	s.mu.Lock()
@@ -317,6 +320,63 @@ type investigationResultWire struct {
 	ScannedBytes      uint64                  `json:"scanned_bytes"`
 	ReturnedBytes     uint64                  `json:"returned_bytes"`
 	KnownCostMicroUSD uint64                  `json:"known_cost_micro_usd"`
+	// OmittedSources is the repository index context the initial context
+	// left out, each marked read when a later tool call returned any of its
+	// lines; OmittedSourcesNotListed counts the rest.
+	OmittedSources          []investigationOmittedWire `json:"omitted_sources,omitempty"`
+	OmittedSourcesNotListed int                        `json:"omitted_sources_not_listed,omitempty"`
+}
+
+type investigationOmittedWire struct {
+	Stage     string `json:"stage"`
+	Reason    string `json:"reason"`
+	Path      string `json:"path"`
+	StartLine int    `json:"start_line"`
+	EndLine   int    `json:"end_line"`
+	Read      bool   `json:"read"`
+}
+
+// omittedSourcesRead lists the omitted index context a recorded investigation
+// context names, each marked read when one of the tool results returned a
+// slice of the same path that shares a line with it.
+func (s *Session) omittedSourcesRead(ctx context.Context, scope audit.ReviewScope, contextPayload []byte, toolResults []string) ([]investigationOmittedWire, int, error) {
+	omitted, notListed, err := review.InvestigationOmittedSources(contextPayload)
+	if err != nil {
+		return nil, 0, ErrInvalidResult
+	}
+	var read []toolSlice
+	for _, identity := range toolResults {
+		value, err := s.store.Get(ctx, scope, identity, s.options.Clock.Now())
+		var result struct {
+			Sources []toolSlice `json:"sources"`
+		}
+		if err != nil || json.Unmarshal(value.Payload(), &result) != nil {
+			return nil, 0, ErrInvalidResult
+		}
+		read = append(read, result.Sources...)
+	}
+	return markOmittedRead(omitted, read), notListed, nil
+}
+
+// toolSlice is the path and lines of one slice a tool result returned.
+type toolSlice struct {
+	Path  string `json:"path"`
+	Start int    `json:"start_line"`
+	End   int    `json:"end_line"`
+}
+
+// markOmittedRead marks each omitted source read when a slice of the same
+// path shares a line with it.
+func markOmittedRead(omitted []review.InvestigationOmittedSource, read []toolSlice) []investigationOmittedWire {
+	values := []investigationOmittedWire{}
+	for _, source := range omitted {
+		value := investigationOmittedWire{Stage: source.Stage.String(), Reason: source.Reason, Path: source.Path, StartLine: source.StartLine, EndLine: source.EndLine}
+		value.Read = slices.ContainsFunc(read, func(r toolSlice) bool {
+			return r.Path == source.Path && r.Start <= source.EndLine && source.StartLine <= r.End
+		})
+		values = append(values, value)
+	}
+	return values
 }
 
 // projectInvestigation projects the investigation readback into result and
@@ -325,8 +385,8 @@ type investigationResultWire struct {
 // turn record, which has no known stage. It returns the token usage. The cost
 // is known when every claimed attempt has a known settlement and the sum is the
 // route owner's own settled total.
-func (s *Session) projectInvestigation(result *Result, prepared runtimecatalog.PreparedReviewRun, state controlplane.ReviewRunState, view modelhandler.InvestigationPipelineReadback, events []audit.Event, claims []string, settled func(string) bool) (TokenUsage, error) {
-	recorded, err := s.projectInvestigationTurns(result, prepared, state, view, events)
+func (s *Session) projectInvestigation(ctx context.Context, result *Result, prepared runtimecatalog.PreparedReviewRun, state controlplane.ReviewRunState, view modelhandler.InvestigationPipelineReadback, events []audit.Event, claims []string, settled func(string) bool) (TokenUsage, error) {
+	recorded, err := s.projectInvestigationTurns(ctx, result, prepared, state, view, events)
 	if err != nil {
 		return TokenUsage{}, err
 	}
@@ -345,7 +405,7 @@ func (s *Session) projectInvestigation(result *Result, prepared runtimecatalog.P
 	return account.tokens, nil
 }
 
-func (s *Session) projectInvestigationTurns(result *Result, prepared runtimecatalog.PreparedReviewRun, state controlplane.ReviewRunState, view modelhandler.InvestigationPipelineReadback, events []audit.Event) (map[string]recordedAttempt, error) {
+func (s *Session) projectInvestigationTurns(ctx context.Context, result *Result, prepared runtimecatalog.PreparedReviewRun, state controlplane.ReviewRunState, view modelhandler.InvestigationPipelineReadback, events []audit.Event) (map[string]recordedAttempt, error) {
 	w := &result.wire
 	wire := w.Investigation
 	policy := s.investigation.profile.Policy()
@@ -379,6 +439,7 @@ func (s *Session) projectInvestigationTurns(result *Result, prepared runtimecata
 		}
 	}
 	requests, toolResults := map[string]bool{}, map[string]bool{}
+	ordered := []string{}
 	previous, knownCost := "", uint64(0)
 	for _, turn := range turns {
 		record, value := turn.Record(), turn.Artifact()
@@ -414,6 +475,7 @@ func (s *Session) projectInvestigationTurns(result *Result, prepared runtimecata
 				return nil, ErrInvalidResult
 			}
 			toolResults[identity] = true
+			ordered = append(ordered, identity)
 		}
 		turnWire := investigationTurnWire{Identity: record.Identity(), Artifact: value.Identity(), Previous: record.PreviousTurnIdentity(), Request: record.RequestIdentity(), Authorization: authorization, Outcome: outcome, Reconciliation: reconciliation, Route: record.Authorization().RouteRecordIdentity(), ActualCostMicroUSD: cost.TotalCostMicroUSD(), InputTokens: uint64(usage.InputTokens()), OutputTokens: uint64(usage.OutputTokens()), CachedInputTokens: uint64(usage.CachedInputTokens()), ToolResults: links}
 		if observed, _ := s.routeFailures.dispatchedAttempt(authorization); observed.estimated {
@@ -445,6 +507,11 @@ func (s *Session) projectInvestigationTurns(result *Result, prepared runtimecata
 		w.CandidateBatch = generation.Candidates().Identity()
 		wire.GenerationInput = generation.InputArtifact().Identity()
 		wire.FinalContext = generation.ContextArtifact().Identity()
+		omitted, notListed, err := s.omittedSourcesRead(ctx, prepared.Plan().Scope(), generation.ContextArtifact().Payload(), ordered)
+		if err != nil {
+			return nil, err
+		}
+		wire.OmittedSources, wire.OmittedSourcesNotListed = omitted, notListed
 		for _, candidate := range generation.Candidates().Findings() {
 			w.CandidateIDs = append(w.CandidateIDs, candidate.Identity())
 		}

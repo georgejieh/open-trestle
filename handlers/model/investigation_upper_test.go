@@ -207,7 +207,7 @@ func (m *upperModel) DispatchRoute(ctx context.Context, r gateway.RouteDispatchR
 		}
 		result = map[string]any{"schema_version": 1, "verdicts": []any{map[string]any{"candidate_id": p.Candidates[0].ID, "outcome": "verified", "severity": "high", "rationale": "The unguarded division is enabled for zero requests by the cited source.", "evidence_ids": ids}}}
 	} else {
-		if p.Schema != 6 || p.Investigation.Mode != "fixed_generation_route_v1" || p.Investigation.Pin != r.Authorization().RouteRecordIdentity() {
+		if p.Schema != 8 || p.Investigation.Mode != "fixed_generation_route_v1" || p.Investigation.Pin != r.Authorization().RouteRecordIdentity() {
 			m.t.Fatal("generation did not bind explicit actual fixed route")
 		}
 		ref := ""
@@ -816,8 +816,8 @@ func TestInvestigationUpperCarriesRemovedLinesWithoutAHeadRead(t *testing.T) {
 	if first.ScannedBytes() != uint64(len(upperInitial)) {
 		t.Fatalf("scan charged %d bytes, want only the head file", first.ScannedBytes())
 	}
-	if len(a.packets) == 0 || a.packets[0].Schema != 6 {
-		t.Fatal("investigation did not send a version 6 request")
+	if len(a.packets) == 0 || a.packets[0].Schema != 8 {
+		t.Fatal("investigation did not send a version 8 request")
 	}
 	found := false
 	for _, source := range a.packets[0].Sources {

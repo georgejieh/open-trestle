@@ -252,7 +252,44 @@ func (c *Investigation) buildContext(turn uint8, prior gateway.InvestigationTurn
 		}
 		state.Results = append(state.Results, annotation)
 	}
-	return review.NewInvestigationGenerationContext(c.binding, packet, snapshot, state)
+	// A turn that does not fit the generation route's context ceiling sends
+	// its oldest results as references, one more at a time, until it fits or
+	// only the newest is sent in full. A result once sent as a reference stays
+	// one.
+	state.ReferencedResults = c.referenced
+	for {
+		value, err := review.NewInvestigationGenerationContext(c.binding, packet, snapshot, state)
+		if err != nil {
+			return review.InvestigationGenerationContext{}, err
+		}
+		if len(state.Results) == 0 || int(state.ReferencedResults) == len(state.Results)-1 || c.fitsContext(value) {
+			c.referenced = state.ReferencedResults
+			return value, nil
+		}
+		state.ReferencedResults++
+	}
+}
+
+// fitsContext reports whether a generation turn is within the fixed
+// generation route's context ceiling at the route's current token ratio,
+// measured as the route owner plans the turn.
+func (c *Investigation) fitsContext(value review.InvestigationGenerationContext) bool {
+	request, err := value.ProviderRequest()
+	if err != nil {
+		return false
+	}
+	r := c.options.Routing
+	format := uint32(0)
+	if measure := responseFormatBytes(r.GenerationTransport); measure != nil {
+		format = measure(request)
+	}
+	budget, err := gateway.InvestigationTurnCostBudget(r.Budget, request, review.ModelRequestSystemChannelBytes(request), format, r.Budget.MaxCostMicroUSD())
+	if err != nil {
+		return false
+	}
+	route := r.Generation.ResolvedRecord()
+	estimate := c.options.Tokens.Ratio(route.RouteRegistryRecord().RouteCandidateDeclaration().RouteCapabilityDeclaration().RouteReference()).Estimate(uint64(budget.EstimatedInputTokens()))
+	return gateway.CheckResolvedRouteTokenCapacity(route, budget, estimate) == nil
 }
 func (c *Investigation) contextArtifact(value review.InvestigationGenerationContext, at time.Time) (artifact.Artifact, error) {
 	request, err := value.ProviderRequest()

@@ -53,7 +53,7 @@ func TestRecordedInvestigationTurnTransportBytesMeasureTheRequestContract(t *tes
 		t.Fatal(err)
 	}
 	earlierVerification := bytes.Replace(rawVerification.Payload(), []byte(`"schema_version":12`), []byte(`"schema_version":11`), 1)
-	v5Investigation := bytes.Replace(investigation.Payload(), []byte(`"schema_version":6`), []byte(`"schema_version":5`), 1)
+	earlierInvestigation := bytes.Replace(investigation.Payload(), []byte(`"schema_version":8`), []byte(`"schema_version":7`), 1)
 	cases := []struct {
 		name           string
 		request        provider.Request
@@ -73,12 +73,12 @@ func TestRecordedInvestigationTurnTransportBytesMeasureTheRequestContract(t *tes
 	tampered := bytes.Replace(envelope.Payload(), []byte(`"schema_version":1`), []byte(`"schema_version":2`), 1)
 	for name, request := range map[string]provider.Request{
 		"version 4 investigation":              recordedTransportRequest(t, recordedInvestigationV4(t, investigation.Payload())),
-		"version 5 investigation":              recordedTransportRequest(t, v5Investigation),
+		"version 7 investigation":              recordedTransportRequest(t, earlierInvestigation),
 		"version 11 verification envelope":     recordedLocalEnvelope(t, earlierVerification, scope),
 		"tampered local verification envelope": recordedTransportRequest(t, tampered),
 		"foreign envelope scope":               recordedLocalEnvelope(t, rawVerification.Payload(), string(bytes.Repeat([]byte("f"), 64))),
 		"no trusted contract":                  recordedTransportRequest(t, []byte(`{"contract":"other"}`)),
-		"sanitized-shaped opaque":              recordedTransportRequest(t, []byte(`{"contract":"open-trestle/review-context-packet","schema_version":6}`)),
+		"sanitized-shaped opaque":              recordedTransportRequest(t, []byte(`{"contract":"open-trestle/review-context-packet","schema_version":8}`)),
 	} {
 		t.Run(name, func(t *testing.T) {
 			if system, format, err := RecordedInvestigationTurnTransportBytes(request); err == nil || system != 0 || format != 0 {

@@ -8,8 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -30,7 +32,7 @@ const investigationSchemaIdentity = "77367fd94611f87d36e4490729096db927b8d27b9d6
 const investigationInstructionsIdentity = "990e881d4038ea3c222c4c0aed5b6dad7dbff547faa5f30ff067b3ac18072c8c"
 
 // investigationContractIdentity pins the investigation contract text.
-const investigationContractIdentity = "dd2f63c1863cb4398a73fa7d516fc35c9c60668e7036284092efb5e698a818fc"
+const investigationContractIdentity = "0cfab740b4ded09eea9be0da947e1dc242c7e5447444c21f5786ec0f90739ef2"
 
 func InvestigationOutputSchema() []byte { return reviewschema.InvestigationOutputSchema() }
 
@@ -66,6 +68,77 @@ type InvestigationContextBindingOptions struct {
 	InitialSnapshot                                    ReviewSnapshot
 	Deadline                                           time.Time
 	Routing                                            InvestigationContextRouting
+	// OmittedSources lists, at most MaxInvestigationOmittedSources of them,
+	// the repository index context the initial context left out;
+	// OmittedSourcesNotListed counts the rest.
+	OmittedSources          []InvestigationOmittedSource
+	OmittedSourcesNotListed int
+}
+
+// MaxInvestigationOmittedSources bounds the omitted index context an
+// investigation lists by path and lines.
+const MaxInvestigationOmittedSources = 32
+
+// InvestigationOmittedSource is repository index context that the initial
+// context left out: its stage, the omission reason and the lines it names.
+type InvestigationOmittedSource struct {
+	Stage              ContextStage
+	Reason, Path       string
+	StartLine, EndLine int
+}
+
+// validInvestigationOmittedSources checks the listed omissions' closed tokens,
+// paths and lines, and the bound on the list.
+func validInvestigationOmittedSources(values []InvestigationOmittedSource, notListed int) bool {
+	if len(values) > MaxInvestigationOmittedSources || notListed < 0 || notListed > maxManifestCount {
+		return false
+	}
+	for _, value := range values {
+		if !indexContextStage(value.Stage.String()) || !slices.Contains(contextManifestOmissionReasons, value.Reason) || value.Path == "" || len(value.Path) > 4096 || !utf8.ValidString(value.Path) || value.StartLine < 1 || value.EndLine < value.StartLine {
+			return false
+		}
+	}
+	return true
+}
+
+type investigationOmittedWire struct {
+	Stage     string `json:"stage"`
+	Reason    string `json:"reason"`
+	Path      string `json:"path"`
+	StartLine int    `json:"start_line"`
+	EndLine   int    `json:"end_line"`
+}
+
+func investigationOmittedWires(values []InvestigationOmittedSource) []investigationOmittedWire {
+	wires := make([]investigationOmittedWire, 0, len(values))
+	for _, value := range values {
+		wires = append(wires, investigationOmittedWire{Stage: value.Stage.String(), Reason: value.Reason, Path: value.Path, StartLine: value.StartLine, EndLine: value.EndLine})
+	}
+	return wires
+}
+
+// InvestigationOmittedSources reads the omitted index context that a recorded
+// investigation context lists, and the count of the rest.
+func InvestigationOmittedSources(payload []byte) ([]InvestigationOmittedSource, int, error) {
+	var wire struct {
+		Contract      string `json:"contract"`
+		SchemaVersion int    `json:"schema_version"`
+		Investigation struct {
+			OmittedSources []investigationOmittedWire `json:"omitted_sources"`
+			NotListed      int                        `json:"omitted_sources_not_listed"`
+		} `json:"investigation"`
+	}
+	if len(payload) == 0 || len(payload) > maxProviderContextPacketBytes || json.Unmarshal(payload, &wire) != nil || wire.Contract != "open-trestle/review-context-packet" || wire.SchemaVersion != investigationContextVersion {
+		return nil, 0, ErrInvestigationContext
+	}
+	values := []InvestigationOmittedSource{}
+	for _, omitted := range wire.Investigation.OmittedSources {
+		values = append(values, InvestigationOmittedSource{Stage: stageByName(omitted.Stage), Reason: omitted.Reason, Path: omitted.Path, StartLine: omitted.StartLine, EndLine: omitted.EndLine})
+	}
+	if !validInvestigationOmittedSources(values, wire.Investigation.NotListed) {
+		return nil, 0, ErrInvestigationContext
+	}
+	return values, wire.Investigation.NotListed, nil
 }
 
 // InvestigationContextBinding seals caller data without establishing source custody.
@@ -83,7 +156,7 @@ func NewInvestigationContextBinding(o InvestigationContextBindingOptions) (Inves
 			return InvestigationContextBinding{}, ErrInvestigationContext
 		}
 	}
-	if !investigationPacketMatches(o.InitialContext, o.InitialSnapshot, o.Scope.Identity(), o.HeadManifestIdentity) {
+	if !investigationPacketMatches(o.InitialContext, o.InitialSnapshot, o.Scope.Identity(), o.HeadManifestIdentity) || !validInvestigationOmittedSources(o.OmittedSources, o.OmittedSourcesNotListed) {
 		return InvestigationContextBinding{}, ErrInvestigationContext
 	}
 	// An investigation starts from changed code: a changed hunk, or the
@@ -143,6 +216,7 @@ func NewInvestigationContextBinding(o InvestigationContextBindingOptions) (Inves
 	})
 	o.InitialContext = cloneInvestigationPacket(o.InitialContext)
 	o.InitialSnapshot = cloneInvestigationSnapshot(o.InitialSnapshot)
+	o.OmittedSources = slices.Clone(o.OmittedSources)
 	o.Deadline = time.UnixMilli(o.Deadline.UnixMilli()).UTC()
 	value := InvestigationContextBinding{options: o}
 	value.identity = deriveInvestigationBinding(o)
@@ -178,7 +252,7 @@ func deriveInvestigationBinding(o InvestigationContextBindingOptions) string {
 			zones = append(zones, z.String())
 		}
 	}
-	encoded, _ := json.Marshal([]any{"open-trestle/investigation-session", 1, "fixed_generation_route_v1", o.HostSessionIdentity, o.Scope.Identity(), o.Policy.Identity(), o.HeadSnapshotArtifactIdentity, o.HeadSnapshotIdentity, o.HeadManifestIdentity, o.HeadRevisionIdentity, o.InitialContext.Identity(), o.InitialSnapshot.Identity(), o.Deadline.UnixMilli(), o.Routing.CatalogIdentity, o.Routing.RegistryRevision, o.Routing.PerformanceRevision, investigationRouteDescriptor(o.Routing.Generation), verifiers, performance, o.Routing.VerificationRanking.Identity(), o.Routing.Independence.Identity(), o.Routing.Requirements.MinContextTokens(), o.Routing.Requirements.MinOutputTokens(), features, string(o.Routing.Constraints.Classification()), zones, o.Routing.Constraints.ContentLoggingAllowed(), o.Routing.Budget.EstimatedInputTokens(), o.Routing.Budget.MaxOutputTokens(), o.Routing.Budget.MaxCostMicroUSD()})
+	encoded, _ := json.Marshal([]any{"open-trestle/investigation-session", 2, investigationOmittedWires(o.OmittedSources), o.OmittedSourcesNotListed, "fixed_generation_route_v1", o.HostSessionIdentity, o.Scope.Identity(), o.Policy.Identity(), o.HeadSnapshotArtifactIdentity, o.HeadSnapshotIdentity, o.HeadManifestIdentity, o.HeadRevisionIdentity, o.InitialContext.Identity(), o.InitialSnapshot.Identity(), o.Deadline.UnixMilli(), o.Routing.CatalogIdentity, o.Routing.RegistryRevision, o.Routing.PerformanceRevision, investigationRouteDescriptor(o.Routing.Generation), verifiers, performance, o.Routing.VerificationRanking.Identity(), o.Routing.Independence.Identity(), o.Routing.Requirements.MinContextTokens(), o.Routing.Requirements.MinOutputTokens(), features, string(o.Routing.Constraints.Classification()), zones, o.Routing.Constraints.ContentLoggingAllowed(), o.Routing.Budget.EstimatedInputTokens(), o.Routing.Budget.MaxOutputTokens(), o.Routing.Budget.MaxCostMicroUSD()})
 	return investigationContextDigest(encoded)
 }
 
@@ -376,11 +450,15 @@ func consumeInvestigationAnnotation(d *json.Decoder, depth int) bool {
 	return false
 }
 
+// InvestigationContextState is one turn's state. ReferencedResults is how many
+// of the oldest Results the turn sends as references instead of in full; the
+// newest result is always sent in full.
 type InvestigationContextState struct {
 	Turn                                             uint8
 	PreviousRequestIdentity, PreviousOutcomeIdentity string
 	NewResultArtifactIdentities                      []string
 	Results                                          []InvestigationResultAnnotation
+	ReferencedResults                                uint8
 	ScannedBytes, ReturnedBytes                      uint64
 	ToolCallsUsed                                    uint8
 }
@@ -437,10 +515,17 @@ func NewInvestigationGenerationContext(binding InvestigationContextBinding, sele
 			return InvestigationGenerationContext{}, ErrInvestigationContext
 		}
 	}
+	carried := map[string]string{}
+	for _, source := range selected.sources {
+		carried[source.ReferenceID()] = source.content
+	}
 	seen := map[string]bool{}
 	results := make([]any, 0, len(state.Results))
 	var payloadBytes uint64
-	for _, annotation := range state.Results {
+	if len(state.Results) == 0 && state.ReferencedResults != 0 || len(state.Results) > 0 && int(state.ReferencedResults) >= len(state.Results) {
+		return InvestigationGenerationContext{}, ErrInvestigationContext
+	}
+	for index, annotation := range state.Results {
 		if !validCandidateDigest(annotation.artifactIdentity) || seen[annotation.artifactIdentity] || uint64(len(annotation.payload)) > p.MaxResultBytes() {
 			return InvestigationGenerationContext{}, ErrInvestigationContext
 		}
@@ -452,6 +537,11 @@ func NewInvestigationGenerationContext(binding InvestigationContextBinding, sele
 		value, err := investigationAnnotationObject([]byte(annotation.payload))
 		if err != nil {
 			return InvestigationGenerationContext{}, ErrInvestigationContext
+		}
+		if index < int(state.ReferencedResults) {
+			value = investigationResultReference(len(annotation.payload), value)
+		} else {
+			omitCarriedContent(value, carried)
 		}
 		value["artifact_identity"] = annotation.artifactIdentity
 		value["risk_flags"] = contextRiskTokens(investigationResultRisks(value))
@@ -492,7 +582,7 @@ func encodeInvestigationContext(value InvestigationGenerationContext, results []
 	}
 	set := func(key string, v any) { wire[key], _ = json.Marshal(v) }
 	set("schema_version", investigationContextVersion)
-	// Investigation version 6 sends its contract only in the trusted system
+	// An investigation context sends its contract only in the trusted system
 	// channel; the payload binds it by instructions_identity and carries no
 	// instruction prose.
 	delete(wire, "instructions")
@@ -508,12 +598,142 @@ func encodeInvestigationContext(value InvestigationGenerationContext, results []
 	}
 	o, s := value.binding.options, value.state
 	snapshotRef := investigationContextDigest(mustInvestigationJSON([]any{"open-trestle/investigation-snapshot-ref", 1, value.binding.Identity(), o.Scope.Identity(), o.HeadSnapshotArtifactIdentity, o.HeadSnapshotIdentity}))
-	set("investigation", map[string]any{"session_identity": value.binding.Identity(), "policy_identity": o.Policy.Identity(), "routing_mode": "fixed_generation_route_v1", "generation_route_record_identity": o.Routing.Generation.Record.Identity(), "snapshot_artifact_identity": o.HeadSnapshotArtifactIdentity, "snapshot_identity": o.HeadSnapshotIdentity, "manifest_identity": o.HeadManifestIdentity, "initial_context_identity": o.InitialContext.Identity(), "initial_selected_snapshot_identity": o.InitialSnapshot.Identity(), "snapshot_ref": snapshotRef, "turn": s.Turn, "previous_request_identity": s.PreviousRequestIdentity, "previous_outcome_identity": s.PreviousOutcomeIdentity, "previous_tool_result_identities": s.NewResultArtifactIdentities, "memory_state": "empty_not_ingested", "scanned_bytes": s.ScannedBytes, "returned_bytes": s.ReturnedBytes, "tool_calls_used": s.ToolCallsUsed, "tool_results": results})
-	encoded, err := json.Marshal(wire)
-	if err != nil || len(encoded) == 0 || len(encoded) > maxProviderContextPacketBytes {
+	set("investigation", investigationStateWire{SessionIdentity: value.binding.Identity(), PolicyIdentity: o.Policy.Identity(), RoutingMode: "fixed_generation_route_v1", GenerationRouteRecordIdentity: o.Routing.Generation.Record.Identity(),
+		SnapshotArtifactIdentity: o.HeadSnapshotArtifactIdentity, SnapshotIdentity: o.HeadSnapshotIdentity, ManifestIdentity: o.HeadManifestIdentity, InitialContextIdentity: o.InitialContext.Identity(), InitialSelectedSnapshotIdentity: o.InitialSnapshot.Identity(),
+		SnapshotRef: snapshotRef, MemoryState: "empty_not_ingested", OmittedSources: investigationOmittedWires(o.OmittedSources), OmittedSourcesNotListed: o.OmittedSourcesNotListed, ToolResults: results, Turn: s.Turn, PreviousRequestIdentity: s.PreviousRequestIdentity, PreviousOutcomeIdentity: s.PreviousOutcomeIdentity,
+		PreviousToolResultIdentities: s.NewResultArtifactIdentities, ScannedBytes: s.ScannedBytes, ReturnedBytes: s.ReturnedBytes, ToolCallsUsed: s.ToolCallsUsed, ReferencedResults: s.ReferencedResults})
+	var encoded bytes.Buffer
+	encoded.WriteByte('{')
+	for _, key := range investigationContextKeys {
+		field, ok := wire[key]
+		if !ok {
+			continue
+		}
+		if encoded.Len() > 1 {
+			encoded.WriteByte(',')
+		}
+		encoded.Write(mustInvestigationJSON(key))
+		encoded.WriteByte(':')
+		encoded.Write(field)
+		delete(wire, key)
+	}
+	encoded.WriteByte('}')
+	if len(wire) != 0 || !json.Valid(encoded.Bytes()) || encoded.Len() > maxProviderContextPacketBytes {
 		return nil, ErrInvestigationContext
 	}
-	return encoded, nil
+	return encoded.Bytes(), nil
+}
+
+// investigationContextKeys orders an investigation context's fields so that
+// each turn of a run extends the one before it: the contract and output
+// schema, the authorities, the sources and the rest of the review's context,
+// the identities of the run, then the investigation state, whose tool results
+// come before the turn's own fields.
+var investigationContextKeys = []string{
+	"contract", "schema_version", "task", "output_schema_identity", "instructions_identity", "output_schema",
+	"source_authority", "memory_authority", "tool_calls", "limits", "sources", "source_omissions", "memory", "additional_memory",
+	"stated_intent", "pattern_hygiene", "repository_checks", "check_runs", "specialist",
+	"source_coverage", "source_selection_identity", "context_manifest", "review_scope_identity", "memory_scope_identity", "snapshot_identity",
+	"investigation",
+}
+
+type investigationStateWire struct {
+	SessionIdentity                 string                     `json:"session_identity"`
+	PolicyIdentity                  string                     `json:"policy_identity"`
+	RoutingMode                     string                     `json:"routing_mode"`
+	GenerationRouteRecordIdentity   string                     `json:"generation_route_record_identity"`
+	SnapshotArtifactIdentity        string                     `json:"snapshot_artifact_identity"`
+	SnapshotIdentity                string                     `json:"snapshot_identity"`
+	ManifestIdentity                string                     `json:"manifest_identity"`
+	InitialContextIdentity          string                     `json:"initial_context_identity"`
+	InitialSelectedSnapshotIdentity string                     `json:"initial_selected_snapshot_identity"`
+	SnapshotRef                     string                     `json:"snapshot_ref"`
+	MemoryState                     string                     `json:"memory_state"`
+	OmittedSources                  []investigationOmittedWire `json:"omitted_sources,omitempty"`
+	OmittedSourcesNotListed         int                        `json:"omitted_sources_not_listed,omitempty"`
+	ToolResults                     []any                      `json:"tool_results"`
+	Turn                            uint8                      `json:"turn"`
+	PreviousRequestIdentity         string                     `json:"previous_request_identity"`
+	PreviousOutcomeIdentity         string                     `json:"previous_outcome_identity"`
+	PreviousToolResultIdentities    []string                   `json:"previous_tool_result_identities"`
+	ScannedBytes                    uint64                     `json:"scanned_bytes"`
+	ReturnedBytes                   uint64                     `json:"returned_bytes"`
+	ToolCallsUsed                   uint8                      `json:"tool_calls_used"`
+	ReferencedResults               uint8                      `json:"referenced_results,omitempty"`
+}
+
+// maxReferenceFirstLineBytes bounds the first line a reference shows.
+const maxReferenceFirstLineBytes = 160
+
+// investigationResultReference is what a turn sends in place of an earlier
+// tool result of payloadBytes bytes: the tool and the arguments it was called
+// with, the paths of the slices it returned, its size and the first line of
+// its first slice. The tool can be called again with the same arguments.
+func investigationResultReference(payloadBytes int, value map[string]any) map[string]any {
+	reference := map[string]any{"reference": true, "tool": value["tool"], "result_bytes": payloadBytes}
+	for _, key := range []string{"file_ref", "file_refs", "start_line", "end_line", "literal"} {
+		switch field := value[key].(type) {
+		case string:
+			if field != "" {
+				reference[key] = field
+			}
+		case []any:
+			if len(field) > 0 {
+				reference[key] = field
+			}
+		case json.Number:
+			if field.String() != "0" {
+				reference[key] = field
+			}
+		}
+	}
+	paths := []string{}
+	entries, _ := value["sources"].([]any)
+	for index, entry := range entries {
+		slice, _ := entry.(map[string]any)
+		if path, ok := slice["path"].(string); ok && !slices.Contains(paths, path) {
+			paths = append(paths, path)
+		}
+		if content, ok := slice["content"].(string); ok && index == 0 {
+			if line, _, _ := strings.Cut(content, "\n"); line != "" {
+				reference["first_line"] = truncateUTF8(strings.TrimSuffix(line, "\r"), maxReferenceFirstLineBytes)
+			}
+		}
+	}
+	if len(paths) > 0 {
+		reference["paths"] = paths
+	}
+	return reference
+}
+
+// truncateUTF8 cuts text to at most limit bytes on a character boundary.
+func truncateUTF8(text string, limit int) string {
+	if len(text) <= limit {
+		return text
+	}
+	for limit > 0 && !utf8.RuneStart(text[limit]) {
+		limit--
+	}
+	return text[:limit]
+}
+
+// omitCarriedContent removes the content of each slice in a tool result's
+// sources that the context's sources carry under the same source_id with the
+// same text, so that text is sent once. A slice the selection left out keeps
+// its content.
+func omitCarriedContent(value map[string]any, carried map[string]string) {
+	entries, _ := value["sources"].([]any)
+	for _, entry := range entries {
+		slice, ok := entry.(map[string]any)
+		if !ok {
+			continue
+		}
+		id, _ := slice["binding_identity"].(string)
+		content, _ := slice["content"].(string)
+		if text, ok := carried[id]; ok && text == content {
+			delete(slice, "content")
+		}
+	}
 }
 
 // investigationResultRisks applies the source risk rules to one raw tool result

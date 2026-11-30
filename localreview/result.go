@@ -623,7 +623,7 @@ func (s *Session) readResult(ctx context.Context, p runtimecatalog.PreparedRevie
 			return Result{}, ErrInvalidResult
 		}
 		var err error
-		if tokens, err = s.projectInvestigation(&result, p, state, view, events, claimed, settled); err != nil {
+		if tokens, err = s.projectInvestigation(ctx, &result, p, state, view, events, claimed, settled); err != nil {
 			return Result{}, err
 		}
 		verification, hasVerification = view.Verification()

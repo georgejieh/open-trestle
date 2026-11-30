@@ -183,7 +183,7 @@ func requireInvestigationSessionReceipt(t *testing.T, prepared runtimecatalog.Pr
 		delete(reconciled, turn.Reconciliation)
 		if i < 4 {
 			state := capture.packet.Investigation
-			if capture.packet.Task != "candidate_generation" || capture.packet.Version != 6 || state.Turn != uint32(i+1) || state.Session != captures[0].packet.Investigation.Session {
+			if capture.packet.Task != "candidate_generation" || capture.packet.Version != 8 || state.Turn != uint32(i+1) || state.Session != captures[0].packet.Investigation.Session {
 				t.Fatal("actual generation turns lost their one-run investigation identity")
 			}
 			if i > 0 {

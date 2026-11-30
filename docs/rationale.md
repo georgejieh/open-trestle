@@ -136,3 +136,11 @@ much of it can be reused.
   the limits, which follow the route's token ratio, the memory retrieval and
   the identities. The discussion message comes last. Each request can then
   reuse almost all of the one before it.
+- An investigation turn puts the sources before the tool results and keeps the
+  earlier results in the order they were returned, so each turn extends the
+  one before it. A read adds the lines it read as a source, so the turn after
+  a read shares the one before it through its sources; the tool result then
+  leaves out that text rather than send it twice. Earlier results become
+  references only when a turn would not fit its ceiling, because each
+  conversion changes bytes that the next turn would otherwise reuse, and a
+  reference never turns back into full text, so the change happens once.

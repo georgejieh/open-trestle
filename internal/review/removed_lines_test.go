@@ -268,7 +268,7 @@ func TestInvestigationRequestCarriesRemovedLines(t *testing.T) {
 	}
 	payload := request.Payload()
 	source, ok := sourceWires(t, payload)[removed.ReferenceID()]
-	if !ok || source.Stage != "removed_lines" || source.Path != "a.go" || source.StartLine != 1 || source.EndLine != 1 || len(source.RiskFlags) != 0 || string(modelContractFields(t, payload)["schema_version"]) != "6" {
+	if !ok || source.Stage != "removed_lines" || source.Path != "a.go" || source.StartLine != 1 || source.EndLine != 1 || len(source.RiskFlags) != 0 || string(modelContractFields(t, payload)["schema_version"]) != "8" {
 		t.Fatalf("investigation removed_lines source=%+v", source)
 	}
 	if system, err := TrustedModelRequestInstructions(payload); err != nil || system != investigationContract {
