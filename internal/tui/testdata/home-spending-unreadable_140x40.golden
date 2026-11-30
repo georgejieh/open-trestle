@@ -37,4 +37,4 @@
  │   valid                                               │ │                                                                              │
  │ → trestle usage                                       │ │                                                                              │
  ╰───────────────────────────────────────────────────────╯ ╰──────────────────────────────────────────────────────────────────────────────╯
- r review  f findings  enter open  U update  s setup  k keys  u spending  d doctor  ? help  q quit
+ r review  f findings  s setup  d doctor  / commands  U update  ? help  q quit

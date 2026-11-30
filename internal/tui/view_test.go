@@ -276,6 +276,29 @@ func testScreens() map[string]func(t *testing.T) *app {
 			a.key("d")
 			return a
 		},
+		"commands": func(t *testing.T) *app {
+			a, _ := goldenApp(t, manyReviews())
+			a.Update(press("/"))
+			a.Update(press("down"))
+			return a
+		},
+		"commands-filtered": func(t *testing.T) *app {
+			a, _ := goldenApp(t, manyReviews())
+			a.Update(press("/"))
+			typeText(a, "re")
+			return a
+		},
+		"commands-nothing": func(t *testing.T) *app {
+			a, _ := goldenApp(t, manyReviews())
+			a.Update(press("/"))
+			typeText(a, "zzz")
+			return a
+		},
+		"commands-no-setup": func(t *testing.T) *app {
+			a, _ := goldenApp(t, reviewapp.Home{Title: "calc", Change: "fix/divide → main", Rows: []reviewapp.Row{{Label: "Setup", Value: "none yet", State: "fail", Next: []string{"trestle init"}}}})
+			a.Update(press("/"))
+			return a
+		},
 		"help": func(t *testing.T) *app {
 			a, _ := goldenApp(t, readyHome())
 			a.Update(press("?"))

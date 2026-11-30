@@ -18,42 +18,21 @@ import (
 // in the history.
 var homeRowsHidden = []string{"Repository", "Spending", "Last run"}
 
+// homeKey runs a key of the home screen, or of the commands list while it shows.
 func (a *app) homeKey(pressed string) tea.Cmd {
+	if a.palette.open {
+		return a.paletteKey(pressed)
+	}
+	if pressed == "/" {
+		a.palette = paletteState{open: true}
+		return nil
+	}
+	if index := slices.IndexFunc(homeCommands, func(command homeCommand) bool { return command.key == pressed }); index >= 0 {
+		return homeCommands[index].run(a)
+	}
 	switch pressed {
-	case "q":
-		return a.quit()
 	case "esc":
 		a.problem, a.hint = "", ""
-	case "r":
-		if a.run != nil {
-			a.current = screenReview
-			return nil
-		}
-		if !a.home.Ready {
-			a.status = "set up this repository first: press s"
-			return nil
-		}
-		a.checks, a.modelChecks = a.defaultChecks(), false
-		a.current = screenStart
-	case "f":
-		if record, ok := a.lastReview(); ok {
-			a.openFindings(record)
-			return a.loadSource()
-		}
-		a.status = "no review yet: press r"
-	case "s":
-		return a.runCommand("init")
-	case "k":
-		return a.runCommand("keys")
-	case "u":
-		return a.runCommand("usage")
-	case "U":
-		if a.updateAvailable() {
-			return a.runCommand("update")
-		}
-	case "d":
-		a.current, a.checking = screenDoctor, true
-		return a.loadDoctor()
 	case "up":
 		a.homeCursor = max(a.homeCursor-1, 0)
 	case "down":
@@ -94,16 +73,19 @@ func (a *app) defaultChecks() string {
 }
 
 func (a *app) homeView() string {
+	if a.palette.open {
+		return a.paletteView()
+	}
 	title, detail := a.home.Title, a.home.Change
 	if !a.homeLoaded {
 		title, detail = "", "reading this repository"
 	}
-	keys := []key{{"r", "review"}, {"f", "findings"}, {"enter", "open"}, {"s", "setup"}, {"k", "keys"}, {"u", "spending"}, {"d", "doctor"}, {"?", "help"}, {"q", "quit"}}
+	keys := []key{{"r", "review"}, {"f", "findings"}, {"s", "setup"}, {"d", "doctor"}, {"/", "commands"}, {"?", "help"}, {"q", "quit"}}
 	if a.updateAvailable() {
-		keys = slices.Insert(keys, 3, key{"U", "update"})
+		keys = slices.Insert(keys, 5, key{"U", "update"})
 	}
-	if a.homeLoaded && !a.home.Ready {
-		keys = []key{{"s", "set up"}, {"d", "doctor"}, {"?", "help"}, {"q", "quit"}}
+	if a.needsSetup() {
+		keys = []key{{"s", "set up"}, {"d", "doctor"}, {"/", "commands"}, {"?", "help"}, {"q", "quit"}}
 	}
 	status := a.status
 	if status == "" && a.run != nil {
