@@ -78,7 +78,17 @@ saved files, in five steps:
 1. **Where models run:** the provider, a model server found on this machine, and
    the API key. When the setup opens, the page looks for model servers on this
    machine, and This machine shows what it found, such as Found Ollama. It sends
-   no request off this machine before you pick a provider.
+   no request off this machine before you pick a provider. With the
+   [ChatGPT plan](remote-model-review.md#chatgpt-plan), **Continue with
+   ChatGPT** signs in as `trestle init` does: `trestle ui` opens OpenAI's
+   sign-in page in your browser, and the page waits until you are signed in,
+   with **Cancel sign-in** to stop. A sign-in that does not finish within ten
+   minutes ends. The page then shows the account by its tag, never its email,
+   with **Sign out**, which revokes the sign-in as
+   `trestle keys sign-out chatgpt` does. An account already signed in on this
+   machine is used without a new sign-in; others are listed with **Use** or
+   **Sign in again**. "Using ChatGPT plan" and **Manage usage** say where usage
+   counts.
 2. **Models:** the finder and the checker, from the provider's model list with
    the families, limits and prices it reports, and any limit or price it does
    not. The checker must be a different model; one from another family is
@@ -99,13 +109,15 @@ saved files, in five steps:
    `trestle ui` fetched counts once you confirm the address it was read from,
    after any redirect, and its SHA-256.
 
-Nothing is saved until the last step, and no model request is sent, except two
-test requests to a local server and the sign-in test message, each if you ask
-for it. A finished setup returns to Home. When something needs a terminal,
+Nothing is saved until the last step, except a ChatGPT sign-in, which is kept
+in the chatgpt folder as `trestle init` keeps it. No model request is sent,
+except two test requests to a local server and the sign-in test message, each
+if you ask for it. A finished setup returns to Home. When something needs a terminal,
 such as `ollama signin`, the page shows the command and a Check again button.
 
 **Change setup** replaces the key, the spending limit or the checks answer of a
-saved setup at once. An empty amount keeps the limit; Remove the limit removes
+saved setup at once. For a setup on the ChatGPT plan it shows the account, signs
+it in again with **Continue with ChatGPT**, and signs it out. An empty amount keeps the limit; Remove the limit removes
 it. Changing the provider or the models creates a new setup in a new folder, as
 [`trestle init` does](getting-started.md#changing-the-setup). The names, another
 key variable and another setup folder stay with `trestle init`. Changing a
@@ -113,8 +125,9 @@ setup keeps the sidebar.
 
 One setup is in progress at a time. It ends when you cancel it or stop
 `trestle ui`; a window that still shows it then changes nothing. While a review
-runs or the checker answers, `trestle ui` refuses to start a setup, to save one
-and to change the key, the limit or the checks answer of a saved one; you can
+runs or the checker answers, `trestle ui` refuses to start a setup, to save one,
+to change the key, the limit or the checks answer of a saved one, and to sign
+out of ChatGPT; you can
 still go through the steps of a setup that is open. While any of those is being
 saved, it refuses to start a review or to send the checker a message. A setup
 that `trestle init` saved meanwhile is never overwritten. When the commits
@@ -188,6 +201,12 @@ coming when you leave the screen or reload the page.
   for a key of 12 characters or more, its last four characters, and the setup
   rows and Spending name its variable and where it is saved. The page
   clears the field when it sends the key and stores nothing.
+- The ChatGPT sign-in runs in `trestle ui`, which keeps its state, PKCE
+  verifier, code and tokens to itself and receives OpenAI's answer on a
+  callback address of its own on `127.0.0.1`. The page learns only how the
+  sign-in stands, the account's tag, the plan's models and the one-time
+  `127.0.0.1` address that leads to OpenAI's sign-in page, which it shows in
+  case the browser did not open. It cannot choose where the sign-in goes.
 
 A review that starts here runs exactly as `trestle review` does, with the same
 setup, secret scanning, sandbox and spending limits, and it is kept in the

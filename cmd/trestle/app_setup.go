@@ -33,6 +33,7 @@ var setupProviderCards = map[string][3]string{
 	"local":        {"This machine", "A model server on this machine: Ollama, LM Studio, llama.cpp or vLLM.", "Free · needs a capable GPU"},
 	"ollama-cloud": {"Ollama Cloud", "Cloud models with an API key, or through the Ollama app on this machine.", "Subscription · key or ollama signin"},
 	"opencode-go":  {"OpenCode Go", "Open models on the OpenCode Go plan. Setup asks you to confirm that you read OpenCode Go's privacy terms and checked your workspace settings.", "Subscription · key required"},
+	"chatgpt-plan": {"ChatGPT plan", "The models of your ChatGPT plan at OpenAI. You sign in with ChatGPT in your browser; no API key.", "Plan usage · ChatGPT sign-in"},
 }
 
 // setupSaveTimeout bounds a save, which goes on when the server stops. The
@@ -106,8 +107,12 @@ type setupSession struct {
 	fallback  bool
 	ollamaApp *bool
 	signin    *setupSignin
-	complete  bool // every step is, as it last ran
-	saved     *reviewapp.SetupSaved
+	// chatGPTSignin is the sign-in with ChatGPT under way, and chatGPTEnd how
+	// the last one, or a sign-out, ended.
+	chatGPTSignin *chatGPTSignin
+	chatGPTEnd    *chatGPTEnd
+	complete      bool // every step is, as it last ran
+	saved         *reviewapp.SetupSaved
 
 	key                 string // the key typed, until it is saved
 	keyVariable         string
@@ -251,6 +256,8 @@ func (s *setupSession) runProvider(w *initWizard) error {
 			answers := w.ollamaAppAnswers()
 			s.ollamaApp = &answers
 		}
+	case chatGPTPlanProvider:
+		s.keepChatGPT()
 	}
 	if initScannerBlock() != "" {
 		s.form.require("anyway", "Set up anyway, and run reviews later with a trestle build that has the scanner", s.answers)
@@ -342,8 +349,7 @@ func (s *setupSession) Answer(step int, answers map[string]string) error {
 		}
 	}
 	provider, given := answers["provider"]
-	// The browser setup does not offer ChatGPT sign-in; `trestle init` does.
-	if given && (provider == chatGPTPlanProvider || !slices.ContainsFunc(initProviders, func(p initProviderInfo) bool { return p.key == provider })) {
+	if given && !slices.ContainsFunc(initProviders, func(p initProviderInfo) bool { return p.key == provider }) {
 		return errors.New("there is no such provider")
 	}
 	if changed := given && provider != s.answers["provider"]; changed {
@@ -410,6 +416,10 @@ func (s *setupSession) changeProvider(provider string) {
 	s.forgetKey()
 	s.reread()
 	s.fallback, s.signin = false, nil
+	s.dropChatGPT()
+	if provider == chatGPTPlanProvider {
+		s.chooseChatGPT()
+	}
 }
 
 // reread looks again, on the next run, at what could not be read.
@@ -501,6 +511,7 @@ func (s *setupSession) Change(setting, value string) error {
 	s.notice, s.keyProblem = nil, ""
 	switch setting {
 	case "route":
+		s.dropChatGPT()
 		s.phase, s.previous = "steps", s.directory
 		s.directory = s.newWizard().newSetupDirectory()
 		s.run(1)
@@ -639,6 +650,7 @@ func (s *setupSession) Save(probe bool) error {
 		return nil
 	}
 	s.phase, s.saved = "saved", &reviewapp.SetupSaved{Folder: initDisplayPath(s.directory)}
+	s.dropChatGPT()
 	s.saveRest(w)
 	s.check(probe)
 	return nil
@@ -732,9 +744,14 @@ func setupCheckRows(rows []initCheckRow) []reviewapp.Row {
 	return out
 }
 
+// Close stops a sign-in under way without waiting for it: the server calls it
+// while it holds its lock.
 func (s *setupSession) Close() {
 	s.forgetKey()
 	s.answers = map[string]string{}
+	if s.chatGPTSignin != nil {
+		s.chatGPTSignin.cancel()
+	}
 }
 
 func (s *setupSession) State() reviewapp.Setup {
@@ -755,6 +772,9 @@ func (s *setupSession) State() reviewapp.Setup {
 		state.Key = s.keyState()
 		state.Sandbox = setupSandbox()
 		state.Destination = s.existing.destination()
+		if s.onChatGPT() {
+			state.ChatGPT = s.chatGPTState()
+		}
 	case "steps":
 		s.stepState(&state)
 	}
@@ -827,6 +847,8 @@ func (s *setupSession) stepState(state *reviewapp.Setup) {
 	}
 	state.Servers = s.serverState()
 	switch provider.key {
+	case chatGPTPlanProvider:
+		state.ChatGPT = s.chatGPTState()
 	case "ollama-cloud", ollamaSigninProvider:
 		state.Provider, state.Route = setupCard(provider.key), provider.key
 		if s.ollamaApp != nil && (*s.ollamaApp || provider.key == ollamaSigninProvider) {
@@ -904,9 +926,6 @@ func initProviderCards() []reviewapp.SetupProvider {
 	menu, _ := initProviderChoices()
 	cards := make([]reviewapp.SetupProvider, 0, len(menu))
 	for _, p := range menu {
-		if p.key == chatGPTPlanProvider {
-			continue
-		}
 		card := setupProviderCards[p.key]
 		cards = append(cards, reviewapp.SetupProvider{Key: p.key, Name: card[0], About: card[1], Detail: card[2]})
 	}
@@ -915,8 +934,11 @@ func initProviderCards() []reviewapp.SetupProvider {
 
 // setupDestination says where a review sends the source.
 func setupDestination(provider initProviderInfo) string {
-	if provider.key == ollamaSigninProvider {
+	switch provider.key {
+	case ollamaSigninProvider:
 		return initOllamaSigninRoute
+	case chatGPTPlanProvider:
+		return "Each review scans the selected source for secrets, then sends it to OpenAI under the ChatGPT account you sign in with."
 	}
 	return "Each review scans the selected source for secrets, then sends it to " + provider.short + "."
 }
@@ -966,6 +988,8 @@ func (s *setupSession) spendingState() *reviewapp.SetupSpending {
 	switch {
 	case w.a.provider.key == "local" || w.a.provider.key == ollamaSigninProvider:
 		state.Unset = "These models need no API key, so there is no spending limit to set."
+	case w.a.provider.key == chatGPTPlanProvider:
+		state.Unset = chatGPTNoSpendingLimit + "."
 	case !keyed || !w.initChargesPerToken():
 		state.Unset = "Your plan does not charge per token, so there is no spending limit to set."
 	case w.a.spendingExisting != nil:

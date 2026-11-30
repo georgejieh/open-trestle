@@ -25,14 +25,25 @@ func (w *initWizard) chatGPTModels() error {
 	w.say("  %s Signed in to ChatGPT as %s.", w.ok, chatGPTAccountName(account))
 	w.say("  %s: reviews count against this account's ChatGPT plan, not an API key.", chatGPTUsingPlanLabel)
 	w.say("  %s", chatGPTManageUsage())
-	listed, err := client.Models(w.ctx, account.ClientID)
-	if err != nil {
-		return initStopf(initExitPending, "the models of your ChatGPT plan could not be read (%s). Nothing was written. Run `trestle init` again later.", chatGPTModelsProblem(err))
-	}
-	models := make([]modelcatalog.Model, 0, len(listed))
-	for _, model := range listed {
-		metadata, _ := json.Marshal(map[string]string{"display_name": model.DisplayName})
-		models = append(models, modelcatalog.Model{Selector: model.Slug, Metadata: metadata})
+	// A form runs the steps again after each answer, so the list is read once
+	// for each account.
+	list := "chatgpt:" + account.ClientID
+	models, read := w.listed[list]
+	if !read {
+		listed, err := client.Models(w.ctx, account.ClientID)
+		if err != nil {
+			problem := chatGPTModelsProblem(err)
+			return &initStop{code: initExitPending, message: fmt.Sprintf("the models of your ChatGPT plan could not be read (%s). Nothing was written. Run `trestle init` again later.", problem), reason: fmt.Sprintf("the models of your ChatGPT plan could not be read (%s). Check again later.", problem)}
+		}
+		models = make([]modelcatalog.Model, 0, len(listed))
+		for _, model := range listed {
+			metadata, _ := json.Marshal(map[string]string{"display_name": model.DisplayName})
+			models = append(models, modelcatalog.Model{Selector: model.Slug, Metadata: metadata})
+		}
+		if w.listed == nil {
+			w.listed = map[string][]modelcatalog.Model{}
+		}
+		w.listed[list] = models
 	}
 	if len(models) < 2 {
 		return initStopf(initExitPending, "your ChatGPT plan lists %d model%s, and a review needs two different ones. Nothing was written.", len(models), initPlural(len(models)))

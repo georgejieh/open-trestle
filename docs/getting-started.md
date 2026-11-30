@@ -98,7 +98,7 @@ only the OpenRouter key check sends a key:
   only if you agree.
 - With "Continue with ChatGPT", it signs in with ChatGPT in your browser (at
   `auth.openai.com`, answered on `127.0.0.1`) and reads your plan's model list
-  from `api.openai.com`.
+  from `api.openai.com`. The setup in `trestle ui` does the same.
 
 Your source goes to the models only when you agree to run a review. See
 [privacy](privacy.md) for what a review sends.

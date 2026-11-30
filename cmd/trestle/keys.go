@@ -367,11 +367,19 @@ func runKeysSignOutChatGPT(ctx context.Context, email string, stdout, stderr io.
 	if err != nil {
 		return commandFail(stderr, 1, "keys", fmt.Sprintf("the sign-out did not finish (%s). See what is saved:", chatGPTSignInProblem(err)), "trestle keys")
 	}
-	if revoked {
-		p.note(p.ok, "Signed out of ChatGPT as "+name+": OpenAI confirmed that the sign-in is revoked, and its tokens are deleted on this machine.")
-	} else {
-		p.note(p.wait, "Signed out of ChatGPT as "+name+" on this machine: its tokens are deleted. OpenAI did not confirm that the sign-in is revoked; you can disconnect Open Trestle in your ChatGPT settings.")
+	mark := p.ok
+	if !revoked {
+		mark = p.wait
 	}
+	p.note(mark, chatGPTSignedOut(name, revoked))
 	p.note(p.optional, "Reviews on the ChatGPT plan need a new sign-in: trestle init")
 	return 0
+}
+
+// chatGPTSignedOut says how the sign-out of the account name went.
+func chatGPTSignedOut(name string, revoked bool) string {
+	if revoked {
+		return "Signed out of ChatGPT as " + name + ": OpenAI confirmed that the sign-in is revoked, and its tokens are deleted on this machine."
+	}
+	return "Signed out of ChatGPT as " + name + " on this machine: its tokens are deleted. OpenAI did not confirm that the sign-in is revoked; you can disconnect Open Trestle in your ChatGPT settings."
 }

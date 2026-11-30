@@ -9,6 +9,7 @@ import {
 import { plural, sentence } from "./format";
 import { AlertIcon, ArrowLeftIcon, CheckIcon } from "./Icons";
 import { Command, Commands, Rows, Skeleton } from "./parts";
+import { ChatGPTSignIn } from "./SetupChatGPT";
 import type { SetupControl } from "./useSetup";
 import {
   FieldError,
@@ -370,10 +371,23 @@ function Steps({ state, control, problem, onClose }: PartProps) {
     pick,
     reload,
   };
+  const signIn = ask("chatgpt");
+  const account = state.chatgpt && (
+    <ChatGPTSignIn
+      chat={state.chatgpt}
+      revision={state.revision}
+      working={working}
+      problem={isTried && signIn?.missing ? (signIn.problem ?? "") : ""}
+      others
+      send={send}
+    />
+  );
   let body;
   switch (step) {
     case 1:
-      body = <ProviderStep {...stepProps} keyInput={keyInput} />;
+      body = (
+        <ProviderStep {...stepProps} keyInput={keyInput} account={account} />
+      );
       break;
     case 2:
       body = (
@@ -567,7 +581,12 @@ function ProviderStep({
   pick,
   reload,
   keyInput,
-}: StepProps & { keyInput: RefObject<HTMLInputElement | null> }) {
+  account,
+}: StepProps & {
+  keyInput: RefObject<HTMLInputElement | null>;
+  // account is the ChatGPT account of a setup on a ChatGPT plan.
+  account: ReactNode;
+}) {
   const id = useId();
   const endpoint = ask("endpoint");
   const anyway = ask("anyway");
@@ -700,6 +719,7 @@ function ProviderStep({
           input={keyInput}
         />
       )}
+      {account}
       {state.hint && (
         <Problem
           problem={state.hint}
@@ -1395,6 +1415,16 @@ function Changes({ state, control, problem, onClose }: PartProps) {
           </div>
         ))}
       </section>
+      {state.chatgpt && (
+        <ChatGPTSignIn
+          chat={state.chatgpt}
+          revision={state.revision}
+          working={control.working}
+          problem=""
+          others={false}
+          send={control.send}
+        />
+      )}
       <p className="caption" data-align="page">
         Changing the provider or the models creates a new setup in a new folder.
         The current setup stays as it is, and reviews use the new one once you

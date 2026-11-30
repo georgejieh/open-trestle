@@ -54,6 +54,11 @@ All notable changes to released versions of Open Trestle will be documented in t
 - The web UI sets a repository up in five steps, with the same questions, checks and saved files as
   `trestle init`, and changes a saved setup. Nothing is saved until the last step, and a key typed
   there goes to the credential store only. See [web UI](docs/web-ui.md#setup).
+- Reviews can run on a ChatGPT plan instead of an API key. "Continue with ChatGPT" in
+  `trestle init`, and in the setup of the web UI and the desktop app, signs in with ChatGPT in the
+  browser, lists the plan's models and saves the same setup. The page shows the account by its
+  tag, can cancel a sign-in under way and signs out with revocation; it never receives a token,
+  code or client ID. See [ChatGPT plan](docs/remote-model-review.md#chatgpt-plan).
 - `trestle review` and the first review of `trestle init` end by printing how long the review took,
   for example `Review took 2m 14s.`, on standard error. Standard output is unchanged.
 - `trestle update` shows a spinner with the elapsed time while it downloads and verifies a release.

@@ -11,6 +11,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sync"
@@ -41,6 +42,10 @@ const (
 	chatGPTContinueLabel    = "Continue with ChatGPT"
 	chatGPTUsingPlanLabel   = "Using ChatGPT plan"
 	chatGPTManageUsageLabel = "Manage usage"
+	chatGPTNoSpendingLimit  = chatGPTUsingPlanLabel + ": no spending limit applies; plan usage counts against the ChatGPT plan's own limits"
+	// chatGPTAuthorizeHost is the host of OpenAI's sign-in page, the only
+	// place the authorization opener sends the browser.
+	chatGPTAuthorizeHost = "auth.openai.com"
 
 	chatGPTPauseName     = "chatgpt-pause.json"
 	chatGPTPauseContract = "open-trestle/chatgpt-plan-pause"
@@ -88,11 +93,15 @@ func newChatGPTClient() (*chatgpt.Client, error) {
 // The URL carries one-time values and, on a repeat sign-in, the retained ID
 // token, so it never reaches a command line or the screen: the browser opens
 // a one-time address on 127.0.0.1 that redirects to it, and show receives
-// that address to print in case the browser does not open.
+// that address to print in case the browser does not open. An authorization
+// URL that is not an https URL on chatGPTAuthorizeHost is refused.
 func chatGPTAuthorizationOpener(show func(address string)) (func(string) error, func()) {
 	var mu sync.Mutex
 	var server *http.Server
 	open := func(authorization string) error {
+		if parsed, err := url.Parse(authorization); err != nil || parsed.Scheme != "https" || parsed.Host != chatGPTAuthorizeHost || parsed.User != nil {
+			return errors.New("the authorization URL is not on " + chatGPTAuthorizeHost)
+		}
 		listener, err := net.Listen("tcp4", "127.0.0.1:0")
 		if err != nil {
 			return err

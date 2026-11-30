@@ -208,4 +208,5 @@ only as the `Authorization` bearer credential, and never in a model request body
 
 The same holds for the ChatGPT tokens, which also never appear in the browser
 command: the browser opens a one-time `127.0.0.1` address that redirects to
-OpenAI's sign-in page.
+OpenAI's sign-in page. The setup in `trestle ui` signs in the same way, and its
+page never receives a token, code or client ID.

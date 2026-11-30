@@ -163,7 +163,7 @@ func doctorSections(ctx context.Context, live bool) []doctorSection {
 	if repo != nil {
 		keys.Rows, spend.Rows = doctorKeys(repo.setup), doctorSpending(repo.setup)
 		if clientID, plan := chatGPTPlanAccount(ctx, repo.directory); plan {
-			keys.Rows, spend.Rows = doctorChatGPT(ctx, repo.directory, clientID), []healthRow{{Label: "Spending", Value: chatGPTUsingPlanLabel + ": no spending limit applies; plan usage counts against the ChatGPT plan's own limits", State: healthOptional, Next: []string{"trestle usage"}}}
+			keys.Rows, spend.Rows = doctorChatGPT(ctx, repo.directory, clientID), []healthRow{{Label: "Spending", Value: chatGPTNoSpendingLimit, State: healthOptional, Next: []string{"trestle usage"}}}
 		}
 	}
 	sections := []doctorSection{

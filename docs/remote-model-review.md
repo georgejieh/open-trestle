@@ -438,7 +438,9 @@ ChatGPT sign-in in your browser and waits for it on
 `http://127.0.0.1:PORT/auth/callback`. It shows the account you signed in
 with, lists the models your plan offers, and saves a setup whose routes use the
 plan. The summary shows "Using ChatGPT plan" and a "Manage usage" link to
-`https://chatgpt.com/settings/usage`.
+`https://chatgpt.com/settings/usage`. The setup in `trestle ui` and the
+desktop app offers the same choice and saves the same setup; see
+[web UI setup](web-ui.md#setup).
 
 - **Your repository source leaves this machine.** Each review sends the selected
   source, after secret scanning, to OpenAI under your ChatGPT account. Requests
