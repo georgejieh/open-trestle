@@ -215,8 +215,8 @@ func TestDeduplicateFindingsKeepsDistinctClaimsAtOnePlaceApart(t *testing.T) {
 	}
 }
 
-// Security findings merge only by the strict near-identical rule: two
-// security paraphrases in one declaration stay two findings.
+// Security findings merge with each other only by the strict near-identical
+// rule: two security paraphrases in one declaration stay two findings.
 func TestDeduplicateFindingsMergesSecurityOnlyByTheStrictRule(t *testing.T) {
 	first := anchored(t, mergeFixture("a", "Avg leaks the slice length", "The error message includes len(xs), which reveals the request size to callers.", diagnostics.SeverityWarning, "stats.go", 9, 9, "security"))
 	paraphrase := anchored(t, mergeFixture("b", "Request size disclosed through Avg", "Callers learn how many values were sent because Avg reports the count.", diagnostics.SeverityWarning, "stats.go", 9, 9, "security"))
@@ -231,6 +231,72 @@ func TestDeduplicateFindingsMergesSecurityOnlyByTheStrictRule(t *testing.T) {
 	correctness := anchored(t, mergeFixture("d", divideTitle, divideClaim, diagnostics.SeverityError, "stats.go", 9, 9, "correctness"))
 	if merged := DeduplicateFindings([]FindingOrigin{{Label: "general", Findings: []ReportFinding{first, correctness}}}); len(merged) != 2 {
 		t.Fatalf("a security and a correctness finding merged into %d groups", len(merged))
+	}
+}
+
+// Specialists may report one defect under the security label and another. At
+// one place with related statements the two merge, in either origin order;
+// the merged defect reports the security category and the higher severity,
+// also when the other finding is the more severe one and so the
+// representative.
+func TestDeduplicateFindingsMergesOneDefectAcrossTheSecurityLabel(t *testing.T) {
+	one, other := defectStatementTokens(divideTitle, divideClaim), defectStatementTokens(paraphraseTitle, paraphraseClaim)
+	if nearIdentical(one, other) || !relatedStatements(one, other) {
+		t.Fatal("the statements do not exercise the location rule")
+	}
+	for _, severities := range [][2]diagnostics.Severity{{diagnostics.SeverityWarning, diagnostics.SeverityError}, {diagnostics.SeverityError, diagnostics.SeverityWarning}} {
+		correctness := mergeFixture("a", divideTitle, divideClaim, severities[0], "stats.go", 9, 9, "correctness")
+		security := mergeFixture("b", paraphraseTitle, paraphraseClaim, severities[1], "stats.go", 8, 9, "security")
+		representative := "b"
+		if severities[0] == diagnostics.SeverityError {
+			representative = "a"
+		}
+		for _, origins := range [][]FindingOrigin{
+			{{Label: "bug_hunter", Findings: []ReportFinding{correctness}}, {Label: "security_probe", Findings: []ReportFinding{security}}},
+			{{Label: "security_probe", Findings: []ReportFinding{security}}, {Label: "bug_hunter", Findings: []ReportFinding{correctness}}},
+		} {
+			merged := DeduplicateFindings(origins)
+			if len(merged) != 1 || merged[0].Origins != 2 || len(merged[0].Contributors) != 2 {
+				t.Fatalf("one defect under two labels: %d groups", len(merged))
+			}
+			group := merged[0]
+			if group.Finding.Identity != representative || group.Finding.Category != "security" || group.Finding.Severity != diagnostics.SeverityError {
+				t.Fatalf("merged finding %s has category %q and severity %v, want %s, security and error", group.Finding.Identity, group.Finding.Category, group.Finding.Severity, representative)
+			}
+			for _, contributor := range group.Contributors {
+				if contributor.Identity != representative && contributor.MergedBy != MergeRuleSameLines {
+					t.Fatalf("contributor %s merged by %q", contributor.Identity, contributor.MergedBy)
+				}
+			}
+		}
+	}
+}
+
+// A security finding at the same place that states another defect stays
+// apart, also from another origin whose wording overlaps enough to merge two
+// findings of one family.
+func TestDeduplicateFindingsKeepsOtherDefectsApartFromSecurity(t *testing.T) {
+	const title, claim = "Avg leaks the slice length", "The error message includes len(xs), which reveals the request size to callers."
+	one, other := defectStatementTokens(divideTitle, divideClaim), defectStatementTokens(title, claim)
+	if relatedStatements(one, other) || !overlappingStatements(one, other) {
+		t.Fatal("the statements do not exercise the rule for other origins")
+	}
+	divide := mergeFixture("a", divideTitle, divideClaim, diagnostics.SeverityError, "stats.go", 9, 9, "correctness")
+	leak := mergeFixture("b", title, claim, diagnostics.SeverityWarning, "stats.go", 9, 9, "security")
+	merged := DeduplicateFindings([]FindingOrigin{{Label: "bug_hunter", Findings: []ReportFinding{divide}}, {Label: "security_probe", Findings: []ReportFinding{leak}}})
+	if len(merged) != 2 {
+		t.Fatalf("a security finding and another defect at one place merged into %d groups", len(merged))
+	}
+	for _, group := range merged {
+		if len(group.Contributors) != 1 || group.Finding.Category != map[string]string{"a": "correctness", "b": "security"}[group.Finding.Identity] {
+			t.Fatalf("group %s: category %q, %d contributors", group.Finding.Identity, group.Finding.Category, len(group.Contributors))
+		}
+	}
+	// Two findings of one family with the same wording do merge, so only the
+	// security label keeps these apart.
+	leak.Category = "reliability"
+	if merged := DeduplicateFindings([]FindingOrigin{{Label: "bug_hunter", Findings: []ReportFinding{divide}}, {Label: "security_probe", Findings: []ReportFinding{leak}}}); len(merged) != 1 {
+		t.Fatalf("the same wording in one family merged into %d groups", len(merged))
 	}
 }
 
@@ -270,11 +336,27 @@ func TestRankEntriesReDeriveTheLocationOnlyRule(t *testing.T) {
 	divide := anchored(t, mergeFixture("a", divideTitle, divideClaim, diagnostics.SeverityError, "stats.go", 9, 9, "correctness"))
 	truncate := anchored(t, mergeFixture("b", "Avg truncates the mean", "Integer division drops the fraction.", diagnostics.SeverityWarning, "stats.go", 9, 9, "correctness"))
 	findings := []ReportFinding{divide, truncate}
-	if current := rankEntriesBy(findings, "general", "", false); len(current) != 2 || !reflect.DeepEqual(current, rankEntries(findings, "general", "")) {
+	if current := rankEntriesBy(findings, "general", "", currentMerge); len(current) != 2 || !reflect.DeepEqual(current, rankEntries(findings, "general", "")) {
 		t.Fatalf("current rule: %+v", current)
 	}
-	legacy := rankEntriesBy(findings, "general", "", true)
+	legacy := rankEntriesBy(findings, "general", "", locationOnlyMerge)
 	if len(legacy) != 1 || legacy[0].FindingIdentity != "a" || !reflect.DeepEqual(legacy[0].Merged, []string{"b"}) {
 		t.Fatalf("location-only rule: %+v", legacy)
+	}
+}
+
+// A result recorded while a security finding never merged with another
+// category keeps its two entries, and the reader can re-derive that rank.
+func TestRankEntriesReDeriveTheSecurityApartRule(t *testing.T) {
+	correctness := mergeFixture("a", divideTitle, divideClaim, diagnostics.SeverityError, "stats.go", 9, 9, "correctness")
+	security := mergeFixture("b", paraphraseTitle, paraphraseClaim, diagnostics.SeverityWarning, "stats.go", 8, 9, "security")
+	findings := []ReportFinding{correctness, security}
+	if current := rankEntriesBy(findings, "general", "", currentMerge); len(current) != 1 || !reflect.DeepEqual(current[0].Merged, []string{"b"}) {
+		t.Fatalf("current rule: %+v", current)
+	}
+	for _, rule := range []mergeRule{securityApartMerge, locationOnlyMerge} {
+		if earlier := rankEntriesBy(findings, "general", "", rule); len(earlier) != 2 {
+			t.Fatalf("rule %d: %+v", rule, earlier)
+		}
 	}
 }

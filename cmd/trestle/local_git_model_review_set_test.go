@@ -324,20 +324,21 @@ func TestMergeVerifiedFindingsDeduplicatesOverlappingDuplicates(t *testing.T) {
 			finding("k3", "Zero-valued caller now panics", "correctness", diagnostics.SeverityHint, 3, 4),
 		},
 	})
-	if len(merged) != 3 || duplicates != 2 {
+	if len(merged) != 2 || duplicates != 3 {
 		t.Fatalf("merged=%d duplicates=%d", len(merged), duplicates)
 	}
 	first := merged[0]
 	// The representative is the strongest verified finding (the most severe),
-	// reported at its own range; findings are in rank order.
-	if first.FindingIdentity != "b1" || first.Severity != "error" || first.StartLine != 1 || first.EndLine != 3 || first.Category != "correctness" || first.Rank != 1 {
+	// reported at its own range; findings are in rank order. The security
+	// duplicate joins it, and the merged finding keeps the security label.
+	if first.FindingIdentity != "b1" || first.Severity != "error" || first.StartLine != 1 || first.EndLine != 3 || first.Category != "security" || first.Rank != 1 {
 		t.Fatalf("representative=%+v", first)
 	}
-	if got := strings.Join(first.contributorLabels(), ","); got != "general,bug_hunter,backend" || len(first.Contributors) != 3 || first.Contributors[0].FindingIdentity != "g1" {
+	if got := strings.Join(first.contributorLabels(), ","); got != "general,bug_hunter,backend" || len(first.Contributors) != 4 || first.Contributors[0].FindingIdentity != "g1" {
 		t.Fatalf("contributors=%q", got)
 	}
-	if merged[1].FindingIdentity != "k2" || merged[2].FindingIdentity != "k1" {
-		t.Fatal("distinct category or non-overlapping range was merged")
+	if merged[1].FindingIdentity != "k1" {
+		t.Fatal("a non-overlapping range was merged")
 	}
 }
 

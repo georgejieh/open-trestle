@@ -92,6 +92,9 @@ All notable changes to released versions of Open Trestle will be documented in t
   `token-ratios.json`. The walkthrough shows `budget N tokens (basis), M used`, and the
   `route_context_insufficient` hint gives the estimate. See
   [review context](docs/local-model-review.md#review-context).
+- A security finding and a finding of another category that point at the same code and describe the
+  same defect now merge into one finding, which keeps the `security` category and the higher
+  severity. See [duplicates](docs/local-model-review.md#duplicates).
 
 ### Fixed
 
