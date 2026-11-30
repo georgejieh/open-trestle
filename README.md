@@ -103,9 +103,25 @@ Open Trestle reads source at the level of its syntax tree for:
 
 `Go` `Python` `JavaScript` `TypeScript` `TSX` `Java` `C` `C++` `C#` `Rust` `Swift` `PHP` `Ruby` `HTML`
 
-Go also gets value-level tracking of where a variable, constant or function is
-used. Repository checks run Go, Python, Node.js and Rust test suites. See
-[syntax analysis](docs/syntax-analysis.md).
+TSX counts as TypeScript below. What each language gets:
+
+| Capability | Languages |
+| --- | --- |
+| Syntax analysis, reference graph, removed-lines context, specialist routing | all |
+| Test file naming, test framework detection, dependency manifests | all but HTML |
+| Value-level tracking of where a variable, constant or function is used | Go |
+| Semantic impact: changed declarations and public API | Go |
+| Repository test runs | Go, Python, Rust, and JavaScript and TypeScript through the `test` script of `package.json` |
+| Linters | Go, Python, Rust |
+| Model-written tests | Go, Python |
+| Pattern hygiene | Go, Python, JavaScript, TypeScript |
+| Style guidance | Go, Python, JavaScript, TypeScript, HTML |
+
+The other languages are being brought up to the same depth. This table is
+`syntaxanalysis.ParityTable`, and its test checks every supported cell against
+a small repository in that language. See
+[syntax analysis](docs/syntax-analysis.md) and
+[repository checks](docs/repository-checks.md).
 
 ## Status
 
