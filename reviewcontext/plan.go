@@ -39,9 +39,29 @@ func DefaultLimits() Limits {
 // without an edit also counts as removed from its base path, so that the
 // files that imported it there are its dependents.
 func Plan(ctx context.Context, head, base *repoindex.Graph, changes []repoindex.Change, limits Limits) (review.ContextPlan, error) {
+	return plan(ctx, head, base, withMoves(head, base, changes), limits)
+}
+
+// PlanFiles is Plan for the changes to the named files alone, each named by
+// its head or base path.
+func PlanFiles(ctx context.Context, head, base *repoindex.Graph, changes []repoindex.Change, paths []string, limits Limits) (review.ContextPlan, error) {
+	named := slices.DeleteFunc(withMoves(head, base, changes), func(c repoindex.Change) bool {
+		return !slices.Contains(paths, c.Path) && !slices.Contains(paths, c.BasePath)
+	})
+	return plan(ctx, head, base, named, limits)
+}
+
+// withMoves returns the changes with a change for each file moved without an
+// edit.
+func withMoves(head, base *repoindex.Graph, changes []repoindex.Change) []repoindex.Change {
+	changes = slices.Clone(changes)
 	if base != nil {
-		changes = append(slices.Clone(changes), repoindex.UneditedMoves(base.Files(), head.Files())...)
+		changes = append(changes, repoindex.UneditedMoves(base.Files(), head.Files())...)
 	}
+	return changes
+}
+
+func plan(ctx context.Context, head, base *repoindex.Graph, changes []repoindex.Change, limits Limits) (review.ContextPlan, error) {
 	deps := repoindex.Dependents(head, base, changes, repoindex.DefaultDependentsLimits())
 	seeds := []string{}
 	for _, c := range changes {

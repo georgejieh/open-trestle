@@ -173,7 +173,7 @@ func (a *PolicyVerificationAuthorizer) Authorize(ctx context.Context, scope audi
 	if a.Validate() != nil || ctx == nil || ctx.Err() != nil || scope.Validate() != nil || request.Validate() != nil || generation.Validate() != nil || generation.Authorization().ReviewScopeIdentity() != scope.Identity() {
 		return VerificationAuthority{}, ErrInvalidVerificationAuthority
 	}
-	authorization, err := a.authorizeIndependentOf(ctx, scope, request, generation.Authorization())
+	authorization, err := a.authorizeIndependentOf(ctx, scope, request, generation.Authorization(), nil)
 	if err != nil {
 		return VerificationAuthority{}, err
 	}
@@ -181,19 +181,33 @@ func (a *PolicyVerificationAuthorizer) Authorize(ctx context.Context, scope audi
 }
 
 // AuthorizeDiscussion selects the checker route of a finding discussion
-// request as Authorize does, independent of finder: the route the policy
+// request as Authorize does, independent of finder, the route the policy
 // authorized for the rebuilt generation request, which a discussion never
-// sends.
-func (a *PolicyVerificationAuthorizer) AuthorizeDiscussion(ctx context.Context, scope audit.ReviewScope, request provider.Request, finder gateway.RouteAttemptAuthorization) (gateway.RouteAttemptAuthorization, error) {
-	if a.Validate() != nil || ctx == nil || ctx.Err() != nil || scope.Validate() != nil || request.Validate() != nil || finder.Validate() != nil || finder.ReviewScopeIdentity() != scope.Identity() {
+// sends, and of each recorded route, the finder routes of the review that
+// confirmed the finding. Without a recorded route it refuses, since nothing
+// then says which model proposed the finding.
+func (a *PolicyVerificationAuthorizer) AuthorizeDiscussion(ctx context.Context, scope audit.ReviewScope, request provider.Request, finder gateway.RouteAttemptAuthorization, recorded []gateway.RecordedRoute) (gateway.RouteAttemptAuthorization, error) {
+	if a.Validate() != nil || ctx == nil || ctx.Err() != nil || scope.Validate() != nil || request.Validate() != nil || finder.Validate() != nil || finder.ReviewScopeIdentity() != scope.Identity() || len(recorded) == 0 {
 		return gateway.RouteAttemptAuthorization{}, ErrInvalidVerificationAuthority
 	}
-	return a.authorizeIndependentOf(ctx, scope, request, finder)
+	return a.authorizeIndependentOf(ctx, scope, request, finder, recorded)
+}
+
+// independentOfRecorded checks a verifier route against every recorded finder
+// route.
+func (a *PolicyVerificationAuthorizer) independentOfRecorded(recorded []gateway.RecordedRoute, recordIdentity string, route provider.RouteReference) bool {
+	for _, finder := range recorded {
+		if gateway.VerifyIndependentRecordedRoute(a.independence, finder, recordIdentity, route) != nil {
+			return false
+		}
+	}
+	return true
 }
 
 // authorizeIndependentOf selects and records the policy route for a
-// verification request among the routes independent of generation.
-func (a *PolicyVerificationAuthorizer) authorizeIndependentOf(ctx context.Context, scope audit.ReviewScope, request provider.Request, generation gateway.RouteAttemptAuthorization) (gateway.RouteAttemptAuthorization, error) {
+// verification request among the routes independent of generation and of
+// every recorded route.
+func (a *PolicyVerificationAuthorizer) authorizeIndependentOf(ctx context.Context, scope audit.ReviewScope, request provider.Request, generation gateway.RouteAttemptAuthorization, recorded []gateway.RecordedRoute) (gateway.RouteAttemptAuthorization, error) {
 	if review.ValidateVerificationEgressRequest(request, scope.Identity()) != nil {
 		return gateway.RouteAttemptAuthorization{}, ErrInvalidVerificationAuthority
 	}
@@ -209,12 +223,22 @@ func (a *PolicyVerificationAuthorizer) authorizeIndependentOf(ctx context.Contex
 		return gateway.RouteAttemptAuthorization{}, ErrInvalidVerificationAuthority
 	}
 	independent := make([]gateway.ObservedRouteCandidate, 0, len(snapshot.routes))
+	proposed := false
 	for _, route := range snapshot.routes {
-		if gateway.VerifyIndependentRouteCandidate(a.independence, generation, route) == nil {
-			independent = append(independent, route)
+		if gateway.VerifyIndependentRouteCandidate(a.independence, generation, route) != nil {
+			continue
 		}
+		record := route.ResolvedRecord().RouteRegistryRecord()
+		if !a.independentOfRecorded(recorded, record.Identity(), record.RouteCandidateDeclaration().RouteCapabilityDeclaration().RouteReference()) {
+			proposed = true
+			continue
+		}
+		independent = append(independent, route)
 	}
 	if len(independent) == 0 {
+		if proposed {
+			return gateway.RouteAttemptAuthorization{}, fmt.Errorf("%w: %w", ErrInvalidVerificationAuthority, ErrCheckerProposedFinding)
+		}
 		return gateway.RouteAttemptAuthorization{}, ErrInvalidVerificationAuthority
 	}
 	routing, err := gateway.NewReviewRoutingInput(scope, request, a.requirements, a.constraints)
@@ -254,7 +278,7 @@ func (a *PolicyVerificationAuthorizer) authorizeIndependentOf(ctx context.Contex
 		return gateway.RouteAttemptAuthorization{}, ErrInvalidVerificationAuthority
 	}
 	authorization, err := gateway.NewInitialRouteAttemptAuthorization(request, selection, ranking)
-	if err != nil || gateway.VerifyIndependentRouteAuthorizations(a.independence, generation, authorization) != nil {
+	if err != nil || gateway.VerifyIndependentRouteAuthorizations(a.independence, generation, authorization) != nil || !a.independentOfRecorded(recorded, authorization.RouteRecordIdentity(), authorization.RouteReference()) {
 		return gateway.RouteAttemptAuthorization{}, ErrInvalidVerificationAuthority
 	}
 	at := a.clock.Now().UTC()

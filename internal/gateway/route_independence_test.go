@@ -164,3 +164,48 @@ func TestDistinctRouteRejectsRegistryMetadataChurn(t *testing.T) {
 		t.Fatalf("genuinely distinct route rejected: %v", err)
 	}
 }
+
+// A recorded route is held to the same separation as a live one.
+func TestVerifyIndependentRecordedRoute(t *testing.T) {
+	route := func(providerID, model string) provider.RouteReference {
+		t.Helper()
+		value, err := provider.NewRouteReference(provider.ProviderZonePrivateRemote, providerID, "adapter", "connection", model, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return value
+	}
+	first, second := strings.Repeat("a", 64), strings.Repeat("b", 64)
+	recorded := RecordedRoute{RecordIdentity: first, Route: route("provider-a", "model-a")}
+	for _, test := range []struct {
+		level       RouteIndependenceLevel
+		identity    string
+		route       provider.RouteReference
+		independent bool
+	}{
+		{RouteIndependenceDistinctRoute, second, route("provider-a", "model-b"), true},
+		{RouteIndependenceDistinctRoute, second, route("provider-a", "model-a"), false},
+		{RouteIndependenceDistinctRoute, first, route("provider-b", "model-b"), false},
+		{RouteIndependenceDistinctModel, second, route("provider-a", "model-b"), true},
+		{RouteIndependenceDistinctModel, second, route("provider-a", "model-a"), false},
+		{RouteIndependenceDistinctProvider, second, route("provider-b", "model-a"), true},
+		{RouteIndependenceDistinctProvider, second, route("provider-a", "model-b"), false},
+	} {
+		policy, err := NewRouteIndependencePolicy(test.level)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := VerifyIndependentRecordedRoute(policy, recorded, test.identity, test.route); (err == nil) != test.independent {
+			t.Fatalf("%s: %v", test.level, err)
+		}
+	}
+	policy, _ := NewRouteIndependencePolicy(RouteIndependenceDistinctRoute)
+	for _, identity := range []string{"", "ABCD", strings.ToUpper(first)} {
+		if VerifyIndependentRecordedRoute(policy, RecordedRoute{RecordIdentity: identity, Route: recorded.Route}, second, route("provider-b", "model-b")) == nil {
+			t.Fatalf("a recorded route with identity %q was taken", identity)
+		}
+	}
+	if VerifyIndependentRecordedRoute(policy, RecordedRoute{RecordIdentity: first}, second, route("provider-b", "model-b")) == nil {
+		t.Fatal("a recorded route without a route was taken")
+	}
+}

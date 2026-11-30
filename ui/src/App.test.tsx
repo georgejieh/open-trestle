@@ -209,6 +209,34 @@ describe("token", () => {
 });
 
 describe("home", () => {
+  it("names the repository and shows one setup command without a setup", async () => {
+    mockServer({
+      ...defaults(),
+      "GET /api/home": () => ({
+        ...home(),
+        ready: false,
+        change: "main → main · 0 commits",
+        rows: [
+          {
+            label: "Setup",
+            value: "none yet",
+            state: "fail",
+            next: ["trestle init"],
+          },
+        ],
+        history: [],
+      }),
+    });
+    render(<App hasToken />);
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "ledger · main" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/0 commits/)).not.toBeInTheDocument();
+    expect(screen.getAllByText("trestle init")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Setup" }));
+    expect(screen.getAllByText("trestle init")).toHaveLength(1);
+  });
+
   it("renders the branch, the setup rows and the history", async () => {
     mockServer(defaults());
     render(<App hasToken />);
@@ -230,6 +258,18 @@ describe("home", () => {
     expect(
       await screen.findByText("No problems found by doctor."),
     ).toBeInTheDocument();
+  });
+
+  it("skips to the content without changing the address", async () => {
+    mockServer(defaults());
+    render(<App hasToken />);
+    await screen.findByText("Recent reviews");
+    const address = window.location.href;
+    const link = screen.getByRole("link", { name: "Skip to content" });
+    link.focus();
+    expect(fireEvent.click(link)).toBe(false);
+    expect(screen.getByRole("main")).toHaveFocus();
+    expect(window.location.href).toBe(address);
   });
 
   it("reads the last doctor result, and runs the checks on the doctor screen", async () => {

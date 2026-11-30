@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -61,7 +62,12 @@ type reviewSpending struct {
 	warned bool
 	// retried is what the answer retries allowed so far reserve.
 	retried uint64
+	// turn words the lines for a discussion turn instead of a review.
+	turn bool
 }
+
+// turnWords words a spending line about a review for a discussion turn.
+var turnWords = strings.NewReplacer("this review", "this discussion turn", "This review", "This discussion turn", "The review runs", "The turn runs")
 
 // invocationRuns is how many review runs an invocation may start.
 func invocationRuns(options localModelReviewOptions) int {
@@ -137,6 +143,9 @@ func newReviewSpending(inputs localModelReviewInputs, options localModelReviewOp
 // say prints spending lines followed by the note.
 func (s *reviewSpending) say(lines ...string) {
 	for _, line := range lines {
+		if s.turn {
+			line = turnWords.Replace(line)
+		}
 		fmt.Fprintln(s.stderr, line)
 	}
 	fmt.Fprintln(s.stderr, spending.Note)

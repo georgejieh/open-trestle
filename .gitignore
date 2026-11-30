@@ -33,6 +33,8 @@ extensions/vscode/dist/*
 !extensions/vscode/dist/bundle-meta.json
 !extensions/vscode/dist/open-trestle.vsix
 build/
+desktop/target/
+desktop/gen/
 .container/
 .vulnerability-reports/
 .tmp/

@@ -13,14 +13,18 @@ import (
 // The statuses of a finding discussion turn.
 const (
 	DiscussionAnswered = "answered"
-	// DiscussionUnavailable is a saved finding whose lines no source of the
-	// rebuilt context holds, for example after the setup's models or the
-	// repository index changed.
+	// DiscussionUnavailable is a saved finding whose lines, or a source its
+	// verdict cites, the rebuilt context does not hold, for example after the
+	// setup's models or the repository index changed.
 	DiscussionUnavailable = "unavailable"
 	DiscussionRefused     = "refused"
 	DiscussionFailed      = "failed"
 	DiscussionCanceled    = "canceled"
 )
+
+// FailureDetailCheckerProposedFinding records that no checker route the setup
+// allows is independent of the route that proposed the finding.
+const FailureDetailCheckerProposedFinding = "checker_proposed_finding"
 
 // DiscussionResult is how one finding discussion turn ended. Only an
 // answered turn has an outcome, a rationale and an answer, which are the
@@ -77,8 +81,13 @@ func (s *Session) Discuss(ctx context.Context, prepared runtimecatalog.PreparedR
 	case controlplane.ReviewRunCanceled:
 		return DiscussionResult{Status: DiscussionCanceled}, nil
 	}
-	if task, ok := state.Task("candidates"); ok && task.Status() == controlplane.TaskRuntimeFailed && task.Failure() == controlplane.RunFailureInvalidInput {
-		return DiscussionResult{Status: DiscussionUnavailable}, nil
+	// The context task fails this way when the change no longer has lines of
+	// the finding or a cited source cannot be rebuilt, and the candidates task
+	// when no source holds the lines.
+	for _, key := range []string{"context", "candidates"} {
+		if task, ok := state.Task(key); ok && task.Status() == controlplane.TaskRuntimeFailed && task.Failure() == controlplane.RunFailureInvalidInput {
+			return DiscussionResult{Status: DiscussionUnavailable}, nil
+		}
 	}
 	turn := DiscussionResult{Status: DiscussionFailed}
 	if state.Failure() == controlplane.RunFailurePolicy || state.Failure() == controlplane.RunFailureResourceLimit {
@@ -86,6 +95,8 @@ func (s *Session) Discuss(ctx context.Context, prepared runtimecatalog.PreparedR
 	}
 	if task, ok := state.Task("verification"); ok && task.Status() == controlplane.TaskRuntimeFailed && task.FailureReason() == controlplane.TaskFailureReasonModelOutputInvalid {
 		turn.Detail = FailureDetailModelOutputInvalid
+	} else if s.routeFailures.checkerProposed() {
+		turn.Detail = FailureDetailCheckerProposedFinding
 	} else if _, ok := s.routeFailures.contextShortfall(); ok {
 		turn.Detail = FailureDetailRouteContextInsufficient
 	} else if detail, ok := s.routeFailures.providerRefusal(state.Failure()); ok {

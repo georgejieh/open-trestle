@@ -183,20 +183,24 @@ func NewSpecialistSession(o SessionOptions, specialist review.ContextSpecialist)
 // discussion session.
 type discussionTurn struct {
 	finding    review.RecordedFinding
+	finders    []gateway.RecordedRoute
 	discussion review.Discussion
 }
 
 // NewDiscussionSession is NewSession for one turn of a finding's discussion.
 // Its run rebuilds the review's context for the prepared commits as a review
-// run does, admits finding as the one candidate, and sends the checker one
-// verification request of it that carries discussion, on the route a
-// review's checker would use, independent of the finder's; the generation
-// request is never sent. Read the turn with Discuss. It refuses check runs.
-func NewDiscussionSession(o SessionOptions, finding review.RecordedFinding, discussion review.Discussion) (*Session, error) {
-	if discussion.IsZero() || o.CheckRuns != nil {
+// run does, narrowed to the finding (see WithFindingFocus), admits finding as
+// the one candidate, and sends the checker one verification request of it
+// that carries discussion. The checker's route is the one a review would use,
+// independent of the setup's finder and of each route in finders, the routes
+// whose models proposed the finding. The generation request is never sent.
+// Read the turn with Discuss. It refuses check runs and a finding without
+// finders.
+func NewDiscussionSession(o SessionOptions, finding review.RecordedFinding, finders []gateway.RecordedRoute, discussion review.Discussion) (*Session, error) {
+	if discussion.IsZero() || len(finders) == 0 || o.CheckRuns != nil {
 		return nil, ErrInvalidSession
 	}
-	return newSession(o, nil, review.ContextSpecialist{}, &discussionTurn{finding: finding, discussion: discussion})
+	return newSession(o, nil, review.ContextSpecialist{}, &discussionTurn{finding: finding, finders: finders, discussion: discussion})
 }
 
 func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolicy, specialist review.ContextSpecialist, turn *discussionTurn) (*Session, error) {
@@ -426,6 +430,12 @@ func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolic
 		if err != nil {
 			return nil, ErrInvalidSession
 		}
+		// A discussion's context is narrowed to its finding.
+		if turn != nil {
+			if assembly, err = assembly.WithFindingFocus(turn.finding.Path, turn.finding.Evidence); err != nil {
+				return nil, ErrInvalidSession
+			}
+		}
 		// They also see the repository's own check outcomes, bound to the
 		// exact base and head the checks ran on.
 		if o.CheckRuns != nil {
@@ -455,7 +465,7 @@ func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolic
 			if err != nil {
 				return nil, ErrInvalidSession
 			}
-			discussion, err := modelhandler.NewDiscussionHandler(store, dispatchers, ledger, observedDiscussionAuthorizer{policyVerificationAuthority, routeFailures}, o.Clock, verificationSanitizer, turn.discussion)
+			discussion, err := modelhandler.NewDiscussionHandler(store, dispatchers, ledger, observedDiscussionAuthorizer{policyVerificationAuthority, routeFailures}, o.Clock, verificationSanitizer, turn.finders, turn.discussion)
 			if err != nil {
 				return nil, ErrInvalidSession
 			}

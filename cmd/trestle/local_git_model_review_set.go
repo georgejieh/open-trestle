@@ -603,6 +603,7 @@ func runLocalModelReviewSet(ctx, execution context.Context, options localModelRe
 	inputs.spending.finish()
 	if observe != nil {
 		outcome := modelReviewOutcome{status: set.Status, findings: len(set.Findings), advisory: set.Status == "findings" && set.CI == "inconclusive", view: setReviewView(set)}
+		outcome.view.routes = inventoryRoutes(inputs.inventory)
 		if set.CheckRegressions != nil {
 			outcome.regressions = set.CheckRegressions.Count
 		}

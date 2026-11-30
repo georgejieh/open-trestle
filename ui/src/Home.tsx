@@ -1,11 +1,13 @@
 import {
   cost,
+  homeHeading,
   plural,
   problemCount,
   recordedWhen,
+  setupCommand,
   shortCommit,
-  splitChange,
   verdict,
+  withoutSetup,
 } from "./format";
 import { RunningIcon, StateIcon, Trestle } from "./Icons";
 import { Command, ErrorCard, Rows, Skeleton } from "./parts";
@@ -53,8 +55,9 @@ export function HomeScreen(props: Props) {
       </div>
     );
   }
-  const [branch, detail] = splitChange(home.change ?? "");
-  const rows = home.rows.filter((row) => !hiddenRows.includes(row.label));
+  const [heading, detail] = homeHeading(home);
+  const shown = home.rows.filter((row) => !hiddenRows.includes(row.label));
+  const rows = home.ready ? shown : withoutSetup(shown);
   const spending = home.spending ?? [];
   const first = home.history.length === 0;
   const problems = props.doctor ? problemCount(props.doctor) : 0;
@@ -93,7 +96,7 @@ export function HomeScreen(props: Props) {
         {first && home.ready && <Trestle />}
         <div className="hero-text">
           <h1 className="title" data-align="card-text">
-            {branch || "No change found"}
+            {heading}
           </h1>
           {detail !== "" && <p className="caption">{detail}</p>}
           {first && home.ready && (
@@ -105,7 +108,7 @@ export function HomeScreen(props: Props) {
           {!home.ready && (
             <div className="hero-setup">
               <p>Set up this repository first. Run this in a terminal:</p>
-              <Command command="trestle init" />
+              <Command command={setupCommand} />
             </div>
           )}
         </div>
