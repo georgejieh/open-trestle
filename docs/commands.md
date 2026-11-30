@@ -119,7 +119,7 @@ You cannot combine `--profile` and `--specialists`, or `--note` and
 ### `trestle discuss`
 
 ```text
-trestle discuss [--review RECORD_ID] --finding RANK [--recheck] [--directory PATH] MESSAGE
+trestle discuss [--review RECORD_ID] --finding RANK [--recheck] [--format text|json] [--directory PATH] MESSAGE
 ```
 
 Asks the checker about one confirmed finding of a saved review, or gives it
@@ -132,6 +132,7 @@ cost. See [discussing a finding](local-model-review.md#discussing-a-finding).
 | `--review RECORD_ID` | The saved review. Default: the newest one in this repository's review history. |
 | `--finding RANK` | The finding's rank in that review, as its result lists it. |
 | `--recheck` | Ask the checker to check the finding again with your message in mind. Without it, the message is a question. The checker gives its verdict either way. |
+| `--format text\|json` | The output format. Default: `text`. `json` prints one document instead of the text; see [discussing a finding](local-model-review.md#discussing-a-finding). |
 | `--directory PATH` | The setup folder, when it is not the one `trestle init` proposes. |
 
 MESSAGE is one argument of at most 2 KiB after trimming, with the same text

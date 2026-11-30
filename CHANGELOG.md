@@ -38,6 +38,9 @@ All notable changes to released versions of Open Trestle will be documented in t
   answer on its way carries on when the page reloads, and stopping `trestle ui` waits for the review
   and the answer it stops, so that a request already sent is counted. See
   [web UI](docs/web-ui.md#discussing-a-finding).
+- `trestle discuss --format json` prints the finding, your question, the checker's answer, its
+  verdict and the cost as one JSON document. See
+  [discussing a finding](docs/local-model-review.md#discussing-a-finding).
 - The homes of the web UI and the terminal app show what each API key of the setup spent of its
   limit, as `trestle usage` works it out, with a meter and the command that sets the limit. They
   read only the usage folder. See [web UI](docs/web-ui.md) and
