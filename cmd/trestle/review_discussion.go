@@ -300,7 +300,7 @@ func discussFinding(ctx context.Context, checkout, dir string, request reviewapp
 	if inputs.spending.refuse() {
 		return refuse(3, "an API key of this setup is at its spending limit. Nothing was sent.", "trestle usage")
 	}
-	if newPlanReview(inputs, options, notices).refuse(execution) {
+	if newPlanReview(inputs, notices).refuse(execution) {
 		return refuse(3, "the ChatGPT plan's usage limit is reached. Nothing was sent.", "trestle doctor")
 	}
 	turn, observed, runID := runFindingDiscussion(execution, options, inputs, recordedFinding(finding), finders, discussion)

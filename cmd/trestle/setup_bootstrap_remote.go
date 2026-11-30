@@ -367,7 +367,7 @@ func checkRemoteSetupBootstrap(ctx context.Context, manifest remoteBootstrapMani
 		}
 	}
 	if current {
-		resolver, err := newReviewCredentials(providerCredentialLookup, "")
+		resolver, err := newReviewCredentials(providerCredentialLookup)
 		if err == nil {
 			// Construction resolves only credential references and performs no request.
 			_, err = runtimecatalog.NewOpenAIRouteDispatcherCatalogFromRuntimePolicy(inventory, policy, resolver)
@@ -648,8 +648,19 @@ func initializeRemoteSetupBootstrap(ctx context.Context, dir string, values map[
 	if name == chatGPTPlanProvider && !*declarations["declare-chatgpt-plan"] {
 		return errors.New("refusing to send source to OpenAI without consent: pass --declare-chatgpt-plan only after confirming that each review sends the selected repository source, after secret scanning, to OpenAI under the signed-in ChatGPT account, where it counts against the account's ChatGPT plan; requests are sent with store set to false, and the sign-in gives no access to ChatGPT conversations or memories")
 	}
+	if name == chatGPTPlanProvider {
+		// The account tag `trestle keys` shows names a saved account; the
+		// policy names it by the client ID OpenAI issued.
+		if client, err := newChatGPTClient(); err == nil {
+			if accounts, err := client.Accounts(ctx); err == nil {
+				if account, found := chatGPTAccountNamed(accounts, value("chatgpt-account")); found {
+					*values["chatgpt-account"] = account.ClientID
+				}
+			}
+		}
+	}
 	if _, ok := runtimeconfig.ChatGPTAccountIdentity(value("chatgpt-account")); name == chatGPTPlanProvider && !ok {
-		return errors.New("--chatgpt-account must be the client ID of a ChatGPT sign-in, as `trestle keys` lists it")
+		return errors.New("--chatgpt-account must name a ChatGPT sign-in by the account tag `trestle keys` shows")
 	}
 	if value("generation-model") == value("verification-model") {
 		return errors.New("--generation-model and --verification-model must differ; the verifier must be an independent model")

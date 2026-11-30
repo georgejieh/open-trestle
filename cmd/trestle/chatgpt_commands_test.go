@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/georgejieh/open-trestle/adapters/providers/chatgpt"
 	"github.com/georgejieh/open-trestle/internal/fileauthority"
 	"github.com/georgejieh/open-trestle/spending"
 )
@@ -114,7 +115,8 @@ func TestKeysListsTheChatGPTAccountWithoutATokenAndSignsItOut(t *testing.T) {
 	commandsTestAccount(t, "someone@example.com", true, commandsTestPlanScopes, time.Now().Add(time.Hour))
 	code, out, errText = runKeysCommand(t, "")
 	requireNoCommandsToken(t, out+errText)
-	if code != 0 || !(strings.Contains(out, "someone@example.com (account ") && strings.Contains(out, ")  signed in · ChatGPT plan usage allowed")) || strings.Contains(out, commandsTestClientID) {
+	tag := chatGPTAccountTag(chatgpt.Account{ClientID: commandsTestClientID})
+	if code != 0 || !strings.Contains(out, "ChatGPT account "+tag+"  signed in · ChatGPT plan usage allowed") || strings.Contains(out, commandsTestClientID) || strings.Contains(out, "someone@example.com") {
 		t.Fatalf("list exit=%d:\n%s%s", code, out, errText)
 	}
 	fake := useCommandsFakeOpenAI(t, http.StatusOK)
@@ -126,8 +128,11 @@ func TestKeysListsTheChatGPTAccountWithoutATokenAndSignsItOut(t *testing.T) {
 	if len(fake.revoked) != 1 || fake.revoked[0].Get("token") != "refresh-"+commandsTestCanary || fake.revoked[0].Get("token_type_hint") != "refresh_token" || fake.other != 0 {
 		t.Fatalf("revocation requests: %d, other requests: %d", len(fake.revoked), fake.other)
 	}
+	if strings.Contains(out, "someone@example.com") || !strings.Contains(out, "Signed out of ChatGPT as account "+tag) {
+		t.Fatalf("sign-out names the account by its email or not at all:\n%s", out)
+	}
 	code, out, _ = runKeysCommand(t, "")
-	if code != 0 || !strings.Contains(out, ")  signed out") {
+	if code != 0 || !strings.Contains(out, "ChatGPT account "+tag+"  signed out") {
 		t.Fatalf("list after sign-out:\n%s", out)
 	}
 	code, out, _ = runKeysCommand(t, "", "sign-out", "chatgpt")
@@ -141,12 +146,13 @@ func TestKeysSignOutSaysWhenRevocationIsNotConfirmed(t *testing.T) {
 	commandsTestAccount(t, "someone@example.com", true, commandsTestPlanScopes, time.Now().Add(time.Hour))
 	useCommandsFakeOpenAI(t, http.StatusBadRequest)
 	code, out, errText := runKeysCommand(t, "", "sign-out", "chatgpt", "other@example.com")
-	if code != 0 || !strings.Contains(out, "No ChatGPT account is signed in on this machine as other@example.com") {
+	if code != 0 || !strings.Contains(out, "No ChatGPT account signed in on this machine has that account tag or email") || strings.Contains(out, "other@example.com") {
 		t.Fatalf("sign-out of another email exit=%d:\n%s%s", code, out, errText)
 	}
+	// An email still picks the account; it is never repeated.
 	code, out, errText = runKeysCommand(t, "", "sign-out", "chatgpt", "SOMEONE@example.com")
 	requireNoCommandsToken(t, out+errText)
-	if code != 0 || !strings.Contains(out, "its tokens are deleted. OpenAI did not confirm that the sign-in is revoked; you can disconnect Open Trestle in your ChatGPT settings.") {
+	if code != 0 || !strings.Contains(out, "its tokens are deleted. OpenAI did not confirm that the sign-in is revoked; you can disconnect Open Trestle in your ChatGPT settings.") || strings.Contains(strings.ToLower(out+errText), "someone@example.com") {
 		t.Fatalf("unconfirmed sign-out exit=%d:\n%s%s", code, out, errText)
 	}
 }
@@ -154,24 +160,24 @@ func TestKeysSignOutSaysWhenRevocationIsNotConfirmed(t *testing.T) {
 func TestDoctorChecksTheChatGPTSignInTokenAndPause(t *testing.T) {
 	keyStoreForTest(t)
 	spendingTestStore(t)
-	setup := filepath.Join(t.TempDir(), "setup")
-	if err := fileauthority.MkdirAllPrivate(setup); err != nil {
-		t.Fatal(err)
-	}
 	ctx := context.Background()
-	rows := doctorChatGPT(ctx, setup, commandsTestClientID)
+	rows := doctorChatGPT(ctx, commandsTestClientID, false)
 	if len(rows) != 1 || rows[0].State != healthFail || !strings.Contains(rows[0].Value, "no sign-in on this machine") {
 		t.Fatalf("without an account: %+v", rows)
 	}
 	commandsTestAccount(t, "someone@example.com", true, commandsTestPlanScopes, time.Now().Add(48*time.Hour))
-	rows = doctorChatGPT(ctx, setup, commandsTestClientID)
-	if len(rows) != 3 || rows[0].State != healthOK || !strings.Contains(rows[0].Value, chatGPTUsingPlanLabel) || rows[1].State != healthOK || !strings.HasPrefix(rows[1].Value, "valid until ") || rows[2].Value != "no pause in force" {
+	rows = doctorChatGPT(ctx, commandsTestClientID, false)
+	if len(rows) != 3 || rows[0].State != healthOK || !strings.Contains(rows[0].Value, chatGPTUsingPlanLabel) || strings.Contains(rows[0].Value, "someone@example.com") || rows[1].State != healthOK || !strings.HasPrefix(rows[1].Value, "valid until ") || rows[2].Value != "no pause in force" {
 		t.Fatalf("signed in: %+v", rows)
 	}
-	if err := writeChatGPTPause(ctx, setup, commandsTestClientID, 30*time.Minute, spendingTestNow); err != nil {
+	client, err := newChatGPTClient()
+	if err != nil {
 		t.Fatal(err)
 	}
-	rows = doctorChatGPT(ctx, setup, commandsTestClientID)
+	if _, err := client.PausePlan(ctx, commandsTestClientID, 30*time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	rows = doctorChatGPT(ctx, commandsTestClientID, false)
 	if len(rows) != 3 || rows[2].State != healthAttention || !strings.Contains(rows[2].Value, "OpenAI asked to wait until") || len(rows[2].Next) != 1 || rows[2].Next[0] != chatGPTManageUsage() {
 		t.Fatalf("paused: %+v", rows)
 	}
@@ -179,7 +185,7 @@ func TestDoctorChecksTheChatGPTSignInTokenAndPause(t *testing.T) {
 		requireNoCommandsToken(t, row.Value+strings.Join(row.Next, " "))
 	}
 	commandsTestAccount(t, "someone@example.com", true, []string{"openid", "email"}, time.Now().Add(time.Hour))
-	rows = doctorChatGPT(ctx, setup, commandsTestClientID)
+	rows = doctorChatGPT(ctx, commandsTestClientID, false)
 	if len(rows) != 1 || rows[0].State != healthFail || rows[0].Next[0] != "trestle init" {
 		t.Fatalf("without plan usage: %+v", rows)
 	}

@@ -7,7 +7,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"regexp"
 	"slices"
 	"strings"
 )
@@ -114,11 +113,23 @@ func (c *Client) postForm(ctx context.Context, endpoint string, form url.Values)
 	return response.StatusCode, body, nil
 }
 
-var errorCodePattern = regexp.MustCompile(`^[a-z0-9_]{1,64}$`)
+// oauthErrorCodes are the OAuth error codes, with terminalRefreshCodes, that
+// an error message may name. Any other code is not repeated, whatever its
+// form, because a server may reflect a value it was sent in place of a code.
+var oauthErrorCodes = []string{"invalid_request", "invalid_client", "invalid_grant", "unauthorized_client", "unsupported_grant_type", "invalid_scope", "invalid_target", "access_denied", "unsupported_response_type", "server_error", "temporarily_unavailable", "unsupported_token_type", "invalid_token", "consent_required", "login_required", "interaction_required", "account_selection_required"}
 
-// errorCode reads an OAuth error code from a body of the form
+// knownOAuthCode returns code when it is a known OAuth error code, and ""
+// otherwise.
+func knownOAuthCode(code string) string {
+	if slices.Contains(oauthErrorCodes, code) || slices.Contains(terminalRefreshCodes, code) {
+		return code
+	}
+	return ""
+}
+
+// errorCode reads a known OAuth error code from a body of the form
 // {"error":"code"} or {"error":{"code":"code"}}. It returns "" for any other
-// body, so that nothing else from the body reaches an error message.
+// body or code, so that nothing else from the body reaches an error message.
 func errorCode(body []byte) string {
 	var envelope struct {
 		Error json.RawMessage `json:"error"`
@@ -136,10 +147,7 @@ func errorCode(body []byte) string {
 		}
 		code = nested.Code
 	}
-	if !errorCodePattern.MatchString(code) {
-		return ""
-	}
-	return code
+	return knownOAuthCode(code)
 }
 
 // terminalRefreshCodes are the refresh errors after which the refresh token

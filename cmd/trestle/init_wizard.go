@@ -316,7 +316,7 @@ var initFlagValues = map[string]string{
 	"spending-limit": "USD", "spending-alert": "PERCENT", "specialists": "auto|none",
 	"generation-provider-slug": "SLUG[,SLUG]", "verification-provider-slug": "SLUG[,SLUG]",
 	"evidence-retrieved-at": "UTC_TIME", "reviewed-at": "UTC_TIME", "valid-from": "UTC_TIME", "valid-until": "UTC_TIME",
-	"chatgpt-account": "CLIENT_ID",
+	"chatgpt-account": "TAG",
 }
 
 // writeInitUsage lists every flag the wizard accepts, from the same tables the

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -136,6 +137,119 @@ func TestSignInAgainRefusesDifferentAccount(t *testing.T) {
 	if err != nil || string(after) != string(before) {
 		t.Fatal("the saved account was replaced")
 	}
+	// The tokens of the other account are not kept, so they are revoked.
+	if len(f.revokeForms) != 1 || f.revokeForms[0].Get("token") != f.refreshToken || f.revokeForms[0].Get("token_type_hint") != "refresh_token" || f.revokeForms[0].Get("client_id") != f.issuedID {
+		t.Fatalf("revocations after a refused account: %d", len(f.revokeForms))
+	}
+}
+
+// Tokens obtained and not saved are revoked: here the sign-in is canceled
+// while it waits for the folder lock to save them.
+func TestSignInRevokesTokensItDoesNotSave(t *testing.T) {
+	f := newFakeOpenAI(t)
+	c := f.client(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	f.onJWKS = func() {
+		go func() {
+			time.Sleep(300 * time.Millisecond)
+			cancel()
+		}()
+	}
+	var held io.Closer
+	open := func(link string) error {
+		pin, _, err := c.prepare(false)
+		if err != nil {
+			return err
+		}
+		lock, err := c.lock(context.Background(), pin)
+		if err != nil {
+			return err
+		}
+		held = lock
+		return f.browser(link)
+	}
+	_, err := c.SignIn(ctx, "", open)
+	if held != nil {
+		held.Close()
+	}
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled before saving: %v", err)
+	}
+	f.mu.Lock()
+	revoked, latest := f.revokeForms, f.refreshToken
+	f.mu.Unlock()
+	if len(revoked) != 1 || revoked[0].Get("token") != latest || revoked[0].Get("token_type_hint") != "refresh_token" {
+		t.Fatalf("revocations: %d", len(revoked))
+	}
+	if accounts, err := c.Accounts(context.Background()); err != nil || len(accounts) != 0 {
+		t.Fatalf("a canceled sign-in left a record: %+v %v", accounts, err)
+	}
+}
+
+// A callback without the attempt's state is refused and does not end the
+// sign-in; the callback with the state still signs in.
+func TestSignInIgnoresCallbacksWithoutItsState(t *testing.T) {
+	f := newFakeOpenAI(t)
+	c := f.client(t)
+	open := func(link string) error {
+		for _, edit := range []func(url.Values){
+			func(q url.Values) { q.Set("state", "wrong") },
+			func(q url.Values) { q.Del("state") },
+			func(q url.Values) { q.Add("state", q.Get("state")) },
+			func(q url.Values) { q.Del("code"); q.Set("error", "access_denied"); q.Set("state", "wrong") },
+		} {
+			f.callback = edit
+			if err := f.browser(link); err != nil {
+				return err
+			}
+		}
+		f.callback = nil
+		return f.browser(link)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if _, err := c.SignIn(ctx, "", open); err != nil {
+		t.Fatalf("the callback with the state after others: %v", err)
+	}
+	for index, page := range f.pages[:4] {
+		if page != pageFailed {
+			t.Fatalf("callback %d answered %q", index, page)
+		}
+	}
+	if f.pages[4] != pageFinished || len(f.tokenForms) != 1 {
+		t.Fatalf("last page %q, %d exchanges", f.pages[4], len(f.tokenForms))
+	}
+}
+
+// A code the server sends is repeated only when it is a known one: a
+// reflected value never reaches a message.
+func TestUnknownCodesAreNotRepeated(t *testing.T) {
+	const reflected = "secret_refresh_012345"
+	if err := statusError(http.StatusBadRequest, []byte(`{"error":"`+reflected+`"}`)); !errors.Is(err, ErrProtocol) || strings.Contains(err.Error(), reflected) {
+		t.Fatalf("token error: %v", err)
+	}
+	if err := statusError(http.StatusBadRequest, []byte(`{"error":{"code":"invalid_scope"}}`)); !strings.Contains(err.Error(), "invalid_scope") {
+		t.Fatalf("a known code was dropped: %v", err)
+	}
+	pending, err := newAttempt(1455, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := pending.callback(url.Values{"state": {pending.state}, "error": {reflected}}); !errors.Is(err, ErrAuthorizationFailed) || strings.Contains(err.Error(), reflected) {
+		t.Fatalf("callback error: %v", err)
+	}
+	planErr := NewPlanError(FailureResponse, http.StatusOK, reflected, reflected, reflected, reflected)
+	if planErr.Code != "" || planErr.Param != "" || planErr.Reason != "" || planErr.RequestID != "" || strings.Contains(planErr.Error(), reflected) {
+		t.Fatalf("plan error kept a reflected value: %+v", *planErr)
+	}
+	if admission := AdmissionError(http.StatusBadRequest, "", []byte(`{"error":{"code":"`+reflected+`","param":"input.`+reflected+`"}}`)); admission.Code != "" || admission.Param != "" {
+		t.Fatalf("admission error kept a reflected value: %+v", *admission)
+	}
+	known := NewPlanError(FailureIncomplete, http.StatusOK, "req_abc123", "subscription_sharing_usage_limit_exceeded", "tools[3].type", "max_output_tokens")
+	if known.Code == "" || known.Param != "tools[3].type" || known.Reason != "max_output_tokens" || known.RequestID != "req_abc123" {
+		t.Fatalf("known values were dropped: %+v", *known)
+	}
 }
 
 func TestSignInUnknownAccount(t *testing.T) {
@@ -194,10 +308,7 @@ func TestSignInCallbackRefusals(t *testing.T) {
 		edit func(url.Values)
 		want error
 	}{
-		{"state mismatch", func(q url.Values) { q.Set("state", "wrong") }, ErrAuthorizationFailed},
-		{"repeated state", func(q url.Values) { q.Add("state", q.Get("state")) }, ErrAuthorizationFailed},
 		{"access denied", func(q url.Values) { q.Del("code"); q.Set("error", "access_denied") }, ErrConsentDeclined},
-		{"access denied with wrong state", func(q url.Values) { q.Del("code"); q.Set("error", "access_denied"); q.Set("state", "wrong") }, ErrAuthorizationFailed},
 		{"server error", func(q url.Values) { q.Del("code"); q.Set("error", "server_error") }, ErrAuthorizationFailed},
 		{"registration without client ID", func(q url.Values) { q.Del("client_id") }, ErrAuthorizationFailed},
 		{"registration with dynamic client", func(q url.Values) { q.Set("client_id", registrationID) }, ErrAuthorizationFailed},
@@ -259,7 +370,8 @@ func TestCallbackListenerServesOnlyItsPathOnce(t *testing.T) {
 		if err := f.browser(authorizationURL); err != nil {
 			return err
 		}
-		response, err := http.Get("http://" + address + "/auth/callback?code=x&state=y")
+		again := url.Values{"code": {"x"}, "state": {parsed.Query().Get("state")}}
+		response, err := http.Get("http://" + address + "/auth/callback?" + again.Encode())
 		if err != nil {
 			return err
 		}
@@ -377,6 +489,9 @@ func TestSignInRefusesInvalidIDToken(t *testing.T) {
 	}
 	if accounts, err := c.Accounts(context.Background()); err != nil || len(accounts) != 0 {
 		t.Fatalf("an unverified sign-in was saved: %+v %v", accounts, err)
+	}
+	if len(f.revokeForms) != 1 || f.revokeForms[0].Get("token") != f.refreshToken {
+		t.Fatalf("the tokens of an unverified sign-in were not revoked: %d", len(f.revokeForms))
 	}
 }
 

@@ -145,36 +145,43 @@ func (a *Adapter) planReasoning(usage *usageWire) {
 
 // planFailure reports err to the configured observer and returns the result
 // of its documented recovery, or fallback when OpenAI documents none. A
-// usage limit pauses the adapter's later plan requests.
+// usage limit pauses the adapter's later plan requests. Only a refusal at
+// admission had no side effect; a failure in the stream of an accepted
+// request keeps the unknown outcome of a request the model may have run.
 func (a *Adapter) planFailure(err *chatgpt.PlanError, fallback gateway.RouteDispatchResult) gateway.RouteDispatchResult {
 	if a.onPlanFailure != nil {
 		a.onPlanFailure(err)
 	}
+	safety := gateway.RouteReplayOutcomeUnknown
+	if err.Failure == chatgpt.FailureAdmission {
+		safety = gateway.RouteReplayNoSideEffect
+	}
 	switch err.Recovery() {
 	case chatgpt.RecoveryPause:
 		a.planPaused.Store(true)
-		return failed(gateway.RouteFailurePaymentRequired, gateway.RouteReplayNoSideEffect, 0)
+		return failed(gateway.RouteFailurePaymentRequired, safety, 0)
 	case chatgpt.RecoveryRetryLater:
 		// Plan usage that is unavailable stops inference like a usage limit,
 		// without pausing the plan; the review is not retried.
 		if err.Code == "subscription_sharing_usage_unavailable" {
-			return failed(gateway.RouteFailurePaymentRequired, gateway.RouteReplayNoSideEffect, 0)
+			return failed(gateway.RouteFailurePaymentRequired, safety, 0)
 		}
-		return failed(gateway.RouteFailureProviderServer, gateway.RouteReplayNoSideEffect, 0)
+		return failed(gateway.RouteFailureProviderServer, safety, 0)
 	case chatgpt.RecoveryNotEligible, chatgpt.RecoveryFixConfiguration:
-		return failed(gateway.RouteFailureAuthorization, gateway.RouteReplayNoSideEffect, 0)
+		return failed(gateway.RouteFailureAuthorization, safety, 0)
 	case chatgpt.RecoveryFixRequest:
-		return failed(gateway.RouteFailureRequestRejected, gateway.RouteReplayNoSideEffect, 0)
+		return failed(gateway.RouteFailureRequestRejected, safety, 0)
 	case chatgpt.RecoveryCheckCredential:
-		return failed(gateway.RouteFailureAuthentication, gateway.RouteReplayNoSideEffect, 0)
+		return failed(gateway.RouteFailureAuthentication, safety, 0)
 	}
 	return fallback
 }
 
 // readPlanStream reads server-sent events until a terminal event
 // (response.completed, response.failed, response.incomplete or error) and
-// returns it. The text of every delta event counts toward limit bytes, and
-// passing it returns errPlanOutputCapped. A stream that ends before a
+// returns it. The text of the delta events counts toward limit bytes, and so
+// does the output text of the terminal event; passing it returns
+// errPlanOutputCapped. A stream that ends before a
 // terminal event returns io.ErrUnexpectedEOF; a malformed one, or one longer
 // than maximumResponseBytes, returns errInvalidResponseBody.
 func readPlanStream(body io.Reader, limit uint64) (planEventWire, error) {
@@ -208,6 +215,12 @@ func readPlanStream(body io.Reader, limit uint64) (planEventWire, error) {
 			if validateJSONShape(data) != nil || event.Type != "error" && len(event.Response) == 0 {
 				return planEventWire{}, errInvalidResponseBody
 			}
+			// The final output is held to the limit too, since a stream may
+			// carry it without deltas. It holds the streamed text, so it is
+			// measured on its own.
+			if planOutputBytes(event.Response) > limit {
+				return planEventWire{}, errPlanOutputCapped
+			}
 			return event, nil
 		}
 		if strings.HasSuffix(event.Type, ".delta") {
@@ -229,6 +242,31 @@ func readPlanStream(body io.Reader, limit uint64) (planEventWire, error) {
 		return planEventWire{}, err
 	}
 	return planEventWire{}, io.ErrUnexpectedEOF
+}
+
+// planOutputBytes is the length of the output text of a response object, or 0
+// when it has none or cannot be read.
+func planOutputBytes(response json.RawMessage) uint64 {
+	var wire struct {
+		Output []struct {
+			Content []struct {
+				Type string `json:"type"`
+				Text string `json:"text"`
+			} `json:"content"`
+		} `json:"output"`
+	}
+	if len(response) == 0 || json.Unmarshal(response, &wire) != nil {
+		return 0
+	}
+	total := uint64(0)
+	for _, item := range wire.Output {
+		for _, part := range item.Content {
+			if part.Type == "output_text" {
+				total += uint64(len(part.Text))
+			}
+		}
+	}
+	return total
 }
 
 // boundedReader reads at most remaining bytes and then fails with

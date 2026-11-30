@@ -142,24 +142,28 @@ row that needs action names the `trestle keys set` command to run.
 ## The ChatGPT sign-in
 
 `trestle init` saves the sign-in of "Continue with ChatGPT" in
-`/open-trestle/chatgpt`, or `~/.config/open-trestle/chatgpt`,
-beside the credential folder and protected the same way: one owner-only file
-per account. The setup names the account only by the client ID OpenAI issued
-for this machine. The access token is renewed when it is due, one program at a
-time.
+`$XDG_CONFIG_HOME/open-trestle/chatgpt` when `XDG_CONFIG_HOME` is an absolute
+path, and otherwise in `~/.config/open-trestle/chatgpt` (on Windows, the
+`.config` folder of your user profile): beside the credential folder and
+protected the same way, with one owner-only file per account. The setup names
+the account only by the client ID OpenAI issued for this machine. The access
+token is renewed when it is due, one program at a time.
 
 ```sh
 trestle keys                              # also lists each ChatGPT account
 trestle keys sign-out chatgpt             # sign out the signed-in account
-trestle keys sign-out chatgpt EMAIL       # when more than one is signed in
+trestle keys sign-out chatgpt TAG         # when more than one is signed in
 ```
 
-`trestle keys` lists each account by its email (when the sign-in gave one) and a short tag that tells accounts apart, whether it is signed in, and
-whether the sign-in allows ChatGPT plan usage:
+`trestle keys` lists each account by a short tag that tells accounts apart,
+never by its email, whether it is signed in, and whether the sign-in allows
+ChatGPT plan usage. The tag also names the account in
+`trestle init --chatgpt-account TAG`, and `sign-out chatgpt` takes the tag or
+the account's email.
 
 ```text
 ChatGPT sign-in (saved in ~/.config/open-trestle/chatgpt):
-  someone@example.com  signed in · ChatGPT plan usage allowed
+  ChatGPT account 3f9a61c2  signed in · ChatGPT plan usage allowed
 Sign out: trestle keys sign-out chatgpt · sign in again: trestle init
 ```
 

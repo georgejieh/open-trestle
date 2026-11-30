@@ -23,11 +23,30 @@ import (
 // processes can race for the same refresh token.
 const childMode = "chatgpt-test-refresh"
 
+// pauseChildMode makes the test binary pause one account's plan requests and
+// exit, as another review process does.
+const pauseChildMode = "chatgpt-test-pause"
+
 func TestMain(m *testing.M) {
 	if len(os.Args) == 5 && os.Args[1] == childMode {
 		os.Exit(refreshChild(os.Args[2], os.Args[3], os.Args[4]))
 	}
+	if len(os.Args) == 4 && os.Args[1] == pauseChildMode {
+		os.Exit(pauseChild(os.Args[2], os.Args[3]))
+	}
 	os.Exit(m.Run())
+}
+
+func pauseChild(dir, clientID string) int {
+	c, err := NewClient(dir)
+	if err != nil {
+		return 3
+	}
+	if _, err := c.PausePlan(context.Background(), clientID, time.Hour); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	return 0
 }
 
 // refreshChild asks for an access token with a client that trusts the
@@ -353,6 +372,115 @@ func TestSignOutWithoutNetworkClearsAndReportsUnconfirmed(t *testing.T) {
 	}
 	if saved := load(t, c, f.issuedID); saved.RefreshToken != "" {
 		t.Fatal("tokens kept")
+	}
+}
+
+func TestSignOutRevokesTheAccessTokenWithoutARefreshToken(t *testing.T) {
+	f := newFakeOpenAI(t)
+	c := signedIn(t, f)
+	edit(t, c, f.issuedID, func(saved *record) { saved.RefreshToken = "" })
+	access := load(t, c, f.issuedID).AccessToken
+	revoked, err := c.SignOut(context.Background(), f.issuedID)
+	if err != nil || !revoked {
+		t.Fatalf("sign-out: revoked=%v %v", revoked, err)
+	}
+	if len(f.revokeForms) != 1 || f.revokeForms[0].Get("token") != access || f.revokeForms[0].Get("token_type_hint") != "access_token" {
+		t.Fatal("the access token was not revoked")
+	}
+	if saved := load(t, c, f.issuedID); saved.AccessToken != "" {
+		t.Fatal("the access token was kept")
+	}
+}
+
+// A refresh answer that cannot be used whole still replaces the spent
+// refresh token with the new one it carries.
+func TestRefreshKeepsTheRotatedRefreshTokenOfAnUnusableAnswer(t *testing.T) {
+	f := newFakeOpenAI(t)
+	c := signedIn(t, f)
+	before := load(t, c, f.issuedID)
+	rotated := f.secret("refresh-rotated-" + canary)
+	f.token = func(url.Values) (int, string) {
+		return http.StatusOK, `{"refresh_token":"` + rotated + `","token_type":"Bearer","expires_in":0}`
+	}
+	if _, err := c.AccessToken(context.Background(), f.issuedID); !errors.Is(err, ErrProtocol) {
+		t.Fatalf("an unusable answer: %v", err)
+	}
+	after := load(t, c, f.issuedID)
+	if after.RefreshToken != rotated || after.AccessToken != before.AccessToken {
+		t.Fatal("the rotated refresh token was not saved")
+	}
+}
+
+// Discovery runs before the folder lock is taken, for a sign-out and for a
+// refresh, so that neither holds the lock while it waits for it.
+func TestDiscoveryRunsBeforeTheLock(t *testing.T) {
+	f := newFakeOpenAI(t)
+	c := signedIn(t, f)
+	// The refresh runs first: the sign-out ends the sign-in.
+	for _, test := range []struct {
+		name string
+		call func(*Client) error
+	}{
+		{"refresh", func(fresh *Client) error { _, err := fresh.AccessToken(context.Background(), f.issuedID); return err }},
+		{"sign-out", func(fresh *Client) error { _, err := fresh.SignOut(context.Background(), f.issuedID); return err }},
+	} {
+		call := test.call
+		t.Run(test.name, func(t *testing.T) {
+			pin, _, err := c.prepare(false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			lock, err := c.lock(context.Background(), pin)
+			if err != nil {
+				t.Fatal(err)
+			}
+			discovered := make(chan struct{}, 1)
+			f.mu.Lock()
+			f.discovery = func(map[string]any) {
+				select {
+				case discovered <- struct{}{}:
+				default:
+				}
+			}
+			f.mu.Unlock()
+			done := make(chan error, 1)
+			fresh := f.clientFor(t, c.dir)
+			go func() { done <- call(fresh) }()
+			select {
+			case <-discovered:
+			case <-time.After(10 * time.Second):
+				t.Error("discovery waited for the lock")
+			}
+			lock.Close()
+			if err := <-done; err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+// SavedToken reads the record alone: an expired token is neither renewed nor
+// written.
+func TestSavedTokenSendsAndWritesNothing(t *testing.T) {
+	f := newFakeOpenAI(t)
+	c := signedIn(t, f)
+	path := filepath.Join(c.dir, recordName(f.issuedID))
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	forms := len(f.tokenForms)
+	expires, err := c.SavedToken(context.Background(), f.issuedID)
+	if err != nil || !expires.Before(time.Now()) {
+		t.Fatalf("saved token: %v %v", expires, err)
+	}
+	after, err := os.ReadFile(path)
+	if err != nil || string(after) != string(before) || len(f.tokenForms) != forms {
+		t.Fatal("reading the saved token renewed or rewrote it")
+	}
+	edit(t, c, f.issuedID, func(saved *record) { saved.Scopes = []string{"openid"} })
+	if _, err := c.SavedToken(context.Background(), f.issuedID); !errors.Is(err, ErrPlanUsageDisabled) {
+		t.Fatalf("without plan usage: %v", err)
 	}
 }
 

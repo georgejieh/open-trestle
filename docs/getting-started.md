@@ -245,7 +245,8 @@ What happens next depends on the provider:
   account and "Using ChatGPT plan" with a "Manage usage" link, then offers the
   models your plan lists. There is no key, price or spending limit to set,
   because usage counts against your plan's own limits. With `--no-input`, an
-  account must already be signed in, and `--chatgpt-account` picks it.
+  account must already be signed in, and `--chatgpt-account TAG` picks it by
+  the tag `trestle keys` shows.
 - With Ollama Cloud and OpenCode Go, the wizard asks for the limits when the
   model list does not state them, and it asks whether your plan charges per
   token.

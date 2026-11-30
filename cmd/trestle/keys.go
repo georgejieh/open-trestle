@@ -354,7 +354,7 @@ func runKeysSignOutChatGPT(ctx context.Context, email string, stdout, stderr io.
 	p := newOutPrinter(ctx, stdout)
 	switch {
 	case len(chosen) == 0 && email != "":
-		p.note(p.optional, "No ChatGPT account is signed in on this machine as "+email+"; nothing was changed.")
+		p.note(p.optional, "No ChatGPT account signed in on this machine has that account tag or email; nothing was changed.")
 		return 0
 	case len(chosen) == 0:
 		p.note(p.optional, "No ChatGPT account is signed in on this machine; nothing was changed.")
@@ -362,7 +362,7 @@ func runKeysSignOutChatGPT(ctx context.Context, email string, stdout, stderr io.
 	case len(chosen) > 1:
 		return commandFail(stderr, 2, "keys", "more than one ChatGPT account is signed in; name the one to sign out by its account tag, which `trestle keys` shows. Nothing was changed.", "trestle keys sign-out chatgpt TAG")
 	}
-	name := chatGPTAccountName(chosen[0])
+	name := "account " + chatGPTAccountTag(chosen[0])
 	revoked, err := client.SignOut(ctx, chosen[0].ClientID)
 	if err != nil {
 		return commandFail(stderr, 1, "keys", fmt.Sprintf("the sign-out did not finish (%s). See what is saved:", chatGPTSignInProblem(err)), "trestle keys")

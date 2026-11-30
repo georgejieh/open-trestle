@@ -22,7 +22,7 @@ func (w *initWizard) chatGPTModels() error {
 		return err
 	}
 	w.a.extra = []string{"--chatgpt-account", account.ClientID}
-	w.say("  %s Signed in to ChatGPT as %s.", w.ok, chatGPTAccountName(account))
+	w.say("  %s Signed in to ChatGPT as account %s.", w.ok, chatGPTAccountTag(account))
 	w.say("  %s: reviews count against this account's ChatGPT plan, not an API key.", chatGPTUsingPlanLabel)
 	w.say("  %s", chatGPTManageUsage())
 	// A form runs the steps again after each answer, so the list is read once
@@ -68,19 +68,16 @@ func (w *initWizard) chatGPTAccount(client *chatgpt.Client) (chatgpt.Account, er
 		}
 	}
 	if raw, given := w.flags["chatgpt-account"]; given {
-		for _, account := range accounts {
-			if account.ClientID != raw {
-				continue
-			}
-			if account.SignedIn && account.PlanUsage {
-				return account, nil
-			}
-			if w.prompt == nil {
-				return chatgpt.Account{}, initStopf(initExitPending, "--chatgpt-account: that ChatGPT account is not signed in with plan usage. Run `trestle init` in a terminal and choose %s to sign in again. Nothing was written.", chatGPTContinueLabel)
-			}
-			return w.chatGPTSignIn(client, account.ClientID)
+		account, found := chatGPTAccountNamed(accounts, raw)
+		switch {
+		case !found:
+			return chatgpt.Account{}, initStopf(initExitUsage, "--chatgpt-account: no ChatGPT sign-in on this machine has that account tag; `trestle keys` shows the tags.")
+		case account.SignedIn && account.PlanUsage:
+			return account, nil
+		case w.prompt == nil:
+			return chatgpt.Account{}, initStopf(initExitPending, "--chatgpt-account: that ChatGPT account is not signed in with plan usage. Run `trestle init` in a terminal and choose %s to sign in again. Nothing was written.", chatGPTContinueLabel)
 		}
-		return chatgpt.Account{}, initStopf(initExitUsage, "--chatgpt-account: no ChatGPT sign-in on this machine has that client ID; `trestle keys` lists them.")
+		return w.chatGPTSignIn(client, account.ClientID)
 	}
 	if w.prompt == nil {
 		switch len(ready) {
@@ -89,7 +86,7 @@ func (w *initWizard) chatGPTAccount(client *chatgpt.Client) (chatgpt.Account, er
 		case 0:
 			return chatgpt.Account{}, initStopf(initExitPending, "--no-input needs a ChatGPT account that is already signed in, and it never opens a browser. Run `trestle init` in a terminal once and choose %s. Nothing was written.", chatGPTContinueLabel)
 		}
-		return chatgpt.Account{}, initStopf(initExitUsage, "several ChatGPT accounts are signed in on this machine; pass --chatgpt-account with one of the client IDs `trestle keys` lists. Nothing was written.")
+		return chatgpt.Account{}, initStopf(initExitUsage, "several ChatGPT accounts are signed in on this machine; pass --chatgpt-account with one of the account tags `trestle keys` shows. Nothing was written.")
 	}
 	labels := []string{}
 	choices := []chatgpt.Account{}
@@ -119,23 +116,22 @@ func (w *initWizard) chatGPTAccount(client *chatgpt.Client) (chatgpt.Account, er
 }
 
 // chatGPTSignIn signs in in the browser, a new account when clientID is
-// empty, and ends a usage-limit pause the setup folder kept.
+// empty. The sign-in ends the account's usage-limit pause.
 func (w *initWizard) chatGPTSignIn(client *chatgpt.Client, clientID string) (chatgpt.Account, error) {
 	w.say("  Opening your browser to sign in with ChatGPT. Allow Open Trestle to use your ChatGPT plan, then come back here.")
+	ctx, abort, cancel := chatGPTSignInContext(w.ctx)
+	defer cancel()
 	open, stop := chatGPTAuthorizationOpener(func(address string) {
 		w.say("  If the browser does not open, open this address on this machine:")
 		w.sayVerbatim("    " + address)
-	})
+	}, abort)
 	defer stop()
-	account, err := client.SignIn(w.ctx, clientID, open)
-	if err != nil {
+	account, err := client.SignIn(ctx, clientID, open)
+	if err = chatGPTSignInEnd(ctx, err); err != nil {
 		return chatgpt.Account{}, initStopf(initExitPending, "the ChatGPT sign-in did not finish: %s. Nothing was written. Run `trestle init` again to retry.", chatGPTSignInProblem(err))
 	}
 	if !account.PlanUsage {
 		return chatgpt.Account{}, initStopf(initExitPending, "%s. Nothing was written. Run `trestle init` again and allow ChatGPT plan usage in the browser.", chatGPTSignInProblem(chatgpt.ErrPlanUsageDisabled))
-	}
-	if w.a.directory != "" {
-		_ = clearChatGPTPause(w.ctx, w.a.directory)
 	}
 	return account, nil
 }

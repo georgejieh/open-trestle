@@ -457,22 +457,25 @@ desktop app offers the same choice and saves the same setup; see
   [spending limits](spending-limits.md#seeing-the-state)).
 - The sign-in is saved in the chatgpt folder beside the credential folder
   (see [environment and files](environment-and-files.md#paths)). The setup
-  names the account only by the client ID OpenAI issued for this machine
-  (`--chatgpt-account`). The access token is renewed when it is due.
-  `trestle keys` shows the account, and `trestle keys sign-out chatgpt` revokes
-  the sign-in and deletes its tokens. OpenAI's refresh token lasts 30 days,
-  and each renewal returns a replacement; when it can no longer be renewed,
-  sign in again with `trestle init`. If you disconnect Open Trestle in your
-  ChatGPT settings, OpenAI does not tell Open Trestle: the next request is
-  refused and asks for a new sign-in.
+  names the account only by the client ID OpenAI issued for this machine;
+  `--chatgpt-account` takes the account's tag, which `trestle keys` shows. The
+  access token is renewed when it is due. `trestle keys` shows the account, and
+  `trestle keys sign-out chatgpt` revokes the sign-in and deletes its tokens.
+  OpenAI's refresh token lasts 30 days, and each renewal returns a
+  replacement; when it can no longer be renewed, sign in again with
+  `trestle init`. If you disconnect Open Trestle in your ChatGPT settings,
+  OpenAI does not tell Open Trestle: the next request is refused, and the
+  review, in the terminal and in the web UI, says to sign in again with
+  `trestle init` and "Continue with ChatGPT".
 - When OpenAI answers that the plan's usage limit is reached, the review fails
-  and the setup folder keeps `chatgpt-pause.json`. Until it ends, a review on
-  the plan is refused before it sends anything. It ends at the time OpenAI
-  asked to wait until, or ten minutes later when OpenAI named none, or when you
-  sign in again with `trestle init`. That is when the next try is allowed;
-  OpenAI does not say when the limit resets. "Manage usage"
-  (https://chatgpt.com/settings/usage) shows your usage. `trestle doctor`
-  shows the pause.
+  and the account is paused: the chatgpt folder keeps a pause file beside the
+  account's record. Until it ends, no plan request of the account is sent, by
+  this review, another review or setup on the same account, or another
+  program; each request checks it first. It ends at the time OpenAI asked to
+  wait until, or ten minutes later when OpenAI named none, or when you sign in
+  again. That is when the next try is allowed; OpenAI does not say when the
+  limit resets. "Manage usage" (https://chatgpt.com/settings/usage) shows your
+  usage. `trestle doctor` shows the pause.
 - When OpenAI answers that plan usage is unavailable
   (`subscription_sharing_usage_unavailable`), the request fails, is not
   retried, and no pause is written.

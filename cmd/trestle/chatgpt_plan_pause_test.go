@@ -3,65 +3,64 @@ package main
 import (
 	"bytes"
 	"context"
-	"path/filepath"
+	"errors"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/georgejieh/open-trestle/adapters/providers/chatgpt"
-	"github.com/georgejieh/open-trestle/internal/fileauthority"
 )
 
-func TestChatGPTPauseWithoutResetLastsTenMinutesAndClaimsNoReset(t *testing.T) {
-	setup := filepath.Join(t.TempDir(), "setup")
-	if err := fileauthority.MkdirAllPrivate(setup); err != nil {
-		t.Fatal(err)
-	}
-	ctx := context.Background()
+func TestChatGPTPauseLineClaimsNoResetItWasNotTold(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
-	if err := writeChatGPTPause(ctx, setup, commandsTestClientID, 0, now); err != nil {
-		t.Fatal(err)
-	}
-	pause, paused := readChatGPTPause(ctx, setup, now)
-	if !paused || pause.ResetKnown || !pause.until().Equal(now.Add(10*time.Minute)) {
-		t.Fatalf("pause without a reset time = %+v %v", pause, paused)
-	}
-	line := chatGPTPauseLine(pause)
-	if !strings.Contains(line, "paused") || !strings.Contains(line, "next try is allowed") || strings.Contains(line, "resets") {
+	line := chatGPTPauseLine(chatgpt.Pause{PausedAt: now, Until: now.Add(chatgpt.PauseWithoutReset)})
+	if !strings.Contains(line, "paused") || !strings.Contains(line, "next try is allowed") || strings.Contains(line, "resets") || strings.Contains(line, "OpenAI asked") {
 		t.Fatalf("pause line: %s", line)
 	}
-	if _, paused := readChatGPTPause(ctx, setup, now.Add(10*time.Minute)); paused {
-		t.Fatal("the pause outlived ten minutes")
+	if line := chatGPTPauseLine(chatgpt.Pause{PausedAt: now, Until: now.Add(time.Hour), ResetKnown: true}); !strings.Contains(line, "OpenAI asked to wait until") {
+		t.Fatalf("pause line with a reset time: %s", line)
 	}
 }
 
-func TestChatGPTUsageUnavailableWritesNoPause(t *testing.T) {
-	setup := filepath.Join(t.TempDir(), "setup")
-	if err := fileauthority.MkdirAllPrivate(setup); err != nil {
-		t.Fatal(err)
-	}
+// A usage limit pauses the account in the chatgpt folder; unavailable plan
+// usage does not, and a pause that cannot be saved is said.
+func TestChatGPTUsageLimitPausesTheAccount(t *testing.T) {
+	keyStoreForTest(t)
+	commandsTestAccount(t, "someone@example.com", true, commandsTestPlanScopes, time.Now().Add(time.Hour))
 	var stderr bytes.Buffer
-	plan := &planReview{setup: setup, stderr: &stderr}
-	credentials, err := newReviewCredentials(func(string) string { return "" }, setup)
+	plan := &planReview{clientID: commandsTestClientID, stderr: &stderr}
+	credentials, err := newReviewCredentials(func(string) string { return "" })
 	if err != nil {
 		t.Fatal(err)
 	}
 	credentials.plan = plan
-	keyStoreForTest(t)
 	connection, err := credentials.ResolveChatGPTPlan(commandsTestClientID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client, err := newChatGPTClient()
 	if err != nil {
 		t.Fatal(err)
 	}
 	connection.OnFailure(chatgpt.NewPlanError(chatgpt.FailureResponse, 200, "", "subscription_sharing_usage_unavailable", "", ""))
 	plan.finish(context.Background())
-	if _, paused := readChatGPTPause(context.Background(), setup, time.Now()); paused {
-		t.Fatal("unavailable plan usage wrote a usage-limit pause")
+	if _, found, _, err := client.PlanPause(context.Background(), commandsTestClientID); err != nil || found {
+		t.Fatalf("unavailable plan usage paused the account: %v %v", found, err)
 	}
 	if got := stderr.String(); !strings.Contains(got, chatGPTUsageUnavailableLine) || strings.Contains(got, chatGPTManageUsageLabel) {
 		t.Fatalf("stderr = %q", got)
 	}
 	connection.OnFailure(chatgpt.NewPlanError(chatgpt.FailureAdmission, 429, "", "subscription_sharing_usage_limit_exceeded", "", ""))
-	if _, paused := readChatGPTPause(context.Background(), setup, spendingNow()); !paused {
-		t.Fatal("a usage limit wrote no pause")
+	if _, found, inForce, err := client.PlanPause(context.Background(), commandsTestClientID); err != nil || !found || !inForce {
+		t.Fatalf("a usage limit wrote no pause: %v %v %v", found, inForce, err)
+	}
+	if _, err := connection.Tokens.PlanToken(context.Background()); !errors.Is(err, chatgpt.ErrPlanPaused) {
+		t.Fatalf("a paused account gave a token: %v", err)
+	}
+	plan.pauseFailed(chatgpt.ErrUnavailable)
+	stderr.Reset()
+	plan.finish(context.Background())
+	if got := stderr.String(); !strings.Contains(got, "usage-limit pause could not be saved") || !strings.Contains(got, "Requests on the plan are paused") {
+		t.Fatalf("stderr = %q", got)
 	}
 }

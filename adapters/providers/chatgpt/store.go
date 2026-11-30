@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -60,8 +59,7 @@ func (r *record) clearTokens() {
 }
 
 func recordName(clientID string) string {
-	sum := sha256.Sum256([]byte(clientID))
-	return "account-" + hex.EncodeToString(sum[:16]) + ".json"
+	return "account-" + accountKey(clientID) + ".json"
 }
 
 // Accounts lists the saved registrations, sorted by email and client ID.
@@ -98,10 +96,19 @@ func (c *Client) Accounts(ctx context.Context) ([]Account, error) {
 	return accounts, nil
 }
 
-// loadRecord returns the record for clientID, or ErrNoAccount.
+// loadRecord returns the record for clientID, or ErrNoAccount. The caller
+// holds the folder lock, so no replace of the record is under way, and the
+// temporary files an interrupted one left are removed first: they may hold
+// tokens.
 func (c *Client) loadRecord(pin *fileauthority.DirectoryPin, clientID string) (record, error) {
 	if !clientIDPattern.MatchString(clientID) {
 		return record{}, ErrNoAccount
+	}
+	if pin.Recheck() != nil {
+		return record{}, ErrUnavailable
+	}
+	if err := fileauthority.RemoveReplaceLeftovers(filepath.Join(c.dir, recordName(clientID))); err != nil {
+		return record{}, fmt.Errorf("%w: a temporary file of %s cannot be removed", ErrUnavailable, recordName(clientID))
 	}
 	saved, found, err := c.readRecord(pin, recordName(clientID), clientID)
 	if err != nil {

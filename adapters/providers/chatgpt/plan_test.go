@@ -124,6 +124,24 @@ func TestModelsErrors(t *testing.T) {
 	}
 }
 
+func TestModelsReadsThePublicListShape(t *testing.T) {
+	f := newFakeOpenAI(t)
+	c := signedIn(t, f)
+	f.models = func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"object":"list","data":[{"id":"gpt-6.1-sol","object":"model","created":1,"owned_by":"openai"},{"id":"gpt-6-luna","object":"model"}]}`)
+	}
+	models, err := c.Models(context.Background(), f.issuedID)
+	if err != nil || !slices.Equal(models, []Model{{"gpt-6.1-sol", "gpt-6.1-sol"}, {"gpt-6-luna", "gpt-6-luna"}}) {
+		t.Fatalf("models = %v %v", models, err)
+	}
+	f.models = func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"object":"list","data":[{"id":"a b"}]}`)
+	}
+	if _, err := c.Models(context.Background(), f.issuedID); !errors.Is(err, ErrProtocol) {
+		t.Fatalf("an unusable ID was accepted: %v", err)
+	}
+}
+
 func TestModelsWithoutSignIn(t *testing.T) {
 	f := newFakeOpenAI(t)
 	c := f.client(t)

@@ -163,7 +163,7 @@ func doctorSections(ctx context.Context, live bool) []doctorSection {
 	if repo != nil {
 		keys.Rows, spend.Rows = doctorKeys(repo.setup), doctorSpending(repo.setup)
 		if clientID, plan := chatGPTPlanAccount(ctx, repo.directory); plan {
-			keys.Rows, spend.Rows = doctorChatGPT(ctx, repo.directory, clientID), []healthRow{{Label: "Spending", Value: chatGPTNoSpendingLimit, State: healthOptional, Next: []string{"trestle usage"}}}
+			keys.Rows, spend.Rows = doctorChatGPT(ctx, clientID, live), []healthRow{{Label: "Spending", Value: chatGPTNoSpendingLimit, State: healthOptional, Next: []string{"trestle usage"}}}
 		}
 	}
 	sections := []doctorSection{
@@ -571,7 +571,10 @@ func chatGPTPlanAccount(ctx context.Context, dir string) (string, bool) {
 // the account is signed in with plan usage allowed, until when its access
 // token is valid (never the token), and whether a usage-limit pause is in
 // force.
-func doctorChatGPT(ctx context.Context, dir, clientID string) []healthRow {
+//
+// Without live it reads the saved record only, so it renews and rewrites
+// nothing; with live it renews a token that is due, as a review would.
+func doctorChatGPT(ctx context.Context, clientID string, live bool) []healthRow {
 	again := []string{"trestle init"}
 	client, err := newChatGPTClient()
 	if err != nil {
@@ -586,16 +589,25 @@ func doctorChatGPT(ctx context.Context, dir, clientID string) []healthRow {
 		return []healthRow{{Label: "ChatGPT", Value: "no sign-in on this machine for this setup's ChatGPT account", State: healthFail, Next: again}}
 	}
 	account := accounts[index]
-	sign := healthRow{Label: "ChatGPT", Value: chatGPTAccountName(account) + " " + chatGPTAccountState(account), State: healthOK}
+	name := "account " + chatGPTAccountTag(account)
+	sign := healthRow{Label: "ChatGPT", Value: name + " " + chatGPTAccountState(account), State: healthOK}
 	if !account.SignedIn || !account.PlanUsage {
 		sign.State, sign.Next = healthFail, again
 		return []healthRow{sign}
 	}
-	sign.Value = chatGPTAccountName(account) + " signed in · " + chatGPTUsingPlanLabel
+	sign.Value = name + " signed in · " + chatGPTUsingPlanLabel
 	token := healthRow{Label: "Token", State: healthOK}
-	switch access, err := client.AccessToken(ctx, clientID); {
+	expires, err := client.SavedToken(ctx, clientID)
+	if live {
+		var access chatgpt.AccessToken
+		access, err = client.AccessToken(ctx, clientID)
+		expires = access.ExpiresAt()
+	}
+	switch {
+	case err == nil && !time.Now().Before(expires):
+		token.Value = "expired at " + expires.UTC().Format("2006-01-02 15:04 UTC") + "; renewed when it is next used"
 	case err == nil:
-		token.Value = "valid until " + access.ExpiresAt().UTC().Format("2006-01-02 15:04 UTC") + "; renewed when due"
+		token.Value = "valid until " + expires.UTC().Format("2006-01-02 15:04 UTC") + "; renewed when due"
 	case errors.Is(err, chatgpt.ErrTemporary):
 		token.Value, token.State, token.Next = "could not be renewed: OpenAI's sign-in service did not answer; try again later", healthAttention, []string{"trestle doctor"}
 	case errors.Is(err, chatgpt.ErrSignInRequired):
@@ -606,7 +618,10 @@ func doctorChatGPT(ctx context.Context, dir, clientID string) []healthRow {
 		token.Value, token.State, token.Next = "cannot be used: "+chatGPTSignInProblem(err), healthFail, again
 	}
 	limit := healthRow{Label: "Usage limit", Value: "no pause in force", State: healthOK}
-	if pause, paused := readChatGPTPause(ctx, dir, spendingNow()); paused {
+	switch pause, _, inForce, err := client.PlanPause(ctx, clientID); {
+	case err != nil:
+		limit = healthRow{Label: "Usage limit", Value: "the pause cannot be read: " + chatGPTSignInProblem(err), State: healthFail, Next: again}
+	case inForce:
 		limit = healthRow{Label: "Usage limit", Value: chatGPTPauseLine(pause), State: healthAttention, Next: []string{chatGPTManageUsage()}}
 	}
 	return []healthRow{sign, token, limit}

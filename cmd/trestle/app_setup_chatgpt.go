@@ -47,15 +47,21 @@ type chatGPTSignin struct {
 // as a new one when clientID is empty. It returns once the browser was sent
 // to the sign-in page or the sign-in has ended.
 func startChatGPTSignin(ctx context.Context, client *chatgpt.Client, clientID string) *chatGPTSignin {
-	ctx, cancel := context.WithTimeout(ctx, chatGPTSignInWait)
+	timed, cancelTimer := context.WithTimeout(ctx, chatGPTSignInWait)
+	ctx, abort, cancelSignIn := chatGPTSignInContext(timed)
+	cancel := func() {
+		cancelSignIn()
+		cancelTimer()
+	}
 	p := &chatGPTSignin{ctx: ctx, cancel: cancel, done: make(chan struct{})}
 	opened := make(chan string, 1)
-	open, stop := chatGPTAuthorizationOpener(func(address string) { opened <- address })
+	open, stop := chatGPTAuthorizationOpener(func(address string) { opened <- address }, abort)
 	go func() {
 		defer close(p.done)
 		defer cancel()
 		defer stop()
-		p.account, p.err = client.SignIn(ctx, clientID, open)
+		account, err := client.SignIn(ctx, clientID, open)
+		p.account, p.err = account, chatGPTSignInEnd(ctx, err)
 	}()
 	select {
 	case p.address = <-opened:
@@ -92,6 +98,8 @@ func (p *chatGPTSignin) outcome() chatGPTEnd {
 		return chatGPTEnd{status: "signed-in"}
 	case p.err == nil:
 		return chatGPTEnd{"failed", chatGPTSignInProblem(chatgpt.ErrPlanUsageDisabled)}
+	case errors.Is(p.err, errChatGPTAddressReused):
+		return chatGPTEnd{"failed", chatGPTSignInProblem(p.err)}
 	case p.canceled:
 		return chatGPTEnd{"canceled", chatGPTSignInProblem(context.Canceled)}
 	case errors.Is(p.ctx.Err(), context.DeadlineExceeded):
@@ -182,8 +190,8 @@ func (s *setupSession) useChatGPT(clientID string) {
 }
 
 // settleChatGPT takes in the sign-in once it has ended, and reports whether
-// it did: a signed-in account is the setup's, and a usage-limit pause the
-// setup folder kept ends, as a sign-in in `trestle init` does.
+// it did: in the steps, a signed-in account is the setup's. The sign-in
+// itself ended the account's usage-limit pause.
 func (s *setupSession) settleChatGPT() bool {
 	p := s.chatGPTSignin
 	if p == nil || !p.ended() {
@@ -192,14 +200,8 @@ func (s *setupSession) settleChatGPT() bool {
 	s.chatGPTSignin = nil
 	end := p.outcome()
 	s.chatGPTEnd = &end
-	if end.status != "signed-in" {
-		return true
-	}
-	if s.phase == "steps" {
+	if end.status == "signed-in" && s.phase == "steps" {
 		s.useChatGPT(p.account.ClientID)
-	}
-	if s.directory != "" {
-		_ = clearChatGPTPause(s.ctx, s.directory)
 	}
 	return true
 }

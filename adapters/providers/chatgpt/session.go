@@ -16,8 +16,8 @@ const (
 	// refreshMargin is how long before expiry the access token is renewed.
 	refreshMargin  = 5 * time.Minute
 	revokeAttempts = 3
-	// revokeTimeout bounds one attempt, so that a sign-out holds the folder
-	// lock for less than lockWait.
+	// revokeTimeout bounds one attempt. With discovery done before the lock
+	// is taken, a sign-out holds the folder lock for less than lockWait.
 	revokeTimeout = 10 * time.Second
 )
 
@@ -25,6 +25,9 @@ const (
 // refreshing it first when it is near expiry. Refreshes are serialized
 // across processes by the folder lock, and the rotated refresh token
 // replaces the old one together with the access token, expiry and scope.
+// Discovery runs before the lock is taken, once for each Client, so that the
+// lock is held for the refresh request only; its failure matters only when a
+// refresh is due.
 //
 // A refresh token OpenAI no longer accepts clears the tokens and returns
 // ErrSignInRequired; invalid_client returns ErrClientConfiguration. A
@@ -38,6 +41,7 @@ func (c *Client) AccessToken(ctx context.Context, clientID string) (AccessToken,
 	if !exists {
 		return AccessToken{}, ErrNoAccount
 	}
+	discovered, discoverErr := c.discover(ctx)
 	lock, err := c.lock(ctx, pin)
 	if err != nil {
 		return AccessToken{}, err
@@ -61,17 +65,35 @@ func (c *Client) AccessToken(ctx context.Context, clientID string) (AccessToken,
 		}
 		return AccessToken{}, ErrSignInRequired
 	}
-	refreshed, err := c.refresh(ctx, pin, saved)
+	renewed, err := record{}, discoverErr
+	if err == nil {
+		renewed, err = c.refresh(ctx, pin, discovered, saved)
+	}
 	if errors.Is(err, ErrTemporary) && now.Before(saved.ExpiresAt) {
 		return current, nil
 	}
 	if err != nil {
 		return AccessToken{}, err
 	}
-	if err := usable(refreshed); err != nil {
+	if err := usable(renewed); err != nil {
 		return AccessToken{}, err
 	}
-	return AccessToken{value: refreshed.AccessToken, expiresAt: refreshed.ExpiresAt}, nil
+	return AccessToken{value: renewed.AccessToken, expiresAt: renewed.ExpiresAt}, nil
+}
+
+// SavedToken reports, from the saved record alone, until when the account's
+// access token is valid: ErrSignInRequired or ErrPlanUsageDisabled when the
+// account may not use the plan. It sends nothing and does not renew the
+// token; AccessToken does.
+func (c *Client) SavedToken(ctx context.Context, clientID string) (time.Time, error) {
+	saved, err := c.lockedRecord(ctx, clientID)
+	if err != nil {
+		return time.Time{}, err
+	}
+	if err := usable(saved); err != nil {
+		return time.Time{}, err
+	}
+	return saved.ExpiresAt, nil
 }
 
 func usable(saved record) error {
@@ -95,12 +117,10 @@ func refreshDue(saved record, now time.Time) bool {
 
 // refresh renews saved's tokens and writes the result. The caller holds the
 // folder lock. Once OpenAI has answered, the record is written even if ctx
-// has ended, since the old refresh token may already be spent.
-func (c *Client) refresh(ctx context.Context, pin *fileauthority.DirectoryPin, saved record) (record, error) {
-	discovered, err := c.discover(ctx)
-	if err != nil {
-		return record{}, err
-	}
+// has ended, since the old refresh token may already be spent; an answer that
+// cannot be used whole still replaces the refresh token when it carries a
+// usable one.
+func (c *Client) refresh(ctx context.Context, pin *fileauthority.DirectoryPin, discovered *endpoints, saved record) (record, error) {
 	status, body, err := c.postForm(ctx, discovered.token, url.Values{
 		"grant_type":    {"refresh_token"},
 		"client_id":     {saved.ClientID},
@@ -123,6 +143,12 @@ func (c *Client) refresh(ctx context.Context, pin *fileauthority.DirectoryPin, s
 	}
 	response, err := parseTokenResponse(body)
 	if err != nil {
+		if rotated := rotatedRefreshToken(body); rotated != "" && rotated != saved.RefreshToken {
+			saved.RefreshToken = rotated
+			if err := c.saveRecord(context.WithoutCancel(ctx), pin, saved); err != nil {
+				return record{}, err
+			}
+		}
 		return record{}, err
 	}
 	response.apply(&saved, c.now())
@@ -132,11 +158,13 @@ func (c *Client) refresh(ctx context.Context, pin *fileauthority.DirectoryPin, s
 	return saved, nil
 }
 
-// SignOut revokes the account's refresh token, then clears its access,
-// refresh and ID tokens. The account's client ID and this host's ID are
-// kept for a later sign-in. revoked reports whether OpenAI confirmed the
-// revocation; when it is false the tokens are still cleared, and the user
-// should be told that remote revocation was not confirmed.
+// SignOut revokes the account's refresh token, or its access token when it
+// has no refresh token, then clears its access, refresh and ID tokens. The
+// account's client ID and this host's ID are kept for a later sign-in.
+// revoked reports whether OpenAI confirmed the revocation; when it is false
+// the tokens are still cleared, and the user should be told that remote
+// revocation was not confirmed. Discovery runs before the folder lock is
+// taken, so that the lock is held for the revocation only.
 func (c *Client) SignOut(ctx context.Context, clientID string) (revoked bool, err error) {
 	pin, exists, err := c.prepare(false)
 	if err != nil {
@@ -145,6 +173,7 @@ func (c *Client) SignOut(ctx context.Context, clientID string) (revoked bool, er
 	if !exists {
 		return false, ErrNoAccount
 	}
+	discovered, discoverErr := c.discover(ctx)
 	lock, err := c.lock(ctx, pin)
 	if err != nil {
 		return false, err
@@ -154,8 +183,12 @@ func (c *Client) SignOut(ctx context.Context, clientID string) (revoked bool, er
 	if err != nil {
 		return false, err
 	}
-	if saved.RefreshToken != "" {
-		revoked = c.revoke(ctx, saved)
+	token, hint := saved.RefreshToken, "refresh_token"
+	if token == "" {
+		token, hint = saved.AccessToken, "access_token"
+	}
+	if token != "" && discoverErr == nil {
+		revoked = c.revoke(ctx, discovered, saved.ClientID, token, hint)
 	}
 	saved.clearTokens()
 	if err := c.saveRecord(context.WithoutCancel(ctx), pin, saved); err != nil {
@@ -164,15 +197,11 @@ func (c *Client) SignOut(ctx context.Context, clientID string) (revoked bool, er
 	return revoked, nil
 }
 
-// revoke posts the refresh token to the revocation endpoint, retrying with
-// backoff after a network failure or a 5xx. It reports whether OpenAI
-// answered 200.
-func (c *Client) revoke(ctx context.Context, saved record) bool {
-	discovered, err := c.discover(ctx)
-	if err != nil {
-		return false
-	}
-	form := url.Values{"token": {saved.RefreshToken}, "token_type_hint": {"refresh_token"}, "client_id": {saved.ClientID}}
+// revoke posts token, of the kind hint names, to the revocation endpoint,
+// retrying with backoff after a network failure or a 5xx. It reports whether
+// OpenAI answered 200.
+func (c *Client) revoke(ctx context.Context, discovered *endpoints, clientID, token, hint string) bool {
+	form := url.Values{"token": {token}, "token_type_hint": {hint}, "client_id": {clientID}}
 	delay := c.retryDelay
 	for attempt := 1; ; attempt++ {
 		limited, cancel := context.WithTimeout(ctx, revokeTimeout)

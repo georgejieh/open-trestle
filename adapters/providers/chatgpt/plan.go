@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -105,21 +106,44 @@ type PlanError struct {
 	RetryAfter time.Duration
 }
 
+// The values of a plan failure that an error message may repeat. A server may
+// reflect a value it was sent in place of any of them, so a code, parameter or
+// reason outside these lists is not kept, whatever its form.
 var (
-	paramPattern     = regexp.MustCompile(`^[A-Za-z0-9_.\[\]-]{1,128}$`)
-	requestIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
+	// planErrorCodes are the codes OpenAI documents for plan usage, and the
+	// common codes of the Responses API.
+	planErrorCodes = []string{
+		"subscription_sharing_usage_limit_exceeded", "subscription_sharing_usage_unavailable", "subscription_sharing_user_unavailable", "subscription_sharing_user_not_eligible", "subscription_sharing_unsupported_capability", "subscription_sharing_route_not_supported", "subscription_sharing_invalid_user", "chatpass_v2_scope_not_authorized", "chatpass_v2_invalid_authorization_context",
+		"server_error", "rate_limit_exceeded", "insufficient_quota", "invalid_prompt", "context_length_exceeded", "model_not_found", "invalid_api_key",
+	}
+	// planIncompleteReasons are the reasons of an incomplete response.
+	planIncompleteReasons = []string{"max_output_tokens", "content_filter"}
+	// planParams are the request fields a refusal may name; [] stands for any
+	// index.
+	planParams = []string{"model", "input", "instructions", "store", "stream", "include", "text", "text.format", "reasoning", "reasoning.effort", "reasoning.summary", "tools", "tools[].type", "tool_choice", "parallel_tool_calls", "max_output_tokens"}
+	paramIndex = regexp.MustCompile(`\[[0-9]{1,4}\]`)
+	// requestIDPattern is the form of OpenAI's x-request-id.
+	requestIDPattern = regexp.MustCompile(`^req_[A-Za-z0-9_-]{1,64}$`)
 )
 
-// NewPlanError builds a PlanError, keeping each of requestID, code, param
-// and reason only when it has the expected form.
+// NewPlanError builds a PlanError. It keeps code, param and reason only when
+// they are in planErrorCodes, planParams and planIncompleteReasons, and
+// requestID only when it has the form of OpenAI's request IDs.
 func NewPlanError(failure Failure, status int, requestID, code, param, reason string) *PlanError {
-	keep := func(value string, pattern *regexp.Regexp) string {
-		if pattern.MatchString(value) {
-			return value
-		}
-		return ""
+	planErr := &PlanError{Failure: failure, Status: status}
+	if slices.Contains(planErrorCodes, code) {
+		planErr.Code = code
 	}
-	return &PlanError{Failure: failure, Status: status, Code: keep(code, errorCodePattern), Param: keep(param, paramPattern), Reason: keep(reason, errorCodePattern), RequestID: keep(requestID, requestIDPattern)}
+	if len(param) <= 128 && slices.Contains(planParams, paramIndex.ReplaceAllString(param, "[]")) {
+		planErr.Param = param
+	}
+	if slices.Contains(planIncompleteReasons, reason) {
+		planErr.Reason = reason
+	}
+	if requestIDPattern.MatchString(requestID) {
+		planErr.RequestID = requestID
+	}
+	return planErr
 }
 
 // AdmissionError reads an HTTP error answer of the plan route, whose body is
@@ -202,8 +226,11 @@ var modelSlugPattern = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,128}$`)
 const maxDisplayNameBytes = 256
 
 // Models lists the models of the account's ChatGPT plan that OpenAI marks
-// for display, in OpenAI's order. The list depends on the account. An error
-// answer from OpenAI returns a *PlanError.
+// for display, in OpenAI's order. The list depends on the account. It reads
+// {"models":[{"slug","display_name","visibility"}]}, keeping the entries
+// whose visibility is "list", or the public API's list
+// {"object":"list","data":[{"id"}]}, keeping every entry. An error answer
+// from OpenAI returns a *PlanError.
 func (c *Client) Models(ctx context.Context, clientID string) ([]Model, error) {
 	token, err := c.AccessToken(ctx, clientID)
 	if err != nil {
@@ -238,11 +265,27 @@ func (c *Client) Models(ctx context.Context, clientID string) ([]Model, error) {
 			DisplayName string `json:"display_name"`
 			Visibility  string `json:"visibility"`
 		} `json:"models"`
+		Object string `json:"object"`
+		Data   []struct {
+			ID string `json:"id"`
+		} `json:"data"`
 	}
-	if len(body) > maxResponseBytes || json.Unmarshal(body, &listing) != nil || listing.Models == nil {
+	if len(body) > maxResponseBytes || json.Unmarshal(body, &listing) != nil {
 		return nil, fmt.Errorf("%w: unreadable model list", ErrProtocol)
 	}
 	models := []Model{}
+	if listing.Models == nil && listing.Object == "list" && listing.Data != nil {
+		for _, entry := range listing.Data {
+			if !modelSlugPattern.MatchString(entry.ID) {
+				return nil, fmt.Errorf("%w: model list entry unusable", ErrProtocol)
+			}
+			models = append(models, Model{Slug: entry.ID, DisplayName: entry.ID})
+		}
+		return models, nil
+	}
+	if listing.Models == nil {
+		return nil, fmt.Errorf("%w: unreadable model list", ErrProtocol)
+	}
 	for _, entry := range listing.Models {
 		if entry.Visibility != "list" {
 			continue

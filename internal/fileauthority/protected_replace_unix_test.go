@@ -45,3 +45,43 @@ func TestReplaceProtectedFileReplacesAndRefusesALink(t *testing.T) {
 		t.Fatalf("a symbolic link was replaced: %v", err)
 	}
 }
+
+// Only the private temporary files of the named file that a replace left go.
+func TestRemoveReplaceLeftovers(t *testing.T) {
+	dir := protectedWriteDir(t)
+	path := filepath.Join(dir, "record.json")
+	plant := func(name string, mode os.FileMode) string {
+		planted := filepath.Join(dir, name)
+		if err := os.WriteFile(planted, []byte("partial"), mode); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(planted, mode); err != nil {
+			t.Fatal(err)
+		}
+		return planted
+	}
+	leftover := plant(".record.json.0123456789abcdef.tmp", 0o600)
+	kept := []string{
+		plant(".record.json.0123456789abcdef.tmp.x", 0o600),
+		plant(".other.json.0123456789abcdef.tmp", 0o600),
+		plant(".record.json.0123456789ABCDEF.tmp", 0o600),
+		plant(".record.json.fedcba9876543210.tmp", 0o644),
+		plant("record.json", 0o600),
+	}
+	link := filepath.Join(dir, ".record.json.00112233445566aa.tmp")
+	if err := os.Symlink(kept[0], link); err != nil {
+		t.Fatal(err)
+	}
+	kept = append(kept, link)
+	if err := RemoveReplaceLeftovers(path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(leftover); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the leftover stays: %v", err)
+	}
+	for _, name := range kept {
+		if _, err := os.Lstat(name); err != nil {
+			t.Fatalf("%s was removed: %v", filepath.Base(name), err)
+		}
+	}
+}

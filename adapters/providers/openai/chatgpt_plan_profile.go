@@ -32,14 +32,16 @@ type Authorizer interface {
 
 // PlanTokenSource returns the access token of one ChatGPT sign-in at request
 // time. An error wrapping chatgpt.ErrTemporary is a temporary failure that
-// keeps the credentials; any other error refuses the request as
-// unauthenticated.
+// keeps the credentials; chatgpt.ErrPlanPaused refuses the request as a usage
+// limit; any other error refuses it as unauthenticated.
 type PlanTokenSource interface {
 	PlanToken(context.Context) (Authorizer, error)
 }
 
-// ChatGPTPlanTokens reads the access token of the account with clientID from
-// client at each request, refreshing it when it is due.
+// ChatGPTPlanTokens reads, at each request, whether the usage-limit pause of
+// the account with clientID is in force, and otherwise its access token from
+// client, refreshing it when it is due. The pause is the account's, so a
+// pause another review, setup or process wrote stops this request too.
 func ChatGPTPlanTokens(client *chatgpt.Client, clientID string) PlanTokenSource {
 	return chatGPTPlanTokens{client: client, clientID: clientID}
 }
@@ -50,6 +52,13 @@ type chatGPTPlanTokens struct {
 }
 
 func (t chatGPTPlanTokens) PlanToken(ctx context.Context) (Authorizer, error) {
+	_, _, inForce, err := t.client.PlanPause(ctx, t.clientID)
+	if err != nil {
+		return nil, err
+	}
+	if inForce {
+		return nil, chatgpt.ErrPlanPaused
+	}
 	token, err := t.client.AccessToken(ctx, t.clientID)
 	if err != nil {
 		return nil, err

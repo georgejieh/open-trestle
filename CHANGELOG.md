@@ -56,9 +56,11 @@ All notable changes to released versions of Open Trestle will be documented in t
   there goes to the credential store only. See [web UI](docs/web-ui.md#setup).
 - Reviews can run on a ChatGPT plan instead of an API key. "Continue with ChatGPT" in
   `trestle init`, and in the setup of the web UI and the desktop app, signs in with ChatGPT in the
-  browser, lists the plan's models and saves the same setup. The page shows the account by its
-  tag, can cancel a sign-in under way and signs out with revocation; it never receives a token,
-  code or client ID. See [ChatGPT plan](docs/remote-model-review.md#chatgpt-plan).
+  browser, lists the plan's models and saves the same setup. Every output names the account by its
+  tag, never its email. The page can cancel a sign-in under way and signs out with revocation; it
+  never receives a token, code or client ID. A usage-limit answer pauses the account's plan
+  requests for every review, setup and program until the time OpenAI names. See
+  [ChatGPT plan](docs/remote-model-review.md#chatgpt-plan).
 - `trestle review` and the first review of `trestle init` end by printing how long the review took,
   for example `Review took 2m 14s.`, on standard error. Standard output is unchanged.
 - `trestle update` shows a spinner with the elapsed time while it downloads and verifies a release.

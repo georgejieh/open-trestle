@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"math/big"
 	"net/http"
 	"net/url"
@@ -30,6 +31,7 @@ import (
 	"github.com/georgejieh/open-trestle/adapters/providers/chatgpt"
 	"github.com/georgejieh/open-trestle/internal/provider"
 	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/open-trestle/internal/webui"
 )
 
 // Every token, code, key and account below is synthetic. No request leaves
@@ -61,6 +63,9 @@ type fakeChatGPTAccounts struct {
 	codes     map[string]url.Values
 	secrets   []string
 	access    string
+	// expiresIn is the lifetime of an issued access token in seconds, an
+	// hour when it is 0.
+	expiresIn int
 }
 
 func (f *fakeChatGPTAccounts) secret(value string) string {
@@ -118,13 +123,17 @@ func (f *fakeChatGPTAccounts) token(request *http.Request) (*http.Response, erro
 	delete(f.codes, form.Get("code"))
 	claims := map[string]any{"iss": chatGPTFixtureIssuer, "aud": chatGPTFixtureClientID, "sub": "user-fixture", "email": "someone@example.com", "exp": time.Now().Add(time.Hour).Unix(), "nonce": pending.Get("nonce")}
 	f.access = f.secret("access-" + chatGPTFixtureCanary)
-	answer := map[string]any{"token_type": "Bearer", "expires_in": 3600, "scope": "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct", "access_token": f.access, "refresh_token": f.secret("refresh-" + chatGPTFixtureCanary), "id_token": f.secret(chatGPTFixtureMint(claims))}
+	expiresIn := f.expiresIn
+	if expiresIn == 0 {
+		expiresIn = 3600
+	}
+	answer := map[string]any{"token_type": "Bearer", "expires_in": expiresIn, "scope": "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct", "access_token": f.access, "refresh_token": f.secret("refresh-" + chatGPTFixtureCanary), "id_token": f.secret(chatGPTFixtureMint(claims))}
 	encoded, _ := json.Marshal(answer)
 	return chatGPTFixtureResponse(request, http.StatusOK, http.Header{"Content-Type": []string{"application/json"}}, string(encoded)), nil
 }
 
-// browser opens the one-time loopback address the sign-in printed, reads the
-// redirect to the authorization URL without following it, checks the
+// browser opens the one-time loopback address the sign-in printed once, reads
+// the redirect to the authorization URL without following it, checks the
 // authorize request, and calls the loopback callback as a consenting
 // browser would.
 func (f *fakeChatGPTAccounts) browser(address string) error {
@@ -137,12 +146,6 @@ func (f *fakeChatGPTAccounts) browser(address string) error {
 	authorization, err := url.Parse(response.Header.Get("Location"))
 	if err != nil || response.StatusCode != http.StatusFound || authorization.Scheme+"://"+authorization.Host+authorization.Path != chatGPTFixtureIssuer+"/api/accounts/authorize" {
 		return fmt.Errorf("the loopback address did not redirect to the authorize endpoint (HTTP %d)", response.StatusCode)
-	}
-	if again, err := noRedirect.Get(address); err == nil {
-		_ = again.Body.Close()
-		if again.StatusCode != http.StatusGone {
-			return fmt.Errorf("the loopback address answered twice (HTTP %d)", again.StatusCode)
-		}
 	}
 	query := authorization.Query()
 	if query.Get("client_id") != "dynamic_agent_client" || query.Get("code_challenge_method") != "S256" || query.Get("code_challenge") == "" || query.Get("state") == "" || !regexp.MustCompile(`^http://127\.0\.0\.1:[0-9]+/auth/callback$`).MatchString(query.Get("redirect_uri")) || !strings.Contains(query.Get("scope"), "chatgpt.tokens.use.direct") {
@@ -179,7 +182,8 @@ func chatGPTFixtureMint(claims map[string]any) string {
 type fakeChatGPTResponses struct {
 	t        *testing.T
 	accounts *fakeChatGPTAccounts
-	// refusal is "", "not_eligible", "usage_limit" or "usage_unavailable".
+	// refusal is "", "not_eligible", "invalid_user", "usage_limit" or
+	// "usage_unavailable".
 	refusal  string
 	mu       sync.Mutex
 	requests []string
@@ -272,6 +276,8 @@ func (f *fakeChatGPTResponses) RoundTrip(request *http.Request) (*http.Response,
 	switch f.refusal {
 	case "not_eligible":
 		return chatGPTFixtureResponse(request, http.StatusForbidden, requestID, `{"error":{"code":"subscription_sharing_user_not_eligible","param":null}}`), nil
+	case "invalid_user":
+		return chatGPTFixtureResponse(request, http.StatusUnauthorized, requestID, `{"error":{"code":"subscription_sharing_invalid_user","param":null}}`), nil
 	case "usage_limit":
 		requestID.Set("Retry-After", "600")
 		return chatGPTFixtureResponse(request, http.StatusTooManyRequests, requestID, `{"error":{"code":"subscription_sharing_usage_limit_exceeded","param":null}}`), nil
@@ -296,12 +302,27 @@ func (f *fakeChatGPTResponses) RoundTrip(request *http.Request) (*http.Response,
 // output collects the loopback address the opener shows.
 func chatGPTSignedIn(t *testing.T, output *bytes.Buffer) (*fakeChatGPTAccounts, chatgpt.Account) {
 	t.Helper()
+	accounts, account := chatGPTSignedInFor(t, output, 0)
+	client, err := newChatGPTClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if models, err := client.Models(context.Background(), account.ClientID); err != nil || len(models) != 2 || models[0].Slug != chatGPTFixtureFinder || models[1].Slug != chatGPTFixtureChecker {
+		t.Fatalf("plan models %+v %v", models, err)
+	}
+	return accounts, account
+}
+
+// chatGPTSignedInFor is chatGPTSignedIn with an access token that lasts
+// expiresIn seconds, an hour when it is 0, and without reading the models.
+func chatGPTSignedInFor(t *testing.T, output *bytes.Buffer, expiresIn int) (*fakeChatGPTAccounts, chatgpt.Account) {
+	t.Helper()
 	config := t.TempDir()
 	if err := os.Chmod(config, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("XDG_CONFIG_HOME", config)
-	accounts := &fakeChatGPTAccounts{t: t, codes: map[string]url.Values{}}
+	accounts := &fakeChatGPTAccounts{t: t, codes: map[string]url.Values{}, expiresIn: expiresIn}
 	chatGPTTransport = accounts
 	previousBrowser := uiOpenBrowser
 	uiOpenBrowser = accounts.browser
@@ -310,14 +331,11 @@ func chatGPTSignedIn(t *testing.T, output *bytes.Buffer) (*fakeChatGPTAccounts, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	open, stop := chatGPTAuthorizationOpener(func(address string) { fmt.Fprintln(output, address) })
+	open, stop := chatGPTAuthorizationOpener(func(address string) { fmt.Fprintln(output, address) }, func() { t.Error("the one-time address was opened twice") })
 	account, err := client.SignIn(context.Background(), "", open)
 	stop()
 	if err != nil || account.ClientID != chatGPTFixtureClientID || !account.SignedIn || !account.PlanUsage {
 		t.Fatalf("sign-in: %+v %v", account, err)
-	}
-	if models, err := client.Models(context.Background(), account.ClientID); err != nil || len(models) != 2 || models[0].Slug != chatGPTFixtureFinder || models[1].Slug != chatGPTFixtureChecker {
-		t.Fatalf("plan models %+v %v", models, err)
 	}
 	return accounts, account
 }
@@ -329,12 +347,24 @@ func chatGPTPlanFixture(t *testing.T, refusal string) (*fakeChatGPTAccounts, *fa
 	remoteScannerInstalled(t)
 	output := &bytes.Buffer{}
 	accounts, account := chatGPTSignedIn(t, output)
+	directory, command := chatGPTPlanSetup(t, account, output)
+	responses := &fakeChatGPTResponses{t: t, accounts: accounts, refusal: refusal}
+	localReviewModelHTTPClient = &http.Client{Transport: responses, Timeout: time.Minute}
+	localReviewModelHTTPClientIdentity = localModelDigest([]byte("offline ChatGPT plan fixture transport"))
+	t.Cleanup(func() { localReviewModelHTTPClient, localReviewModelHTTPClientIdentity = nil, "" })
+	return accounts, responses, directory, command, output
+}
 
+// chatGPTPlanSetup saves a chatgpt-plan setup in a new folder for account,
+// named by the tag `trestle keys` shows, and returns the folder and its
+// review command.
+func chatGPTPlanSetup(t *testing.T, account chatgpt.Account, output *bytes.Buffer) (string, []string) {
+	t.Helper()
 	directory := t.TempDir()
 	if err := os.Chmod(directory, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	args := []string{"init", "--provider", chatGPTPlanProvider, "--directory", directory, "--tenant", "tenant-plan", "--repository", "repository-plan", "--checkout", remoteBootstrapCheckout(t), "--base", "refs/heads/base", "--head", "refs/heads/review", "--repository-authority", "example.test", "--repository-namespace", "private/team", "--repository-name", "sample", "--generation-model", chatGPTFixtureFinder, "--verification-model", chatGPTFixtureChecker, "--declared-by", "fixture-operator", "--context-tokens", "128000", "--output-tokens", "8192", "--declare-remote-route", "--declare-chatgpt-plan", "--chatgpt-account", account.ClientID, "--specialists", "none"}
+	args := []string{"init", "--provider", chatGPTPlanProvider, "--directory", directory, "--tenant", "tenant-plan", "--repository", "repository-plan", "--checkout", remoteBootstrapCheckout(t), "--base", "refs/heads/base", "--head", "refs/heads/review", "--repository-authority", "example.test", "--repository-namespace", "private/team", "--repository-name", "sample", "--generation-model", chatGPTFixtureFinder, "--verification-model", chatGPTFixtureChecker, "--declared-by", "fixture-operator", "--context-tokens", "128000", "--output-tokens", "8192", "--declare-remote-route", "--declare-chatgpt-plan", "--chatgpt-account", chatGPTAccountTag(account), "--specialists", "none"}
 	var stdout, stderr bytes.Buffer
 	code := run(append([]string{"setup", "bootstrap"}, args...), &stdout, &stderr)
 	output.WriteString(stdout.String() + stderr.String())
@@ -346,11 +376,21 @@ func chatGPTPlanFixture(t *testing.T, refusal string) (*fakeChatGPTAccounts, *fa
 	if !strings.Contains(policy, `"schema_version":9`) || !strings.Contains(policy, `"chatgpt_account":"`+chatGPTFixtureClientID+`"`) || strings.Contains(policy, "credential_environment") {
 		t.Fatalf("the plan policy lost its version, account or gained a credential: %s", policy)
 	}
-	responses := &fakeChatGPTResponses{t: t, accounts: accounts, refusal: refusal}
-	localReviewModelHTTPClient = &http.Client{Transport: responses, Timeout: time.Minute}
-	localReviewModelHTTPClientIdentity = localModelDigest([]byte("offline ChatGPT plan fixture transport"))
-	t.Cleanup(func() { localReviewModelHTTPClient, localReviewModelHTTPClientIdentity = nil, "" })
-	return accounts, responses, directory, replaceLocalGitChangeValue(result.ReviewCommand[1:], "--format", "json"), output
+	return directory, replaceLocalGitChangeValue(result.ReviewCommand[1:], "--format", "json")
+}
+
+// chatGPTPlanPause reads the fixture account's pause.
+func chatGPTPlanPause(t *testing.T) (chatgpt.Pause, bool) {
+	t.Helper()
+	client, err := newChatGPTClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pause, _, inForce, err := client.PlanPause(context.Background(), chatGPTFixtureClientID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pause, inForce
 }
 
 // requireNoChatGPTSecret fails when text, or any file under the folders,
@@ -432,15 +472,15 @@ func TestChatGPTPlanRefusalSendsNothingElse(t *testing.T) {
 	if err != nil || len(entries) != 1 || !entries[0].Plan || len(entries[0].Scopes) != 0 || int(entries[0].RequestsSent) != len(sent) || entries[0].UsageKnown {
 		t.Fatalf("ledger entries %+v %v", entries, err)
 	}
-	if _, err := os.Lstat(filepath.Join(directory, chatGPTPauseName)); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("a refusal that is not a usage limit paused the plan: %v", err)
+	if _, paused := chatGPTPlanPause(t); paused {
+		t.Fatal("a refusal that is not a usage limit paused the plan")
 	}
 	requireNoChatGPTSecret(t, accounts, output.String(), directory, os.Getenv("XDG_STATE_HOME"))
 }
 
 // TestChatGPTPlanUsageLimitPausesLaterReviews proves that a usage-limit
-// answer is kept in the setup folder with OpenAI's reset time, and that the
-// next review is refused before any request is sent.
+// answer pauses the account with OpenAI's reset time, and that the next
+// review is refused before any request is sent.
 func TestChatGPTPlanUsageLimitPausesLaterReviews(t *testing.T) {
 	spendingTestStore(t)
 	accounts, responses, directory, command, output := chatGPTPlanFixture(t, "usage_limit")
@@ -451,10 +491,8 @@ func TestChatGPTPlanUsageLimitPausesLaterReviews(t *testing.T) {
 	if first != 1 {
 		t.Fatalf("the usage limit was followed by more requests: %v", responses.sent())
 	}
-	content, err := readProtectedFile(filepath.Join(directory, chatGPTPauseName), maxChatGPTPauseBytes)
-	var pause chatGPTPause
-	if err != nil || json.Unmarshal(content, &pause) != nil || !pause.valid() || !pause.ResetKnown || !pause.until().Equal(spendingTestNow.Add(10*time.Minute)) {
-		t.Fatalf("pause %s %v", content, err)
+	if pause, paused := chatGPTPlanPause(t); !paused || !pause.ResetKnown || pause.Until.Sub(pause.PausedAt) != 10*time.Minute {
+		t.Fatalf("pause %+v in force=%v", pause, paused)
 	}
 	stdout.Reset()
 	stderr.Reset()
@@ -467,6 +505,80 @@ func TestChatGPTPlanUsageLimitPausesLaterReviews(t *testing.T) {
 		t.Fatalf("the paused review did not say why:\n%s", stderr.String())
 	}
 	requireNoChatGPTSecret(t, accounts, output.String(), directory, os.Getenv("XDG_STATE_HOME"))
+}
+
+// The pause is the account's: another setup on the same account sends
+// nothing while it is in force.
+func TestChatGPTPlanPauseStopsAnotherSetupOfTheAccount(t *testing.T) {
+	spendingTestStore(t)
+	accounts, responses, directory, command, output := chatGPTPlanFixture(t, "usage_limit")
+	var stdout, stderr bytes.Buffer
+	run(command, &stdout, &stderr)
+	output.WriteString(stdout.String() + stderr.String())
+	first := len(responses.sent())
+	other, otherCommand := chatGPTPlanSetup(t, chatgpt.Account{ClientID: chatGPTFixtureClientID}, output)
+	stdout.Reset()
+	stderr.Reset()
+	run(otherCommand, &stdout, &stderr)
+	output.WriteString(stdout.String() + stderr.String())
+	if len(responses.sent()) != first || !strings.Contains(stderr.String(), "Requests on the plan are paused") {
+		t.Fatalf("another setup of a paused account sent %v:\n%s", responses.sent(), stderr.String())
+	}
+	requireNoChatGPTSecret(t, accounts, output.String(), directory, other, os.Getenv("XDG_STATE_HOME"))
+}
+
+// A sign-in OpenAI does not accept, for example one disconnected in the
+// ChatGPT settings, ends the review with the command that signs in again.
+func TestChatGPTPlanRefusedSignInSaysToSignInAgain(t *testing.T) {
+	spendingTestStore(t)
+	accounts, _, directory, command, output := chatGPTPlanFixture(t, "invalid_user")
+	var stdout, stderr bytes.Buffer
+	run(command, &stdout, &stderr)
+	output.WriteString(stdout.String() + stderr.String())
+	if !strings.Contains(stderr.String(), chatGPTSignInAgainLine) || !strings.Contains(chatGPTSignInAgainLine, "run `trestle init` and choose "+chatGPTContinueLabel) {
+		t.Fatalf("the review did not say how to sign in again:\n%s", stderr.String())
+	}
+	requireNoChatGPTSecret(t, accounts, output.String(), directory, os.Getenv("XDG_STATE_HOME"))
+}
+
+// A second request for the one-time address ends the sign-in, since another
+// program may have read the address.
+func TestChatGPTSignInEndsWhenTheAddressIsOpenedTwice(t *testing.T) {
+	config := t.TempDir()
+	if err := os.Chmod(config, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_CONFIG_HOME", config)
+	accounts := &fakeChatGPTAccounts{t: t, codes: map[string]url.Values{}}
+	chatGPTTransport = accounts
+	previousBrowser := uiOpenBrowser
+	noRedirect := &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	statuses := []int{}
+	uiOpenBrowser = func(address string) error {
+		for range 2 {
+			response, err := noRedirect.Get(address)
+			if err != nil {
+				return err
+			}
+			_ = response.Body.Close()
+			statuses = append(statuses, response.StatusCode)
+		}
+		return nil
+	}
+	t.Cleanup(func() { chatGPTTransport, uiOpenBrowser = nil, previousBrowser })
+	client, err := newChatGPTClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+	output := &bytes.Buffer{}
+	w := latestReviewPrinter(context.Background(), output, "")
+	_, err = w.chatGPTSignIn(client, "")
+	if err == nil || !strings.Contains(err.Error(), "the sign-in address was opened twice; start again") || !slices.Equal(statuses, []int{http.StatusFound, http.StatusGone}) {
+		t.Fatalf("sign-in after a second request: %v, statuses %v", err, statuses)
+	}
+	if listed, err := client.Accounts(context.Background()); err != nil || len(listed) != 0 {
+		t.Fatalf("accounts %+v %v", listed, err)
+	}
 }
 
 // TestChatGPTPlanUsageUnavailableStopsWithoutAPause proves that a
@@ -482,8 +594,8 @@ func TestChatGPTPlanUsageUnavailableStopsWithoutAPause(t *testing.T) {
 	if sent := responses.sent(); !slices.Equal(sent, []string{"candidate_generation:" + chatGPTFixtureFinder}) {
 		t.Fatalf("after unavailable plan usage the review sent %v", sent)
 	}
-	if _, err := os.Lstat(filepath.Join(directory, chatGPTPauseName)); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("unavailable plan usage paused the plan: %v", err)
+	if _, paused := chatGPTPlanPause(t); paused {
+		t.Fatal("unavailable plan usage paused the plan")
 	}
 	if !strings.Contains(stderr.String(), chatGPTUsageUnavailableLine) {
 		t.Fatalf("the review did not say that plan usage is unavailable:\n%s", stderr.String())
@@ -504,7 +616,8 @@ func TestDoctorOnAChatGPTPlanSetup(t *testing.T) {
 	checkout := latestChangeCheckout(t)
 	output := &bytes.Buffer{}
 	accounts, account := chatGPTSignedIn(t, output)
-	setup := runInitScriptAsIs(t, checkout, []string{"--no-input", "--provider", chatGPTPlanProvider, "--chatgpt-account", account.ClientID, "--generation-model", chatGPTFixtureFinder, "--verification-model", chatGPTFixtureChecker, "--context-tokens", "128000", "--output-tokens", "8192", "--declare-remote-route", "--declare-chatgpt-plan", "--specialists", "none"})
+	// The setup names the account by the tag `trestle keys` shows.
+	setup := runInitScriptAsIs(t, checkout, []string{"--no-input", "--provider", chatGPTPlanProvider, "--chatgpt-account", chatGPTAccountTag(account), "--generation-model", chatGPTFixtureFinder, "--verification-model", chatGPTFixtureChecker, "--context-tokens", "128000", "--output-tokens", "8192", "--declare-remote-route", "--declare-chatgpt-plan", "--specialists", "none"})
 	output.WriteString(setup.stdout + setup.stderr)
 	if setup.code != initExitDone {
 		t.Fatalf("setup: exit=%d\n%s\n%s", setup.code, setup.stdout, setup.stderr)
@@ -514,7 +627,7 @@ func TestDoctorOnAChatGPTPlanSetup(t *testing.T) {
 	code, out, errText := runDoctorIn(t, checkout, "--live")
 	output.WriteString(out + errText)
 	assertInOrder(t, out,
-		"Keys", "✓ ChatGPT someone@example.com (account ", "signed in · "+chatGPTUsingPlanLabel, "✓ Token valid until", "Usage limit no pause in force",
+		"Keys", "✓ ChatGPT account "+chatGPTAccountTag(account)+" signed in · "+chatGPTUsingPlanLabel, "✓ Token valid until", "Usage limit no pause in force",
 		"Spending", chatGPTUsingPlanLabel+": no spending limit applies",
 		"Network checks (--live)", "✓ Model list read from api.openai.com with the ChatGPT sign-in, 2 models", "✓ Finder "+chatGPTFixtureFinder+" is listed", "✓ Checker "+chatGPTFixtureChecker+" is listed",
 	)
@@ -524,6 +637,110 @@ func TestDoctorOnAChatGPTPlanSetup(t *testing.T) {
 	resolved, err := filepath.EvalSymlinks(checkout)
 	if err != nil {
 		t.Fatal(err)
+	}
+	requireNoChatGPTSecret(t, accounts, output.String(), defaultSetupDirectory(resolved), os.Getenv("XDG_STATE_HOME"))
+}
+
+// chatGPTFolderDigests is the SHA-256 of each file of the chatgpt folder.
+func chatGPTFolderDigests(t *testing.T) map[string]string {
+	t.Helper()
+	dir, err := chatGPTDirectory()
+	if err != nil {
+		t.Fatal(err)
+	}
+	digests := map[string]string{}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		content, err := os.ReadFile(filepath.Join(dir, entry.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		sum := sha256.Sum256(content)
+		digests[entry.Name()] = base64.RawURLEncoding.EncodeToString(sum[:])
+	}
+	return digests
+}
+
+// Plain `trestle doctor`, its --json and GET /api/doctor read the sign-in
+// from the saved record: a token that is due is not renewed, nothing in the
+// chatgpt folder changes, and no output names the account's email.
+func TestDoctorReadsTheChatGPTSignInWithoutRenewingIt(t *testing.T) {
+	keyStoreForTest(t)
+	clearSessionKeys(t)
+	spendingTestStore(t)
+	remoteScannerInstalled(t)
+	t.Setenv("HOME", t.TempDir())
+	checkout := latestChangeCheckout(t)
+	output := &bytes.Buffer{}
+	accounts, account := chatGPTSignedIn(t, output)
+	setup := runInitScriptAsIs(t, checkout, []string{"--no-input", "--provider", chatGPTPlanProvider, "--chatgpt-account", chatGPTAccountTag(account), "--generation-model", chatGPTFixtureFinder, "--verification-model", chatGPTFixtureChecker, "--context-tokens", "128000", "--output-tokens", "8192", "--declare-remote-route", "--declare-chatgpt-plan", "--specialists", "none"})
+	if setup.code != initExitDone {
+		t.Fatalf("setup: exit=%d\n%s\n%s", setup.code, setup.stdout, setup.stderr)
+	}
+	// A new sign-in whose token is due for renewal within the minute; the fake
+	// refuses a renewal, which would clear the tokens.
+	accounts.mu.Lock()
+	accounts.expiresIn = 60
+	accounts.mu.Unlock()
+	client, err := newChatGPTClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+	open, stop := chatGPTAuthorizationOpener(func(string) {}, func() { t.Error("the one-time address was opened twice") })
+	_, err = client.SignIn(context.Background(), "", open)
+	stop()
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := chatGPTFolderDigests(t)
+	useDoctorSandbox(t, nil)
+	usePlatform(t, "linux/amd64")
+	_, plain, errText := runDoctorIn(t, checkout)
+	_, document, jsonErr := runDoctorIn(t, checkout, "--json")
+	resolved, err := filepath.EvalSymlinks(checkout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	server, address, err := webui.Listen(ctx, terminalBackend{checkout: resolved}, 0, webui.Files())
+	if err != nil {
+		t.Fatal(err)
+	}
+	served := make(chan struct{})
+	go func() {
+		defer close(served)
+		_ = server.Serve()
+	}()
+	t.Cleanup(func() {
+		cancel()
+		<-served
+	})
+	base, token, _ := strings.Cut(address, "/#token=")
+	request, err := http.NewRequest(http.MethodGet, base+"/api/doctor", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Authorization", "Bearer "+token)
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, err := io.ReadAll(response.Body)
+	_ = response.Body.Close()
+	if err != nil || response.StatusCode != http.StatusOK {
+		t.Fatalf("GET /api/doctor: %d %v", response.StatusCode, err)
+	}
+	for name, text := range map[string]string{"doctor": plain + errText, "doctor --json": document + jsonErr, "GET /api/doctor": string(page)} {
+		if strings.Contains(text, "someone@example.com") || !strings.Contains(text, "account "+chatGPTAccountTag(account)) || !strings.Contains(text, "valid until") {
+			t.Errorf("%s:\n%s", name, text)
+		}
+		output.WriteString(text)
+	}
+	if after := chatGPTFolderDigests(t); !maps.Equal(after, before) {
+		t.Fatal("doctor renewed or rewrote the ChatGPT sign-in")
 	}
 	requireNoChatGPTSecret(t, accounts, output.String(), defaultSetupDirectory(resolved), os.Getenv("XDG_STATE_HOME"))
 }

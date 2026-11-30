@@ -63,6 +63,8 @@ type fakeOpenAI struct {
 	// after it runs out.
 	revokeStatus []int
 	onRevoke     func()
+	// onJWKS runs when the JWKS is served.
+	onJWKS func()
 	// models answers the model list in place of an empty one.
 	models http.HandlerFunc
 }
@@ -123,6 +125,12 @@ func (f *fakeOpenAI) serveDiscovery(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (f *fakeOpenAI) serveJWKS(w http.ResponseWriter, _ *http.Request) {
+	f.mu.Lock()
+	hook := f.onJWKS
+	f.mu.Unlock()
+	if hook != nil {
+		hook()
+	}
 	public := testKey().PublicKey
 	_ = json.NewEncoder(w).Encode(map[string]any{"keys": []map[string]string{{
 		"kty": "RSA", "kid": f.kid, "use": "sig", "alg": "RS256",

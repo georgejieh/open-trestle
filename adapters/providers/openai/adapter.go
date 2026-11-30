@@ -687,7 +687,8 @@ func (a *Adapter) executeWithDispatchProof(
 // for a ChatGPT plan adapter the sign-in's access token. A failure refuses
 // the request before it is sent; a temporary ChatGPT sign-in failure is a
 // transport failure, so the credentials are kept and the request may be
-// retried.
+// retried, and an account whose usage-limit pause is in force is refused as a
+// usage limit.
 func (a *Adapter) credential(ctx context.Context) (Authorizer, gateway.RouteFailureClass) {
 	var credentials Authorizer
 	var err error
@@ -704,6 +705,8 @@ func (a *Adapter) credential(ctx context.Context) (Authorizer, gateway.RouteFail
 		return nil, gateway.RouteFailureCancelled
 	case errors.Is(err, chatgpt.ErrTemporary):
 		return nil, gateway.RouteFailureTransport
+	case errors.Is(err, chatgpt.ErrPlanPaused):
+		return nil, gateway.RouteFailurePaymentRequired
 	case err != nil || nilInterface(credentials):
 		return nil, gateway.RouteFailureAuthentication
 	}

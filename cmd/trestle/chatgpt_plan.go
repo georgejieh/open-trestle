@@ -1,25 +1,21 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/url"
-	"os"
 	"path/filepath"
 	"sync"
 	"time"
 
 	"github.com/georgejieh/open-trestle/adapters/providers/chatgpt"
 	"github.com/georgejieh/open-trestle/adapters/providers/openai"
-	"github.com/georgejieh/open-trestle/internal/fileauthority"
 	"github.com/georgejieh/open-trestle/internal/provider"
 	"github.com/georgejieh/open-trestle/runtimecatalog"
 	"github.com/georgejieh/open-trestle/runtimeconfig"
@@ -29,13 +25,14 @@ import (
 // browser and saves a setup whose routes use the plan (provider chatgpt-plan,
 // runtime policy version 9). The sign-in's records are in the chatgpt folder
 // beside the credential folder, owner-only; they hold the only copy of the
-// tokens. A setup names the account only by the client ID OpenAI issued.
+// tokens. A setup names the account only by the client ID OpenAI issued, and
+// the screen names it by its tag.
 //
-// When OpenAI answers that the plan's usage limit is reached, the setup
-// folder keeps chatgpt-pause.json, and no review sends a plan request until
-// the pause ends: at the reset time OpenAI named, or chatGPTPauseWithoutReset
-// after the refusal when it named none. A new sign-in in `trestle init` ends
-// it too.
+// When OpenAI answers that the plan's usage limit is reached, the account is
+// paused beside its record in the chatgpt folder, and no plan request of the
+// account is sent until the pause ends, by any review, setup or process: at
+// the time OpenAI named, or chatgpt.PauseWithoutReset after the refusal when
+// it named none. A new sign-in of the account ends it too.
 
 const (
 	chatGPTPlanProvider     = provider.ChatGPTPlanProviderID
@@ -46,17 +43,12 @@ const (
 	// chatGPTAuthorizeHost is the host of OpenAI's sign-in page, the only
 	// place the authorization opener sends the browser.
 	chatGPTAuthorizeHost = "auth.openai.com"
-
-	chatGPTPauseName     = "chatgpt-pause.json"
-	chatGPTPauseContract = "open-trestle/chatgpt-plan-pause"
-	maxChatGPTPauseBytes = 4096
-	// chatGPTPauseWithoutReset is how long a usage-limit pause lasts when
-	// OpenAI's answer names no time to wait. It is when the next try is
-	// allowed, not when the limit resets, which OpenAI does not say.
-	chatGPTPauseWithoutReset = 10 * time.Minute
-	// maxChatGPTPause bounds a reset time OpenAI names.
-	maxChatGPTPause = 31 * 24 * time.Hour
 )
+
+// errChatGPTAddressReused ends a sign-in whose one-time address was opened a
+// second time: another program on this machine may have read the address,
+// for example from a process list.
+var errChatGPTAddressReused = errors.New("the sign-in address was opened twice; start again")
 
 // chatGPTTransport carries the sign-in's requests to OpenAI when set. Tests
 // replace it; production uses the client's own transport.
@@ -93,9 +85,11 @@ func newChatGPTClient() (*chatgpt.Client, error) {
 // The URL carries one-time values and, on a repeat sign-in, the retained ID
 // token, so it never reaches a command line or the screen: the browser opens
 // a one-time address on 127.0.0.1 that redirects to it, and show receives
-// that address to print in case the browser does not open. An authorization
-// URL that is not an https URL on chatGPTAuthorizeHost is refused.
-func chatGPTAuthorizationOpener(show func(address string)) (func(string) error, func()) {
+// that address to print in case the browser does not open. A second request
+// for the address is refused and calls abort, which should end the sign-in
+// with errChatGPTAddressReused. An authorization URL that is not an https URL
+// on chatGPTAuthorizeHost is refused.
+func chatGPTAuthorizationOpener(show func(address string), abort func()) (func(string) error, func()) {
 	var mu sync.Mutex
 	var server *http.Server
 	open := func(authorization string) error {
@@ -124,6 +118,7 @@ func chatGPTAuthorizationOpener(show func(address string)) (func(string) error, 
 			w.Header().Set("Referrer-Policy", "no-referrer")
 			if !first {
 				w.WriteHeader(http.StatusGone)
+				abort()
 				return
 			}
 			w.Header().Set("Location", authorization)
@@ -149,6 +144,23 @@ func chatGPTAuthorizationOpener(show func(address string)) (func(string) error, 
 	return open, stop
 }
 
+// chatGPTSignInContext is the context of one sign-in in the browser, and the
+// abort that chatGPTAuthorizationOpener calls when its address is opened
+// twice. chatGPTSignInEnd words how such a sign-in ended.
+func chatGPTSignInContext(parent context.Context) (context.Context, func(), context.CancelFunc) {
+	ctx, cancel := context.WithCancelCause(parent)
+	return ctx, func() { cancel(errChatGPTAddressReused) }, func() { cancel(nil) }
+}
+
+// chatGPTSignInEnd is err of a sign-in run with ctx, or errChatGPTAddressReused
+// when its address was opened twice.
+func chatGPTSignInEnd(ctx context.Context, err error) error {
+	if err != nil && errors.Is(context.Cause(ctx), errChatGPTAddressReused) {
+		return errChatGPTAddressReused
+	}
+	return err
+}
+
 // chatGPTAccountTag is a stable label for an account that holds no secret:
 // the first eight digits of its credential identity. An email may be missing,
 // unverified or shared by several accounts, so the tag, not the email, tells
@@ -161,19 +173,38 @@ func chatGPTAccountTag(account chatgpt.Account) string {
 	return identity[:8]
 }
 
-// chatGPTAccountName names an account for the screen: its email, when the
-// sign-in gave one, and its tag.
+// chatGPTAccountName names an account for the screen and any output, by its
+// tag. The email is never shown.
 func chatGPTAccountName(account chatgpt.Account) string {
-	if account.Email == "" {
-		return "ChatGPT account " + chatGPTAccountTag(account)
+	return "ChatGPT account " + chatGPTAccountTag(account)
+}
+
+// chatGPTAccountNamed is the saved account that name names: by its client
+// ID, or by the tag `trestle keys` shows when exactly one account has it.
+func chatGPTAccountNamed(accounts []chatgpt.Account, name string) (chatgpt.Account, bool) {
+	for _, account := range accounts {
+		if account.ClientID == name {
+			return account, true
+		}
 	}
-	return account.Email + " (account " + chatGPTAccountTag(account) + ")"
+	var tagged []chatgpt.Account
+	for _, account := range accounts {
+		if chatGPTAccountTag(account) == name {
+			tagged = append(tagged, account)
+		}
+	}
+	if len(tagged) == 1 {
+		return tagged[0], true
+	}
+	return chatgpt.Account{}, false
 }
 
 // chatGPTSignInProblem words a sign-in failure for the screen. Errors of the
 // chatgpt package never carry a token.
 func chatGPTSignInProblem(err error) string {
 	switch {
+	case errors.Is(err, errChatGPTAddressReused):
+		return err.Error()
 	case errors.Is(err, chatgpt.ErrConsentDeclined):
 		return "the sign-in was declined in the browser"
 	case errors.Is(err, chatgpt.ErrPlanUsageDisabled):
@@ -192,23 +223,24 @@ func chatGPTSignInProblem(err error) string {
 
 // reviewCredentials is a review's credential resolver: API keys from the
 // provider key lookup, and the ChatGPT plan connections of a policy from the
-// chatgpt folder. setup is the setup folder that keeps the usage-limit
-// pause, or "" for a review that has none.
-// plan, when set, is told of the plan failures to report after the run.
+// chatgpt folder. plan, when set, is told of the plan failures to report
+// after the run.
 type reviewCredentials struct {
 	runtimecatalog.EnvironmentOpenAICredentialResolver
-	setup string
-	plan  *planReview
+	plan *planReview
 }
 
-func newReviewCredentials(lookup func(string) string, setup string) (reviewCredentials, error) {
+func newReviewCredentials(lookup func(string) string) (reviewCredentials, error) {
 	keys, err := runtimecatalog.NewEnvironmentOpenAICredentialResolver(lookup)
 	if err != nil {
 		return reviewCredentials{}, err
 	}
-	return reviewCredentials{EnvironmentOpenAICredentialResolver: keys, setup: setup}, nil
+	return reviewCredentials{EnvironmentOpenAICredentialResolver: keys}, nil
 }
 
+// ResolveChatGPTPlan is the plan connection of clientID's account. Each
+// request reads the account's pause and token; a usage-limit answer pauses
+// the account for every review.
 func (r reviewCredentials) ResolveChatGPTPlan(clientID string) (runtimecatalog.ChatGPTPlanConnection, error) {
 	if _, ok := runtimeconfig.ChatGPTAccountIdentity(clientID); !ok {
 		return runtimecatalog.ChatGPTPlanConnection{}, chatgpt.ErrNoAccount
@@ -217,118 +249,35 @@ func (r reviewCredentials) ResolveChatGPTPlan(clientID string) (runtimecatalog.C
 	if err != nil {
 		return runtimecatalog.ChatGPTPlanConnection{}, err
 	}
-	setup, plan := r.setup, r.plan
-	return runtimecatalog.ChatGPTPlanConnection{Tokens: openai.ChatGPTPlanTokens(client, clientID), OnFailure: func(failure *chatgpt.PlanError) {
+	plan := r.plan
+	return runtimecatalog.ChatGPTPlanConnection{Tokens: planTokens{PlanTokenSource: openai.ChatGPTPlanTokens(client, clientID), plan: plan}, OnFailure: func(failure *chatgpt.PlanError) {
 		plan.observe(failure)
-		if setup != "" && failure.Recovery() == chatgpt.RecoveryPause {
-			_ = writeChatGPTPause(context.Background(), setup, clientID, failure.RetryAfter, spendingNow())
+		if failure.Recovery() == chatgpt.RecoveryPause {
+			if _, err := client.PausePlan(context.Background(), clientID, failure.RetryAfter); err != nil {
+				plan.pauseFailed(err)
+			}
 		}
 	}}, nil
 }
 
-// setupFolderOf returns the setup folder whose routes.json is inventory, or
-// "".
-func setupFolderOf(inventory string) string {
-	dir := filepath.Dir(inventory)
-	if inventory != filepath.Join(dir, "routes.json") || !setupExists(dir) {
-		return ""
-	}
-	return dir
+// planTokens is a plan connection's token source that tells the review of a
+// sign-in that can no longer be used.
+type planTokens struct {
+	openai.PlanTokenSource
+	plan *planReview
 }
 
-// chatGPTPause is chatgpt-pause.json: when the plan's usage limit was
-// reached, until when no plan request is sent, and whether OpenAI named that
-// time. It names the account by its credential identity, never a token.
-type chatGPTPause struct {
-	Contract   string `json:"contract"`
-	Version    int    `json:"schema_version"`
-	Account    string `json:"account_identity"`
-	PausedAt   string `json:"paused_at"`
-	Until      string `json:"until"`
-	ResetKnown bool   `json:"reset_known"`
-}
-
-func (p chatGPTPause) valid() bool {
-	paused, err := time.Parse(time.RFC3339, p.PausedAt)
-	until, untilErr := time.Parse(time.RFC3339, p.Until)
-	return p.Contract == chatGPTPauseContract && p.Version == 1 && err == nil && untilErr == nil && until.After(paused) && until.Sub(paused) <= maxChatGPTPause && len(p.Account) == 64
-}
-
-// until is when the pause ends.
-func (p chatGPTPause) until() time.Time {
-	at, _ := time.Parse(time.RFC3339, p.Until)
-	return at
-}
-
-// writeChatGPTPause records a usage-limit pause for clientID's account in the
-// setup folder. retryAfter is the delay OpenAI named, or zero.
-func writeChatGPTPause(ctx context.Context, setup, clientID string, retryAfter time.Duration, now time.Time) error {
-	identity, ok := runtimeconfig.ChatGPTAccountIdentity(clientID)
-	if !ok {
-		return chatgpt.ErrNoAccount
+func (t planTokens) PlanToken(ctx context.Context) (openai.Authorizer, error) {
+	token, err := t.PlanTokenSource.PlanToken(ctx)
+	if errors.Is(err, chatgpt.ErrSignInRequired) || errors.Is(err, chatgpt.ErrPlanUsageDisabled) || errors.Is(err, chatgpt.ErrNoAccount) {
+		t.plan.signInAgain()
 	}
-	now = now.UTC().Truncate(time.Second)
-	pause := chatGPTPause{Contract: chatGPTPauseContract, Version: 1, Account: identity, PausedAt: now.Format(time.RFC3339)}
-	until := now.Add(chatGPTPauseWithoutReset)
-	if retryAfter > 0 {
-		until, pause.ResetKnown = now.Add(min(retryAfter, maxChatGPTPause)), true
-		if !until.After(now) {
-			until = now.Add(time.Second)
-		}
-	}
-	pause.Until = until.Truncate(time.Second).Format(time.RFC3339)
-	if !pause.valid() {
-		return errors.New("invalid ChatGPT plan pause")
-	}
-	encoded, err := json.Marshal(pause)
-	if err != nil {
-		return err
-	}
-	return fileauthority.ReplaceProtectedFile(ctx, filepath.Join(setup, chatGPTPauseName), append(encoded, '\n'), maxChatGPTPauseBytes, nil)
-}
-
-// readChatGPTPause returns the setup's pause while it is in force. An expired
-// pause is removed.
-func readChatGPTPause(ctx context.Context, setup string, now time.Time) (chatGPTPause, bool) {
-	if setup == "" {
-		return chatGPTPause{}, false
-	}
-	path := filepath.Join(setup, chatGPTPauseName)
-	content, err := readProtectedFile(path, maxChatGPTPauseBytes)
-	if err != nil {
-		return chatGPTPause{}, false
-	}
-	var pause chatGPTPause
-	decoder := json.NewDecoder(bytes.NewReader(content))
-	decoder.DisallowUnknownFields()
-	if decoder.Decode(&pause) != nil || decoder.Decode(&struct{}{}) != io.EOF || !pause.valid() {
-		return chatGPTPause{}, false
-	}
-	if !now.Before(pause.until()) {
-		_ = clearChatGPTPause(ctx, setup)
-		return chatGPTPause{}, false
-	}
-	return pause, true
-}
-
-// clearChatGPTPause removes the setup's pause, if there is one.
-func clearChatGPTPause(ctx context.Context, setup string) error {
-	path := filepath.Join(setup, chatGPTPauseName)
-	if _, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	return fileauthority.RemoveValidatedProtectedFile(context.WithoutCancel(ctx), path, maxChatGPTPauseBytes, func(content []byte) error {
-		var pause chatGPTPause
-		if json.Unmarshal(content, &pause) != nil || pause.Contract != chatGPTPauseContract {
-			return errors.New("not a ChatGPT plan pause")
-		}
-		return nil
-	})
+	return token, err
 }
 
 // chatGPTPauseLine says that a pause is in force and until when.
-func chatGPTPauseLine(pause chatGPTPause) string {
-	until := pause.until().UTC().Format("2006-01-02 15:04 UTC")
+func chatGPTPauseLine(pause chatgpt.Pause) string {
+	until := pause.Until.UTC().Format("2006-01-02 15:04 UTC")
 	if pause.ResetKnown {
 		return fmt.Sprintf("OpenAI answered that the ChatGPT plan's usage limit is reached. Requests on the plan are paused; OpenAI asked to wait until %s, when the next try is allowed.", until)
 	}
@@ -339,29 +288,63 @@ func chatGPTPauseLine(pause chatGPTPause) string {
 // with subscription_sharing_usage_unavailable. It writes no pause.
 const chatGPTUsageUnavailableLine = "OpenAI answered that ChatGPT plan usage is unavailable right now, so the request failed and was not retried. Try the review again later."
 
+// chatGPTSignInAgainLine is the line after OpenAI refused the sign-in, or
+// after the sign-in ended on this machine.
+const chatGPTSignInAgainLine = "OpenAI did not accept the ChatGPT sign-in, or it has ended, for example because Open Trestle was disconnected in your ChatGPT settings. Sign in again: run `trestle init` and choose " + chatGPTContinueLabel + "."
+
 // planReview is the ChatGPT plan state of one review invocation; nil when
 // the policy has no plan connection.
 type planReview struct {
-	setup  string
-	stderr io.Writer
-	mu     sync.Mutex
-	said   bool
-	// unavailable is set by a usage-unavailable answer not yet reported.
+	clientID string
+	stderr   io.Writer
+	mu       sync.Mutex
+	said     bool
+	// unavailable is set by a usage-unavailable answer, signIn by a sign-in
+	// that cannot be used, and pauseErr by a pause that could not be saved,
+	// each until finish reports it.
 	unavailable bool
+	signIn      bool
+	pauseErr    error
 }
 
 // observe notes a plan failure that finish reports.
 func (p *planReview) observe(failure *chatgpt.PlanError) {
-	if p == nil || failure.Code != "subscription_sharing_usage_unavailable" {
+	if p == nil {
 		return
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.unavailable = true
+	switch {
+	case failure.Code == "subscription_sharing_usage_unavailable":
+		p.unavailable = true
+	case failure.Recovery() == chatgpt.RecoveryCheckCredential:
+		p.signIn = true
+	}
 }
 
-// finish runs after a member run: it reports a usage-unavailable answer, and
-// a usage-limit pause the run may have started.
+// signInAgain notes a sign-in that can no longer be used.
+func (p *planReview) signInAgain() {
+	if p == nil {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.signIn = true
+}
+
+// pauseFailed notes a usage-limit pause that could not be saved.
+func (p *planReview) pauseFailed(err error) {
+	if p == nil {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.pauseErr = err
+}
+
+// finish runs after a member run: it reports a usage-unavailable answer, a
+// sign-in to renew and a pause that could not be saved, and a usage-limit
+// pause the run may have started.
 func (p *planReview) finish(ctx context.Context) {
 	if p == nil {
 		return
@@ -371,36 +354,58 @@ func (p *planReview) finish(ctx context.Context) {
 		p.unavailable = false
 		fmt.Fprintln(p.stderr, chatGPTUsageUnavailableLine)
 	}
+	if p.signIn {
+		p.signIn = false
+		fmt.Fprintln(p.stderr, chatGPTSignInAgainLine)
+	}
+	if p.pauseErr != nil {
+		fmt.Fprintf(p.stderr, "The ChatGPT plan's usage-limit pause could not be saved (%s), so other reviews on this account are not stopped before it would end.\n", chatGPTSignInProblem(p.pauseErr))
+		p.pauseErr = nil
+	}
 	p.mu.Unlock()
 	p.refuse(ctx)
 }
 
-func newPlanReview(inputs localModelReviewInputs, options localModelReviewOptions, stderr io.Writer) *planReview {
+func newPlanReview(inputs localModelReviewInputs, stderr io.Writer) *planReview {
 	for _, connection := range inputs.policy.Connections() {
 		if connection.RequestProfile() == runtimeconfig.ChatGPTPlanProfile {
-			return &planReview{setup: setupFolderOf(options.inventory), stderr: stderr}
+			return &planReview{clientID: connection.ChatGPTAccount(), stderr: stderr}
 		}
 	}
 	return nil
 }
 
-// refuse reports whether a usage-limit pause is in force; the caller then
-// returns the refusal result without sending a request. It says why once per
-// invocation.
+// refuse reports whether the account's usage-limit pause is in force, or
+// cannot be read; the caller then returns the refusal result without sending
+// a request. It says why once per invocation. A pause that has ended is
+// removed when it is still the one on disk.
 func (p *planReview) refuse(ctx context.Context) bool {
 	if p == nil {
 		return false
 	}
-	pause, paused := readChatGPTPause(ctx, p.setup, spendingNow())
-	if !paused {
+	client, err := newChatGPTClient()
+	var pause chatgpt.Pause
+	found, inForce := false, false
+	if err == nil {
+		pause, found, inForce, err = client.PlanPause(ctx, p.clientID)
+	}
+	if err == nil && found && !inForce {
+		// A pause that cannot be removed is read again next time.
+		_ = client.ClearEndedPlanPause(ctx, p.clientID)
+	}
+	if err == nil && !inForce {
 		return false
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if !p.said {
 		p.said = true
-		fmt.Fprintln(p.stderr, chatGPTPauseLine(pause))
-		fmt.Fprintln(p.stderr, chatGPTManageUsage())
+		if err != nil {
+			fmt.Fprintln(p.stderr, "The ChatGPT plan's usage-limit pause cannot be read ("+chatGPTSignInProblem(err)+"), so no plan request is sent.")
+		} else {
+			fmt.Fprintln(p.stderr, chatGPTPauseLine(pause))
+			fmt.Fprintln(p.stderr, chatGPTManageUsage())
+		}
 	}
 	return true
 }

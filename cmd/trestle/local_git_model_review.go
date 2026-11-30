@@ -386,7 +386,7 @@ func runLocalGitModelReviewObserved(ctx context.Context, args []string, stdout, 
 	checks = inputs.checks
 	if status == "" {
 		inputs.spending = newReviewSpending(inputs, options, stderr)
-		inputs.chatGPT = newPlanReview(inputs, options, stderr)
+		inputs.chatGPT = newPlanReview(inputs, stderr)
 	}
 	if options.specialists.active() {
 		return runLocalModelReviewSet(ctx, execution, options, inputs, status, stdout, stderr, observe)
@@ -650,7 +650,7 @@ func memberSessionOptions(execution context.Context, options localModelReviewOpt
 	if err != nil {
 		return localreview.SessionOptions{}, nil, "incomplete"
 	}
-	credentials, err := newReviewCredentials(localReviewCredentialLookup, setupFolderOf(options.inventory))
+	credentials, err := newReviewCredentials(localReviewCredentialLookup)
 	if err != nil {
 		_ = objects.Close()
 		return localreview.SessionOptions{}, nil, "failed"

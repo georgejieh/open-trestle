@@ -126,6 +126,13 @@ func signInOnPage(t *testing.T, page *setupPage, fake *chatGPTSetupFake) reviewa
 // returns the callback address of the sign-in it leads to.
 func chatGPTCallbackOf(t *testing.T, address string) string {
 	t.Helper()
+	return chatGPTAuthorizationOf(t, address).Get("redirect_uri")
+}
+
+// chatGPTAuthorizationOf opens the one-time address once, as a browser does,
+// and returns the query of the authorization request it leads to.
+func chatGPTAuthorizationOf(t *testing.T, address string) url.Values {
+	t.Helper()
 	noRedirect := &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	response, err := noRedirect.Get(address)
 	if err != nil {
@@ -136,7 +143,7 @@ func chatGPTCallbackOf(t *testing.T, address string) string {
 	if err != nil || response.StatusCode != http.StatusFound || authorization.Host != chatGPTAuthorizeHost {
 		t.Fatalf("the address did not lead to OpenAI's sign-in page (HTTP %d)", response.StatusCode)
 	}
-	return authorization.Query().Get("redirect_uri")
+	return authorization.Query()
 }
 
 // requireClosed fails unless nothing listens at the address's host and port.
@@ -299,22 +306,32 @@ func waitClosed(t *testing.T, address string) {
 	t.Fatalf("%s still listens", parsed.Host)
 }
 
+// A second request for the one-time address ends the sign-in with the
+// message the terminal shows, since another program may have read it.
+func TestWebSetupEndsASignInWhoseAddressWasOpenedTwice(t *testing.T) {
+	page, fake := chatGPTSetupPage(t, systemSetupClock{})
+	page.begin()
+	page.setupCommits(chatGPTPlanProvider)
+	address := startChatGPT(t, page, fake, "")
+	callback := chatGPTCallbackOf(t, address)
+	again, err := http.Get(address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = again.Body.Close()
+	ended := settledChatGPT(t, page)
+	if again.StatusCode != http.StatusGone || ended.Status != "failed" || ended.Message != "the sign-in address was opened twice; start again" {
+		t.Fatalf("second request: HTTP %d, %+v", again.StatusCode, ended)
+	}
+	requireClosed(t, callback)
+	requireNothingOfTheSignIn(t, page, fake)
+}
+
 // What goes wrong is said in the words of `trestle init`.
 func TestWebSetupSaysWhyChatGPTFailed(t *testing.T) {
 	page, fake := chatGPTSetupPage(t, systemSetupClock{})
 	page.begin()
 	page.setupCommits(chatGPTPlanProvider)
-
-	// A callback with another state is refused.
-	callback := chatGPTCallbackOf(t, startChatGPT(t, page, fake, ""))
-	answer, err := http.Get(callback + "?" + url.Values{"code": {"code-other"}, "state": {"not-the-state"}, "client_id": {chatGPTFixtureClientID}}.Encode())
-	if err != nil {
-		t.Fatal(err)
-	}
-	_ = answer.Body.Close()
-	if ended := settledChatGPT(t, page); ended.Status != "failed" || ended.Message != "ChatGPT sign-in failed: callback state does not match" {
-		t.Fatalf("another state: %+v", ended)
-	}
 
 	// OpenAI does not answer.
 	fake.refusing(func(*http.Request) (*http.Response, error) { return nil, errors.New("offline") })
@@ -322,8 +339,31 @@ func TestWebSetupSaysWhyChatGPTFailed(t *testing.T) {
 		t.Fatalf("offline: %+v", ended)
 	}
 	fake.refusing(nil)
-	if signed := signInOnPage(t, page, fake); signed.Status != "signed-in" {
-		t.Fatalf("sign-in: %+v", signed)
+
+	// A callback with another state is refused and leaves the sign-in open;
+	// the callback with its state then signs in.
+	authorization := chatGPTAuthorizationOf(t, startChatGPT(t, page, fake, ""))
+	callback := authorization.Get("redirect_uri")
+	answer, err := http.Get(callback + "?" + url.Values{"code": {"code-other"}, "state": {"not-the-state"}, "client_id": {chatGPTFixtureClientID}}.Encode())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = answer.Body.Close()
+	if pending := page.do("chatgpt/status", nil).ChatGPT; answer.StatusCode != http.StatusBadRequest || pending == nil || pending.Status != "pending" {
+		t.Fatalf("another state: HTTP %d, %+v", answer.StatusCode, pending)
+	}
+	code := "code-again-" + chatGPTFixtureCanary
+	fake.accounts.mu.Lock()
+	fake.accounts.codes[code] = authorization
+	fake.accounts.secrets = append(fake.accounts.secrets, code)
+	fake.accounts.mu.Unlock()
+	answer, err = http.Get(callback + "?" + url.Values{"code": {code}, "state": {authorization.Get("state")}, "client_id": {chatGPTFixtureClientID}}.Encode())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = answer.Body.Close()
+	if signed := settledChatGPT(t, page); signed.Status != "signed-in" {
+		t.Fatalf("the callback with the state after another: %+v", signed)
 	}
 
 	// The model list: an account the plan does not admit, the usage limit and

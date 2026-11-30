@@ -248,7 +248,7 @@ See [API keys](keys.md).
 | `trestle keys remove OPEN_TRESTLE_PROVIDER_NAME` | Delete the saved key. |
 | `trestle keys sign-out chatgpt [ACCOUNT]` | Sign out of ChatGPT on this machine: revoke the sign-in at OpenAI and delete its tokens. When more than one is signed in, name ACCOUNT by the tag `trestle keys` shows, or by its email when no other account shares it. |
 
-`trestle keys` also lists each saved ChatGPT account by its email, whether it
+`trestle keys` also lists each saved ChatGPT account by its tag, whether it
 is signed in, and whether the sign-in allows ChatGPT plan usage. It never shows
 a token.
 

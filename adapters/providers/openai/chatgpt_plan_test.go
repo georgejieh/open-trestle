@@ -371,6 +371,19 @@ func TestChatGPTPlanOutputCapStopsTheStream(t *testing.T) {
 	}
 }
 
+// The output text of the terminal event is held to the allowance when no
+// delta came before it.
+func TestChatGPTPlanOutputCapHoldsTheFinalText(t *testing.T) {
+	fixture := newPlanFixture(t, func(w http.ResponseWriter, _ *http.Request) {
+		writeEvents(w, map[string]any{"type": "response.completed", "sequence_number": 1, "response": completedResponse(t)})
+	})
+	// One token allows four bytes; the final text has thirty.
+	result := fixture.dispatch(t, 1)
+	if failure := fixture.failure(t); result.Status() != gateway.RouteDispatchFailed || result.Failure() != gateway.RouteFailureOutputExhausted || failure.Failure != chatgpt.FailureOutputCapped {
+		t.Fatalf("final text over the cap = %s, %+v", result.Failure(), *failure)
+	}
+}
+
 func TestChatGPTPlanErrorCodes(t *testing.T) {
 	for _, test := range []struct {
 		code   string
@@ -401,11 +414,13 @@ func TestChatGPTPlanErrorCodes(t *testing.T) {
 				})
 				result := fixture.dispatch(t, 4096)
 				failure := fixture.failure(t)
-				wantStatus, wantRequest := http.StatusOK, "req_stream1"
+				// A failure in the stream of an accepted request may have run
+				// the model; only a refusal at admission had no side effect.
+				wantStatus, wantRequest, wantSafety := http.StatusOK, "req_stream1", gateway.RouteReplayOutcomeUnknown
 				if stage == chatgpt.FailureAdmission {
-					wantStatus, wantRequest = test.status, "req_admission1"
+					wantStatus, wantRequest, wantSafety = test.status, "req_admission1", gateway.RouteReplayNoSideEffect
 				}
-				if result.Failure() != test.class || result.ReplaySafety() != gateway.RouteReplayNoSideEffect || failure.Failure != stage || failure.Status != wantStatus || failure.Code != test.code || failure.Param != "tools[0].type" || failure.RequestID != wantRequest {
+				if result.Failure() != test.class || result.ReplaySafety() != wantSafety || failure.Failure != stage || failure.Status != wantStatus || failure.Code != test.code || failure.Param != "tools[0].type" || failure.RequestID != wantRequest {
 					t.Fatalf("result %s %s, failure %+v", result.Failure(), result.ReplaySafety(), *failure)
 				}
 				if strings.Contains(failure.Error(), "echo") {
@@ -467,6 +482,7 @@ func TestChatGPTPlanTokenFailures(t *testing.T) {
 		{fmt.Errorf("refresh: %w", chatgpt.ErrTemporary), gateway.RouteFailureTransport},
 		{chatgpt.ErrSignInRequired, gateway.RouteFailureAuthentication},
 		{chatgpt.ErrPlanUsageDisabled, gateway.RouteFailureAuthentication},
+		{chatgpt.ErrPlanPaused, gateway.RouteFailurePaymentRequired},
 	} {
 		adapter, err := New(chatGPTPlanConfig(&planTokenSource{err: test.err}))
 		if err != nil {
