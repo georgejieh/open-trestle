@@ -445,7 +445,7 @@ func (d *bridgeDispatcher) document(p bridgePacket) (map[string]any, error) {
 		return fail()
 	}
 	if p.Task == "candidate_verification" {
-		if d.adapter != "adapter-b" || p.Version != 11 || p.GenerationContext == "" || p.CandidateBatch == "" || len(ids) != 2+extra || len(p.Candidates) != 1 {
+		if d.adapter != "adapter-b" || p.Version != 12 || p.GenerationContext == "" || p.CandidateBatch == "" || len(ids) != 2+extra || len(p.Candidates) != 1 {
 			return fail()
 		}
 		cited := ids
@@ -455,7 +455,7 @@ func (d *bridgeDispatcher) document(p bridgePacket) (map[string]any, error) {
 		return map[string]any{"schema_version": 1, "verdicts": []any{map[string]any{"candidate_id": p.Candidates[0].ID, "outcome": "verified", "severity": "high", "rationale": "The division guard is absent and the cited deployment text enables zero requests.", "evidence_ids": cited}}}, nil
 	}
 	s := p.Investigation
-	if d.adapter != "adapter-a" || p.Task != "candidate_generation" || p.Version != 6 || s.MemoryState != "empty_not_ingested" || s.Session == "" || s.Policy == "" {
+	if d.adapter != "adapter-a" || p.Task != "candidate_generation" || p.Version != 8 || s.MemoryState != "empty_not_ingested" || s.Session == "" || s.Policy == "" {
 		return fail()
 	}
 	var ref string
@@ -470,7 +470,7 @@ func (d *bridgeDispatcher) document(p bridgePacket) (map[string]any, error) {
 			}
 		}
 		for _, source := range result.Sources {
-			if source.Path == "notes.txt" && source.Content == bridgeLine && source.StartLine == 2 && source.EndLine == 2 && source.Binding != "" && source.Digest == requiredDigest(bridgeNotes) {
+			if source.Path == "notes.txt" && (source.Content == bridgeLine || source.Content == "" && source.Binding == notes.ID && notes.Content == bridgeLine) && source.StartLine == 2 && source.EndLine == 2 && source.Binding != "" && source.Digest == requiredDigest(bridgeNotes) {
 				if result.Tool == "snapshot.read" {
 					read = true
 				}

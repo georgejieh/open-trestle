@@ -434,6 +434,9 @@ type localModelReviewInputs struct {
 	// to tokensPath, the setup's token-ratios.json, when there is one.
 	tokens     *gateway.TokenEstimator
 	tokensPath string
+	// budgetTokens holds the ratios of tokens when the review started, which
+	// size every member's source budget.
+	budgetTokens *gateway.TokenEstimator
 }
 
 // prepareLocalModelReview loads protected configuration and resolves the source
@@ -453,6 +456,7 @@ func prepareLocalModelReview(execution context.Context, options *localModelRevie
 	inputs.inventory, inputs.policy = inventory, policy
 	inputs.tokensPath = tokenRatiosPath(options.inventory)
 	inputs.tokens = loadTokenRatios(inputs.tokensPath)
+	inputs.budgetTokens = inputs.tokens.Copy()
 	if options.investigation != "" {
 		inputs.investigationPolicy, err = runtimeconfig.LoadProtectedInvestigationPolicy(execution, options.investigation)
 		if err != nil || inputs.investigationPolicy.ValidateRuntimeBudget(policy.Budget()) != nil {
@@ -655,7 +659,7 @@ func memberSessionOptions(execution context.Context, options localModelReviewOpt
 		}
 		return scan.Close()
 	}
-	sessionOptions := localreview.SessionOptions{TenantID: options.tenant, RepositoryID: options.repository, Repository: inputs.repository, ObjectsRoot: objects, ObjectStoreProfile: options.objectStoreProfile, Inventory: inputs.inventory, Policy: inputs.policy, Egress: options.egress, Credentials: credentials, Clock: localReviewClock{}, Timeout: options.timeout, RetainedMemoryInput: inputs.retainedInput, CheckRuns: inputs.checks, ReviewerNote: options.note, Scanner: scan, GenerationSanitizer: localReviewGenerationSanitizer, VerificationSanitizer: localReviewVerificationSanitizer, AnswerRetry: inputs.spending.allowAnswerRetry, Tokens: inputs.tokens}
+	sessionOptions := localreview.SessionOptions{TenantID: options.tenant, RepositoryID: options.repository, Repository: inputs.repository, ObjectsRoot: objects, ObjectStoreProfile: options.objectStoreProfile, Inventory: inputs.inventory, Policy: inputs.policy, Egress: options.egress, Credentials: credentials, Clock: localReviewClock{}, Timeout: options.timeout, RetainedMemoryInput: inputs.retainedInput, CheckRuns: inputs.checks, ReviewerNote: options.note, Scanner: scan, GenerationSanitizer: localReviewGenerationSanitizer, VerificationSanitizer: localReviewVerificationSanitizer, AnswerRetry: inputs.spending.allowAnswerRetry, Tokens: inputs.tokens, BudgetTokens: inputs.budgetTokens}
 	if options.egress == localreview.EgressPolicyApproved {
 		sessionOptions.ModelHTTPClient, sessionOptions.ModelHTTPClientIdentity = localReviewModelHTTPClient, localReviewModelHTTPClientIdentity
 	}

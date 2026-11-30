@@ -130,6 +130,130 @@ func (w *WalkthroughContext) valid() bool {
 	return true
 }
 
+// WalkthroughTokens is what a run's model requests used of the token budget,
+// from its token usage and its context manifest's ceiling, and whether the
+// checker's request carried the sources its confirmed findings cite.
+type WalkthroughTokens struct {
+	Stages            []WalkthroughTokenStage `json:"stages"`
+	ConfirmedFindings int                     `json:"confirmed_findings"`
+	// EvidenceNotSent counts confirmed findings whose verdict cites a source
+	// the checker's request did not carry.
+	EvidenceNotSent int `json:"evidence_not_sent"`
+}
+
+// WalkthroughTokenStage is one stage: finder or specialist for generation,
+// with the specialist's profile ID, and checker for verification.
+// BudgetPercent is its reported input as a percentage of the ceiling, absent
+// without a ceiling or known usage; CachedPercent is the cached share of that
+// input, absent without known input.
+type WalkthroughTokenStage struct {
+	Stage         string  `json:"stage"`
+	Profile       string  `json:"profile,omitempty"`
+	BudgetPercent *uint64 `json:"budget_percent,omitempty"`
+	CachedPercent *uint64 `json:"cached_percent,omitempty"`
+}
+
+func tokensWalkthrough(in walkthroughInputs) *WalkthroughTokens {
+	if in.tokens == nil {
+		return nil
+	}
+	ceiling := uint64(0)
+	if in.manifest.Present {
+		ceiling = uint64(in.manifest.Budget.CeilingTokens)
+	}
+	generation := WalkthroughTokenStage{Stage: "finder"}
+	if in.specialist != "" {
+		generation = WalkthroughTokenStage{Stage: "specialist", Profile: in.specialist}
+	}
+	w := &WalkthroughTokens{ConfirmedFindings: in.confirmed, EvidenceNotSent: in.evidenceNotSent}
+	for _, stage := range []struct {
+		value WalkthroughTokenStage
+		count TokenCount
+	}{{generation, in.tokens.Generation}, {WalkthroughTokenStage{Stage: "checker"}, in.tokens.Verification}} {
+		value := stage.value
+		if stage.count.Known && stage.count.RouteAttempts > 0 {
+			input := *stage.count.InputTokens
+			if ceiling > 0 {
+				share := (input*100 + ceiling/2) / ceiling
+				value.BudgetPercent = &share
+			}
+			if input > 0 {
+				cached := (*stage.count.CachedInputTokens*100 + input/2) / input
+				value.CachedPercent = &cached
+			}
+		}
+		w.Stages = append(w.Stages, value)
+	}
+	return w
+}
+
+func (w *WalkthroughTokens) clone() *WalkthroughTokens {
+	if w == nil {
+		return nil
+	}
+	value := *w
+	value.Stages = make([]WalkthroughTokenStage, len(w.Stages))
+	for index, stage := range w.Stages {
+		for _, field := range []**uint64{&stage.BudgetPercent, &stage.CachedPercent} {
+			if *field != nil {
+				copied := **field
+				*field = &copied
+			}
+		}
+		value.Stages[index] = stage
+	}
+	return &value
+}
+
+func (w *WalkthroughTokens) valid() bool {
+	if w == nil {
+		return true
+	}
+	if len(w.Stages) != 2 || w.ConfirmedFindings < 0 || w.EvidenceNotSent < 0 || w.EvidenceNotSent > w.ConfirmedFindings {
+		return false
+	}
+	generation, checker := w.Stages[0], w.Stages[1]
+	if !(generation.Stage == "finder" && generation.Profile == "" || generation.Stage == "specialist" && generation.Profile != "" && len(generation.Profile) <= maxWalkthroughNameBytes && utf8.ValidString(generation.Profile)) || checker.Stage != "checker" || checker.Profile != "" {
+		return false
+	}
+	for _, stage := range w.Stages {
+		if stage.CachedPercent != nil && *stage.CachedPercent > 100 {
+			return false
+		}
+	}
+	return true
+}
+
+// TokensText words a walkthrough's token summary as one line, or "" without
+// one. A review set's member line names the member.
+func TokensText(w *WalkthroughTokens, member string) string {
+	if w == nil {
+		return ""
+	}
+	parts := []string{}
+	for _, stage := range w.Stages {
+		name := stage.Stage
+		if stage.Profile != "" {
+			name += " " + stage.Profile
+		}
+		switch {
+		case stage.BudgetPercent != nil:
+			name += fmt.Sprintf(" %d%% of budget", *stage.BudgetPercent)
+		case stage.CachedPercent == nil:
+			name += " unknown"
+		}
+		if stage.CachedPercent != nil {
+			name += fmt.Sprintf(" (%d%% cached)", *stage.CachedPercent)
+		}
+		parts = append(parts, name)
+	}
+	label := "token budget"
+	if member != "" {
+		label += " (" + member + ")"
+	}
+	return fmt.Sprintf("%s: %s; cited evidence sent for %d of %d confirmed finding%s\n", label, strings.Join(parts, ", "), w.ConfirmedFindings-w.EvidenceNotSent, w.ConfirmedFindings, plural(w.ConfirmedFindings))
+}
+
 var contextStageNames = map[string]string{"enclosing_symbol": "definition", "direct_reference": "caller", "related_test": "test", "repository_map": "map entr"}
 
 // contextText words the context the review saw beside the changed code.

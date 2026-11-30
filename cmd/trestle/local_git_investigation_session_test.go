@@ -28,6 +28,7 @@ type investigationSessionReceipt struct {
 			InputTokens    *uint64  `json:"input_tokens"`
 			OutputTokens   *uint64  `json:"output_tokens"`
 			CachedTokens   *uint64  `json:"cached_input_tokens"`
+			Estimated      *uint64  `json:"estimated_input_tokens"`
 			Results        []string `json:"tool_result_identities"`
 		} `json:"turns"`
 		ToolCalls     uint32 `json:"tool_calls"`
@@ -112,11 +113,11 @@ func requireInvestigationSessionReceipt(t *testing.T, prepared runtimecatalog.Pr
 	// Four generation turns and the verification turn each report 100 input
 	// and 100 output tokens.
 	for _, turn := range receipt.Investigation.Turns {
-		if turn.InputTokens == nil || *turn.InputTokens != 100 || turn.OutputTokens == nil || *turn.OutputTokens != 100 || turn.CachedTokens == nil || *turn.CachedTokens != 0 {
+		if turn.InputTokens == nil || *turn.InputTokens != 100 || turn.OutputTokens == nil || *turn.OutputTokens != 100 || turn.CachedTokens == nil || *turn.CachedTokens != 0 || turn.Estimated == nil || *turn.Estimated == 0 {
 			t.Fatal("investigation turn lacks its reported token usage")
 		}
 	}
-	if tokens, err := json.Marshal(receipt.TokenUsage); err != nil || string(tokens) != `{"known":true,"route_attempts":5,"input_tokens":500,"output_tokens":500,"cached_input_tokens":0,"generation":{"known":true,"route_attempts":4,"input_tokens":400,"output_tokens":400,"cached_input_tokens":0},"verification":{"known":true,"route_attempts":1,"input_tokens":100,"output_tokens":100,"cached_input_tokens":0}}` {
+	if tokens, err := json.Marshal(receipt.TokenUsage); err != nil || withoutTokenEstimates(string(tokens)) != `{"known":true,"route_attempts":5,"input_tokens":500,"output_tokens":500,"cached_input_tokens":0,"generation":{"known":true,"route_attempts":4,"input_tokens":400,"output_tokens":400,"cached_input_tokens":0},"verification":{"known":true,"route_attempts":1,"input_tokens":100,"output_tokens":100,"cached_input_tokens":0}}` {
 		t.Fatalf("investigation token usage = %s", tokens)
 	}
 	if receipt.Request != prepared.RequestIdentity() || receipt.Plan != prepared.Plan().Identity() || receipt.Scope != prepared.Plan().Scope().Identity() || receipt.Run != prepared.Plan().Scope().ReviewRunID() {
@@ -182,7 +183,7 @@ func requireInvestigationSessionReceipt(t *testing.T, prepared runtimecatalog.Pr
 		delete(reconciled, turn.Reconciliation)
 		if i < 4 {
 			state := capture.packet.Investigation
-			if capture.packet.Task != "candidate_generation" || capture.packet.Version != 6 || state.Turn != uint32(i+1) || state.Session != captures[0].packet.Investigation.Session {
+			if capture.packet.Task != "candidate_generation" || capture.packet.Version != 8 || state.Turn != uint32(i+1) || state.Session != captures[0].packet.Investigation.Session {
 				t.Fatal("actual generation turns lost their one-run investigation identity")
 			}
 			if i > 0 {
@@ -210,7 +211,7 @@ func requireInvestigationSessionReceipt(t *testing.T, prepared runtimecatalog.Pr
 		}
 	}
 	verifier := captures[4]
-	if verifier.packet.Task != "candidate_verification" || verifier.packet.Version != 11 || receipt.GenerationRequest != captures[3].request || receipt.VerificationRequest == verifier.request || receipt.Context != verifier.packet.GenerationContext || receipt.CandidateBatch != verifier.packet.CandidateBatch || len(verifier.packet.Candidates) != 1 || len(receipt.CandidateIDs) != 1 || verifier.packet.Candidates[0].ID != "c1" {
+	if verifier.packet.Task != "candidate_verification" || verifier.packet.Version != 12 || receipt.GenerationRequest != captures[3].request || receipt.VerificationRequest == verifier.request || receipt.Context != verifier.packet.GenerationContext || receipt.CandidateBatch != verifier.packet.CandidateBatch || len(verifier.packet.Candidates) != 1 || len(receipt.CandidateIDs) != 1 || verifier.packet.Candidates[0].ID != "c1" {
 		t.Fatal("final result is disconnected from actual final generation and verifier")
 	}
 	if receipt.Independence != "distinct_provider" || receipt.GenerationRoute == receipt.VerificationRoute || receipt.Diagnostics.Coverage.VerifiedCount != 1 || len(receipt.Diagnostics.Findings) != 1 {

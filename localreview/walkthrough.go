@@ -148,6 +148,10 @@ type WalkthroughVerified struct {
 	// Verifier is the independent verifier's account; absent when the run
 	// recorded no verified set.
 	Verifier *WalkthroughVerifier `json:"verifier,omitempty"`
+	// Tokens is each model request's share of the token budget and whether
+	// the checker's request carried the sources each confirmed finding cites;
+	// absent when the result reports no token usage.
+	Tokens *WalkthroughTokens `json:"tokens,omitempty"`
 }
 
 // WalkthroughSecretScan reports the secret scan of the run's model requests
@@ -243,6 +247,12 @@ type walkthroughInputs struct {
 	hygiene   review.PatternHygieneSummary
 	manifest  review.ContextManifestSummary
 	checkRuns review.CheckRuns
+	// tokens and specialist come from the result; confirmed counts its
+	// confirmed findings and evidenceNotSent those whose verdict cites a
+	// source the checker's request did not carry.
+	tokens                     *TokenUsage
+	specialist                 string
+	confirmed, evidenceNotSent int
 }
 
 // statedIntentWalkthrough lists a recorded stated intent's subjects.
@@ -345,6 +355,7 @@ func buildWalkthrough(in walkthroughInputs, readReceipt func(string) (review.Sca
 		w.Verified.SemanticImpact = WalkthroughSemanticImpact{State: "ran", Declarations: len(profile.Declarations()), PublicAPIChanges: len(profile.PublicAPIChanges()), References: in.manifest.Dependents, TestReferences: tests, Gaps: len(profile.Gaps())}
 	}
 	w.Verified.Context = contextWalkthrough(in.manifest)
+	w.Verified.Tokens = tokensWalkthrough(in)
 	w.Files, w.FilesNotListed = walkthroughFiles(in.recorded, in.lines, profile, in.analysis != nil)
 	if in.analysis != nil {
 		w.MissingVerification, w.MissingVerificationNotListed, w.MissingVerificationIncomplete = missingVerification(profile, in.manifest)
@@ -540,6 +551,10 @@ func (s *Session) withWalkthrough(ctx context.Context, scope audit.ReviewScope, 
 		}
 		return receipt.Initial(), receipt.RedactedByteCount(), nil
 	}
+	walk.tokens = result.wire.TokenUsage
+	if result.wire.Specialist != nil {
+		walk.specialist = result.wire.Specialist.ProfileID
+	}
 	with := result
 	with.wire.Walkthrough = buildWalkthrough(walk, readReceipt)
 	var text bytes.Buffer
@@ -589,6 +604,7 @@ func (w *Walkthrough) clone() *Walkthrough {
 	}
 	value.Verified.Context = w.Verified.Context.clone()
 	value.Verified.CheckRuns = w.Verified.CheckRuns.clone()
+	value.Verified.Tokens = w.Verified.Tokens.clone()
 	return &value
 }
 
@@ -605,7 +621,7 @@ func (w *Walkthrough) validate() error {
 	default:
 		return errInvalidWalkthrough
 	}
-	if w.Verified.StyleDetection.State != "ran" && w.Verified.StyleDetection.State != "unavailable" || w.Verified.SemanticImpact.State != "ran" && w.Verified.SemanticImpact.State != "unavailable" || !w.Verified.Context.valid() || !w.Verified.CheckRuns.valid() {
+	if w.Verified.StyleDetection.State != "ran" && w.Verified.StyleDetection.State != "unavailable" || w.Verified.SemanticImpact.State != "ran" && w.Verified.SemanticImpact.State != "unavailable" || !w.Verified.Context.valid() || !w.Verified.CheckRuns.valid() || !w.Verified.Tokens.valid() {
 		return errInvalidWalkthrough
 	}
 	text := func(value string, limit int) bool {

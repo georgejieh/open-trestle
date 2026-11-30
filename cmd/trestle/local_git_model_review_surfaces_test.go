@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -72,6 +73,12 @@ func TestModelReviewTextShowsWalkthroughThenRankedFindings(t *testing.T) {
 		t.Fatalf("text shows sections it has no findings for, or internal tokens:\n%s", text)
 	}
 	verbose := runModelReviewOutput(t, f, []string{"--format", "text", "--verbose"}, 4)
+	// --verbose also adds the token budget line after the token line.
+	budget := regexp.MustCompile(`\ntoken budget: finder [0-9]+% of budget \([0-9]+% cached\), checker [0-9]+% of budget \([0-9]+% cached\); cited evidence sent for 1 of 1 confirmed finding\n`)
+	if !budget.MatchString(verbose) {
+		t.Fatalf("--verbose lacks the token budget line:\n%s", verbose)
+	}
+	verbose = budget.ReplaceAllString(verbose, "\n")
 	requireInOrder(t, verbose, "tokens: input=200 output=200 cached_input=0 over 2 route attempts\n", "limitations: loose_and_pack_index_v1_subset, empty_memory_index, bounded_source_context, no_publication, ephemeral_state_no_resume\ncomprehensive clearance: false\n")
 	if strings.TrimSuffix(verbose, "limitations: loose_and_pack_index_v1_subset, empty_memory_index, bounded_source_context, no_publication, ephemeral_state_no_resume\ncomprehensive clearance: false\n") != strings.TrimSuffix(text, "comprehensive clearance: false\n") {
 		t.Fatalf("--verbose changed more than the limitations line:\n%s\n---\n%s", text, verbose)

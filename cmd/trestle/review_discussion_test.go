@@ -125,7 +125,8 @@ func TestDiscussAsksTheCheckerAndKeepsTheTurn(t *testing.T) {
 	if discussion.Finding != record.Review.Findings[0].Identity || !discussion.Withdrawn || len(discussion.Turns) != 1 {
 		t.Fatalf("discussion %+v", discussion)
 	}
-	if turn := discussion.Turns[0]; turn.Message != "Callers never pass zero; the API documents it." || !turn.Recheck || turn.Answer != remoteDiscussionAnswer || turn.Verdict != "withdrawn" || !turn.CostKnown || turn.CostMicroUSD != 0 {
+	if turn := discussion.Turns[0]; turn.Message != "Callers never pass zero; the API documents it." || !turn.Recheck || turn.Answer != remoteDiscussionAnswer || turn.Verdict != "withdrawn" || !turn.CostKnown || turn.CostMicroUSD != 0 ||
+		!turn.TokensKnown || turn.InputTokens != 120 || turn.OutputTokens != 80 || turn.CachedInputTokens != 0 || turn.EstimatedInputTokens == 0 {
 		t.Fatalf("turn %+v", turn)
 	}
 	// A question, about the newest review when --review is left out, sends

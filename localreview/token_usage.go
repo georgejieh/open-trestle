@@ -15,13 +15,17 @@ const tokenUsageResultVersion = 6
 // TokenCount is provider-reported token use summed over route attempts.
 // Known means every summed attempt reported usage; only then are the counts
 // present, so an unknown count is never reported as zero. InputTokens includes
-// CachedInputTokens, as providers report them. Counts carry no content.
+// CachedInputTokens, as providers report them. EstimatedInputTokens is the
+// input the host estimated for the summed attempts before sending each, from
+// the bytes its reservation measured at the route's token ratio; it is present
+// only when every summed attempt has an estimate. Counts carry no content.
 type TokenCount struct {
-	Known             bool    `json:"known"`
-	RouteAttempts     uint32  `json:"route_attempts"`
-	InputTokens       *uint64 `json:"input_tokens,omitempty"`
-	OutputTokens      *uint64 `json:"output_tokens,omitempty"`
-	CachedInputTokens *uint64 `json:"cached_input_tokens,omitempty"`
+	Known                bool    `json:"known"`
+	RouteAttempts        uint32  `json:"route_attempts"`
+	InputTokens          *uint64 `json:"input_tokens,omitempty"`
+	OutputTokens         *uint64 `json:"output_tokens,omitempty"`
+	CachedInputTokens    *uint64 `json:"cached_input_tokens,omitempty"`
+	EstimatedInputTokens *uint64 `json:"estimated_input_tokens,omitempty"`
 }
 
 // TokenUsage is the token_usage of a schema version 6 result: the total over
@@ -36,7 +40,7 @@ type TokenUsage struct {
 
 func (c TokenCount) clone() TokenCount {
 	copied := TokenCount{Known: c.Known, RouteAttempts: c.RouteAttempts}
-	for _, field := range []struct{ from, to **uint64 }{{&c.InputTokens, &copied.InputTokens}, {&c.OutputTokens, &copied.OutputTokens}, {&c.CachedInputTokens, &copied.CachedInputTokens}} {
+	for _, field := range []struct{ from, to **uint64 }{{&c.InputTokens, &copied.InputTokens}, {&c.OutputTokens, &copied.OutputTokens}, {&c.CachedInputTokens, &copied.CachedInputTokens}, {&c.EstimatedInputTokens, &copied.EstimatedInputTokens}} {
 		if *field.from != nil {
 			value := **field.from
 			*field.to = &value
@@ -114,13 +118,15 @@ type recordedAttempt struct {
 }
 
 type tokenTally struct {
-	attempts              uint32
-	unknown               bool
-	input, output, cached uint64
+	attempts                        uint32
+	unknown, unestimated            bool
+	input, output, cached, estimate uint64
 }
 
-func (t *tokenTally) add(usage provider.RouteTokenUsage, reported bool) {
+func (t *tokenTally) add(usage provider.RouteTokenUsage, reported bool, attempt observedAttempt) {
 	t.attempts++
+	t.estimate += attempt.estimate
+	t.unestimated = t.unestimated || !attempt.estimated
 	if !reported || !usage.IsKnown() {
 		t.unknown = true
 		return
@@ -135,6 +141,10 @@ func (t tokenTally) count() TokenCount {
 	if count.Known {
 		input, output, cached := t.input, t.output, t.cached
 		count.InputTokens, count.OutputTokens, count.CachedInputTokens = &input, &output, &cached
+	}
+	if t.attempts > 0 && !t.unestimated {
+		estimate := t.estimate
+		count.EstimatedInputTokens = &estimate
 	}
 	return count
 }
@@ -154,19 +164,21 @@ type attemptAccount struct {
 // observed, and serves the stage stageOf names; its cost is the actual cost its
 // settlement derives from that usage, and counts only when settled reports the
 // attempt's cost reconciliation, because a dispatch without one was never
-// settled. A recorded attempt without a claim is still counted. A sum that
-// would overflow makes the cost unknown.
+// settled. A recorded attempt without a claim is still counted. Each attempt's
+// estimate is the one observed for it. A sum that would overflow makes the
+// cost unknown.
 func accountRouteAttempts(claims []string, recorded map[string]recordedAttempt, stageOf func(string) tokenStage, observed func(string) (observedAttempt, bool), settled func(string) bool) attemptAccount {
 	var total, generation, verification tokenTally
 	unattributed := false
 	account := attemptAccount{costKnown: true}
-	add := func(stage tokenStage, usage provider.RouteTokenUsage, reported bool, cost provider.RouteActualCost, costSettled bool) {
-		total.add(usage, reported)
+	add := func(authorization string, stage tokenStage, usage provider.RouteTokenUsage, reported bool, cost provider.RouteActualCost, costSettled bool) {
+		attempt, _ := observed(authorization)
+		total.add(usage, reported, attempt)
 		switch stage {
 		case tokenStageGeneration:
-			generation.add(usage, reported)
+			generation.add(usage, reported, attempt)
 		case tokenStageVerification:
-			verification.add(usage, reported)
+			verification.add(usage, reported, attempt)
 		default:
 			unattributed = true
 		}
@@ -183,11 +195,11 @@ func accountRouteAttempts(claims []string, recorded map[string]recordedAttempt, 
 		}
 		seen[authorization] = true
 		if record, ok := recorded[authorization]; ok {
-			add(record.stage, record.usage, true, record.cost, true)
+			add(authorization, record.stage, record.usage, true, record.cost, true)
 			continue
 		}
 		attempt, ok := observed(authorization)
-		add(stageOf(authorization), attempt.usage, ok, attempt.cost, ok && settled(authorization))
+		add(authorization, stageOf(authorization), attempt.usage, ok, attempt.cost, ok && settled(authorization))
 	}
 	unclaimed := make([]string, 0, len(recorded))
 	for authorization := range recorded {
@@ -198,10 +210,11 @@ func accountRouteAttempts(claims []string, recorded map[string]recordedAttempt, 
 	slices.Sort(unclaimed)
 	for _, authorization := range unclaimed {
 		record := recorded[authorization]
-		add(record.stage, record.usage, true, record.cost, true)
+		add(authorization, record.stage, record.usage, true, record.cost, true)
 	}
 	if unattributed {
 		generation.unknown, verification.unknown = true, true
+		generation.unestimated, verification.unestimated = true, true
 	}
 	account.tokens = TokenUsage{TokenCount: total.count(), Generation: generation.count(), Verification: verification.count()}
 	if !account.costKnown {
@@ -214,9 +227,14 @@ func accountRouteAttempts(claims []string, recorded map[string]recordedAttempt, 
 // review: a generation and a verification request, each of one attempt and at
 // most gateway.MaxRateLimitRetries same-route retries, a one-attempt stage a
 // usage report a provider adapter could return, whose counts sum to the
-// total, known exactly when the result's cost usage is known.
+// total, known exactly when the result's cost usage is known. The total has an
+// estimate when both stages do, and only then, and it is their sum.
 func validCompletedTokenUsage(usage TokenUsage, usageKnown bool) bool {
 	if usage.RouteAttempts != usage.Generation.RouteAttempts+usage.Verification.RouteAttempts || usage.Known != usageKnown || !usage.TokenCount.validate() {
+		return false
+	}
+	generationEstimate, verificationEstimate := usage.Generation.EstimatedInputTokens, usage.Verification.EstimatedInputTokens
+	if estimated := generationEstimate != nil && verificationEstimate != nil; (usage.EstimatedInputTokens != nil) != estimated || estimated && *usage.EstimatedInputTokens != *generationEstimate+*verificationEstimate {
 		return false
 	}
 	known := true

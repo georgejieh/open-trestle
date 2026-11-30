@@ -28,7 +28,7 @@ import (
 // authority, request, verdicts, risk flags and count are host-derived.
 const (
 	generationSanitizableWireShapeIdentity   = "f67509b92db3ff5b18b411eef1b4b5e48a2b51145397040e883374acaff9a33a"
-	verificationSanitizableWireShapeIdentity = "117feb49f90aa4b17a290bf7f5ea51541581ef307ef9630d16feca159c97a5c7"
+	verificationSanitizableWireShapeIdentity = "3e035655492a26b4debcb117abd56cf4323320d0a787b5b71a160b99d8a2aa30"
 )
 
 func wireShapeIdentity(root reflect.Type) string {

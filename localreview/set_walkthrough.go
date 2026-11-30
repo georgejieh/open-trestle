@@ -10,11 +10,13 @@ package localreview
 // WalkthroughMember is one completed set member's own account: the secret
 // scan of its model requests and its independent verifier's counts (absent
 // when it recorded no verified set). A member whose walkthrough could not be
-// read reports the secret-scan state unavailable and no verifier.
+// read reports the secret-scan state unavailable and no verifier. Tokens is
+// the member's own token summary, which the set's walkthrough does not carry.
 type WalkthroughMember struct {
 	Member     string                `json:"member"`
 	SecretScan WalkthroughSecretScan `json:"secret_scan"`
 	Verifier   *WalkthroughVerifier  `json:"verifier,omitempty"`
+	Tokens     *WalkthroughTokens    `json:"tokens,omitempty"`
 }
 
 // SetWalkthrough is a review set's walkthrough. Its Verified.SecretScan sums
@@ -65,6 +67,7 @@ func AggregateWalkthroughs(members []MemberWalkthrough) *SetWalkthrough {
 		entry := WalkthroughMember{Member: member.Member, SecretScan: WalkthroughSecretScan{State: SecretScanUnreadable}}
 		if walk := member.Walkthrough; walk != nil {
 			entry.SecretScan = walk.Verified.SecretScan
+			entry.Tokens = walk.Verified.Tokens.clone()
 			if walk.Verified.Verifier != nil {
 				own := *walk.Verified.Verifier
 				entry.Verifier = &own
@@ -115,6 +118,7 @@ func AggregateWalkthroughs(members []MemberWalkthrough) *SetWalkthrough {
 	}
 	set.Verified.SecretScan = scan
 	set.Verified.Verifier = verifier
+	set.Verified.Tokens = nil
 	return set
 }
 

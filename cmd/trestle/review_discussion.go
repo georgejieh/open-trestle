@@ -312,7 +312,13 @@ func discussFinding(ctx context.Context, checkout, dir string, request reviewapp
 	default:
 		return refuse(1, "the checker request failed"+discussionDetail(turn.Detail)+".")
 	}
-	kept := reviewapp.DiscussionTurn{At: spendingNow().UTC().Truncate(time.Second), Message: message, Recheck: request.Recheck, Answer: appText(turn.Answer), Verdict: discussionVerdict(turn.Outcome), CostMicroUSD: observed.UpperBoundMicroUSD, CostKnown: observed.AllKnown}
+	kept := reviewapp.DiscussionTurn{At: spendingNow().UTC().Truncate(time.Second), Message: message, Recheck: request.Recheck, Answer: appText(turn.Answer), Verdict: discussionVerdict(turn.Outcome), CostMicroUSD: observed.UpperBoundMicroUSD, CostKnown: observed.AllKnown, TokensKnown: turn.Tokens.Known}
+	if turn.Tokens.Known {
+		kept.InputTokens, kept.OutputTokens, kept.CachedInputTokens = *turn.Tokens.InputTokens, *turn.Tokens.OutputTokens, *turn.Tokens.CachedInputTokens
+	}
+	if turn.Tokens.EstimatedInputTokens != nil {
+		kept.EstimatedInputTokens = *turn.Tokens.EstimatedInputTokens
+	}
 	saved, err := appendDiscussionTurn(ctx, dir, record.ID, finding.Identity, kept)
 	if err != nil {
 		result := refuse(1, fmt.Sprintf("the checker answered, but the answer could not be saved in the review history (%v), so it is not part of the discussion. Its cost still counts toward spending.", err))

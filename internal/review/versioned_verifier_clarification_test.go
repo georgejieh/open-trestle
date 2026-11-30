@@ -51,7 +51,7 @@ func TestVersionedVerifierClarificationFixedContract(t *testing.T) {
 				t.Fatal("packet and durable constructors disagree")
 			}
 			fields := modelContractFields(t, sent.Payload())
-			if fields["instructions"] != nil || string(fields["instructions_identity"]) != `"`+modelInstructionsIdentity(verificationOutputInstructions)+`"` || string(fields["schema_version"]) != "11" {
+			if fields["instructions"] != nil || string(fields["instructions_identity"]) != `"`+modelInstructionsIdentity(verificationOutputInstructions)+`"` || string(fields["schema_version"]) != "12" {
 				t.Error("verifier must use its contract bound by identity")
 			}
 			if trusted, err := TrustedModelRequestInstructions(sent.Payload()); err != nil || trusted != verificationOutputInstructions || !strings.HasPrefix(trusted, instructionHierarchy) {

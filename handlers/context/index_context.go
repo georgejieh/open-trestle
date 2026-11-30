@@ -3,6 +3,7 @@ package context
 import (
 	"context"
 	"slices"
+	"unicode/utf8"
 
 	"github.com/georgejieh/open-trestle/controlplane"
 	"github.com/georgejieh/open-trestle/internal/evidence"
@@ -32,6 +33,11 @@ type indexContextFit struct {
 	sources  []review.ContextSource
 	included []review.ContextManifestSource
 	omitted  []review.ContextManifestOmission
+	// omittedSources lists the items left out with their lines, at most
+	// review.MaxInvestigationOmittedSources of them, and omittedNotListed
+	// counts the rest, with the items the planner's own bounds left out.
+	omittedSources   []review.InvestigationOmittedSource
+	omittedNotListed int
 }
 
 // fitIndexContext binds the plan's items in priority order, by stage and
@@ -43,8 +49,17 @@ func fitIndexContext(plan review.ContextPlan, contents map[string][]byte, scope 
 	omit := func(stage review.ContextStage, reason string, count int) {
 		fit.omitted = append(fit.omitted, review.ContextManifestOmission{Stage: stage, Reason: reason, Count: count})
 	}
+	omitItem := func(item review.ContextPlanItem, reason string) {
+		omit(item.Stage, reason, 1)
+		if len(fit.omittedSources) == review.MaxInvestigationOmittedSources || item.StartLine < 1 || item.EndLine < item.StartLine || item.Path == "" || len(item.Path) > 4096 || !utf8.ValidString(item.Path) {
+			fit.omittedNotListed++
+			return
+		}
+		fit.omittedSources = append(fit.omittedSources, review.InvestigationOmittedSource{Stage: item.Stage, Reason: reason, Path: item.Path, StartLine: item.StartLine, EndLine: item.EndLine})
+	}
 	for stage, count := range plan.StageOmitted {
 		omit(stage, review.ContextOmittedStageLimit, count)
+		fit.omittedNotListed += count
 	}
 	shown := map[string][][2]int{}
 	references := map[string]bool{}
@@ -60,34 +75,34 @@ func fitIndexContext(plan review.ContextPlan, contents map[string][]byte, scope 
 		lastLine := lineCount(content)
 		start, end := item.StartLine, min(item.EndLine, lastLine)
 		if !ok || start < 1 || start > end || !indexStage(item.Stage) {
-			omit(item.Stage, review.ContextOmittedRange, 1)
+			omitItem(item, review.ContextOmittedRange)
 			continue
 		}
 		if !scope.AllowsPath(item.Path) {
-			omit(item.Stage, review.ContextOmittedPath, 1)
+			omitItem(item, review.ContextOmittedPath)
 			continue
 		}
 		if slices.ContainsFunc(shown[item.Path], func(r [2]int) bool { return r[0] <= start && end <= r[1] }) {
-			omit(item.Stage, review.ContextOmittedDuplicate, 1)
+			omitItem(item, review.ContextOmittedDuplicate)
 			continue
 		}
 		slice, ok := physicalLineSlice(content, start, end)
 		if !ok {
-			omit(item.Stage, review.ContextOmittedRange, 1)
+			omitItem(item, review.ContextOmittedRange)
 			continue
 		}
 		switch {
 		case !isFallbackText(slice):
-			omit(item.Stage, review.ContextOmittedContent, 1)
+			omitItem(item, review.ContextOmittedContent)
 			continue
 		case len(slice) > maximumContextSourceBytes:
-			omit(item.Stage, review.ContextOmittedSizeLimit, 1)
+			omitItem(item, review.ContextOmittedSizeLimit)
 			continue
 		case freeSources == 0 || freeCandidates == 0:
-			omit(item.Stage, review.ContextOmittedSourceLimit, 1)
+			omitItem(item, review.ContextOmittedSourceLimit)
 			continue
 		case len(slice) > freeBytes:
-			omit(item.Stage, review.ContextOmittedPacketBudget, 1)
+			omitItem(item, review.ContextOmittedPacketBudget)
 			continue
 		}
 		source, failure := bindIndexSource(item, content, slice, end)
@@ -95,7 +110,7 @@ func fitIndexContext(plan review.ContextPlan, contents map[string][]byte, scope 
 			return indexContextFit{}, failure
 		}
 		if references[source.ReferenceID()] {
-			omit(item.Stage, review.ContextOmittedDuplicate, 1)
+			omitItem(item, review.ContextOmittedDuplicate)
 			continue
 		}
 		references[source.ReferenceID()] = true
