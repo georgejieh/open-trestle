@@ -6,6 +6,9 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Added
 
+- The desktop app shows the web UI in its own window on Linux and Windows. It lists the recent
+  repositories, runs `trestle ui` in the one you choose, and stops it when you switch repository or
+  quit. It is built from source for now. See [desktop app](docs/desktop-app.md).
 - `trestle ui` opens a local web UI in the browser with the home, a review with live progress, the
   findings next to their code, and the doctor checks. It listens on `127.0.0.1` only and needs a key
   for each session. See [web UI](docs/web-ui.md).
@@ -31,6 +34,10 @@ All notable changes to released versions of Open Trestle will be documented in t
   `trestle discuss` does, for past reviews and one that just finished: a multi-line message, an
   optional re-check, and the answer with its verdict and cost. See
   [terminal app](docs/terminal-app.md#discussing-a-finding).
+- The web UI discusses a finding with the checker beside the finding, as `trestle discuss` does. An
+  answer on its way carries on when the page reloads, and stopping `trestle ui` waits for the review
+  and the answer it stops, so that a request already sent is counted. See
+  [web UI](docs/web-ui.md#discussing-a-finding).
 - `trestle review` and the first review of `trestle init` end by printing how long the review took,
   for example `Review took 2m 14s.`, on standard error. Standard output is unchanged.
 - `trestle update` shows a spinner with the elapsed time while it downloads and verifies a release.
@@ -46,7 +53,8 @@ All notable changes to released versions of Open Trestle will be documented in t
   the base tree, and the `drift_auditor` specialist compares the change with them. See
   [project intent documents](docs/local-model-review.md#project-intent-documents).
 - `trestle review` keeps each finished review in the repository's review history, the 50 newest
-  in the setup folder's `reviews` folder. See [environment and files](docs/environment-and-files.md).
+  in the setup folder's `reviews` folder, with the name of the reviewed branch, which titles the
+  review in the web UI and the terminal app. See [environment and files](docs/environment-and-files.md).
 
 ### Changed
 

@@ -1,0 +1,51 @@
+[package]
+name = "open-trestle-desktop"
+version = "0.1.0"
+description = "A desktop window for the local web UI of Open Trestle"
+license = "Apache-2.0"
+edition = "2024"
+rust-version = "1.90"
+publish = false
+
+[[bin]]
+name = "open-trestle"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "=2.7.4", default-features = false, features = ["config-json"] }
+
+[dependencies]
+# custom-protocol serves the bundled page from the binary, so a plain
+# `cargo build --release` makes the finished app.
+tauri = { version = "=2.12.5", features = ["custom-protocol"] }
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = "=1.0.145"
+
+# The folder picker. Tauri's dialog plugin wraps rfd and adds the file-system
+# plugin and a JavaScript API this app does not need. On Linux rfd would run a
+# second GTK main loop on its own thread, so the app uses GTK itself there.
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "=0.18.2"
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+rfd = { version = "=0.17.2", default-features = false, features = ["common-controls-v6"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "=0.2.177"
+
+[target.'cfg(windows)'.dependencies]
+# For the key event of WebView2, in the version that tauri uses.
+webview2-com = "=0.39.1"
+windows-sys = { version = "=0.61.2", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_JobObjects",
+    "Win32_System_Threading",
+    "Win32_UI_Input_KeyboardAndMouse",
+] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true

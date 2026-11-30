@@ -7,6 +7,7 @@
 package webui
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
@@ -31,6 +32,8 @@ type Backend interface {
 	Home(ctx context.Context) reviewapp.Home
 	StartReview(ctx context.Context, request reviewapp.ReviewRequest) *reviewapp.Run
 	Source(ctx context.Context, commit, path string) ([]string, error)
+	// Discuss runs one turn about a finding and returns when it has ended.
+	Discuss(ctx context.Context, request reviewapp.DiscussionRequest) reviewapp.DiscussionResult
 	Doctor(ctx context.Context) []reviewapp.Section
 }
 
@@ -39,19 +42,29 @@ const (
 	// eventsWait is how long a request for new events waits before it
 	// returns none, so a client polls again.
 	eventsWait = 25 * time.Second
-	// keptRuns bounds the finished reviews the server remembers.
+	// keptRuns bounds the finished reviews, and the ended discussion turns,
+	// that the server remembers.
 	keptRuns = 8
+	// CloseWait bounds how long Serve waits for what it stopped, so that a
+	// request already sent is still recorded. A stopped turn reads its run
+	// back twice, for up to 30 seconds each, and records its cost within 15;
+	// the three members of a review that run at once read theirs back within
+	// 30 and record one after the other. The rest is for the handlers of the
+	// stopped requests to end.
+	CloseWait = 90 * time.Second
 )
 
 var (
 	assetName  = regexp.MustCompile(`^/assets/index-[A-Za-z0-9_-]+\.(js|css)$`)
 	runPath    = regexp.MustCompile(`^/api/reviews/([0-9a-f]{16})/(events|cancel)$`)
+	turnPath   = regexp.MustCompile(`^/api/discussions/([0-9a-f]{16})(/cancel)?$`)
 	commitName = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 )
 
 // Server is one running UI.
 type Server struct {
 	ctx      context.Context
+	cancel   context.CancelFunc
 	backend  Backend
 	token    string
 	host     string
@@ -60,6 +73,8 @@ type Server struct {
 	runs     map[string]*reviewapp.Run
 	order    []string
 	current  string
+	turns    []*turn
+	checked  []reviewapp.Section
 	listener net.Listener
 }
 
@@ -76,23 +91,55 @@ func Listen(ctx context.Context, backend Backend, port int, files fs.FS) (*Serve
 		return nil, "", err
 	}
 	host := listener.Addr().String()
-	server := &Server{ctx: ctx, backend: backend, token: hex.EncodeToString(secret), host: host, files: files, runs: map[string]*reviewapp.Run{}, listener: listener}
+	ctx, cancel := context.WithCancel(ctx)
+	server := &Server{ctx: ctx, cancel: cancel, backend: backend, token: hex.EncodeToString(secret), host: host, files: files, runs: map[string]*reviewapp.Run{}, listener: listener}
 	return server, "http://" + host + "/#token=" + server.token, nil
 }
 
-// Serve answers requests until ctx ends.
+// Serve answers requests until ctx ends. It then stops the review and the
+// discussion turn in progress and waits a while for them.
 func (s *Server) Serve() error {
 	server := &http.Server{Handler: s, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: time.Minute, BaseContext: func(net.Listener) context.Context { return s.ctx }}
+	closed := make(chan struct{})
 	go func() {
+		defer close(closed)
 		<-s.ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		_ = server.Shutdown(shutdown)
 	}()
-	if err := server.Serve(s.listener); !errors.Is(err, http.ErrServerClosed) {
+	err := server.Serve(s.listener)
+	s.cancel()
+	<-closed
+	s.waitForStopped()
+	if !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
 	return nil
+}
+
+// waitForStopped waits up to CloseWait for the review and the turn that the
+// end of the server's context stops.
+func (s *Server) waitForStopped() {
+	s.mu.Lock()
+	run, turn := s.runs[s.current], s.lastTurn()
+	s.mu.Unlock()
+	var ending []<-chan struct{}
+	if run != nil {
+		ending = append(ending, run.Done())
+	}
+	if turn != nil {
+		ending = append(ending, turn.done)
+	}
+	timer := time.NewTimer(CloseWait)
+	defer timer.Stop()
+	for _, done := range ending {
+		select {
+		case <-done:
+		case <-timer.C:
+			return
+		}
+	}
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -116,7 +163,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/api/home" && r.Method == http.MethodGet:
 		writeJSON(w, http.StatusOK, s.backend.Home(r.Context()))
 	case r.URL.Path == "/api/doctor" && r.Method == http.MethodGet:
-		writeJSON(w, http.StatusOK, s.backend.Doctor(r.Context()))
+		s.doctor(w, r)
 	case r.URL.Path == "/api/source" && r.Method == http.MethodGet:
 		s.source(w, r)
 	case r.URL.Path == "/api/reviews" && r.Method == http.MethodPost:
@@ -126,7 +173,15 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		id := s.current
 		s.mu.Unlock()
 		writeJSON(w, http.StatusOK, map[string]string{"id": id})
+	case r.URL.Path == "/api/discussions" && r.Method == http.MethodGet:
+		s.listTurns(w)
+	case r.URL.Path == "/api/discussions" && r.Method == http.MethodPost:
+		s.startTurn(w, r)
 	default:
+		if match := turnPath.FindStringSubmatch(r.URL.Path); match != nil {
+			s.serveTurn(w, r, match[1], match[2] != "")
+			return
+		}
 		match := runPath.FindStringSubmatch(r.URL.Path)
 		if match == nil {
 			writeError(w, http.StatusNotFound, "no such request")
@@ -165,25 +220,45 @@ func (s *Server) authorized(r *http.Request) bool {
 	return true
 }
 
+// readRequest decodes the JSON body, of at most maxRequestBytes, into value.
+// It reports false for a longer or another body, an unknown field, or
+// anything after the value.
+func readRequest(r *http.Request, value any) bool {
+	body, err := io.ReadAll(io.LimitReader(r.Body, maxRequestBytes+1))
+	if err != nil || len(body) > maxRequestBytes {
+		return false
+	}
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.DisallowUnknownFields()
+	return decoder.Decode(value) == nil && decoder.Decode(&struct{}{}) == io.EOF
+}
+
 func (s *Server) start(w http.ResponseWriter, r *http.Request) {
 	var request reviewapp.ReviewRequest
-	decoder := json.NewDecoder(io.LimitReader(r.Body, maxRequestBytes))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&request); err != nil || request.Checks != "" && request.Checks != "run" && request.Checks != "skip" {
+	if !readRequest(r, &request) || request.Checks != "" && request.Checks != "run" && request.Checks != "skip" {
 		writeError(w, http.StatusBadRequest, "the review request is not valid")
 		return
 	}
+	id, refusal := s.startRun(request)
+	if refusal != "" {
+		writeError(w, http.StatusConflict, refusal)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]string{"id": id})
+}
+
+// startRun starts a review and returns its ID, or why it does not.
+func (s *Server) startRun(request reviewapp.ReviewRequest) (id, refusal string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if run := s.runs[s.current]; run != nil {
 		select {
 		case <-run.Done():
 		default:
-			writeError(w, http.StatusConflict, "a review is already running")
-			return
+			return "", "a review is already running"
 		}
 	}
-	id := randomID()
+	id = randomID()
 	s.runs[id] = s.backend.StartReview(s.ctx, request)
 	s.current = id
 	s.order = append(s.order, id)
@@ -191,7 +266,7 @@ func (s *Server) start(w http.ResponseWriter, r *http.Request) {
 		delete(s.runs, s.order[0])
 		s.order = s.order[1:]
 	}
-	writeJSON(w, http.StatusCreated, map[string]string{"id": id})
+	return id, ""
 }
 
 // events returns the run's events from the index from on, waiting a while
@@ -230,6 +305,24 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request, run *reviewapp.R
 			return
 		}
 	}
+}
+
+// doctor runs the doctor checks. With "last" it returns the result of the
+// last run of this session instead, when there is one.
+func (s *Server) doctor(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	sections := s.checked
+	s.mu.Unlock()
+	if sections == nil || !r.URL.Query().Has("last") {
+		sections = s.backend.Doctor(r.Context())
+		if r.Context().Err() != nil {
+			return
+		}
+		s.mu.Lock()
+		s.checked = sections
+		s.mu.Unlock()
+	}
+	writeJSON(w, http.StatusOK, sections)
 }
 
 func (s *Server) source(w http.ResponseWriter, r *http.Request) {

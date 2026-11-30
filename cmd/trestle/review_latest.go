@@ -420,6 +420,23 @@ func latestChange(ctx context.Context, w *initWizard, options latestReviewOption
 	return "", "", "", source, code, problem
 }
 
+// reviewedBranch names the branch that head, a selection of latestChange, is
+// the tip of, or is empty for a detached HEAD, a tag or a commit.
+func reviewedBranch(ctx context.Context, checkout, head string) string {
+	if head == "HEAD" {
+		value, _, err := initGit(ctx, checkout, "symbolic-ref", "--quiet", "HEAD")
+		if err != nil {
+			return ""
+		}
+		head = value
+	}
+	name, ok := strings.CutPrefix(strings.TrimSpace(head), "refs/heads/")
+	if !ok {
+		return ""
+	}
+	return terminalText(name, maxBranchCharacters)
+}
+
 func gitRevParse(ctx context.Context, checkout, ref string) string {
 	value, _, err := initGit(ctx, checkout, "rev-parse", "--verify", "--quiet", "--end-of-options", ref+"^{commit}")
 	if err != nil {
@@ -469,6 +486,9 @@ func reviewSetup(ctx context.Context, checkout, dir string) (repositorySetup, *s
 	}
 	return repo, nil
 }
+
+// maxBranchCharacters bounds the branch name kept with a review.
+const maxBranchCharacters = 200
 
 // runLatestReview is `trestle review` without a fixture path.
 func runLatestReview(ctx context.Context, args []string, stdout, stderr io.Writer) int {
@@ -527,6 +547,8 @@ type latestChangeRun struct {
 	ran        bool
 	outcome    modelReviewOutcome
 	base, head string
+	// branch is the reviewed branch, or empty.
+	branch string
 	// recordID names the review in the history, when it was kept.
 	recordID string
 }
@@ -540,6 +562,7 @@ func runLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, o
 		w.say("  %s %s", w.wait, strings.ToUpper(problem[:1])+problem[1:])
 		return
 	}
+	run.branch = reviewedBranch(ctx, w.checkout, head)
 	w.printSelection(base, label, head, source, initSummarizeChange(ctx, w.checkout, source.base, source.head))
 	if missing := missingReviewKeys(repo.setup); len(missing) != 0 {
 		for _, name := range missing {
@@ -601,7 +624,7 @@ func runLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, o
 		recordLastReview(ctx, repo.directory, lastReview{Status: outcome.status, Findings: outcome.findings, Base: source.base, Head: source.head})
 		if outcome.view != nil {
 			kept := appReview(outcome.view, source.base, source.head)
-			kept.Note = options.note
+			kept.Note, kept.Branch = options.note, run.branch
 			id, err := recordReviewHistory(ctx, repo.directory, kept)
 			if err != nil {
 				w.say("  %s The review could not be kept in this repository's review history (%v).", w.wait, err)
