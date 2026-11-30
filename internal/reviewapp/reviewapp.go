@@ -189,6 +189,15 @@ type DiscussionTurn struct {
 	Verdict      string    `json:"verdict"`
 	CostMicroUSD uint64    `json:"cost_micro_usd"`
 	CostKnown    bool      `json:"cost_known"`
+	// TokensKnown says the provider reported the usage of every request the
+	// turn sent; only then are InputTokens, OutputTokens and
+	// CachedInputTokens set. EstimatedInputTokens is the input the host
+	// estimated before sending them, or zero when it is unknown.
+	TokensKnown          bool   `json:"tokens_known"`
+	InputTokens          uint64 `json:"input_tokens,omitempty"`
+	OutputTokens         uint64 `json:"output_tokens,omitempty"`
+	CachedInputTokens    uint64 `json:"cached_input_tokens,omitempty"`
+	EstimatedInputTokens uint64 `json:"estimated_input_tokens,omitempty"`
 }
 
 // Discussion is the conversation about one finding of a saved review, oldest

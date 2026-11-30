@@ -144,7 +144,9 @@ class OperatorArgumentTest(unittest.TestCase):
 
     def test_copies_only_well_formed_token_usage(self) -> None:
         self.assertIsNone(summarize_result((json.dumps(RESULT) + "\n").encode())["token_usage"])
-        for name, usage in (("known", KNOWN_TOKENS), ("unknown", UNKNOWN_TOKENS)):
+        estimated = {**KNOWN_TOKENS, "estimated_input_tokens": 640, "generation": {**KNOWN_TOKENS["generation"], "estimated_input_tokens": 320}}
+        unknown_estimated = {**UNKNOWN_TOKENS, "estimated_input_tokens": 640}
+        for name, usage in (("known", KNOWN_TOKENS), ("unknown", UNKNOWN_TOKENS), ("estimated", estimated), ("unknown estimated", unknown_estimated)):
             with self.subTest(name=name):
                 summary = summarize_result((json.dumps({**RESULT_V6, "token_usage": usage}) + "\n").encode())
                 self.assertEqual(summary["token_usage"], usage)
@@ -156,6 +158,8 @@ class OperatorArgumentTest(unittest.TestCase):
             "cached above input": {**KNOWN_TOKENS, "cached_input_tokens": 501},
             "negative count": {**KNOWN_TOKENS, "output_tokens": -1},
             "boolean count": {**KNOWN_TOKENS, "input_tokens": True},
+            "negative estimate": {**KNOWN_TOKENS, "estimated_input_tokens": -1},
+            "boolean estimate": {**UNKNOWN_TOKENS, "estimated_input_tokens": False},
             "missing stage": {key: value for key, value in KNOWN_TOKENS.items() if key != "verification"},
             "extra field": {**KNOWN_TOKENS, "total_tokens": 900},
             "stage with extra field": {**KNOWN_TOKENS, "generation": {**stage, "model": "x"}},

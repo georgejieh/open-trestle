@@ -29,13 +29,16 @@ const FailureDetailCheckerProposedFinding = "checker_proposed_finding"
 // DiscussionResult is how one finding discussion turn ended. Only an
 // answered turn has an outcome, a rationale and an answer, which are the
 // checker's model text. Detail names a known cause of a refusal or failure,
-// such as FailureDetailRouteContextInsufficient.
+// such as FailureDetailRouteContextInsufficient. Tokens, set on an answered
+// turn, sums the usage and estimates of every dispatch its run sent, as its
+// cost does.
 type DiscussionResult struct {
 	Status    string
 	Detail    string
 	Outcome   review.VerificationOutcome
 	Rationale string
 	Answer    string
+	Tokens    TokenCount
 }
 
 // Discuss runs the prepared turn of a session NewDiscussionSession made and
@@ -77,7 +80,7 @@ func (s *Session) Discuss(ctx context.Context, prepared runtimecatalog.PreparedR
 		if err != nil {
 			return DiscussionResult{Status: DiscussionFailed}, ErrInvalidResult
 		}
-		return DiscussionResult{Status: DiscussionAnswered, Outcome: answer.Outcome, Rationale: answer.Rationale, Answer: answer.Answer}, nil
+		return DiscussionResult{Status: DiscussionAnswered, Outcome: answer.Outcome, Rationale: answer.Rationale, Answer: answer.Answer, Tokens: s.routeFailures.observedTokens()}, nil
 	case controlplane.ReviewRunCanceled:
 		return DiscussionResult{Status: DiscussionCanceled}, nil
 	}

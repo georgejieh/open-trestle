@@ -550,7 +550,7 @@ Non-Go hunks that are valid UTF-8 are sent as changed hunks, with semantic analy
 
 The walkthrough is built from the artifacts that the run recorded. It has four parts:
 
-1. What was verified (`walkthrough.verified`): the secret scan (requests, bytes and matches), the static checks, style detection, the semantic-impact summary, the context the review saw, the repository check outcomes, [pattern hygiene](#pattern-hygiene), and the verifier counts and independence.
+1. What was verified (`walkthrough.verified`): the secret scan (requests, bytes and matches), the static checks, style detection, the semantic-impact summary, the context the review saw, the repository check outcomes, [pattern hygiene](#pattern-hygiene), the verifier counts and independence, and the [token summary](#token-usage) (`walkthrough.verified.tokens`).
 2. A summary of the change for each file (`walkthrough.files`): the change kind, the added and removed line counts and, for Go files, the added, removed and changed declarations.
 3. Missing verification (`walkthrough.missing_verification`): the added or changed functions outside test files that no test file references, with dependents matched by name. This part is informational and does not change the status, the CI disposition or the exit code.
 4. The stated intent (`walkthrough.stated_intent`): the commit subjects of the range, labeled `author_stated_unverified`, and the [reviewer note](#the-reviewer-note) as `note` when you gave one, on one line. Text output quotes each subject and the note (`your note (unverified): "..."`), and Markdown puts each in a code span.
@@ -783,13 +783,16 @@ A review whose worst case could pass a limit runs with a warning, and a run that
 A result that opened a run reports `token_usage`: the input, output and cached-input tokens that the provider reported, summed over every route attempt that the run claimed, with `generation` and `verification` objects of the same shape.
 
 ```json
-"token_usage":{"known":true,"route_attempts":2,"input_tokens":200,"output_tokens":200,"cached_input_tokens":0,"generation":{"known":true,"route_attempts":1,"input_tokens":100,"output_tokens":100,"cached_input_tokens":0},"verification":{"known":true,"route_attempts":1,"input_tokens":100,"output_tokens":100,"cached_input_tokens":0}}
+"token_usage":{"known":true,"route_attempts":2,"input_tokens":200,"output_tokens":200,"cached_input_tokens":0,"estimated_input_tokens":250,"generation":{"known":true,"route_attempts":1,"input_tokens":100,"output_tokens":100,"cached_input_tokens":0,"estimated_input_tokens":130},"verification":{"known":true,"route_attempts":1,"input_tokens":100,"output_tokens":100,"cached_input_tokens":0,"estimated_input_tokens":120}}
 ```
 
 - `route_attempts` is the number of claimed attempts that were summed. A direct review claims one generation and one verification attempt, plus one for each retry after a rate limit or an unusable answer (`model_answer_retried` in `limitations`). A run with `--investigation-policy` claims one for each turn.
 - `input_tokens` includes `cached_input_tokens`. The counts are the provider's report, not a tokenization by Open Trestle.
 - `known` is true only when every summed attempt reported usage. Otherwise it is false and the counts are absent, never zero, for example `{"known":false,"route_attempts":1}`. A rate limit records known zero usage. Any other HTTP error, a transport failure or an invalid reply counts as unknown.
+- `estimated_input_tokens` is the input that Open Trestle estimated for the same attempts before sending each one: the bytes it reserved at the route's token ratio (see [review context](#review-context)). Compare it with `input_tokens` to see the error of the estimate. It is absent when an attempt has no estimate, and it can be present beside unknown counts.
 - `usage_known` and `actual_cost_micro_usd` cover the same claimed attempts. The cost is reported only when every attempt has a known settlement.
+
+Each turn of an investigation run lists its own tokens and its `estimated_input_tokens`. Each kept turn of a [finding discussion](#discussing-a-finding) records `tokens_known`, its `input_tokens`, `output_tokens`, `cached_input_tokens` and `estimated_input_tokens`.
 
 Text output adds one line:
 
@@ -798,7 +801,13 @@ tokens: input=200 output=200 cached_input=0 over 2 route attempts
 tokens: unknown over 2 route attempts (not every attempt reported usage)
 ```
 
-A result that never opened a run reports no token use, and SARIF does not carry token usage. Each member of a review set carries the `token_usage` of its own result.
+The walkthrough's `tokens` object gives, for the generation stage (`finder`, or `specialist` with its `profile`) and the `checker`, the reported input as `budget_percent` of the generation request's ceiling and the cached share of that input as `cached_percent`. Each is absent when it is unknown. `confirmed_findings` counts the confirmed findings, and `evidence_not_sent` counts those whose verdict cites a source that the checker's request did not carry, which is a defect. With `--verbose`, text output adds one line after the token line, and a review set adds one line for each member:
+
+```text
+token budget: finder 4% of budget (0% cached), checker 3% of budget (0% cached); cited evidence sent for 1 of 1 confirmed finding
+```
+
+A result that never opened a run reports no token use, and SARIF does not carry token usage. Each member of a review set carries the `token_usage` of its own result, and the set's walkthrough keeps each member's token summary in `verified_by_member`.
 
 ### Style recommendations
 

@@ -28,6 +28,7 @@ type investigationSessionReceipt struct {
 			InputTokens    *uint64  `json:"input_tokens"`
 			OutputTokens   *uint64  `json:"output_tokens"`
 			CachedTokens   *uint64  `json:"cached_input_tokens"`
+			Estimated      *uint64  `json:"estimated_input_tokens"`
 			Results        []string `json:"tool_result_identities"`
 		} `json:"turns"`
 		ToolCalls     uint32 `json:"tool_calls"`
@@ -112,11 +113,11 @@ func requireInvestigationSessionReceipt(t *testing.T, prepared runtimecatalog.Pr
 	// Four generation turns and the verification turn each report 100 input
 	// and 100 output tokens.
 	for _, turn := range receipt.Investigation.Turns {
-		if turn.InputTokens == nil || *turn.InputTokens != 100 || turn.OutputTokens == nil || *turn.OutputTokens != 100 || turn.CachedTokens == nil || *turn.CachedTokens != 0 {
+		if turn.InputTokens == nil || *turn.InputTokens != 100 || turn.OutputTokens == nil || *turn.OutputTokens != 100 || turn.CachedTokens == nil || *turn.CachedTokens != 0 || turn.Estimated == nil || *turn.Estimated == 0 {
 			t.Fatal("investigation turn lacks its reported token usage")
 		}
 	}
-	if tokens, err := json.Marshal(receipt.TokenUsage); err != nil || string(tokens) != `{"known":true,"route_attempts":5,"input_tokens":500,"output_tokens":500,"cached_input_tokens":0,"generation":{"known":true,"route_attempts":4,"input_tokens":400,"output_tokens":400,"cached_input_tokens":0},"verification":{"known":true,"route_attempts":1,"input_tokens":100,"output_tokens":100,"cached_input_tokens":0}}` {
+	if tokens, err := json.Marshal(receipt.TokenUsage); err != nil || withoutTokenEstimates(string(tokens)) != `{"known":true,"route_attempts":5,"input_tokens":500,"output_tokens":500,"cached_input_tokens":0,"generation":{"known":true,"route_attempts":4,"input_tokens":400,"output_tokens":400,"cached_input_tokens":0},"verification":{"known":true,"route_attempts":1,"input_tokens":100,"output_tokens":100,"cached_input_tokens":0}}` {
 		t.Fatalf("investigation token usage = %s", tokens)
 	}
 	if receipt.Request != prepared.RequestIdentity() || receipt.Plan != prepared.Plan().Identity() || receipt.Scope != prepared.Plan().Scope().Identity() || receipt.Run != prepared.Plan().Scope().ReviewRunID() {

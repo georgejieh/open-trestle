@@ -370,8 +370,12 @@ func TestRunLocalGitModelReviewAutoSpecialistsRunsAndMerges(t *testing.T) {
 		if member.GenerationRoute != f.generationRoute || member.VerificationRoute != f.verificationRoute || !member.UsageKnown {
 			t.Fatal("member did not use the runtime policy route pair")
 		}
-		if tokens, err := json.Marshal(member.TokenUsage); err != nil || string(tokens) != memberTokens {
+		if tokens, err := json.Marshal(member.TokenUsage); err != nil || withoutTokenEstimates(string(tokens)) != memberTokens {
 			t.Fatalf("member %s token usage = %s", member.Member, tokens)
+		}
+		// Each request carries the estimate made before it was sent.
+		if usage := member.TokenUsage; usage.Generation.EstimatedInputTokens == nil || usage.Verification.EstimatedInputTokens == nil || *usage.EstimatedInputTokens != *usage.Generation.EstimatedInputTokens+*usage.Verification.EstimatedInputTokens {
+			t.Fatalf("member %s estimates = %+v", member.Member, usage)
 		}
 		runs[member.ReviewRunID] = true
 	}
@@ -505,7 +509,7 @@ func TestRunLocalGitModelReviewMaxSpecialistsAndExplicitList(t *testing.T) {
 		}
 		// --verbose keeps every internal line.
 		_, verbose := runLocalModelSet(t, f, []string{"--specialists", "backend", "--format", "text", "--verbose"}, 4)
-		for _, want := range []string{"status: findings\nci: blocked\nreviewers: general, backend (2 of 2 ran)\ncomplete: true\n", "members run: 2 of 2\n", "selected: backend\n", "route assignment: not_applied: ", "member: general status=findings run=succeeded verified_findings=1\n", "findings: 1 (merged duplicates: 1) severity: error=1 category: correctness=1\n", "files covered: analyzed=2 selected=2 omitted=0\n", "confirmed by: general, backend\n", "limitations: per_profile_route_assignment_not_applied, ", "comprehensive clearance: false\n"} {
+		for _, want := range []string{"status: findings\nci: blocked\nreviewers: general, backend (2 of 2 ran)\ncomplete: true\n", "members run: 2 of 2\n", "selected: backend\n", "route assignment: not_applied: ", "member: general status=findings run=succeeded verified_findings=1\n", "findings: 1 (merged duplicates: 1) severity: error=1 category: correctness=1\n", "files covered: analyzed=2 selected=2 omitted=0\n", "confirmed by: general, backend\n", "limitations: per_profile_route_assignment_not_applied, ", "token budget (general): finder ", "token budget (backend): specialist backend ", "; cited evidence sent for 1 of 1 confirmed finding\n", "comprehensive clearance: false\n"} {
 			if !strings.Contains(verbose, want) {
 				t.Fatalf("verbose text output missing %q: %q", want, verbose)
 			}
@@ -514,6 +518,12 @@ func TestRunLocalGitModelReviewMaxSpecialistsAndExplicitList(t *testing.T) {
 }
 
 var localModelHexIdentity = regexp.MustCompile(`[0-9a-f]{64}`)
+
+var tokenEstimates = regexp.MustCompile(`,"estimated_input_tokens":[0-9]+`)
+
+// withoutTokenEstimates removes the token estimates from JSON token counts,
+// whose values follow the request bytes.
+func withoutTokenEstimates(output string) string { return tokenEstimates.ReplaceAllString(output, "") }
 
 func TestRunLocalGitModelReviewSpecialistsNoneIsUnchanged(t *testing.T) {
 	for _, format := range []string{"json", "text", "sarif"} {
@@ -562,11 +572,11 @@ func TestRunLocalGitModelReviewSpecialistFailureStopsFurtherMembers(t *testing.T
 			// The failed specialist's rejected generation and its one retry were
 			// dispatched and reported their usage; the member that never ran
 			// reports none.
-			if tokens, err := json.Marshal(general.TokenUsage); err != nil || string(tokens) != memberTokens {
+			if tokens, err := json.Marshal(general.TokenUsage); err != nil || withoutTokenEstimates(string(tokens)) != memberTokens {
 				t.Fatalf("member general token usage = %s", tokens)
 			}
 			const retried = `{"known":true,"route_attempts":2,"input_tokens":200,"output_tokens":200,"cached_input_tokens":0,"generation":{"known":true,"route_attempts":2,"input_tokens":200,"output_tokens":200,"cached_input_tokens":0},"verification":{"known":true,"route_attempts":0,"input_tokens":0,"output_tokens":0,"cached_input_tokens":0}}`
-			if tokens, err := json.Marshal(failed.TokenUsage); err != nil || string(tokens) != retried {
+			if tokens, err := json.Marshal(failed.TokenUsage); err != nil || withoutTokenEstimates(string(tokens)) != retried {
 				t.Fatalf("member bug_hunter token usage = %s", tokens)
 			}
 			if skipped.TokenUsage != nil {

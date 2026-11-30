@@ -587,7 +587,7 @@ func TestLocalGitInvestigationRefusesUnsafeContinuation(t *testing.T) {
 				t.Fatalf("token usage %+v counts more than the %d dispatched turns", receipt.TokenUsage, want)
 			}
 			if mode == "unknown usage" {
-				if tokens, err := json.Marshal(receipt.TokenUsage); err != nil || string(tokens) != `{"known":false,"route_attempts":2,"generation":{"known":false,"route_attempts":1},"verification":{"known":false,"route_attempts":0}}` {
+				if tokens, err := json.Marshal(receipt.TokenUsage); err != nil || withoutTokenEstimates(string(tokens)) != `{"known":false,"route_attempts":2,"generation":{"known":false,"route_attempts":1},"verification":{"known":false,"route_attempts":0}}` {
 					t.Fatalf("a turn without reported usage left token usage %s", tokens)
 				}
 			}

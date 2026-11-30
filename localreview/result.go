@@ -721,6 +721,16 @@ func (s *Session) readResult(ctx context.Context, p runtimecatalog.PreparedRevie
 			if err != nil {
 				return Result{}, ErrInvalidResult
 			}
+			sent := map[string]bool{}
+			for _, item := range verification.VerificationContext().EvidenceItems() {
+				sent[item.ID()] = true
+			}
+			for _, finding := range verification.VerifiedFindings().Findings() {
+				walk.confirmed++
+				if slices.ContainsFunc(finding.EvidenceIDs(), func(id string) bool { return !sent[id] }) {
+					walk.evidenceNotSent++
+				}
+			}
 			w.VerificationContext = verification.VerificationContext().Identity()
 			w.VerificationRequest = verification.RouteExecution().Authorization().RequestIdentity()
 			w.VerificationRoute = verification.RouteExecution().Authorization().RouteRecordIdentity()
@@ -1008,6 +1018,9 @@ func RenderResultWithOptions(writer io.Writer, r Result, options RenderOptions) 
 	}
 	if r.wire.TokenUsage != nil {
 		buffer.WriteString(r.wire.TokenUsage.line())
+	}
+	if options.Verbose && report.Walkthrough != nil {
+		buffer.WriteString(TokensText(report.Walkthrough.Verified.Tokens, ""))
 	}
 	for _, line := range r.wire.StyleAdvice.Lines() {
 		buffer.WriteString(line)

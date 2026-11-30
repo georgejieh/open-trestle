@@ -346,19 +346,25 @@ _TOKEN_COUNTS = ("input_tokens", "output_tokens", "cached_input_tokens")
 
 
 def _token_count(value: Any) -> dict[str, Any] | None:
-    """Returns one well-formed token count: counts present exactly when known."""
+    """Returns one well-formed token count: counts present exactly when known,
+    and the host's optional estimated_input_tokens."""
     if not isinstance(value, dict) or type(value.get("known")) is not bool:
         return None
     attempts = value.get("route_attempts")
     if type(attempts) is not int or attempts < 0:
         return None
+    estimate = {}
+    if "estimated_input_tokens" in value:
+        if type(value["estimated_input_tokens"]) is not int or value["estimated_input_tokens"] < 0:
+            return None
+        estimate = {"estimated_input_tokens": value["estimated_input_tokens"]}
     if not value["known"]:
-        return {"known": False, "route_attempts": attempts} if set(value) == {"known", "route_attempts"} else None
-    if set(value) != {"known", "route_attempts", *_TOKEN_COUNTS}:
+        return {"known": False, "route_attempts": attempts, **estimate} if set(value) == {"known", "route_attempts", *estimate} else None
+    if set(value) != {"known", "route_attempts", *_TOKEN_COUNTS, *estimate}:
         return None
     if any(type(value[key]) is not int or value[key] < 0 for key in _TOKEN_COUNTS) or value["cached_input_tokens"] > value["input_tokens"]:
         return None
-    return {key: value[key] for key in ("known", "route_attempts", *_TOKEN_COUNTS)}
+    return {**{key: value[key] for key in ("known", "route_attempts", *_TOKEN_COUNTS)}, **estimate}
 
 
 def read_token_usage(value: Any) -> dict[str, Any] | None:

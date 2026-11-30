@@ -56,13 +56,13 @@ The investigation output schema uses a closed `oneOf`: the output is either a ca
 No JSON Schema is published for the `open-trestle/local-git-model-review-result` receipt of `trestle local-git model-review`, at any of its versions 1 through 6. The fields, versions and readback rules are documented in [local model review](local-model-review.md#results-and-limits), and the strict native parser, `localreview.ParseCompletedResult`, is the authority. The later versions differ as follows.
 
 - Version 5 adds optional style advice to the version 4 fields, or to the `investigation` object of a version 2 investigation result. The advice fields are `style_recommendations`, `style_withheld`, `style_configuration_unread` and `style_advice_unavailable`.
-- Version 6 keeps every earlier field and adds `token_usage` and per-turn token counts on investigation turns. Open Trestle writes it for every run that opened, and for a review refused before it opened because a spending limit was reached (`failure_detail` `spending_limit_reached`, without `token_usage`). `token_usage` holds the provider-reported input, output and cached-input tokens, summed over the claimed route attempts, with generation and verification shares. The counts are absent unless every attempt reported usage.
+- Version 6 keeps every earlier field and adds `token_usage` and per-turn token counts on investigation turns. Open Trestle writes it for every run that opened, and for a review refused before it opened because a spending limit was reached (`failure_detail` `spending_limit_reached`, without `token_usage`). `token_usage` holds the provider-reported input, output and cached-input tokens, summed over the claimed route attempts, with generation and verification shares. The counts are absent unless every attempt reported usage. Each count, and each investigation turn, may also carry `estimated_input_tokens`, the host's estimate made before sending.
 - A completed direct version 6 result also carries the following fields, added in place:
   - `rank` lists every distinct verified finding in rank order, with its duplicates merged into it.
   - `pre_existing` lists findings on unchanged lines that the change provably cannot reach. It is advisory on import, where the readiness `ci_disposition` is required. Only the evaluation reader (`localreview.ObserveCompletedResult`) also accepts a disposition that it relaxed.
   - `unproven_origin` lists findings on unchanged lines that the change may have caused. They block.
   - `declaration_anchors` gives the changed declaration that holds a finding and is used only to merge duplicates.
-  - `walkthrough` is the summary of the review.
+  - `walkthrough` is the summary of the review, with the token summary in `walkthrough.verified.tokens`.
   - `check_regressions` lists the tests that the repository checks proved broken. A result that carries it must be `blocked` on import, and the evaluation reader does not relax that.
 
 Control-plane schemas:

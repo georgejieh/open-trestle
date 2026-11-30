@@ -204,6 +204,10 @@ func (s *Session) rememberInvestigationResult(result Result) {
 		wire.Turns = append([]investigationTurnWire{}, wire.Turns...)
 		for index := range wire.Turns {
 			wire.Turns[index].ToolResults = append([]string{}, wire.Turns[index].ToolResults...)
+			if estimate := wire.Turns[index].EstimatedInputTokens; estimate != nil {
+				copied := *estimate
+				wire.Turns[index].EstimatedInputTokens = &copied
+			}
 		}
 		result.wire.Investigation = &wire
 	}
@@ -290,10 +294,13 @@ type investigationTurnWire struct {
 	// The turn's provider-reported usage. A recorded turn always has known
 	// usage, because its cost is known. Every result that lists turns is now
 	// schema version 6; version 2 and 5 turns had no usage fields.
-	InputTokens       uint64   `json:"input_tokens"`
-	OutputTokens      uint64   `json:"output_tokens"`
-	CachedInputTokens uint64   `json:"cached_input_tokens"`
-	ToolResults       []string `json:"tool_result_identities"`
+	InputTokens       uint64 `json:"input_tokens"`
+	OutputTokens      uint64 `json:"output_tokens"`
+	CachedInputTokens uint64 `json:"cached_input_tokens"`
+	// EstimatedInputTokens is the host's estimate made before the turn was
+	// sent, as in TokenCount.
+	EstimatedInputTokens *uint64  `json:"estimated_input_tokens,omitempty"`
+	ToolResults          []string `json:"tool_result_identities"`
 }
 
 type investigationResultWire struct {
@@ -408,7 +415,12 @@ func (s *Session) projectInvestigationTurns(result *Result, prepared runtimecata
 			}
 			toolResults[identity] = true
 		}
-		wire.Turns = append(wire.Turns, investigationTurnWire{Identity: record.Identity(), Artifact: value.Identity(), Previous: record.PreviousTurnIdentity(), Request: record.RequestIdentity(), Authorization: authorization, Outcome: outcome, Reconciliation: reconciliation, Route: record.Authorization().RouteRecordIdentity(), ActualCostMicroUSD: cost.TotalCostMicroUSD(), InputTokens: uint64(usage.InputTokens()), OutputTokens: uint64(usage.OutputTokens()), CachedInputTokens: uint64(usage.CachedInputTokens()), ToolResults: links})
+		turnWire := investigationTurnWire{Identity: record.Identity(), Artifact: value.Identity(), Previous: record.PreviousTurnIdentity(), Request: record.RequestIdentity(), Authorization: authorization, Outcome: outcome, Reconciliation: reconciliation, Route: record.Authorization().RouteRecordIdentity(), ActualCostMicroUSD: cost.TotalCostMicroUSD(), InputTokens: uint64(usage.InputTokens()), OutputTokens: uint64(usage.OutputTokens()), CachedInputTokens: uint64(usage.CachedInputTokens()), ToolResults: links}
+		if observed, _ := s.routeFailures.dispatchedAttempt(authorization); observed.estimated {
+			estimate := observed.estimate
+			turnWire.EstimatedInputTokens = &estimate
+		}
+		wire.Turns = append(wire.Turns, turnWire)
 	}
 	if uint64(len(toolResults)) > policy.MaxToolCalls() {
 		return nil, ErrInvalidResult

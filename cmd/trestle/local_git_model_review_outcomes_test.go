@@ -127,7 +127,7 @@ func TestLocalModelReviewReportsExhaustedVerifierOutput(t *testing.T) {
 	const stage = `{"known":true,"route_attempts":1,"input_tokens":100,"output_tokens":100,"cached_input_tokens":0}`
 	const retried = `{"known":true,"route_attempts":2,"input_tokens":200,"output_tokens":200,"cached_input_tokens":0}`
 	const tokens = `"token_usage":{"known":true,"route_attempts":3,"input_tokens":300,"output_tokens":300,"cached_input_tokens":0,"generation":` + stage + `,"verification":` + retried + `}`
-	if !strings.Contains(stdout.String(), `"usage_known":true,"actual_cost_micro_usd":0,`+tokens+`,`) || strings.Contains(stdout.String(), "unknown_final_usage") {
+	if !strings.Contains(withoutTokenEstimates(stdout.String()), `"usage_known":true,"actual_cost_micro_usd":0,`+tokens+`,`) || strings.Contains(stdout.String(), "unknown_final_usage") {
 		t.Fatalf("failed verifier attempt usage and cost: %s", stdout.String())
 	}
 	// The same reply without usage leaves the attempt, and so the run's tokens
@@ -135,7 +135,7 @@ func TestLocalModelReviewReportsExhaustedVerifierOutput(t *testing.T) {
 	unreported := newLocalModelFixture(t, localModelFixtureOptions{chatCompletions: true, verificationMode: "exhausted_unreported"})
 	stdout.Reset()
 	const unknown = `"usage_known":false,"actual_cost_micro_usd":0,"token_usage":{"known":false,"route_attempts":3,"generation":` + stage + `,"verification":{"known":false,"route_attempts":2}}`
-	if code := run(unreported.args, &stdout, &stderr); code != 1 || !strings.Contains(stdout.String(), `"failure_detail":"model_output_exhausted"`) || !strings.Contains(stdout.String(), unknown) || !strings.Contains(stdout.String(), "unknown_final_usage") {
+	if code := run(unreported.args, &stdout, &stderr); code != 1 || !strings.Contains(stdout.String(), `"failure_detail":"model_output_exhausted"`) || !strings.Contains(withoutTokenEstimates(stdout.String()), unknown) || !strings.Contains(stdout.String(), "unknown_final_usage") {
 		t.Fatalf("unreported exhausted reply: %s", stdout.String())
 	}
 	text := runLocalModelText(t, newLocalModelFixture(t, localModelFixtureOptions{chatCompletions: true, verificationMode: "exhausted"}), 1)
@@ -162,7 +162,7 @@ func TestLocalModelReviewReportsAPartialAnswerAtTheOutputLimit(t *testing.T) {
 		t.Fatalf("exit=%d stderr=%q", code, stderr.String())
 	}
 	const stage = `{"known":true,"route_attempts":2,"input_tokens":200,"output_tokens":200,"cached_input_tokens":0}`
-	if !strings.Contains(stdout.String(), `"failure":"internal","failure_detail":"model_output_exhausted"`) || !strings.Contains(stdout.String(), `"verification":`+stage) {
+	if !strings.Contains(stdout.String(), `"failure":"internal","failure_detail":"model_output_exhausted"`) || !strings.Contains(withoutTokenEstimates(stdout.String()), `"verification":`+stage) {
 		t.Fatalf("partial answer at the limit: %s", stdout.String())
 	}
 	text := runLocalModelText(t, newLocalModelFixture(t, localModelFixtureOptions{chatCompletions: true, verificationMode: "exhausted_partial"}), 1)
@@ -320,7 +320,7 @@ func TestLocalModelReviewRetriesARateLimitedRequest(t *testing.T) {
 			// keeps the retried stage's usage, and so the run's usage and
 			// cost, known.
 			retried := `"` + test.name + `":{"known":true,"route_attempts":2,"input_tokens":100,"output_tokens":100,"cached_input_tokens":0}`
-			if !strings.Contains(stdout, `"usage_known":true,"actual_cost_micro_usd":0,"token_usage":{"known":true,"route_attempts":3,`) || !strings.Contains(stdout, retried) {
+			if !strings.Contains(stdout, `"usage_known":true,"actual_cost_micro_usd":0,"token_usage":{"known":true,"route_attempts":3,`) || !strings.Contains(withoutTokenEstimates(stdout), retried) {
 				t.Fatalf("retried usage is not known: %s", stdout)
 			}
 		})
@@ -371,7 +371,7 @@ func TestLocalModelReviewRetriesAnAnswerThatIsNotUsable(t *testing.T) {
 				t.Fatalf("run=%s findings=%d calls=%d/%d", result.RunStatus, len(result.Diagnostics.Findings), gc, vc)
 			}
 			retried := `"` + test.stage + `":{"known":true,"route_attempts":2,"input_tokens":200,"output_tokens":200,"cached_input_tokens":0}`
-			if !strings.Contains(stdout, `"token_usage":{"known":true,"route_attempts":3,`) || !strings.Contains(stdout, retried) || !strings.Contains(stdout, `"`+localreview.LimitationModelAnswerRetried+`"`) || strings.Contains(stdout, "model_output") {
+			if !strings.Contains(stdout, `"token_usage":{"known":true,"route_attempts":3,`) || !strings.Contains(withoutTokenEstimates(stdout), retried) || !strings.Contains(stdout, `"`+localreview.LimitationModelAnswerRetried+`"`) || strings.Contains(stdout, "model_output") {
 				t.Fatalf("result=%s", stdout)
 			}
 			text := runLocalModelText(t, newLocalModelFixture(t, test.options), 4)
