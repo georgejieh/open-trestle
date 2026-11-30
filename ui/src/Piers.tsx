@@ -46,18 +46,19 @@ function span(i: number, lift: number): Point[] {
 }
 
 // pier is a leg centred on x that leans outward: side is -1 on the left
-// half, 1 on the right half and 0 in the middle.
+// half, 1 on the right half and 0 in the middle. Its foot is cut to scale.
 function pier(x: number, top: number, foot: number, side: number): Point[] {
   const s = side || 1;
   const a = x - side * 12;
   const b = x + side * 12;
+  const cut = foot / 34;
   return [
     [a + (s * top) / 2, 50],
     [a - (s * top) / 2, 50],
     [b - (s * foot) / 2, 100],
-    [b - (s * foot) / 2 + s * 2.5, 102],
-    [b + s * (foot / 2 - 3), 102],
-    [b + (s * foot) / 2, 99],
+    [b - (s * foot) / 2 + s * 2.5 * cut, 100 + 2 * cut],
+    [b + s * (foot / 2 - 3 * cut), 100 + 2 * cut],
+    [b + (s * foot) / 2, 100 - cut],
   ];
 }
 
@@ -173,8 +174,8 @@ export function Piers({
           points={points(
             pier(
               x + (j - (legs.length - 1) / 2) * gap,
-              legs.length > 1 ? 24 / legs.length : 28,
-              legs.length > 1 ? 30 / legs.length : 34,
+              legs.length > 1 ? 26 / legs.length : 28,
+              legs.length > 1 ? 26 / legs.length : 34,
               side,
             ),
           )}
