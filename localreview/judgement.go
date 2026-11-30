@@ -147,16 +147,15 @@ func expectedImportedCI(version int, findings []diagnostics.Finding, readinessCI
 
 // rankEntries merges and ranks one run's findings into rank wire entries.
 func rankEntries(findings []ReportFinding, origin, independence string) []rankWire {
-	return rankEntriesBy(findings, origin, independence, false)
+	return rankEntriesBy(findings, origin, independence, currentMerge)
 }
 
-// rankEntriesBy is rankEntries; locationOnly merges by the location-only
-// rule of earlier results (see deduplicateFindings).
-func rankEntriesBy(findings []ReportFinding, origin, independence string, locationOnly bool) []rankWire {
+// rankEntriesBy is rankEntries by the given merge rule.
+func rankEntriesBy(findings []ReportFinding, origin, independence string, rule mergeRule) []rankWire {
 	if len(findings) == 0 {
 		return nil
 	}
-	ranked := RankFindings(deduplicateFindings([]FindingOrigin{{Label: origin, Independence: independence, Findings: findings}}, locationOnly))
+	ranked := RankFindings(deduplicateFindings([]FindingOrigin{{Label: origin, Independence: independence, Findings: findings}}, rule))
 	entries := make([]rankWire, 0, len(ranked))
 	for _, group := range ranked {
 		entry := rankWire{Rank: group.Rank, FindingIdentity: group.Finding.Identity}
@@ -228,6 +227,7 @@ func (report *Report) applyJudgement(wire resultWire, trusted bool) error {
 		representative.Rank = entry.Rank
 		group := MergedFinding{Finding: *representative, Origins: 1, Independence: report.Independence, Rank: entry.Rank}
 		group.Contributors = append(group.Contributors, contributorOf(*representative, singleRunOrigin(wire)))
+		security := representative.Category == "security"
 		for _, identity := range entry.Merged {
 			merged, ok := byIdentity[identity]
 			if !ok || report.Findings[merged].Rank != 0 || merged == index {
@@ -235,8 +235,13 @@ func (report *Report) applyJudgement(wire resultWire, trusted bool) error {
 			}
 			report.Findings[merged].Rank, report.Findings[merged].DuplicateOf = entry.Rank, representative.Identity
 			group.Contributors = append(group.Contributors, contributorOf(report.Findings[merged], singleRunOrigin(wire)))
+			security = security || report.Findings[merged].Category == "security"
 		}
 		group.Finding = *representative
+		if security {
+			// The merged defect keeps the security label (see categoryFamilies).
+			group.Finding.Category = "security"
+		}
 		covered += 1 + len(entry.Merged)
 		report.Ranked = append(report.Ranked, group)
 	}
@@ -301,8 +306,7 @@ func validRecordedJudgement(result Result) bool {
 	}
 	// The recorded rank was computed with the recorded classification and
 	// anchors as its inputs, so it is recomputed the same way: by the current
-	// merge rule, or by the location-only rule of results recorded before
-	// paraphrases at one place needed related wording to merge. A rank only
+	// merge rule or by one of the rules earlier results were recorded with. A rank only
 	// orders and groups findings; it never changes a disposition.
 	recomputed := result
 	recomputed.judged = true
@@ -316,5 +320,10 @@ func validRecordedJudgement(result Result) bool {
 		})
 	}
 	origin := singleRunOrigin(wire)
-	return same(rankEntriesBy(report.Findings, origin, report.Independence, false)) || same(rankEntriesBy(report.Findings, origin, report.Independence, true))
+	for _, rule := range []mergeRule{currentMerge, securityApartMerge, locationOnlyMerge} {
+		if same(rankEntriesBy(report.Findings, origin, report.Independence, rule)) {
+			return true
+		}
+	}
+	return false
 }
