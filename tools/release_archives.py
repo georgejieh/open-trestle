@@ -14,7 +14,7 @@ import zipfile
 from pathlib import Path
 
 from package_secret_scanner import (
-    RELEASE_VERSION, _run, build_development, parse_target,
+    RELEASE_VERSION, _run, build_development, cli_licenses, parse_target,
 )
 
 TARGETS = (("linux", "amd64"), ("windows", "amd64"))
@@ -56,10 +56,8 @@ def archive_entries(repository: Path, build: Path, version: str, target: tuple[s
         "LICENSE": (repository / "LICENSE", 0o444),
         "NOTICE": (repository / "NOTICE", 0o444),
     }
-    licenses = repository / "THIRD_PARTY_LICENSES"
-    for path in licenses.rglob("*"):
-        if path.is_file():
-            files["licenses/" + path.relative_to(licenses).as_posix()] = (path, 0o444)
+    for name, path in cli_licenses(repository):
+        files[f"licenses/{name}"] = (path, 0o444)
     entries = []
     for relative, (source, mode) in files.items():
         if source.is_symlink() or not source.is_file():

@@ -1,4 +1,4 @@
-import type { Finding, Review, Section } from "./types";
+import type { Finding, Home, Review, Row, Section } from "./types";
 
 // problemCount counts the doctor rows that fail.
 export function problemCount(sections: Section[]): number {
@@ -89,6 +89,36 @@ export function verdictLine(result: Verdict): string {
 export function splitChange(change: string): [string, string] {
   const [first = "", ...rest] = change.split(" · ");
   return [first, rest.join(" · ")];
+}
+
+// homeHeading is the home screen's heading and the line below it. With a
+// change to review that is the branch and its base; with no setup, nothing to
+// review or no branch checked out it is the repository and its branch.
+export function homeHeading(home: Home): [string, string] {
+  if (home.ready && !home.change) {
+    return ["No change found", ""];
+  }
+  const [range, detail] = splitChange(home.change ?? "");
+  const [branch = "", base] = range.split(" → ");
+  const empty = /^0 commits\b/.test(detail);
+  if (home.ready && base !== undefined && !empty) {
+    return [range, detail];
+  }
+  const repository = home.title.split(/[\\/]/).pop() ?? "";
+  const names = [repository, base === undefined ? "" : branch];
+  return [names.filter((name) => name !== "").join(" · "), empty ? "" : detail];
+}
+
+// setupCommand sets a repository up.
+export const setupCommand = "trestle init";
+
+// withoutSetup is rows without the setup command, for a screen that already
+// shows it.
+export function withoutSetup(rows: Row[]): Row[] {
+  return rows.map((row) => ({
+    ...row,
+    next: row.next?.filter((command) => command !== setupCommand),
+  }));
 }
 
 // modifierName is the name of the key that goes with shortcuts: Cmd on a

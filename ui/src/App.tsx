@@ -26,9 +26,9 @@ import { HomeScreen } from "./Home";
 import {
   AlertIcon,
   CheckIcon,
-  Diamond,
   DoctorIcon,
   HomeIcon,
+  Mark,
   ProgressRing,
   ReviewsIcon,
   RunningIcon,
@@ -54,7 +54,7 @@ export function NoToken() {
   return (
     <main className="no-token">
       <p className="brand">
-        <Diamond /> Open Trestle
+        <Mark /> Open Trestle
       </p>
       <h1>Open the address that trestle ui printed.</h1>
     </main>
@@ -595,13 +595,22 @@ export function App({ hasToken }: { hasToken: boolean }) {
 
   return (
     <div className="app">
-      <a className="skip-link" href="#main">
+      <a
+        className="skip-link"
+        href="#main"
+        onClick={(event) => {
+          // The address stays as it is: a fragment in it would be read as
+          // the key when the page loads again.
+          event.preventDefault();
+          mainRef.current?.focus();
+        }}
+      >
         Skip to content
       </a>
       <header className="sidebar">
         <div className="sidebar-head">
           <p className="brand">
-            <Diamond /> Open Trestle
+            <Mark /> Open Trestle
           </p>
           {home && <p className="sidebar-repo">{home.title}</p>}
         </div>

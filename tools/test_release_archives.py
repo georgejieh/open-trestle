@@ -17,7 +17,7 @@ def _write(root: Path, relative: str, content: bytes = b"x") -> None:
 class ReleaseArchiveTest(unittest.TestCase):
     def _inputs(self, root: Path, exe: str) -> tuple[Path, Path]:
         repository, build = root / "repo", root / "build"
-        for relative in ("LICENSE", "NOTICE", "THIRD_PARTY_LICENSES/secret-scanner/a/LICENSE"):
+        for relative in ("LICENSE", "NOTICE", "THIRD_PARTY_LICENSES/secret-scanner/a/LICENSE", "THIRD_PARTY_LICENSES/desktop/LICENSES.txt"):
             _write(repository, relative)
         for relative in (f"bin/trestle{exe}", f"bin/trestled{exe}", f"libexec/open-trestle/open-trestle-scan-helper{exe}"):
             _write(build, relative, relative.encode())
@@ -40,6 +40,7 @@ class ReleaseArchiveTest(unittest.TestCase):
             self.assertEqual(members[f"{top}/LICENSE"].mode, 0o444)
             self.assertTrue(members[f"{top}/bin"].isdir())
             self.assertIn(f"{top}/licenses/secret-scanner/a/LICENSE", members)
+            self.assertFalse([name for name in members if "/licenses/desktop" in name])
             self.assertIn(f"{top}/README.txt", members)
             self.assertTrue(all(name.startswith(top) for name in members))
 

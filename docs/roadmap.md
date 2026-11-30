@@ -81,8 +81,8 @@ they are in the pre-release.
 - A signed release, and `trestle update` for the installs that the install
   scripts make. Today the scripts install unsigned pre-releases on Linux and
   Windows (amd64). See [install](install.md).
-- A desktop app, built from the web console in a native shell, that opens a
-  repository, runs the setup wizard, starts a review and shows the findings.
+- Installers for the [desktop app](desktop-app.md), and setting up a repository
+  in it without a terminal.
 - A GitHub Action (`action.yml`) verified on a test repository.
 - Choosing which of the bundled checks to run for a pull request.
 - Sign in with ChatGPT as a provider option, so that a review can use a
