@@ -56,3 +56,24 @@ export function childEnvironment(
   result.NO_COLOR = "1";
   return result;
 }
+// shellCommand is the line that runs the executable with args in the given
+// shell (the path of VS Code's default shell), each word quoted for it. It is
+// undefined when the shell cannot quote a word: cmd has no quoting for a
+// double quote, and expands %NAME% inside quotes.
+export function shellCommand(
+  shell: string,
+  executable: string,
+  args: string[],
+): string | undefined {
+  const name = (shell.split(/[\\/]/).pop() ?? "").toLowerCase();
+  const words = [executable, ...args];
+  if (/^(pwsh|powershell)(\.exe)?$/.test(name))
+    return `& ${words.map((w) => `'${w.replace(/['‘’‚‛]/g, "$&$&")}'`).join(" ")}`;
+  if (/^cmd(\.exe)?$/.test(name))
+    return words.some((w) => /["%]/.test(w))
+      ? undefined
+      : words.map((w) => `"${w}"`).join(" ");
+  if (/^fish(\.exe)?$/.test(name))
+    return words.map((w) => `'${w.replace(/[\\']/g, "\\$&")}'`).join(" ");
+  return words.map((w) => `'${w.replace(/'/g, "'\\''")}'`).join(" ");
+}

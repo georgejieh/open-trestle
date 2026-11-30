@@ -8,7 +8,7 @@ shows the findings in the Problems panel.
 - The `trestle` CLI, on `PATH` or set in `openTrestle.executable`.
 - A local folder of a Git repository, opened as a trusted workspace.
 - A setup for the repository, made once with `trestle init`. **Open Trestle:
-  Set Up Repository** runs it in a terminal.
+  Set Up Repository** runs it in a terminal that stays open after it ends.
 
 ## Commands
 
@@ -20,7 +20,7 @@ shows the findings in the Problems panel.
   Trestle** output channel keeps all of them. Cancel stops the review the way
   Ctrl-C does. One review runs at a time.
 - **Open Trestle: Clear Findings** removes the findings from the Problems panel.
-- **Open Trestle: Set Up Repository** opens a terminal that runs `trestle init`.
+- **Open Trestle: Set Up Repository** opens a terminal in your default shell and runs `trestle init` there, so its summary stays readable and you can run it again. Running it again replaces the earlier setup terminal.
 - **Open Trestle: Check Setup** runs `trestle doctor`, which checks the
   install, the repository, the setup and the keys, and shows its report in the
   **Open Trestle** output channel.
