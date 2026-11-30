@@ -120,12 +120,28 @@ export interface Turn {
   result?: DiscussionResult;
 }
 
+// KeySpending is what one API key spent of its limit in the period; only
+// label, state and next count when there is a problem.
+export interface KeySpending {
+  label: string;
+  period: "week" | "month" | "year" | "";
+  spent: string;
+  limit?: string;
+  percent: number;
+  alerts?: string;
+  state: RowState;
+  unreported?: number;
+  problem?: string;
+  next: string;
+}
+
 export interface Home {
   title: string;
   ready: boolean;
   checks?: "allowed" | "denied" | "";
   change?: string;
   rows: Row[];
+  spending?: KeySpending[];
   history: HistoryRecord[];
 }
 

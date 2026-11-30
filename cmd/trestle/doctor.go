@@ -343,7 +343,7 @@ func doctorSpending(setup initSetup) []healthRow {
 		if len(setup.credentials) > 1 {
 			subject = name + ": "
 		}
-		set := "trestle usage set --credential-env " + name + " --limit USD"
+		set := usageSetCommand(scope)
 		var row healthRow
 		limit, found, err := store.Limit(scope)
 		switch {

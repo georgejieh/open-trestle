@@ -9,7 +9,14 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { takeToken } from "./api";
 import { App } from "./App";
-import type { DiscussionTurn, EventsPage, Home, Review, Turn } from "./types";
+import type {
+  DiscussionTurn,
+  EventsPage,
+  Home,
+  KeySpending,
+  Review,
+  Turn,
+} from "./types";
 
 const token = "ab".repeat(32);
 const head = "1".repeat(40);
@@ -292,6 +299,198 @@ describe("home", () => {
       screen.getByRole("button", { name: "Review this branch" }),
     ).toBeInTheDocument();
     expect(screen.queryByText("Recent reviews")).toBeNull();
+  });
+});
+
+describe("spending", () => {
+  const key = (rest: Partial<KeySpending> = {}): KeySpending => ({
+    label: "OPEN_TRESTLE_PROVIDER_OPENROUTER (openrouter)",
+    period: "month",
+    spent: "$3.94",
+    limit: "$20.00",
+    percent: 19,
+    alerts: "80% and 100%",
+    state: "ok",
+    next: "trestle usage set --limit USD",
+    ...rest,
+  });
+  const card = async (spending: KeySpending[]) => {
+    mockServer({
+      ...defaults(),
+      "GET /api/home": () => ({ ...home(), spending }),
+    });
+    render(<App hasToken />);
+    return within(await screen.findByRole("region", { name: /^Spending/ }));
+  };
+
+  it("shows a key with a labelled meter and the command", async () => {
+    const shown = await card([key()]);
+    expect(shown.getByText("Spending this month")).toBeInTheDocument();
+    expect(shown.getByText("of $20.00")).toBeInTheDocument();
+    expect(shown.getByText("19% used")).toBeInTheDocument();
+    expect(shown.getByText("Alerts at 80% and 100%")).toBeInTheDocument();
+    const meter = shown.getByRole("meter", {
+      name: "Spending of OPEN_TRESTLE_PROVIDER_OPENROUTER (openrouter)",
+    });
+    expect(meter).toHaveAttribute("aria-valuenow", "19");
+    expect(meter).toHaveAttribute("aria-valuetext", "$3.94 of $20.00, 19%");
+    expect(
+      shown.getByText("trestle usage set --limit USD"),
+    ).toBeInTheDocument();
+  });
+
+  it("says in words that a key is near, at or over its limit", async () => {
+    const shown = await card([
+      key({ label: "a", percent: 85, state: "attention" }),
+      key({ label: "b", percent: 100, state: "fail" }),
+      key({ label: "c", percent: 102, state: "fail", period: "week" }),
+    ]);
+    expect(shown.getByText("Spending")).toBeInTheDocument();
+    expect(shown.getByText("85% used, past an alert")).toBeInTheDocument();
+    expect(shown.getByText(/^100% used, at the limit/)).toBeInTheDocument();
+    expect(
+      shown.getByText(
+        "102% used, over the limit. No review starts until you raise it or the week ends.",
+      ),
+    ).toBeInTheDocument();
+    expect(shown.getByText("of $20.00 this week")).toBeInTheDocument();
+    expect(
+      shown
+        .getAllByRole("meter")
+        .map((meter) => meter.getAttribute("aria-valuenow")),
+    ).toEqual(["85", "100", "100"]);
+  });
+
+  it("shows a key without a limit, and spending it cannot read", async () => {
+    const shown = await card([
+      key({ label: "a", limit: undefined, alerts: undefined, unreported: 2 }),
+      key({ label: "b", problem: "the ledger is broken", state: "fail" }),
+    ]);
+    expect(shown.getByText("No limit set")).toBeInTheDocument();
+    expect(
+      shown.getByText(
+        "2 reviews count at their reserved cost, because their usage was not reported.",
+      ),
+    ).toBeInTheDocument();
+    expect(shown.getByText("The ledger is broken")).toBeInTheDocument();
+    expect(shown.queryByRole("meter")).toBeNull();
+  });
+
+  it("shows nothing for a setup without a key that costs money", async () => {
+    mockServer({
+      ...defaults(),
+      "GET /api/home": () => ({
+        ...home(),
+        rows: [
+          {
+            label: "Spending",
+            value: "not tracked: these models cost nothing per request",
+            state: "ok",
+          },
+        ],
+      }),
+    });
+    render(<App hasToken />);
+    await screen.findByText("Recent reviews");
+    expect(screen.queryByText(/Spending|not tracked/)).toBeNull();
+  });
+});
+
+describe("search", () => {
+  const press = (key: string, rest = {}, target: Element = document.body) =>
+    fireEvent.keyDown(target, { key, ...rest });
+  const input = () => screen.queryByRole("combobox");
+
+  it("opens with Ctrl-K, with / outside a field and from the sidebar", async () => {
+    mockServer(defaults());
+    render(<App hasToken />);
+    await screen.findByText("Recent reviews");
+    const button = screen.getByRole("button", { name: /^Search reviews/ });
+    button.focus();
+    for (const show of [
+      () => press("k", { ctrlKey: true }),
+      () => press("/"),
+      () => fireEvent.click(button),
+    ]) {
+      show();
+      expect(input()).toHaveFocus();
+      press("k", { ctrlKey: true }, input()!);
+      expect(input()).toBeNull();
+      expect(button).toHaveFocus();
+    }
+    press("k");
+    press("k", { metaKey: true });
+    press("/", { ctrlKey: true });
+    expect(input()).toBeNull();
+  });
+
+  it("uses Cmd-K on a Mac", async () => {
+    vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+    mockServer(defaults());
+    render(<App hasToken />);
+    await screen.findByText("Cmd K");
+    press("k", { ctrlKey: true });
+    expect(input()).toBeNull();
+    press("k", { metaKey: true });
+    expect(input()).toHaveFocus();
+  });
+
+  it("leaves / to a text field", async () => {
+    mockServer(defaults());
+    render(<App hasToken />);
+    await openStart();
+    const note = screen.getByRole("textbox");
+    press("/", {}, note);
+    expect(input()).toBeNull();
+    press("/", {}, screen.getByRole("switch", { name: "Repository checks" }));
+    expect(input()).toHaveFocus();
+  });
+
+  it("opens the finding that was chosen", async () => {
+    const two = review({
+      findings: ["f1", "f2"].map((identity, index) => ({
+        ...review().findings[0]!,
+        rank: index + 1,
+        identity,
+        title: `Problem ${identity}`,
+      })),
+    });
+    mockServer({
+      ...defaults(),
+      "GET /api/home": () => ({
+        ...home(),
+        history: [
+          ...home().history,
+          { id: "r3", recorded_at: "2026-01-02T10:00:00Z", review: two },
+        ],
+      }),
+    });
+    render(<App hasToken />);
+    await screen.findByText("Recent reviews");
+    press("/");
+    fireEvent.change(input()!, { target: { value: "problem f2" } });
+    press("Enter", {}, input()!);
+    expect(
+      await screen.findByRole("heading", { name: "Problem f2" }),
+    ).toBeInTheDocument();
+    expect(input()).toBeNull();
+    await waitFor(() =>
+      expect(document.activeElement).toHaveTextContent("Problem f2"),
+    );
+  });
+
+  it("runs a command, and leaves out a review without a setup", async () => {
+    mockServer({
+      ...defaults(),
+      "GET /api/home": () => ({ ...home(), ready: false, history: [] }),
+    });
+    render(<App hasToken />);
+    await screen.findByText("Setup needed");
+    press("/");
+    expect(screen.queryByText("Review this branch")).toBeNull();
+    fireEvent.change(input()!, { target: { value: "doc" } });
+    press("Enter", {}, input()!);
+    expect(await screen.findByText("No problems")).toBeInTheDocument();
   });
 });
 

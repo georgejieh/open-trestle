@@ -17,11 +17,15 @@ screen is also a command: `trestle review`, `trestle status`, `trestle doctor`,
 
 ## Home
 
-The home screen shows the setup, with the models, where reviews run, the key,
-this month's spending and any newer release. A row that needs action is marked
-`✗` or `!`, with the command that fixes it beneath it. With the setup are the
-recent reviews of this repository, newest first, with their result and cost. A
-review that did not run says why at the top.
+The home screen shows the setup, with the models, where reviews run, the key
+and any newer release. A row that needs action is marked `✗` or `!`, with the
+command that fixes it beneath it. Below it is what each API key of the setup
+spent of its limit, as [`trestle usage`](spending-limits.md#seeing-the-state)
+works it out, with the command that sets the limit when there is room for it. It
+is read from the usage folder only, so it leaves out OpenRouter's own figures,
+which `u` shows. A setup without an API key has no spending. With the setup are
+the recent reviews of this repository, newest first, with their result and cost.
+A review that did not run says why at the top.
 
 | Key | Action |
 | --- | --- |

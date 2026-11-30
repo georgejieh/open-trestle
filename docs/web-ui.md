@@ -24,9 +24,13 @@ and then that cost may be missing.
 
 - **Home:** the current branch and the change a review would cover, with
   Review this branch next to it. Below are the recent reviews, each with its
-  verdict, commits, time and cost, and the setup rows, each with the command
-  that fixes it, and a line with the result of the doctor checks. They run once
-  for each `trestle ui`, and again when you open Doctor.
+  verdict, commits, time and cost, the setup rows, each with the command that
+  fixes it, and a line with the result of the doctor checks. They run once for
+  each `trestle ui`, and again when you open Doctor. Spending shows what each
+  API key of the setup spent of its limit, as [`trestle
+  usage`](spending-limits.md#seeing-the-state) works it out, with the command
+  that sets the limit. It is read from the usage folder only, so it leaves out
+  OpenRouter's own figures. A setup without an API key has no Spending.
 - **Start a review:** turn the [repository checks](repository-checks.md) and
   the [model-written checks](repository-checks.md#model-written-checks) on or
   off for this review, see where the source is sent, and add a note for the
@@ -57,6 +61,16 @@ follows the light or dark appearance of your system.
 The text of a finding and of an answer is model output, and it may quote the
 repository. The page shows it as plain text and never runs or applies it. Check
 a fix against the source before you use it.
+
+## Search
+
+The search field in the sidebar opens the search, and so do Ctrl-K (Cmd-K on a
+Mac) and `/` outside a text box. In a narrow window it is the magnifying glass
+at the top. It finds the commands, such as Review this branch or Doctor, the
+reviews of the history by branch, commit, time and result, and their findings by
+title and path. Every word you type has to match. The arrow keys move through
+the results, Enter opens one and Esc closes the search. The search runs in the
+page and sends nothing.
 
 ## Discussing a finding
 
@@ -98,7 +112,7 @@ coming when you leave the screen or reload the page.
 - The page loads no outside resources, and its content security policy
   allows scripts and styles from `trestle ui` only.
 - Keys never reach the browser: the setup rows name a key's variable and where
-  it is saved, never the key.
+  it is saved, and Spending names the variable and its provider, never the key.
 
 A review that starts here runs exactly as `trestle review` does, with the same
 setup, secret scanning, sandbox and spending limits, and it is kept in the

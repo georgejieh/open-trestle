@@ -78,9 +78,10 @@ func goldenApp(t *testing.T, home reviewapp.Home) (*app, *fakeBackend) {
 func manyReviews() reviewapp.Home {
 	home := readyHome()
 	home.Rows = append(home.Rows,
-		reviewapp.Row{Label: "Spending", Value: "$12.40 of $25.00 this month", State: "ok"},
+		reviewapp.Row{Label: "Spending", Value: "$12.40 of your $25.00 monthly limit this month (49%)", State: "ok"},
 		reviewapp.Row{Label: "Update", Value: "0.2.0 is available (this is 0.1.0).", State: "attention", Next: []string{"trestle update"}},
 	)
+	home.Spending = []reviewapp.KeySpending{limitedKey("ok", "$12.40", 49)}
 	for index := range 20 {
 		record := home.History[0]
 		record.RecordedAt = record.RecordedAt.Add(-time.Duration(index+1) * 26 * time.Hour)
@@ -93,6 +94,11 @@ func manyReviews() reviewapp.Home {
 		home.History = append(home.History, record)
 	}
 	return home
+}
+
+// limitedKey is the spending of a key with a limit of $25.00 a month.
+func limitedKey(state, spent string, percent uint64) reviewapp.KeySpending {
+	return reviewapp.KeySpending{Label: "OPEN_TRESTLE_PROVIDER_OPENROUTER (openrouter)", Period: "month", Spent: spent, Limit: "$25.00", Percent: percent, Alerts: "80% and 100%", State: state, Next: "trestle usage set --credential-env OPEN_TRESTLE_PROVIDER_OPENROUTER --limit USD"}
 }
 
 // wideReview has long and double-width text everywhere a model, a person or
@@ -168,6 +174,22 @@ func testScreens() map[string]func(t *testing.T) *app {
 	}
 	return map[string]func(t *testing.T) *app{
 		"home": func(t *testing.T) *app { a, _ := goldenApp(t, manyReviews()); return a },
+		"home-spending": func(t *testing.T) *app {
+			home := manyReviews()
+			near, weekly, unlimited := limitedKey("attention", "$21.00", 84), limitedKey("fail", "$27.00", 108), limitedKey("optional", "$0.07", 0)
+			near.Unreported, weekly.Period = 2, "week"
+			unlimited.Label, unlimited.Limit, unlimited.Alerts = "OPEN_TRESTLE_PROVIDER_SECOND (openrouter)", "", ""
+			unlimited.Next = "trestle usage set --credential-env OPEN_TRESTLE_PROVIDER_SECOND --limit USD --provider openrouter"
+			home.Spending = []reviewapp.KeySpending{weekly, near, unlimited}
+			a, _ := goldenApp(t, home)
+			return a
+		},
+		"home-spending-unreadable": func(t *testing.T) *app {
+			home := manyReviews()
+			home.Spending = []reviewapp.KeySpending{{Label: "OPEN_TRESTLE_PROVIDER_OPENROUTER (openrouter)", State: "fail", Problem: "the usage folder cannot be used: a record is not valid", Next: "trestle usage"}}
+			a, _ := goldenApp(t, home)
+			return a
+		},
 		"home-loading": func(t *testing.T) *app {
 			a := newApp(context.Background(), &fakeBackend{})
 			return a
@@ -337,6 +359,7 @@ func TestLongAndWideTextFits(t *testing.T) {
 	for index := range home.Rows {
 		home.Rows[index].Value, home.Rows[index].Next = long, []string{"trestle " + long}
 	}
+	home.Spending = []reviewapp.KeySpending{{Label: long, State: "fail", Problem: long, Next: long}}
 	turn := answered(long, true, "unclear")
 	turn.Answer = strings.Repeat("回答👩‍💻 ", 300)
 	record := savedReview(wideReview())
@@ -504,4 +527,34 @@ func TestFindingsScroll(t *testing.T) {
 		a.Update(press("down"))
 	}
 	wantAll(t, ansi.Strip(frameOf(t, a, 80, 24)), "Finding 14 of 14", "14 of 14")
+}
+
+// The home shows how each key's spending stands in words, and nothing for a
+// setup without a key that costs money.
+func TestHomeSpending(t *testing.T) {
+	first := limitedKey("ok", "$0.00", 0)
+	unlimited := limitedKey("optional", "$0.07", 0)
+	unlimited.Limit, unlimited.Alerts, unlimited.Unreported = "", "", 1
+	for want, keys := range map[string][]reviewapp.KeySpending{
+		"$0.00 of $25.00":                {first},
+		"0%  alerts at 80% and 100%":     {first},
+		"! past an alert (80% and 100%)": {limitedKey("attention", "$21.00", 84)},
+		"✗ at the limit: no review":      {limitedKey("fail", "$25.00", 100)},
+		"✗ over the limit: no review":    {limitedKey("fail", "$27.00", 108)},
+		"no limit set":                   {unlimited},
+		"1 review counts at its":         {unlimited},
+		"Spending this month":            {first, unlimited},
+		"trestle usage set":              {unlimited},
+	} {
+		home := readyHome()
+		home.Spending = keys
+		a, _ := goldenApp(t, home)
+		wantAll(t, ansi.Strip(frameOf(t, a, 160, 60)), want)
+	}
+	home := manyReviews()
+	home.Spending = nil
+	a, _ := goldenApp(t, home)
+	if frame := ansi.Strip(frameOf(t, a, 140, 40)); strings.Contains(frame, "Spending") {
+		t.Fatalf("spending shows without a key:\n%s", frame)
+	}
 }

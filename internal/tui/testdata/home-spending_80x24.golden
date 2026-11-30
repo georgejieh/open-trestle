@@ -1,0 +1,24 @@
+ ◆ Open Trestle  calc                              fix/divide → main · 1 commit
+ ╭─ Setup ────────────────────────────────────────────────────────────────────╮
+ │   Models    finder model-a · checker model-b                               │
+ │   Runs on   OpenRouter, zero data retention required on every request      │
+ │ ✗ Key       OPEN_TRESTLE_PROVIDER_OPENROUTER (not set)                     │
+ │   → trestle keys set OPEN_TRESTLE_PROVIDER_OPENROUTER                      │
+ │ ! Update    0.2.0 is available (this is 0.1.0).                            │
+ │   → trestle update                                                         │
+ ╰────────────────────────────────────────────────────────────────────────────╯
+ ╭─ Spending ─────────────────────────────────────────────────────────────────╮
+ │ OPEN_TRESTLE_PROVIDER_OPENROUTER (openrouter)   $27.00 of $25.00 this week │
+ │ ████████████████████████  108%  ✗ over the limit: no review starts         │
+ │ OPEN_TRESTLE_PROVIDER_OPENROUTER (openrouter)  $21.00 of $25.00 this month │
+ │ ████████████████████░░░░  84%  ! past an alert (80% and 100%)              │
+ │ 2 reviews count at their reserved cost: their usage was not reported       │
+ ╰──────────────────────────────────────────────────────────── more: press u ─╯
+ ╭─ Recent reviews ───────────────────────────────────────────────────────────╮
+ │ ▌ Nov 27 09:12 1111111 → 2222222 2 confirmed      $0.41                    │
+ │   Nov 26 07:12 1111111 → 2222222 nothing found    $0.41                    │
+ │   Nov 25 05:12 1111111 → 2222222 1 advisory       $0.41                    │
+ │   Nov 24 03:12 1111111 → 2222222 nothing found    $0.41                    │
+ │   Nov 23 01:12 1111111 → 2222222 1 advisory       $0.41                    │
+ ╰────────────────────────────────────────────────────────────────── 1 of 21 ─╯
+ r review  f findings  enter open  U update  s setup  k keys  ? help  q quit

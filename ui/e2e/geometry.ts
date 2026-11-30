@@ -107,10 +107,14 @@ export function checkGeometry(page: Page): Promise<string[]> {
       }
     }
 
-    const interactive = all.filter((element) =>
-      element.matches(
-        "a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex='-1'])",
-      ),
+    // An open dialog covers the page, which nothing can reach then.
+    const dialog = document.querySelector("dialog:modal") ?? document.body;
+    const interactive = all.filter(
+      (element) =>
+        dialog.contains(element) &&
+        element.matches(
+          "a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex='-1'])",
+        ),
     );
     for (let one = 0; one < interactive.length; one++) {
       for (let two = one + 1; two < interactive.length; two++) {
