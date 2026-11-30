@@ -60,9 +60,9 @@ they are in the pre-release.
 - **Updates.** `trestle update` for the packaged Linux amd64 install. No release
   key is pinned yet, so the release channel refuses. An install made by the
   scripts is updated by running the script again. See [updates](updates.md).
-- **GitHub Actions example.** A workflow that runs the direct review and uploads
-  SARIF. It has run on a GitHub-hosted runner in a private repository, and only
-  its `upload-sarif` step is unverified. See
+- **GitHub Action.** `action.yml` installs a release, runs the review on a pull
+  request and writes SARIF, a job summary and outputs. It has not yet run on
+  GitHub; an earlier example workflow that built from source did. See
   [GitHub pull-request review](github-pr-review.md).
 - **VS Code.** **Open Trestle: Review Current Branch** runs `trestle review` and
   shows the findings in the Problems panel. See [VS Code](vscode.md).
@@ -83,7 +83,7 @@ they are in the pre-release.
   Windows (amd64). See [install](install.md).
 - Installers for the [desktop app](desktop-app.md), and setting up a repository
   in it without a terminal.
-- A GitHub Action (`action.yml`) verified on a test repository.
+- The GitHub Action (`action.yml`) verified on a test repository.
 - Choosing which of the bundled checks to run for a pull request.
 - Sign in with ChatGPT as a provider option, so that a review can use a
   ChatGPT plan instead of an API key.
