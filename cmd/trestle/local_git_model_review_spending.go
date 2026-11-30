@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/georgejieh/open-trestle/internal/wallclock"
 	"io"
 	"os"
 	"slices"
@@ -12,6 +11,7 @@ import (
 	"time"
 
 	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/open-trestle/internal/wallclock"
 	"github.com/georgejieh/open-trestle/localreview"
 	"github.com/georgejieh/open-trestle/spending"
 )

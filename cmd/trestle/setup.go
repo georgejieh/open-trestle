@@ -5,10 +5,10 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
-	"github.com/georgejieh/open-trestle/internal/wallclock"
 	"io"
 	"time"
 
+	"github.com/georgejieh/open-trestle/internal/wallclock"
 	setupcore "github.com/georgejieh/open-trestle/setup"
 )
 

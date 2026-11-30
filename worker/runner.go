@@ -5,13 +5,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/georgejieh/open-trestle/internal/wallclock"
 	"reflect"
 	"sync"
 	"time"
 
 	"github.com/georgejieh/open-trestle/audit"
 	"github.com/georgejieh/open-trestle/controlplane"
+	"github.com/georgejieh/open-trestle/internal/wallclock"
 )
 
 const (

@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/georgejieh/open-trestle/internal/wallclock"
 	"io"
 	"reflect"
 	"time"
@@ -15,6 +14,7 @@ import (
 	"github.com/georgejieh/open-trestle/diagnostics"
 	publication "github.com/georgejieh/open-trestle/handlers/publication"
 	sourcehandler "github.com/georgejieh/open-trestle/handlers/source"
+	"github.com/georgejieh/open-trestle/internal/wallclock"
 )
 
 var ErrInvalidLocalFinalDiagnosticProjection = errors.New("invalid local final diagnostic projection")
