@@ -95,7 +95,7 @@ export function chatOf(
     reason = "The checker gave no answer.";
   } else if (reason === "" && !discussion) {
     reason =
-      "The answer was not kept in the review history. Its cost is counted.";
+      "The answer could not be saved in the review history. Its cost still counts toward spending.";
   }
   return {
     ...chat,

@@ -258,7 +258,8 @@ export function App({ hasToken }: { hasToken: boolean }) {
                     done: true,
                     result: {
                       code: 1,
-                      problem: "trestle ui no longer knows this review.",
+                      problem:
+                        "trestle ui no longer has this review, for example because it restarted.",
                     },
                   }
                 : current,
@@ -587,7 +588,7 @@ export function App({ hasToken }: { hasToken: boolean }) {
       <button
         type="button"
         key="review"
-        className="live-row"
+        className={running ? "live-row is-running" : "live-row"}
         aria-current={screen === "review" ? "page" : undefined}
         onClick={() => setScreen("review")}
       >
@@ -687,7 +688,7 @@ export function App({ hasToken }: { hasToken: boolean }) {
       body =
         !shown && (newest || (!home && homeError === "")) ? (
           <div className="page">
-            <h1 className="title">Findings</h1>
+            <h1 className="title">Reviews</h1>
             <Skeleton label="Loading the reviews" lines={3} />
           </div>
         ) : (

@@ -49,7 +49,7 @@ func TestInitRecommendsACheckerFromAnotherFamily(t *testing.T) {
 	kept := runInitScript(t, checkout, append([]string{"--directory", filepath.Join(t.TempDir(), "setup")}, args...),
 		"2", "1", "2", "", "128000", "8192", "n", "n", "5")
 	keptText := initUnboxed(kept.stdout)
-	if kept.code != initExitRefused || !initHas(keptText, "A model from a different family is recommended") ||
+	if kept.code != initExitRefused || !initHas(keptText, "A model from another family works best") ||
 		!initHas(keptText, "both Qwen models") || !strings.Contains(kept.stdout, "Keep this checker?") ||
 		!initHas(keptText, "same Qwen family as the finder") {
 		t.Fatalf("kept same-family checker: exit=%d\n%s\n%s", kept.code, kept.stdout, kept.stderr)

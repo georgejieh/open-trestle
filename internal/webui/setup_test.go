@@ -199,7 +199,7 @@ func TestSetupCancel(t *testing.T) {
 	if code, body := send(http.MethodGet, "/api/setup", ""); code != http.StatusOK || !strings.Contains(body, `"busy":true`) {
 		t.Fatalf("at work: %d %s", code, body)
 	}
-	if code, body := send(http.MethodPost, "/api/setup/reload", `{"revision":1}`); code != http.StatusConflict || !strings.Contains(body, "busy") {
+	if code, body := send(http.MethodPost, "/api/setup/reload", `{"revision":1}`); code != http.StatusConflict || !strings.Contains(body, "still working") {
 		t.Fatalf("a second request: %d %s", code, body)
 	}
 	if code, _ := send(http.MethodPost, "/api/setup/cancel", ""); code != http.StatusOK || session.ctx.Err() == nil || isClosed(session) {
@@ -229,7 +229,7 @@ func TestAnEndedSessionReachesNoOther(t *testing.T) {
 	backend.setups = func(context.Context) reviewapp.SetupSession { return second }
 	send(http.MethodPost, "/api/setup", "")
 	close(first.release)
-	if body := <-answered; !strings.Contains(body, "this setup has ended") {
+	if body := <-answered; !strings.Contains(body, "this setup was closed") {
 		t.Fatalf("a request of the ended session: %s", body)
 	}
 	for _, action := range []string{"answers", "key", "change", "fetch", "reload", "save", "cancel"} {
@@ -242,7 +242,7 @@ func TestAnEndedSessionReachesNoOther(t *testing.T) {
 				body = `{"session":"` + name + `","revision":1}`
 			}
 			got := do(t, server, http.MethodPost, "/api/setup/"+action, server.token, body, nil)
-			if got.Code != http.StatusConflict || !strings.Contains(got.Body.String(), "this setup has ended") {
+			if got.Code != http.StatusConflict || !strings.Contains(got.Body.String(), "this setup was closed") {
 				t.Errorf("%s from session %q: %d %s", action, name, got.Code, got.Body.String())
 			}
 		}

@@ -138,7 +138,7 @@ func (w *initWizard) spendingLimit() error {
 }
 
 // initSpendingIntro says what a spending limit does.
-const initSpendingIntro = "Open Trestle adds up what each review may have cost, prints an alert when the month's total reaches 80% of the limit, and refuses to start a review once it reaches the limit. The total is an upper-bound estimate at the highest pinned price, not a bill, and the limit is best effort: other tools using this key and price changes are invisible to it, so your provider's own limit is the guarantee."
+const initSpendingIntro = "Open Trestle adds up the most each review could have cost. It warns you when the month's total reaches 80% of the limit, and it starts no new review once the total reaches the limit. The total is an estimate at the highest prices saved with the setup, not a bill. Open Trestle cannot see other tools that use this key, or price changes, so set a limit with your provider too if you need a firm cap."
 
 // initSpendingDefault is the monthly limit Enter accepts.
 const initSpendingDefault = "20"

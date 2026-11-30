@@ -19,7 +19,7 @@ import {
   severityName,
   shortCommit,
 } from "./format";
-import { ArrowLeftIcon, CheckIcon, RunningIcon, Trestle } from "./Icons";
+import { ArrowLeftIcon, CheckIcon, MarkOutline, RunningIcon } from "./Icons";
 import {
   Commands,
   CopyButton,
@@ -143,7 +143,7 @@ export function Findings({
     if (commit === "" || finding.path === "") {
       setSources((all) => ({
         ...all,
-        [sourceKey]: { error: "The finding names no file." },
+        [sourceKey]: { error: "This finding does not point to a file." },
       }));
       return;
     }
@@ -248,17 +248,17 @@ export function Findings({
     return (
       <div className="page">
         <h1 className="title" data-align="page">
-          Findings
+          Reviews
         </h1>
         <div className="empty-state" data-align="page">
-          <Trestle />
+          <MarkOutline />
           <p className="headline">No review yet</p>
           <p className="muted">
             The findings of your reviews show up here, next to their code.
           </p>
           <div>
             <button type="button" className="button" onClick={onHome}>
-              Go home
+              Go to Home
             </button>
           </div>
         </div>
@@ -353,7 +353,9 @@ export function Findings({
             className="callout tone-box-medium"
             aria-label="Review stopped"
           >
-            <p className="callout-title">The review stopped before the end.</p>
+            <p className="callout-title">
+              The review stopped before it finished.
+            </p>
             {review.failure && <p>{review.failure}</p>}
             {review.failure_hint && <Commands text={review.failure_hint} />}
           </section>
@@ -656,7 +658,11 @@ function Code({
   const last = lastLine(finding);
   let body;
   if (first < 1) {
-    body = <p className="code-note muted">The finding names no lines.</p>;
+    body = (
+      <p className="code-note muted">
+        This finding does not point to specific lines.
+      </p>
+    );
   } else if (source?.error !== undefined) {
     body = (
       <p className="code-note muted">

@@ -30,23 +30,32 @@ function Svg({
   );
 }
 
-// Mark is the app icon's trestle (desktop/icons/icon-small.svg) in one colour.
+// Mark is the brand mark: a span on two piers, the gap under it a T. The
+// stylesheet colours the span, the left pier and the right pier.
 export function Mark() {
   return (
     <svg
       className="brand-mark"
-      viewBox="60 77 392 392"
-      width="18"
+      viewBox="180 360 900 620"
+      width="26"
       height="18"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="44"
-      strokeLinecap="round"
+      strokeWidth="20"
       strokeLinejoin="round"
       aria-hidden="true"
       focusable="false"
     >
-      <path d="M92 158H420M204 158 138 388M308 158 374 388M172 274H340" />
+      <path
+        className="mark-span"
+        d="M285,393 L975,393 L1035,445 L1035,468 L905,612 L885,612 L832,532 L818,530 L442,530 L428,532 L375,612 L355,612 L225,468 L225,445 Z"
+      />
+      <path
+        className="mark-left"
+        d="M368,640 L535,640 L425,935 L405,945 L225,945 L208,925 Z"
+      />
+      <path
+        className="mark-right"
+        d="M892,640 L725,640 L835,935 L855,945 L1035,945 L1052,925 Z"
+      />
     </svg>
   );
 }
@@ -195,28 +204,32 @@ export function ProgressRing({
   );
 }
 
-// Trestle is a line drawing of a trestle bridge, for empty states.
-export function Trestle() {
+// MarkOutline is the brand mark drawn in thin outlines, for empty states.
+export function MarkOutline() {
   return (
     <svg
-      className="illustration"
-      viewBox="0 0 120 56"
-      width="120"
+      className="mark-outline"
+      viewBox="196 381 868 576"
+      width="84"
       height="56"
-      fill="none"
-      stroke="currentColor"
       strokeWidth="1.5"
-      strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
       focusable="false"
     >
-      <path d="M4 14h112" />
-      <path d="M4 18h112" />
-      <path d="M16 18v34M44 18v34M76 18v34M104 18v34" />
-      <path d="M16 18 44 52M44 18 16 52M44 18l32 34M76 18 44 52M76 18l28 34M104 18 76 52" />
-      <path d="M16 35h28M44 35h32M76 35h28" />
-      <path d="M2 52h116" />
+      <path
+        vectorEffect="non-scaling-stroke"
+        d="M285,393 L975,393 L1035,445 L1035,468 L905,612 L885,612 L832,532 L818,530 L442,530 L428,532 L375,612 L355,612 L225,468 L225,445 Z"
+      />
+      <path
+        vectorEffect="non-scaling-stroke"
+        d="M368,640 L535,640 L425,935 L405,945 L225,945 L208,925 Z"
+      />
+      <path
+        className="is-run"
+        vectorEffect="non-scaling-stroke"
+        d="M892,640 L725,640 L835,935 L855,945 L1035,945 L1052,925 Z"
+      />
     </svg>
   );
 }

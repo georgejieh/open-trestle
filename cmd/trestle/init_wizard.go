@@ -991,7 +991,7 @@ func (w *initWizard) pickPair(generation, verification []modelcatalog.Model) err
 }
 
 // initCheckerRule is what the checker model must be.
-const initCheckerRule = "The checker must be a different model. A model from a different family is recommended, because different families tend to miss different problems."
+const initCheckerRule = "The checker must be a different model from the finder. A model from another family works best, because different families tend to miss different problems."
 
 // pickChecker picks the checker model. It must differ from the finder, and a
 // model from another family is recommended but not required: different model
@@ -1773,12 +1773,12 @@ func (w *initWizard) stepDeclarations() error {
 		})
 		return nil
 	}
-	w.declare("declare-remote-route", "the two model routes", "docs/remote-model-review.md#common-declarations", func() []string {
+	w.declare("declare-remote-route", "the two models", "docs/remote-model-review.md#common-declarations", func() []string {
 		input, _ := strconv.ParseUint(a.inputPrice, 10, 64)
 		output, _ := strconv.ParseUint(a.outputPrice, 10, 64)
 		facts := []string{}
 		if a.provider.key != ollamaSigninProvider {
-			facts = append(facts, "each review sends the selected source, after secret scanning, to "+a.provider.short+" for "+a.generationModel+" and "+a.verificationModel)
+			facts = append(facts, "each review scans the selected source for secrets, then sends it to "+a.provider.short+" for "+a.generationModel+" and "+a.verificationModel)
 		}
 		return append(facts,
 			"both models "+capacity(),
@@ -1795,14 +1795,14 @@ func (w *initWizard) stepDeclarations() error {
 		w.declare("declare-ollama-cloud-signin", "sending your source to Ollama Cloud through your signed-in Ollama", "docs/remote-model-review.md#ollama-signed-in-to-ollama-cloud", func() []string {
 			return []string{
 				"Ollama at " + a.generationEndpoint + " is signed in (`ollama signin`) to an Ollama account you control",
-				"each review sends the selected source, after secret scanning, from that Ollama to Ollama Cloud (https://ollama.com) under that account, so it leaves this machine",
+				"each review scans the selected source for secrets, then that Ollama sends it to Ollama Cloud (https://ollama.com) under that account, so it leaves this machine",
 				"both models are Ollama Cloud models; they do not run on this machine",
-				"their use counts against that account's Ollama Cloud plan; Open Trestle records no retention or zero-data promise for Ollama Cloud (read https://docs.ollama.com/cloud)",
+				"their use counts against that account's Ollama Cloud plan, and Open Trestle has no promise from Ollama Cloud about keeping or deleting your data (see https://docs.ollama.com/cloud)",
 			}
 		})
 		return nil
 	default:
-		w.warn("\n  ", "Ollama Cloud: Open Trestle records no retention or zero-data promise for this provider. Read Ollama's current privacy terms and your plan before you send private source (https://docs.ollama.com/cloud).")
+		w.warn("\n  ", "Ollama Cloud: Open Trestle has no promise from Ollama Cloud about keeping or deleting your data. Read Ollama's current privacy terms and your plan before you send private source (https://docs.ollama.com/cloud).")
 		return nil
 	}
 }
@@ -1827,13 +1827,13 @@ func (w *initWizard) evidenceItem(item initEvidence) (string, error) {
 		}
 		return raw, nil
 	}
-	address := initQuestion{flag: item.flag + "-url", question: "Web address you read (https://...)", proposed: item.proposedURL, validate: func(value string) (string, error) {
+	address := initQuestion{flag: item.flag + "-url", question: "Address of the page you read (https://...)", proposed: item.proposedURL, validate: func(value string) (string, error) {
 		if check(value+","+strings.Repeat("ab", 32)) != nil {
 			return "", errors.New("Use an https:// address with no ?query, #fragment or user name in it.")
 		}
 		return value, nil
 	}}
-	copied := initQuestion{flag: item.flag + "-digest", question: "SHA-256 of the copy you saved, or that file's path (computed here)", validate: initEvidenceDigest}
+	copied := initQuestion{flag: item.flag + "-digest", question: "SHA-256 of a copy you saved, or the path to that copy (Open Trestle computes the SHA-256)", validate: initEvidenceDigest}
 	if w.form != nil {
 		return w.formEvidence(item, address, copied), nil
 	}
@@ -2013,7 +2013,7 @@ func (w *initWizard) reviewWindow() ([]string, string, error) {
 	if parseErr != nil && w.prompt != nil {
 		return nil, "", parseErr
 	}
-	period := initQuestion{flag: "valid-days", question: "How many days should this review stay valid (1-365)", proposed: "30", acceptProposal: true, validate: func(value string) (string, error) {
+	period := initQuestion{flag: "valid-days", question: "How many days should your privacy check stay valid (1-365)", proposed: "30", acceptProposal: true, validate: func(value string) (string, error) {
 		n, err := strconv.Atoi(value)
 		if err != nil || n < 1 || n > 365 {
 			return "", errors.New("Type a whole number of days from 1 to 365.")
@@ -2034,7 +2034,7 @@ func (w *initWizard) reviewWindow() ([]string, string, error) {
 		until = reviewedTime.Add(time.Duration(n) * 24 * time.Hour).Format(time.RFC3339)
 	}
 	window := []string{"--evidence-retrieved-at", retrieved, "--reviewed-at", reviewed, "--valid-from", validFrom, "--valid-until", until}
-	fact := fmt.Sprintf("you retrieved and reviewed this evidence at %s, and the review is valid from %s until %s", reviewed, validFrom, until)
+	fact := fmt.Sprintf("you read these pages and checked your workspace at %s, and this check is valid from %s until %s", reviewed, validFrom, until)
 	return window, fact, nil
 }
 
@@ -2042,17 +2042,17 @@ func (w *initWizard) witnessIntro(provider string) {
 	if !w.asks() {
 		return
 	}
-	w.tell("\n  ", provider+" needs a record of what you reviewed. For each item, give the web address you read and a SHA-256 of that exact content. For a public page, Open Trestle can fetch it once and compute the SHA-256 here (you confirm it). Otherwise give the SHA-256 of a copy you saved, or that file's path. Your account page is never fetched.")
+	w.tell("\n  ", "To use "+provider+", setup records which pages you read about its privacy terms. For each item, enter the address of the page you read. For a public page, Open Trestle can fetch it once and record its SHA-256, a fingerprint of that exact content, after you confirm it. Otherwise, enter the SHA-256 of a copy you saved, or the path to that copy. Your workspace page is never fetched.")
 }
 
 func (w *initWizard) openCodeGoDeclarations() error {
 	w.witnessIntro("OpenCode Go")
 	extra := []string{}
 	items := []initEvidence{
-		{flag: "broker-evidence", description: "OpenCode Go's documentation of its service privacy scope"},
-		{flag: "account-evidence", description: "your review of the actual Go workspace that owns this key (a public page is not an account review)", account: true},
-		{flag: "generation-model-evidence", description: "the finder model's documented zero-day retention and no-training terms"},
-		{flag: "verification-model-evidence", description: "the checker model's documented zero-day retention and no-training terms"},
+		{flag: "broker-evidence", description: "OpenCode Go's privacy documentation"},
+		{flag: "account-evidence", description: "the settings of the OpenCode Go workspace this key belongs to (your own workspace page, not a public page)", account: true},
+		{flag: "generation-model-evidence", description: "the finder model's terms: it keeps no data and does not train on it"},
+		{flag: "verification-model-evidence", description: "the checker model's terms: it keeps no data and does not train on it"},
 	}
 	for _, item := range items {
 		value, err := w.evidenceItem(item)
@@ -2067,11 +2067,11 @@ func (w *initWizard) openCodeGoDeclarations() error {
 	}
 	extra = append(extra, window...)
 	w.a.extra = extra
-	w.declare("declare-opencode-go-account", "your OpenCode Go workspace privacy", "docs/remote-model-review.md#opencode-go and docs/opencode-go-profile.md", func() []string {
+	w.declare("declare-opencode-go-account", "your OpenCode Go workspace", "docs/remote-model-review.md#opencode-go and docs/opencode-go-profile.md", func() []string {
 		return []string{
 			"the key belongs to a Go workspace with exactly one member",
-			"privacy training and extra usage are turned off in that workspace",
-			"both models' documentation states zero-day retention and no training",
+			"the workspace's training setting and Extra Usage are both turned off",
+			"both models' documentation says they keep no data and do not train on it",
 			windowFact,
 		}
 	})

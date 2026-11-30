@@ -107,7 +107,7 @@ async function request<T>(
       "error" in data &&
       typeof data.error === "string"
         ? data.error
-        : `the request failed with status ${response.status}`;
+        : `trestle ui answered with an error (HTTP ${response.status})`;
     throw new ApiError(response.status, message);
   }
   if (data === null) {

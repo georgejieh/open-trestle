@@ -52,7 +52,7 @@ const (
 var discussionLockWait = 2 * time.Second
 
 // errDiscussionBusy is another turn or prune holding the discussion lock.
-var errDiscussionBusy = errors.New("another discussion turn is running")
+var errDiscussionBusy = errors.New("the checker is already answering another message")
 
 type reviewDiscussionFile struct {
 	Contract    string                 `json:"contract"`
@@ -226,7 +226,7 @@ func discussFinding(ctx context.Context, checkout, dir string, request reviewapp
 	}
 	lock, err := acquireDiscussionLock(ctx, dir)
 	if errors.Is(err, errDiscussionBusy) {
-		return refuse(3, "another discussion turn is running for this repository. Nothing was sent; try again when it ends.")
+		return refuse(3, "the checker is already answering another message in this repository. Nothing was sent; try again when that answer arrives.")
 	}
 	if err != nil {
 		return refuse(1, fmt.Sprintf("the review history cannot be locked (%v). Nothing was sent.", err))
@@ -248,14 +248,14 @@ func discussFinding(ctx context.Context, checkout, dir string, request reviewapp
 	// verdict nobody can call independent.
 	finders := recordedFinders(finding)
 	if len(finders) == 0 {
-		return refuse(3, fmt.Sprintf("review %s does not say which model proposed this finding, so no checker can be shown to be independent of it. Nothing was sent; run the review again to discuss its findings.", record.ID), "trestle review")
+		return refuse(3, fmt.Sprintf("review %s does not record which model found this finding, so Open Trestle cannot make sure that a different model checks it. Nothing was sent. Run the review again to discuss its findings.", record.ID), "trestle review")
 	}
 	_, size, err := readReviewDiscussions(dir, record.ID)
 	if err != nil {
 		return refuse(1, fmt.Sprintf("the discussion of review %s cannot be read (%v). Nothing was sent.", record.ID, err))
 	}
 	if size+maxDiscussionTurnBytes > maxReviewRecordBytes {
-		return refuse(3, fmt.Sprintf("the discussion of review %s has no room for another turn. Nothing was sent.", record.ID))
+		return refuse(3, fmt.Sprintf("the discussion of review %s has no room for another message. Nothing was sent.", record.ID))
 	}
 	var earlier []review.DiscussionTurn
 	for _, discussion := range record.Discussions {
@@ -268,7 +268,7 @@ func discussFinding(ctx context.Context, checkout, dir string, request reviewapp
 	}
 	discussion, err := review.NewDiscussion(message, request.Recheck, earlier)
 	if err != nil {
-		return refuse(1, fmt.Sprintf("the earlier turns of this finding's discussion cannot be sent (%v). Nothing was sent.", err))
+		return refuse(1, fmt.Sprintf("the earlier messages about this finding cannot be sent (%v). Nothing was sent.", err))
 	}
 	if missing := missingReviewKeys(repo.setup); len(missing) != 0 {
 		return refuse(3, fmt.Sprintf("no API key for %s: it is not set in this shell and no key is saved for it. Nothing was sent.", missing[0]), "trestle keys set "+missing[0])
@@ -277,7 +277,7 @@ func discussFinding(ctx context.Context, checkout, dir string, request reviewapp
 	if err != nil || options.investigation != "" {
 		return refuse(3, "this setup's review cannot discuss a finding: it does not run as a direct review. Nothing was sent.", "trestle doctor")
 	}
-	fmt.Fprintf(notices, "A turn sends the review's selected source, the finding and your message to %s.\n", repo.setup.destination())
+	fmt.Fprintf(notices, "Each message sends the review's selected source, the finding and your message to %s.\n", repo.setup.destination())
 	execution, cancel := context.WithTimeout(ctx, options.timeout)
 	defer cancel()
 	inputs, status := prepareLocalModelReview(execution, &options, repository, base, head, notices)
@@ -286,11 +286,11 @@ func discussFinding(ctx context.Context, checkout, dir string, request reviewapp
 	switch status {
 	case "":
 	case "canceled":
-		return refuse(1, "the turn was stopped before it was sent.")
+		return refuse(1, "the message was stopped before it was sent.")
 	case "incomplete":
 		return refuse(3, fmt.Sprintf("the commits of review %s cannot be read in this checkout. Nothing was sent.", record.ID))
 	default:
-		return refuse(3, "the setup or the secret scanner refused the turn; the lines above say why. Nothing was sent.", "trestle doctor")
+		return refuse(3, "the setup or the secret scanner refused to send the message; the notes above say why. Nothing was sent.", "trestle doctor")
 	}
 	inputs.spending = newReviewSpending(inputs, options, notices)
 	if inputs.spending != nil {
@@ -304,9 +304,9 @@ func discussFinding(ctx context.Context, checkout, dir string, request reviewapp
 	switch turn.Status {
 	case localreview.DiscussionAnswered:
 	case localreview.DiscussionUnavailable:
-		return refuse(3, "the finding's lines, or a source its verdict cites, cannot be rebuilt from its commits as the review sent them, for example after the setup's models or the repository index changed, so the checker cannot check it. Nothing was sent.", "trestle review")
+		return refuse(3, "Open Trestle cannot rebuild the code of this finding exactly as the review sent it, for example because the setup's models or the repository index changed since. Without that code the checker cannot check the finding. Nothing was sent.", "trestle review")
 	case localreview.DiscussionCanceled:
-		return refuse(1, "the turn was stopped; a request already sent is still counted.")
+		return refuse(1, "the answer was stopped. A request already sent still counts toward spending.")
 	case localreview.DiscussionRefused:
 		return refuse(3, "the checker request was refused"+discussionDetail(turn.Detail)+".", "trestle doctor")
 	default:
@@ -315,7 +315,7 @@ func discussFinding(ctx context.Context, checkout, dir string, request reviewapp
 	kept := reviewapp.DiscussionTurn{At: spendingNow().UTC().Truncate(time.Second), Message: message, Recheck: request.Recheck, Answer: appText(turn.Answer), Verdict: discussionVerdict(turn.Outcome), CostMicroUSD: observed.UpperBoundMicroUSD, CostKnown: observed.AllKnown}
 	saved, err := appendDiscussionTurn(ctx, dir, record.ID, finding.Identity, kept)
 	if err != nil {
-		result := refuse(1, fmt.Sprintf("the checker answered, but the turn could not be kept in the review history (%v), so it is not part of the discussion. Its cost is counted.", err))
+		result := refuse(1, fmt.Sprintf("the checker answered, but the answer could not be saved in the review history (%v), so it is not part of the discussion. Its cost still counts toward spending.", err))
 		result.Turn = &kept
 		return result
 	}

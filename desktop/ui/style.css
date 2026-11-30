@@ -3,41 +3,46 @@
 
 :root {
   color-scheme: light;
-  --ground: #f6f7f6;
+  --ground: #f3f4f8;
   --surface: #ffffff;
-  --sunken: #f1f4f3;
-  --hover-on-surface: #f0f3f2;
-  --pressed: #dde3e2;
-  --separator: #e1e6e5;
-  --control-border: #c8d1cf;
-  --text: #1b2a30;
-  --text-2: #3b4d53;
-  --muted: #55676d;
-  --accent: #1c5da8;
-  --accent-hover: #164d8c;
-  --accent-pressed: #123f73;
+  --sunken: #eceef4;
+  --hover-on-surface: #eef0f6;
+  --pressed: #d9dde8;
+  --separator: #dde0ea;
+  --line: #c9cdda;
+  --control-border: #80859c;
+  --text: #11131f;
+  --text-2: #363a50;
+  --muted: #565b74;
+  --accent: #00776d;
+  --accent-hover: #00645c;
+  --accent-pressed: #00524b;
   --on-accent: #ffffff;
-  --brand: #3d8de8;
-  --high: #a6461b;
-  --high-soft: #fbeae2;
-  --selection: #c9dcf3;
-  --focus: #1c5da8;
-  --scroll-thumb: #c3ccca;
-  --elevation-1:
-    0 0 0 1px rgb(27 42 48 / 0.07), 0 1px 2px rgb(27 42 48 / 0.05),
-    0 2px 8px rgb(27 42 48 / 0.04);
-  --kbd-shadow: 0 1px 0 rgb(27 42 48 / 0.12);
-  --inset-ring: inset 0 0 0 1px rgb(27 42 48 / 0.06);
+  --run: #b0177f;
+  --high: #b42318;
+  --high-soft: #fce6e8;
+  --selection: #bdebe6;
+  --focus: #00776d;
+  --scroll-thumb: #c9cdda;
+  --elevation-1: 0 0 0 1px rgb(17 19 31 / 0.08), 0 1px 2px rgb(17 19 31 / 0.05);
+  --glow-primary:
+    0 0 0 1px rgb(0 190 175 / 0.2), 0 6px 18px -8px rgb(0 160 148 / 0.65);
+  --glow-primary-hover:
+    0 0 0 1px rgb(0 190 175 / 0.3), 0 8px 22px -8px rgb(0 160 148 / 0.8);
+  --kbd-shadow: 0 1px 0 rgb(17 19 31 / 0.12);
+  --inset-ring: inset 0 0 0 1px rgb(17 19 31 / 0.06);
   --font-sans:
-    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text",
-    "Segoe UI", system-ui, sans-serif;
+    "Segoe UI Variable Text", "Segoe UI", system-ui, "Helvetica Neue", Arial,
+    sans-serif;
   --font-mono:
-    ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
-  --text-title: 22px;
-  --leading-title: 28px;
-  --tracking-title: -0.01em;
-  --text-headline: 17px;
-  --leading-headline: 22px;
+    ui-monospace, "Cascadia Mono", "JetBrains Mono", "SF Mono", Menlo, Consolas,
+    "Liberation Mono", monospace;
+  --text-title: 24px;
+  --leading-title: 30px;
+  --tracking-title: -0.015em;
+  --text-section: 14px;
+  --leading-section: 20px;
+  --tracking-section: -0.01em;
   --text-body: 14px;
   --leading-body: 20px;
   --text-dense: 13px;
@@ -56,39 +61,46 @@
   --space-7: 48px;
   --card-padding: 20px;
   --list-card-inset: 8px;
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
   --control: 32px;
   --control-small: 24px;
+  --duration: 180ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --ground: #0f171a;
-    --surface: #162227;
-    --sunken: #111b1f;
-    --hover-on-surface: #1e2d33;
-    --pressed: #243840;
-    --separator: #22323a;
-    --control-border: #354a52;
-    --text: #e2eaec;
-    --text-2: #c5d1d4;
-    --muted: #98abb1;
-    --accent: #7ab8ff;
-    --accent-hover: #9ccaff;
-    --accent-pressed: #bcdbff;
-    --on-accent: #0b1214;
-    --brand: #7ab8ff;
-    --high: #f2936a;
-    --high-soft: #34201a;
-    --selection: #27466b;
-    --focus: #7ab8ff;
-    --scroll-thumb: #34474f;
-    --elevation-1: inset 0 0 0 1px rgb(255 255 255 / 0.06);
-    --kbd-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.08);
-    --inset-ring: inset 0 0 0 1px rgb(255 255 255 / 0.05);
+    --ground: #0b0d1a;
+    --surface: #12152a;
+    --sunken: #0e1022;
+    --hover-on-surface: #1a1f3b;
+    --pressed: #20254a;
+    --separator: #23284a;
+    --line: #2e3460;
+    --control-border: #5f6699;
+    --text: #f2f3f7;
+    --text-2: #c5c9de;
+    --muted: #9ea3bd;
+    --accent: #3be4dc;
+    --accent-hover: #73eee3;
+    --accent-pressed: #a3f4ee;
+    --on-accent: #031a18;
+    --run: #ff5fd2;
+    --high: #ff8a73;
+    --high-soft: #3a1418;
+    --selection: #1e4e5a;
+    --focus: #3be4dc;
+    --scroll-thumb: #2e3460;
+    --elevation-1: inset 0 0 0 1px rgb(130 140 230 / 0.14);
+    --glow-primary:
+      0 0 0 1px rgb(59 228 220 / 0.35), 0 6px 22px -6px rgb(59 228 220 / 0.55);
+    --glow-primary-hover:
+      0 0 0 1px rgb(59 228 220 / 0.5), 0 8px 26px -6px rgb(59 228 220 / 0.7);
+    --kbd-shadow: inset 0 -1px 0 rgb(130 140 230 / 0.14);
+    --inset-ring: inset 0 0 0 1px rgb(130 140 230 / 0.12);
   }
 }
 
@@ -172,15 +184,17 @@ kbd {
 
 .title {
   font-size: var(--text-title);
-  font-weight: 600;
+  font-weight: 650;
   line-height: var(--leading-title);
   letter-spacing: var(--tracking-title);
 }
 
 .headline {
-  font-size: var(--text-headline);
-  font-weight: 600;
-  line-height: var(--leading-headline);
+  font-family: var(--font-mono);
+  font-size: var(--text-section);
+  font-weight: 650;
+  line-height: var(--leading-section);
+  letter-spacing: var(--tracking-section);
 }
 
 .caption {
@@ -222,8 +236,22 @@ kbd {
 }
 
 .brand-mark {
-  margin-bottom: var(--space-2);
-  color: var(--brand);
+  margin-bottom: var(--space-3);
+}
+
+.mark-span {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+
+.mark-left {
+  fill: var(--text);
+  stroke: var(--text);
+}
+
+.mark-right {
+  fill: var(--run);
+  stroke: var(--run);
 }
 
 .lede {
@@ -287,16 +315,21 @@ kbd {
   gap: var(--space-2);
   min-height: var(--control);
   padding: 0 var(--space-3);
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background-color: var(--surface);
   font-size: var(--text-dense);
   font-weight: 600;
   line-height: var(--leading-dense);
   white-space: nowrap;
+  transition:
+    background-color var(--duration) var(--ease-out),
+    border-color var(--duration) var(--ease-out),
+    box-shadow var(--duration) var(--ease-out);
 }
 
 .button:hover {
+  border-color: var(--control-border);
   background-color: var(--hover-on-surface);
 }
 
@@ -307,17 +340,20 @@ kbd {
 .button-primary {
   border-color: var(--accent);
   background-color: var(--accent);
+  box-shadow: var(--glow-primary);
   color: var(--on-accent);
 }
 
 .button-primary:hover {
   border-color: var(--accent-hover);
   background-color: var(--accent-hover);
+  box-shadow: var(--glow-primary-hover);
 }
 
 .button-primary:active {
   border-color: var(--accent-pressed);
   background-color: var(--accent-pressed);
+  box-shadow: var(--glow-primary);
 }
 
 .button-small {
@@ -511,5 +547,9 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   .spin {
     animation: none;
+  }
+
+  .button {
+    transition: none;
   }
 }

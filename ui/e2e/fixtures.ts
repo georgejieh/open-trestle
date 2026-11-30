@@ -48,7 +48,7 @@ function spending(scenario: string, words: string): Screen {
     open: async (page) => {
       const card = page.getByRole("region", { name: /^Spending/ });
       await expect(card.getByText(words).first()).toBeVisible();
-      await expect(page.getByText("1 problem found by doctor.")).toBeVisible();
+      await expect(page.getByText("Doctor found 1 problem.")).toBeVisible();
     },
   };
 }
@@ -83,13 +83,13 @@ async function press(page: Page, name: string) {
   await page.getByRole("button", { name, exact: true }).click();
 }
 
-const waiting = "You can write again when the answer is here.";
+const waiting = "You can write again once the checker answers.";
 
 export const screens: Record<string, Screen> = {
   home: {
     scenario: "standard",
     open: async (page) => {
-      await expect(page.getByText("1 problem found by doctor.")).toBeVisible();
+      await expect(page.getByText("Doctor found 1 problem.")).toBeVisible();
     },
   },
   "home-first": {
@@ -99,8 +99,8 @@ export const screens: Record<string, Screen> = {
     },
   },
   "spending-none": spending("no-spending", "No limit set"),
-  "spending-no-limit": spending("no-limit", "1 review counts at its"),
-  "spending-near": spending("near", "85% used, past an alert"),
+  "spending-no-limit": spending("no-limit", "1 review is counted at"),
+  "spending-near": spending("near", "85% used, above an alert level"),
   "spending-over": spending("over", "102% used, over the limit"),
   "spending-keys": spending("many-keys", "this week"),
   "spending-unreadable": spending(
@@ -110,7 +110,7 @@ export const screens: Record<string, Screen> = {
   "home-local": {
     scenario: "local",
     open: async (page) => {
-      await expect(page.getByText("1 problem found by doctor.")).toBeVisible();
+      await expect(page.getByText("Doctor found 1 problem.")).toBeVisible();
       await expect(page.getByText("Spending")).toHaveCount(0);
     },
   },
@@ -286,9 +286,9 @@ export const screens: Record<string, Screen> = {
   reload: {
     scenario: "standard",
     open: async (page) => {
-      await expect(page.getByText("1 problem found by doctor.")).toBeVisible();
+      await expect(page.getByText("Doctor found 1 problem.")).toBeVisible();
       await page.reload();
-      await expect(page.getByText("1 problem found by doctor.")).toBeVisible();
+      await expect(page.getByText("Doctor found 1 problem.")).toBeVisible();
       expect(page.url()).not.toContain("token");
     },
   },
@@ -310,7 +310,7 @@ export const screens: Record<string, Screen> = {
   ),
   "setup-busy": setup("setup-busy", "Working on it…"),
   "setup-commits": setup("setup-commits", /are the same commit/),
-  "setup-key": setup("setup-key", /and never shown again/, async (page) => {
+  "setup-key": setup("setup-key", /It is never shown again/, async (page) => {
     const key = page.getByLabel("OpenRouter API key");
     await key.fill("synthetic-key-for-this-test");
     await press(page, "Continue to models");
@@ -320,7 +320,7 @@ export const screens: Record<string, Screen> = {
   "setup-key-set": setup("setup-key-set", /is set \(from the environment\)/),
   "setup-key-entered": setup(
     "setup-key-entered",
-    "A key of 73 characters ending in 9f2c is entered.",
+    "You entered a key of 73 characters, ending in 9f2c.",
   ),
   "setup-key-unusable": setup(
     "setup-key-unusable",
@@ -337,14 +337,17 @@ export const screens: Record<string, Screen> = {
   "setup-local": setup("setup-local", "Found Ollama"),
   "setup-local-none": setup(
     "setup-local-none",
-    /No model server answers/,
+    /No model server is answering/,
     async (page) => {
       await page.getByLabel("Another address on this machine").check();
       await expect(page.getByLabel("Server API address")).toBeVisible();
     },
   ),
   "setup-ollama": setup("setup-ollama", "ollama signin"),
-  "setup-ollama-routes": setup("setup-ollama-routes", /Your local Ollama/),
+  "setup-ollama-routes": setup(
+    "setup-ollama-routes",
+    /Ollama on this machine passes/,
+  ),
   "setup-ollama-empty": setup("setup-ollama-empty", /lists 0 Ollama Cloud/),
   "setup-signin": setup(
     "setup-signin",
@@ -358,11 +361,13 @@ export const screens: Record<string, Screen> = {
     "setup-signin-refused",
     /is not signed in to Ollama Cloud/,
     (page) =>
-      expect(page.getByRole("button", { name: "Send it again" })).toBeVisible(),
+      expect(
+        page.getByRole("button", { name: "Send the test message again" }),
+      ).toBeVisible(),
   ),
   "setup-scanner": setup(
     "setup-scanner",
-    "Turn this on to go on without the scanner.",
+    "Turn this on to continue without the scanner.",
     (page) => press(page, "Continue to models"),
   ),
   "setup-models": setup("setup-models", /26 more/),
@@ -410,7 +415,7 @@ export const screens: Record<string, Screen> = {
   "setup-change": setup("setup-change", "Change setup"),
   "setup-change-key": setup(
     "setup-change",
-    /at once and never shown again/,
+    /when you press Save\. It is never shown again/,
     (page) => press(page, "Change: API key"),
   ),
   "setup-change-checks": setup(
@@ -491,10 +496,12 @@ export const screens: Record<string, Screen> = {
     open: async (page) => {
       const chat = await openChat(page);
       await expect(chat.getByText(/^Ask why this is a problem/)).toBeVisible();
-      await expect(chat.getByText(/^Sends your message/)).toContainText(
-        "OpenRouter, zero data retention",
-      );
-      await expect(chat.getByRole("button", { name: "Send" })).toBeDisabled();
+      await expect(
+        chat.getByText(/^Sending shares your message/),
+      ).toContainText("OpenRouter, zero data retention");
+      await expect(
+        chat.getByRole("button", { name: "Send", exact: true }),
+      ).toBeDisabled();
     },
   },
   "chat-draft": {
@@ -505,7 +512,9 @@ export const screens: Record<string, Screen> = {
         .getByRole("textbox", { name: "Your message" })
         .fill("Refunds are always negative.\nIs math.Round enough?");
       await expect(chat.getByText("50 of 2048 bytes")).toBeVisible();
-      await expect(chat.getByRole("button", { name: "Send" })).toBeEnabled();
+      await expect(
+        chat.getByRole("button", { name: "Send", exact: true }),
+      ).toBeEnabled();
     },
   },
   "chat-too-long": {
@@ -516,7 +525,9 @@ export const screens: Record<string, Screen> = {
         .getByRole("textbox", { name: "Your message" })
         .fill("é".repeat(1025));
       await expect(chat.getByText("2050 of 2048 bytes")).toBeVisible();
-      await expect(chat.getByRole("button", { name: "Send" })).toBeDisabled();
+      await expect(
+        chat.getByRole("button", { name: "Send", exact: true }),
+      ).toBeDisabled();
     },
   },
   "chat-answered": {

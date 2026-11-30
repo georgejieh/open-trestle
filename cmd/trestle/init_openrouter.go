@@ -68,7 +68,7 @@ func (w *initWizard) openRouterUnread() string {
 	if w.openRouter.err == nil {
 		return ""
 	}
-	return fmt.Sprintf("Could not read OpenRouter's API: %v. Type each model ID exactly (format: %s); its limits and prices are asked instead.", w.openRouter.err, w.a.provider.example)
+	return fmt.Sprintf("Could not read OpenRouter's API: %v. Type each model ID exactly (format: %s). Setup then asks for each model's limits and prices.", w.openRouter.err, w.a.provider.example)
 }
 
 func (w *initWizard) roleModel(role string) string {
@@ -417,7 +417,7 @@ func (w *initWizard) openRouterConsent() {
 	w.a.extra = w.openRouterExtra()
 	w.declare("declare-remote-route", "sending your source to OpenRouter", "docs/remote-model-review.md#openrouter", func() []string {
 		return []string{
-			"each review sends the selected source, after secret scanning, to OpenRouter for " + w.a.generationModel + " and " + w.a.verificationModel,
+			"each review scans the selected source for secrets, then sends it to OpenRouter for " + w.a.generationModel + " and " + w.a.verificationModel,
 			retention,
 			"you have not turned on prompt logging for this key in your OpenRouter settings",
 		}
