@@ -1,0 +1,4 @@
+Remove the legacy CSV importer
+
+The JSON importer replaced it in 3.0 and nothing calls ImportCsv any
+more. Delete ImportService.ImportCsv and LegacyCsvImporter.

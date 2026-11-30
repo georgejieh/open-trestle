@@ -1,0 +1,6 @@
+Make the token expiry check testable
+
+TokenValidator reads Date() directly, so a test cannot check the
+expiry boundary at a fixed time. Pass the current time in through a
+small protocol that defaults to the system clock, and add tests for
+one second before expiry and for the expiry instant.

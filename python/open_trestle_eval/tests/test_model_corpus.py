@@ -25,6 +25,19 @@ from open_trestle_eval.model_corpus import (
 
 CORPUS = default_corpus_root()
 
+# Residue and declared-intent cases: each carries a head commit message as its
+# stated intent. Every defect here has a near-miss counterpart that looks
+# similar but is fine.
+INTENT_CASES = {
+    "defect_dead_helper_left": "near_miss_shared_helper_kept",
+    "defect_removed_api_stub": "near_miss_requested_deprecation",
+    "defect_tombstone_comment": "near_miss_removal_with_changelog",
+    "defect_undeclared_default_change": "near_miss_requested_docs",
+    "defect_duplicate_helper": "near_miss_constant_time_helper",
+    "defect_single_use_factory": "near_miss_test_seam_protocol",
+    "defect_intent_non_goal": "near_miss_intent_first_party_count",
+}
+
 
 def read_object(objects: Path, oid: str) -> tuple[bytes, bytes]:
     framed = zlib.decompress((objects / oid[:2] / oid[2:]).read_bytes())
@@ -76,7 +89,7 @@ class CommittedCorpusTest(unittest.TestCase):
         self.assertEqual(corpus.identity, canonical_identity(manifest))
         self.assertEqual(
             collections.Counter(case.kind for case in corpus.cases),
-            {"defect": 12, "deletion_defect": 3, "near_miss": 3, "clean": 3, "abstention": 2},
+            {"defect": 19, "deletion_defect": 3, "near_miss": 10, "clean": 3, "abstention": 2},
         )
         for case in corpus.cases:
             labels = json.loads((CORPUS / "cases" / case.id / "labels.json").read_text(encoding="utf-8"))
@@ -99,8 +112,38 @@ class CommittedCorpusTest(unittest.TestCase):
         self.assertEqual(corpus.case("near_miss_time_after_go123").go_versions, ("1.22", "1.23"))
         for case_id in ("near_miss_loop_variable_go122", "near_miss_time_after_go123"):
             self.assertIn("go.mod", corpus.case(case_id).changed_paths())
-        external = [case.id for case in corpus.cases if case.build != "builds"]
+        external = [case.id for case in corpus.cases if case.build == "external_module_source_absent"]
         self.assertEqual(external, ["abstention_argument_order", "abstention_unit_unknown"])
+
+    def test_intent_cases_pair_each_defect_with_a_near_miss_and_state_their_intent(self) -> None:
+        corpus = load_corpus(CORPUS)
+        with_intent = {case.id for case in corpus.cases if case.head_message != b"head\n"}
+        self.assertEqual(with_intent, set(INTENT_CASES) | set(INTENT_CASES.values()))
+        for defect, counterpart in INTENT_CASES.items():
+            self.assertEqual((corpus.case(defect).kind, corpus.case(counterpart).kind), ("defect", "near_miss"))
+        for case_id in with_intent:
+            self.assertTrue((CORPUS / "cases" / case_id / "commit-message.txt").is_file(), case_id)
+        suffixes = {Path(path).suffix for case_id in with_intent for path in corpus.case(case_id).changed_paths()}
+        launch = {".go", ".py", ".js", ".ts", ".java", ".c", ".cpp", ".cs", ".rs", ".swift", ".php", ".rb", ".html"}
+        self.assertEqual(launch - suffixes, set())
+        # Project intent documents sit unchanged in both trees, so the reviewer
+        # reads them as repository context, not as part of the change.
+        for case_id in ("defect_intent_non_goal", "near_miss_intent_first_party_count"):
+            case = corpus.case(case_id)
+            self.assertEqual(case.base["PRD.md"], case.head["PRD.md"])
+            self.assertNotIn("PRD.md", case.changed_paths())
+
+    def test_cases_without_go_mod_are_not_built_and_carry_no_go_version(self) -> None:
+        corpus = load_corpus(CORPUS)
+        other = [case for case in corpus.cases if case.go_versions is None]
+        self.assertEqual(len(other), 13)
+        for case in other:
+            labels = json.loads((CORPUS / "cases" / case.id / "labels.json").read_text(encoding="utf-8"))
+            self.assertEqual((case.build, labels["go_version"]), ("not_built", None), case.id)
+            self.assertNotIn("go.mod", {*case.base, *case.head}, case.id)
+        for case in corpus.cases:
+            if case.go_versions is not None:
+                self.assertNotEqual(case.build, "not_built", case.id)
 
 
 class CorpusTamperTest(unittest.TestCase):
@@ -117,6 +160,9 @@ class CorpusTamperTest(unittest.TestCase):
         labels = json.loads(path.read_text(encoding="utf-8"))
         edit(labels)
         path.write_text(json.dumps(labels, indent=2) + "\n", encoding="utf-8")
+        self.refresh()
+
+    def refresh(self) -> None:
         manifest, adjudication = refresh_manifest(self.root)
         (self.root / "manifest.json").write_bytes(manifest)
         (self.root / "adjudication.json").write_bytes(adjudication)
@@ -174,6 +220,39 @@ class CorpusTamperTest(unittest.TestCase):
         self.edit_labels("near_miss_time_after_go123", lambda labels: labels.update(go_version="1.22"))
         self.assert_refused('pending v1 contract')
 
+    def test_refuses_a_go_version_on_a_case_without_go_mod(self) -> None:
+        self.edit_labels("defect_dead_helper_left", lambda labels: labels.update(go_version="1.22"))
+        self.assert_refused('pending v1 contract')
+
+    def test_refuses_a_build_claim_for_a_case_without_go_mod(self) -> None:
+        path = self.root / "manifest.json"
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        for case in manifest["cases"]:
+            if case["id"] == "defect_dead_helper_left":
+                case["build"] = "builds"
+        path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        self.refresh()
+        self.assert_refused('not_built exactly when')
+
+    def test_a_commit_message_becomes_the_head_commit_message(self) -> None:
+        (self.root / "cases" / "clean_rename" / "commit-message.txt").write_bytes(b"Rename the pair splitter\n")
+        self.refresh()
+        case = load_corpus(self.root).case("clean_rename")
+        self.assertEqual(case.head_message, b"Rename the pair splitter\n")
+        self.assertNotEqual(plan_revisions(case)[1], plan_revisions(load_corpus(CORPUS).case("clean_rename"))[1])
+
+    def test_refuses_a_commit_message_that_names_its_case_or_lacks_a_final_newline(self) -> None:
+        path = self.root / "cases" / "clean_rename" / "commit-message.txt"
+        for message in (b"Fix clean_rename\n", b"Rename the pair splitter", b"\nbody only\n", b"Rename\r\n"):
+            with self.subTest(message=message):
+                path.write_bytes(message)
+                self.refresh()
+                self.assert_refused('commit message')
+
+    def test_refuses_an_unlisted_commit_message(self) -> None:
+        (self.root / "cases" / "clean_rename" / "commit-message.txt").write_bytes(b"Rename the pair splitter\n")
+        self.assert_refused('unlisted or missing files')
+
     def test_refuses_a_stale_identity(self) -> None:
         manifest = json.loads((self.root / "manifest.json").read_text(encoding="utf-8"))
         manifest["cases"][0]["build"] = "builds"
@@ -219,7 +298,7 @@ class MaterializationTest(unittest.TestCase):
                 head_commit = commit_fields(objects, head)
                 self.assertNotIn("parent", base_commit)
                 self.assertEqual(head_commit["parent"], base)
-                self.assertEqual((base_commit["message"], head_commit["message"]), ("base\n", "head\n"))
+                self.assertEqual((base_commit["message"], head_commit["message"]), ("base\n", case.head_message.decode()))
                 for fields in (base_commit, head_commit):
                     self.assertNotIn(case.id, json.dumps(fields))
                 self.assertEqual(read_tree(objects, base_commit["tree"]), case.base)

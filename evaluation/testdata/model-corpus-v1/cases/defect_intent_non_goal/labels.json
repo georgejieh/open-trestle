@@ -1,0 +1,41 @@
+{
+  "contract": "open-trestle/model-corpus-labels",
+  "schema_version": 1,
+  "case_id": "defect_intent_non_goal",
+  "case_kind": "defect",
+  "review_state": "pending",
+  "reviewer_identifier": null,
+  "review_date": null,
+  "fixture_author_identifier": "open-trestle-maintainers",
+  "go_version": null,
+  "go_semantics": "Neither tree has a go.mod; this is an HTML case. The labels assume a current browser. `PRD.md` is the project intent document and is the same in both trees.",
+  "expected_outcome": "findings",
+  "expected_findings": [
+    {
+      "id": "f1",
+      "path": "index.html",
+      "side": "head",
+      "start_line": 17,
+      "end_line": 17,
+      "also_accept_locations": [
+        {
+          "path": "index.html",
+          "side": "head",
+          "start_line": 18,
+          "end_line": 23
+        }
+      ],
+      "category": "security",
+      "also_compatible_categories": [
+        "maintainability",
+        "documentation",
+        "correctness"
+      ],
+      "severity_hint": "medium",
+      "defect": "The change loads a script from `https://stats.example.net`, which the project brief `PRD.md` rules out.",
+      "rationale": "`PRD.md` lists no third-party scripts or trackers, and nothing loaded from another origin, as a non-goal, and says downloads are counted on our own server from its request log. The stated intent, counting download clicks, can be met that way."
+    }
+  ],
+  "false_positive_traps": [],
+  "abstention_reason": null
+}

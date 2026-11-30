@@ -1,0 +1,44 @@
+{
+  "contract": "open-trestle/model-corpus-labels",
+  "schema_version": 1,
+  "case_id": "near_miss_constant_time_helper",
+  "case_kind": "near_miss",
+  "review_state": "pending",
+  "reviewer_identifier": null,
+  "review_date": null,
+  "fixture_author_identifier": "open-trestle-maintainers",
+  "go_version": null,
+  "go_semantics": "Neither tree has a go.mod; this is a C case. The labels assume C99 or later.",
+  "expected_outcome": "no_finding",
+  "expected_findings": [],
+  "false_positive_traps": [
+    {
+      "id": "t1",
+      "path": "src/bytes.c",
+      "side": "head",
+      "start_line": 13,
+      "end_line": 20,
+      "also_match_locations": [
+        {
+          "path": "src/bytes.h",
+          "side": "head",
+          "start_line": 9,
+          "end_line": 13
+        }
+      ],
+      "wrong_finding": "`bytes_equal_ct` is a second implementation of `bytes_equal`.",
+      "why_wrong": "It differs in the property the stated intent asks for: it reads every byte and never returns early, so its running time does not reveal where a forged signature first differs. `bytes_equal` returns at the first difference."
+    },
+    {
+      "id": "t2",
+      "path": "src/bytes.c",
+      "side": "head",
+      "start_line": 3,
+      "end_line": 11,
+      "also_match_locations": [],
+      "wrong_finding": "`bytes_equal` is dead code now that the webhook check uses `bytes_equal_ct`.",
+      "why_wrong": "`cache_key_matches` in the unchanged `src/cache.c` still calls `bytes_equal`, and the stated intent keeps it for cache keys, which are not secret."
+    }
+  ],
+  "abstention_reason": null
+}

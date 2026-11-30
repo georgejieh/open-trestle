@@ -1,0 +1,4 @@
+Give each article a URL path
+
+Articles are served under /posts/<year>/<slug>/. Add a year field and
+Article::url_path.

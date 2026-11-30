@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Notes</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>Notes</h1>
+    <p>Plain-text notes that sync between your devices.</p>
+  </header>
+  <main>
+    <a class="download" href="/download">Download</a>
+  </main>
+  <script>
+    document.querySelector(".download").addEventListener("click", function () {
+      navigator.sendBeacon("/hit?event=download");
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+Remove the deprecated OrderStore.fetchAll
+
+fetchAll loads every order into memory and has been deprecated for two
+releases. All callers page through fetchPage now. Delete fetchAll.

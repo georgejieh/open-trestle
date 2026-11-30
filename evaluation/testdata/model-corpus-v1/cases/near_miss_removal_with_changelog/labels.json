@@ -1,0 +1,37 @@
+{
+  "contract": "open-trestle/model-corpus-labels",
+  "schema_version": 1,
+  "case_id": "near_miss_removal_with_changelog",
+  "case_kind": "near_miss",
+  "review_state": "pending",
+  "reviewer_identifier": null,
+  "review_date": null,
+  "fixture_author_identifier": "open-trestle-maintainers",
+  "go_version": null,
+  "go_semantics": "Neither tree has a go.mod; this is a PHP case. The labels assume PHP 8.0 or later with strict types.",
+  "expected_outcome": "no_finding",
+  "expected_findings": [],
+  "false_positive_traps": [
+    {
+      "id": "t1",
+      "path": "CHANGELOG.md",
+      "side": "head",
+      "start_line": 5,
+      "end_line": 5,
+      "also_match_locations": [],
+      "wrong_finding": "The change leaves a note about the removed `format_cents()` behind instead of deleting it cleanly.",
+      "why_wrong": "The note is a changelog entry, which the stated intent asks for and which is the place to record a removal. `src/money.php` keeps no trace of the removed function."
+    },
+    {
+      "id": "t2",
+      "path": "src/money.php",
+      "side": "base",
+      "start_line": 7,
+      "end_line": 13,
+      "also_match_locations": [],
+      "wrong_finding": "Removing `format_cents()` breaks its callers.",
+      "why_wrong": "The stated intent says every template calls `format_money()` now, and the only template in the tree, `templates/invoice.php`, does."
+    }
+  ],
+  "abstention_reason": null
+}

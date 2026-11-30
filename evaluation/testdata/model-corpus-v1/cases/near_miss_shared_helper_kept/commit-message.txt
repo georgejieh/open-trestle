@@ -1,0 +1,4 @@
+Drop the XML report export
+
+Nothing reads the XML feed any more; the HTML page covers every report.
+Remove Report#to_xml and the --xml option of bin/report.rb.

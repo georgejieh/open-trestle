@@ -200,9 +200,10 @@ First pre-release, unsigned, for Linux and Windows (amd64).
 - `trestled`, a review daemon for GitHub webhooks with an HTTP API, durable local state and
   workers, and MCP, LSP and web console surfaces to inspect its runs. These are frozen, with no
   new work planned, and may be removed. See [daemon API](docs/daemon-api.md).
-- A static-debug quality evaluation and a pending 23-case corpus for the model reviewer, whose
-  results are not release evidence until a human adjudicates the labels. See
-  [quality evaluation](docs/quality-evaluation.md).
+- A static-debug quality evaluation and a pending 37-case corpus for the model reviewer, whose
+  results are not release evidence until a human adjudicates the labels. Fourteen of its cases
+  check dead and deprecated code, unrequested scope, duplicate helpers and over-engineering
+  against a change's stated intent. See [quality evaluation](docs/quality-evaluation.md).
 - Reference documentation under `docs/`. See [docs/README.md](docs/README.md).
 - Linux and Windows amd64. macOS is not supported: its code builds as a starting point for a port,
   and repository checks are off there. See [platforms](docs/platforms.md).
