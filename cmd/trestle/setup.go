@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"github.com/georgejieh/open-trestle/internal/wallclock"
 	"io"
 	"time"
 
@@ -14,7 +15,7 @@ import (
 type setupClock interface{ Now() time.Time }
 type systemSetupClock struct{}
 
-func (systemSetupClock) Now() time.Time { return time.Now().UTC() }
+func (systemSetupClock) Now() time.Time { return wallclock.Now() }
 
 func runSetup(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {

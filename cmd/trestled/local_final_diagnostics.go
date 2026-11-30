@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/georgejieh/open-trestle/internal/wallclock"
 	"io"
 	"reflect"
 	"time"
@@ -94,7 +95,7 @@ func (p *LocalFinalDiagnosticProjector) Project(ctx context.Context, state contr
 	if analysisID != "" && changeID == "" || verificationID != "" && analysisID == "" {
 		return ErrInvalidLocalFinalDiagnosticProjection
 	}
-	at := time.Now().UTC()
+	at := wallclock.Now()
 	if p.clock != nil {
 		at = p.clock.Now().UTC()
 	}

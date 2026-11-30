@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"crypto/tls"
 	"encoding/hex"
+	"github.com/georgejieh/open-trestle/internal/wallclock"
 	"net"
 	"net/http"
 	"strconv"
@@ -92,7 +93,7 @@ type OpenAICatalogOptions struct {
 
 type catalogSystemClock struct{}
 
-func (catalogSystemClock) Now() time.Time { return time.Now().UTC() }
+func (catalogSystemClock) Now() time.Time { return wallclock.Now() }
 
 func NewOpenAIRouteDispatcherCatalogFromRuntimePolicy(inventory runtimeconfig.RouteInventory, configuration runtimeconfig.RuntimePolicy, resolver OpenAICredentialResolver) (gateway.RouteDispatcherCatalog, error) {
 	return NewOpenAIRouteDispatcherCatalogWithOptions(inventory, configuration, resolver, OpenAICatalogOptions{})

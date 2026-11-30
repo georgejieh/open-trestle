@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/georgejieh/open-trestle/internal/wallclock"
 	"io"
 	"strings"
 	"time"
@@ -162,7 +163,7 @@ func runLocalGitRetainedMemoryInput(ctx context.Context, args []string, stdout, 
 		fmt.Fprintln(stderr, "local-git retained-memory-input: canceled")
 		return 3
 	}
-	observedAt := time.UnixMilli(time.Now().UTC().UnixMilli()).UTC()
+	observedAt := time.UnixMilli(wallclock.Now().UnixMilli()).UTC()
 	validUntil := observedAt.Add(options.validFor)
 	encoded, err := runtimeconfig.EncodeRetainedMemoryInput(execution, scope, repository, head, policy, feedback, observedAt, validUntil)
 	if err != nil {

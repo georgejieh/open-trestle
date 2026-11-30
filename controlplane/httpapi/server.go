@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"github.com/georgejieh/open-trestle/internal/wallclock"
 	"io"
 	"mime"
 	"net/http"
@@ -43,7 +44,7 @@ type Clock interface{ Now() time.Time }
 // SystemClock supplies the current UTC time.
 type SystemClock struct{}
 
-func (SystemClock) Now() time.Time { return time.Now().UTC() }
+func (SystemClock) Now() time.Time { return wallclock.Now() }
 
 // DiagnosticReader loads one canonical review diagnostic set.
 type DiagnosticReader interface {

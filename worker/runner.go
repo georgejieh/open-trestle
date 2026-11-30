@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/georgejieh/open-trestle/internal/wallclock"
 	"reflect"
 	"sync"
 	"time"
@@ -572,7 +573,7 @@ func sameLeaseAuthority(previous, renewed controlplane.TaskLease) bool {
 
 type systemClock struct{}
 
-func (systemClock) Now() time.Time { return time.Now().UTC() }
+func (systemClock) Now() time.Time { return wallclock.Now() }
 
 type conflictError interface {
 	StatusCode() int
