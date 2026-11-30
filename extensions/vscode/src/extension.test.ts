@@ -4,6 +4,11 @@ const h = vi.hoisted(() => ({
   trusted: true,
   scheme: "file",
   runs: [] as { finish: (value: unknown) => void; cancel: () => void }[],
+  shell: "/bin/bash",
+  made: [] as {
+    dispose: ReturnType<typeof vi.fn>;
+    sendText: ReturnType<typeof vi.fn>;
+  }[],
   collection: { clear: vi.fn(), set: vi.fn(), dispose() {} },
 }));
 vi.mock("vscode", () => ({
@@ -19,6 +24,11 @@ vi.mock("vscode", () => ({
       get: (_key: string, fallback: unknown) => fallback,
     }),
   },
+  env: {
+    get shell() {
+      return h.shell;
+    },
+  },
   window: {
     activeTextEditor: undefined,
     createOutputChannel: () => ({
@@ -30,7 +40,11 @@ vi.mock("vscode", () => ({
     showInformationMessage: vi.fn(async () => undefined),
     withProgress: (_options: unknown, task: any) =>
       task({ report: vi.fn() }, { onCancellationRequested: vi.fn() }),
-    createTerminal: vi.fn(() => ({ show: vi.fn() })),
+    createTerminal: vi.fn(() => {
+      const terminal = { show: vi.fn(), sendText: vi.fn(), dispose: vi.fn() };
+      h.made.push(terminal);
+      return terminal;
+    }),
   },
   languages: { createDiagnosticCollection: () => h.collection },
   commands: {
@@ -110,6 +124,8 @@ async function review(stdout: string, stderrTail: string[] = []) {
 beforeEach(() => {
   vi.clearAllMocks();
   h.runs.length = 0;
+  h.made.length = 0;
+  h.shell = "/bin/bash";
   h.trusted = true;
   h.scheme = "file";
   activate({ subscriptions: [] } as never);
@@ -169,14 +185,25 @@ describe("review command", () => {
       "Set Up Repository",
     );
   });
-  it("opens trestle init in a terminal without a shell string", async () => {
+  it("types trestle init into a shell terminal in the folder", async () => {
     await h.commands.get("openTrestle.setUp")!();
     expect(vscode.window.createTerminal).toHaveBeenCalledWith({
       name: "Open Trestle setup",
-      shellPath: "trestle",
-      shellArgs: ["init"],
       cwd: { scheme: "file", fsPath: "/repo/sub" },
     });
+    expect(h.made[0]!.sendText).toHaveBeenCalledWith("'trestle' 'init'");
+  });
+  it("replaces a setup terminal that is still open", async () => {
+    await h.commands.get("openTrestle.setUp")!();
+    await h.commands.get("openTrestle.setUp")!();
+    expect(h.made).toHaveLength(2);
+    expect(h.made[0]!.dispose).toHaveBeenCalledOnce();
+    expect(h.made[1]!.dispose).not.toHaveBeenCalled();
+  });
+  it("types the PowerShell form on PowerShell", async () => {
+    h.shell = "C:\\Program Files\\PowerShell\\7\\pwsh.exe";
+    await h.commands.get("openTrestle.setUp")!();
+    expect(h.made[0]!.sendText).toHaveBeenCalledWith("& 'trestle' 'init'");
   });
   it("runs trestle doctor without a shell and keeps its report", async () => {
     const done = h.commands.get("openTrestle.checkSetup")!();
