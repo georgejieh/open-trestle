@@ -480,7 +480,7 @@ class AdjudicatedScoreTest(unittest.TestCase):
         self.assertEqual((report["release_evidence_eligible"], report["release_evidence_blockers"], report["excluded_cases"]), (True, [], []))
         self.assertEqual(report["adjudication"], {
             "contract": "open-trestle/model-corpus-human-adjudication", "schema_version": 1, "record_sha256": record.record_sha256,
-            "case_count": 23, "confirmed_count": 23, "excluded_count": 0,
+            "case_count": 37, "confirmed_count": 37, "excluded_count": 0,
         })
         self.assertNotIn("synthetic-test-reviewer", json.dumps(report))
 
@@ -495,9 +495,9 @@ class AdjudicatedScoreTest(unittest.TestCase):
             "decision": "revised", "reason": SYNTHETIC_REASON, "runs_not_scored": 2,
         }])
         self.assertEqual((report["release_evidence_eligible"], report["release_evidence_blockers"]), (False, ["cases_excluded_by_review"]))
-        self.assertEqual((report["adjudication"]["confirmed_count"], report["adjudication"]["excluded_count"]), (22, 1))
+        self.assertEqual((report["adjudication"]["confirmed_count"], report["adjudication"]["excluded_count"]), (36, 1))
         # The excluded case's runs leave every number.
-        self.assertEqual((report["aggregate"]["counts"]["true_positive"], report["aggregate"]["runs"]["total"]), (0, 22))
+        self.assertEqual((report["aggregate"]["counts"]["true_positive"], report["aggregate"]["runs"]["total"]), (0, 36))
         without = {key: value for key, value in runs.items() if key != "defect_off_by_one"}
         self.assertEqual(report["aggregate"], relabelled(score_bundle(CORPUS, self.bundle(without, name="without"))["aggregate"]))
         # An excluded case's runs are still checked against their pins.

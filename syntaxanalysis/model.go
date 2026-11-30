@@ -84,6 +84,29 @@ func LanguageForPath(filePath string) (Language, bool) {
 	return language, ok
 }
 
+// IsTestFile reports whether a file's name follows the test file naming of
+// its language. Test directories are not considered.
+func IsTestFile(filePath string) bool {
+	base := path.Base(filePath)
+	stem := strings.TrimSuffix(base, path.Ext(base))
+	language, _ := LanguageForPath(base)
+	switch language {
+	case LanguageGo:
+		return strings.HasSuffix(base, "_test.go")
+	case LanguagePython:
+		return strings.HasPrefix(stem, "test_") || strings.HasSuffix(stem, "_test") || base == "conftest.py"
+	case LanguageJavaScript, LanguageTypeScript, LanguageTSX:
+		return strings.Contains(base, ".test.") || strings.Contains(base, ".spec.")
+	case LanguageJava, LanguageCSharp, LanguageSwift, LanguagePHP:
+		return strings.HasSuffix(stem, "Test") || strings.HasSuffix(stem, "Tests") || strings.HasSuffix(stem, "IT") || strings.HasSuffix(stem, "Spec")
+	case LanguageRuby:
+		return strings.HasSuffix(stem, "_spec") || strings.HasSuffix(stem, "_test") || strings.HasPrefix(stem, "test_")
+	case LanguageRust, LanguageC, LanguageCPP:
+		return strings.HasSuffix(stem, "_test") || strings.HasSuffix(stem, "_tests") || strings.HasSuffix(stem, "_unittest") || strings.HasPrefix(stem, "test_")
+	}
+	return false
+}
+
 // Valid reports whether the language is one of the declared constants.
 func (l Language) Valid() bool {
 	for _, known := range extensionLanguages {

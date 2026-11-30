@@ -16,6 +16,7 @@ import (
 	"github.com/georgejieh/open-trestle/adapters/providers/chatgpt"
 	"github.com/georgejieh/open-trestle/internal/checksandbox"
 	"github.com/georgejieh/open-trestle/internal/secretscan"
+	"github.com/georgejieh/open-trestle/internal/wallclock"
 	"github.com/georgejieh/open-trestle/modelcatalog"
 	"github.com/georgejieh/open-trestle/runtimecatalog"
 	"github.com/georgejieh/open-trestle/runtimeconfig"
@@ -271,15 +272,15 @@ func doctorSetup(ctx context.Context, checkout string) ([]healthRow, *repository
 // signed-in Ollama check asks the local daemon, so doctor leaves it to
 // trestle init.
 func doctorRoute(ctx context.Context, repo repositorySetup) healthRow {
-	row := healthRow{Label: "Route", Value: "ready: the saved route and policy load", State: healthOK}
+	row := healthRow{Label: "Settings", Value: "ready: the saved settings load", State: healthOK}
 	if !repo.setup.remote || repo.setup.provider.key == ollamaSigninProvider {
 		return row
 	}
 	manifest, inventory, policy, err := loadRemoteSetupBootstrap(ctx, repo.directory)
 	if err != nil {
-		return healthRow{Label: "Route", Value: err.Error(), State: healthFail, Next: []string{"trestle init"}}
+		return healthRow{Label: "Settings", Value: err.Error(), State: healthFail, Next: []string{"trestle init"}}
 	}
-	result := checkRemoteSetupBootstrap(ctx, manifest, inventory, policy, time.Now().UTC())
+	result := checkRemoteSetupBootstrap(ctx, manifest, inventory, policy, wallclock.Now())
 	for i, check := range result.checks {
 		if check == "credential_environment_present" || check == setupScannerCheck {
 			continue
@@ -289,7 +290,7 @@ func doctorRoute(ctx context.Context, repo repositorySetup) healthRow {
 			state = healthFail
 		}
 		if state == healthFail || row.State == healthOK {
-			row = healthRow{Label: "Route", Value: result.Messages[i], State: state, Next: []string{"trestle init"}}
+			row = healthRow{Label: "Settings", Value: result.Messages[i], State: state, Next: []string{"trestle init"}}
 		}
 	}
 	return row
@@ -397,7 +398,7 @@ func doctorChecks(ctx context.Context, repo *repositorySetup) []healthRow {
 	}
 	box := healthRow{Label: "Sandbox", Value: "available here", State: healthOK}
 	if err := doctorSandbox(); err != nil {
-		box = healthRow{Label: "Sandbox", Value: fmt.Sprintf("not available on this machine, so checks would be reported as could not run (%v)", err), State: healthOptional}
+		box = healthRow{Label: "Sandbox", Value: fmt.Sprintf("not available on this machine (%v), so reviews would report repository checks as not run", err), State: healthOptional}
 		if on {
 			box.State, box.Next = healthAttention, []string{"trestle checks off"}
 		}

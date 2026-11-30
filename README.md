@@ -95,7 +95,7 @@ second model should come from another family.
 | 🔒 **Private by default** | The source in every review request is scanned for secrets twice before it is sent. No telemetry. See [privacy](docs/privacy.md). |
 | 💸 **Spending limits** | Set a limit per API key. Open Trestle warns as you approach it and refuses a review once the recorded spend reaches it. The limit is best effort. See [spending limits](docs/spending-limits.md). |
 | 📄 **Output for people and tools** | Text in the terminal, or JSON, SARIF and Markdown. See [review output](docs/local-model-review.md). |
-| 🧩 **Where you work** | The [terminal app](docs/terminal-app.md) and the [web UI](docs/web-ui.md) start reviews and show the findings with their code, and the [desktop app](docs/desktop-app.md) shows the web UI in its own window. [VS Code](docs/vscode.md) shows findings in the Problems panel, and a [GitHub Actions example](examples/github-actions/README.md) reviews each pull request. |
+| 🧩 **Where you work** | The [terminal app](docs/terminal-app.md) and the [web UI](docs/web-ui.md) start reviews and show the findings with their code, and the [desktop app](docs/desktop-app.md) shows the web UI in its own window. [VS Code](docs/vscode.md) shows findings in the Problems panel, and the [GitHub Action](examples/github-actions/README.md) reviews each pull request. |
 
 ## Languages
 
@@ -103,9 +103,25 @@ Open Trestle reads source at the level of its syntax tree for:
 
 `Go` `Python` `JavaScript` `TypeScript` `TSX` `Java` `C` `C++` `C#` `Rust` `Swift` `PHP` `Ruby` `HTML`
 
-Go also gets value-level tracking of where a variable, constant or function is
-used. Repository checks run Go, Python, Node.js and Rust test suites. See
-[syntax analysis](docs/syntax-analysis.md).
+TSX counts as TypeScript below. What each language gets:
+
+| Capability | Languages |
+| --- | --- |
+| Syntax analysis, reference graph, removed-lines context, specialist routing | all |
+| Test file naming, test framework detection, dependency manifests | all but HTML |
+| Value-level tracking of where a variable, constant or function is used | Go |
+| Semantic impact: changed declarations and public API | Go |
+| Repository test runs | Go, Python, Rust, and JavaScript and TypeScript through the `test` script of `package.json` |
+| Linters | Go, Python, Rust |
+| Model-written tests | Go, Python |
+| Pattern hygiene | Go, Python, JavaScript, TypeScript |
+| Style guidance | Go, Python, JavaScript, TypeScript, HTML |
+
+The other languages are being brought up to the same depth. This table is
+`syntaxanalysis.ParityTable`, and its test checks every supported cell against
+a small repository in that language. See
+[syntax analysis](docs/syntax-analysis.md) and
+[repository checks](docs/repository-checks.md).
 
 ## Status
 

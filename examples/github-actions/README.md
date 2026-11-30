@@ -1,120 +1,112 @@
 # GitHub Actions example
 
-`open-trestle-review.yml` is an example workflow that runs an Open Trestle model
-review on each pull request. It reports the review three ways: as code scanning
-alerts (SARIF), as inline pull-request review comments, and as a job summary. It
-reuses `github/codeql-action/upload-sarif` and `reviewdog`, and Open Trestle
-posts nothing to GitHub itself in this path.
+`open-trestle-review.yml` is an example workflow that runs the Open Trestle
+action (`action.yml` at the root of this repository) on each pull request. The
+action writes a SARIF file, a job summary and outputs. The workflow reports the
+findings two more ways: it uploads the SARIF to code scanning with
+`github/codeql-action/upload-sarif`, and it posts inline pull-request comments
+with `reviewdog`. Open Trestle posts nothing to GitHub itself.
 
-Status: this workflow has run on a GitHub-hosted `ubuntu-24.04` runner in a
-private repository, with the `openrouter-zdr` provider in place of
-`ollama-cloud`. The build, install, setup, review with repository checks,
-reviewdog comments and job summary worked. The `upload-sarif` step is unverified,
-because that repository had no code scanning. Read the logs of your first run. See
+Status: the action has not run on GitHub yet. An earlier version of this
+example, which built `trestle` from source and ran the review directly, ran on a
+GitHub-hosted `ubuntu-24.04` runner. See
 [GitHub pull-request review](../../docs/github-pr-review.md).
 
 ## Before you copy it
 
-Make these five changes before you use the workflow.
-
-1. Check the install step. The workflow clones this repository at
-   `OPEN_TRESTLE_REF` (`main` as shipped) and builds the unsigned Linux
-   package from that source, following
-   [operations](../../docs/operations.md). That step takes about four minutes.
-   It installs into a private folder under `RUNNER_TEMP`, because
-   `/usr/local/bin` on a hosted runner is writable by every user and the
-   installer refuses a system install there. The commented `PLACEHOLDER` block
-   shows where a pinned release artifact and its checksum would go. Set
-   `OPEN_TRESTLE_REF` to a commit SHA.
-2. Set the models. Set `GENERATION_MODEL` and `VERIFICATION_MODEL` to two
-   different models. The job refuses to run while they still begin with `YOUR_`.
-3. Add the secret. Add the repository secret `OLLAMA_API_KEY`. The workflow maps
-   it to the variable name `OPEN_TRESTLE_PROVIDER_OLLAMA_CLOUD` that bootstrap
-   records, and only the name is stored in the protected configuration. For
-   OpenRouter ZDR or OpenCode Go, change `--provider` and the credential
-   variable, and add the account declarations in
-   [remote model review](../../docs/remote-model-review.md). The example uses
-   `ollama-cloud` so that no such declaration is needed. Ollama Cloud makes no
-   retention claim, so check its terms before you send private code.
-4. Pin the actions. `actions/checkout`, `actions/setup-go`,
-   `github/codeql-action/upload-sarif` and `reviewdog/action-setup` appear with
-   major-version tags so that the file is readable. Replace each with a full
-   commit SHA before you use it.
+1. Set the models. `generation-model` and `verification-model` must be two
+   different models your provider account can use. The action refuses to run
+   while either still begins with `YOUR_`.
+2. Add the secret. Add the repository secret `OLLAMA_API_KEY`. The workflow
+   passes it to the step as `OPEN_TRESTLE_PROVIDER_OLLAMA_CLOUD`. For
+   `openrouter` or `openrouter-zdr`, set `provider` and pass the secret as
+   `OPEN_TRESTLE_PROVIDER_OPENROUTER` instead. Check your provider's terms
+   before you send private code.
+3. Choose the version. `uses: georgejieh/open-trestle@v0.1.0-alpha.1` installs
+   release `0.1.0-alpha.1`. Use a tag or a full commit SHA, not a branch. At a
+   commit SHA or a branch, the action installs the release it pins, which is
+   `0.1.0-alpha.1`; set the `version` input to choose another.
+4. Pin the other actions. `actions/checkout` is pinned to the commit that this
+   repository's workflows use. `github/codeql-action/upload-sarif` and
+   `reviewdog/action-setup` appear with major-version tags so that the file is
+   readable; replace each with a full commit SHA.
 5. Check code scanning. `upload-sarif` needs code scanning to be enabled (free
    for public repositories; GitHub Code Security for private ones). Delete that
    step and the `security-events: write` permission if you do not use it.
+   Delete the two reviewdog steps and `pull-requests: write` if you do not want
+   inline comments.
 
-## What the job does
+## Inputs
 
-- It checks out the pull request head with `fetch-depth: 0`. A shallow checkout
-  makes `model-review` stop before any model call and print how to fetch the base
-  (`git fetch --no-tags --depth=N origin <base>`). It does not fetch for you.
-- It computes the review base as `git merge-base "$BASE_SHA" "$HEAD_SHA"`, from
-  `github.event.pull_request.base.sha` and `head.sha` (passed through `env`, not
-  interpolated into a script). The merge base is the comparison that GitHub shows
-  for the pull request.
-- It runs `trestle setup bootstrap init`, then `check`, then the printed review
-  command. `init` runs without the key and so reports the setup as pending
-  (exit 3), which the step accepts; `check` runs with the key. Because `init` is
-  not given `--specialists none`, the printed command carries `--specialists auto`.
-  The job then runs the general review plus the specialists that Open Trestle
-  selects, one after another, and each is a paid model run. Add
-  `--specialists none` to the `init` step for a single review. The job runs the
-  command with `--format text` replaced by
-  `--format sarif --exit-code-policy findings`, and with the base and head set to
-  that merge base and `head.sha`.
-- It adds `--repository-checks`, so the repository's own tests run in a sandbox
-  on base and head, and a test that passes on base and fails on head fails the
-  job. The sandbox needs unprivileged user namespaces, which `ubuntu-24.04`
-  runners restrict, so the step first runs
-  `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0` for that job's
-  virtual machine. Without that line the review still runs and reports that the
-  checks could not. Remove the line and the flag to skip the checks.
-- It uploads SARIF to code scanning only when the SARIF run property
-  `trestleRunStatus` is `succeeded` (a `jq` check). The SARIF of a refused, failed
-  or canceled run has no results, and uploading it could close open alerts as if
-  they were fixed. The upload passes `sha` (the pull request head) and `ref`
-  (`refs/pull/<number>/head`), because `upload-sarif` otherwise uses `github.sha`,
-  the temporary merge commit. Those inputs come from the `upload-sarif`
-  documentation and are unverified live. On a repository without code scanning
-  the step fails, and the job is red whatever the review found.
-- It lists findings in rank order. Which findings fail the job is described in
-  [what a green job means](../../docs/github-pr-review.md#what-a-green-job-means).
-  The job summary counts every result and does not mark pre-existing findings
-  (`trestlePreExisting`) or findings of unproven origin (`trestleUnprovenOrigin`).
-- It posts inline comments and the job summary from whatever SARIF was produced,
-  and then fails the job from the recorded status. Refusals, unreadable changes
-  and failures fail the job and appear as an unsuccessful invocation in the SARIF.
-- It renders the job summary from the SARIF with `jq`. One review (several model
-  runs when specialists are on) yields one output format, so the example does not
-  run a second time for `--format text` or `--format markdown`.
+| Input | Default | Meaning |
+| --- | --- | --- |
+| `generation-model` | required | The model that proposes findings. |
+| `verification-model` | required | The model that checks them. It must differ. |
+| `provider` | `ollama-cloud` | `ollama-cloud`, `openrouter` or `openrouter-zdr`. |
+| `version` | the action's tag, else `0.1.0-alpha.1` | The release to install. |
+| `specialists` | empty | Empty keeps `trestle init`'s default, `auto`: the general review, then up to three specialist reviews, each a paid model run. `none` runs the general review only. |
+| `repository-checks` | `true` | Runs the repository's tests in a sandbox on base and head. On Linux it runs `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0` first, which stays in effect for the job. `false` skips the tests and leaves that setting alone. |
+| `base`, `head` | the pull request's | The commits to review. The review starts at their merge base. |
+| `format` | `sarif` | `sarif`, `markdown`, `json` or `text`. The summary is written for `sarif` and `markdown`. |
+| `output-file` | a file in the runner's temporary folder | Where to write the output. |
+| `fail-on-findings` | `true` | `true` fails the job unless the review exits 0. `false` fails it only when the review did not run to completion. |
+| `working-directory` | `.` | The folder in the checkout to run in. |
 
-Finding text, fix guidance and paths come from model output and repository text.
-Both the job summary and reviewdog's pull-request comments are GitHub Markdown,
-so a step first writes a small `jq` module, `trestle-markdown.jq`, that escapes
-such text with the rules of Open Trestle's own Markdown renderer
-(`localreview.MarkdownText` and `MarkdownCode`). The escaped text cannot open
-emphasis, a link, an image, a heading, a table cell or an HTML tag, and it cannot
-@-mention anyone. No URL, `www.` host or email address becomes an autolink. The
-summary is rendered through the module, and reviewdog reads an escaped copy of
-the SARIF (`open-trestle.reviewdog.sarif`). The SARIF for code scanning keeps the
-raw text. A repository test compares the module's output byte for byte with the
-Go renderer. If you edit the summary, keep every such value behind `trestle_md`
-or `trestle_md_code`.
+## Outputs
+
+| Output | Meaning |
+| --- | --- |
+| `output-file` | Absolute path of the output file. |
+| `exit-code` | The exit status of `trestle review`. See [exit codes](../../docs/exit-codes.md). |
+| `finding-count` | The number of verified findings. SARIF only. |
+| `run-succeeded` | `true` when the SARIF run status is `succeeded`. SARIF only. |
+| `reviewdog-file` | A copy of the SARIF with message text escaped for GitHub Markdown, for reviewdog. Empty unless the output is valid SARIF. |
+
+## What the action does
+
+- It checks the runner (Linux or Windows, amd64), the inputs, and that the key
+  variable is not empty. It stops with a message otherwise. It refuses the
+  `pull_request_target` event.
+- It computes the review base as the merge base of `base` and `head`, the
+  comparison GitHub shows for the pull request. That needs the history, so use
+  `actions/checkout` with `fetch-depth: 0`.
+- It installs the release with this repository's `install.sh` (Linux) or
+  `install.ps1` (Windows), at the same ref as the action. The scripts check the
+  archive against the release's `SHA256SUMS` and run `trestle build-info`. See
+  [install](../../docs/install.md). The release is unsigned, so the checksum
+  shows only that the download matches the release's files.
+- It runs `trestle init --no-input` into a folder under `RUNNER_TEMP`, then
+  `trestle review --format FORMAT --exit-code-policy findings`. The key is read
+  from the environment variable. It is never an input and is never on a command
+  line.
+- It writes the job summary. For SARIF, `action/trestle-markdown.jq` escapes
+  finding text, fix guidance and paths, so model output cannot open a link,
+  mention anyone or inject HTML. A repository test checks the module against
+  Open Trestle's Markdown renderer.
+- It writes the escaped copy of the SARIF for reviewdog next to the output file.
+  The example workflow installs reviewdog and posts the comments, as before.
+- It fails the job from the review status, after the summary is written.
+
+Every step uses `bash`. Hosted Windows runners include Git Bash, so the same
+scripts run on both systems, and `install.ps1` is called as a file.
+
+## Fork pull requests
+
+Pull requests from forks get no repository secrets and a read-only token. The
+action fails at its first step with a message when the key variable is empty,
+and the example workflow skips fork pull requests. Do not use
+`pull_request_target` to get around this: it runs with secrets, and the action
+would send code from the fork to a model provider and run it through the
+repository checks. The action refuses that event.
 
 ## Limits worth knowing
 
-- The workflow skips fork pull requests. They get no secrets and a read-only
-  token. Do not use `pull_request_target` here, because it would run with secrets
-  against fork code.
 - reviewdog comments only on lines inside the diff (`-filter-mode=added`). Other
   findings stay in code scanning and the summary.
 - Finding text and fix guidance are model output. The claim was verified, but the
-  category and the fix were not. The fix appears as a labeled property and in the
-  summary, not as a suggested change that is applied.
+  category and the fix were not.
 - A passing job is not a clearance. `trestleComprehensiveClearance` is always
-  `false`, and the SARIF lists limitations, abstentions and omitted source.
-- Pushing again cancels the in-flight review (`concurrency`), which cancels the
-  model calls. The provider bills the cost that was already incurred.
-- The `openTrestleContentHash/v1` deduplication across pushes is best effort,
-  because the model may describe the same defect differently on the next run.
+  `false`, and the SARIF lists limitations, abstentions and omitted source. See
+  [what a green job means](../../docs/github-pr-review.md#what-a-green-job-means).
+- Pushing again cancels the in-flight review (`concurrency`). The provider bills
+  the cost that was already incurred.

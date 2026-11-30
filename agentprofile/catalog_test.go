@@ -15,7 +15,7 @@ import (
 // catalog contract changed; bump CatalogVersion or the profile version and
 // update these deliberately.
 const (
-	goldenCatalogIdentity = "e106e7d5503e6cbaed154f82f500b04c20ce31591f5e253766872eb169e637a6"
+	goldenCatalogIdentity = "e4336fdaff34f85cabed98e0ddfc35158d67b8faa16c00c1999a3a65fdbc33c6"
 )
 
 func TestProfileDefaultCatalogValidatesAllNineProfiles(t *testing.T) {

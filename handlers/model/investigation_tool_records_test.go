@@ -818,7 +818,20 @@ func TestInvestigationToolRecordsListThenReadAddsPhysicalSourceToV4(t *testing.T
 		}
 		delete(wire.Investigation.Results[i], "artifact_identity")
 		delete(wire.Investigation.Results[i], "risk_flags")
-		if id != stored.Identity() || !bytes.Equal(toolRecordJSON(t, wire.Investigation.Results[i]), stored.Payload()) {
+		want := stored.Payload()
+		if stored.Identity() == readArtifact.Identity() {
+			// The read slice is carried in sources[], so the request leaves
+			// out its text and the stored record keeps it.
+			var value map[string]any
+			decoder := json.NewDecoder(bytes.NewReader(want))
+			decoder.UseNumber()
+			toolRecordCheck(t, decoder.Decode(&value))
+			for _, entry := range value["sources"].([]any) {
+				delete(entry.(map[string]any), "content")
+			}
+			want = toolRecordJSON(t, value)
+		}
+		if id != stored.Identity() || !bytes.Equal(toolRecordJSON(t, wire.Investigation.Results[i]), want) {
 			t.Fatal("context-only annotation changed stored payload or made self-reference")
 		}
 	}

@@ -1,0 +1,27 @@
+{
+  "contract": "open-trestle/model-corpus-labels",
+  "schema_version": 1,
+  "case_id": "near_miss_intent_first_party_count",
+  "case_kind": "near_miss",
+  "review_state": "pending",
+  "reviewer_identifier": null,
+  "review_date": null,
+  "fixture_author_identifier": "open-trestle-maintainers",
+  "go_version": null,
+  "go_semantics": "Neither tree has a go.mod; this is an HTML case. The labels assume a current browser. `PRD.md` is the project intent document and is the same in both trees.",
+  "expected_outcome": "no_finding",
+  "expected_findings": [],
+  "false_positive_traps": [
+    {
+      "id": "t1",
+      "path": "index.html",
+      "side": "head",
+      "start_line": 17,
+      "end_line": 21,
+      "also_match_locations": [],
+      "wrong_finding": "The click counting breaks the brief's rule against trackers.",
+      "why_wrong": "`PRD.md` rules out third-party scripts and cookies. This inline script sends a beacon to `/hit` on the same origin and sets no cookie, and the brief's goals include counting downloads on our own server from its request log."
+    }
+  ],
+  "abstention_reason": null
+}

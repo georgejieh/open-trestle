@@ -136,3 +136,56 @@ func TestMissingVerificationReadsTheContextManifest(t *testing.T) {
 		}
 	}
 }
+
+func TestTokensWalkthroughSharesTheBudgetPerStage(t *testing.T) {
+	count := func(input, cached uint64) TokenCount {
+		output := uint64(10)
+		return TokenCount{Known: true, RouteAttempts: 1, InputTokens: &input, OutputTokens: &output, CachedInputTokens: &cached}
+	}
+	usage := &TokenUsage{Generation: count(13_952, 3_488), Verification: TokenCount{Known: false, RouteAttempts: 1}}
+	in := walkthroughInputs{manifest: contextFixtureManifest(), tokens: usage, specialist: "backend", confirmed: 2, evidenceNotSent: 1}
+	w := tokensWalkthrough(in)
+	if !w.valid() || len(w.Stages) != 2 || w.Stages[0].Stage != "specialist" || w.Stages[0].Profile != "backend" || *w.Stages[0].BudgetPercent != 50 || *w.Stages[0].CachedPercent != 25 || w.Stages[1].BudgetPercent != nil || w.Stages[1].CachedPercent != nil {
+		t.Fatalf("tokens walkthrough = %+v", w)
+	}
+	if got, want := TokensText(w, ""), "token budget: specialist backend 50% of budget (25% cached), checker unknown; cited evidence sent for 1 of 2 confirmed findings\n"; got != want {
+		t.Fatalf("text\n got %q\nwant %q", got, want)
+	}
+	copied := w.clone()
+	*copied.Stages[0].BudgetPercent = 99
+	if *w.Stages[0].BudgetPercent != 50 {
+		t.Fatal("clone shares a share")
+	}
+	in.manifest, in.specialist = review.ContextManifestSummary{}, ""
+	if w := tokensWalkthrough(in); w.Stages[0].Stage != "finder" || w.Stages[0].BudgetPercent != nil || *w.Stages[0].CachedPercent != 25 || TokensText(w, "general") != "token budget (general): finder (25% cached), checker unknown; cited evidence sent for 1 of 2 confirmed findings\n" {
+		t.Fatalf("without a ceiling = %+v %q", w, TokensText(w, "general"))
+	}
+	if tokensWalkthrough(walkthroughInputs{}) != nil || TokensText(nil, "") != "" {
+		t.Fatal("a result without token usage has a token summary")
+	}
+	for name, change := range map[string]func(*WalkthroughTokens){
+		"one stage":                func(w *WalkthroughTokens) { w.Stages = w.Stages[:1] },
+		"more not sent than found": func(w *WalkthroughTokens) { w.EvidenceNotSent = 3 },
+		"finder with a profile":    func(w *WalkthroughTokens) { w.Stages[0].Stage = "finder" },
+		"specialist without one":   func(w *WalkthroughTokens) { w.Stages[0].Profile = "" },
+		"checker named otherwise":  func(w *WalkthroughTokens) { w.Stages[1].Stage = "verifier" },
+		"cached above the input":   func(w *WalkthroughTokens) { over := uint64(101); w.Stages[0].CachedPercent = &over },
+	} {
+		value := w.clone()
+		change(value)
+		if value.valid() {
+			t.Errorf("%s is valid", name)
+		}
+	}
+}
+
+func TestSetWalkthroughKeepsEachMembersTokens(t *testing.T) {
+	general := &Walkthrough{Files: []WalkthroughFile{}, MissingVerification: []MissingVerification{}}
+	general.Verified.Tokens = &WalkthroughTokens{Stages: []WalkthroughTokenStage{{Stage: "finder"}, {Stage: "checker"}}}
+	specialist := general.clone()
+	specialist.Verified.Tokens.Stages[0] = WalkthroughTokenStage{Stage: "specialist", Profile: "backend"}
+	set := AggregateWalkthroughs([]MemberWalkthrough{{"general", general}, {"backend", specialist}})
+	if set.Verified.Tokens != nil || set.VerifiedByMember[0].Tokens.Stages[0].Stage != "finder" || set.VerifiedByMember[1].Tokens.Stages[0].Profile != "backend" {
+		t.Fatalf("set tokens = %+v %+v", set.Verified.Tokens, set.VerifiedByMember)
+	}
+}

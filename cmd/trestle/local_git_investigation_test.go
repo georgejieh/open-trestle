@@ -55,9 +55,25 @@ type investigationPacket struct {
 		Results         []investigationToolResult `json:"tool_results"`
 	} `json:"investigation"`
 }
+
+// carriedContent is the text of a tool result slice: its content, or, when
+// the request sends it once as a source, that source's content.
+func carriedContent(p investigationPacket, binding, content string) string {
+	if content != "" {
+		return content
+	}
+	for _, source := range p.Sources {
+		if source.ID == binding {
+			return source.Content
+		}
+	}
+	return ""
+}
+
 type investigationCapture struct {
 	packet  investigationPacket
 	request string
+	raw     []byte
 }
 type investigationEndpoint struct {
 	mu       sync.Mutex
@@ -96,13 +112,13 @@ func (e *investigationEndpoint) serve(t *testing.T, w http.ResponseWriter, r *ht
 		return
 	}
 	e.mu.Lock()
-	e.captures = append(e.captures, investigationCapture{p, request.Identity()})
+	e.captures = append(e.captures, investigationCapture{p, request.Identity(), payload})
 	e.mu.Unlock()
 	var output any
 	if e.mode == "removed file" {
 		output = investigationRemovedFileResult(t, wire.Model, p)
 	} else if p.Task == "candidate_verification" {
-		if wire.Model != "model-b" || p.Version != 11 || len(p.Candidates) != 1 || p.GenerationContext == "" {
+		if wire.Model != "model-b" || p.Version != 12 || len(p.Candidates) != 1 || p.GenerationContext == "" {
 			t.Error("independent verifier lost candidate lineage")
 		}
 		ids := []string{}
@@ -118,7 +134,7 @@ func (e *investigationEndpoint) serve(t *testing.T, w http.ResponseWriter, r *ht
 		output = map[string]any{"schema_version": 1, "verdicts": []any{map[string]any{"candidate_id": p.Candidates[0].ID, "outcome": "verified", "severity": "high", "rationale": "The division guard is absent and the cited deployment text enables zero requests.", "evidence_ids": ids}}}
 	} else {
 		state := p.Investigation
-		if wire.Model != "model-a" || p.Version != 6 || state.MemoryState != "empty_not_ingested" || state.Session == "" || state.Policy == "" || state.Snapshot == "" {
+		if wire.Model != "model-a" || p.Version != 8 || state.MemoryState != "empty_not_ingested" || state.Session == "" || state.Policy == "" || state.Snapshot == "" {
 			t.Error("investigation did not receive explicit v4 authority and empty memory label")
 			http.Error(w, "invalid authority", 400)
 			return
@@ -169,7 +185,7 @@ func (e *investigationEndpoint) serve(t *testing.T, w http.ResponseWriter, r *ht
 					}
 				}
 				for _, s := range result.Sources {
-					if s.Path == "notes.txt" && s.Content == investigationLine && s.Start == 2 && s.End == 2 && s.Binding != "" && s.Digest == localModelDigest([]byte(investigationNotes)) {
+					if s.Path == "notes.txt" && carriedContent(p, s.Binding, s.Content) == investigationLine && s.Start == 2 && s.End == 2 && s.Binding != "" && s.Digest == localModelDigest([]byte(investigationNotes)) {
 						found = true
 					}
 				}
@@ -185,7 +201,7 @@ func (e *investigationEndpoint) serve(t *testing.T, w http.ResponseWriter, r *ht
 			for _, result := range state.Results {
 				if result.Tool == "snapshot.search" {
 					for _, s := range result.Sources {
-						if s.Path == "notes.txt" && s.Content == investigationLine && s.Start == 2 && s.End == 2 && s.Binding != "" {
+						if s.Path == "notes.txt" && carriedContent(p, s.Binding, s.Content) == investigationLine && s.Start == 2 && s.End == 2 && s.Binding != "" {
 							found = true
 						}
 					}
@@ -259,6 +275,11 @@ func (e *investigationEndpoint) serve(t *testing.T, w http.ResponseWriter, r *ht
 	if e.mode == "verifier cost" && p.Investigation.Turn > 0 {
 		response["usage"] = map[string]any{"input_tokens": 23000, "output_tokens": 1000, "total_tokens": 24000}
 	}
+	// dense usage reports one input token per payload byte, so the route's
+	// token ratio rises toward one token per byte after the first turn.
+	if e.mode == "dense usage" {
+		response["usage"] = map[string]any{"input_tokens": len(payload), "output_tokens": 100, "total_tokens": len(payload) + 100}
+	}
 	if e.mode == "unknown usage" && p.Investigation.Turn == 2 {
 		delete(response, "usage")
 	}
@@ -289,13 +310,13 @@ func investigationRemovedFileResult(t *testing.T, model string, p investigationP
 		return map[string]any{}
 	}
 	if p.Task == "candidate_verification" {
-		if model != "model-b" || p.Version != 11 || len(p.Candidates) != 1 {
+		if model != "model-b" || p.Version != 12 || len(p.Candidates) != 1 {
 			t.Error("independent verifier lost the removed-file candidate")
 		}
 		return map[string]any{"schema_version": 1, "verdicts": []any{map[string]any{"candidate_id": p.Candidates[0].ID, "outcome": "verified", "severity": "high", "rationale": "The removed lines define Helper.", "evidence_ids": []string{gone.ID}}}}
 	}
 	state := p.Investigation
-	if model != "model-a" || p.Version != 6 {
+	if model != "model-a" || p.Version != 8 {
 		t.Error("removed-file investigation lost its authority")
 	}
 	var ref string
@@ -330,6 +351,13 @@ func investigationRemovedFileResult(t *testing.T, model string, p investigationP
 
 func newInvestigationFixture(t *testing.T, mode string, cancel context.CancelFunc) (*localModelFixture, *investigationEndpoint, map[string]any, string) {
 	t.Helper()
+	return newInvestigationFixtureWithWindow(t, mode, cancel, 0)
+}
+
+// newInvestigationFixtureWithWindow is newInvestigationFixture with every
+// route declaring a context window of window tokens, when it is not zero.
+func newInvestigationFixtureWithWindow(t *testing.T, mode string, cancel context.CancelFunc, window uint64) (*localModelFixture, *investigationEndpoint, map[string]any, string) {
+	t.Helper()
 	f := newLocalModelFixture(t, localModelFixtureOptions{})
 	// The unchanged go.mod declares the Go style, so the result carries no style
 	// advice and stays at investigation schema version 2.
@@ -355,7 +383,8 @@ func newInvestigationFixture(t *testing.T, mode string, cancel context.CancelFun
 	for _, connection := range policy["connections"].([]any) {
 		connection.(map[string]any)["endpoint"] = server.URL + "/v1"
 	}
-	if mode == "cumulative cost" || mode == "verifier cost" {
+	costed := mode == "cumulative cost" || mode == "verifier cost"
+	if costed || window > 0 {
 		inventoryBytes, err := os.ReadFile(f.inventoryPath)
 		if err != nil {
 			t.Fatal(err)
@@ -366,8 +395,13 @@ func newInvestigationFixture(t *testing.T, mode string, cancel context.CancelFun
 		}
 		for _, entry := range inventoryWire["routes"].([]any) {
 			route := entry.(map[string]any)
-			route["input_micro_usd_per_million_tokens"] = 1000000
-			route["output_micro_usd_per_million_tokens"] = 1000000
+			if costed {
+				route["input_micro_usd_per_million_tokens"] = 1000000
+				route["output_micro_usd_per_million_tokens"] = 1000000
+			}
+			if window > 0 {
+				route["max_context_tokens"] = window
+			}
 		}
 		inventoryBytes = localModelJSON(t, inventoryWire)
 		inventory, err := runtimeconfig.DecodeRouteInventory(context.Background(), bytes.NewReader(inventoryBytes))
@@ -375,7 +409,9 @@ func newInvestigationFixture(t *testing.T, mode string, cancel context.CancelFun
 			t.Fatal(err)
 		}
 		policy["inventory_identity"] = inventory.Identity()
-		policy["max_cost_micro_usd"] = 100000
+		if costed {
+			policy["max_cost_micro_usd"] = 100000
+		}
 		for _, candidate := range inventory.Candidates() {
 			record := candidate.ResolvedRecord().RouteRegistryRecord()
 			if record.RouteCandidateDeclaration().RouteCapabilityDeclaration().RouteReference().AdapterID() == "adapter-a" {
@@ -392,7 +428,7 @@ func newInvestigationFixture(t *testing.T, mode string, cancel context.CancelFun
 		t.Fatal(err)
 	}
 	limits := map[string]any{"contract": "open-trestle/investigation-policy", "schema_version": 1, "profile": "snapshot-read-v1", "max_model_turns": 5, "max_tool_calls": 3, "max_returned_bytes": 32768, "max_scanned_bytes": 65536, "max_files": 16, "max_lines_per_read": 20, "max_matches": 8, "max_result_bytes": 8192, "max_cost_micro_usd": 0, "timeout_milliseconds": 5000}
-	if mode == "cumulative cost" || mode == "verifier cost" {
+	if costed {
 		limits["max_cost_micro_usd"] = 100000
 	}
 	path := filepath.Join(filepath.Dir(f.policyPath), "investigation.json")
@@ -446,6 +482,17 @@ func TestLocalGitInvestigationReadsUnselectedSnapshotAndVerifies(t *testing.T) {
 		t.Fatal("investigation did not produce a bounded independent finding")
 	}
 	captures := endpoint.snapshot()
+	// The line that the read and the search returned is sent once, as a
+	// source, in each turn after them.
+	line, err := json.Marshal(investigationLine)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, want := range []int{0, 0, 1, 1} {
+		if got := bytes.Count(captures[index].raw, line); got != want {
+			t.Fatalf("turn %d sends the read line %d times, want %d", index+1, got, want)
+		}
+	}
 	if len(captures) != 5 || len(receipt.Investigation.Turns) != 5 || receipt.Investigation.ToolCalls != 3 || receipt.Investigation.ReturnedBytes == 0 || receipt.Investigation.ReturnedBytes > 32768 {
 		t.Fatal("missing real turns, tools, or cumulative bounded receipt")
 	}
@@ -587,10 +634,94 @@ func TestLocalGitInvestigationRefusesUnsafeContinuation(t *testing.T) {
 				t.Fatalf("token usage %+v counts more than the %d dispatched turns", receipt.TokenUsage, want)
 			}
 			if mode == "unknown usage" {
-				if tokens, err := json.Marshal(receipt.TokenUsage); err != nil || string(tokens) != `{"known":false,"route_attempts":2,"generation":{"known":false,"route_attempts":1},"verification":{"known":false,"route_attempts":0}}` {
+				if tokens, err := json.Marshal(receipt.TokenUsage); err != nil || withoutTokenEstimates(string(tokens)) != `{"known":false,"route_attempts":2,"generation":{"known":false,"route_attempts":1},"verification":{"known":false,"route_attempts":0}}` {
 					t.Fatalf("a turn without reported usage left token usage %s", tokens)
 				}
 			}
 		})
+	}
+}
+
+// investigationWindowRun runs the dense usage investigation with every route
+// declaring a window of window tokens (zero keeps the fixture's), and returns
+// the exit code, the model requests, each turn's estimate made before it was
+// sent and the failure detail.
+func investigationWindowRun(t *testing.T, window uint64) (int, []investigationCapture, []uint64, string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	f, endpoint, policy, path := newInvestigationFixtureWithWindow(t, "dense usage", cancel, window)
+	writeInvestigationPolicy(t, path, policy)
+	f.args = replaceLocalGitChangeValue(f.args, "--timeout", "30s")
+	var stdout, stderr bytes.Buffer
+	code := runWithContext(ctx, f.args, &stdout, &stderr)
+	var receipt struct {
+		FailureDetail string `json:"failure_detail"`
+		Investigation struct {
+			Turns []struct {
+				Estimated *uint64 `json:"estimated_input_tokens"`
+			} `json:"turns"`
+		} `json:"investigation"`
+	}
+	if err := json.Unmarshal(stdout.Bytes(), &receipt); err != nil {
+		t.Fatalf("result: %v\n%s", err, stderr.String())
+	}
+	estimates := []uint64{}
+	for _, turn := range receipt.Investigation.Turns {
+		if turn.Estimated == nil {
+			t.Fatal("a turn has no estimate")
+		}
+		estimates = append(estimates, *turn.Estimated)
+	}
+	return code, endpoint.snapshot(), estimates, receipt.FailureDetail
+}
+
+// A turn that would pass the generation route's context ceiling sends its
+// oldest earlier results as references and the run goes on; a turn that
+// fits sends none, and one that does not fit even with every older result
+// as a reference is refused.
+func TestLocalGitInvestigationSendsReferencesPastTheCeiling(t *testing.T) {
+	code, captures, estimates, _ := investigationWindowRun(t, 0)
+	if code != 4 || len(estimates) != 5 || len(captures) != 5 {
+		t.Fatalf("fitting run: exit=%d estimates=%v", code, estimates)
+	}
+	for _, capture := range captures {
+		if bytes.Contains(capture.raw, []byte(`"reference":true`)) || bytes.Contains(capture.raw, []byte(`"referenced_results"`)) {
+			t.Fatal("a turn that fits sent a reference")
+		}
+	}
+	// The fourth turn needs estimates[3] tokens with every result in full. A
+	// ceiling just below it holds that turn only with an older result sent as
+	// a reference; a window of twice the ceiling gives that ceiling.
+	code, captures, _, _ = investigationWindowRun(t, 2*(estimates[3]-200))
+	if code != 4 || len(captures) != 5 {
+		t.Fatalf("overflowing run: exit=%d requests=%d", code, len(captures))
+	}
+	for index, capture := range captures[:3] {
+		if bytes.Contains(capture.raw, []byte(`"reference":true`)) {
+			t.Fatalf("turn %d sent a reference before it had to", index+1)
+		}
+	}
+	fourth := captures[3].packet.Investigation
+	if !bytes.Contains(captures[3].raw, []byte(`"referenced_results":1`)) || len(fourth.Results) != 3 || fourth.Results[2].Tool != "snapshot.search" {
+		t.Fatalf("the fourth turn did not reference only its oldest result:\n%s", captures[3].raw)
+	}
+	var references struct {
+		Investigation struct {
+			Results []map[string]any `json:"tool_results"`
+		} `json:"investigation"`
+	}
+	if err := json.Unmarshal(captures[3].raw, &references); err != nil {
+		t.Fatal(err)
+	}
+	first := references.Investigation.Results[0]
+	if first["reference"] != true || first["tool"] != "snapshot.list" || first["result_bytes"] == nil || first["artifact_identity"] == nil || first["files"] != nil || references.Investigation.Results[1]["reference"] != nil {
+		t.Fatalf("reference = %v", first)
+	}
+	// With a ceiling below the second turn, the only result is the newest, so
+	// nothing can be sent as a reference and the turn is refused.
+	code, captures, _, detail := investigationWindowRun(t, 2*(estimates[1]-200))
+	if detail != "route_context_insufficient" || len(captures) != 1 {
+		t.Fatalf("unfitting run: exit=%d detail=%q requests=%d", code, detail, len(captures))
 	}
 }

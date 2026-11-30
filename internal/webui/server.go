@@ -275,7 +275,7 @@ func (s *Server) startRun(request reviewapp.ReviewRequest) (id, refusal string) 
 		}
 	}
 	if s.savingSetup() {
-		return "", "the setup is being saved"
+		return "", "the setup is being saved. Start the review when saving has finished"
 	}
 	id = randomID()
 	s.runs[id] = s.backend.StartReview(s.ctx, request)

@@ -1,0 +1,4 @@
+Count clicks on the download link
+
+Send a beacon to /hit when a visitor clicks Download, so the request
+log counts downloads next to page views.

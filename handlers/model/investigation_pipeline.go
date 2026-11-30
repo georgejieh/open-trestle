@@ -1034,7 +1034,7 @@ func (p *InvestigationPipeline) generate(ctx context.Context, r controlplane.Tas
 	constructorCtx := context.WithValue(p.root, pipelineOperationKey{}, op)
 	stop := context.AfterFunc(ctx, p.fail)
 	defer stop()
-	c, err := NewInvestigation(constructorCtx, InvestigationOptions{Scope: p.plan.Scope(), MemoryScope: p.assembly.MemoryScope, SessionIdentity: host, Policy: p.options.Profile.Policy(), Routing: p.options.Profile.Routing(), Catalog: p.options.Catalog, Ledger: p.options.Ledger, Clock: p.options.Clock, Deadline: p.deadline, Store: p.capture, Acquisition: p.headHandle, HeadSnapshotArtifactIdentity: p.assembly.HeadSnapshotArtifact.Identity(), InitialContext: p.assembly.Packet, InitialSnapshot: p.assembly.Snapshot, PlanningRefusals: p.options.PlanningRefusals, Tokens: p.options.Tokens})
+	c, err := NewInvestigation(constructorCtx, InvestigationOptions{Scope: p.plan.Scope(), MemoryScope: p.assembly.MemoryScope, SessionIdentity: host, Policy: p.options.Profile.Policy(), Routing: p.options.Profile.Routing(), Catalog: p.options.Catalog, Ledger: p.options.Ledger, Clock: p.options.Clock, Deadline: p.deadline, Store: p.capture, Acquisition: p.headHandle, HeadSnapshotArtifactIdentity: p.assembly.HeadSnapshotArtifact.Identity(), InitialContext: p.assembly.Packet, InitialSnapshot: p.assembly.Snapshot, OmittedSources: p.assembly.OmittedSources, OmittedSourcesNotListed: p.assembly.OmittedSourcesNotListed, PlanningRefusals: p.options.PlanningRefusals, Tokens: p.options.Tokens})
 	if err != nil {
 		return artifact.Artifact{}, err
 	}

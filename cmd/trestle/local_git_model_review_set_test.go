@@ -324,20 +324,21 @@ func TestMergeVerifiedFindingsDeduplicatesOverlappingDuplicates(t *testing.T) {
 			finding("k3", "Zero-valued caller now panics", "correctness", diagnostics.SeverityHint, 3, 4),
 		},
 	})
-	if len(merged) != 3 || duplicates != 2 {
+	if len(merged) != 2 || duplicates != 3 {
 		t.Fatalf("merged=%d duplicates=%d", len(merged), duplicates)
 	}
 	first := merged[0]
 	// The representative is the strongest verified finding (the most severe),
-	// reported at its own range; findings are in rank order.
-	if first.FindingIdentity != "b1" || first.Severity != "error" || first.StartLine != 1 || first.EndLine != 3 || first.Category != "correctness" || first.Rank != 1 {
+	// reported at its own range; findings are in rank order. The security
+	// duplicate joins it, and the merged finding keeps the security label.
+	if first.FindingIdentity != "b1" || first.Severity != "error" || first.StartLine != 1 || first.EndLine != 3 || first.Category != "security" || first.Rank != 1 {
 		t.Fatalf("representative=%+v", first)
 	}
-	if got := strings.Join(first.contributorLabels(), ","); got != "general,bug_hunter,backend" || len(first.Contributors) != 3 || first.Contributors[0].FindingIdentity != "g1" {
+	if got := strings.Join(first.contributorLabels(), ","); got != "general,bug_hunter,backend" || len(first.Contributors) != 4 || first.Contributors[0].FindingIdentity != "g1" {
 		t.Fatalf("contributors=%q", got)
 	}
-	if merged[1].FindingIdentity != "k2" || merged[2].FindingIdentity != "k1" {
-		t.Fatal("distinct category or non-overlapping range was merged")
+	if merged[1].FindingIdentity != "k1" {
+		t.Fatal("a non-overlapping range was merged")
 	}
 }
 
@@ -370,8 +371,12 @@ func TestRunLocalGitModelReviewAutoSpecialistsRunsAndMerges(t *testing.T) {
 		if member.GenerationRoute != f.generationRoute || member.VerificationRoute != f.verificationRoute || !member.UsageKnown {
 			t.Fatal("member did not use the runtime policy route pair")
 		}
-		if tokens, err := json.Marshal(member.TokenUsage); err != nil || string(tokens) != memberTokens {
+		if tokens, err := json.Marshal(member.TokenUsage); err != nil || withoutTokenEstimates(string(tokens)) != memberTokens {
 			t.Fatalf("member %s token usage = %s", member.Member, tokens)
+		}
+		// Each request carries the estimate made before it was sent.
+		if usage := member.TokenUsage; usage.Generation.EstimatedInputTokens == nil || usage.Verification.EstimatedInputTokens == nil || *usage.EstimatedInputTokens != *usage.Generation.EstimatedInputTokens+*usage.Verification.EstimatedInputTokens {
+			t.Fatalf("member %s estimates = %+v", member.Member, usage)
 		}
 		runs[member.ReviewRunID] = true
 	}
@@ -505,7 +510,7 @@ func TestRunLocalGitModelReviewMaxSpecialistsAndExplicitList(t *testing.T) {
 		}
 		// --verbose keeps every internal line.
 		_, verbose := runLocalModelSet(t, f, []string{"--specialists", "backend", "--format", "text", "--verbose"}, 4)
-		for _, want := range []string{"status: findings\nci: blocked\nreviewers: general, backend (2 of 2 ran)\ncomplete: true\n", "members run: 2 of 2\n", "selected: backend\n", "route assignment: not_applied: ", "member: general status=findings run=succeeded verified_findings=1\n", "findings: 1 (merged duplicates: 1) severity: error=1 category: correctness=1\n", "files covered: analyzed=2 selected=2 omitted=0\n", "confirmed by: general, backend\n", "limitations: per_profile_route_assignment_not_applied, ", "comprehensive clearance: false\n"} {
+		for _, want := range []string{"status: findings\nci: blocked\nreviewers: general, backend (2 of 2 ran)\ncomplete: true\n", "members run: 2 of 2\n", "selected: backend\n", "route assignment: not_applied: ", "member: general status=findings run=succeeded verified_findings=1\n", "findings: 1 (merged duplicates: 1) severity: error=1 category: correctness=1\n", "files covered: analyzed=2 selected=2 omitted=0\n", "confirmed by: general, backend\n", "limitations: per_profile_route_assignment_not_applied, ", "token budget (general): finder ", "token budget (backend): specialist backend ", "; cited evidence sent for 1 of 1 confirmed finding\n", "comprehensive clearance: false\n"} {
 			if !strings.Contains(verbose, want) {
 				t.Fatalf("verbose text output missing %q: %q", want, verbose)
 			}
@@ -514,6 +519,12 @@ func TestRunLocalGitModelReviewMaxSpecialistsAndExplicitList(t *testing.T) {
 }
 
 var localModelHexIdentity = regexp.MustCompile(`[0-9a-f]{64}`)
+
+var tokenEstimates = regexp.MustCompile(`,"estimated_input_tokens":[0-9]+`)
+
+// withoutTokenEstimates removes the token estimates from JSON token counts,
+// whose values follow the request bytes.
+func withoutTokenEstimates(output string) string { return tokenEstimates.ReplaceAllString(output, "") }
 
 func TestRunLocalGitModelReviewSpecialistsNoneIsUnchanged(t *testing.T) {
 	for _, format := range []string{"json", "text", "sarif"} {
@@ -562,11 +573,11 @@ func TestRunLocalGitModelReviewSpecialistFailureStopsFurtherMembers(t *testing.T
 			// The failed specialist's rejected generation and its one retry were
 			// dispatched and reported their usage; the member that never ran
 			// reports none.
-			if tokens, err := json.Marshal(general.TokenUsage); err != nil || string(tokens) != memberTokens {
+			if tokens, err := json.Marshal(general.TokenUsage); err != nil || withoutTokenEstimates(string(tokens)) != memberTokens {
 				t.Fatalf("member general token usage = %s", tokens)
 			}
 			const retried = `{"known":true,"route_attempts":2,"input_tokens":200,"output_tokens":200,"cached_input_tokens":0,"generation":{"known":true,"route_attempts":2,"input_tokens":200,"output_tokens":200,"cached_input_tokens":0},"verification":{"known":true,"route_attempts":0,"input_tokens":0,"output_tokens":0,"cached_input_tokens":0}}`
-			if tokens, err := json.Marshal(failed.TokenUsage); err != nil || string(tokens) != retried {
+			if tokens, err := json.Marshal(failed.TokenUsage); err != nil || withoutTokenEstimates(string(tokens)) != retried {
 				t.Fatalf("member bug_hunter token usage = %s", tokens)
 			}
 			if skipped.TokenUsage != nil {
@@ -684,5 +695,26 @@ func TestRunLocalGitModelReviewSetReportsReviewerProgress(t *testing.T) {
 		if !strings.Contains(buf.String(), want) {
 			t.Fatalf("progress lacks %q:\n%s", want, buf.String())
 		}
+	}
+}
+
+// Every member of a review set sizes its sources with the token ratios the
+// review started with, though the first member's reported usage moves them.
+func TestReviewSetMembersShareOneSourceBudget(t *testing.T) {
+	f := newLocalModelFixture(t, localModelFixtureOptions{})
+	runLocalModelSet(t, f, []string{"--specialists", "backend"}, 4)
+	_, captures := f.generation.snapshot()
+	limits := map[string]bool{}
+	for _, capture := range captures {
+		var packet struct {
+			Limits json.RawMessage `json:"limits"`
+		}
+		if err := json.Unmarshal(capture.Payload, &packet); err != nil || len(packet.Limits) == 0 {
+			t.Fatalf("generation request without limits: %v", err)
+		}
+		limits[string(packet.Limits)] = true
+	}
+	if len(captures) != 2 || len(limits) != 1 {
+		t.Fatalf("members saw %d requests with limits %v", len(captures), limits)
 	}
 }

@@ -121,37 +121,44 @@ func (p VerificationContextPacket) validateFields() error {
 	return nil
 }
 
+// verificationContextWire is encoded in field order, which from version 12
+// puts what the requests of one review share first, so that a provider's
+// prefix cache can reuse it: the contract, the output schema, the authorities,
+// the sources, stated intent and check runs, then the candidates, then what
+// each run derives for itself (the source coverage, the limits, which follow
+// the route's token ratio, the memory retrieval and the identities), then the
+// discussion.
 type verificationContextWire struct {
-	Contract                  string                      `json:"contract"`
-	SchemaVersion             int                         `json:"schema_version"`
-	GenerationContextIdentity string                      `json:"generation_context_identity"`
-	ReviewScopeIdentity       string                      `json:"review_scope_identity"`
-	MemoryScopeIdentity       string                      `json:"memory_scope_identity"`
-	SnapshotIdentity          string                      `json:"snapshot_identity"`
-	Task                      string                      `json:"task"`
-	OutputSchemaIdentity      string                      `json:"output_schema_identity"`
-	Instructions              string                      `json:"instructions,omitempty"`
-	InstructionsIdentity      string                      `json:"instructions_identity,omitempty"`
-	OutputSchema              json.RawMessage             `json:"output_schema,omitempty"`
-	CandidateBatchIdentity    string                      `json:"candidate_batch_identity"`
-	CandidateAuthority        string                      `json:"candidate_authority"`
-	SourceAuthority           string                      `json:"source_authority"`
-	MemoryAuthority           string                      `json:"memory_authority"`
-	ToolCalls                 string                      `json:"tool_calls"`
-	SourceSelectionIdentity   string                      `json:"source_selection_identity"`
-	SourceCoverage            contextSourceCoverageWire   `json:"source_coverage"`
-	Limits                    contextLimitsWire           `json:"limits"`
-	Sources                   []contextSourceWire         `json:"sources"`
-	SourceOmissions           []contextSourceOmissionWire `json:"source_omissions,omitempty"`
-	Memory                    contextMemoryWire           `json:"memory"`
-	AdditionalMemory          []contextMemoryWire         `json:"additional_memory,omitempty"`
+	Contract             string                      `json:"contract"`
+	SchemaVersion        int                         `json:"schema_version"`
+	Task                 string                      `json:"task"`
+	OutputSchemaIdentity string                      `json:"output_schema_identity"`
+	Instructions         string                      `json:"instructions,omitempty"`
+	InstructionsIdentity string                      `json:"instructions_identity,omitempty"`
+	OutputSchema         json.RawMessage             `json:"output_schema,omitempty"`
+	CandidateAuthority   string                      `json:"candidate_authority"`
+	SourceAuthority      string                      `json:"source_authority"`
+	MemoryAuthority      string                      `json:"memory_authority"`
+	ToolCalls            string                      `json:"tool_calls"`
+	Sources              []contextSourceWire         `json:"sources"`
+	SourceOmissions      []contextSourceOmissionWire `json:"source_omissions,omitempty"`
 	// StatedIntent exists only from version 8: the generation context's
 	// stated_intent, unchanged, so the verifier can check an intent claim.
 	StatedIntent *statedIntentWire `json:"stated_intent,omitempty"`
 	// CheckRuns exists only from version 10: the generation context's
 	// check_runs, unchanged.
-	CheckRuns  *checkRunsWire              `json:"check_runs,omitempty"`
-	Candidates []verificationCandidateWire `json:"candidates"`
+	CheckRuns                 *checkRunsWire              `json:"check_runs,omitempty"`
+	Candidates                []verificationCandidateWire `json:"candidates"`
+	SourceCoverage            contextSourceCoverageWire   `json:"source_coverage"`
+	SourceSelectionIdentity   string                      `json:"source_selection_identity"`
+	Limits                    contextLimitsWire           `json:"limits"`
+	Memory                    contextMemoryWire           `json:"memory"`
+	AdditionalMemory          []contextMemoryWire         `json:"additional_memory,omitempty"`
+	GenerationContextIdentity string                      `json:"generation_context_identity"`
+	ReviewScopeIdentity       string                      `json:"review_scope_identity"`
+	MemoryScopeIdentity       string                      `json:"memory_scope_identity"`
+	SnapshotIdentity          string                      `json:"snapshot_identity"`
+	CandidateBatchIdentity    string                      `json:"candidate_batch_identity"`
 	// Discussion exists only on a finding discussion request, whose task is
 	// finding_discussion; absent, it leaves verification bytes unchanged.
 	Discussion *discussionWire `json:"discussion,omitempty"`

@@ -6,13 +6,13 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"time"
 
 	"github.com/georgejieh/open-trestle/audit"
 	"github.com/georgejieh/open-trestle/client"
 	"github.com/georgejieh/open-trestle/internal/evidence"
 	"github.com/georgejieh/open-trestle/internal/review"
 	"github.com/georgejieh/open-trestle/internal/scm"
+	"github.com/georgejieh/open-trestle/internal/wallclock"
 	"github.com/georgejieh/open-trestle/runtimecatalog"
 )
 
@@ -151,7 +151,7 @@ func runLocalGitReviewDaemon(args []string, stdout, stderr io.Writer, opener loc
 		fmt.Fprintln(stderr, "local-git review: invalid review scope")
 		return 2
 	}
-	intent, err := runtimecatalog.NewLocalDeterministicReviewIntent(scope, repository, baseRevision, headRevision, time.Now().UTC())
+	intent, err := runtimecatalog.NewLocalDeterministicReviewIntent(scope, repository, baseRevision, headRevision, wallclock.Now())
 	if err != nil {
 		fmt.Fprintln(stderr, "local-git review: invalid review intent")
 		return 2

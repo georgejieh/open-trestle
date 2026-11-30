@@ -39,10 +39,6 @@ Other variables that change behavior:
 | `OPEN_TRESTLE_GITHUB_SOURCE_BROKER_CONFIG` | no | `trestled` | The path of the protected source-broker descriptor. |
 | `OPEN_TRESTLE_GITHUB_APP_PRIVATE_KEY` | yes | the GitHub source broker | The pinned GitHub App private key, held on the host. See [GitHub source acquisition](github-source-acquisition.md). |
 
-The GitHub Actions example also sets `OPEN_TRESTLE_REF` and
-`OPEN_TRESTLE_REPOSITORY` at the workflow level to choose which source revision
-to build. No Open Trestle program reads them.
-
 ## Paths
 
 `~` is your home folder. An XDG variable applies only when it is set to an

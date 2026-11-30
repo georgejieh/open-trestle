@@ -1128,6 +1128,11 @@ func renderModelReviewSetText(set modelReviewSetWire, options localreview.Render
 	if line := localreview.TotalTokensLine(usages); line != "" {
 		buffer.WriteString(strings.Replace(line, "\n", fmt.Sprintf(" (%d reviewer%s)\n", len(reviewers), map[bool]string{true: "", false: "s"}[len(reviewers) == 1]), 1))
 	}
+	if options.Verbose && set.Walkthrough != nil {
+		for _, member := range set.Walkthrough.VerifiedByMember {
+			buffer.WriteString(localreview.TokensText(member.Tokens, member.Member))
+		}
+	}
 	for _, line := range set.StyleAdvice.Lines() {
 		buffer.WriteString(line)
 	}

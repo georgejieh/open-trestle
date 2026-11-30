@@ -3,8 +3,11 @@ package agentprofile
 import (
 	"errors"
 	"path"
+	"slices"
 	"sort"
 	"strings"
+
+	"github.com/georgejieh/open-trestle/syntaxanalysis"
 )
 
 const maxPathBytes = 4096
@@ -87,19 +90,22 @@ func languageForPath(filePath string) (Language, bool) {
 	}
 }
 
-// Dependency manifests, by lowercase base name, split into the files people
-// edit and the lock files package managers generate. Both classify as
-// dependency manifests for routing; style recommendations skip lock files.
+// Dependency manifests, by lowercase base name or extension, split into the
+// files people edit and the lock files package managers generate. Both
+// classify as dependency manifests for routing; style recommendations skip
+// lock files.
 var (
 	dependencyManifestNames = map[string]struct{}{
 		"go.mod": {}, "package.json": {}, "requirements.txt": {}, "pipfile": {}, "pyproject.toml": {},
 		"cargo.toml": {}, "gemfile": {}, "pom.xml": {}, "build.gradle": {}, "build.gradle.kts": {},
-		"composer.json": {},
+		"composer.json": {}, "cmakelists.txt": {}, "vcpkg.json": {}, "conanfile.txt": {},
+		"packages.config": {}, "directory.packages.props": {}, "package.swift": {},
 	}
-	dependencyLockNames = map[string]struct{}{
+	dependencyManifestExtensions = []string{".csproj", ".gemspec"}
+	dependencyLockNames          = map[string]struct{}{
 		"go.sum": {}, "package-lock.json": {}, "npm-shrinkwrap.json": {}, "yarn.lock": {}, "pnpm-lock.yaml": {},
 		"bun.lock": {}, "pipfile.lock": {}, "poetry.lock": {}, "uv.lock": {}, "cargo.lock": {},
-		"gemfile.lock": {}, "composer.lock": {},
+		"gemfile.lock": {}, "composer.lock": {}, "packages.lock.json": {}, "conan.lock": {}, "package.resolved": {},
 	}
 )
 
@@ -107,6 +113,18 @@ var (
 func isDependencyLockFile(filePath string) bool {
 	_, lock := dependencyLockNames[strings.ToLower(path.Base(filePath))]
 	return lock
+}
+
+// isDependencyManifest reports whether a lowercase base name names a
+// dependency manifest or lock file.
+func isDependencyManifest(base string) bool {
+	if _, ok := dependencyManifestNames[base]; ok || isDependencyLockFile(base) {
+		return true
+	}
+	if strings.HasPrefix(base, "requirements") && strings.HasSuffix(base, ".txt") {
+		return true
+	}
+	return slices.Contains(dependencyManifestExtensions, path.Ext(base))
 }
 
 // classifyPath derives one file class from exact path rules, first match wins.
@@ -128,13 +146,13 @@ func classifyPath(filePath string, language Language, hasLanguage bool) FileClas
 	if strings.HasPrefix(base, "zz_generated") {
 		return FileClassGenerated
 	}
-	if _, ok := dependencyManifestNames[base]; ok || isDependencyLockFile(base) || strings.HasPrefix(base, "requirements") && strings.HasSuffix(base, ".txt") {
+	if isDependencyManifest(base) {
 		return FileClassDependencyManifest
 	}
 	if isCIBuildPath(lower, base) {
 		return FileClassCIBuild
 	}
-	if hasLanguage && isTestPath(base, directories) {
+	if hasLanguage && isTestPath(path.Base(filePath), directories) {
 		return FileClassTest
 	}
 	if hasLanguage && language == LanguageMarkdown || base == "license" || base == "notice" {
@@ -163,16 +181,10 @@ func isCIBuildPath(lower, base string) bool {
 	return base == "dockerfile" || strings.HasPrefix(base, "dockerfile.") || strings.HasSuffix(base, ".dockerfile")
 }
 
+// isTestPath takes the path's base name as written, because test naming is
+// case-sensitive in some languages, and its lowercase directories.
 func isTestPath(base string, directories []string) bool {
-	if strings.HasSuffix(base, "_test.go") || strings.HasSuffix(base, "_test.py") || strings.HasPrefix(base, "test_") && strings.HasSuffix(base, ".py") {
-		return true
-	}
-	for _, marker := range []string{".test.", ".spec."} {
-		if strings.Contains(base, marker) {
-			return true
-		}
-	}
-	if strings.HasSuffix(base, "test.java") || strings.HasSuffix(base, "tests.cs") || strings.HasSuffix(base, "test.kt") || strings.HasSuffix(base, "_spec.rb") {
+	if syntaxanalysis.IsTestFile(base) || strings.HasSuffix(strings.ToLower(base), "test.kt") || strings.Contains(base, ".test.") || strings.Contains(base, ".spec.") {
 		return true
 	}
 	for _, segment := range directories {

@@ -63,8 +63,8 @@ export function StartReview({
           Review {branch || "this branch"}
         </h1>
         <p className="muted" data-align="page">
-          Reviews the committed changes of this branch. Uncommitted changes are
-          not included.
+          Only committed changes on this branch are reviewed. Commit any work
+          you want included.
         </p>
       </div>
 
@@ -79,8 +79,8 @@ export function StartReview({
               Repository checks
             </label>
             <p className="caption" id="checks-help">
-              Run the repository's own tests in the sandbox, on base and on
-              head.
+              Runs this repository's tests in a sandbox on the base and head
+              commits.
             </p>
             {home.checks !== "allowed" && home.checks !== "denied" && (
               <p className="caption tone-medium">
@@ -112,7 +112,7 @@ export function StartReview({
             <p className="caption" id="model-checks-help">
               {checks
                 ? "The checker writes a test for each confirmed finding."
-                : "Needs the repository checks."}
+                : "Turn on repository checks to use this."}
             </p>
           </div>
           <input
@@ -158,8 +158,8 @@ export function StartReview({
           }}
         />
         <p className="caption" id={noteHelp}>
-          Sent with the change to both models as your note. It steers what they
-          look at; it cannot mark a finding as fixed or confirmed.
+          Both models get this note with the change. It can point them at what
+          to look at, but it cannot mark a finding as fixed or confirmed.
         </p>
       </section>
 

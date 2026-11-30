@@ -109,6 +109,10 @@ type SessionOptions struct {
 	// the sessions of one review and kept between reviews; nil gives the
 	// session an estimator of its own.
 	Tokens *gateway.TokenEstimator
+	// BudgetTokens holds the ratios the generation context's token budget is
+	// sized with, so that the sessions of one review set, which share it, get
+	// the same budget while Tokens keeps learning. Nil sizes it with Tokens.
+	BudgetTokens *gateway.TokenEstimator
 }
 type Session struct {
 	mu                               sync.Mutex
@@ -437,7 +441,11 @@ func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolic
 		if err != nil {
 			return nil, ErrInvalidSession
 		}
-		assembly, err = assembly.WithRepositoryContext(o.IndexContext, routeContextBudget(o.Inventory, o.Policy.Budget().MaxOutputTokens(), routeFailures.tokens))
+		budgetTokens := o.BudgetTokens
+		if budgetTokens == nil {
+			budgetTokens = routeFailures.tokens
+		}
+		assembly, err = assembly.WithRepositoryContext(o.IndexContext, routeContextBudget(o.Inventory, o.Policy.Budget().MaxOutputTokens(), budgetTokens))
 		if err != nil {
 			return nil, ErrInvalidSession
 		}

@@ -3,7 +3,6 @@ package model
 import (
 	"context"
 	"slices"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -46,10 +45,10 @@ type sequencedDispatcher struct {
 	authorizations []string
 }
 
-func (d *sequencedDispatcher) DispatchRoute(ctx context.Context, request gateway.RouteDispatchRequest) gateway.RouteDispatchResult {
+func (d *sequencedDispatcher) DispatchSanitizedRoute(ctx context.Context, request gateway.RouteDispatchRequest, proof SanitizedDispatchProof) gateway.RouteDispatchResult {
 	d.authorizations = append(d.authorizations, request.Authorization().Identity())
 	d.result = d.results[min(d.calls, len(d.results)-1)]
-	return d.recordingDispatcher.DispatchRoute(ctx, request)
+	return d.recordingDispatcher.DispatchSanitizedRoute(ctx, request, proof)
 }
 
 func rateLimited(t *testing.T, retryAfter uint32) gateway.RouteDispatchResult {
@@ -85,27 +84,22 @@ func runRateLimitedGeneration(t *testing.T, ctx context.Context, results ...gate
 func runGeneration(t *testing.T, ctx context.Context, gate AnswerRetryGate, results ...gateway.RouteDispatchResult) rateLimitRun {
 	t.Helper()
 	scope, snapshot, packet, contextArtifact, providerRequest := generationContextFixture(t)
-	authorization := generationAuthorization(t, scope, providerRequest)
 	dispatcher := &sequencedDispatcher{recordingDispatcher: recordingDispatcher{adapterID: "test-model"}, results: results}
 	catalog, _ := gateway.NewRouteDispatcherCatalog([]gateway.RouteDispatcher{dispatcher})
+	store, _ := artifact.NewMemoryStore(artifact.ProtectionProcessPrivate, 20)
+	inputArtifact, authorization, expected := storeSanitizedGeneration(t, store, scope, snapshot, packet, contextArtifact, providerRequest)
 	ledger := audit.NewMemoryLedger()
 	seedRouteSelection(t, ledger, scope, authorization)
-	store, _ := artifact.NewMemoryStore(artifact.ProtectionProcessPrivate, 20)
-	_, _ = store.Put(context.Background(), contextArtifact, time.UnixMilli(60))
 	clock := &steppingClock{at: time.UnixMilli(200)}
-	handler, err := newLegacyGenerationHandler(store, catalog, ledger, clock)
+	handler, err := NewGenerationHandler(store, catalog, ledger, clock, expected)
 	if err != nil {
 		t.Fatal(err)
 	}
-	run := rateLimitRun{dispatcher: dispatcher, ledger: ledger, scope: scope, initial: authorization, store: store, context: contextArtifact, clock: clock}
+	run := rateLimitRun{dispatcher: dispatcher, ledger: ledger, scope: scope, initial: authorization, store: store, input: inputArtifact, context: contextArtifact, clock: clock}
 	handler.wait = clock.waitFor(&run.delays)
 	if gate != nil {
 		handler = handler.WithAnswerRetry(gate)
 	}
-	input, _ := NewGenerationInput(contextArtifact, packet, snapshot, authorization)
-	inputArtifact, _ := NewGenerationInputArtifact(input, contextArtifact, []string{strings.Repeat("4", 64)}, time.UnixMilli(70))
-	_, _ = store.Put(context.Background(), inputArtifact, time.UnixMilli(70))
-	run.input = inputArtifact
 	run.completion = handler.Execute(ctx, generationTaskRequest(t, scope, inputArtifact.Identity(), handler.HandlerIdentity(), 1))
 	return run
 }

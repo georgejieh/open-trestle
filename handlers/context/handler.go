@@ -929,7 +929,8 @@ func (h *Handler) assembleWithin(ctx context.Context, request controlplane.TaskE
 	return contextAssembly{InvestigationAssembly: modelhandler.InvestigationAssembly{
 		Packet: packet, Snapshot: snapshot, MemoryScope: memoryScope,
 		InitialContextArtifact: contextArtifact,
-		AnalysisArtifact:       analysisArtifact, MemoryArtifact: memoryArtifact, ChangeArtifact: changeArtifact,
+		OmittedSources:         fit.omittedSources, OmittedSourcesNotListed: fit.omittedNotListed,
+		AnalysisArtifact: analysisArtifact, MemoryArtifact: memoryArtifact, ChangeArtifact: changeArtifact,
 		BaseSnapshotArtifact: baseArtifact, HeadSnapshotArtifact: headArtifact,
 	}, base: base, head: head, sourceBytes: selection.SelectedBytes() + uint32(intent.TextBytes())}, providerRequest, nil, 0
 }

@@ -37,6 +37,7 @@ A review that did not run says why at the top.
 | `u` | Run `trestle usage`. |
 | `d` | Run the [doctor](#doctor) checks. |
 | `U` | Run `trestle update`, when a newer release is available. |
+| `/` | List every action of this screen with its key. Type to filter by name, `↑` `↓` choose, `Enter` runs the action as its key would, `Esc` closes the list. |
 | `Esc` | Close the notice of a review that did not run. |
 | `q` | Quit. While a review or an answer of the checker is on its way, the app asks first, then stops it and quits when it has ended. |
 

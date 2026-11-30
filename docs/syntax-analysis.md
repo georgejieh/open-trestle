@@ -65,6 +65,7 @@ A language needs a grammar in a family module (see below), a query pack and fixt
 3. Add fixtures under `internal/syntaxwasm/testdata/<language>/`: one realistic file of 300 to 400 lines, written for the project, that uses the language's main constructs, and small files for edge cases, each with the language's usual extension. The realistic file must parse with no error regions.
 4. Generate the golden files with `go test ./internal/syntaxwasm -run TestGolden -update`. Then read every line of the `.golden` files and fix the queries until the records are right.
 5. Add the language to `hostileInputs` in `hostile_test.go` and to `gateFixtures` in `gate_test.go`, and run the gate: `OPEN_TRESTLE_SYNTAX_GATE=1 go test -run '^TestSyntaxGate$' -v ./internal/syntaxwasm/`.
+6. Add a fixture repository under `syntaxanalysis/testdata/langparity/<language>/` with `base` and `head` trees, and its entry in `parityFixtures` in `syntaxanalysis/parity_test.go`. `syntaxanalysis.ParityTable` declares which review capabilities the language has. Its test runs a probe on the fixture for every capability declared supported, and `testdata/langparity/not_yet.txt` lists the capabilities still missing.
 
 Captures:
 

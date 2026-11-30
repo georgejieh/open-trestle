@@ -274,7 +274,7 @@ describe("home", () => {
     expect(within(history).getByText("$0.41")).toBeInTheDocument();
     expect(within(history).getByText("$0.19")).toBeInTheDocument();
     expect(
-      await screen.findByText("No problems found by doctor."),
+      await screen.findByText("Doctor found no problems."),
     ).toBeInTheDocument();
   });
 
@@ -297,7 +297,7 @@ describe("home", () => {
         .map(([url]) => String(url))
         .filter((url) => url.startsWith("/api/doctor"));
     render(<App hasToken />);
-    await screen.findByText("No problems found by doctor.");
+    await screen.findByText("Doctor found no problems.");
     expect(doctorCalls()).toEqual(["/api/doctor?last"]);
     fireEvent.click(screen.getByRole("button", { name: "Doctor" }));
     await screen.findByText("No problems");
@@ -364,7 +364,9 @@ describe("spending", () => {
       key({ label: "c", percent: 102, state: "fail", period: "week" }),
     ]);
     expect(shown.getByText("Spending")).toBeInTheDocument();
-    expect(shown.getByText("85% used, past an alert")).toBeInTheDocument();
+    expect(
+      shown.getByText("85% used, above an alert level"),
+    ).toBeInTheDocument();
     expect(shown.getByText(/^100% used, at the limit/)).toBeInTheDocument();
     expect(
       shown.getByText(
@@ -387,7 +389,7 @@ describe("spending", () => {
     expect(shown.getByText("No limit set")).toBeInTheDocument();
     expect(
       shown.getByText(
-        "2 reviews count at their reserved cost, because their usage was not reported.",
+        "2 reviews are counted at the most they could have cost, because the provider did not report their usage.",
       ),
     ).toBeInTheDocument();
     expect(shown.getByText("The ledger is broken")).toBeInTheDocument();
@@ -692,7 +694,7 @@ describe("the events loop", () => {
     expect(screen.getByText(/^Running for 42s/)).toBeInTheDocument();
     expect(
       screen.getByRole("progressbar", { name: "Steps done" }),
-    ).toHaveAttribute("value", "3");
+    ).toHaveAttribute("aria-valuenow", "3");
     expect(screen.getByText("0 of 2 done")).toBeInTheDocument();
     expect(screen.getByText("Reviewer 2")).toBeInTheDocument();
     expect(
@@ -980,7 +982,7 @@ describe("the discussion of a finding", () => {
     render(<App hasToken />);
     const chat = await openDiscussion();
     expect(chat).toHaveTextContent(
-      "Sends your message, the earlier ones, the finding, its code and related source of this review to the checker's provider, after the secret scan. Runs on: OpenRouter, zero data retention.",
+      "Sending shares your message, the earlier messages, the finding and the related source from this review with the checker's provider, after a scan for secrets. The checker runs on OpenRouter, zero data retention.",
     );
     expect(within(chat).getByRole("button", { name: "Send" })).toBeDisabled();
     write(chat, "  \n ");
@@ -988,7 +990,7 @@ describe("the discussion of a finding", () => {
     write(chat, "é".repeat(1025));
     expect(chat).toHaveTextContent("2050 of 2048 bytes");
     expect(
-      within(chat).getByRole("button", { name: "Re-check with this" }),
+      within(chat).getByRole("button", { name: "Send and re-check" }),
     ).toBeDisabled();
     write(chat, `  ${"é".repeat(1024)}  `);
     expect(within(chat).getByRole("button", { name: "Send" })).toBeEnabled();
@@ -1037,7 +1039,7 @@ describe("the discussion of a finding", () => {
       ),
     );
     expect(
-      within(chat).getByText("Because <b>int64</b> truncates."),
+      await within(chat).findByText("Because <b>int64</b> truncates."),
     ).toBeInTheDocument();
     expect(container.querySelector("b")).toBeNull();
     expect(chat).toHaveTextContent("The finding stands");
@@ -1068,7 +1070,7 @@ describe("the discussion of a finding", () => {
     const chat = await openDiscussion();
     write(chat, "Why?");
     fireEvent.click(
-      within(chat).getByRole("button", { name: "Re-check with this" }),
+      within(chat).getByRole("button", { name: "Send and re-check" }),
     );
     expect(
       await within(chat).findByText("Withdrawn by this discussion"),

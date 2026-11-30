@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/open-trestle/internal/wallclock"
 	"github.com/georgejieh/open-trestle/localreview"
 	"github.com/georgejieh/open-trestle/spending"
 )
@@ -30,7 +31,7 @@ import (
 // system clock and each provider key from the environment, then the
 // credential store (providerCredentialLookup).
 var (
-	spendingNow                 = func() time.Time { return time.Now().UTC() }
+	spendingNow                 = func() time.Time { return wallclock.Now() }
 	localReviewCredentialLookup = providerCredentialLookup
 )
 

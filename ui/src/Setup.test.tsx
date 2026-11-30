@@ -52,7 +52,7 @@ function steps(rest: Partial<SetupState> = {}): SetupState {
       { key: "openrouter", name: "OpenRouter", about: "Many", detail: "Pay" },
       { key: "local", name: "This machine", about: "Yours", detail: "Free" },
     ],
-    rule: "The checker must be a different model.",
+    rule: "The checker must be a different model from the finder.",
     ...rest,
   };
 }
@@ -203,7 +203,10 @@ describe("starting a setup", () => {
 
   it("says why the first setup could not start, and tries again", async () => {
     const sent = serve(null, [
-      { error: "a setup is already in progress", status: 409 },
+      {
+        error: "a setup is already in progress, perhaps in another window",
+        status: 409,
+      },
       steps(),
     ]);
     await open();
@@ -230,7 +233,12 @@ describe("starting a setup", () => {
   it("says why a setup cannot start", async () => {
     serve(
       null,
-      [{ error: "a review is running. Set up when it has ended", status: 409 }],
+      [
+        {
+          error: "a review is running. Open the setup when it has finished",
+          status: 409,
+        },
+      ],
       ready,
     );
     await open();
@@ -426,7 +434,7 @@ describe("where the models run", () => {
     serve(steps({ ...openrouter, key: { ...setupKey, entered: 11 } }), []);
     const shown = render(<App hasToken />);
     expect(
-      await screen.findByText("A key of 11 characters is entered."),
+      await screen.findByText("You entered a key of 11 characters."),
     ).toBeInTheDocument();
     shown.unmount();
     serve(
@@ -439,7 +447,7 @@ describe("where the models run", () => {
     render(<App hasToken />);
     expect(
       await screen.findByText(
-        "A key of 12 characters ending in 9f2c is entered.",
+        "You entered a key of 12 characters, ending in 9f2c.",
       ),
     ).toBeInTheDocument();
     press("Enter another key");
@@ -791,7 +799,9 @@ describe("the models", () => {
     ).toBeInTheDocument();
     expect(within(check).getByText("ollama signin")).toBeInTheDocument();
     fireEvent.click(
-      within(check).getByRole("button", { name: "Send it again" }),
+      within(check).getByRole("button", {
+        name: "Send the test message again",
+      }),
     );
     expect(
       await within(check).findByText("Ollama is signed in."),
@@ -940,7 +950,7 @@ describe("the last steps", () => {
     const sent = serve(steps(last), [partly]);
     await open();
     press("Confirm and save");
-    expect(await screen.findByText(/not ready for a review yet/)).toBeVisible();
+    expect(await screen.findByText(/Reviews cannot run yet/)).toBeVisible();
     const row = screen.getByText(unsaved).closest(".row")!;
     expect(
       within(row as HTMLElement).getByText("trestle keys set NAME"),
@@ -1023,12 +1033,16 @@ describe("the last steps", () => {
 
   it("shows the newer setup when another window changed it", async () => {
     const sent = serve(steps(last), [
-      { error: "the setup changed in another window", status: 409 },
+      {
+        error:
+          "the setup was changed in another window. This page now shows the latest version; check it and try again",
+        status: 409,
+      },
     ]);
     await open();
     press("Confirm and save");
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "The setup changed in another window",
+      "The setup was changed in another window",
     );
     expect(sent).toHaveLength(1);
   });
@@ -1090,7 +1104,7 @@ describe("a saved setup", () => {
     press("Save");
     expect(change).toHaveFocus();
     press("Change: Spending limit");
-    press("Keep it");
+    press("Cancel");
     expect(change).toHaveFocus();
     press("Change: Spending limit");
     fireEvent.change(screen.getByLabelText("USD per month"), {
@@ -1187,7 +1201,13 @@ describe("late answers", () => {
     return {
       waiting,
       answer,
-      refuse: (path: string) => answer(path, new Error("this setup has ended")),
+      refuse: (path: string) =>
+        answer(
+          path,
+          new Error(
+            "this setup was closed, perhaps in another window. Open the setup again to continue",
+          ),
+        ),
     };
   }
 

@@ -3,6 +3,7 @@ package github
 import (
 	"encoding/json"
 	"errors"
+	"github.com/georgejieh/open-trestle/internal/wallclock"
 	"github.com/georgejieh/open-trestle/webhook"
 	"io"
 	"mime"
@@ -23,7 +24,7 @@ type Clock interface{ Now() time.Time }
 // SystemClock supplies the current UTC time.
 type SystemClock struct{}
 
-func (SystemClock) Now() time.Time { return time.Now().UTC() }
+func (SystemClock) Now() time.Time { return wallclock.Now() }
 
 // HTTPHandler verifies and durably stores GitHub deliveries before acknowledging them.
 type HTTPHandler struct {

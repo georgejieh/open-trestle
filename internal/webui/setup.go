@@ -113,10 +113,10 @@ func (s *Server) beginSetup() (opening *setup, done chan struct{}, refusal strin
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.setup != nil && (s.setup.busy || s.setup.state.Phase != "saved") {
-		return nil, nil, "a setup is already in progress"
+		return nil, nil, "a setup is already in progress, perhaps in another window"
 	}
 	if s.reviewing() {
-		return nil, nil, "a review is running. Set up when it has ended"
+		return nil, nil, "a review is running. Open the setup when it has finished"
 	}
 	s.endSetup()
 	ctx, cancel := context.WithCancel(s.ctx)
@@ -147,7 +147,7 @@ func (s *Server) cancelSetup(w http.ResponseWriter, r *http.Request) {
 		case s.setup == nil || s.setup.state.Session != request.Session:
 			return endedSetup
 		case s.savingSetup():
-			return "the setup is being saved"
+			return "the setup is being saved and cannot be canceled now"
 		}
 		s.endSetup()
 		return ""
@@ -160,7 +160,7 @@ func (s *Server) cancelSetup(w http.ResponseWriter, r *http.Request) {
 }
 
 // endedSetup refuses a request for a session that is over.
-const endedSetup = "this setup has ended"
+const endedSetup = "this setup was closed, perhaps in another window. Open the setup again to continue"
 
 // endSetup forgets the session; a request at work closes it when it ends. The
 // caller holds mu.
@@ -218,11 +218,11 @@ func (s *Server) beginSetupWork(form setupForm, saves func(phase string) bool, w
 	saving := saves(current.state.Phase)
 	switch {
 	case current.busy:
-		return nil, nil, "the setup is busy"
+		return nil, nil, "the setup is still working on your last change. Try again in a moment"
 	case current.state.Revision != form.Revision:
-		return nil, nil, "the setup changed in another window"
+		return nil, nil, "the setup was changed in another window. This page now shows the latest version; check it and try again"
 	case saving && s.reviewing():
-		return nil, nil, "a review is running. Save when it has ended"
+		return nil, nil, "a review is running. Save the setup when the review has finished"
 	}
 	done = make(chan struct{})
 	current.busy, current.saving, current.done = true, saving, done

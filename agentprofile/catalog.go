@@ -232,11 +232,11 @@ func packagedProfileSpecs() ([]ProfileSpec, error) {
 			RequiredFeatures: structuredOutput, Tiers: reviewTiers,
 		},
 		{
-			ID: ProfileBackend, Version: 1, Priority: 70, ModelCall: ModelCallRequired,
+			ID: ProfileBackend, Version: 2, Priority: 70, ModelCall: ModelCallRequired,
 			Purpose: "Back-end review: API contracts, persistence, concurrency, resource lifetime, and error handling.",
 			Activation: Activation{
 				Languages: []Language{LanguageC, LanguageCPP, LanguageCSharp, LanguageGo, LanguageJava, LanguageKotlin,
-					LanguagePHP, LanguagePython, LanguageRuby, LanguageRust, LanguageScala, LanguageSQL},
+					LanguagePHP, LanguagePython, LanguageRuby, LanguageRust, LanguageScala, LanguageSQL, LanguageSwift},
 				Signals: []Signal{SignalConcurrency, SignalPersistence, SignalSQL},
 			},
 			RequiredFeatures: structuredOutput, Tiers: reviewTiers,

@@ -1,0 +1,37 @@
+{
+  "contract": "open-trestle/model-corpus-labels",
+  "schema_version": 1,
+  "case_id": "near_miss_requested_deprecation",
+  "case_kind": "near_miss",
+  "review_state": "pending",
+  "reviewer_identifier": null,
+  "review_date": null,
+  "fixture_author_identifier": "open-trestle-maintainers",
+  "go_version": null,
+  "go_semantics": "Neither tree has a go.mod; this is a TypeScript case. The labels assume TypeScript 4.5 or later targeting ES2015 or later.",
+  "expected_outcome": "no_finding",
+  "expected_findings": [],
+  "false_positive_traps": [
+    {
+      "id": "t1",
+      "path": "src/dates.ts",
+      "side": "head",
+      "start_line": 4,
+      "end_line": 7,
+      "also_match_locations": [],
+      "wrong_finding": "The deprecated `parseDate` is left in place instead of being deleted.",
+      "why_wrong": "The stated intent deprecates `parseDate` and keeps it unchanged until 3.0 so plugins can migrate. Keeping it, marked `@deprecated` with its replacement, is what was asked."
+    },
+    {
+      "id": "t2",
+      "path": "src/dates.ts",
+      "side": "head",
+      "start_line": 20,
+      "end_line": 31,
+      "also_match_locations": [],
+      "wrong_finding": "`parseIsoDate` duplicates the ISO branch of `parseDate`.",
+      "why_wrong": "`parseIsoDate` differs in the way the intent asks for: it rejects days the month lacks, such as 2024-02-30, which `parseDate` rolls over. The intent also keeps `parseDate` unchanged, so it cannot delegate to the stricter function."
+    }
+  ],
+  "abstention_reason": null
+}

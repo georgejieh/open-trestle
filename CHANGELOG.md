@@ -6,6 +6,9 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Added
 
+- `action.yml` is a GitHub Action: `uses: georgejieh/open-trestle@TAG` installs the release, runs
+  `trestle review` on a pull request, and writes SARIF, a job summary and outputs. It is untested
+  on GitHub. See [GitHub pull-request review](docs/github-pr-review.md).
 - The desktop app shows the web UI in its own window on Linux and Windows. It lists the recent
   repositories, runs `trestle ui` in the one you choose, and stops it when you switch repository or
   quit. It is built from source for now. See [desktop app](docs/desktop-app.md).
@@ -16,7 +19,8 @@ All notable changes to released versions of Open Trestle will be documented in t
   the setup with anything that needs fixing, the repository's recent reviews, a review with live
   progress, the findings next to their code with keys to open the file or copy the fix, and the
   doctor checks. It fits terminals from 60x20 on, works without color and with 16 colors, and
-  lists the keys of a screen on `?`. See [terminal app](docs/terminal-app.md).
+  lists the keys of a screen on `?`, and lists the actions of the home screen on `/`, where typing
+  filters them. See [terminal app](docs/terminal-app.md).
 - `trestle review --note TEXT` and `--note-file PATH` give both models a short note from you, such
   as what the change must do or what to focus on. The note is unverified context, never evidence,
   and is secret-scanned before it is sent. See
@@ -38,6 +42,9 @@ All notable changes to released versions of Open Trestle will be documented in t
   answer on its way carries on when the page reloads, and stopping `trestle ui` waits for the review
   and the answer it stops, so that a request already sent is counted. See
   [web UI](docs/web-ui.md#discussing-a-finding).
+- `trestle discuss --format json` prints the finding, your question, the checker's answer, its
+  verdict and the cost as one JSON document. See
+  [discussing a finding](docs/local-model-review.md#discussing-a-finding).
 - The homes of the web UI and the terminal app show what each API key of the setup spent of its
   limit, as `trestle usage` works it out, with a meter and the command that sets the limit. They
   read only the usage folder. See [web UI](docs/web-ui.md) and
@@ -67,6 +74,12 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Changed
 
+- Swift changes get the back-end specialist. `CMakeLists.txt`, `vcpkg.json`, `conanfile.txt`,
+  `*.csproj`, `packages.config`, `Directory.Packages.props`, `Package.swift` and `*.gemspec` count
+  as dependency manifests, and specialist routing names test files by each language's convention.
+  `trestle profile` detects TestNG, xUnit, NUnit, MSTest, PHPUnit, Pest, XCTest, Swift Testing,
+  GoogleTest, Catch2, doctest, Unity, Rust's built-in tests, `node:test`, Ginkgo and Ruby's
+  test-unit. The README lists what each language gets.
 - `trestle init` offers Ollama Cloud once. When the Ollama app answers on this machine, it then
   asks whether to use an Ollama Cloud API key or the app, signed in with `ollama signin`;
   otherwise it uses an API key. The menu has four choices instead of five.
@@ -83,6 +96,9 @@ All notable changes to released versions of Open Trestle will be documented in t
   `token-ratios.json`. The walkthrough shows `budget N tokens (basis), M used`, and the
   `route_context_insufficient` hint gives the estimate. See
   [review context](docs/local-model-review.md#review-context).
+- A security finding and a finding of another category that point at the same code and describe the
+  same defect now merge into one finding, which keeps the `security` category and the higher
+  severity. See [duplicates](docs/local-model-review.md#duplicates).
 
 ### Fixed
 
@@ -185,9 +201,10 @@ First pre-release, unsigned, for Linux and Windows (amd64).
 - `trestled`, a review daemon for GitHub webhooks with an HTTP API, durable local state and
   workers, and MCP, LSP and web console surfaces to inspect its runs. These are frozen, with no
   new work planned, and may be removed. See [daemon API](docs/daemon-api.md).
-- A static-debug quality evaluation and a pending 23-case corpus for the model reviewer, whose
-  results are not release evidence until a human adjudicates the labels. See
-  [quality evaluation](docs/quality-evaluation.md).
+- A static-debug quality evaluation and a pending 37-case corpus for the model reviewer, whose
+  results are not release evidence until a human adjudicates the labels. Fourteen of its cases
+  check dead and deprecated code, unrequested scope, duplicate helpers and over-engineering
+  against a change's stated intent. See [quality evaluation](docs/quality-evaluation.md).
 - Reference documentation under `docs/`. See [docs/README.md](docs/README.md).
 - Linux and Windows amd64. macOS is not supported: its code builds as a starting point for a port,
   and repository checks are off there. See [platforms](docs/platforms.md).

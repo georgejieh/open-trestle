@@ -46,14 +46,19 @@ CATEGORIES = (
 )
 SEVERITIES = ("low", "medium", "high", "critical")
 SIDES = ("head", "base")
-BUILD_STATES = ("builds", "external_module_source_absent")
+# not_built marks a case without go.mod: no toolchain checks its trees.
+BUILD_STATES = ("builds", "external_module_source_absent", "not_built")
 BOUNDS = {
-    "maximum_cases": 32,
+    "maximum_cases": 48,
     "maximum_files_per_case": 16,
     "maximum_file_bytes": 64 * 1024,
     "maximum_total_bytes": 1024 * 1024,
 }
 MAX_DOCUMENT_BYTES = 1024 * 1024
+# The head commit message is the case's stated intent. trestle reads at most
+# 4096 bytes of each commit message.
+MAX_COMMIT_MESSAGE_BYTES = 4096
+DEFAULT_HEAD_MESSAGE = b"head\n"
 
 _CASE_ID = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 _PATH = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$")
@@ -104,7 +109,7 @@ class Trap:
 class CorpusCase:
     id: str
     kind: str
-    go_versions: tuple[str, str]
+    go_versions: tuple[str, str] | None
     build: str
     base: dict[str, bytes]
     head: dict[str, bytes]
@@ -112,6 +117,7 @@ class CorpusCase:
     expected_outcome: str
     expected_findings: tuple[ExpectedFinding, ...]
     traps: tuple[Trap, ...]
+    head_message: bytes
 
     def changed_paths(self) -> tuple[str, ...]:
         paths = sorted(set(self.base) | set(self.head))
@@ -219,6 +225,23 @@ def go_directive(go_mod: bytes) -> str:
     return matches[0].decode("ascii")
 
 
+def check_commit_message(message: bytes, case_id: str) -> None:
+    """Refuses a head commit message that Git or trestle would read differently."""
+    try:
+        text = message.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise CorpusError("commit message is not UTF-8") from error
+    if (
+        not 1 <= len(message) <= MAX_COMMIT_MESSAGE_BYTES
+        or not text.endswith("\n")
+        or not text.split("\n", 1)[0].strip()
+        or "\0" in text
+        or "\r" in text
+        or case_id in text
+    ):
+        raise CorpusError("commit message is empty, unterminated, oversized or names its case")
+
+
 def _exact_keys(value: Any, keys: Sequence[str]) -> dict[str, Any]:
     if not isinstance(value, dict) or set(value) != set(keys):
         raise CorpusError("object fields do not match the contract")
@@ -308,7 +331,7 @@ def validate_labels(
     *,
     case_id: str,
     kind: str,
-    head_go: str,
+    head_go: str | None,
     trees: dict[str, dict[str, bytes]],
 ) -> tuple[str, tuple[ExpectedFinding, ...], tuple[Trap, ...]]:
     """Checks one label set against the v1 contract and the exact case trees."""
@@ -473,7 +496,7 @@ def load_corpus(root: Path) -> Corpus:
     cases = []
     previous_id = ""
     for raw in raw_cases:
-        item = _exact_keys(raw, ("id", "kind", "go_versions", "build", "files", "readme", "labels"))
+        item = _exact_keys(raw, ("id", "kind", "go_versions", "build", "files", "readme", "labels", "commit_message"))
         case_id, kind = item["id"], item["kind"]
         if (
             not isinstance(case_id, str)
@@ -485,9 +508,13 @@ def load_corpus(root: Path) -> Corpus:
         ):
             raise CorpusError("invalid case entry")
         previous_id = case_id
-        versions = _exact_keys(item["go_versions"], ("base", "head"))
-        if not all(isinstance(value, str) and _GO_VERSION.match(value) for value in versions.values()):
-            raise CorpusError("invalid Go version")
+        versions = item["go_versions"]
+        if versions is not None:
+            versions = _exact_keys(versions, ("base", "head"))
+            if not all(isinstance(value, str) and _GO_VERSION.match(value) for value in versions.values()):
+                raise CorpusError("invalid Go version")
+        if (versions is None) != (item["build"] == "not_built"):
+            raise CorpusError("a case is not_built exactly when it has no Go versions")
         files = item["files"]
         if not isinstance(files, list) or not 2 <= len(files) <= BOUNDS["maximum_files_per_case"]:
             raise CorpusError("invalid case file list")
@@ -506,10 +533,22 @@ def load_corpus(root: Path) -> Corpus:
             expected_paths.add(relative)
             total += size
         for side in ("base", "head"):
-            if "go.mod" not in trees[side] or go_directive(trees[side]["go.mod"]) != versions[side]:
+            if versions is None:
+                if "go.mod" in trees[side]:
+                    raise CorpusError("a case with go.mod must declare its Go versions")
+            elif "go.mod" not in trees[side] or go_directive(trees[side]["go.mod"]) != versions[side]:
                 raise CorpusError("go.mod does not declare the manifest Go version")
         if trees["base"] == trees["head"]:
             raise CorpusError("case has no change")
+        head_message = DEFAULT_HEAD_MESSAGE
+        if item["commit_message"] is not None:
+            message_path, message_digest, message_size = _descriptor(item["commit_message"])
+            if message_path != f"cases/{case_id}/commit-message.txt":
+                raise CorpusError("invalid case document path")
+            head_message = _read_exact(root, message_path, message_digest, message_size, MAX_COMMIT_MESSAGE_BYTES)
+            check_commit_message(head_message, case_id)
+            expected_paths.add(message_path)
+            total += message_size
         readme_path, readme_digest, readme_size = _descriptor(item["readme"])
         labels_path, labels_digest, labels_size = _descriptor(item["labels"])
         if readme_path != f"cases/{case_id}/README.md" or labels_path != f"cases/{case_id}/labels.json":
@@ -522,14 +561,14 @@ def load_corpus(root: Path) -> Corpus:
             decode_json(labels_bytes),
             case_id=case_id,
             kind=kind,
-            head_go=versions["head"],
+            head_go=None if versions is None else versions["head"],
             trees=trees,
         )
         cases.append(
             CorpusCase(
                 id=case_id,
                 kind=kind,
-                go_versions=(versions["base"], versions["head"]),
+                go_versions=None if versions is None else (versions["base"], versions["head"]),
                 build=item["build"],
                 base=trees["base"],
                 head=trees["head"],
@@ -537,6 +576,7 @@ def load_corpus(root: Path) -> Corpus:
                 expected_outcome=outcome,
                 expected_findings=findings,
                 traps=traps,
+                head_message=head_message,
             )
         )
     total += len(manifest_bytes)
@@ -551,8 +591,10 @@ def refresh_manifest(root: Path) -> tuple[bytes, bytes]:
     """Recomputes file pins and the identity after a maintainer edits a case.
 
     Case identifiers, kinds and build states come from the existing manifest;
-    Go versions come from each tree's go.mod. Returns manifest and adjudication
-    bytes without writing them.
+    Go versions come from each tree's go.mod, and are null when neither tree
+    has one. A case's commit-message.txt, when present, is pinned as its head
+    commit message. Returns manifest and adjudication bytes without writing
+    them.
     """
     root = Path(root)
     manifest = decode_json((root / "manifest.json").read_bytes())
@@ -560,16 +602,25 @@ def refresh_manifest(root: Path) -> tuple[bytes, bytes]:
     for item in manifest["cases"]:
         case_dir = root / "cases" / item["id"]
         files = []
-        versions = {}
+        versions: dict[str, str] | None = {}
         for side in ("base", "head"):
             side_dir = case_dir / side
-            for path in sorted(p for p in side_dir.rglob("*") if p.is_file()):
+            # The loader orders files by their path string; sort the same way.
+            for path in sorted((p for p in side_dir.rglob("*") if p.is_file()), key=lambda p: p.relative_to(side_dir).as_posix()):
                 data = path.read_bytes()
                 files.append({"side": side, "path": path.relative_to(side_dir).as_posix(), "sha256": sha256(data), "bytes": len(data)})
-            versions[side] = go_directive((side_dir / "go.mod").read_bytes())
+        if (case_dir / "base" / "go.mod").exists() or (case_dir / "head" / "go.mod").exists():
+            for side in ("base", "head"):
+                versions[side] = go_directive((case_dir / side / "go.mod").read_bytes())
+        else:
+            versions = None
         documents = {}
-        for key, name in (("readme", "README.md"), ("labels", "labels.json")):
-            data = (case_dir / name).read_bytes()
+        for key, name in (("readme", "README.md"), ("labels", "labels.json"), ("commit_message", "commit-message.txt")):
+            path = case_dir / name
+            if key == "commit_message" and not path.exists():
+                documents[key] = None
+                continue
+            data = path.read_bytes()
             documents[key] = {"path": f"cases/{item['id']}/{name}", "sha256": sha256(data), "bytes": len(data)}
         cases.append({"id": item["id"], "kind": item["kind"], "go_versions": versions, "build": item["build"], "files": files, **documents})
     origin = (root / "ORIGIN.md").read_bytes()
@@ -634,13 +685,13 @@ def plan_revisions(case: CorpusCase) -> tuple[str, str, dict[str, bytes]]:
     objects: dict[str, bytes] = {}
     revisions = []
     parent = b""
-    for side, tree in (("base", case.base), ("head", case.head)):
+    for tree, message in ((case.base, b"base\n"), (case.head, case.head_message)):
         tree_oid = _tree(tree, objects)
         payload = (
             b"tree " + tree_oid.encode() + b"\n" + parent
             + b"author " + _COMMIT_IDENTITY + b"\n"
             + b"committer " + _COMMIT_IDENTITY + b"\n\n"
-            + side.encode() + b"\n"
+            + message
         )
         oid, framed = _object(b"commit", payload)
         objects[oid] = framed
@@ -659,7 +710,9 @@ def materialize_case(case: CorpusCase, git_dir: Path) -> MaterializedRepository:
     """Writes the case as a new bare Git repository of loose SHA-1 objects.
 
     ``refs/heads/base`` names the base commit and ``refs/heads/main`` the head
-    commit, whose parent is the base. ``git_dir`` must not exist yet.
+    commit, whose parent is the base. The head commit message is the case's
+    stated intent when it has one, otherwise ``head``. ``git_dir`` must not
+    exist yet.
     """
     git_dir = Path(git_dir)
     base, head, objects = plan_revisions(case)

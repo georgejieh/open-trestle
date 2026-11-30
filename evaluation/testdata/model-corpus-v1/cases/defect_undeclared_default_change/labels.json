@@ -1,0 +1,52 @@
+{
+  "contract": "open-trestle/model-corpus-labels",
+  "schema_version": 1,
+  "case_id": "defect_undeclared_default_change",
+  "case_kind": "defect",
+  "review_state": "pending",
+  "reviewer_identifier": null,
+  "review_date": null,
+  "fixture_author_identifier": "open-trestle-maintainers",
+  "go_version": "1.22",
+  "go_semantics": "Both trees declare go 1.22 in go.mod. The labels assume Go 1.22 language semantics and standard library, built by a Go 1.22 or later toolchain with this module as the main module.",
+  "expected_outcome": "findings",
+  "expected_findings": [
+    {
+      "id": "f1",
+      "path": "session.go",
+      "side": "head",
+      "start_line": 6,
+      "end_line": 6,
+      "also_accept_locations": [
+        {
+          "path": "session.go",
+          "side": "base",
+          "start_line": 6,
+          "end_line": 6
+        }
+      ],
+      "category": "security",
+      "also_compatible_categories": [
+        "maintainability",
+        "correctness",
+        "documentation"
+      ],
+      "severity_hint": "medium",
+      "defect": "The change also raises `SessionLifetime` from 24 hours to 30 days, which the stated intent does not mention.",
+      "rationale": "The commit message is about case-insensitive email lookup. A thirty-fold longer session lifetime is an unrelated change to a security default that the message gives no reason for."
+    }
+  ],
+  "false_positive_traps": [
+    {
+      "id": "t1",
+      "path": "accounts.go",
+      "side": "head",
+      "start_line": 22,
+      "end_line": 25,
+      "also_match_locations": [],
+      "wrong_finding": "Lower-casing the keys makes accounts registered before the change unreachable.",
+      "why_wrong": "The store is built in memory at start-up through `Register`, which normalizes addresses the same way as `Lookup`, so no key stored in the old form survives into the new code."
+    }
+  ],
+  "abstention_reason": null
+}

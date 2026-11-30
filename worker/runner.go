@@ -11,6 +11,7 @@ import (
 
 	"github.com/georgejieh/open-trestle/audit"
 	"github.com/georgejieh/open-trestle/controlplane"
+	"github.com/georgejieh/open-trestle/internal/wallclock"
 )
 
 const (
@@ -572,7 +573,7 @@ func sameLeaseAuthority(previous, renewed controlplane.TaskLease) bool {
 
 type systemClock struct{}
 
-func (systemClock) Now() time.Time { return time.Now().UTC() }
+func (systemClock) Now() time.Time { return wallclock.Now() }
 
 type conflictError interface {
 	StatusCode() int

@@ -151,6 +151,23 @@ func TestDirectReviewCarriesTheReviewerNote(t *testing.T) {
 	}
 }
 
+// A review without a note has no note in the walkthrough's JSON.
+func TestDirectReviewWithoutANoteHasNoNoteInTheWalkthrough(t *testing.T) {
+	f := newRmModelFixture(t, rmModelFixtureOptions{})
+	s := rmSession(t, rmOptions(t, f, rmNewClock()))
+	result, err := s.Run(context.Background(), rmPrepare(t, s, f, "no-note"))
+	if err != nil || result.wire.RunStatus != "succeeded" {
+		t.Fatalf("review run: %v", err)
+	}
+	walk := result.wire.Walkthrough
+	if walk == nil || walk.StatedIntent == nil {
+		t.Fatalf("walkthrough = %+v", walk)
+	}
+	if encoded, err := json.Marshal(walk.StatedIntent); err != nil || bytes.Contains(encoded, []byte(`"note`)) {
+		t.Fatalf("walkthrough JSON = %s, %v", encoded, err)
+	}
+}
+
 // An unchanged base intent document reaches the finder as repository_context,
 // and the change features record its path, never its text, as a linked doc.
 func TestDirectReviewRecordsDeclaredIntentDocument(t *testing.T) {

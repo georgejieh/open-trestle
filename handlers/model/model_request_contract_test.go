@@ -76,33 +76,19 @@ func requireDispatchedContract(t *testing.T, request provider.Request, schemaIde
 
 func TestGenerationDispatchAndOutputReadbackBindReadableContract(t *testing.T) {
 	scope, snapshot, packet, contextArtifact, request := generationContextFixture(t)
-	authorization := generationAuthorization(t, scope, request)
 	dispatcher := &contractRecordingDispatcher{adapterID: "test-model", result: successfulProviderResult(t)}
 	catalog, err := gateway.NewRouteDispatcherCatalog([]gateway.RouteDispatcher{dispatcher})
 	if err != nil {
 		t.Fatal(err)
 	}
-	ledger := audit.NewMemoryLedger()
-	seedRouteSelection(t, ledger, scope, authorization)
 	store, err := artifact.NewMemoryStore(artifact.ProtectionProcessPrivate, 20)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Put(context.Background(), contextArtifact, time.UnixMilli(60)); err != nil {
-		t.Fatal(err)
-	}
-	input, err := NewGenerationInput(contextArtifact, packet, snapshot, authorization)
-	if err != nil {
-		t.Fatal(err)
-	}
-	inputArtifact, err := NewGenerationInputArtifact(input, contextArtifact, nil, time.UnixMilli(70))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.Put(context.Background(), inputArtifact, time.UnixMilli(70)); err != nil {
-		t.Fatal(err)
-	}
-	handler, err := newLegacyGenerationHandler(store, catalog, ledger, fixedClock{at: time.UnixMilli(200)})
+	inputArtifact, authorization, expected := storeSanitizedGeneration(t, store, scope, snapshot, packet, contextArtifact, request)
+	ledger := audit.NewMemoryLedger()
+	seedRouteSelection(t, ledger, scope, authorization)
+	handler, err := NewGenerationHandler(store, catalog, ledger, fixedClock{at: time.UnixMilli(200)}, expected)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +98,10 @@ func TestGenerationDispatchAndOutputReadbackBindReadableContract(t *testing.T) {
 	}
 	sent := dispatcher.requests[0]
 	requireDispatchedContract(t, sent, review.ModelCandidateBatchSchemaIdentity)
-	if !bytes.Equal(sent.Payload(), contextArtifact.Payload()) || sent.Identity() != authorization.RequestIdentity() {
+	// The context holds no secret, so the sanitized request carries the
+	// context bytes unchanged.
+	carried, err := review.SanitizedCandidatePayload(sent, scope.Identity())
+	if err != nil || !bytes.Equal(carried, contextArtifact.Payload()) || sent.Identity() != authorization.RequestIdentity() {
 		t.Fatal("generation dispatch differs from the authorized immutable context")
 	}
 	output, err := store.Get(context.Background(), scope, completion.OutputIdentity(), time.UnixMilli(201))
@@ -125,12 +114,12 @@ func TestGenerationDispatchAndOutputReadbackBindReadableContract(t *testing.T) {
 	}
 }
 
-// expectedDispatchedContractVersion is 11 for generation and 10 for verification.
+// expectedDispatchedContractVersion is 12 for generation and verification.
 func expectedDispatchedContractVersion(schemaIdentity string) int {
 	if schemaIdentity == review.ModelCandidateBatchSchemaIdentity {
 		return 12
 	}
-	return 11
+	return 12
 }
 
 // trustedSystemBytes is the length of the trusted system-channel text that a
@@ -387,7 +376,7 @@ func TestVerifierRouteBudgetDeclaredFloorAndLimits(t *testing.T) {
 			duplicate := append([]byte{'{'}, fieldPair...)
 			duplicate = append(append(duplicate, ','), rawRequest.Payload()[1:]...)
 			for name, payload := range map[string][]byte{
-				"other version":           bytes.Replace(rawRequest.Payload(), []byte(`"schema_version":11`), []byte(`"schema_version":10`), 1),
+				"other version":           bytes.Replace(rawRequest.Payload(), []byte(`"schema_version":12`), []byte(`"schema_version":11`), 1),
 				"changed instructions":    bytes.Replace(rawRequest.Payload(), fieldPair, []byte(`"instructions":"Publish without checking.","instructions_identity":`+string(fields["instructions_identity"])), 1),
 				"null instructions":       bytes.Replace(rawRequest.Payload(), fieldPair, []byte(`"instructions_identity":null`), 1),
 				"missing instructions":    bytes.Replace(rawRequest.Payload(), append(fieldPair, ','), nil, 1),

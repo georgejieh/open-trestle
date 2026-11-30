@@ -116,7 +116,7 @@ func TestDoctorPassesAHealthySetupAndChangesNothing(t *testing.T) {
 		"Open Trestle · doctor",
 		"Install", "✓ Version development build", "✓ Scanner found, and it matches the SHA-256", "✓ Platform linux/amd64, supported",
 		"Repository", "(on branch review)", "✓ Branch default branch main", "✓ History complete", "✓ Changes clean",
-		"Setup", "✓ Folder loads from ~/.local/state/open-trestle/", "✓ Provider Ollama Cloud (https://ollama.com/v1)", "✓ Models finder gemma4:31b · checker qwen3.5:397b", "✓ Route ready",
+		"Setup", "✓ Folder loads from ~/.local/state/open-trestle/", "✓ Provider Ollama Cloud (https://ollama.com/v1)", "✓ Models finder gemma4:31b · checker qwen3.5:397b", "✓ Settings ready",
 		"Keys", "✓ Key OPEN_TRESTLE_PROVIDER_REMOTE_TEST from the environment · "+keysMaskedSuffix(remoteTestKey),
 		"Spending", "– Spending $0.00 recorded this month; no limit set", "-> trestle usage set --credential-env OPEN_TRESTLE_PROVIDER_REMOTE_TEST --limit USD",
 		"Repository checks", "✓ Checks on: each review", "✓ Sandbox available here",

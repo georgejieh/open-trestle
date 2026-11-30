@@ -14,6 +14,7 @@ import (
 	"github.com/georgejieh/open-trestle/diagnostics"
 	publication "github.com/georgejieh/open-trestle/handlers/publication"
 	sourcehandler "github.com/georgejieh/open-trestle/handlers/source"
+	"github.com/georgejieh/open-trestle/internal/wallclock"
 )
 
 var ErrInvalidLocalFinalDiagnosticProjection = errors.New("invalid local final diagnostic projection")
@@ -94,7 +95,7 @@ func (p *LocalFinalDiagnosticProjector) Project(ctx context.Context, state contr
 	if analysisID != "" && changeID == "" || verificationID != "" && analysisID == "" {
 		return ErrInvalidLocalFinalDiagnosticProjection
 	}
-	at := time.Now().UTC()
+	at := wallclock.Now()
 	if p.clock != nil {
 		at = p.clock.Now().UTC()
 	}

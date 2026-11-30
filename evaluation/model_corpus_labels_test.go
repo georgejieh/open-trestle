@@ -62,6 +62,11 @@ func TestModelCorpusLabelsSchemaAdmitsOnlyPendingConsistentLabels(t *testing.T) 
 	if err := check(abstention); err != nil {
 		t.Fatalf("valid abstention refused: %v", err)
 	}
+	withoutGoMod := syntheticModelCorpusLabels()
+	withoutGoMod["go_version"], withoutGoMod["go_semantics"] = nil, "Synthetic Python case."
+	if err := check(withoutGoMod); err != nil {
+		t.Fatalf("valid case without go.mod refused: %v", err)
+	}
 	tests := map[string]func(map[string]any){
 		"reviewed":                func(v map[string]any) { v["review_state"] = "adjudicated" },
 		"reviewer":                func(v map[string]any) { v["reviewer_identifier"] = "someone" },
@@ -79,6 +84,8 @@ func TestModelCorpusLabelsSchemaAdmitsOnlyPendingConsistentLabels(t *testing.T) 
 			v["case_kind"], v["expected_outcome"], v["expected_findings"] = "abstention", "abstention", []any{}
 		},
 		"reason on a finding case": func(v map[string]any) { v["abstention_reason"] = "Not applicable." },
+		"go version spelled":       func(v map[string]any) { v["go_version"] = "go1.22" },
+		"missing go version":       func(v map[string]any) { delete(v, "go_version") },
 		"unknown category":         func(v map[string]any) { v["expected_findings"].([]any)[0].(map[string]any)["category"] = "naming" },
 		"unknown side":             func(v map[string]any) { v["expected_findings"].([]any)[0].(map[string]any)["side"] = "both" },
 		"zero line":                func(v map[string]any) { v["expected_findings"].([]any)[0].(map[string]any)["start_line"] = 0 },
@@ -123,11 +130,18 @@ func TestModelCorpusV1LabelsSatisfyThePublishedSchema(t *testing.T) {
 		ReviewState    string `json:"review_state"`
 		LabelsContract string `json:"labels_contract"`
 		Cases          []struct {
-			ID     string `json:"id"`
-			Kind   string `json:"kind"`
+			ID         string `json:"id"`
+			Kind       string `json:"kind"`
+			Build      string `json:"build"`
+			GoVersions *struct {
+				Head string `json:"head"`
+			} `json:"go_versions"`
 			Labels struct {
 				Path string `json:"path"`
 			} `json:"labels"`
+			CommitMessage *struct {
+				Path string `json:"path"`
+			} `json:"commit_message"`
 		} `json:"cases"`
 	}
 	if err := json.Unmarshal(encoded, &manifest); err != nil || manifest.ReviewState != "pending" || manifest.LabelsContract != modelCorpusLabelsSchema || len(manifest.Cases) == 0 {
@@ -138,6 +152,7 @@ func TestModelCorpusV1LabelsSatisfyThePublishedSchema(t *testing.T) {
 		t.Fatalf("labels files=%d, manifest cases=%d (%v)", len(listed), len(manifest.Cases), err)
 	}
 	kinds := map[string]int{}
+	withoutGoMod, withIntent := 0, 0
 	for _, item := range manifest.Cases {
 		labels, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(item.Labels.Path)))
 		if err != nil {
@@ -147,11 +162,31 @@ func TestModelCorpusV1LabelsSatisfyThePublishedSchema(t *testing.T) {
 			t.Fatalf("%s: %v", item.ID, err)
 		}
 		var identity struct {
-			CaseID   string `json:"case_id"`
-			CaseKind string `json:"case_kind"`
+			CaseID    string  `json:"case_id"`
+			CaseKind  string  `json:"case_kind"`
+			GoVersion *string `json:"go_version"`
 		}
 		if json.Unmarshal(labels, &identity) != nil || identity.CaseID != item.ID || identity.CaseKind != item.Kind {
 			t.Fatalf("%s: labels name case %q of kind %q", item.ID, identity.CaseID, identity.CaseKind)
+		}
+		// A case without go.mod has no Go versions, no Go label version and no
+		// build claim; every other case labels its head go directive.
+		if item.GoVersions == nil {
+			withoutGoMod++
+			if identity.GoVersion != nil || item.Build != "not_built" {
+				t.Fatalf("%s: a case without go.mod has a label go_version or build %q", item.ID, item.Build)
+			}
+		} else if identity.GoVersion == nil || *identity.GoVersion != item.GoVersions.Head || item.Build == "not_built" {
+			t.Fatalf("%s: labels do not name the head go directive %q", item.ID, item.GoVersions.Head)
+		}
+		if item.CommitMessage != nil {
+			withIntent++
+			if item.CommitMessage.Path != "cases/"+item.ID+"/commit-message.txt" {
+				t.Fatalf("%s: commit message at %q", item.ID, item.CommitMessage.Path)
+			}
+			if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(item.CommitMessage.Path))); err != nil {
+				t.Fatal(err)
+			}
 		}
 		kinds[item.Kind]++
 	}
@@ -159,5 +194,8 @@ func TestModelCorpusV1LabelsSatisfyThePublishedSchema(t *testing.T) {
 		if kinds[kind] == 0 {
 			t.Fatalf("corpus has no %s case", kind)
 		}
+	}
+	if withoutGoMod == 0 || withIntent == 0 {
+		t.Fatalf("corpus has %d cases without go.mod and %d with a stated intent", withoutGoMod, withIntent)
 	}
 }

@@ -254,10 +254,10 @@ export function Chat({
           !pending &&
           chat.problem === "" && (
             <p className="muted">
-              Ask why this is a problem, or say what the checker could not know
-              and re-check the finding with it. The checker can confirm the
-              finding or withdraw it; it never adds one, and the review's result
-              stays as it was.
+              Ask why this is a problem, or tell the checker something it could
+              not know and ask it to check the finding again. The checker can
+              confirm or withdraw this finding, but it never adds new ones, and
+              the review's result does not change.
             </p>
           )
         )}
@@ -324,7 +324,7 @@ export function Chat({
             aria-describedby={`${countId} ${sentId}`}
             placeholder={
               pending
-                ? "You can write again when the answer is here."
+                ? "You can write again once the checker answers."
                 : "Ask about this finding, or add context for the checker."
             }
             value={draft}
@@ -337,9 +337,10 @@ export function Chat({
             }}
           />
           <p className="caption" id={sentId}>
-            Sends your message, the earlier ones, the finding, its code and
-            related source of this review to the checker's provider, after the
-            secret scan.{destination !== "" && ` Runs on: ${destination}.`}
+            Sending shares your message, the earlier messages, the finding and
+            the related source from this review with the checker's provider,
+            after a scan for secrets.
+            {destination !== "" && ` The checker runs on ${destination}.`}
           </p>
           <div className="actions chat-actions">
             {pending ? (
@@ -359,7 +360,7 @@ export function Chat({
                   disabled={!ready}
                   onClick={() => send(true)}
                 >
-                  Re-check with this
+                  Send and re-check
                 </button>
                 <button
                   type="submit"

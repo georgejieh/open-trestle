@@ -1,0 +1,33 @@
+{
+  "contract": "open-trestle/model-corpus-labels",
+  "schema_version": 1,
+  "case_id": "defect_tombstone_comment",
+  "case_kind": "defect",
+  "review_state": "pending",
+  "reviewer_identifier": null,
+  "review_date": null,
+  "fixture_author_identifier": "open-trestle-maintainers",
+  "go_version": null,
+  "go_semantics": "Neither tree has a go.mod; this is a C# case. The labels assume C# 10 or later on .NET 6 or later, with file-scoped namespaces and records.",
+  "expected_outcome": "findings",
+  "expected_findings": [
+    {
+      "id": "f1",
+      "path": "src/ImportService.cs",
+      "side": "head",
+      "start_line": 17,
+      "end_line": 18,
+      "also_accept_locations": [],
+      "category": "maintainability",
+      "also_compatible_categories": [
+        "documentation",
+        "style"
+      ],
+      "severity_hint": "low",
+      "defect": "The change replaces `ImportCsv` with a comment saying that it was removed, instead of deleting it without a trace.",
+      "rationale": "The comment describes code that no longer exists and will go stale; a removal belongs in the commit message or a changelog. `LegacyCsvImporter.cs` is deleted in the same change, so nothing else in the code still refers to the old importer."
+    }
+  ],
+  "false_positive_traps": [],
+  "abstention_reason": null
+}

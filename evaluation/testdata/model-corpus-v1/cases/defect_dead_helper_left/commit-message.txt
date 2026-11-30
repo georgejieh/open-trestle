@@ -1,0 +1,4 @@
+Round discounted prices with Decimal
+
+Float rounding turns 2.675 into 2.67. Compute the discounted price in
+Decimal and round half up to cents in apply_discount.

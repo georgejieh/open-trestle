@@ -82,7 +82,7 @@ func (s *Server) beginTurn(request reviewapp.DiscussionRequest) (state turnState
 		return turnState{}, "the checker is answering another message"
 	}
 	if s.savingSetup() {
-		return turnState{}, "the setup is being saved"
+		return turnState{}, "the setup is being saved. Send your message when saving has finished"
 	}
 	ctx, cancel := context.WithCancel(s.ctx)
 	started := &turn{id: randomID(), request: request, started: time.Now().UTC(), cancel: cancel, done: make(chan struct{})}

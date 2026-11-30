@@ -11,7 +11,7 @@ function standing(key: KeySpending): string {
   if (key.state === "fail") {
     return `${used}, ${key.percent > 100 ? "over" : "at"} the limit. No review starts until you raise it or the ${key.period} ends.`;
   }
-  return key.state === "attention" ? `${used}, past an alert` : used;
+  return key.state === "attention" ? `${used}, above an alert level` : used;
 }
 
 function Key({
@@ -75,8 +75,8 @@ function Key({
             <p className="caption">
               {plural(
                 unreported,
-                "review counts at its reserved cost, because its usage was not reported.",
-                "reviews count at their reserved cost, because their usage was not reported.",
+                "review is counted at the most it could have cost, because the provider did not report its usage.",
+                "reviews are counted at the most they could have cost, because the provider did not report their usage.",
               )}
             </p>
           )}
@@ -104,7 +104,9 @@ export function SpendingCard({ keys }: { keys: KeySpending[] }) {
         ))}
       </ul>
       {keys.some((key) => !key.problem) && (
-        <p className="caption">An upper-bound estimate, not a bill.</p>
+        <p className="caption">
+          These totals are upper-bound estimates, not a bill.
+        </p>
       )}
     </section>
   );

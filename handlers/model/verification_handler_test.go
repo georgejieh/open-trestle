@@ -93,17 +93,13 @@ func completedGenerationFixture(t *testing.T) (audit.ReviewScope, *artifact.Memo
 func completedGenerationFixtureWithDispatch(t *testing.T, dispatch gateway.RouteDispatchResult) (audit.ReviewScope, *artifact.MemoryStore, audit.Ledger, artifact.Artifact, artifact.Artifact, artifact.Artifact, GenerationResult) {
 	t.Helper()
 	scope, snapshot, packet, contextArtifact, providerRequest := generationContextFixture(t)
-	authorization := generationAuthorization(t, scope, providerRequest)
 	dispatcher := &recordingDispatcher{adapterID: "test-model", result: dispatch}
 	catalog, _ := gateway.NewRouteDispatcherCatalog([]gateway.RouteDispatcher{dispatcher})
+	store, _ := artifact.NewMemoryStore(artifact.ProtectionProcessPrivate, 30)
+	inputArtifact, authorization, expected := storeSanitizedGeneration(t, store, scope, snapshot, packet, contextArtifact, providerRequest)
 	ledger := audit.NewMemoryLedger()
 	seedRouteSelection(t, ledger, scope, authorization)
-	store, _ := artifact.NewMemoryStore(artifact.ProtectionProcessPrivate, 30)
-	_, _ = store.Put(context.Background(), contextArtifact, time.UnixMilli(60))
-	handler, _ := newLegacyGenerationHandler(store, catalog, ledger, fixedClock{at: time.UnixMilli(200)})
-	input, _ := NewGenerationInput(contextArtifact, packet, snapshot, authorization)
-	inputArtifact, _ := NewGenerationInputArtifact(input, contextArtifact, []string{strings.Repeat("4", 64)}, time.UnixMilli(70))
-	_, _ = store.Put(context.Background(), inputArtifact, time.UnixMilli(70))
+	handler, _ := NewGenerationHandler(store, catalog, ledger, fixedClock{at: time.UnixMilli(200)}, expected)
 	completion := handler.Execute(context.Background(), generationTaskRequest(t, scope, inputArtifact.Identity(), handler.HandlerIdentity(), 1))
 	if completion.Status() != controlplane.TaskCompletionSucceeded {
 		t.Fatalf("generation=%#v", completion)

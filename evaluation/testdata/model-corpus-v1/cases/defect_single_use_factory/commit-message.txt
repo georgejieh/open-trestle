@@ -1,0 +1,4 @@
+Export the report table as CSV
+
+Add Report::writeCsv so the monthly totals can be opened in a
+spreadsheet.

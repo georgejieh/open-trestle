@@ -1,7 +1,7 @@
 {
   "contract": "open-trestle/model-corpus-adjudication",
   "schema_version": 1,
-  "corpus_identity": "33cced6dcc2c32c6513084335df4d60931f426e3d8aabf648552339ca35ea36a",
+  "corpus_identity": "b0df7e48b2a389221560d20f417aeebf48a3f997b7d4ea4fbe7d76a15e9f1d2e",
   "review_state": "pending",
   "method": "independent_human_review",
   "decision": "pending",

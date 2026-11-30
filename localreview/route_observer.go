@@ -23,9 +23,10 @@ const maxObservedRouteUsages = 64
 // result the adapter already returned; it never changes the result, request,
 // or routing, and it records no content.
 type routeFailureObserver struct {
-	mu       sync.Mutex
-	failures map[gateway.RouteFailureClass]bool
-	attempts map[string]observedAttempt
+	mu        sync.Mutex
+	failures  map[gateway.RouteFailureClass]bool
+	attempts  map[string]observedAttempt
+	estimates map[string]uint64
 	// shortfall is the first planning refusal of the run that named a route
 	// context shortfall.
 	shortfall *gateway.RouteContextShortfall
@@ -170,10 +171,29 @@ func (o *routeFailureObserver) spent() SpendObservation {
 
 // observedAttempt is one dispatch's reported usage and the actual cost that
 // gateway.ReconcileAuthorizedRouteAttemptCost settles from it: the same
-// provider.CalculateActualRouteCost over the authorization's pricing.
+// provider.CalculateActualRouteCost over the authorization's pricing. estimate
+// is the input tokens the session's estimator expected before the dispatch,
+// when estimated.
 type observedAttempt struct {
-	usage provider.RouteTokenUsage
-	cost  provider.RouteActualCost
+	usage     provider.RouteTokenUsage
+	cost      provider.RouteActualCost
+	estimate  uint64
+	estimated bool
+}
+
+// recordEstimate keeps the input tokens the session's estimator expects for an
+// authorization's request before it is sent: the bytes its reservation
+// measured at the route's current ratio.
+func (o *routeFailureObserver) recordEstimate(authorization gateway.RouteAttemptAuthorization) {
+	estimate := o.tokens.Ratio(authorization.RouteReference()).Estimate(uint64(authorization.CostBudget().EstimatedInputTokens()))
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.estimates == nil {
+		o.estimates = map[string]uint64{}
+	}
+	if len(o.estimates) < maxObservedRouteUsages {
+		o.estimates[authorization.Identity()] = estimate
+	}
 }
 
 func unknownObservedAttempt() observedAttempt {
@@ -214,8 +234,22 @@ func (o *routeFailureObserver) record(authorization string, capability provider.
 	}
 }
 
-// dispatchedAttempt returns the attempt observed for an authorization and
-// whether an adapter result was observed for it at all.
+// observedTokens sums the usage and estimates of every dispatch the run
+// observed.
+func (o *routeFailureObserver) observedTokens() TokenCount {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	var tally tokenTally
+	for authorization, attempt := range o.attempts {
+		attempt.estimate, attempt.estimated = o.estimates[authorization]
+		tally.add(attempt.usage, true, attempt)
+	}
+	return tally.count()
+}
+
+// dispatchedAttempt returns the attempt observed for an authorization, with
+// its estimate when one was recorded, and whether an adapter result was
+// observed for it at all.
 func (o *routeFailureObserver) dispatchedAttempt(authorization string) (observedAttempt, bool) {
 	if o == nil {
 		return unknownObservedAttempt(), false
@@ -224,9 +258,10 @@ func (o *routeFailureObserver) dispatchedAttempt(authorization string) (observed
 	defer o.mu.Unlock()
 	attempt, ok := o.attempts[authorization]
 	if !ok {
-		return unknownObservedAttempt(), false
+		attempt = unknownObservedAttempt()
 	}
-	return attempt, true
+	attempt.estimate, attempt.estimated = o.estimates[authorization]
+	return attempt, ok
 }
 
 func (o *routeFailureObserver) reset() {
@@ -234,6 +269,7 @@ func (o *routeFailureObserver) reset() {
 	defer o.mu.Unlock()
 	o.failures = nil
 	o.attempts = nil
+	o.estimates = nil
 	o.shortfall = nil
 	o.last = 0
 	o.lastOpenRouter = false
@@ -369,6 +405,7 @@ type observedRouteDispatcher struct {
 }
 
 func (d observedRouteDispatcher) DispatchRoute(ctx context.Context, request gateway.RouteDispatchRequest) gateway.RouteDispatchResult {
+	d.observer.recordEstimate(request.Authorization())
 	d.observer.started(request.Authorization())
 	result := d.RouteDispatcher.DispatchRoute(ctx, request)
 	d.observer.record(request.Authorization().Identity(), request.Request().Capability(), request.Authorization().Pricing(), result)
@@ -388,6 +425,7 @@ type observedSanitizedRouteDispatcher struct {
 }
 
 func (d observedSanitizedRouteDispatcher) DispatchSanitizedRoute(ctx context.Context, request gateway.RouteDispatchRequest, proof modelhandler.SanitizedDispatchProof) gateway.RouteDispatchResult {
+	d.observer.recordEstimate(request.Authorization())
 	d.observer.started(request.Authorization())
 	result := d.sanitized.DispatchSanitizedRoute(ctx, request, proof)
 	d.observer.record(request.Authorization().Identity(), request.Request().Capability(), request.Authorization().Pricing(), result)

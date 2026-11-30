@@ -43,6 +43,10 @@ const maxAuthoredBytes = 12 << 10
 // model-written check can add to.
 var testFrameworks = map[Format]string{FormatGoJSON: "go_test", FormatJUnit: "pytest", FormatUnittest: "unittest"}
 
+// AuthoredFramework returns the framework of the model-written checks that
+// can add to this check's tests, or "" when none can.
+func (c Check) AuthoredFramework() string { return testFrameworks[c.Format] }
+
 // Authored is one model-written test file: its framework, the
 // slash-separated folder of the finding it demonstrates, and its text.
 type Authored struct {

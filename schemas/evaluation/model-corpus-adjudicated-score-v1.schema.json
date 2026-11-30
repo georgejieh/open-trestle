@@ -105,17 +105,17 @@
         "case_count": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 32
+          "maximum": 48
         },
         "confirmed_count": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 32
+          "maximum": 48
         },
         "excluded_count": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 32
+          "maximum": 48
         }
       },
       "description": "The imported record, by the operator-pinned SHA-256 of its exact bytes. The reviewer identifier and review date are bound by that digest and not repeated here."
@@ -162,7 +162,7 @@
     },
     "cases": {
       "type": "array",
-      "maxItems": 32,
+      "maxItems": 48,
       "items": {
         "$ref": "#/$defs/case"
       },
@@ -170,7 +170,7 @@
     },
     "excluded_cases": {
       "type": "array",
-      "maxItems": 32,
+      "maxItems": 48,
       "items": {
         "$ref": "#/$defs/excluded_case"
       },
@@ -646,6 +646,9 @@
             },
             "cached_input_tokens": {
               "$ref": "#/$defs/token_number"
+            },
+            "estimated_input_tokens": {
+              "$ref": "#/$defs/token_number"
             }
           }
         },
@@ -662,11 +665,14 @@
             },
             "route_attempts": {
               "$ref": "#/$defs/token_number"
+            },
+            "estimated_input_tokens": {
+              "$ref": "#/$defs/token_number"
             }
           }
         }
       ],
-      "description": "Provider-reported tokens summed over route attempts. The counts are present only when every summed attempt reported usage; an unknown count is never zero. input_tokens includes cached_input_tokens."
+      "description": "Provider-reported tokens summed over route attempts. The counts are present only when every summed attempt reported usage; an unknown count is never zero. input_tokens includes cached_input_tokens. estimated_input_tokens is the input the host estimated before sending the summed attempts, present only when every one has an estimate."
     },
     "token_number": {
       "type": "integer",
@@ -696,6 +702,9 @@
           "$ref": "#/$defs/token_number"
         },
         "cached_input_tokens": {
+          "$ref": "#/$defs/token_number"
+        },
+        "estimated_input_tokens": {
           "$ref": "#/$defs/token_number"
         },
         "generation": {

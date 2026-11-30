@@ -1,0 +1,40 @@
+ ◆ Open Trestle  Commands
+ ╭─ Commands ───────────────────────────────────────────────╮
+ │ / type to filter                                         │
+ │                                                          │
+ │   r  Review this branch                                  │
+ │ ▌ f  Open the findings of the last review                │
+ │   s  Set up or check this repository                     │
+ │   k  Manage API keys                                     │
+ │   u  Show spending and limits                            │
+ │   d  Run the doctor checks                               │
+ │   U  Update Open Trestle                                 │
+ │   ?  Show the keys of this screen                        │
+ │   q  Quit                                                │
+ ╰──────────────────────────────────────────────────────────╯
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ ↑ ↓ choose  enter run  esc close

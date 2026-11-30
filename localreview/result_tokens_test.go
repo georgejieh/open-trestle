@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -97,6 +99,54 @@ func TestAccountRouteAttemptsSumsTokensAndSettledCost(t *testing.T) {
 	}
 }
 
+func TestAccountRouteAttemptsSumsTheEstimatesMadeBeforeDispatch(t *testing.T) {
+	stage := func(id string) tokenStage {
+		if strings.HasPrefix(id, "generation") {
+			return tokenStageGeneration
+		}
+		return tokenStageVerification
+	}
+	usage := observerUsage(t, 100, 10, 0)
+	observed := map[string]observedAttempt{
+		"generation":     {usage: usage, estimate: 120, estimated: true},
+		"verification":   {usage: usage, estimate: 80, estimated: true},
+		"verification-2": {usage: usage, estimate: 90, estimated: true},
+		"verification-3": {usage: usage},
+	}
+	lookup := func(id string) (observedAttempt, bool) { value, ok := observed[id]; return value, ok }
+	settled := func(string) bool { return true }
+	for _, test := range []struct {
+		name                            string
+		claims                          []string
+		total, generation, verification string
+	}{
+		{"every attempt estimated", []string{"generation", "verification", "verification-2"}, "290", "120", "170"},
+		{"one attempt without an estimate", []string{"generation", "verification", "verification-3"}, "", "120", ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			tokens := accountRouteAttempts(test.claims, nil, stage, lookup, settled).tokens
+			for _, count := range []struct {
+				value *uint64
+				want  string
+			}{{tokens.EstimatedInputTokens, test.total}, {tokens.Generation.EstimatedInputTokens, test.generation}, {tokens.Verification.EstimatedInputTokens, test.verification}} {
+				got := ""
+				if count.value != nil {
+					got = fmt.Sprint(*count.value)
+				}
+				if got != count.want {
+					t.Fatalf("estimates = %v %v %v", tokens.EstimatedInputTokens, tokens.Generation.EstimatedInputTokens, tokens.Verification.EstimatedInputTokens)
+				}
+			}
+		})
+	}
+}
+
+var estimatedTokens = regexp.MustCompile(`,"estimated_input_tokens":[0-9]+`)
+
+// withoutEstimates removes the estimates from encoded token counts, whose
+// values follow the request bytes.
+func withoutEstimates(encoded []byte) []byte { return estimatedTokens.ReplaceAll(encoded, nil) }
+
 // tokenResultRun runs the real nine-task review with the given model modes.
 func tokenResultRun(t *testing.T, name string, options rmModelFixtureOptions) Result {
 	t.Helper()
@@ -157,10 +207,18 @@ func TestResultReportsTokensOfTheDispatchedRouteAttempts(t *testing.T) {
 			if slices.Contains(result.wire.Limitations, "unknown_final_usage") == test.usageKnown || result.wire.UsageKnown != result.wire.TokenUsage.Known {
 				t.Fatalf("usage_known=%t tokens known=%t limitations=%v", result.wire.UsageKnown, result.wire.TokenUsage.Known, result.wire.Limitations)
 			}
+			// Every dispatched stage carries the estimate made before it was
+			// sent; the counts are compared without it.
+			for _, stage := range []TokenCount{result.wire.TokenUsage.TokenCount, result.wire.TokenUsage.Generation, result.wire.TokenUsage.Verification} {
+				if (stage.EstimatedInputTokens != nil) != (stage.RouteAttempts > 0) || stage.EstimatedInputTokens != nil && *stage.EstimatedInputTokens == 0 {
+					t.Fatalf("estimate %v over %d attempts", stage.EstimatedInputTokens, stage.RouteAttempts)
+				}
+			}
 			encoded, err := EncodeResult(result)
 			if err != nil {
 				t.Fatal(err)
 			}
+			encoded = withoutEstimates(encoded)
 			if !bytes.Contains(encoded, []byte(`"schema_version":6,`)) || !bytes.Contains(encoded, []byte(`,"actual_cost_micro_usd":0,`+test.json+`,"lease_renewals":`)) {
 				t.Fatalf("JSON result lacks %s:\n%s", test.json, encoded)
 			}
@@ -172,7 +230,7 @@ func TestResultReportsTokensOfTheDispatchedRouteAttempts(t *testing.T) {
 				t.Fatalf("text result lacks %q before the clearance line:\n%s", test.text, text.String())
 			}
 			report, err := result.Report()
-			if err != nil || report.TokenUsage == nil || tokenUsageJSON(t, *report.TokenUsage) != strings.TrimPrefix(test.json, `"token_usage":`) {
+			if err != nil || report.TokenUsage == nil || string(withoutEstimates([]byte(tokenUsageJSON(t, *report.TokenUsage)))) != strings.TrimPrefix(test.json, `"token_usage":`) {
 				t.Fatalf("report token usage = %+v (%v)", report.TokenUsage, err)
 			}
 		})
@@ -253,7 +311,9 @@ func TestCompletedResultImportReadsVersion6AndEarlierVersionsUnchanged(t *testin
 		"total that is not the sum":       bytes.Replace(encoded, []byte(`"input_tokens":200,`), []byte(`"input_tokens":201,`), 1),
 		"third route attempt":             bytes.Replace(encoded, []byte(`"route_attempts":2,`), []byte(`"route_attempts":3,`), 1),
 		"unknown total beside known cost": bytes.Replace(encoded, []byte(usage), []byte(`{"known":false,"route_attempts":2,"generation":`+reportedStage+`,"verification":{"known":false,"route_attempts":1}}`), 1),
-		"cached above input":              bytes.Replace(encoded, []byte(`"generation":{"known":true,"route_attempts":1,"input_tokens":100,"output_tokens":100,"cached_input_tokens":0}`), []byte(`"generation":{"known":true,"route_attempts":1,"input_tokens":100,"output_tokens":100,"cached_input_tokens":101}`), 1),
+		"cached above input":              bytes.Replace(encoded, []byte(`"generation":{"known":true,"route_attempts":1,"input_tokens":100,"output_tokens":100,"cached_input_tokens":0,`), []byte(`"generation":{"known":true,"route_attempts":1,"input_tokens":100,"output_tokens":100,"cached_input_tokens":101,`), 1),
+		"total estimate not the sum":      bytes.Replace(encoded, []byte(fmt.Sprintf(`"estimated_input_tokens":%d,"generation"`, *result.wire.TokenUsage.EstimatedInputTokens)), []byte(fmt.Sprintf(`"estimated_input_tokens":%d,"generation"`, *result.wire.TokenUsage.EstimatedInputTokens+1)), 1),
+		"total estimate without stages":   bytes.Replace(withoutEstimates(encoded), []byte(`,"generation"`), []byte(`,"estimated_input_tokens":1,"generation"`), 1),
 	} {
 		if bytes.Equal(tampered, encoded) {
 			t.Fatalf("%s fixture did not change the result", name)

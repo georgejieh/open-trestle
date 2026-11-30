@@ -498,9 +498,9 @@ func (w *initWizard) reviewLatest(setup initSetup) (int, error) {
 // The scanner check's label and advice, shared by the local and remote
 // setup checks.
 const (
-	initScannerLabel       = "The secret scanner is installed (it checks every request before it leaves)"
-	initScannerPendingHint = "The scanner helper next to this trestle is missing or does not match it. Install the packaged release, or build trestle with its helper: python3 tools/package_secret_scanner.py --development DIR (docs/remote-model-review.md)."
-	initScannerRefusedHint = "This trestle is a development build without a secret scanner, so it refuses to send source. Build trestle with its helper: python3 tools/package_secret_scanner.py --development DIR (docs/remote-model-review.md)."
+	initScannerLabel       = "The secret scanner is installed (it checks every request before it leaves this machine)"
+	initScannerPendingHint = "The secret scanner that belongs next to this trestle program is missing, or it is not the version this build expects. Install the packaged release, or build trestle with its helper: python3 tools/package_secret_scanner.py --development DIR (docs/remote-model-review.md)."
+	initScannerRefusedHint = "This trestle is a development build without a secret scanner, so it will not send source to a model. Build trestle with its helper: python3 tools/package_secret_scanner.py --development DIR (docs/remote-model-review.md)."
 )
 
 // notReady explains a setup whose checks did not all pass.
@@ -809,8 +809,8 @@ func (w *initWizard) remoteCheckRows(result remoteBootstrapResult, setup initSet
 	}
 	keys = append(keys, "sanitized_egress_scanner")
 	labels := map[string]string{
-		"privacy_declaration_current":    "Your declared privacy review window is current",
-		"dispatch_catalog_validated":     "The saved configuration loads into the model dispatcher",
+		"privacy_declaration_current":    "Your privacy check has not expired",
+		"dispatch_catalog_validated":     "The saved settings load and are ready to send requests",
 		"credential_environment_present": initKeyCheckLabel(setup.credentials),
 		"ollama_cloud_models_listed":     "Your local Ollama lists both models as Ollama Cloud models",
 		"chatgpt_signed_in":              "Your ChatGPT account is signed in with plan usage allowed",
@@ -836,10 +836,10 @@ func (w *initWizard) remoteCheckRows(result remoteBootstrapResult, setup initSet
 		}
 	}
 	hints := map[string]string{
-		"privacy_declaration_current/pending":    "Your declared review window has not started. Wait for it, then run `trestle init` again.",
-		"privacy_declaration_current/refused":    "Your declared review window has ended. Review the provider terms and your account again, then run trestle init --directory NEW_FOLDER.",
-		"dispatch_catalog_validated/refused":     "The saved files could not be prepared for sending. Set up again with trestle init --directory NEW_FOLDER.",
-		"dispatch_catalog_validated/skipped":     "Checked once the review window is current.",
+		"privacy_declaration_current/pending":    "Your privacy check is not valid yet: its start time is still ahead. Wait for it, then run `trestle init` again.",
+		"privacy_declaration_current/refused":    "Your privacy check has expired. Read the provider's terms and check your account again, then run trestle init --directory NEW_FOLDER.",
+		"dispatch_catalog_validated/refused":     "The saved settings could not be prepared for sending requests. Set up again with trestle init --directory NEW_FOLDER.",
+		"dispatch_catalog_validated/skipped":     "Checked once your privacy check is valid.",
 		"credential_environment_present/pending": "Save the key once (the input is hidden), or export it in this shell without showing it, then run `trestle init` again in this repository:",
 		"ollama_cloud_models_listed/pending":     "Start Ollama on this machine (`ollama serve`, or the Ollama app), then run `trestle init` again in this repository.",
 		"ollama_cloud_models_listed/refused":     "A chosen model is no longer listed as an Ollama Cloud model by your local Ollama. Set up again with trestle init --directory NEW_FOLDER.",
@@ -915,13 +915,13 @@ func state0(result remoteBootstrapResult, key string) string {
 }
 
 var initLocalCheckText = map[setupcore.CheckKey][2]string{
-	setupcore.CheckProfileSelected:              {"Setup profile chosen (single machine)", ""},
-	setupcore.CheckScopeValid:                   {"Tenant and repository names are valid", ""},
+	setupcore.CheckProfileSelected:              {"Setup type chosen: this machine only", ""},
+	setupcore.CheckScopeValid:                   {"The names saved for this repository are valid", ""},
 	setupcore.CheckEffectPostureLocked:          {"Publishing is off: results stay on this machine", ""},
 	setupcore.CheckRecoveryOwnerNamed:           {"Setup owner recorded", ""},
 	setupcore.CheckStateStoragePostureValidated: {"The setup folder is private", "Keep the setup folder and its parents owned by you and not writable by others."},
 	setupcore.CheckLocalAdministratorValidated:  {"You are the setup owner", "Run trestle init as the same account that created this setup."},
-	setupcore.CheckPolicyValidated:              {"Model configuration approved", "Runs after the items above pass."},
+	setupcore.CheckPolicyValidated:              {"Model settings pass their checks", "Runs after the items above pass."},
 	setupcore.CheckDryRunValidated:              {"Dry run without models", "Runs after the items above pass."},
 	setupcore.CheckLocalInferenceValidated:      {"Both models answered a tiny test request", "A model did not answer the test request in the expected format. Check that both servers are running and the model IDs are exact, then run `trestle init` again and allow the test requests."},
 }
@@ -997,7 +997,7 @@ func (w *initWizard) localCheckRows(messages []string, scannerMissing bool) ([]i
 	rows = append(rows, row)
 	if daemonOnly {
 		tally["optional"]++
-		rows = append(rows, initCheckRow{state: "optional", label: "Background-service tokens and backup (only for the optional daemon; not needed here)"})
+		rows = append(rows, initCheckRow{state: "optional", label: "Background service tokens and backup (only the optional background service uses them; reviews do not)"})
 	}
 	return rows, tally.String()
 }

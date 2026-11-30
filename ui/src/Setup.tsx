@@ -91,7 +91,7 @@ export function SetupScreen({
           </h1>
           <p className="muted" data-align="page">
             {ready
-              ? "Where the models run, the key, the spending limit and the repository checks."
+              ? "Change where the models run, the API key, the spending limit and the repository checks."
               : "Set up this repository to review its changes."}
           </p>
         </div>
@@ -472,7 +472,7 @@ function Steps({ state, control, problem, onClose }: PartProps) {
       <div className="form-actions setup-actions" data-align="page">
         <span className="muted">
           {step === 5
-            ? `Saves in ${state.folder}.`
+            ? `Setup will be saved in ${state.folder}.`
             : "Nothing is saved until the last step."}
         </span>
         <div className="actions">
@@ -504,14 +504,14 @@ function Steps({ state, control, problem, onClose }: PartProps) {
 const heads = [
   [
     "Where should the two models run?",
-    "A review sends the changed code, after secret scanning, to the place you pick.",
+    "Each review scans the changed code for secrets, then sends it to the place you choose.",
   ],
   ["Which two models should review?", ""],
   ["Do you want a spending limit?", ""],
   ["Should reviews run this repository's tests?", ""],
   [
     "Review and save",
-    "Open Trestle records what you state below; it cannot check it for you.",
+    "Check the settings below before you save. Open Trestle cannot verify the statements you confirm here.",
   ],
 ] as const;
 
@@ -717,7 +717,7 @@ function ProviderStep({
               anyway,
               isTried,
               undefined,
-              "Turn this on to go on without the scanner.",
+              "Turn this on to continue without the scanner.",
             )}
             onChange={(on) => pick({ anyway: on ? "yes" : "no" }, false)}
           />
@@ -771,8 +771,8 @@ function KeyField({
         <p className="setup-note">
           <CheckIcon className="tone-ok" />
           <span>
-            A key of {plural(entered, "character", "characters")}
-            {setupKey.ending && ` ending in ${setupKey.ending}`} is entered.
+            You entered a key of {plural(entered, "character", "characters")}
+            {setupKey.ending && `, ending in ${setupKey.ending}`}.
           </span>
         </p>
         {setupKey.checked && (
@@ -823,11 +823,16 @@ function KeyField({
         />
         {problem !== "" && <FieldError id={`${id}-error`} text={problem} />}
         <p id={`${id}-help`} className="caption">
-          Saved in {setupKey.saves} {saving} and never shown again.{" "}
+          Saved in {setupKey.saves}{" "}
+          {saving === "with the setup"
+            ? "when you save the setup"
+            : "when you press Save"}
+          . It is never shown again.{" "}
           {saving === "with the setup" && (
             <>
-              You can also set <code>{setupKey.variable}</code> instead, or
-              leave this empty and run <code>{setupKey.later}</code> later.
+              Instead, you can set the environment variable{" "}
+              <code>{setupKey.variable}</code>, or leave this empty and run{" "}
+              <code>{setupKey.later}</code> later.
             </>
           )}
         </p>
@@ -944,7 +949,7 @@ function ModelsStep({
                   question,
                   isTried,
                   undefined,
-                  "Turn this on to go on, or choose another model.",
+                  "Turn this on to continue, or choose another model.",
                 )}
                 onChange={(on) =>
                   pick({ [question.name]: on ? "yes" : "no" }, false)
@@ -978,7 +983,9 @@ function SigninCheck({
   onSend: () => void;
 }) {
   const id = useId();
-  let label = signin.result ? "Send it again" : "Send the test message";
+  let label = signin.result
+    ? "Send the test message again"
+    : "Send the test message";
   if (sending) {
     label = "Sending the test message…";
   }
@@ -1023,7 +1030,7 @@ function SpendingStep({ state, ask, isTried, valueOf, edit }: StepProps) {
         <>
           <SwitchField
             label="Set a limit for this key"
-            help="Reviews stop when the month's total reaches it."
+            help="No new review starts once this month's total reaches the limit."
             checked={on}
             onChange={(next) =>
               edit(limit.name, next ? (limit.proposed ?? "") : "none")
@@ -1120,7 +1127,7 @@ function ReviewStep({
         <section
           key={group ?? ""}
           className="card setup-questions"
-          aria-label={group ?? "Review window"}
+          aria-label={group ?? "Privacy check period"}
           data-align="page"
         >
           {group && <h2 className="label">{sentence(group)}</h2>}
@@ -1171,7 +1178,7 @@ function ReviewStep({
           data-align="page"
         >
           <h2 id="setup-declarations" className="headline">
-            By saving, you state that
+            By saving, you confirm that
           </h2>
           {declarations.map((declaration) => (
             <div key={declaration.title} className="declaration">
@@ -1237,13 +1244,13 @@ function Recorded({
           <dd className="mono-small">{page?.fetched}</dd>
         </div>
         <div className="row">
-          <dt>Read</dt>
+          <dt>Size</dt>
           <dd>{plural(page?.fetched_bytes ?? 0, "byte", "bytes")}</dd>
         </div>
       </dl>
       <SwitchField
         label={question.label}
-        help="The SHA-256 records which version you reviewed. Read the page if you have not."
+        help="The SHA-256 is a fingerprint of the exact page that was fetched, so the setup records which version you read. Read the page before you turn this on."
         checked={checked}
         onChange={onChange}
       />
@@ -1260,8 +1267,8 @@ function Saved({ state, control, problem, onClose }: PartProps) {
         <Heading of="saved">The setup is saved</Heading>
         <p className="muted" data-align="page">
           {saved?.ready
-            ? "Reviews can run. One part needs a look:"
-            : `It is not ready for a review yet: ${saved?.summary}. Fix the marked items, then check again.`}
+            ? "Reviews can run, but check the marked items below."
+            : `Reviews cannot run yet: ${saved?.summary}. Fix the marked items, then check again.`}
         </p>
       </div>
       {problem}
@@ -1322,8 +1329,8 @@ function Changes({ state, control, problem, onClose }: PartProps) {
         </button>
         <Heading of="choose">Change setup</Heading>
         <p className="muted" data-align="page">
-          This repository has a setup in {state.folder}. It runs on{" "}
-          {state.destination}.
+          The setup for this repository is saved in {state.folder}. Reviews run
+          on {state.destination}.
         </p>
       </div>
       {problem}
@@ -1389,8 +1396,9 @@ function Changes({ state, control, problem, onClose }: PartProps) {
         ))}
       </section>
       <p className="caption" data-align="page">
-        Another provider or other models make a new setup in a new folder. The
-        saved one stays as it is, and reviews use the new one from then on.
+        Changing the provider or the models creates a new setup in a new folder.
+        The current setup stays as it is, and reviews use the new one once you
+        save it.
       </p>
       {state.sandbox && (
         <div className="callout tone-box-medium" data-align="page">
@@ -1514,7 +1522,7 @@ function ChangeEditor({
           </button>
         )}
         <button type="button" className="button" onClick={onDone}>
-          Keep it
+          Cancel
         </button>
       </div>
     </form>

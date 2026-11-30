@@ -52,14 +52,24 @@ func TestDeduplicateFindingsMergesOverlappingNearIdenticalStatements(t *testing.
 	}
 }
 
-// Categories in one family (behaviour, or code health) are compatible; an
-// uncategorized finding is compatible with any category.
+// Categories in one family (behaviour, or code health) are compatible, security
+// is compatible with every family, and an uncategorized finding is compatible
+// with any category. The merged finding reports the representative's category,
+// or security when a contributor is a security finding.
 func TestDeduplicateFindingsMergesCompatibleCategories(t *testing.T) {
-	for _, pair := range [][2]string{{"correctness", "reliability"}, {"performance", "correctness"}, {"style", "maintainability"}, {"", "concurrency"}, {"security", "security"}} {
+	for _, pair := range [][2]string{{"correctness", "reliability"}, {"performance", "correctness"}, {"style", "maintainability"}, {"", "concurrency"}, {"security", "security"}, {"correctness", "security"}, {"security", "documentation"}} {
 		first := mergeFixture("a", zeroGuardTitle, zeroGuardClaim, diagnostics.SeverityWarning, "calc.go", 4, 6, pair[0])
 		second := mergeFixture("b", zeroGuardTitle, zeroGuardClaim, diagnostics.SeverityWarning, "calc.go", 4, 6, pair[1])
-		if merged := DeduplicateFindings([]FindingOrigin{{Label: "m0", Findings: []ReportFinding{first}}, {Label: "m1", Findings: []ReportFinding{second}}}); len(merged) != 1 {
+		merged := DeduplicateFindings([]FindingOrigin{{Label: "m0", Findings: []ReportFinding{first}}, {Label: "m1", Findings: []ReportFinding{second}}})
+		if len(merged) != 1 {
 			t.Fatalf("compatible categories %q and %q did not merge", pair[0], pair[1])
+		}
+		want := pair[0]
+		if pair[1] == "security" {
+			want = "security"
+		}
+		if merged[0].Finding.Identity != "a" || merged[0].Finding.Category != want {
+			t.Fatalf("%q and %q merged as %s with category %q, want a with %q", pair[0], pair[1], merged[0].Finding.Identity, merged[0].Finding.Category, want)
 		}
 	}
 }
@@ -74,7 +84,6 @@ func TestDeduplicateFindingsKeepsNonDuplicatesApart(t *testing.T) {
 		"other path":          mergeFixture("b", zeroGuardTitle, zeroGuardClaim, diagnostics.SeverityError, "other.go", 4, 6, "correctness"),
 		"no line overlap":     mergeFixture("b", zeroGuardTitle, zeroGuardClaim, diagnostics.SeverityError, "calc.go", 7, 9, "correctness"),
 		"incompatible family": mergeFixture("b", zeroGuardTitle, zeroGuardClaim, diagnostics.SeverityError, "calc.go", 4, 6, "documentation"),
-		"security apart":      mergeFixture("b", zeroGuardTitle, zeroGuardClaim, diagnostics.SeverityError, "calc.go", 4, 6, "security"),
 		"paraphrase":          mergeFixture("b", "Zero divisor crashes Divide", "Calling Divide with b equal to 0 panics at runtime because the guard is missing.", diagnostics.SeverityError, "calc.go", 4, 12, "correctness"),
 		"other identifier":    mergeFixture("b", "Division by zero when the divisor is zero", "Divide returns a / c without checking that c is not zero, so a zero divisor panics.", diagnostics.SeverityError, "calc.go", 4, 12, "correctness"),
 		"other camelCase":     mergeFixture("b", zeroGuardTitle, "Divide returns a / b without checking that maxDivisor is not zero, so a zero divisor panics.", diagnostics.SeverityError, "calc.go", 4, 12, "correctness"),

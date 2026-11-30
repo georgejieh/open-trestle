@@ -1,0 +1,39 @@
+{
+  "contract": "open-trestle/model-corpus-labels",
+  "schema_version": 1,
+  "case_id": "defect_dead_helper_left",
+  "case_kind": "defect",
+  "review_state": "pending",
+  "reviewer_identifier": null,
+  "review_date": null,
+  "fixture_author_identifier": "open-trestle-maintainers",
+  "go_version": null,
+  "go_semantics": "Neither tree has a go.mod; this is a Python case. The labels assume Python 3.8 or later with only the standard library.",
+  "expected_outcome": "findings",
+  "expected_findings": [
+    {
+      "id": "f1",
+      "path": "pricing.py",
+      "side": "head",
+      "start_line": 8,
+      "end_line": 10,
+      "also_accept_locations": [
+        {
+          "path": "pricing.py",
+          "side": "base",
+          "start_line": 13,
+          "end_line": 13
+        }
+      ],
+      "category": "maintainability",
+      "also_compatible_categories": [
+        "style"
+      ],
+      "severity_hint": "low",
+      "defect": "The change removes the only call to `_round_cents` but leaves the helper in place, so it is dead code.",
+      "rationale": "`apply_discount` now rounds with `Decimal.quantize`. `_round_cents` is module-private, nothing else in `pricing.py` calls it, and `cart.py` imports only `apply_discount`. The stated intent replaces the float rounding, so the old helper should go with it."
+    }
+  ],
+  "false_positive_traps": [],
+  "abstention_reason": null
+}

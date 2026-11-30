@@ -8,13 +8,14 @@ import (
 	"io"
 	"time"
 
+	"github.com/georgejieh/open-trestle/internal/wallclock"
 	setupcore "github.com/georgejieh/open-trestle/setup"
 )
 
 type setupClock interface{ Now() time.Time }
 type systemSetupClock struct{}
 
-func (systemSetupClock) Now() time.Time { return time.Now().UTC() }
+func (systemSetupClock) Now() time.Time { return wallclock.Now() }
 
 func runSetup(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {

@@ -11,8 +11,9 @@ import (
 	"github.com/georgejieh/open-trestle/internal/review"
 )
 
-// These types are distinct from historical no-tool claims. No public constructor
-// or byte decoder can mint their physical admission.
+// These types are distinct from the InvestigationGenerationInput and
+// InvestigationGenerationResult claims. No public constructor or byte decoder
+// can mint their physical admission.
 type AdmittedInvestigationGenerationInput struct {
 	witness       *InvestigationGenerationCustody
 	identity      string
@@ -108,7 +109,7 @@ func (c *Investigation) finishGeneration(ctx context.Context, turn gateway.Inves
 		return InvestigationGeneration{}, err
 	}
 	w := &InvestigationGenerationCustody{owner: c, context: c.current, contextArtifact: c.currentArtifact, turnArtifact: turnArtifact, turn: turn, tools: append([]investigationHeldTool(nil), c.tools...), sources: append([]review.ContextSource(nil), c.candidates...), expires: c.expires}
-	// Use the existing v2 field vocabulary, not its NO-TOOL validators.
+	// The claims carry the v2 field vocabulary; their tool references are set below.
 	claims := InvestigationGenerationInput{scope: c.options.Scope.Identity(), contextArtifact: c.currentArtifact.Identity(), contextIdentity: c.current.Identity(), memoryScope: c.options.MemoryScope.Identity(), memoryIdentity: c.options.InitialContext.MemoryIdentity(), schemaIdentity: artifactPayloadHash(review.InvestigationOutputSchema()), session: c.binding.Identity(), policy: c.options.Policy.Identity(), owner: c.ownerIdentity, headArtifact: c.head.Identity(), headSnapshot: c.snapshot.Identity(), headManifest: c.snapshot.ManifestIdentity(), initialContext: c.options.InitialContext.Identity(), snapshot: c.current.Snapshot(), evidence: c.current.EvidenceItems(), baseEvidence: c.current.RemovedLinesEvidence(), authorization: turn.Authorization()}
 	values, err := claims.values()
 	if err != nil {

@@ -319,8 +319,8 @@ func NewInvestigationToolOperation(b InvestigationToolEvidence, e InvestigationT
 	c := contextHeader.Investigation
 	wantRef := toolRecordIdentity([]any{"open-trestle/investigation-snapshot-ref", 1, e.SessionIdentity, e.Scope.Identity(), e.HeadArtifactIdentity, e.HeadSnapshotIdentity})
 	// The bound context is rebuilt by current code, so it is always the
-	// executable investigation context version 6.
-	if contextHeader.Version != 6 || contextHeader.Scope != e.Scope.Identity() || contextHeader.Task != "candidate_generation" || contextHeader.Tools != "host_admitted_snapshot_read_v1" || c.Mode != "fixed_generation_route_v1" || c.Session != e.SessionIdentity || c.Policy != e.PolicyIdentity || c.HeadArtifact != e.HeadArtifactIdentity || c.Head != e.HeadSnapshotIdentity || c.Manifest != e.HeadManifestIdentity || c.SnapshotRef != wantRef {
+	// executable investigation context version 8.
+	if contextHeader.Version != 8 || contextHeader.Scope != e.Scope.Identity() || contextHeader.Task != "candidate_generation" || contextHeader.Tools != "host_admitted_snapshot_read_v1" || c.Mode != "fixed_generation_route_v1" || c.Session != e.SessionIdentity || c.Policy != e.PolicyIdentity || c.HeadArtifact != e.HeadArtifactIdentity || c.Head != e.HeadSnapshotIdentity || c.Manifest != e.HeadManifestIdentity || c.SnapshotRef != wantRef {
 		return InvestigationToolOperation{}, errToolRecord
 	}
 	if b.TurnArtifact.Validate() != nil {

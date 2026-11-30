@@ -131,3 +131,29 @@ func TestTokenEstimatorSumsStayBounded(t *testing.T) {
 		t.Fatalf("estimate after halving = %d, want about 1e9", got)
 	}
 }
+
+func TestTokenEstimatorCopyKeepsTheRatiosOfItsTime(t *testing.T) {
+	route, err := provider.NewRouteReference(provider.ProviderZoneLocal, "provider", "adapter", "connection", "model", "v1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	usage, err := provider.NewRouteTokenUsage(10_000, 1, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tokens := NewTokenEstimator()
+	tokens.Observe(route, 40_000, usage)
+	copied := tokens.Copy()
+	tokens.Observe(route, 40_000, usage)
+	tokens.Observe(route, 80_000, usage)
+	if got := copied.Ratio(route).Estimate(40_000); got != 10_000 {
+		t.Fatalf("copy estimates %d, want 10000", got)
+	}
+	if tokens.Ratio(route).Estimate(40_000) == 10_000 {
+		t.Fatal("the estimator stopped learning")
+	}
+	var none *TokenEstimator
+	if none.Copy().Ratio(route) != DefaultTokenRatio() {
+		t.Fatal("a nil estimator copies ratios")
+	}
+}

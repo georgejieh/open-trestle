@@ -29,10 +29,10 @@ const maxSetupAnswer = 4096
 // setupProviderCards is what the first step says about each choice of the
 // provider menu.
 var setupProviderCards = map[string][3]string{
-	"openrouter":   {"OpenRouter", "Hundreds of models with one key. Every request requires zero data retention by default.", "Pay per token · key required"},
+	"openrouter":   {"OpenRouter", "Hundreds of models with one key. By default, requests go only to endpoints that keep no data.", "Pay per token · key required"},
 	"local":        {"This machine", "A model server on this machine: Ollama, LM Studio, llama.cpp or vLLM.", "Free · needs a capable GPU"},
 	"ollama-cloud": {"Ollama Cloud", "Cloud models with an API key, or through the Ollama app on this machine.", "Subscription · key or ollama signin"},
-	"opencode-go":  {"OpenCode Go", "Open models on the OpenCode Go plan. It asks for evidence of what you reviewed.", "Subscription · key required"},
+	"opencode-go":  {"OpenCode Go", "Open models on the OpenCode Go plan. Setup asks you to confirm that you read OpenCode Go's privacy terms and checked your workspace settings.", "Subscription · key required"},
 }
 
 // setupSaveTimeout bounds a save, which goes on when the server stops. The
@@ -253,7 +253,7 @@ func (s *setupSession) runProvider(w *initWizard) error {
 		}
 	}
 	if initScannerBlock() != "" {
-		s.form.require("anyway", "Set it up anyway, and review later with a trestle that has it", s.answers)
+		s.form.require("anyway", "Set up anyway, and run reviews later with a trestle build that has the scanner", s.answers)
 	}
 	return nil
 }
@@ -444,7 +444,7 @@ func (s *setupSession) keyProvider() (initProviderInfo, string) {
 func (s *setupSession) EnterKey(key string) error {
 	provider, variable := s.keyProvider()
 	if variable == "" || s.phase == "steps" && providerKeyStatus(variable).available() {
-		return errors.New("no key is asked for")
+		return errors.New("this setup does not ask for a key")
 	}
 	s.forgetKey()
 	s.notice = nil
@@ -489,7 +489,7 @@ func (s *setupSession) replaceKey(variable, key, text string) *reviewapp.SetupNo
 	text += " Saved the key for " + variable + " in " + providerCredentialDisplayDirectory() + " (" + providerCredentialProtection() + ")."
 	inShell := providerKeyStatus(variable).source == providerKeyFromEnvironment
 	if inShell {
-		text += " Note: " + variable + " is set in this shell's environment, and that value is used before a saved key."
+		text += " Note: " + variable + " is also set in the environment trestle ui started from, and that value is used instead of the saved key."
 	}
 	return &reviewapp.SetupNote{Text: text, Warning: inShell}
 }
@@ -562,7 +562,7 @@ func (s *setupSession) Fetch(question string) error {
 	item, isAddress := strings.CutSuffix(question, "-url")
 	location := s.answers[question]
 	if s.phase != "steps" || !isAddress || item == "account-evidence" || initPublicEvidenceURL(location) != nil {
-		return errors.New("only a public page that a question names is fetched")
+		return errors.New("only a public page entered in this setup can be fetched")
 	}
 	got, err := initFetchEvidence(s.ctx, location)
 	if err == nil {
@@ -572,7 +572,7 @@ func (s *setupSession) Fetch(question string) error {
 	}
 	s.run(s.step)
 	if err != nil {
-		s.form.fail(question, fmt.Sprintf("Could not fetch it: %v. Give the SHA-256 of a copy you saved, or that file's path, instead.", err))
+		s.form.fail(question, fmt.Sprintf("Could not fetch the page: %v. Instead, enter the SHA-256 of a copy you saved, or the path to that copy.", err))
 	}
 	return nil
 }
@@ -615,18 +615,18 @@ func (s *setupSession) Save(probe bool) error {
 	if source, problem := w.resolvePair(w.a.base, w.a.head); problem != "" || source != w.a.source {
 		s.run(5)
 		if s.problem == nil {
-			s.problem = &reviewapp.SetupProblem{Text: "The commits changed meanwhile. Nothing was saved. Look at them again and save."}
+			s.problem = &reviewapp.SetupProblem{Text: "The commits to compare changed while this setup was open. Nothing was saved. Check them again, then save."}
 		}
 		return nil
 	}
 	// A setup made meanwhile, such as by trestle init in a terminal, stays.
 	found, err := w.existingSetup()
 	if err == nil && found {
-		err = errors.New("another setup was saved in " + initDisplayPath(s.directory) + " meanwhile. Nothing was changed. Cancel this setup to use that one")
+		err = errors.New("another setup was saved in " + initDisplayPath(s.directory) + " while this one was open, for example from a terminal. Nothing was changed. Cancel this setup to use that one")
 		if s.existing != nil {
 			s.directory = w.newSetupDirectory()
 			s.run(5)
-			err = errors.New("another setup was saved meanwhile, so this one will use the folder " + initDisplayPath(s.directory) + ". Nothing was changed yet; look at it again and save")
+			err = errors.New("another setup was saved while this one was open, so this one will use the folder " + initDisplayPath(s.directory) + " instead. Nothing was changed yet. Check the settings again, then save")
 		}
 	}
 	if err == nil {
@@ -656,7 +656,7 @@ func (s *setupSession) saveRest(w *initWizard) {
 		}
 		s.saved.Rows = append(s.saved.Rows, reviewapp.Row{Label: label, Value: appText(value), State: string(state), Next: next})
 	}
-	row("Setup", "Saved protected configuration in "+initDisplayPath(s.directory), nil)
+	row("Setup", "Saved the setup in "+initDisplayPath(s.directory), nil)
 	if text, command, err := w.storeSpendingLimit(); text != "" {
 		row("Spending", text, err, command)
 	}
@@ -677,7 +677,7 @@ func (s *setupSession) saveRest(w *initWizard) {
 	}
 	err := writeChecksConsent(w.ctx, s.directory, s.repository, allowed)
 	if err != nil {
-		text = "Your answer could not be saved; a review will ask again."
+		text = "Your answer about repository checks could not be saved, so the next review will ask again."
 	}
 	row("Checks", text, err, "trestle checks on", "trestle checks off")
 	if setup, err := w.loadSetup(); err == nil {
@@ -706,8 +706,8 @@ func (s *setupSession) check(probe bool) {
 var setupCheckWords = strings.NewReplacer(
 	"then run `trestle init` again in this repository", "then check again",
 	"then run `trestle init` again.", "then check again.",
-	"run trestle init --directory NEW_FOLDER", "make a new setup with Provider and models",
-	"with trestle init --directory NEW_FOLDER", "with Provider and models",
+	"run trestle init --directory NEW_FOLDER", "make a new setup: on Change setup, choose Change next to Provider and models",
+	" with trestle init --directory NEW_FOLDER", ": on Change setup, choose Change next to Provider and models",
 )
 
 // setupCheckRows is the setup checks in the shared model.
@@ -763,7 +763,7 @@ func (s *setupSession) State() reviewapp.Setup {
 
 func setupSandbox() string {
 	if err := doctorSandbox(); err != nil {
-		return fmt.Sprintf("The sandbox is not available on this machine, so checks would be reported as could not run (%v).", err)
+		return fmt.Sprintf("The sandbox is not available on this machine (%v). Repository checks need it, so reviews would report them as not run.", err)
 	}
 	return ""
 }
@@ -918,14 +918,14 @@ func setupDestination(provider initProviderInfo) string {
 	if provider.key == ollamaSigninProvider {
 		return initOllamaSigninRoute
 	}
-	return "A review sends the selected source, after secret scanning, to " + provider.short + "."
+	return "Each review scans the selected source for secrets, then sends it to " + provider.short + "."
 }
 
 func setupScannerNote(block string) *reviewapp.SetupProblem {
 	if block == "platform" {
 		return &reviewapp.SetupProblem{Text: "The secret scanner does not run on this system, so this build cannot send source to a model."}
 	}
-	return &reviewapp.SetupProblem{Text: "Your source is secret-scanned before it reaches a model, and this development build has no secret scanner of its own, so it refuses. Build trestle with its scanner in a folder (docs/remote-model-review.md):", Commands: []string{"python3 tools/package_secret_scanner.py --development DIR"}}
+	return &reviewapp.SetupProblem{Text: "Open Trestle scans your source for secrets before any model sees it. This development build has no secret scanner, so it will not send source to a model. Build trestle with its scanner into a folder (see docs/remote-model-review.md):", Commands: []string{"python3 tools/package_secret_scanner.py --development DIR"}}
 }
 
 // serverState is the known local servers, those that answer first.
@@ -970,7 +970,7 @@ func (s *setupSession) spendingState() *reviewapp.SetupSpending {
 		state.Unset = "Your plan does not charge per token, so there is no spending limit to set."
 	case w.a.spendingExisting != nil:
 		limit := w.a.spendingExisting
-		state.Unset = fmt.Sprintf("%s already has a %s, alerts at %s. trestle usage set changes it.", w.a.credentialEnv, limit.Describe(), spending.AlertList(limit.AlertPercents))
+		state.Unset = fmt.Sprintf("%s already has a %s, with alerts at %s. To change it, run trestle usage set.", w.a.credentialEnv, limit.Describe(), spending.AlertList(limit.AlertPercents))
 	}
 	return state
 }

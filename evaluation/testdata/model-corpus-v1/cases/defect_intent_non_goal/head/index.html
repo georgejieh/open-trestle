@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Notes</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>Notes</h1>
+    <p>Plain-text notes that sync between your devices.</p>
+  </header>
+  <main>
+    <a class="download" href="/download">Download</a>
+  </main>
+  <script async src="https://stats.example.net/collect.js" data-site="notes-landing"></script>
+  <script>
+    document.querySelector(".download").addEventListener("click", function () {
+      window.statsQueue = window.statsQueue || [];
+      window.statsQueue.push(["event", "download_click"]);
+    });
+  </script>
+</body>
+</html>

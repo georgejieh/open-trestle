@@ -169,7 +169,7 @@ export function VerdictBanner({
         {result.tone === "ok" && (
           <p className="verdict-counts">
             No problem was found and confirmed. That does not prove the change
-            correct.
+            is correct.
           </p>
         )}
       </div>

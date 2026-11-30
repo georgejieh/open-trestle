@@ -425,6 +425,10 @@ The example permits five model turns in total, including the final generation an
 
 The tools list files, read inclusive line ranges and search for a literal string within the immutable snapshot. They do not run shell commands or regular expressions. The model's proposals carry opaque references that the host issued, and the controller checks each proposal against the source bindings and the remaining limits before it runs a tool. Each read or search is charged the full bytes of the file it loaded. Every string in the request, including tool results, is untrusted repository data (see [prompt-injection boundary](prompt-injection-boundary.md)).
 
+Each turn carries the earlier tool results in the order they were returned. The lines a read or search returns become a source of the next turn, and the tool result then omits their text. Each turn is held to the [context ceiling](#review-context) of the generation route. When the next turn would not fit, the host sends the oldest earlier results as references, one more at a time, until it fits. A reference names the artifact, the tool and its arguments, the paths it returned, its size and its first line. A result sent as a reference stays one for the rest of the run, and the model can ask for it again with the same call. The newest result is always sent in full, and a turn that does not fit even then is refused with [`route_context_insufficient`](#route-context-too-small).
+
+The investigation also tells the model which repository index context the first turn left out, as `investigation.omitted_sources`: at most 32 entries with their stage, reason, path and lines, and `omitted_sources_not_listed` for the rest. The result lists the same entries in `investigation.omitted_sources`, each with `read: true` when a later tool call returned any of its lines.
+
 If the effects on the model are unknown, persistence fails or the usage is uncertain, the run stops and is not replayed automatically. Running the command again is new paid work, not a recovery. The result includes every retained turn with its token counts, and `token_usage` sums the turns by role. An investigation run has no walkthrough and classifies no finding as pre-existing.
 
 ## Deletion-only changes
@@ -459,11 +463,11 @@ Results without verified findings carry only the walkthrough.
 
 ### Duplicates
 
-One function decides duplicates wherever several verified findings can describe one defect: within one run, across the members of a [review set](#specialist-review-set-opt-in), and across repeated runs of the same change. Two findings merge when they have the same path and side, overlapping line ranges, compatible categories and nearly identical defect statements. Security findings merge only this way.
+One function decides duplicates wherever several verified findings can describe one defect: within one run, across the members of a [review set](#specialist-review-set-opt-in), and across repeated runs of the same change. Two findings merge when they have the same path and side, overlapping line ranges, compatible categories and nearly identical defect statements. Categories are compatible when they are in the same family, or when one of them is `security`.
 
-A second pass merges paraphrases of one defect at one place. Both findings must be inside the same changed declaration (or within a few lines of each other when no declaration holds them), their categories must be in the same non-security family, and their statements must share enough wording. Enough means half of their words with no differing identifier or number, or a fifth of their words when the findings come from different reviewers or runs, which describe one defect in different detail. The place alone does not merge findings, so two different defects on one line stay two findings.
+A second pass merges paraphrases of one defect at one place. Both findings must be inside the same changed declaration (or within a few lines of each other when no declaration holds them), their categories must be compatible, and their statements must share enough wording. Enough means half of their words with no differing identifier or number, or a fifth of their words when the findings come from different reviewers or runs, which describe one defect in different detail. A security finding always needs half of the words, and two security findings merge with each other only in the first pass. The place alone does not merge findings, so two different defects on one line stay two findings.
 
-The representative of a merged finding is the most severe one, and then the one that cites the most distinct evidence. A merge never hides another wording. Text and Markdown list the other titles on an `also reported as:` line, and the JSON of a set finding has a `merged[]` list with each contributor and the rule that merged it (`near_identical`, `same_declaration` or `same_lines`). A merge never relaxes a CI disposition or an exit code.
+The representative of a merged finding is the most severe one, and then the one that cites the most distinct evidence. When a security finding merges with a finding of another category, the merged finding keeps the `security` category and the higher severity. A merge never hides another wording. Text and Markdown list the other titles on an `also reported as:` line, and the JSON of a set finding has a `merged[]` list with each contributor and the rule that merged it (`near_identical`, `same_declaration` or `same_lines`). A merge never relaxes a CI disposition or an exit code.
 
 ### Rank
 
@@ -538,7 +542,7 @@ The model sees, under one budget and in this order, the changed hunks and remove
 
 The budget is in tokens. Every model request has a context ceiling of 100,000 input tokens, or half the window for a model whose context window is 200,000 tokens or less, and input plus the output allowance must fit the window. The generation request is sized to the ceiling of the smallest window among the configured routes, less the output allowance, and that deduction takes at most half the ceiling. An item that does not fit is left out with its reason. The walkthrough shows the budget and the generation request's estimate, for example `budget 57344 tokens (route window), 41210 used`, and the context manifest records both.
 
-Token counts are estimates from the bytes the model receives: one token per two bytes until a route reports usage, then the input tokens the route reported against the bytes that were sent, summed over its calls. The ratio of each route is kept in the setup folder's `token-ratios.json`, so a review sizes its first request with what earlier reviews reported. A request that cannot be made smaller, such as the checker's, is refused with [`route_context_insufficient`](#route-context-too-small) when it is over the ceiling.
+Token counts are estimates from the bytes the model receives: one token per two bytes until a route reports usage, then the input tokens the route reported against the bytes that were sent, summed over its calls. The ratio of each route is kept in the setup folder's `token-ratios.json`, so a review sizes its first request with what earlier reviews reported. Every member of a [review set](#specialist-review-set-opt-in) sizes its sources with the ratios the review started with, so all members get the same source budget; the ratios still learn from each request, for the ceiling checks and the next review. A request that cannot be made smaller, such as the checker's, is refused with [`route_context_insufficient`](#route-context-too-small) when it is over the ceiling.
 
 A review with a checkout or an objects root builds or refreshes the index of its base and head before it starts. That step has its own deadline of two minutes or a quarter of the review timeout, whichever is shorter. Without a usable index, the plan comes from the review's own snapshots, whose Go files are analyzed in process, and the walkthrough says so.
 
@@ -550,7 +554,7 @@ Non-Go hunks that are valid UTF-8 are sent as changed hunks, with semantic analy
 
 The walkthrough is built from the artifacts that the run recorded. It has four parts:
 
-1. What was verified (`walkthrough.verified`): the secret scan (requests, bytes and matches), the static checks, style detection, the semantic-impact summary, the context the review saw, the repository check outcomes, [pattern hygiene](#pattern-hygiene), and the verifier counts and independence.
+1. What was verified (`walkthrough.verified`): the secret scan (requests, bytes and matches), the static checks, style detection, the semantic-impact summary, the context the review saw, the repository check outcomes, [pattern hygiene](#pattern-hygiene), the verifier counts and independence, and the [token summary](#token-usage) (`walkthrough.verified.tokens`).
 2. A summary of the change for each file (`walkthrough.files`): the change kind, the added and removed line counts and, for Go files, the added, removed and changed declarations.
 3. Missing verification (`walkthrough.missing_verification`): the added or changed functions outside test files that no test file references, with dependents matched by name. This part is informational and does not change the status, the CI disposition or the exit code.
 4. The stated intent (`walkthrough.stated_intent`): the commit subjects of the range, labeled `author_stated_unverified`, and the [reviewer note](#the-reviewer-note) as `note` when you gave one, on one line. Text output quotes each subject and the note (`your note (unverified): "..."`), and Markdown puts each in a code span.
@@ -657,6 +661,19 @@ something it could not see and ask it to check the finding again:
 trestle discuss --finding 1 "Why is a zero a problem here?"
 trestle discuss --finding 1 --recheck "n is always padded by the caller; see pad in reader.go."
 ```
+
+`--format json` prints one JSON document in place of the text, and nothing else
+goes to standard output; the notices stay on standard error:
+
+```json
+{"contract":"open-trestle/discussion-answer","schema_version":1,"review_id":"20260101T120000Z-0123456789ab","finding_identity":"...","rank":1,"question":"Why is a zero a problem here?","recheck":false,"answer":"...","verdict":"stands","cost_micro_usd":1200,"cost_known":true}
+```
+
+`finding_identity` is the finding's `identity` in the saved review, `verdict` is
+`stands`, `withdrawn` or `unclear`, and the cost is in millionths of a US dollar.
+When `cost_known` is false, `cost_micro_usd` is the most the turn can have cost.
+A turn that fails prints no document, except when the checker answered and the
+turn could not be kept: the document is printed and the command exits `1`.
 
 `--finding` is the finding's rank in the saved review. Without `--review
 RECORD_ID`, the turn is about the newest review in the
@@ -783,13 +800,16 @@ A review whose worst case could pass a limit runs with a warning, and a run that
 A result that opened a run reports `token_usage`: the input, output and cached-input tokens that the provider reported, summed over every route attempt that the run claimed, with `generation` and `verification` objects of the same shape.
 
 ```json
-"token_usage":{"known":true,"route_attempts":2,"input_tokens":200,"output_tokens":200,"cached_input_tokens":0,"generation":{"known":true,"route_attempts":1,"input_tokens":100,"output_tokens":100,"cached_input_tokens":0},"verification":{"known":true,"route_attempts":1,"input_tokens":100,"output_tokens":100,"cached_input_tokens":0}}
+"token_usage":{"known":true,"route_attempts":2,"input_tokens":200,"output_tokens":200,"cached_input_tokens":0,"estimated_input_tokens":250,"generation":{"known":true,"route_attempts":1,"input_tokens":100,"output_tokens":100,"cached_input_tokens":0,"estimated_input_tokens":130},"verification":{"known":true,"route_attempts":1,"input_tokens":100,"output_tokens":100,"cached_input_tokens":0,"estimated_input_tokens":120}}
 ```
 
 - `route_attempts` is the number of claimed attempts that were summed. A direct review claims one generation and one verification attempt, plus one for each retry after a rate limit or an unusable answer (`model_answer_retried` in `limitations`). A run with `--investigation-policy` claims one for each turn.
 - `input_tokens` includes `cached_input_tokens`. The counts are the provider's report, not a tokenization by Open Trestle.
 - `known` is true only when every summed attempt reported usage. Otherwise it is false and the counts are absent, never zero, for example `{"known":false,"route_attempts":1}`. A rate limit records known zero usage. Any other HTTP error, a transport failure or an invalid reply counts as unknown.
+- `estimated_input_tokens` is the input that Open Trestle estimated for the same attempts before sending each one: the bytes it reserved at the route's token ratio (see [review context](#review-context)). Compare it with `input_tokens` to see the error of the estimate. It is absent when an attempt has no estimate, and it can be present beside unknown counts.
 - `usage_known` and `actual_cost_micro_usd` cover the same claimed attempts. The cost is reported only when every attempt has a known settlement.
+
+Each turn of an investigation run lists its own tokens and its `estimated_input_tokens`. Each kept turn of a [finding discussion](#discussing-a-finding) records `tokens_known`, its `input_tokens`, `output_tokens`, `cached_input_tokens` and `estimated_input_tokens`.
 
 Text output adds one line:
 
@@ -798,7 +818,13 @@ tokens: input=200 output=200 cached_input=0 over 2 route attempts
 tokens: unknown over 2 route attempts (not every attempt reported usage)
 ```
 
-A result that never opened a run reports no token use, and SARIF does not carry token usage. Each member of a review set carries the `token_usage` of its own result.
+The walkthrough's `tokens` object gives, for the generation stage (`finder`, or `specialist` with its `profile`) and the `checker`, the reported input as `budget_percent` of the generation request's ceiling and the cached share of that input as `cached_percent`. Each is absent when it is unknown. `confirmed_findings` counts the confirmed findings, and `evidence_not_sent` counts those whose verdict cites a source that the checker's request did not carry, which is a defect. A direct review has no later stage that can ask for a source the context left out, so the question whether one asked does not apply to it; for investigation runs, see [snapshot investigation](#snapshot-investigation-opt-in). With `--verbose`, text output adds one line after the token line, and a review set adds one line for each member:
+
+```text
+token budget: finder 4% of budget (0% cached), checker 3% of budget (0% cached); cited evidence sent for 1 of 1 confirmed finding
+```
+
+A result that never opened a run reports no token use, and SARIF does not carry token usage. Each member of a review set carries the `token_usage` of its own result, and the set's walkthrough keeps each member's token summary in `verified_by_member`.
 
 ### Style recommendations
 

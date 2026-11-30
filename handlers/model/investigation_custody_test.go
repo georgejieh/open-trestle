@@ -88,6 +88,27 @@ func custodyReadback(t *testing.T, b custodyBundle, at time.Time) {
 		t.Fatal("admitted artifact readback lost held model/source/turn bindings")
 	}
 }
+
+// The plain generation input and result parsers refuse an investigation's
+// final input and result.
+func TestPlainGenerationParsersRefuseInvestigationArtifacts(t *testing.T) {
+	o, store, _, _, _, _ := upperFixture(t, "")
+	ctx := context.Background()
+	c := custodyController(t, ctx, o)
+	bundle := custodyGenerate(t, ctx, c, o, store)
+	var refs struct {
+		Context string `json:"context_artifact_identity"`
+	}
+	upperCheck(t, json.Unmarshal(bundle.result.Payload(), &refs))
+	contextArtifact, err := store.Get(ctx, o.Scope, refs.Context, o.Clock.Now())
+	upperCheck(t, err)
+	if _, err := model.ParseGenerationInput(bundle.input.Payload()); err == nil {
+		t.Fatal("the plain input parser admitted an investigation input")
+	}
+	if _, err := model.ParseGenerationResultArtifact(bundle.result, bundle.input, contextArtifact); err == nil {
+		t.Fatal("the plain result parser admitted an investigation result")
+	}
+}
 func TestInvestigationCustodyFeedsFinalArtifactsAndVerificationWithoutSourceReload(t *testing.T) {
 	o, store, a, b, _, _ := upperFixture(t, "")
 	ctx := context.Background()

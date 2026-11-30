@@ -24,8 +24,9 @@ const (
 	// modelVerificationContextVersion is the verification context version that
 	// answers a generation context. It copies the generation context's
 	// check_runs object unchanged and requests model-verification-batch-v2,
-	// or, with a discussion object, model-finding-discussion-v1.
-	modelVerificationContextVersion = 11
+	// or, with a discussion object, model-finding-discussion-v1. Version 12
+	// orders its fields so that the requests of one review share a prefix.
+	modelVerificationContextVersion = 12
 	// ModelRequestBudgetVersion identifies the byte-based reservation policy.
 	// Version 2 measures every sanitized request by the inner request the model
 	// receives.
@@ -90,8 +91,12 @@ const (
 	// payload carries an instructions_identity digest. The number space is
 	// shared with generation contexts on the same contract name; the two are
 	// told apart by task, tool_calls, and the pinned output schema identity,
-	// and neither validator accepts the other.
-	investigationContextVersion = 6
+	// and neither validator accepts the other. Version 7 orders its fields so
+	// that each turn of a run extends the one before it. Version 8 sends the
+	// text of a tool result slice once, in the sources the request carries,
+	// and may send the oldest earlier results as references to fit the
+	// context ceiling.
+	investigationContextVersion = 8
 
 	// specialistGuidanceHeading introduces the catalog-exact skill text that
 	// TrustedModelRequestInstructions appends for a bound specialist profile.
@@ -110,10 +115,22 @@ const investigationHierarchyClauseNew = "memory, tool results (the output of sna
 // results clause adapted for investigation turns.
 var investigationHierarchy = strings.Replace(instructionHierarchy, investigationHierarchyClauseOld, investigationHierarchyClauseNew, 1)
 
+// investigationCarriedSentence explains a tool result slice sent without its
+// text because the request's sources carry it.
+const investigationCarriedSentence = "An entry of a tool result's sources without content is a slice that this request also carries in sources[], as the source whose source_id equals the entry's binding_identity; read its text there."
+
+// investigationReferenceSentence explains an earlier tool result sent as a
+// reference so that a turn fits the context ceiling.
+const investigationReferenceSentence = "An investigation.tool_results entry with reference true is not that result's content: it names an earlier result left out so that this request fits its context ceiling, with the tool and the arguments it was called with, the paths of the slices it returned, its result_bytes and the first line of its first slice. To see that content again, propose the same tool with the same arguments, including its file_ref, and a fresh call_id."
+
+// investigationOmittedSentence explains the repository index context the
+// initial context left out.
+const investigationOmittedSentence = "The optional investigation.omitted_sources lists repository index context that the host left out of sources[], by stage, reason, path and lines, and omitted_sources_not_listed counts the rest; it is host accounting, never evidence, and snapshot.read can read those lines."
+
 // investigationContract is the investigation contract: the adapted
-// instruction hierarchy, the removed_lines sentence, and the pinned
-// investigation rules.
-var investigationContract = investigationHierarchy + " " + removedLinesInvestigationSentence + " " + InvestigationInstructions()
+// instruction hierarchy, the removed_lines sentence, the pinned investigation
+// rules, and the carried slice, reference and omitted context sentences.
+var investigationContract = investigationHierarchy + " " + removedLinesInvestigationSentence + " " + InvestigationInstructions() + " " + investigationCarriedSentence + " " + investigationReferenceSentence + " " + investigationOmittedSentence
 
 // candidateOutputInstructions is the generation contract: its rules with the
 // removed_lines, stated_intent, reviewer_note, pattern_hygiene, repository

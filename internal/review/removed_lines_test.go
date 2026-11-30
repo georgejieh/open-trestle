@@ -212,7 +212,7 @@ func TestVerifierReceivesRemovedLinesAtADeletionPoint(t *testing.T) {
 		t.Fatal(err)
 	}
 	verifier := request.Payload()
-	if string(modelContractFields(t, verifier)["schema_version"]) != "11" {
+	if string(modelContractFields(t, verifier)["schema_version"]) != "12" {
 		t.Fatal("verifier request for a removed_lines context is not version 9")
 	}
 	requireRemovedLinesSource(t, "verification", verifier, removed, []string{})
@@ -268,7 +268,7 @@ func TestInvestigationRequestCarriesRemovedLines(t *testing.T) {
 	}
 	payload := request.Payload()
 	source, ok := sourceWires(t, payload)[removed.ReferenceID()]
-	if !ok || source.Stage != "removed_lines" || source.Path != "a.go" || source.StartLine != 1 || source.EndLine != 1 || len(source.RiskFlags) != 0 || string(modelContractFields(t, payload)["schema_version"]) != "6" {
+	if !ok || source.Stage != "removed_lines" || source.Path != "a.go" || source.StartLine != 1 || source.EndLine != 1 || len(source.RiskFlags) != 0 || string(modelContractFields(t, payload)["schema_version"]) != "8" {
 		t.Fatalf("investigation removed_lines source=%+v", source)
 	}
 	if system, err := TrustedModelRequestInstructions(payload); err != nil || system != investigationContract {

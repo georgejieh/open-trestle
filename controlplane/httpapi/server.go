@@ -21,6 +21,7 @@ import (
 	"github.com/georgejieh/open-trestle/controlplane"
 	"github.com/georgejieh/open-trestle/diagnostics"
 	"github.com/georgejieh/open-trestle/internal/apilimit"
+	"github.com/georgejieh/open-trestle/internal/wallclock"
 	"github.com/georgejieh/open-trestle/runtimeadmin"
 	"github.com/georgejieh/open-trestle/runtimecatalog"
 	"github.com/georgejieh/open-trestle/webhook"
@@ -43,7 +44,7 @@ type Clock interface{ Now() time.Time }
 // SystemClock supplies the current UTC time.
 type SystemClock struct{}
 
-func (SystemClock) Now() time.Time { return time.Now().UTC() }
+func (SystemClock) Now() time.Time { return wallclock.Now() }
 
 // DiagnosticReader loads one canonical review diagnostic set.
 type DiagnosticReader interface {

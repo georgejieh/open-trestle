@@ -104,6 +104,9 @@ type MergedFinding struct {
 	labels map[string]bool
 	// stage is the near-identical group of the representative.
 	stage int
+	// security records a security contributor; the merged defect reports the
+	// security category whatever the representative's own.
+	security bool
 }
 
 // AlsoReportedAs returns the other contributors whose title differs from the
@@ -206,16 +209,19 @@ func MergedDuplicates(findings []MergedFinding) int {
 //
 // The second pass merges the groups of the first whose representatives are
 // paraphrases of one defect at one place (sameDefectLocation and
-// relatedStatements): the same path and side, overlapping ranges, categories
-// of the same family that is not security, either the same changed
-// declaration of the semantic-impact profile (ReportFinding.Anchor) or, when
-// no changed declaration holds either, one range of at most five lines, and
-// defect statements that share at least half of their combined distinctive
-// words and differ in no symbol. Groups that no origin contributed to both
-// need less: a fifth of their words shared, whatever symbols each adds
+// sameDefect): the same path and side, overlapping ranges, categories
+// of the same family or a security and a non-security category, either the
+// same changed declaration of the semantic-impact profile
+// (ReportFinding.Anchor) or, when no changed declaration holds either, one
+// range of at most five lines, and defect statements that share at least half
+// of their combined distinctive words and differ in no symbol. Groups that no
+// origin contributed to both, neither holding a security finding, need less:
+// a fifth of their words shared, whatever symbols each adds
 // (overlappingStatements). The location alone is no evidence of one defect:
 // a division by zero and an integer truncation on one line stay two
-// findings. Security findings merge only by the strict rule.
+// findings. Two security findings merge with each other only by the strict
+// rule. A merged defect with a security contributor reports the security
+// category and the representative's severity, the highest of the group.
 //
 // Only a representative's own range, statement and anchor decide a match, so
 // a finding never joins a group through a finding the group already absorbed.
@@ -230,14 +236,25 @@ func MergedDuplicates(findings []MergedFinding) int {
 // earlier group it matches. Contributors stay in origin and finding order.
 // Groups are returned in creation order; RankFindings orders them.
 func DeduplicateFindings(origins []FindingOrigin) []MergedFinding {
-	return deduplicateFindings(origins, false)
+	return deduplicateFindings(origins, currentMerge)
 }
 
-// deduplicateFindings is DeduplicateFindings. locationOnly applies the
-// second pass without relatedStatements, the rule results recorded before
-// that requirement used; only the check of such a recorded rank
-// (validRecordedJudgement) asks for it.
-func deduplicateFindings(origins []FindingOrigin, locationOnly bool) []MergedFinding {
+// mergeRule is the rule a rank was computed by. Only the check of a recorded
+// rank (validRecordedJudgement) asks for one that is not currentMerge.
+type mergeRule int
+
+const (
+	currentMerge mergeRule = iota
+	// securityApartMerge never merges a security finding with a finding of
+	// another category.
+	securityApartMerge
+	// locationOnlyMerge is securityApartMerge with a second pass that asks
+	// nothing of the wording.
+	locationOnlyMerge
+)
+
+// deduplicateFindings is DeduplicateFindings by the given rule.
+func deduplicateFindings(origins []FindingOrigin, rule mergeRule) []MergedFinding {
 	var groups []*MergedFinding
 	order := 0
 	for index, origin := range origins {
@@ -252,18 +269,19 @@ func deduplicateFindings(origins []FindingOrigin, locationOnly bool) []MergedFin
 				representative := candidate.Finding
 				if representative.Path == finding.Path && representative.Side == finding.Side &&
 					finding.StartLine <= representative.EndLine && representative.StartLine <= finding.EndLine &&
-					compatibleCategories(representative.Category, finding.Category) && nearIdentical(candidate.tokens, tokens) {
+					compatibleCategories(representative.Category, finding.Category) && (rule == currentMerge || !crossesSecurity(representative.Category, finding.Category)) && nearIdentical(candidate.tokens, tokens) {
 					group = candidate
 					break
 				}
 			}
 			if group == nil {
 				contributor.stage = len(groups)
-				groups = append(groups, &MergedFinding{Finding: finding, Contributors: []FindingContributor{contributor}, Origins: 1, Independence: origin.Independence, origin: index, tokens: tokens, labels: map[string]bool{origin.Label: true}, stage: len(groups)})
+				groups = append(groups, &MergedFinding{Finding: finding, Contributors: []FindingContributor{contributor}, Origins: 1, Independence: origin.Independence, origin: index, tokens: tokens, labels: map[string]bool{origin.Label: true}, stage: len(groups), security: finding.Category == "security"})
 				continue
 			}
 			contributor.stage = group.stage
 			group.Contributors = append(group.Contributors, contributor)
+			group.security = group.security || finding.Category == "security"
 			if !group.labels[origin.Label] {
 				group.labels[origin.Label] = true
 				group.Origins++
@@ -283,11 +301,10 @@ func deduplicateFindings(origins []FindingOrigin, locationOnly bool) []MergedFin
 	var kept []*MergedFinding
 	for _, group := range groups {
 		var target *MergedFinding
-		rule := ""
+		matchedBy := ""
 		for _, candidate := range kept {
-			if matched, ok := sameDefectLocation(candidate.Finding, group.Finding); ok && (locationOnly || relatedStatements(candidate.tokens, group.tokens) ||
-				otherOrigins(candidate.labels, group.labels) && overlappingStatements(candidate.tokens, group.tokens)) {
-				target, rule = candidate, matched
+			if matched, ok := sameDefectLocation(candidate.Finding, group.Finding); ok && sameDefect(candidate, group, rule) {
+				target, matchedBy = candidate, matched
 				break
 			}
 		}
@@ -295,8 +312,9 @@ func deduplicateFindings(origins []FindingOrigin, locationOnly bool) []MergedFin
 			kept = append(kept, group)
 			continue
 		}
-		stageRule[group.stage] = rule
+		stageRule[group.stage] = matchedBy
 		target.Contributors = append(target.Contributors, group.Contributors...)
+		target.security = target.security || group.security
 		for label := range group.labels {
 			target.labels[label] = true
 		}
@@ -307,7 +325,7 @@ func deduplicateFindings(origins []FindingOrigin, locationOnly bool) []MergedFin
 		if strongerFinding(group.Finding, group.origin, target.Finding, target.origin) {
 			// The displaced representative's group is now joined to the new
 			// one by the same rule.
-			stageRule[target.stage] = rule
+			stageRule[target.stage] = matchedBy
 			delete(stageRule, group.stage)
 			target.Finding, target.origin, target.tokens, target.stage = group.Finding, group.origin, group.tokens, group.stage
 		}
@@ -326,6 +344,9 @@ func deduplicateFindings(origins []FindingOrigin, locationOnly bool) []MergedFin
 				contributor.MergedBy = stageRule[contributor.stage]
 			}
 		}
+		if group.security && rule == currentMerge {
+			group.Finding.Category = "security"
+		}
 		out = append(out, *group)
 	}
 	return out
@@ -341,9 +362,20 @@ func otherOrigins(a, b map[string]bool) bool {
 	return true
 }
 
+// sameDefect reports whether two groups at one place state one defect:
+// related statements, or overlapping statements from origins that share no
+// group. A group holding a security finding needs related statements.
+// Under the earlier rules such a group never merges here.
+func sameDefect(a, b *MergedFinding, rule mergeRule) bool {
+	if a.security || b.security {
+		return rule == currentMerge && relatedStatements(a.tokens, b.tokens)
+	}
+	return rule == locationOnlyMerge || relatedStatements(a.tokens, b.tokens) || otherOrigins(a.labels, b.labels) && overlappingStatements(a.tokens, b.tokens)
+}
+
 // sameDefectLocation reports whether two findings are at one place, where
 // paraphrases of one defect may merge, and by which rule: the same path and side,
-// overlapping ranges, categories of one family that is not security (an
+// overlapping ranges, compatible categories other than two security ones (an
 // uncategorized finding never merges this way), and either the same changed
 // declaration (both anchored to it) or, when neither is anchored, one range
 // of at most maxSameLinesSpan lines.
@@ -351,8 +383,8 @@ func sameDefectLocation(a, b ReportFinding) (string, bool) {
 	if a.Path != b.Path || a.Side != b.Side || a.StartLine > b.EndLine || b.StartLine > a.EndLine {
 		return "", false
 	}
-	family := categoryFamilies[a.Category]
-	if family == 0 || family == securityFamily || family != categoryFamilies[b.Category] {
+	family, other := categoryFamilies[a.Category], categoryFamilies[b.Category]
+	if family == 0 || other == 0 || family == securityFamily && other == securityFamily || !compatibleCategories(a.Category, b.Category) {
 		return "", false
 	}
 	if a.Anchor.set() || b.Anchor.set() {
@@ -492,28 +524,36 @@ func independenceRank(level string) int {
 }
 
 // categoryFamilies groups the closed advisory categories: behaviour defects,
-// security, and code-health issues. Categories in one family are compatible.
-// Security is a family of its own, so a security label is never absorbed into
-// a finding of another category.
+// security, and code-health issues. Categories in one family are compatible,
+// and security is compatible with every family: specialists may report one
+// defect under the security label and another, and the merged defect keeps
+// the security label and the higher severity.
 var categoryFamilies = map[string]int{
 	"correctness": 1, "concurrency": 1, "performance": 1, "reliability": 1,
 	"security":        securityFamily,
 	"maintainability": 3, "style": 3, "documentation": 3, "testing": 3,
 }
 
-// securityFamily is the family of the security category, which only the
-// strict near-identical rule merges.
+// securityFamily is the family of the security category. Two security
+// findings merge only by the strict near-identical rule; a security finding
+// and a finding of another category merge by either rule, the location rule
+// only with related statements (see sameDefect).
 const securityFamily = 2
 
-// compatibleCategories reports equal categories, categories of one family, or
-// an uncategorized finding (a result without finding guidance), which is
-// compatible with any category.
+// compatibleCategories reports equal categories, categories of one family, a
+// security and any other category, or an uncategorized finding (a result
+// without finding guidance), which is compatible with any category.
 func compatibleCategories(a, b string) bool {
 	if a == b || a == "" || b == "" {
 		return true
 	}
-	family := categoryFamilies[a]
-	return family != 0 && family == categoryFamilies[b]
+	family, other := categoryFamilies[a], categoryFamilies[b]
+	return family != 0 && other != 0 && (family == other || family == securityFamily || other == securityFamily)
+}
+
+// crossesSecurity reports a security category beside another category.
+func crossesSecurity(a, b string) bool {
+	return a != b && a != "" && b != "" && (a == "security" || b == "security")
 }
 
 // Near-identical statements share at least nearIdenticalNumerator /
