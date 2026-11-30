@@ -458,6 +458,32 @@ func TestSelectionShowsWithoutColor(t *testing.T) {
 	}
 }
 
+// The steps of a review show as one segment each, in a different character
+// for each state, and by name with their state in words, so none depends on
+// color; a step still open when the run ends is stopped.
+func TestReviewStepsShowWithoutColor(t *testing.T) {
+	a := testScreens()["review"](t)
+	segment := func(fill string) string { return strings.Repeat(fill, 10) }
+	row := strings.Join([]string{segment("█"), segment("█"), segment("·"), segment("·"), segment("▒"), segment("┄")}, " ")
+	wantAll(t, ansi.Strip(frameOf(t, a, 80, 24)), row, "✓ Repository checks", "· Finding problems", "skipped", "Checking findings", "○ Finishing", "waiting")
+	a.run = nil
+	wantAll(t, ansi.Strip(frameOf(t, a, 80, 24)), segment("╳"), "✗ Checking findings", "stopped")
+}
+
+// The home shows the mark below the text while it has no review to list,
+// and only where it fits.
+func TestHomeShowsTheMarkWithoutReviews(t *testing.T) {
+	for _, name := range []string{"home-no-review", "home-no-setup", "home-loading"} {
+		for _, size := range [][2]int{{60, 20}, {80, 24}, {140, 40}} {
+			frame := ansi.Strip(frameOf(t, testScreens()[name](t), size[0], size[1]))
+			wantAll(t, frame, "▄██████████▄", " ▀▀      ▀▀ ", " ▄██    ██▄ ", "▄██▀    ▀██▄")
+		}
+	}
+	if frame := ansi.Strip(frameOf(t, testScreens()["home"](t), 80, 24)); strings.Contains(frame, "▄██▀") {
+		t.Fatalf("the mark shows beside reviews:\n%s", frame)
+	}
+}
+
 var (
 	colorSequence = regexp.MustCompile(`\x1b\[[0-9;:]*m`)
 	extendedColor = regexp.MustCompile(`[34]8[;:][25]`)

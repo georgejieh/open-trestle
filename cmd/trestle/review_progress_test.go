@@ -63,7 +63,7 @@ func TestReviewProgressColorsFollowStyle(t *testing.T) {
 	p, buf, _ := testProgress(true, false, 60)
 	p.style.palette = initColor256
 	p.begin("Finding problems", false)
-	if !strings.Contains(buf.String(), "\x1b[38;5;25m⠋\x1b[0m") || !strings.Contains(buf.String(), "\x1b[2m · 0s\x1b[0m") {
+	if !strings.Contains(buf.String(), "\x1b[38;5;163m⠋\x1b[0m") || !strings.Contains(buf.String(), "\x1b[2m · 0s\x1b[0m") {
 		t.Fatalf("frame %q does not use the init tones", buf.String())
 	}
 }

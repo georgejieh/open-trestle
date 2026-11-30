@@ -29,9 +29,10 @@ func TestInitNoInputPrintsNoPromptHintsOrEmptySteps(t *testing.T) {
 	base := checkoutGit(t, checkout, "rev-parse", "refs/heads/base")[:12]
 	head := checkoutGit(t, checkout, "rev-parse", "refs/heads/review")[:12]
 	want := strings.Join([]string{
-		`   |X|\            /|X|`,
-		` __|X| \___----___/ |X|__   Open Trestle · setup`,
-		"===|X|=|==|==|==|===|X|===",
+		"▄██████████▄",
+		" ▀▀      ▀▀   Open Trestle · setup",
+		" ▄██    ██▄",
+		"▄██▀    ▀██▄",
 		"",
 		"  Two AI models review your change: one lists possible",
 		"  problems, a different one double-checks each, and only",

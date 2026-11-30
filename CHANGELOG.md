@@ -74,6 +74,9 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Changed
 
+- The terminal app, `trestle init` and the other terminal output use the web UI's colors: cyan for
+  actions and magenta for work in progress. `trestle init` and the terminal app's empty home show
+  the Open Trestle mark, and a review in the terminal app shows its stages as a row of segments.
 - Swift changes get the back-end specialist. `CMakeLists.txt`, `vcpkg.json`, `conanfile.txt`,
   `*.csproj`, `packages.config`, `Directory.Packages.props`, `Package.swift` and `*.gemspec` count
   as dependency manifests, and specialist routing names test files by each language's convention.
