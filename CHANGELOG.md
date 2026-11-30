@@ -73,6 +73,13 @@ All notable changes to released versions of Open Trestle will be documented in t
   `Check 1 was discarded: it did not show a regression.`
 - The setup summary of `trestle init` shows the most a review can cost with answer retries and with
   its specialist reviews, not only the cost of the general review's two requests.
+- The review context budget is in tokens. Every model request has a ceiling of 100,000 input
+  tokens, or half the window of a model with a window of 200,000 tokens or less, and input plus the
+  output allowance must fit the window. Token counts are estimated per route from the bytes the model
+  receives and corrected from the usage the provider reports; the setup keeps each route's ratio in
+  `token-ratios.json`. The walkthrough shows `budget N tokens (basis), M used`, and the
+  `route_context_insufficient` hint gives the estimate. See
+  [review context](docs/local-model-review.md#review-context).
 
 ### Fixed
 

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"reflect"
 	"sort"
 	"strings"
@@ -92,10 +93,10 @@ func (h *Handler) WithChangeIntent(source ChangeIntentSource) (*Handler, error) 
 }
 
 // WithRepositoryContext returns a copy of a route-granting handler that fits
-// every packet to budget, which the caller derives from the routes' context
-// windows (see review.RouteContextBudget), and asks source, when not nil, for
-// index context. The source identity and the budget are bound into the
-// handler identity.
+// every packet to the token budget, which the caller derives from the routes'
+// context windows (see review.RouteContextBudget), and asks source, when not
+// nil, for index context. The source identity and the budget are bound into
+// the handler identity.
 func (h *Handler) WithRepositoryContext(source IndexContextSource, budget review.ContextBudget) (*Handler, error) {
 	if h == nil || h.Validate() != nil || h.packetOnly || h.pipeline != nil || h.index != nil || h.budget != (review.ContextBudget{}) || !nilInterface(source) && !validDigest(source.Identity()) {
 		return nil, ErrInvalidHandler
@@ -253,29 +254,32 @@ func (h *Handler) Validate() error {
 }
 
 // contextAssemblyHandlerVersion versions the route-granting context handler.
-// It assembles version 11 generation contexts: the text fallback for non-Go
+// It assembles version 12 generation contexts: the text fallback for non-Go
 // changed text, root repository instruction files and project intent documents
 // from the base snapshot (used only when the head is byte-identical) as
 // repository_context sources, deterministic pattern hygiene, the stated intent
 // when a change intent source is bound, index context from a bound
-// IndexContextSource fitted to a budget with a context manifest, and check run
-// outcomes when they are bound. A plan that recorded another identity is not
-// executed by this handler, so a run that straddles an upgrade fails closed
-// instead of rebuilding different packet bytes.
-const contextAssemblyHandlerVersion = 11
+// IndexContextSource fitted to a token budget with a context manifest, and
+// check run outcomes when they are bound. A plan that recorded another
+// identity is not executed by this handler, so a run that straddles an
+// upgrade fails closed instead of rebuilding different packet bytes.
+const contextAssemblyHandlerVersion = 12
 
 // deriveHandlerIdentity omits the specialist, intent-source, index-source,
 // budget and check-runs fields when none is bound.
 func deriveHandlerIdentity(authorizer, sanitizer string, specialist review.ContextSpecialist, intent, index string, budget review.ContextBudget, checkRuns string) string {
 	type budgetWire struct {
-		Basis          string `json:"basis"`
-		RouteTokens    uint32 `json:"route_context_tokens"`
-		OutputTokens   uint32 `json:"output_tokens"`
-		MaxSourceBytes uint32 `json:"max_source_bytes"`
+		Basis         string `json:"basis"`
+		RouteTokens   uint32 `json:"route_context_tokens"`
+		OutputTokens  uint32 `json:"output_tokens"`
+		CeilingTokens uint32 `json:"ceiling_tokens"`
+		RatioTokens   uint64 `json:"ratio_tokens"`
+		RatioBytes    uint64 `json:"ratio_bytes"`
 	}
 	var bound *budgetWire
 	if budget != (review.ContextBudget{}) {
-		bound = &budgetWire{budget.Basis, budget.RouteContextTokens, budget.OutputTokens, budget.MaxSourceBytes}
+		tokens, bytes := budget.Ratio.Parts()
+		bound = &budgetWire{budget.Basis, budget.RouteContextTokens, budget.OutputTokens, budget.CeilingTokens, tokens, bytes}
 	}
 	encoded, _ := json.Marshal(struct {
 		Contract          string      `json:"contract"`
@@ -454,9 +458,51 @@ func (h *Handler) assemble(ctx context.Context, request controlplane.TaskExecuti
 type contextAssembly struct {
 	modelhandler.InvestigationAssembly
 	base, head sourceoutput.Snapshot
+	// sourceBytes counts what the packet's sources and stated intent take of
+	// the source byte limit.
+	sourceBytes uint32
 }
 
+// maximumBudgetFits bounds how often a packet is assembled again to fit the
+// token budget.
+const maximumBudgetFits = 3
+
+// assembleAt assembles the packet within the bound token budget. A packet
+// whose generation request is estimated over the budget's ceiling is
+// assembled again with a source byte limit lowered by the excess, so the
+// selection leaves the rest out with reason packet_budget. A packet whose
+// excess is not less than its source text, or that is still over after
+// maximumBudgetFits, is returned as it is, and the route ceiling check
+// refuses it with the counts. The investigation pipeline keeps its fixed
+// bounds.
 func (h *Handler) assembleAt(ctx context.Context, request controlplane.TaskExecutionRequest, readAt, createdAt time.Time) (contextAssembly, provider.Request, *artifact.Artifact, controlplane.RunFailure) {
+	budget := h.contextBudget()
+	limit := budget.MaxSourceBytes()
+	var plans contextPlanCache
+	for fit := 1; ; fit++ {
+		assembly, providerRequest, abstention, failureCode := h.assembleWithin(ctx, request, readAt, createdAt, limit, &plans)
+		if failureCode != 0 || h.pipeline != nil || fit == maximumBudgetFits {
+			return assembly, providerRequest, abstention, failureCode
+		}
+		excess := budget.ExcessSourceBytes(providerRequest)
+		if excess == 0 || excess >= uint64(assembly.sourceBytes) {
+			return assembly, providerRequest, abstention, failureCode
+		}
+		limit = assembly.sourceBytes - uint32(excess)
+	}
+}
+
+// contextPlanCache keeps the index context plan of a packet's first assembly
+// for the assemblies that fit it to the budget, since the plan does not
+// depend on the source byte limit.
+type contextPlanCache struct {
+	planned bool
+	plan    review.ContextPlan
+	failure controlplane.RunFailure
+	expires time.Time
+}
+
+func (h *Handler) assembleWithin(ctx context.Context, request controlplane.TaskExecutionRequest, readAt, createdAt time.Time, maxSourceBytes uint32, plans *contextPlanCache) (contextAssembly, provider.Request, *artifact.Artifact, controlplane.RunFailure) {
 	analysisDependency, ok := request.DependencyOutput("analysis")
 	if !ok || !analysisDependency.Available() {
 		return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureInvalidInput
@@ -677,7 +723,10 @@ func (h *Handler) assembleAt(ctx context.Context, request controlplane.TaskExecu
 	// The investigation pipeline keeps the fixed bounds its own contract
 	// checks; every other packet fits the bound budget.
 	budget := h.contextBudget()
-	limits, _ := budget.Limits(uint8(min(50, memoryItems)))
+	limits, err := review.NewContextLimits(maxSourceBytes, uint8(min(50, memoryItems)))
+	if err != nil {
+		return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureInternal
+	}
 	if h.pipeline != nil {
 		limits, _ = review.NewContextLimits(maximumContextPacketSourceBytes, uint8(min(50, memoryItems)))
 	}
@@ -757,13 +806,18 @@ func (h *Handler) assembleAt(ctx context.Context, request controlplane.TaskExecu
 	// Index context fills what is left, in its fixed priority order.
 	// Without a usable repository index, the plan comes from the snapshots
 	// this handler already loaded.
-	plan, planFailure := review.UnavailableContextPlan(review.ContextIndexUnavailable), controlplane.RunFailure(0)
-	if h.focus == nil || len(seeds) > 0 {
-		plan, planFailure = h.indexContextPlan(ctx, change.Repository(), change.BaseRevision(), change.HeadRevision(), seeds)
-		if planFailure == 0 && plan.State != review.ContextIndexUsed {
-			plan, planFailure = h.boundedSnapshotContextPlan(ctx, request.Plan().Scope(), readAt, base, change, seeds, contents, &expires)
+	if !plans.planned {
+		plans.plan, plans.expires = review.UnavailableContextPlan(review.ContextIndexUnavailable), expires
+		if h.focus == nil || len(seeds) > 0 {
+			plans.plan, plans.failure = h.indexContextPlan(ctx, change.Repository(), change.BaseRevision(), change.HeadRevision(), seeds)
+			if plans.failure == 0 && plans.plan.State != review.ContextIndexUsed {
+				plans.plan, plans.failure = h.boundedSnapshotContextPlan(ctx, request.Plan().Scope(), readAt, base, change, seeds, contents, &plans.expires)
+			}
 		}
+		plans.planned = true
 	}
+	plan, planFailure := plans.plan, plans.failure
+	expires = minimumTime(expires, plans.expires)
 	if planFailure != 0 {
 		return contextAssembly{}, provider.Request{}, nil, planFailure
 	}
@@ -856,6 +910,16 @@ func (h *Handler) assembleAt(ctx context.Context, request controlplane.TaskExecu
 	if err != nil {
 		return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureInternal
 	}
+	// The manifest records the request's estimate; writing it changes the
+	// request by a few digits, a token or two at most.
+	if h.pipeline == nil {
+		if packet, err = packet.WithEstimatedTokens(uint32(min(budget.Estimate(providerRequest), math.MaxUint32))); err != nil {
+			return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureInvalidInput
+		}
+		if providerRequest, err = packet.ProviderRequest(); err != nil {
+			return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureInternal
+		}
+	}
 	contextProvenance := []string{analysisArtifact.Identity(), memoryArtifact.Identity(), changeArtifact.Identity(), headArtifact.Identity(), analysis.Identity(), memoryResult.Identity()}
 	sort.Strings(contextProvenance)
 	contextArtifact, err := artifact.New(request.Plan().Scope(), artifact.KindContextPacket, "application/json", analysisArtifact.Classification(), artifact.OriginHost, analysisArtifact.Protection(), contextProvenance, providerRequest.Payload(), createdAt, expires)
@@ -867,7 +931,7 @@ func (h *Handler) assembleAt(ctx context.Context, request controlplane.TaskExecu
 		InitialContextArtifact: contextArtifact,
 		AnalysisArtifact:       analysisArtifact, MemoryArtifact: memoryArtifact, ChangeArtifact: changeArtifact,
 		BaseSnapshotArtifact: baseArtifact, HeadSnapshotArtifact: headArtifact,
-	}, base: base, head: head}, providerRequest, nil, 0
+	}, base: base, head: head, sourceBytes: selection.SelectedBytes() + uint32(intent.TextBytes())}, providerRequest, nil, 0
 }
 
 func (h *Handler) loadHead(ctx context.Context, scope audit.ReviewScope, head sourceoutput.Snapshot, at, expires time.Time) (map[string][]byte, evidence.RepositoryManifest, time.Time, controlplane.RunFailure) {

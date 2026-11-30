@@ -48,7 +48,7 @@ type investigationTurnRequestWire struct {
 	Capability    string `json:"capability"`
 	Identity      string `json:"identity"`
 	MediaType     string `json:"media_type" limit:"255"`
-	PayloadBase64 string `json:"payload_b64" limit:"8388608" payload:"request"`
+	PayloadBase64 string `json:"payload_b64" limit:"800000" payload:"request"`
 }
 
 type investigationTurnPartWire struct {

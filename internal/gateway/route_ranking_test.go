@@ -32,7 +32,7 @@ func routePerformance(t *testing.T, route ObservedRouteCandidate, revision uint6
 func eligibleRankingFixture(t *testing.T, routes []ObservedRouteCandidate, budget provider.ModelCostBudget) RouteEligibilityResult {
 	t.Helper()
 	input := newContentLoggingInput(t, false)
-	result, err := FilterEligibleRoutes(input, budget, 11, routes)
+	result, err := FilterEligibleRoutes(input, budget, 11, routes, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +156,7 @@ func TestRankEligibleRoutesRejectsInvalidPerformanceSets(t *testing.T) {
 func TestRankEligibleRoutesFailsClosedWithoutEligiblePinOrRoute(t *testing.T) {
 	input := newContentLoggingInput(t, false)
 	budget, _ := provider.NewModelCostBudget(1, 16_000, 0)
-	emptyEligibility, _ := FilterEligibleRoutes(input, budget, 11, nil)
+	emptyEligibility, _ := FilterEligibleRoutes(input, budget, 11, nil, nil)
 	emptyPolicy, _ := NewRouteRankingPolicy(nil)
 	if result, err := RankEligibleRoutes(emptyEligibility, emptyPolicy, 1, nil); err != ErrNoEligibleRoute || result.RequestIdentity() != "" {
 		t.Fatalf("empty ranking = (%#v, %v)", result, err)
@@ -177,7 +177,7 @@ func TestFilterEligibleRoutesRejectsDuplicateRouteReferences(t *testing.T) {
 	first := rankTestRoute(t, 128_400, provider.RouteQualityTier1, free)
 	second := rankTestRoute(t, 128_400, provider.RouteQualityTier2, free)
 	input := newContentLoggingInput(t, false)
-	if result, err := FilterEligibleRoutes(input, budget, 11, []ObservedRouteCandidate{first, second}); err != ErrDuplicateRouteReference || result.RequestIdentity() != "" {
+	if result, err := FilterEligibleRoutes(input, budget, 11, []ObservedRouteCandidate{first, second}, nil); err != ErrDuplicateRouteReference || result.RequestIdentity() != "" {
 		t.Fatalf("duplicate route reference = (%#v, %v)", result, err)
 	}
 }

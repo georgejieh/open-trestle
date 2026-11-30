@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/georgejieh/open-trestle/internal/gateway"
 	"github.com/georgejieh/open-trestle/internal/review"
 )
 
@@ -25,17 +26,18 @@ func contextAssemblyIdentityPreimage(t *testing.T, version int, authorizer, sani
 	return hex.EncodeToString(digest[:])
 }
 
-// Project intent documents alter the packet bytes this handler builds, so its
-// identity moves to version 11, as the check_runs object moved it to version
-// 10 and the earlier context changes moved it through versions 9 to 6. A plan
-// that recorded an earlier identity is not served by this handler.
-func TestContextAssemblyHandlerIdentityIsVersionEleven(t *testing.T) {
+// Fitting packets to a token budget alters the packet bytes this handler
+// builds, so its identity moves to version 12, as project intent documents
+// moved it to version 11, the check_runs object to version 10 and the earlier
+// context changes through versions 9 to 6. A plan that recorded an earlier
+// identity is not served by this handler.
+func TestContextAssemblyHandlerIdentityIsVersionTwelve(t *testing.T) {
 	authorizer, sanitizer := strings.Repeat("5", 64), contextTestSanitizer{}.Identity()
 	current := deriveHandlerIdentity(authorizer, sanitizer, review.ContextSpecialist{}, "", "", review.ContextBudget{}, "")
-	if current != contextAssemblyIdentityPreimage(t, 11, authorizer, sanitizer) {
-		t.Fatal("route-granting context handler identity is not the version 11 preimage")
+	if current != contextAssemblyIdentityPreimage(t, 12, authorizer, sanitizer) {
+		t.Fatal("route-granting context handler identity is not the version 12 preimage")
 	}
-	for _, earlier := range []int{5, 6, 7, 8, 9, 10} {
+	for _, earlier := range []int{5, 6, 7, 8, 9, 10, 11} {
 		if current == contextAssemblyIdentityPreimage(t, earlier, authorizer, sanitizer) {
 			t.Fatalf("context handler identity did not change with its packet bytes (version %d)", earlier)
 		}
@@ -67,7 +69,8 @@ func TestContextAssemblyHandlerIdentityBindsIndexSourceAndBudget(t *testing.T) {
 		return deriveHandlerIdentity(authorizer, sanitizer, review.ContextSpecialist{}, "", index, budget, "")
 	}
 	unbound := derive("", review.ContextBudget{})
-	budget := review.RouteContextBudget(64000, 4096)
+	budget := review.RouteContextBudget(64000, 4096, gateway.DefaultTokenRatio())
+	eighth, _ := gateway.ReportedTokenRatio(10_000, 80_000)
 	seen := map[string]string{"unbound": unbound}
 	for name, identity := range map[string]string{
 		"index source":       derive(strings.Repeat("8", 64), review.ContextBudget{}),
@@ -75,8 +78,9 @@ func TestContextAssemblyHandlerIdentityBindsIndexSourceAndBudget(t *testing.T) {
 		"budget":             derive("", budget),
 		"default budget":     derive("", review.DefaultContextBudget()),
 		"source and budget":  derive(strings.Repeat("8", 64), budget),
-		"other window":       derive("", review.RouteContextBudget(128000, 4096)),
-		"other output":       derive("", review.RouteContextBudget(64000, 8192)),
+		"other window":       derive("", review.RouteContextBudget(128000, 4096, gateway.DefaultTokenRatio())),
+		"other output":       derive("", review.RouteContextBudget(64000, 8192, gateway.DefaultTokenRatio())),
+		"other ratio":        derive("", review.RouteContextBudget(64000, 4096, eighth)),
 	} {
 		if previous, duplicate := seen[identity]; duplicate {
 			t.Fatalf("%s handler identity equals the %s identity", name, previous)

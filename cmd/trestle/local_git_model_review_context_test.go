@@ -7,12 +7,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/georgejieh/open-trestle/internal/gateway"
 	"github.com/georgejieh/open-trestle/localreview"
 )
 
-// A review refused because its reservation exceeds the route's declared
-// context says how many tokens it needs, what the route declares and what to
-// raise, in JSON and in text.
+// A review refused because its estimate is over the route's context ceiling
+// says how many tokens it needs, what the routes allow and what to raise, in
+// JSON and in text.
 func TestLocalModelReviewExplainsARouteContextShortfall(t *testing.T) {
 	f := newLocalModelFixture(t, localModelFixtureOptions{capacity: true})
 	var stdout, stderr bytes.Buffer
@@ -38,7 +39,8 @@ func TestLocalModelReviewExplainsARouteContextShortfall(t *testing.T) {
 		t.Fatalf("shortfall=%+v", shortfall)
 	}
 	text := runLocalModelText(t, newLocalModelFixture(t, localModelFixtureOptions{capacity: true}), 4)
-	want := fmt.Sprintf(": route_context_insufficient\nhint: the review needs up to %d tokens (a byte-based upper bound: %d input plus %d output) but the route declares max_context_tokens 5000; raise max_context_tokens on the route and the model server's context length to at least %d", shortfall.RequiredTokens, shortfall.EstimatedInputTokens, shortfall.MaxOutputTokens, shortfall.RequiredTokens)
+	window, _ := gateway.ContextWindowFor(shortfall.EstimatedInputTokens, shortfall.MaxOutputTokens)
+	want := fmt.Sprintf(": route_context_insufficient\nhint: the review needs about %d tokens (an estimate: %d input plus %d output) but the routes allow at most 5000 (the input ceiling plus the output); raise max_context_tokens on the route and the model server's context length to at least %d", shortfall.RequiredTokens, shortfall.EstimatedInputTokens, shortfall.MaxOutputTokens, window)
 	if !strings.Contains(text, want) {
 		t.Fatalf("text lacks %q:\n%s", want, text)
 	}

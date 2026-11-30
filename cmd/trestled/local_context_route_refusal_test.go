@@ -20,6 +20,7 @@ import (
 	"github.com/georgejieh/open-trestle/controlplane"
 	"github.com/georgejieh/open-trestle/diagnostics"
 	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/open-trestle/internal/gateway"
 	"github.com/georgejieh/open-trestle/runtimecatalog"
 	"github.com/georgejieh/open-trestle/runtimeconfig"
 	"github.com/georgejieh/open-trestle/worker"
@@ -30,8 +31,9 @@ import (
 type routeCapacity struct{ context, output, minContext, estimatedInput float64 }
 
 // refusalRouteContextTokens with a 4096-token output allowance and a one-token
-// declared input floor lets the pair resolve, while the byte-based estimate of
-// every actual request outgrows the route.
+// declared input floor lets the pair resolve, while every actual request is
+// over the route's one-token context ceiling, which with the output allows
+// 4097 tokens.
 const refusalRouteContextTokens = 4097
 
 var everyRequestRefused = routeCapacity{refusalRouteContextTokens, 4096, refusalRouteContextTokens, 1}
@@ -287,9 +289,9 @@ func largeReviewHead(t *testing.T, args []string) evidence.RevisionIdentity {
 	return daemonTestRevision(t, daemonTestFlagValue(t, args, "--local-git-objects-root"), large.Bytes())
 }
 
-// probeRequiredTokens returns the recorded required context of the large and
-// the small review when the route takes neither, under the same policy floors.
-func probeRequiredTokens(t *testing.T, floor routeCapacity) (large, small uint64) {
+// probeInputTokens returns the recorded estimated input of the large and the
+// small review when the route takes neither, under the same policy floors.
+func probeInputTokens(t *testing.T, floor routeCapacity) (large, small uint64) {
 	t.Helper()
 	args, getenv, _, repository, base, head, policy, inventory := capacityModelWorkerFixture(t, floor)
 	args = append(args, "--local-model-workers")
@@ -307,7 +309,7 @@ func probeRequiredTokens(t *testing.T, floor routeCapacity) (large, small uint64
 		if !ok {
 			t.Fatalf("probe %s was not refused for context", run)
 		}
-		return shortfall.RequiredTokens
+		return uint64(shortfall.EstimatedInputTokens)
 	}
 	return required("probe-large", largeHead), required("probe-small", head)
 }
@@ -315,15 +317,18 @@ func probeRequiredTokens(t *testing.T, floor routeCapacity) (large, small uint64
 // A refused large review and a later completed small review coexist across a
 // restart: the refused v4 and the settled v6 are both recovered without an
 // append, a new dispatch, or a changed result. A probe measures both requests
-// so the route capacity falls between them.
+// so the window each needs for its ceiling falls on either side of the route.
 func TestDaemonLocalModelWorkersRefusedRunLaterRunAndRestart(t *testing.T) {
 	floor := routeCapacity{12096, 8192, 12096, 8000}
-	large, small := probeRequiredTokens(t, floor)
-	if large <= small+2 {
-		t.Fatalf("large review requires %d tokens, small %d", large, small)
+	large, small := probeInputTokens(t, floor)
+	largeWindow, _ := gateway.ContextWindowFor(large, 4096)
+	smallWindow, _ := gateway.ContextWindowFor(small, 4096)
+	if largeWindow <= smallWindow+2 {
+		t.Fatalf("large review needs a %d-token window, small %d", largeWindow, smallWindow)
 	}
 	capacity := floor
-	capacity.context = float64((large + small) / 2)
+	capacity.context = float64((largeWindow + smallWindow) / 2)
+	allowed := gateway.ContextCeiling(uint32(capacity.context), 4096) + 4096
 	// The mixed history restarts within retention and after it lapses.
 	for _, lapse := range []time.Duration{0, 25 * time.Hour} {
 		t.Run(lapse.String(), func(t *testing.T) {
@@ -334,7 +339,7 @@ func TestDaemonLocalModelWorkersRefusedRunLaterRunAndRestart(t *testing.T) {
 			statePath := daemonTestFlagValue(t, args, "--state-dir")
 			d, api, server := startContextRefusalDaemon(t, args, getenv, clock)
 			refused := runLocalFullReviewOnSupervisors(t, d, api, "run-large-refused", repository, base, largeHead, policy, inventory, clock.Now())
-			assertContextRouteRefusal(t, d, api, fake, refused, statePath, clock.Now(), uint32(capacity.context), 0)
+			assertContextRouteRefusal(t, d, api, fake, refused, statePath, clock.Now(), allowed, 0)
 			later := runLocalFullReviewOnSupervisors(t, d, api, "run-small-later", repository, base, head, policy, inventory, clock.Now())
 			finals := map[audit.ReviewScope]string{}
 			for scope, outcome := range map[audit.ReviewScope]diagnostics.FinalOutcome{refused: diagnostics.FinalOutcomeFailed, later: diagnostics.FinalOutcomeCompleted} {
@@ -364,7 +369,7 @@ func TestDaemonLocalModelWorkersRefusedRunLaterRunAndRestart(t *testing.T) {
 					t.Fatalf("restart changed %s result: %v", scope.Identity(), err)
 				}
 			}
-			assertContextRouteRefusal(t, d, api, fake, refused, statePath, settledAt, uint32(capacity.context), 1)
+			assertContextRouteRefusal(t, d, api, fake, refused, statePath, settledAt, allowed, 1)
 		})
 	}
 }

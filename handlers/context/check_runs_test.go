@@ -3,6 +3,7 @@ package context
 import (
 	"encoding/json"
 	"maps"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -55,7 +56,23 @@ func TestAssemblyCarriesTheCheckRunsOfTheReviewedChange(t *testing.T) {
 	if _, present := without["check_runs"]; present {
 		t.Fatal("a handler without check runs invented them")
 	}
+	// The manifest's estimate counts the outcomes too; the rest of it is the
+	// same.
+	withManifest, err := review.ContextManifestOf(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	withoutManifest, err := review.ContextManifestOf(plain.request.Payload())
+	if err != nil || withManifest.EstimatedTokens <= withoutManifest.EstimatedTokens {
+		t.Fatalf("the estimate does not count the check runs: %d, %d, %v", withManifest.EstimatedTokens, withoutManifest.EstimatedTokens, err)
+	}
+	withManifest.EstimatedTokens = withoutManifest.EstimatedTokens
+	if !reflect.DeepEqual(withManifest, withoutManifest) {
+		t.Fatal("check runs changed the context manifest beyond its estimate")
+	}
 	delete(withRuns, "check_runs")
+	delete(withRuns, "context_manifest")
+	delete(without, "context_manifest")
 	if !maps.EqualFunc(withRuns, without, func(a, b json.RawMessage) bool { return string(a) == string(b) }) {
 		t.Fatal("check runs changed more than their own object")
 	}

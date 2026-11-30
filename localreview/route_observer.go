@@ -55,6 +55,18 @@ type routeFailureObserver struct {
 	progress  func(ProgressEvent)
 	stage     ProgressStage
 	retryNext bool
+	// tokens is the session's token estimator, corrected from each
+	// dispatch's reported usage. A new run keeps it.
+	tokens *gateway.TokenEstimator
+}
+
+// observeTokens corrects route's token ratio from the usage recorded for an
+// authorization's dispatch against reserved, the bytes its reservation
+// measured.
+func (o *routeFailureObserver) observeTokens(authorization string, route provider.RouteReference, reserved uint32) {
+	if attempt, ok := o.dispatchedAttempt(authorization); ok {
+		o.tokens.Observe(route, uint64(reserved), attempt.usage)
+	}
 }
 
 // SpendObservation is what one run's model requests may have cost, for the
@@ -309,6 +321,7 @@ func (d observedRouteDispatcher) DispatchRoute(ctx context.Context, request gate
 	result := d.RouteDispatcher.DispatchRoute(ctx, request)
 	d.observer.record(request.Authorization().Identity(), request.Request().Capability(), request.Authorization().Pricing(), result)
 	d.observer.recordSent(request.Authorization().Identity(), request.Authorization().ReservedCostMicroUSD(), result)
+	d.observer.observeTokens(request.Authorization().Identity(), request.Authorization().RouteReference(), request.Authorization().CostBudget().EstimatedInputTokens())
 	d.observer.recordRoute(request.Authorization().RouteReference())
 	d.observer.recordRequest(request.Authorization().Identity(), request.Authorization().RequestIdentity())
 	return result
@@ -327,6 +340,7 @@ func (d observedSanitizedRouteDispatcher) DispatchSanitizedRoute(ctx context.Con
 	result := d.sanitized.DispatchSanitizedRoute(ctx, request, proof)
 	d.observer.record(request.Authorization().Identity(), request.Request().Capability(), request.Authorization().Pricing(), result)
 	d.observer.recordSent(request.Authorization().Identity(), request.Authorization().ReservedCostMicroUSD(), result)
+	d.observer.observeTokens(request.Authorization().Identity(), request.Authorization().RouteReference(), request.Authorization().CostBudget().EstimatedInputTokens())
 	d.observer.recordRoute(request.Authorization().RouteReference())
 	d.observer.recordRequest(request.Authorization().Identity(), request.Authorization().RequestIdentity())
 	return result

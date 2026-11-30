@@ -536,7 +536,11 @@ The model sees, under one budget and in this order, the changed hunks and remove
 3. tests that reference the changed definitions;
 4. a ranked repository map: signatures of the definitions near the changed files that a reference-graph ranking places highest.
 
-The byte budget comes from the smallest context window among the configured routes, and an item that does not fit is left out with its reason. A review with a checkout or an objects root builds or refreshes the index of its base and head before it starts. That step has its own deadline of two minutes or a quarter of the review timeout, whichever is shorter. Without a usable index, the plan comes from the review's own snapshots, whose Go files are analyzed in process, and the walkthrough says so.
+The budget is in tokens. Every model request has a context ceiling of 100,000 input tokens, or half the window for a model whose context window is 200,000 tokens or less, and input plus the output allowance must fit the window. The generation request is sized to the ceiling of the smallest window among the configured routes, less the output allowance, and that deduction takes at most half the ceiling. An item that does not fit is left out with its reason. The walkthrough shows the budget and the generation request's estimate, for example `budget 57344 tokens (route window), 41210 used`, and the context manifest records both.
+
+Token counts are estimates from the bytes the model receives: one token per two bytes until a route reports usage, then the input tokens the route reported against the bytes that were sent, summed over its calls. The ratio of each route is kept in the setup folder's `token-ratios.json`, so a review sizes its first request with what earlier reviews reported. A request that cannot be made smaller, such as the checker's, is refused with [`route_context_insufficient`](#route-context-too-small) when it is over the ceiling.
+
+A review with a checkout or an objects root builds or refreshes the index of its base and head before it starts. That step has its own deadline of two minutes or a quarter of the review timeout, whichever is shorter. Without a usable index, the plan comes from the review's own snapshots, whose Go files are analyzed in process, and the walkthrough says so.
 
 The index proposes line ranges only. The text comes from the review's own verified head snapshot and is secret-scanned with the rest of the request before any remote egress. When the review ran the repository's own tests and linters in the sandbox (see [repository checks](repository-checks.md)), the generation context also carries their outcomes as `check_runs`, and the verifier receives the same object.
 
@@ -739,14 +743,14 @@ hint: usually no changed source could be supplied to the model (every source was
 
 ### Route context too small
 
-Every request reserves a byte-based upper bound on its input tokens, plus the output allowance. A route whose declared `max_context_tokens` is smaller is not eligible, so a small model server never truncates the prompt. When no eligible route is left, the run is refused with the failure `policy`. The JSON result then adds `"failure_detail": "route_context_insufficient"` and a `context_shortfall` object with `required_tokens`, `estimated_input_tokens`, `max_output_tokens` and `declared_context_tokens`. Text output reads as follows, with the counts in place of N, I, O and D:
+Before every model request, Open Trestle estimates its input tokens for each candidate route and checks them against the route's [context ceiling](#review-context). A route whose ceiling is smaller is not eligible, so a small model server never truncates the prompt. When no eligible route is left, the run is refused with the failure `policy`. The JSON result then adds `"failure_detail": "route_context_insufficient"` and a `context_shortfall` object with `required_tokens` (the estimated input plus the output allowance), `estimated_input_tokens`, `max_output_tokens` and `declared_context_tokens` (the most any route allows: its ceiling plus the output allowance). Text output reads as follows, with the counts in place of N, I, O, D and W:
 
 ```text
 failure: policy (task context): route_context_insufficient
-hint: the review needs up to N tokens (a byte-based upper bound: I input plus O output) but the route declares max_context_tokens D; raise max_context_tokens on the route and the model server's context length to at least N (docs/named-local-runtimes.md#context-length)
+hint: the review needs about N tokens (an estimate: I input plus O output) but the routes allow at most D (the input ceiling plus the output); raise max_context_tokens on the route and the model server's context length to at least W (docs/named-local-runtimes.md#context-length)
 ```
 
-Raise the declared context of the route and the context length of the server together (see [named local runtimes](named-local-runtimes.md#context-length)).
+Raise the declared context of the route and the context length of the server together (see [named local runtimes](named-local-runtimes.md#context-length)). When the estimated input is over 100,000 tokens, no context length holds it, and the hint says to review a smaller range with `--base` and `--head` instead.
 
 ### Exhausted model output
 

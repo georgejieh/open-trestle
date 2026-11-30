@@ -25,9 +25,9 @@ Before you approve the route, record the server build, the model file digests, t
 
 Each template route declares `max_context_tokens: 32768`, and each recipe below starts its server with the same context length: `--ctx-size` for llama.cpp, `OLLAMA_CONTEXT_LENGTH` for Ollama, `--max-model-len` for vLLM and `lms load --context-length` for LM Studio. Keep the declaration and the server setting equal, and lower both together only for a model that cannot hold 32768 tokens.
 
-Open Trestle reserves every request as a byte-based upper bound on its input tokens (a token never covers less than one byte) plus the output allowance, and it refuses a route whose declared context is smaller. The setup probe alone reserves about 9,700 tokens, and a review request is larger, so an 8192-token context cannot run any review.
+Before every request, Open Trestle checks its estimated input tokens against the route's [context ceiling](local-model-review.md#review-context) and refuses a route that is too small. A 32768-token route holds about 16,000 input tokens per request, and an 8192-token context cannot run any review.
 
-When a route is too small, the refusal names the tokens the review needs, the context the route declares and what to raise (see [Local model review](local-model-review.md#route-context-too-small)).
+When a route is too small, the refusal names the tokens the review needs, the context the routes allow and what to raise (see [Local model review](local-model-review.md#route-context-too-small)).
 
 ### llama.cpp
 

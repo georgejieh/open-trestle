@@ -76,9 +76,16 @@ function validContextShortfall(value: unknown): value is ContextShortfall {
     value.declared_context_tokens < value.required_tokens
   );
 }
+/** The most input tokens one model request may carry. */
+const contextCeilingTokens = 100000;
 /** The daemon's fixed hint for a route_context_insufficient refusal. */
 export function contextShortfallHint(s: ContextShortfall): string {
-  return `the review needs up to ${s.required_tokens} tokens (a byte-based upper bound: ${s.estimated_input_tokens} input plus ${s.max_output_tokens} output) but the route declares max_context_tokens ${s.declared_context_tokens}; raise max_context_tokens on the route and the model server's context length to at least ${s.required_tokens} (docs/named-local-runtimes.md#context-length)`;
+  const hint = `the review needs about ${s.required_tokens} tokens (an estimate: ${s.estimated_input_tokens} input plus ${s.max_output_tokens} output) but the routes allow at most ${s.declared_context_tokens} (the input ceiling plus the output)`;
+  if (s.estimated_input_tokens > contextCeilingTokens) {
+    return `${hint}; the input is over the ${contextCeilingTokens}-token ceiling of every route, so review a smaller range with --base and --head`;
+  }
+  const window = Math.max(2 * s.estimated_input_tokens, s.required_tokens);
+  return `${hint}; raise max_context_tokens on the route and the model server's context length to at least ${window} (docs/named-local-runtimes.md#context-length)`;
 }
 /** Reports a v7 refusal copy: a context reason and counts exactly with it. */
 function validContextRefusal(value: unknown): value is ContextRefusal {

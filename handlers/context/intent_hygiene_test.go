@@ -88,17 +88,31 @@ func TestAssemblyCarriesCommitMessagesAsFlaggedStatedIntent(t *testing.T) {
 }
 
 func TestAssemblyFitsStatedIntentIntoTheSourceBudgetLeft(t *testing.T) {
-	// One changed text source of almost the whole 128 KiB budget leaves room
-	// for only part of the intent; the rest is cut and counted, never dropped
-	// silently.
-	large := strings.Repeat("a line of notes that fills the packet budget\n", (maximumContextPacketSourceBytes-1000)/45)
+	// A ceiling 1,000 tokens above the request without the intent leaves
+	// room for only part of it; the rest is cut and counted, never dropped
+	// silently, and the changed source stays whole.
+	large := strings.Repeat("a line of notes that fills the packet budget\n", 60_000/45)
+	head := map[string][]byte{"notes.txt": []byte(large)}
+	plain := assembleTextFallback(t, map[string][]byte{}, head)
+	if plain.failure != 0 {
+		t.Fatalf("assembly failed: %s", plain.failure)
+	}
+	budget := review.ContextBudget{Basis: review.ContextBudgetRouteWindow, RouteContextTokens: 1_000_000, OutputTokens: 1, CeilingTokens: uint32(review.DefaultContextBudget().Estimate(plain.request)) + 1_000}
+	configureTestHandler = func(h *Handler) { h.budget = budget }
+	defer func() { configureTestHandler = nil }()
 	messages := []string{strings.Repeat("first commit body ", 100), "second commit\n", "third commit\n"}
-	result := assembleTextFallbackWithIntent(t, map[string][]byte{}, map[string][]byte{"notes.txt": []byte(large)}, fakeIntentSource{messages: messages})
+	result := assembleTextFallbackWithIntent(t, map[string][]byte{}, head, fakeIntentSource{messages: messages})
 	if result.failure != 0 {
 		t.Fatalf("assembly failed: %s", result.failure)
 	}
+	if got := budget.Estimate(result.request); got > uint64(budget.CeilingTokens) {
+		t.Fatalf("request estimated at %d tokens over the %d ceiling", got, budget.CeilingTokens)
+	}
 	payload := result.request.Payload()
 	var wire struct {
+		Limits struct {
+			MaxSourceBytes int `json:"max_source_bytes"`
+		} `json:"limits"`
 		SourceCoverage struct {
 			SelectedBytes int `json:"selected_bytes"`
 		} `json:"source_coverage"`
@@ -117,7 +131,7 @@ func TestAssemblyFitsStatedIntentIntoTheSourceBudgetLeft(t *testing.T) {
 	for _, commit := range wire.StatedIntent.Commits {
 		total += len(commit.Text)
 	}
-	if total > maximumContextPacketSourceBytes || len(wire.StatedIntent.Commits) != 1 || !wire.StatedIntent.Commits[0].Truncated || wire.StatedIntent.CommitsOmitted != 2 {
+	if wire.SourceCoverage.SelectedBytes != len(large) || total > wire.Limits.MaxSourceBytes || len(wire.StatedIntent.Commits) != 1 || !wire.StatedIntent.Commits[0].Truncated || wire.StatedIntent.CommitsOmitted != 2 {
 		t.Fatalf("source %d + intent = %d bytes, commits %+v, omitted %d", wire.SourceCoverage.SelectedBytes, total, wire.StatedIntent.Commits, wire.StatedIntent.CommitsOmitted)
 	}
 }

@@ -38,7 +38,7 @@ func newRouteFixture(t *testing.T, maxCost uint64, routes ...ObservedRouteCandid
 	if err != nil {
 		t.Fatal(err)
 	}
-	eligibility, err := FilterEligibleRoutes(input, budget, 21, routes)
+	eligibility, err := FilterEligibleRoutes(input, budget, 21, routes, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

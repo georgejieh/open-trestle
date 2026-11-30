@@ -20,7 +20,7 @@ func authorizationForPayload(t *testing.T, scope audit.ReviewScope, payload stri
 		t.Fatal(err)
 	}
 	budget, _ := provider.NewModelCostBudget(1, 16_000, 0)
-	eligibility, err := FilterEligibleRoutes(input, budget, 21, []ObservedRouteCandidate{route})
+	eligibility, err := FilterEligibleRoutes(input, budget, 21, []ObservedRouteCandidate{route}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

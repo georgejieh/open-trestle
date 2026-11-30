@@ -25,7 +25,11 @@ type RouteEligibilityResult struct {
 	registryRevision     uint64
 	costBudget           provider.ModelCostBudget
 	eligibleRoutes       []ObservedRouteCandidate
-	rejectedRoutes       []RouteRejection
+	// inputTokens is the estimated input of each eligible route, in order.
+	inputTokens    []uint64
+	rejectedRoutes []RouteRejection
+	// shortfall describes the routes refused for their context ceiling.
+	shortfall *RouteContextShortfall
 }
 
 // RequestIdentity returns the request identity bound to the eligibility decision.
@@ -79,10 +83,13 @@ func (r RouteEligibilityResult) Validate() error {
 	if len(r.eligibleRoutes)+len(r.rejectedRoutes) > maxRouteFilterCandidates {
 		return ErrTooManyRouteCandidates
 	}
+	if len(r.inputTokens) != len(r.eligibleRoutes) {
+		return ErrInvalidRouteEligibilityResult
+	}
 	seenIdentities := make(map[string]struct{}, len(r.eligibleRoutes)+len(r.rejectedRoutes))
 	seenReferences := make(map[provider.RouteReference]struct{}, len(r.eligibleRoutes))
 	previousIdentity := ""
-	for _, route := range r.eligibleRoutes {
+	for index, route := range r.eligibleRoutes {
 		if err := route.Validate(); err != nil {
 			return err
 		}
@@ -97,7 +104,7 @@ func (r RouteEligibilityResult) Validate() error {
 		if err := CheckRouteOperationalEligibility(route.ResolvedRecord(), route.OperationalState()); err != nil {
 			return ErrInvalidRouteEligibilityResult
 		}
-		if err := CheckResolvedRouteTokenCapacity(route.ResolvedRecord(), r.costBudget); err != nil {
+		if err := CheckResolvedRouteTokenCapacity(route.ResolvedRecord(), r.costBudget, r.inputTokens[index]); err != nil {
 			return ErrInvalidRouteEligibilityResult
 		}
 		if err := CheckResolvedRouteCostBudget(route.ResolvedRecord(), r.costBudget); err != nil {
@@ -147,8 +154,13 @@ func (r RouteEligibilityResult) Format(state fmt.State, verb rune) {
 	_, _ = state.Write([]byte(formatted))
 }
 
-// FilterEligibleRoutes applies policy, readiness, and cost gates in fixed order.
-func FilterEligibleRoutes(input ReviewRoutingInput, budget provider.ModelCostBudget, registryRevision uint64, routes []ObservedRouteCandidate) (RouteEligibilityResult, error) {
+// FilterEligibleRoutes applies policy, readiness, token capacity and cost
+// gates in fixed order. The token gate is the context ceiling check that every
+// model request passes before dispatch: the request's estimated input tokens
+// for a route, the budget's reserved input count, one per request byte, at the
+// route's ratio in tokens, must fit the route's ContextCeiling. A nil tokens
+// estimates with DefaultTokenRatio.
+func FilterEligibleRoutes(input ReviewRoutingInput, budget provider.ModelCostBudget, registryRevision uint64, routes []ObservedRouteCandidate, tokens *TokenEstimator) (RouteEligibilityResult, error) {
 	if err := input.Validate(); err != nil {
 		return RouteEligibilityResult{}, err
 	}
@@ -196,18 +208,23 @@ func FilterEligibleRoutes(input ReviewRoutingInput, budget provider.ModelCostBud
 		costBudget:           budget,
 	}
 	for _, route := range canonicalRoutes {
+		estimate := tokens.Ratio(observedRouteReference(route)).Estimate(uint64(budget.EstimatedInputTokens()))
 		err := CheckResolvedRouteRegistryRecordCompatibility(input, route.ResolvedRecord())
 		if err == nil {
 			err = CheckRouteOperationalEligibility(route.ResolvedRecord(), route.OperationalState())
 		}
 		if err == nil {
-			err = CheckResolvedRouteTokenCapacity(route.ResolvedRecord(), budget)
+			err = CheckResolvedRouteTokenCapacity(route.ResolvedRecord(), budget, estimate)
+			if errors.Is(err, provider.ErrInsufficientModelContext) {
+				result.recordShortfall(route, budget, estimate)
+			}
 		}
 		if err == nil {
 			err = CheckResolvedRouteCostBudget(route.ResolvedRecord(), budget)
 		}
 		if err == nil {
 			result.eligibleRoutes = append(result.eligibleRoutes, route)
+			result.inputTokens = append(result.inputTokens, estimate)
 			continue
 		}
 		reason, ok := routeRejectionReason(err)
@@ -221,6 +238,19 @@ func FilterEligibleRoutes(input ReviewRoutingInput, budget provider.ModelCostBud
 		})
 	}
 	return result, nil
+}
+
+// recordShortfall keeps, of the routes refused for their ceiling, the one
+// that allows the request the most context: its ceiling plus the output
+// allowance.
+func (r *RouteEligibilityResult) recordShortfall(route ObservedRouteCandidate, budget provider.ModelCostBudget, estimate uint64) {
+	window := route.ResolvedRecord().RouteRegistryRecord().RouteCandidateDeclaration().RouteCapabilityDeclaration().ModelCapabilities().MaxContextTokens()
+	allowed := ContextCeiling(window, budget.MaxOutputTokens()) + budget.MaxOutputTokens()
+	if r.shortfall != nil && r.shortfall.DeclaredContextTokens >= allowed {
+		return
+	}
+	input := uint32(min(estimate, uint64(^uint32(0))))
+	r.shortfall = &RouteContextShortfall{EstimatedInputTokens: input, MaxOutputTokens: budget.MaxOutputTokens(), RequiredTokens: uint64(input) + uint64(budget.MaxOutputTokens()), DeclaredContextTokens: allowed}
 }
 
 func observedRouteIdentity(route ObservedRouteCandidate) string {

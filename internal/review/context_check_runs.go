@@ -11,8 +11,8 @@ import (
 	"unicode/utf8"
 )
 
-// Check runs are an optional object of a version 11 generation context and a
-// version 11 verification context: the outcomes of the reviewed repository's
+// Check runs are an optional object of a generation context and a
+// verification context from version 11: the outcomes of the reviewed repository's
 // own tests and linters, which the host ran in an isolated sandbox on the
 // base and the head of the change, tests twice each and linters once. The
 // host reads exit status and runner output; run names, reasons and test IDs
@@ -408,7 +408,7 @@ func validCheckRunCount(value int) bool {
 func (p ContextPacket) CheckRuns() CheckRuns { return p.checkRuns }
 
 // WithCheckRuns returns a copy that carries the outcomes of the repository's
-// own checks as the check_runs object of context version 11. The object is
+// own checks as the check_runs object of the generation context. The object is
 // bounded on its own and does not count toward the source byte budget.
 func (p ContextPacket) WithCheckRuns(runs CheckRuns) (ContextPacket, error) {
 	if err := p.Validate(); err != nil {

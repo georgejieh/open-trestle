@@ -120,8 +120,8 @@ func (m *artifactsModel) DispatchRoute(ctx context.Context, r gateway.RouteDispa
 	line := packet.Sources[0].Start
 	candidate := map[string]any{"title": "Zero input divides by zero", "claim": "The supplied division does not guard zero input.", "severity_hint": "high", "source_range": map[string]any{"source_id": id, "start_line": line, "end_line": line}, "evidence_ids": []string{id}}
 	schemaVersion := 1
-	if packet.SchemaVersion == 11 {
-		// A plain version 11 generation context requests candidate batch v2;
+	if packet.SchemaVersion == 12 {
+		// A plain version 12 generation context requests candidate batch v2;
 		// investigation contexts keep candidate batch v1.
 		schemaVersion, candidate["category"] = 2, "correctness"
 	}
@@ -323,7 +323,7 @@ func (f artifactsFixture) predicted(t *testing.T, request provider.Request) gate
 	input, err := gateway.NewReviewRoutingInput(f.options.Scope, request, f.options.Requirements, f.options.Constraints)
 	artifactsCheck(t, err)
 	route, performance, _ := artifactsRoute(t, "a")
-	eligible, err := gateway.FilterEligibleRoutes(input, budget, 1, []gateway.ObservedRouteCandidate{route})
+	eligible, err := gateway.FilterEligibleRoutes(input, budget, 1, []gateway.ObservedRouteCandidate{route}, nil)
 	artifactsCheck(t, err)
 	pin, err := gateway.NewPinnedRouteRankingPolicy(route.ResolvedRecord().RouteRegistryRecord().RouteCandidateDeclaration().RouteCapabilityDeclaration().RouteReference(), nil)
 	artifactsCheck(t, err)
