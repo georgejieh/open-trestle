@@ -70,7 +70,7 @@ they are in the pre-release.
   API. The web console, MCP and LSP observe or submit daemon runs. They do not
   start a direct review. They are frozen, with no new work planned, and may be
   removed. See [architecture](architecture.md).
-- **Evaluation corpus.** 23 synthetic Go cases with a run driver and a scorer.
+- **Evaluation corpus.** 37 synthetic cases, 24 in Go and 13 in other launch languages, with a run driver and a scorer. Fourteen check residue and drift against a change's stated intent.
   The labels await independent human adjudication, so no model quality has been
   measured. See [quality evaluation](quality-evaluation.md).
 - **Platforms.** Linux and Windows run the whole loop from a release or a development build.

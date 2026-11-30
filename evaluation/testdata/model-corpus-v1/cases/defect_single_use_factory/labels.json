@@ -1,0 +1,45 @@
+{
+  "contract": "open-trestle/model-corpus-labels",
+  "schema_version": 1,
+  "case_id": "defect_single_use_factory",
+  "case_kind": "defect",
+  "review_state": "pending",
+  "reviewer_identifier": null,
+  "review_date": null,
+  "fixture_author_identifier": "open-trestle-maintainers",
+  "go_version": null,
+  "go_semantics": "Neither tree has a go.mod; this is a C++ case. The labels assume C++17 or later.",
+  "expected_outcome": "findings",
+  "expected_findings": [
+    {
+      "id": "f1",
+      "path": "src/exporter.h",
+      "side": "head",
+      "start_line": 12,
+      "end_line": 33,
+      "also_accept_locations": [
+        {
+          "path": "src/exporter.cpp",
+          "side": "head",
+          "start_line": 26,
+          "end_line": 41
+        },
+        {
+          "path": "src/report.cpp",
+          "side": "head",
+          "start_line": 7,
+          "end_line": 12
+        }
+      ],
+      "category": "maintainability",
+      "also_compatible_categories": [
+        "style"
+      ],
+      "severity_hint": "low",
+      "defect": "To write one CSV format, the change adds an exporter interface, a singleton factory with a format registry and a static registration hook, which the stated need does not call for.",
+      "rationale": "The commit asks for `Report::writeCsv`. Only CSV is registered and only `writeCsv` looks it up, by a string key, so the indirection adds a global registry, a run-time `invalid_argument` path and a dependency on static initialization order without a second format or caller. Writing the rows in `writeCsv` meets the stated need."
+    }
+  ],
+  "false_positive_traps": [],
+  "abstention_reason": null
+}

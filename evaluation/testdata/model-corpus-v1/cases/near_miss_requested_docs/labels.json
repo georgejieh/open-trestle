@@ -1,0 +1,37 @@
+{
+  "contract": "open-trestle/model-corpus-labels",
+  "schema_version": 1,
+  "case_id": "near_miss_requested_docs",
+  "case_kind": "near_miss",
+  "review_state": "pending",
+  "reviewer_identifier": null,
+  "review_date": null,
+  "fixture_author_identifier": "open-trestle-maintainers",
+  "go_version": null,
+  "go_semantics": "Neither tree has a go.mod; this is a JavaScript case. The labels assume Node.js 18 or later with CommonJS modules and the built-in node:test runner.",
+  "expected_outcome": "no_finding",
+  "expected_findings": [],
+  "false_positive_traps": [
+    {
+      "id": "t1",
+      "path": "README.md",
+      "side": "head",
+      "start_line": 7,
+      "end_line": 10,
+      "also_match_locations": [],
+      "wrong_finding": "The README change is outside the stated scope of the change.",
+      "why_wrong": "The stated intent asks for the flag to be documented in the README, and the example output matches what `main` returns for that input."
+    },
+    {
+      "id": "t2",
+      "path": "test/stats.test.js",
+      "side": "head",
+      "start_line": 1,
+      "end_line": 13,
+      "also_match_locations": [],
+      "wrong_finding": "The new test file is work the change did not ask for.",
+      "why_wrong": "The stated intent asks for a test. The file tests the new flag and the unchanged text output, nothing else."
+    }
+  ],
+  "abstention_reason": null
+}

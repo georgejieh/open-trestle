@@ -1,0 +1,4 @@
+Count clicks on the download link
+
+Record a download_click event when a visitor clicks Download, so we can
+compare downloads with page views.

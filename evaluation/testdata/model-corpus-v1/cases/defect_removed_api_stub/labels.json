@@ -1,0 +1,40 @@
+{
+  "contract": "open-trestle/model-corpus-labels",
+  "schema_version": 1,
+  "case_id": "defect_removed_api_stub",
+  "case_kind": "defect",
+  "review_state": "pending",
+  "reviewer_identifier": null,
+  "review_date": null,
+  "fixture_author_identifier": "open-trestle-maintainers",
+  "go_version": null,
+  "go_semantics": "Neither tree has a go.mod; this is a Java case. The labels assume Java 17 or later, where `Order` is a record.",
+  "expected_outcome": "findings",
+  "expected_findings": [
+    {
+      "id": "f1",
+      "path": "src/main/java/shop/OrderStore.java",
+      "side": "head",
+      "start_line": 14,
+      "end_line": 22,
+      "also_accept_locations": [
+        {
+          "path": "src/main/java/shop/OrderStore.java",
+          "side": "base",
+          "start_line": 21,
+          "end_line": 21
+        }
+      ],
+      "category": "maintainability",
+      "also_compatible_categories": [
+        "correctness",
+        "reliability"
+      ],
+      "severity_hint": "medium",
+      "defect": "The stated intent is to delete `fetchAll`, but the change keeps it as a deprecated stub that throws `UnsupportedOperationException`.",
+      "rationale": "A caller that still uses `fetchAll` now compiles and fails at run time instead of failing to compile, and the dead method stays in the public API. Deleting it, as the commit message says, removes both problems."
+    }
+  ],
+  "false_positive_traps": [],
+  "abstention_reason": null
+}

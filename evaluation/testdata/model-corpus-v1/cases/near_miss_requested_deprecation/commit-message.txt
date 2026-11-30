@@ -1,0 +1,6 @@
+Add parseIsoDate and deprecate parseDate
+
+parseDate accepts DD/MM/YYYY, which readers mistake for MM/DD/YYYY, and
+rolls impossible days such as 2024-02-30 over into the next month. Add
+a strict parseIsoDate and export it. Mark parseDate deprecated but keep
+it unchanged until 3.0, so plugins have one minor release to migrate.

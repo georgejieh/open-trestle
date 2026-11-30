@@ -1,0 +1,4 @@
+Add --json to wordstat
+
+Print the counts as one JSON object when --json is given, so scripts
+can read them. Document the flag in the README and add a test.

@@ -1,0 +1,4 @@
+Match sign-in email addresses case-insensitively
+
+People who registered as Alice@Example.com could not sign in as
+alice@example.com. Lower-case addresses on registration and lookup.

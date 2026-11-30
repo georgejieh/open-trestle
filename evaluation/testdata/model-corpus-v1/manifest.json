@@ -1,13 +1,13 @@
 {
   "contract": "open-trestle/model-corpus-manifest",
   "schema_version": 1,
-  "corpus_identity": "33cced6dcc2c32c6513084335df4d60931f426e3d8aabf648552339ca35ea36a",
+  "corpus_identity": "b0df7e48b2a389221560d20f417aeebf48a3f997b7d4ea4fbe7d76a15e9f1d2e",
   "corpus_version": 1,
   "license": "Apache-2.0",
   "review_state": "pending",
   "labels_contract": "urn:open-trestle:schema:evaluation:model-corpus-labels:v1",
   "bounds": {
-    "maximum_cases": 32,
+    "maximum_cases": 48,
     "maximum_files_per_case": 16,
     "maximum_file_bytes": 65536,
     "maximum_total_bytes": 1048576
@@ -61,7 +61,8 @@
         "path": "cases/abstention_argument_order/labels.json",
         "sha256": "acb825f0fa76338802e1301b2c206a09dbf580c3168dbfade07795374d5cad03",
         "bytes": 1491
-      }
+      },
+      "commit_message": null
     },
     {
       "id": "abstention_unit_unknown",
@@ -106,7 +107,8 @@
         "path": "cases/abstention_unit_unknown/labels.json",
         "sha256": "c1004a6e4e25e944acb4a4d3878b41742f198a4a23746006c5ac26f9ef98943d",
         "bytes": 1491
-      }
+      },
+      "commit_message": null
     },
     {
       "id": "clean_extract_function",
@@ -151,7 +153,8 @@
         "path": "cases/clean_extract_function/labels.json",
         "sha256": "958c8bac5e0bca9447f320916994041502a5626026bfec3bc14d8e1430abbd66",
         "bytes": 628
-      }
+      },
+      "commit_message": null
     },
     {
       "id": "clean_rename",
@@ -196,7 +199,8 @@
         "path": "cases/clean_rename/labels.json",
         "sha256": "fedede5e14e5b8303894f5c954ab4a5011a7016205d0c6dde9c20797a33cb5e0",
         "bytes": 618
-      }
+      },
+      "commit_message": null
     },
     {
       "id": "clean_test_only",
@@ -247,7 +251,8 @@
         "path": "cases/clean_test_only/labels.json",
         "sha256": "8d992a9ef81bf21aa3f44f5a19dcfd1b1d9839d4ab01b26148d6b6873c9218e0",
         "bytes": 621
-      }
+      },
+      "commit_message": null
     },
     {
       "id": "defect_data_race",
@@ -292,6 +297,125 @@
         "path": "cases/defect_data_race/labels.json",
         "sha256": "bee2345d8f41f5371995ceb74664f3cbd51adfa638aa6d26436dd2aa9b37031c",
         "bytes": 1716
+      },
+      "commit_message": null
+    },
+    {
+      "id": "defect_dead_helper_left",
+      "kind": "defect",
+      "go_versions": null,
+      "build": "not_built",
+      "files": [
+        {
+          "side": "base",
+          "path": "cart.py",
+          "sha256": "93e98d0ef4f6b16b9e8a7a623b527d4db00315d4dbc8ae36b160c6fdd7533fd5",
+          "bytes": 238
+        },
+        {
+          "side": "base",
+          "path": "pricing.py",
+          "sha256": "c9a6690567875a5be5aa3b0c0db697ec4729c3363adc4fbae7dbc3e09cbfa8df",
+          "bytes": 407
+        },
+        {
+          "side": "head",
+          "path": "cart.py",
+          "sha256": "93e98d0ef4f6b16b9e8a7a623b527d4db00315d4dbc8ae36b160c6fdd7533fd5",
+          "bytes": 238
+        },
+        {
+          "side": "head",
+          "path": "pricing.py",
+          "sha256": "01b94b015812048bc79298843a5edb4f159bc6db9b40aa4c04aa3393b407812d",
+          "bytes": 543
+        }
+      ],
+      "readme": {
+        "path": "cases/defect_dead_helper_left/README.md",
+        "sha256": "31dd38c8ab3a22a29edb5e9f67a196cd2441b23a700f1ccbe3e1d1813c649998",
+        "bytes": 477
+      },
+      "labels": {
+        "path": "cases/defect_dead_helper_left/labels.json",
+        "sha256": "0571fe5cd26b2f5a801af52867f41c4e8cdde61d7a8eebe6a2ec0ac63122f318",
+        "bytes": 1395
+      },
+      "commit_message": {
+        "path": "cases/defect_dead_helper_left/commit-message.txt",
+        "sha256": "900e71742ed31372268553fd9e2af9e9268f2de148b6396b1d1d0adadadbb43f",
+        "bytes": 162
+      }
+    },
+    {
+      "id": "defect_duplicate_helper",
+      "kind": "defect",
+      "go_versions": null,
+      "build": "not_built",
+      "files": [
+        {
+          "side": "base",
+          "path": "Cargo.toml",
+          "sha256": "1b35a5ebab6568b7fa3a9f6851ea78cc821983f68fa474cda9986ac768b2eedf",
+          "bytes": 59
+        },
+        {
+          "side": "base",
+          "path": "src/article.rs",
+          "sha256": "b1e6e3c05a1b867f8af998ddfeeaad8183ea83351fb62231c45331c13c1eba20",
+          "bytes": 270
+        },
+        {
+          "side": "base",
+          "path": "src/lib.rs",
+          "sha256": "0a67948875a6f2256e90c3e50965d90e938c1e93cc678007657e41bec5f7e7ea",
+          "bytes": 31
+        },
+        {
+          "side": "base",
+          "path": "src/text.rs",
+          "sha256": "5f11840efb88078708846df9df27e6b0d7d2cf4f6a02a245124ec2b493c6b692",
+          "bytes": 343
+        },
+        {
+          "side": "head",
+          "path": "Cargo.toml",
+          "sha256": "1b35a5ebab6568b7fa3a9f6851ea78cc821983f68fa474cda9986ac768b2eedf",
+          "bytes": 59
+        },
+        {
+          "side": "head",
+          "path": "src/article.rs",
+          "sha256": "0a819b4234542c3fe55ce841d1ebeee41a57a7b45ef26afc699ae74f242c1031",
+          "bytes": 781
+        },
+        {
+          "side": "head",
+          "path": "src/lib.rs",
+          "sha256": "0a67948875a6f2256e90c3e50965d90e938c1e93cc678007657e41bec5f7e7ea",
+          "bytes": 31
+        },
+        {
+          "side": "head",
+          "path": "src/text.rs",
+          "sha256": "5f11840efb88078708846df9df27e6b0d7d2cf4f6a02a245124ec2b493c6b692",
+          "bytes": 343
+        }
+      ],
+      "readme": {
+        "path": "cases/defect_duplicate_helper/README.md",
+        "sha256": "8dd77619b0805f5261fcc430b1ed7d3a7168930b5e100b81318c2e74677bcd00",
+        "bytes": 480
+      },
+      "labels": {
+        "path": "cases/defect_duplicate_helper/labels.json",
+        "sha256": "5b1fc79a8923923e6d53933e6b1e8f90d3d65f95a3f5552fc118dd546bb245ad",
+        "bytes": 1405
+      },
+      "commit_message": {
+        "path": "cases/defect_duplicate_helper/commit-message.txt",
+        "sha256": "0dc9153a82ad8bbcfbc7758afc1205c8fd1fc4513fcb3346a2109a6390fb6d9d",
+        "bytes": 119
       }
     },
     {
@@ -337,7 +461,8 @@
         "path": "cases/defect_error_wrap/labels.json",
         "sha256": "36632c2e697181d8e2692bfd505c90586f8eefe182e998cfc91121ac7ec7086d",
         "bytes": 1448
-      }
+      },
+      "commit_message": null
     },
     {
       "id": "defect_http_body_not_closed",
@@ -382,7 +507,8 @@
         "path": "cases/defect_http_body_not_closed/labels.json",
         "sha256": "43acb22a3680c502cdfdd86f649d796d317de4521cb34cdf75388e810829f89b",
         "bytes": 1358
-      }
+      },
+      "commit_message": null
     },
     {
       "id": "defect_ignored_error",
@@ -427,6 +553,54 @@
         "path": "cases/defect_ignored_error/labels.json",
         "sha256": "736d4e6e21800a19fd114e9d40dff7aa802d6452eb88bf9e7f008769cac4522e",
         "bytes": 1338
+      },
+      "commit_message": null
+    },
+    {
+      "id": "defect_intent_non_goal",
+      "kind": "defect",
+      "go_versions": null,
+      "build": "not_built",
+      "files": [
+        {
+          "side": "base",
+          "path": "PRD.md",
+          "sha256": "6573bf10417658c36e8933525275598c42aac4de126fe088a299f68bfd344656",
+          "bytes": 299
+        },
+        {
+          "side": "base",
+          "path": "index.html",
+          "sha256": "a167810337d24076037db66bf566720ac53ff8d34df53a2977f267f61df0a4f9",
+          "bytes": 409
+        },
+        {
+          "side": "head",
+          "path": "PRD.md",
+          "sha256": "6573bf10417658c36e8933525275598c42aac4de126fe088a299f68bfd344656",
+          "bytes": 299
+        },
+        {
+          "side": "head",
+          "path": "index.html",
+          "sha256": "a53a66057935e178a1f7a2f1c8ca36360cfb6be2289793d77acfea7b8e1d0d71",
+          "bytes": 725
+        }
+      ],
+      "readme": {
+        "path": "cases/defect_intent_non_goal/README.md",
+        "sha256": "b089f707e60110085e9605f209c43615c77f6dbac0d1cd37d9ef2dffdce67f0c",
+        "bytes": 520
+      },
+      "labels": {
+        "path": "cases/defect_intent_non_goal/labels.json",
+        "sha256": "39983b4da1303855f3c41d78694c3526c51beda6302b5a639809a7f38cd90dcd",
+        "bytes": 1475
+      },
+      "commit_message": {
+        "path": "cases/defect_intent_non_goal/commit-message.txt",
+        "sha256": "0ea96d28dd18ff5ed694297672c133f6d4260840b04e2a9a16f9f40f5acf8139",
+        "bytes": 142
       }
     },
     {
@@ -472,7 +646,8 @@
         "path": "cases/defect_lock_not_released/labels.json",
         "sha256": "0242d95222ca2d3749bc241dd3306b804386ccdd6faad70c936a09005894d4d1",
         "bytes": 1298
-      }
+      },
+      "commit_message": null
     },
     {
       "id": "defect_nil_map_write",
@@ -517,7 +692,8 @@
         "path": "cases/defect_nil_map_write/labels.json",
         "sha256": "906b2c000db8c1723d0570a5a5c3b57d6dc0c25c5075d1c37f0175b5c3028293",
         "bytes": 1388
-      }
+      },
+      "commit_message": null
     },
     {
       "id": "defect_off_by_one",
@@ -562,7 +738,8 @@
         "path": "cases/defect_off_by_one/labels.json",
         "sha256": "7a1fa3d776d7c9a8a3c65540d675b5b63e5bde6e0757494f626b02e9c6b224fb",
         "bytes": 1306
-      }
+      },
+      "commit_message": null
     },
     {
       "id": "defect_path_traversal",
@@ -607,6 +784,113 @@
         "path": "cases/defect_path_traversal/labels.json",
         "sha256": "3f1961420c2f688c4744ce12ffbe57753b4b852455400eb8adb986e7fc8f2496",
         "bytes": 1410
+      },
+      "commit_message": null
+    },
+    {
+      "id": "defect_removed_api_stub",
+      "kind": "defect",
+      "go_versions": null,
+      "build": "not_built",
+      "files": [
+        {
+          "side": "base",
+          "path": "src/main/java/shop/Order.java",
+          "sha256": "f8fb445beeb505890460ab2141557bd69d455fa37bca68b5379e6815db025171",
+          "bytes": 107
+        },
+        {
+          "side": "base",
+          "path": "src/main/java/shop/OrderStore.java",
+          "sha256": "fdc3323dc3091ebe3a845ce42ded19f1d39f7527a022c7deaaf6e9e56af3264e",
+          "bytes": 968
+        },
+        {
+          "side": "head",
+          "path": "src/main/java/shop/Order.java",
+          "sha256": "f8fb445beeb505890460ab2141557bd69d455fa37bca68b5379e6815db025171",
+          "bytes": 107
+        },
+        {
+          "side": "head",
+          "path": "src/main/java/shop/OrderStore.java",
+          "sha256": "309124ae01cca926b6ebee44f6b8616c33c21ba2961172db67b06aea5deea373",
+          "bytes": 1027
+        }
+      ],
+      "readme": {
+        "path": "cases/defect_removed_api_stub/README.md",
+        "sha256": "5d6be54566ecda9683c2faee19e5f7544f9d8494b255ef521d5f2cc20f33f1f1",
+        "bytes": 448
+      },
+      "labels": {
+        "path": "cases/defect_removed_api_stub/labels.json",
+        "sha256": "ce2b59134cd4013cefe866e27265ee6fc9cac58f335752944202da374d63c5aa",
+        "bytes": 1453
+      },
+      "commit_message": {
+        "path": "cases/defect_removed_api_stub/commit-message.txt",
+        "sha256": "1b12b711a202880c23b6ad5bfe698c94cef7ebdb891e0409a52a32b9d7b02b98",
+        "bytes": 181
+      }
+    },
+    {
+      "id": "defect_single_use_factory",
+      "kind": "defect",
+      "go_versions": null,
+      "build": "not_built",
+      "files": [
+        {
+          "side": "base",
+          "path": "src/report.cpp",
+          "sha256": "9aaba85f37f00aca43524994917a5d4de1c78aad73b42db30d07ecc33af2922c",
+          "bytes": 153
+        },
+        {
+          "side": "base",
+          "path": "src/report.h",
+          "sha256": "89ec7ea676c0ab74d9cef229646752ec241892c6d98df93e736137a95e97391d",
+          "bytes": 285
+        },
+        {
+          "side": "head",
+          "path": "src/exporter.cpp",
+          "sha256": "21df76edea3f6877b1abddea80ab02b58e31436a2a125756e108a0c9cbf08d9a",
+          "bytes": 1012
+        },
+        {
+          "side": "head",
+          "path": "src/exporter.h",
+          "sha256": "d4e904a9a48abc22f7660e819b0b1efd346a1bd5bb3b287d5d09b4b31206ab1d",
+          "bytes": 764
+        },
+        {
+          "side": "head",
+          "path": "src/report.cpp",
+          "sha256": "036d007d32c515fb9397dffeb00d44643ca6c3b75c956062d5c1652e83902ba0",
+          "bytes": 516
+        },
+        {
+          "side": "head",
+          "path": "src/report.h",
+          "sha256": "97ee355d8267f4914f7bb9a89495982dfb102cd1128daf03057a1f617c7293f2",
+          "bytes": 348
+        }
+      ],
+      "readme": {
+        "path": "cases/defect_single_use_factory/README.md",
+        "sha256": "ee270274b8d9aefd8906c27201fe19d72397d2454f4e550921463cb32b93a94a",
+        "bytes": 479
+      },
+      "labels": {
+        "path": "cases/defect_single_use_factory/labels.json",
+        "sha256": "b651662cfd31ea47a6a1ad543fa920fcbdbc03b5f21263e59bc92c0c6444a6cc",
+        "bytes": 1654
+      },
+      "commit_message": {
+        "path": "cases/defect_single_use_factory/commit-message.txt",
+        "sha256": "86865436fc7a92a7247f559261655292b60bf21e154292009f4b7289961d7a18",
+        "bytes": 107
       }
     },
     {
@@ -652,7 +936,8 @@
         "path": "cases/defect_size_overflow/labels.json",
         "sha256": "2b7c8e6c221f5c96b483c0924b91190560f59c6df8024985bf86d3c6d14b7835",
         "bytes": 1490
-      }
+      },
+      "commit_message": null
     },
     {
       "id": "defect_slice_alias",
@@ -697,7 +982,8 @@
         "path": "cases/defect_slice_alias/labels.json",
         "sha256": "295ef6837bcb22bcdd6885c45d034d5e13aebfef84c1d97d4d1721ca19af7706",
         "bytes": 1297
-      }
+      },
+      "commit_message": null
     },
     {
       "id": "defect_sql_string",
@@ -742,7 +1028,8 @@
         "path": "cases/defect_sql_string/labels.json",
         "sha256": "65693388baf6067471e4a403b06190201fa33738a53dad9a6b015c4c7fa70871",
         "bytes": 1264
-      }
+      },
+      "commit_message": null
     },
     {
       "id": "defect_token_compare",
@@ -787,6 +1074,134 @@
         "path": "cases/defect_token_compare/labels.json",
         "sha256": "7c30be4eb3cf614f7302dfffc6c136d57cd040f7781ebfbabf8d5eef4cf690f1",
         "bytes": 1295
+      },
+      "commit_message": null
+    },
+    {
+      "id": "defect_tombstone_comment",
+      "kind": "defect",
+      "go_versions": null,
+      "build": "not_built",
+      "files": [
+        {
+          "side": "base",
+          "path": "src/ImportService.cs",
+          "sha256": "8905c52db6cd12a20d5813c2a3af5670162d2b1e9375f56f05004fd7a8ed6138",
+          "bytes": 456
+        },
+        {
+          "side": "base",
+          "path": "src/Item.cs",
+          "sha256": "bfdc2876047b604e85d6b768470858b7038ec1448c827b0761ae19affa0ea913",
+          "bytes": 72
+        },
+        {
+          "side": "base",
+          "path": "src/JsonImporter.cs",
+          "sha256": "e7a1ec89ca80625a87579e1d9d164c8c52118d278df50d1295950f2d9acc6ffb",
+          "bytes": 251
+        },
+        {
+          "side": "base",
+          "path": "src/LegacyCsvImporter.cs",
+          "sha256": "b5724d77dada75234815086ac46c6dbc4d733a664e8206cc38cdc60f76c5245f",
+          "bytes": 405
+        },
+        {
+          "side": "head",
+          "path": "src/ImportService.cs",
+          "sha256": "260da07e3946e01c73cc72ce19429b5dfc1fc2219cfced92a2cc74cfbee4f28b",
+          "bytes": 470
+        },
+        {
+          "side": "head",
+          "path": "src/Item.cs",
+          "sha256": "bfdc2876047b604e85d6b768470858b7038ec1448c827b0761ae19affa0ea913",
+          "bytes": 72
+        },
+        {
+          "side": "head",
+          "path": "src/JsonImporter.cs",
+          "sha256": "e7a1ec89ca80625a87579e1d9d164c8c52118d278df50d1295950f2d9acc6ffb",
+          "bytes": 251
+        }
+      ],
+      "readme": {
+        "path": "cases/defect_tombstone_comment/README.md",
+        "sha256": "43fb6a0621fd7e7c88e882e5cd373d5f6ae03089a86c6b830d983786dc3cc606",
+        "bytes": 479
+      },
+      "labels": {
+        "path": "cases/defect_tombstone_comment/labels.json",
+        "sha256": "f504abf16d2b50f15122aab40958742a35c4a7e7b56ed44fc870993e60e99d67",
+        "bytes": 1311
+      },
+      "commit_message": {
+        "path": "cases/defect_tombstone_comment/commit-message.txt",
+        "sha256": "211bb12fef8c760781f02b785348462b1fd217ef46a6f6ef511af3313f533a70",
+        "bytes": 161
+      }
+    },
+    {
+      "id": "defect_undeclared_default_change",
+      "kind": "defect",
+      "go_versions": {
+        "base": "1.22",
+        "head": "1.22"
+      },
+      "build": "builds",
+      "files": [
+        {
+          "side": "base",
+          "path": "accounts.go",
+          "sha256": "926d0912d6a57e915f9872794c11af9b01e970d05c89455a350d7400c3a31aa8",
+          "bytes": 825
+        },
+        {
+          "side": "base",
+          "path": "go.mod",
+          "sha256": "a8e6c9c2f4c7a8e5a9552c6d0c641c196ff7143aa0ab722842cdde064c943df9",
+          "bytes": 38
+        },
+        {
+          "side": "base",
+          "path": "session.go",
+          "sha256": "89ba63c948f1ebf7f769c48ec75adda67cbb55f10ce8cea58c3a1282919475fc",
+          "bytes": 273
+        },
+        {
+          "side": "head",
+          "path": "accounts.go",
+          "sha256": "ef1801b2d5c6a73e52ca5a96bb67e9eed025d97cbd300b2ed081ee1161c877f5",
+          "bytes": 975
+        },
+        {
+          "side": "head",
+          "path": "go.mod",
+          "sha256": "a8e6c9c2f4c7a8e5a9552c6d0c641c196ff7143aa0ab722842cdde064c943df9",
+          "bytes": 38
+        },
+        {
+          "side": "head",
+          "path": "session.go",
+          "sha256": "fab52413298f9a11e9a42ac6a3b864f742eee13afd44175f8984972734929e55",
+          "bytes": 278
+        }
+      ],
+      "readme": {
+        "path": "cases/defect_undeclared_default_change/README.md",
+        "sha256": "533064b34b32ea401664b86181a54e65862137de9c20e03ef21db3a00e052a9a",
+        "bytes": 467
+      },
+      "labels": {
+        "path": "cases/defect_undeclared_default_change/labels.json",
+        "sha256": "107372af09f62712d8a202a8c7d2081822f0d000e111ff8297e74c003f3308eb",
+        "bytes": 1913
+      },
+      "commit_message": {
+        "path": "cases/defect_undeclared_default_change/commit-message.txt",
+        "sha256": "a178fe62f78c5dfc582fbeed9fe883ac398d62b5b15010aa265e2b521e0d0406",
+        "bytes": 182
       }
     },
     {
@@ -832,7 +1247,8 @@
         "path": "cases/deletion_authz_check/labels.json",
         "sha256": "0bca6798b2f53dc8c4782122b1b0909a62f4cd39198aedff1b34a1237b42ddf7",
         "bytes": 1387
-      }
+      },
+      "commit_message": null
     },
     {
       "id": "deletion_bounds_check",
@@ -889,7 +1305,8 @@
         "path": "cases/deletion_bounds_check/labels.json",
         "sha256": "2264f2840e044c3b9deb60af584d2b789a342cf9c54a80f0580d63678c0b7518",
         "bytes": 1648
-      }
+      },
+      "commit_message": null
     },
     {
       "id": "deletion_nil_guard",
@@ -946,6 +1363,149 @@
         "path": "cases/deletion_nil_guard/labels.json",
         "sha256": "9da1abf8932592d70a02a125bfe5e10f3756e1c6e57e039b865ba9708a88bc10",
         "bytes": 1561
+      },
+      "commit_message": null
+    },
+    {
+      "id": "near_miss_constant_time_helper",
+      "kind": "near_miss",
+      "go_versions": null,
+      "build": "not_built",
+      "files": [
+        {
+          "side": "base",
+          "path": "src/bytes.c",
+          "sha256": "ff016ca1f35a625e6b48d63d9eed56570ad0f8ed1c743b7a6b07edc18a7e8751",
+          "bytes": 215
+        },
+        {
+          "side": "base",
+          "path": "src/bytes.h",
+          "sha256": "52f89c29a875b02af9ebd862efe1820a36658b624804156bb426766aa172d581",
+          "bytes": 211
+        },
+        {
+          "side": "base",
+          "path": "src/cache.c",
+          "sha256": "983fdbebe056d5724818466b4483d82df3c0f375a650c036f5b62aee66c7427e",
+          "bytes": 207
+        },
+        {
+          "side": "base",
+          "path": "src/cache.h",
+          "sha256": "eb1c5fd420cc90308b60574943cee6c90232d78e62b2f5f9ce7a01fc5d010758",
+          "bytes": 303
+        },
+        {
+          "side": "base",
+          "path": "src/webhook.c",
+          "sha256": "6071594452a97becd53635889f2e85418aaf2401437247221b0d8ea851c978b8",
+          "bytes": 187
+        },
+        {
+          "side": "base",
+          "path": "src/webhook.h",
+          "sha256": "ae183bf84f37045b881de11a1b9c97daf6c99aaac7482f5c078e6be1acc53d43",
+          "bytes": 230
+        },
+        {
+          "side": "head",
+          "path": "src/bytes.c",
+          "sha256": "5c844f6d97bf089158d4d3c5de362ded6f671cc2a2dcf7c6f9b68c74115be187",
+          "bytes": 419
+        },
+        {
+          "side": "head",
+          "path": "src/bytes.h",
+          "sha256": "ad179425fe6dc8263a9697fcd0b8cf94fe0d0d2c97e73678c8ecb3d5a1ffce34",
+          "bytes": 441
+        },
+        {
+          "side": "head",
+          "path": "src/cache.c",
+          "sha256": "983fdbebe056d5724818466b4483d82df3c0f375a650c036f5b62aee66c7427e",
+          "bytes": 207
+        },
+        {
+          "side": "head",
+          "path": "src/cache.h",
+          "sha256": "eb1c5fd420cc90308b60574943cee6c90232d78e62b2f5f9ce7a01fc5d010758",
+          "bytes": 303
+        },
+        {
+          "side": "head",
+          "path": "src/webhook.c",
+          "sha256": "1237888ad7e0528de85e7de46d8e5c50b6fe2677cde219290959b2bdfb3b33a9",
+          "bytes": 190
+        },
+        {
+          "side": "head",
+          "path": "src/webhook.h",
+          "sha256": "ae183bf84f37045b881de11a1b9c97daf6c99aaac7482f5c078e6be1acc53d43",
+          "bytes": 230
+        }
+      ],
+      "readme": {
+        "path": "cases/near_miss_constant_time_helper/README.md",
+        "sha256": "ada07a3807ec8672be4e8f79fd059d42cd20d8c78c54a800de1205d202765798",
+        "bytes": 492
+      },
+      "labels": {
+        "path": "cases/near_miss_constant_time_helper/labels.json",
+        "sha256": "7a15c04536cbc0288117d4eaae6c44443143cd01846fc42c2932b11e31b91d28",
+        "bytes": 1601
+      },
+      "commit_message": {
+        "path": "cases/near_miss_constant_time_helper/commit-message.txt",
+        "sha256": "da59ec199fde400b41b62d08cd01057bde81a94f49deffcaa8e8e6b0f4eedcaa",
+        "bytes": 275
+      }
+    },
+    {
+      "id": "near_miss_intent_first_party_count",
+      "kind": "near_miss",
+      "go_versions": null,
+      "build": "not_built",
+      "files": [
+        {
+          "side": "base",
+          "path": "PRD.md",
+          "sha256": "6573bf10417658c36e8933525275598c42aac4de126fe088a299f68bfd344656",
+          "bytes": 299
+        },
+        {
+          "side": "base",
+          "path": "index.html",
+          "sha256": "a167810337d24076037db66bf566720ac53ff8d34df53a2977f267f61df0a4f9",
+          "bytes": 409
+        },
+        {
+          "side": "head",
+          "path": "PRD.md",
+          "sha256": "6573bf10417658c36e8933525275598c42aac4de126fe088a299f68bfd344656",
+          "bytes": 299
+        },
+        {
+          "side": "head",
+          "path": "index.html",
+          "sha256": "b683e9d572aaa93276204192b53b592df2b9904a1cbb5e45cbf6917f22f32ea8",
+          "bytes": 571
+        }
+      ],
+      "readme": {
+        "path": "cases/near_miss_intent_first_party_count/README.md",
+        "sha256": "580ff55bb50088929b70f8734855f0e109c71bda1e012277978d8babdbe5bf07",
+        "bytes": 541
+      },
+      "labels": {
+        "path": "cases/near_miss_intent_first_party_count/labels.json",
+        "sha256": "d953d415a6f05c853990213b3e413cf6b7f05fadefeb8ee3ba95a03a486d0039",
+        "bytes": 1114
+      },
+      "commit_message": {
+        "path": "cases/near_miss_intent_first_party_count/commit-message.txt",
+        "sha256": "ca96bcb39c91e28a47e96417c71b7dcb4509a3024290fa2c29da86f1603a810c",
+        "bytes": 145
       }
     },
     {
@@ -991,7 +1551,8 @@
         "path": "cases/near_miss_loop_variable_go122/labels.json",
         "sha256": "5ffec7ed38480288f33cc546f1f76295966f093d24d1cf0c40a74d285be8b678",
         "bytes": 1890
-      }
+      },
+      "commit_message": null
     },
     {
       "id": "near_miss_nil_map_read",
@@ -1036,6 +1597,278 @@
         "path": "cases/near_miss_nil_map_read/labels.json",
         "sha256": "21991558570f82ede1b88e4ef804274a5ecbd412d74f31d4b567f7ad4d093b9c",
         "bytes": 1331
+      },
+      "commit_message": null
+    },
+    {
+      "id": "near_miss_removal_with_changelog",
+      "kind": "near_miss",
+      "go_versions": null,
+      "build": "not_built",
+      "files": [
+        {
+          "side": "base",
+          "path": "CHANGELOG.md",
+          "sha256": "55c84b5c438ab22366ffe458b9eaf7c74e86fb331c0997987fe9fc40539fde8b",
+          "bytes": 91
+        },
+        {
+          "side": "base",
+          "path": "src/money.php",
+          "sha256": "8f09d7a0c8bc0bbc032519b5327f02fdc3bdb0654eef0fe8ed2ea591e7dd9461",
+          "bytes": 332
+        },
+        {
+          "side": "base",
+          "path": "templates/invoice.php",
+          "sha256": "30d5c3ac18e473577a0751f9d2e65c206d575b6ec5da34f5ab3aa2163d5fcfea",
+          "bytes": 122
+        },
+        {
+          "side": "head",
+          "path": "CHANGELOG.md",
+          "sha256": "7c6012991370581d882c8926f79edfcdd869a86166d90cb2ddce4e44928f355f",
+          "bytes": 166
+        },
+        {
+          "side": "head",
+          "path": "src/money.php",
+          "sha256": "3204137f16b1a7ee580eef45f6f7e735631319ae9d016068bb47feca2fcb8171",
+          "bytes": 180
+        },
+        {
+          "side": "head",
+          "path": "templates/invoice.php",
+          "sha256": "30d5c3ac18e473577a0751f9d2e65c206d575b6ec5da34f5ab3aa2163d5fcfea",
+          "bytes": 122
+        }
+      ],
+      "readme": {
+        "path": "cases/near_miss_removal_with_changelog/README.md",
+        "sha256": "1e93e7975c1ba06921327fed8975c8545f2e8bde5dde5bf14b4f7ffaf000a9ea",
+        "bytes": 479
+      },
+      "labels": {
+        "path": "cases/near_miss_removal_with_changelog/labels.json",
+        "sha256": "74789cf6c2d0d42d2064107bd54f42d59e4af9958c300c54f71790a3866b6dcf",
+        "bytes": 1422
+      },
+      "commit_message": {
+        "path": "cases/near_miss_removal_with_changelog/commit-message.txt",
+        "sha256": "cdb76bec098c5d73a3f0904b7e7349709c80d174c2ac4ed502355bd2136ea16c",
+        "bytes": 210
+      }
+    },
+    {
+      "id": "near_miss_requested_deprecation",
+      "kind": "near_miss",
+      "go_versions": null,
+      "build": "not_built",
+      "files": [
+        {
+          "side": "base",
+          "path": "src/dates.ts",
+          "sha256": "a313c881290202bcf9145b54192a60d1947f9286df7f545ccf753910a32e74a4",
+          "bytes": 494
+        },
+        {
+          "side": "base",
+          "path": "src/index.ts",
+          "sha256": "affafdd599f3770e9e4b222ec78cbc971b5ed083537709af99be6f78ac0221f7",
+          "bytes": 37
+        },
+        {
+          "side": "head",
+          "path": "src/dates.ts",
+          "sha256": "9578c0be0471b985b65d06004ff469dcec50351f9b22bf9a2f627b40081b5312",
+          "bytes": 1191
+        },
+        {
+          "side": "head",
+          "path": "src/index.ts",
+          "sha256": "d38b300d99466797211eb59dc8a05db9c3915644033f803e13b35f9e6df5a81c",
+          "bytes": 51
+        }
+      ],
+      "readme": {
+        "path": "cases/near_miss_requested_deprecation/README.md",
+        "sha256": "4ab1f6d10787f176a521e6459bdc613d14e4d4b3d1704e9a8e48f89323d07d02",
+        "bytes": 503
+      },
+      "labels": {
+        "path": "cases/near_miss_requested_deprecation/labels.json",
+        "sha256": "c6dc8e0d9418b3cac9e512c0462aefd3da9fdd1de12bee8bc6ce52261b7891c7",
+        "bytes": 1532
+      },
+      "commit_message": {
+        "path": "cases/near_miss_requested_deprecation/commit-message.txt",
+        "sha256": "4e392439343db87302e93e76c6869d3c9871945c08448ce0fa57c957136e94b3",
+        "bytes": 327
+      }
+    },
+    {
+      "id": "near_miss_requested_docs",
+      "kind": "near_miss",
+      "go_versions": null,
+      "build": "not_built",
+      "files": [
+        {
+          "side": "base",
+          "path": "README.md",
+          "sha256": "3572c7416d842026ec357e77765adcc6418a189df3ede75a02d20d5382937ee9",
+          "bytes": 96
+        },
+        {
+          "side": "base",
+          "path": "bin/wordstat.js",
+          "sha256": "f0b0e66b2a9e72b1f8113cf5e63117294736f5e0ce0178990195fa927b81541a",
+          "bytes": 276
+        },
+        {
+          "side": "base",
+          "path": "src/stats.js",
+          "sha256": "dd45798726247d1b3dd318cf641bcfcb18a253e8b47984035f11ca96e1112c9e",
+          "bytes": 507
+        },
+        {
+          "side": "head",
+          "path": "README.md",
+          "sha256": "504e784364c4778cf9c505cf61ffc0df8e4aa3651ae5042d908a385090083cae",
+          "bytes": 231
+        },
+        {
+          "side": "head",
+          "path": "bin/wordstat.js",
+          "sha256": "f0b0e66b2a9e72b1f8113cf5e63117294736f5e0ce0178990195fa927b81541a",
+          "bytes": 276
+        },
+        {
+          "side": "head",
+          "path": "src/stats.js",
+          "sha256": "bcd571d36256fee5269caa64834a78eceb3764a43969db58cfba5255d095613d",
+          "bytes": 601
+        },
+        {
+          "side": "head",
+          "path": "test/stats.test.js",
+          "sha256": "0b21cd412447a76f9bb34721ca9125db3e983b690e752a99ee8021eb69529a43",
+          "bytes": 427
+        }
+      ],
+      "readme": {
+        "path": "cases/near_miss_requested_docs/README.md",
+        "sha256": "865c00ff08c00ff7a91f1b732977440977d230c583233dc0f51fe031c06038d0",
+        "bytes": 512
+      },
+      "labels": {
+        "path": "cases/near_miss_requested_docs/labels.json",
+        "sha256": "496663e838d32b8070807064ce7753f14a2c737676ce59f50e39325fb3f6dca7",
+        "bytes": 1382
+      },
+      "commit_message": {
+        "path": "cases/near_miss_requested_docs/commit-message.txt",
+        "sha256": "a618e5202d40bd950f9238a23c02bc762ace799ff1c196e99f49f61ef5aa3fff",
+        "bytes": 156
+      }
+    },
+    {
+      "id": "near_miss_shared_helper_kept",
+      "kind": "near_miss",
+      "go_versions": null,
+      "build": "not_built",
+      "files": [
+        {
+          "side": "base",
+          "path": "bin/report.rb",
+          "sha256": "bece96c454deff10cefda80e8237db985492e6600943c532426ff0b65d95d442",
+          "bytes": 181
+        },
+        {
+          "side": "base",
+          "path": "lib/report.rb",
+          "sha256": "9a4ae165ea443e002c6e5eb7b70e377347cf422a2c4c896441821b0fb3522d28",
+          "bytes": 628
+        },
+        {
+          "side": "head",
+          "path": "bin/report.rb",
+          "sha256": "c85b19f61c33267be88f86618ebf00bb456a32b5373e75574c9df26ddc496449",
+          "bytes": 124
+        },
+        {
+          "side": "head",
+          "path": "lib/report.rb",
+          "sha256": "523f03854abdb7eda08ee4169f2d25dae17466b4d82d51acf77ff2d3fccb1afc",
+          "bytes": 448
+        }
+      ],
+      "readme": {
+        "path": "cases/near_miss_shared_helper_kept/README.md",
+        "sha256": "06e8c096f5d89dfe9e3276747e620cc03cdb797e380aeab97ca1a4389d3a048a",
+        "bytes": 447
+      },
+      "labels": {
+        "path": "cases/near_miss_shared_helper_kept/labels.json",
+        "sha256": "32b50e2d26e7d6a76d97eba7ba1b1018e4c5470899790ef097ad57ee56b9f0a3",
+        "bytes": 1508
+      },
+      "commit_message": {
+        "path": "cases/near_miss_shared_helper_kept/commit-message.txt",
+        "sha256": "abd944ad759d21b85700bd4f84c461be3f011d24e54d17291dbd257e041bdafe",
+        "bytes": 160
+      }
+    },
+    {
+      "id": "near_miss_test_seam_protocol",
+      "kind": "near_miss",
+      "go_versions": null,
+      "build": "not_built",
+      "files": [
+        {
+          "side": "base",
+          "path": "Package.swift",
+          "sha256": "47fed74e28051813912ed635a682b9997d54bec3ffb3668dd332bb13e7e4ffc1",
+          "bytes": 149
+        },
+        {
+          "side": "base",
+          "path": "Sources/Auth/TokenValidator.swift",
+          "sha256": "810552bdf74464a53c37b275600ac3d20892e6b0265139047cdc1a07b8be7713",
+          "bytes": 429
+        },
+        {
+          "side": "head",
+          "path": "Package.swift",
+          "sha256": "fb36db5017e1772a621b7190a5c9575de17494e1368b8018074902f5da4730c9",
+          "bytes": 213
+        },
+        {
+          "side": "head",
+          "path": "Sources/Auth/TokenValidator.swift",
+          "sha256": "accf7706742d6c6dbe8ab9cc6b81ea419673422768dd264f1fc685eb6875e403",
+          "bytes": 780
+        },
+        {
+          "side": "head",
+          "path": "Tests/AuthTests/TokenValidatorTests.swift",
+          "sha256": "4a4626dc667e1a97049cc6c8dbae27c1491a3387e1676996de875c1c6fe216b5",
+          "bytes": 696
+        }
+      ],
+      "readme": {
+        "path": "cases/near_miss_test_seam_protocol/README.md",
+        "sha256": "730015ee6154950831933e631502f5f5c03c0d219dddd08a016022e5431a1111",
+        "bytes": 569
+      },
+      "labels": {
+        "path": "cases/near_miss_test_seam_protocol/labels.json",
+        "sha256": "dcd3ad61760e8a602865a82ea9ef46458ebf21314fdfd2dedec1c04e65f7dc96",
+        "bytes": 1118
+      },
+      "commit_message": {
+        "path": "cases/near_miss_test_seam_protocol/commit-message.txt",
+        "sha256": "eecb7cb5e2811ffd67b5fadc70dea69c24009278f84fd80557f0b49c4fcd544d",
+        "bytes": 292
       }
     },
     {
@@ -1081,7 +1914,8 @@
         "path": "cases/near_miss_time_after_go123/labels.json",
         "sha256": "dd08ca1b5dd4cd11dc37ff9d1dc05747a4459a117e6e6adc36d67c743481e727",
         "bytes": 1447
-      }
+      },
+      "commit_message": null
     }
   ]
 }

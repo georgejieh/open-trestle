@@ -56,12 +56,20 @@
       "const": "open-trestle-maintainers"
     },
     "go_version": {
-      "type": "string",
-      "pattern": "^1\\.[0-9]{1,3}$",
-      "description": "The go directive of the head tree's go.mod, which selects the language semantics the labels assume."
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^1\\.[0-9]{1,3}$"
+        }
+      ],
+      "description": "The go directive of the head tree's go.mod, which selects the language semantics the labels assume. Null for a case whose trees have no go.mod."
     },
     "go_semantics": {
-      "$ref": "#/$defs/text"
+      "$ref": "#/$defs/text",
+      "description": "The language semantics the labels assume. For a case without go.mod, the language and version the code targets."
     },
     "expected_outcome": {
       "enum": [

@@ -1,0 +1,6 @@
+Compare webhook signatures in constant time
+
+bytes_equal returns at the first differing byte, so its timing shows
+how much of a forged signature matched. Add a constant-time comparison
+and use it for the signature check. Cache keys are not secret and keep
+using bytes_equal.

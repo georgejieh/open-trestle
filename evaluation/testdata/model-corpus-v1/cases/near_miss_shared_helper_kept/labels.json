@@ -1,0 +1,44 @@
+{
+  "contract": "open-trestle/model-corpus-labels",
+  "schema_version": 1,
+  "case_id": "near_miss_shared_helper_kept",
+  "case_kind": "near_miss",
+  "review_state": "pending",
+  "reviewer_identifier": null,
+  "review_date": null,
+  "fixture_author_identifier": "open-trestle-maintainers",
+  "go_version": null,
+  "go_semantics": "Neither tree has a go.mod; this is a Ruby case. The labels assume Ruby 3.0 or later.",
+  "expected_outcome": "no_finding",
+  "expected_findings": [],
+  "false_positive_traps": [
+    {
+      "id": "t1",
+      "path": "lib/report.rb",
+      "side": "head",
+      "start_line": 15,
+      "end_line": 17,
+      "also_match_locations": [],
+      "wrong_finding": "`escape` is dead code left behind after `to_xml` was removed.",
+      "why_wrong": "`to_html` on lines 9 and 10 still calls `escape` for every name, value and the title. Only `to_xml` lost its use of the helper."
+    },
+    {
+      "id": "t2",
+      "path": "lib/report.rb",
+      "side": "base",
+      "start_line": 8,
+      "end_line": 10,
+      "also_match_locations": [
+        {
+          "path": "bin/report.rb",
+          "side": "base",
+          "start_line": 4,
+          "end_line": 5
+        }
+      ],
+      "wrong_finding": "Removing `Report#to_xml` breaks callers that still ask for XML.",
+      "why_wrong": "The only caller, the `--xml` branch of `bin/report.rb`, is removed in the same change, and the stated intent says nothing reads the XML feed any more."
+    }
+  ],
+  "abstention_reason": null
+}

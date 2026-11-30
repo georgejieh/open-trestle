@@ -1,0 +1,39 @@
+{
+  "contract": "open-trestle/model-corpus-labels",
+  "schema_version": 1,
+  "case_id": "defect_duplicate_helper",
+  "case_kind": "defect",
+  "review_state": "pending",
+  "reviewer_identifier": null,
+  "review_date": null,
+  "fixture_author_identifier": "open-trestle-maintainers",
+  "go_version": null,
+  "go_semantics": "Neither tree has a go.mod; this is a Rust case. The labels assume the Rust 2021 edition with only the standard library.",
+  "expected_outcome": "findings",
+  "expected_findings": [
+    {
+      "id": "f1",
+      "path": "src/article.rs",
+      "side": "head",
+      "start_line": 21,
+      "end_line": 33,
+      "also_accept_locations": [
+        {
+          "path": "src/article.rs",
+          "side": "head",
+          "start_line": 17,
+          "end_line": 17
+        }
+      ],
+      "category": "maintainability",
+      "also_compatible_categories": [
+        "style"
+      ],
+      "severity_hint": "low",
+      "defect": "`url_slug` reimplements `crate::text::slugify`, which `article.rs` already imports and uses in `file_name`.",
+      "rationale": "Both split the title on characters that are not alphanumeric, drop empty runs, lower-case the words and join them with hyphens, so they return the same slug. Two copies can drift apart and give an article a URL path that does not match its file name."
+    }
+  ],
+  "false_positive_traps": [],
+  "abstention_reason": null
+}

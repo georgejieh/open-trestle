@@ -1,0 +1,5 @@
+Remove the deprecated format_cents()
+
+format_cents() assumes dollars and has been deprecated since 2.4.0.
+Every template calls format_money() now. Delete format_cents() and
+record the removal in the changelog.

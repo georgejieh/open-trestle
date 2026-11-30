@@ -257,7 +257,7 @@ class ReadRecordTest(unittest.TestCase):
         output = stdout.getvalue()
         self.assertIn(f"record_sha256={pin(data)}", output)
         self.assertIn(f"corpus={CORPUS.identity}", output)
-        self.assertIn("cases=23 confirmed=22 excluded=1", output)
+        self.assertIn("cases=37 confirmed=36 excluded=1", output)
         self.assertIn("provenance_status=externally_asserted", output)
         self.assertIn("excluded clean_rename rejected", output)
         self.assertNotIn(SYNTHETIC_REASON, output)
