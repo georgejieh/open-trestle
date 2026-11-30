@@ -440,7 +440,9 @@ func TestWebSetupReportsWhatCouldNotBeSaved(t *testing.T) {
 	page.at(5)
 	saved := page.do("save", nil).Saved
 	row := page.row(saved.Rows, "Key")
-	if row.State != "fail" || !strings.Contains(row.Value, "It is used for this session only") || !slices.Equal(row.Next, []string{"trestle keys set " + variable}) || providerSessionKey(variable) != remoteTestKey {
+	// It says that the key was not saved, where it would have been, and how
+	// to save it later.
+	if row.State != "fail" || !strings.HasPrefix(row.Value, "The key was not saved in "+providerCredentialDisplayDirectory()+" (") || !strings.Contains(row.Value, "uses it until it stops") || !slices.Equal(row.Next, []string{"trestle keys set " + variable}) || providerSessionKey(variable) != remoteTestKey {
 		t.Fatalf("row %+v", row)
 	}
 	if page.says(remoteTestKey[:12]) {
@@ -448,6 +450,13 @@ func TestWebSetupReportsWhatCouldNotBeSaved(t *testing.T) {
 	}
 	if !setupExists(defaultSetupDirectory(page.checkout)) {
 		t.Fatal("the setup was not saved")
+	}
+	// A new key for the saved setup that cannot be saved leaves the current
+	// one, and says where it would have gone and how to save it.
+	page.begin()
+	page.do("key", map[string]any{"key": remoteTestKey + "-new"})
+	if notice := page.state.Notice; notice == nil || !notice.Warning || !strings.HasPrefix(notice.Text, "The new key was not saved in "+providerCredentialDisplayDirectory()+" (") || !strings.HasSuffix(notice.Text, "run trestle keys set "+variable+".") || providerSessionKey(variable) != remoteTestKey {
+		t.Fatalf("notice %+v", page.state.Notice)
 	}
 }
 
@@ -639,8 +648,10 @@ func TestWebSetupThroughASignedInOllama(t *testing.T) {
 		}
 		return tags, true, nil
 	}
+	previousProbe := ollamaSigninProbe
+	t.Cleanup(func() { ollamaSigninProbe = previousProbe })
 	ollamaSigninProbe = func(context.Context, string, string) (ollamaProbeOutcome, string) {
-		t.Error("setup in the browser sent the sign-in test message")
+		t.Error("setup in the browser sent the sign-in test message unasked")
 		return ollamaProbeFailed, ""
 	}
 	page := setupPageFor(t, remoteBootstrapCheckout(t), systemSetupClock{})
@@ -1097,6 +1108,51 @@ func signinPage(t *testing.T, saving func(page *setupPage)) *setupPage {
 	return page
 }
 
+// The sign-in check sends its test message only when asked, says what it
+// sends first, and says how it went.
+func TestWebSetupChecksTheOllamaSigninWhenAsked(t *testing.T) {
+	page := signinPage(t, func(*setupPage) {})
+	previous := ollamaSigninProbe
+	t.Cleanup(func() { ollamaSigninProbe = previous })
+	sent := []string{}
+	outcome, detail := ollamaProbeNotSignedIn, "HTTP 401"
+	ollamaSigninProbe = func(_ context.Context, endpoint, model string) (ollamaProbeOutcome, string) {
+		sent = append(sent, endpoint+" "+model)
+		return outcome, detail
+	}
+	signin := page.state.Signin
+	if signin == nil || !strings.Contains(signin.About, `"Reply with OK"`) || !strings.Contains(signin.About, "to gpt-oss:120b-cloud") || !strings.Contains(signin.About, "your Ollama plan") || signin.Result != "" || len(sent) != 0 {
+		t.Fatalf("before a check: %+v, sent %v", signin, sent)
+	}
+	page.do("signin", nil)
+	page.at(5)
+	if signin := page.state.Signin; signin == nil || signin.OK || !strings.Contains(signin.Result, "is not signed in to Ollama Cloud (HTTP 401)") || !slices.Equal(signin.Commands, []string{"ollama signin"}) || !slices.Equal(sent, []string{ollamaSigninDefaultBaseURL + " gpt-oss:120b-cloud"}) {
+		t.Fatalf("not signed in: %+v, sent %v", signin, sent)
+	}
+	outcome, detail = ollamaProbeSignedIn, ""
+	page.do("signin", nil)
+	page.at(5)
+	if signin := page.state.Signin; !signin.OK || !strings.Contains(signin.Result, "is signed in: gpt-oss:120b-cloud answered") || len(sent) != 2 {
+		t.Fatalf("signed in: %+v", signin)
+	}
+	// A finder that Ollama Cloud does not serve is chosen again.
+	outcome, detail = ollamaProbeModelUnavailable, "HTTP 404"
+	page.do("signin", nil)
+	if got := page.question("generation-model"); page.state.Step != 2 || !strings.Contains(got.Problem, "does not serve gpt-oss:120b-cloud (HTTP 404)") || page.state.Signin.OK {
+		t.Fatalf("step %d, finder %+v", page.state.Step, got)
+	}
+	page.answer(2, map[string]string{"generation-model": "qwen3-coder:480b-cloud", "verification-model": "gpt-oss:120b-cloud"})
+	if got := page.question("generation-model"); got.Problem != "" || page.state.Signin == nil || page.state.Signin.Result != "" || len(sent) != 3 {
+		t.Fatalf("another finder: %+v, sign-in %+v", got, page.state.Signin)
+	}
+	// There is nothing to check for another provider.
+	page.answer(1, map[string]string{"provider": "openrouter"})
+	page.send(http.MethodPost, "/api/setup/signin", page.form(nil), http.StatusBadRequest)
+	if len(sent) != 3 {
+		t.Fatalf("sent %v", sent)
+	}
+}
+
 func TestWebSetupWritesTheFolderWhenTheServerStops(t *testing.T) {
 	page := signinPage(t, func(page *setupPage) { page.stopServer() })
 	page.trySave()
@@ -1316,29 +1372,57 @@ func TestSetupWritesTheCommitsThatWereConfirmed(t *testing.T) {
 	})
 }
 
-// Changing the provider of a saved setup contacts no server before a pick.
-func TestWebSetupChangeContactsNoServer(t *testing.T) {
+// Changing the provider of a saved setup looks only for the model servers on
+// this machine before a pick.
+func TestWebSetupChangeLooksOnlyOnThisMachineBeforeAPick(t *testing.T) {
 	page := signinPage(t, func(*setupPage) {})
 	if saved := page.do("save", nil).Saved; saved == nil || !saved.Ready {
 		t.Fatalf("saved %+v", saved)
 	}
-	calls := 0
+	tags, servers := 0, 0
 	ollamaReadTags = func(context.Context, string) ([]ollamaTag, bool, error) {
-		calls++
+		tags++
 		return nil, false, errOllamaTagsUnavailable
 	}
 	initDetectLocalServers = func(context.Context) []initLocalServer {
-		calls++
+		servers++
 		return nil
 	}
 	page.begin()
+	if servers != 0 {
+		t.Fatal("the saved setup's settings looked for servers")
+	}
 	page.do("change", map[string]any{"setting": "route"})
-	if calls != 0 || page.state.Current != "ollama-cloud" || page.state.Provider != "" {
-		t.Fatalf("%d requests, state %+v", calls, page.state)
+	if tags != 0 || servers != 1 || page.state.Current != "ollama-cloud" || page.state.Provider != "" {
+		t.Fatalf("%d tag reads, %d server looks, state %+v", tags, servers, page.state)
 	}
 	page.answer(1, map[string]string{"base": "base", "head": "review", "provider": ollamaSigninProvider})
-	if calls == 0 {
+	if tags == 0 {
 		t.Fatal("the pick looked for no server")
+	}
+}
+
+// The first step shows the model servers that answer on this machine before
+// a pick, and sends no request off it. The providers are the wizard's menu.
+func TestWebSetupShowsTheServersOfThisMachineFirst(t *testing.T) {
+	fake := fakeOpenRouter(t, initOpenRouterModels()...)
+	page := setupPageFor(t, remoteBootstrapCheckout(t), systemSetupClock{})
+	initFakeLocalServers = []initLocalServer{{name: "Ollama", endpoint: "http://127.0.0.1:11434/v1", models: []modelcatalog.Model{{Selector: "qwen3:8b"}, {Selector: "gemma4:12b"}}}}
+	t.Cleanup(func() { initFakeLocalServers = nil })
+	page.begin()
+	if page.state.Provider != "" || len(page.state.Servers) == 0 || page.state.Servers[0].Name != "Ollama" || page.state.Servers[0].Models != 2 || len(fake.requests) != 0 {
+		t.Fatalf("provider %q, servers %+v, %d requests", page.state.Provider, page.state.Servers, len(fake.requests))
+	}
+	keys := []string{}
+	for _, provider := range page.state.Providers {
+		keys = append(keys, provider.Key)
+	}
+	if !slices.Equal(keys, []string{"openrouter", "ollama-cloud", "opencode-go", "local"}) {
+		t.Fatalf("providers %v", keys)
+	}
+	page.setupCommits("openrouter")
+	if page.state.Servers[0].Models != 2 || len(fake.requests) != 0 {
+		t.Fatalf("servers %+v, %d requests", page.state.Servers, len(fake.requests))
 	}
 }
 

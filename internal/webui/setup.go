@@ -12,7 +12,7 @@ import (
 // most bytes a model adapter takes, with every character escaped.
 const maxKeyRequestBytes = 2*4096 + 64
 
-var setupPath = regexp.MustCompile(`^/api/setup(?:/(answers|key|change|fetch|reload|save|cancel))?$`)
+var setupPath = regexp.MustCompile(`^/api/setup(?:/(answers|key|change|fetch|reload|signin|save|cancel))?$`)
 
 // setup is the session in progress. Only the request at work (busy) uses the
 // session; state is how it stood before, with its name and revision. saving
@@ -74,6 +74,8 @@ func (s *Server) serveSetup(w http.ResponseWriter, r *http.Request, action strin
 				return session.Fetch(request.Question)
 			case "reload":
 				return session.Reload()
+			case "signin":
+				return session.CheckSignin()
 			}
 			return session.Save(request.Probe)
 		})

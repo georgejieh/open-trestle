@@ -160,11 +160,9 @@ afterEach(() => {
 });
 
 describe("starting a setup", () => {
-  it("starts from Home, with the terminal command as the alternative", async () => {
+  it("opens at once on a page of its own, and a reload goes on with the same session", async () => {
     const sent = serve(null, [steps()]);
-    await open();
-    expect(await screen.findByText("trestle init")).toBeInTheDocument();
-    press("Set up this repository");
+    const { unmount } = render(<App hasToken />);
     const heading = await screen.findByRole("heading", {
       name: "Where should the two models run?",
     });
@@ -173,6 +171,60 @@ describe("starting a setup", () => {
     expect(screen.getByRole("listitem", { current: "step" })).toHaveTextContent(
       "Where models run",
     );
+    expect(screen.getByText("ledger")).toBeInTheDocument();
+    expect(screen.queryByRole("navigation")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Search/ })).toBeNull();
+    unmount();
+    render(<App hasToken />);
+    await screen.findByRole("heading", {
+      name: "Where should the two models run?",
+    });
+    expect(sent).toEqual([{ path: "", body: {} }]);
+  });
+
+  it("starts again with the button once canceled, with the terminal command as the alternative", async () => {
+    const sent = serve(null, [steps(), steps({ session: "s2" })]);
+    await open();
+    await screen.findByRole("heading", {
+      name: "Where should the two models run?",
+    });
+    press("Cancel");
+    expect(
+      await screen.findByRole("button", { name: "Set up this repository" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("trestle init")).toBeInTheDocument();
+    expect(sent.map((item) => item.path)).toEqual(["", "/cancel"]);
+    press("Set up this repository");
+    await screen.findByRole("heading", {
+      name: "Where should the two models run?",
+    });
+    expect(sent.map((item) => item.path)).toEqual(["", "/cancel", ""]);
+  });
+
+  it("says why the first setup could not start, and tries again", async () => {
+    const sent = serve(null, [
+      { error: "a setup is already in progress", status: 409 },
+      steps(),
+    ]);
+    await open();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "A setup is already in progress",
+    );
+    press("Try again");
+    await screen.findByRole("heading", {
+      name: "Where should the two models run?",
+    });
+    expect(sent.map((item) => item.path)).toEqual(["", ""]);
+  });
+
+  it("starts no session for a repository that has a setup", async () => {
+    const sent = serve(null, [steps()], ready);
+    await open();
+    await screen.findByRole("button", { name: "Review this branch" });
+    await act(async () => {
+      await new Promise((done) => setTimeout(done, 20));
+    });
+    expect(sent).toEqual([]);
   });
 
   it("says why a setup cannot start", async () => {
@@ -190,8 +242,8 @@ describe("starting a setup", () => {
     );
   });
 
-  it("goes on with a setup after a reload, and can cancel it", async () => {
-    const sent = serve(steps(openrouter), []);
+  it("goes on with a change of the setup after a reload, in the sidebar's frame, and can cancel it", async () => {
+    const sent = serve(steps(openrouter), [], ready);
     await open();
     expect(
       await screen.findByText(
@@ -211,9 +263,10 @@ describe("starting a setup", () => {
     await waitFor(() =>
       expect(screen.getByRole("heading", { name: title })).toHaveFocus(),
     );
+    expect(screen.getByRole("navigation", { name: "Main" })).toBeVisible();
     press("Cancel");
     expect(
-      await screen.findByRole("button", { name: "Set up this repository" }),
+      await screen.findByRole("button", { name: "Review this branch" }),
     ).toBeInTheDocument();
     expect(sent.map((item) => item.path)).toEqual(["/cancel"]);
   });
@@ -432,6 +485,31 @@ describe("where the models run", () => {
     expect(sent[0]?.body.answers).toEqual({
       endpoint: "http://localhost:1/v1",
     });
+  });
+
+  it("shows the servers found on this machine before a pick", async () => {
+    const sent = serve(
+      steps({
+        servers: [
+          { name: "Ollama", endpoint: "http://127.0.0.1:11434/v1", models: 4 },
+          { name: "vLLM", endpoint: "http://127.0.0.1:8000/v1", models: 0 },
+        ],
+      }),
+      [],
+    );
+    await open();
+    const card = (
+      await screen.findByRole("radio", { name: /This machine/ })
+    ).closest("label")!;
+    expect(within(card).getByText("Found Ollama")).toBeInTheDocument();
+    expect(
+      within(card).getByText(
+        "Ollama is running at http://127.0.0.1:11434/v1 with 4 models.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(card).getByRole("radio")).not.toBeChecked();
+    expect(screen.queryByText("Selected")).toBeNull();
+    expect(sent).toEqual([]);
   });
 
   it("shows the command for what the browser cannot do and checks again", async () => {
@@ -669,6 +747,61 @@ describe("the models", () => {
     });
   });
 
+  it("checks the Ollama sign-in only when asked, after saying what it sends", async () => {
+    const cloud = ["a:cloud", "b:cloud"].map((id) => ({ id }));
+    const about =
+      'The check sends one test message, "Reply with OK", to a:cloud. It counts toward the usage of your Ollama plan.';
+    const signin = {
+      step: 2,
+      provider: "ollama-cloud",
+      route: "ollama-signin",
+      finder: cloud,
+      same_models: true,
+      questions: pair("a:cloud", "b:cloud"),
+    };
+    const sent = serve(steps({ ...signin, signin: { about } }), [
+      steps({
+        ...signin,
+        revision: 2,
+        signin: {
+          about,
+          result: "Ollama on this machine is not signed in to Ollama Cloud.",
+          commands: ["ollama signin"],
+        },
+      }),
+      steps({
+        ...signin,
+        revision: 3,
+        signin: { about, result: "Ollama is signed in.", ok: true },
+      }),
+    ]);
+    await open();
+    const check = await screen.findByRole("region", {
+      name: "Check the Ollama sign-in",
+    });
+    expect(within(check).getByText(about)).toBeInTheDocument();
+    expect(sent).toEqual([]);
+    fireEvent.click(
+      within(check).getByRole("button", { name: "Send the test message" }),
+    );
+    expect(
+      await within(check).findByText(
+        "Ollama on this machine is not signed in to Ollama Cloud.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(check).getByText("ollama signin")).toBeInTheDocument();
+    fireEvent.click(
+      within(check).getByRole("button", { name: "Send it again" }),
+    );
+    expect(
+      await within(check).findByText("Ollama is signed in."),
+    ).toBeInTheDocument();
+    expect(sent).toEqual([
+      { path: "/signin", body: { revision: 1 } },
+      { path: "/signin", body: { revision: 2 } },
+    ]);
+  });
+
   it("reads a list again that could not be read", async () => {
     const sent = serve(
       steps({
@@ -784,6 +917,8 @@ describe("the last steps", () => {
   });
 
   it("shows what could not be saved and checks again", async () => {
+    const unsaved =
+      "The key was not saved in ~/credentials (the disk is full). This trestle ui uses it until it stops. To keep it, run this command:";
     const partly: SetupState = {
       ...steps(last),
       revision: 2,
@@ -795,7 +930,7 @@ describe("the last steps", () => {
         rows: [
           {
             label: "Key",
-            value: "The key could not be saved.",
+            value: unsaved,
             state: "fail",
             next: ["trestle keys set NAME"],
           },
@@ -806,7 +941,10 @@ describe("the last steps", () => {
     await open();
     press("Confirm and save");
     expect(await screen.findByText(/not ready for a review yet/)).toBeVisible();
-    expect(screen.getByText("trestle keys set NAME")).toBeInTheDocument();
+    const row = screen.getByText(unsaved).closest(".row")!;
+    expect(
+      within(row as HTMLElement).getByText("trestle keys set NAME"),
+    ).toBeInTheDocument();
     press("Check again");
     await waitFor(() => expect(sent[1]?.path).toBe("/reload"));
   });
@@ -1010,7 +1148,7 @@ describe("a saved setup", () => {
 
 describe("late answers", () => {
   // controlled answers each request when its turn comes.
-  function controlled() {
+  function controlled(home: Home = unset) {
     const waiting: {
       path: string;
       answer: (state: SetupState | null | Error) => void;
@@ -1020,7 +1158,7 @@ describe("late answers", () => {
       vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
         const path = String(input);
         if (!path.startsWith("/api/setup")) {
-          const body = path === "/api/home" ? unset : { turns: [], id: "" };
+          const body = path === "/api/home" ? home : { turns: [], id: "" };
           return {
             ok: true,
             status: 200,
@@ -1127,15 +1265,14 @@ describe("late answers", () => {
     expect(
       await screen.findByRole("button", { name: "Set up this repository" }),
     ).toBeInTheDocument();
-    press("Setup");
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("keeps a setup that was opened before the first read ended", async () => {
-    const server = controlled();
+    const server = controlled(ready);
     render(<App hasToken />);
     fireEvent.click(
-      await screen.findByRole("button", { name: "Set up this repository" }),
+      await screen.findByRole("button", { name: "Change setup" }),
     );
     await server.answer("POST /api/setup", steps(openrouter));
     await server.answer("GET /api/setup", null);
@@ -1168,7 +1305,7 @@ describe("late answers", () => {
     ).toBeInTheDocument();
   });
 
-  it("words an empty answer", async () => {
+  it("words an empty answer, and offers to try again", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(
@@ -1191,11 +1328,9 @@ describe("late answers", () => {
       ),
     );
     render(<App hasToken />);
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Set up this repository" }),
-    );
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Trestle ui sent an empty answer",
     );
+    expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
   });
 });

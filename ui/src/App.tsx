@@ -306,9 +306,24 @@ export function App({ hasToken }: { hasToken: boolean }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [screen]);
 
+  // A repository without a setup shows the setup on a page of its own, which
+  // starts a session when no session was open. It starts once: a canceled
+  // one is started again with the button.
+  const firstSetup = home !== null && !home.ready;
+  const started = useRef(false);
+  const { first, state: setupState, open: openSession } = setup;
+  useEffect(() => {
+    if (firstSetup && first === "none" && setupState === null) {
+      if (!started.current) {
+        started.current = true;
+        void openSession();
+      }
+    }
+  }, [firstSetup, first, setupState, openSession]);
+
   // Ctrl-K (Cmd-K on a Mac), and / outside a text field, open the search.
   useEffect(() => {
-    if (unauthorized) {
+    if (unauthorized || firstSetup) {
       return undefined;
     }
     const onKey = (event: KeyboardEvent) => {
@@ -325,7 +340,7 @@ export function App({ hasToken }: { hasToken: boolean }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [unauthorized]);
+  }, [unauthorized, firstSetup]);
 
   const go = (next: Screen) => {
     setSetupNotice("");
@@ -471,6 +486,43 @@ export function App({ hasToken }: { hasToken: boolean }) {
 
   if (unauthorized) {
     return <NoToken />;
+  }
+
+  // The page of the first setup waits for its session to open.
+  const opening =
+    firstSetup &&
+    (first === "reading" ||
+      setup.working === "open" ||
+      (first === "none" && !started.current));
+  const setupBody =
+    setup.state !== null || opening ? (
+      <SetupFlow
+        control={setup}
+        onClose={() => void closeSetup()}
+        onDone={() => void finishSetup()}
+      />
+    ) : (
+      <SetupScreen home={home} control={setup} onOpen={openSetup} />
+    );
+
+  // Nothing but the setup works yet, so the page has no sidebar.
+  if (firstSetup) {
+    return (
+      <div className="app app-alone">
+        <a className="skip-link" href="#main">
+          Skip to content
+        </a>
+        <header className="topbar">
+          <p className="brand">
+            <Diamond /> Open Trestle
+          </p>
+          <p className="sidebar-repo">{home?.title}</p>
+        </header>
+        <main id="main" ref={mainRef} tabIndex={-1} className="main">
+          {setupBody}
+        </main>
+      </div>
+    );
   }
 
   const running = run !== null && !run.done;
@@ -661,16 +713,7 @@ export function App({ hasToken }: { hasToken: boolean }) {
       );
       break;
     case "setup":
-      body =
-        setup.state !== null ? (
-          <SetupFlow
-            control={setup}
-            onClose={() => void closeSetup()}
-            onDone={() => void finishSetup()}
-          />
-        ) : (
-          <SetupScreen home={home} control={setup} onOpen={openSetup} />
-        );
+      body = setupBody;
       break;
     default:
       body = (

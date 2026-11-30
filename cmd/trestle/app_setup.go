@@ -105,6 +105,7 @@ type setupSession struct {
 	// was not read.
 	fallback  bool
 	ollamaApp *bool
+	signin    *setupSignin
 	complete  bool // every step is, as it last ran
 	saved     *reviewapp.SetupSaved
 
@@ -115,6 +116,14 @@ type setupSession struct {
 }
 
 var _ reviewapp.SetupSession = (*setupSession)(nil)
+
+// setupSignin is a sign-in check that was sent: to which model through which
+// address, and how it went.
+type setupSignin struct {
+	endpoint, model string
+	outcome         ollamaProbeOutcome
+	detail          string
+}
 
 // openSetupSession starts a session for the repository at checkout: the
 // steps, or the changes to a saved setup. It reads local files only.
@@ -219,6 +228,9 @@ func (s *setupSession) take(target int) {
 }
 
 func (s *setupSession) runProvider(w *initWizard) error {
+	// The servers on this machine are looked for before a pick, so that the
+	// first step shows them. No request leaves the machine before one.
+	s.form.servers(w.ctx)
 	if err := w.stepSelection(); err != nil {
 		return err
 	}
@@ -246,12 +258,68 @@ func (s *setupSession) runProvider(w *initWizard) error {
 	return nil
 }
 
+// runModels runs the models step. A finder that the sign-in check found
+// Ollama Cloud does not serve has to be chosen again, as the wizard stops
+// for it.
 func (s *setupSession) runModels(w *initWizard) error {
 	if err := w.stepModels(); err != nil {
 		return err
 	}
+	if check := s.signinOf(w); check != nil && (check.outcome == ollamaProbeModelUnavailable || check.outcome == ollamaProbeModelRetired) {
+		text, _, _ := check.words()
+		s.form.fail("generation-model", text)
+	}
 	_, err := w.chooseCredential()
 	return err
+}
+
+// signinOf is the sign-in check sent for the finder that w chose, if any.
+func (s *setupSession) signinOf(w *initWizard) *setupSignin {
+	if w.a.provider.key != ollamaSigninProvider || s.signin == nil || s.signin.model != w.a.generationModel || s.signin.endpoint != w.a.generationEndpoint {
+		return nil
+	}
+	return s.signin
+}
+
+func (s *setupSession) CheckSignin() error {
+	w := s.wizard
+	if s.phase != "steps" || w == nil || s.signinState() == nil {
+		return errors.New("there is no sign-in to check")
+	}
+	outcome, detail := ollamaSigninProbe(s.ctx, w.a.generationEndpoint, w.a.generationModel)
+	s.signin = &setupSignin{endpoint: w.a.generationEndpoint, model: w.a.generationModel, outcome: outcome, detail: detail}
+	s.run(s.step)
+	return nil
+}
+
+// signinState is the sign-in check once both models of a setup through a
+// signed-in Ollama are chosen, as the wizard offers it.
+func (s *setupSession) signinState() *reviewapp.SetupSignin {
+	w := s.wizard
+	if w.a.provider.key != ollamaSigninProvider || w.a.generationModel == "" || w.a.verificationModel == "" {
+		return nil
+	}
+	state := &reviewapp.SetupSignin{About: fmt.Sprintf("The check sends one test message, %q, to %s through Ollama on this machine. It contains none of your code, but Ollama sends it to Ollama Cloud, and it counts toward the usage of your Ollama plan.", ollamaSigninProbePrompt, w.a.generationModel)}
+	if check := s.signinOf(w); check != nil {
+		state.Result, state.OK, state.Commands = check.words()
+	}
+	return state
+}
+
+// words says how the check went, as the wizard does, with the commands that
+// fix it.
+func (c *setupSignin) words() (text string, ok bool, commands []string) {
+	switch c.outcome {
+	case ollamaProbeSignedIn:
+		return fmt.Sprintf("Ollama on this machine is signed in: %s answered through Ollama Cloud.", c.model), true, nil
+	case ollamaProbeNotSignedIn:
+		return fmt.Sprintf("Ollama on this machine is not signed in to Ollama Cloud (%s). Run this in a terminal on this machine, then send the test message again:", c.detail), false, []string{"ollama signin"}
+	case ollamaProbePaymentRequired:
+		return fmt.Sprintf("Ollama Cloud refused the test message for billing (%s): %s. Add credit or a subscription to your Ollama account before the first review.", c.detail, ollamaProbeRefusalHint(c.outcome)), false, nil
+	case ollamaProbeModelUnavailable, ollamaProbeModelRetired:
+		return fmt.Sprintf("Ollama Cloud does not serve %s (%s): %s. Choose another finder model.", c.model, c.detail, ollamaProbeRefusalHint(c.outcome)), false, nil
+	}
+	return fmt.Sprintf("The test message failed (%s), so the sign-in could not be checked. Check that Ollama is running and that %s is available, then send it again.", c.detail, c.model), false, nil
 }
 
 // checksAllowed is the answer saved for the repository checks, or no.
@@ -340,7 +408,7 @@ func (s *setupSession) changeProvider(provider string) {
 	}
 	s.forgetKey()
 	s.reread()
-	s.fallback = false
+	s.fallback, s.signin = false, nil
 }
 
 // reread looks again, on the next run, at what could not be read.
@@ -415,7 +483,7 @@ func (s *setupSession) replaceKey(variable, key, text string) *reviewapp.SetupNo
 	ctx, cancel := s.saving()
 	defer cancel()
 	if err := storeKey(ctx, variable, key); err != nil {
-		return &reviewapp.SetupNote{Text: fmt.Sprintf("The key could not be saved (%v). The current key is kept. Save it with trestle keys set %s.", err, variable), Warning: true}
+		return &reviewapp.SetupNote{Text: fmt.Sprintf("The new key was not saved in %s (%v). The current key is kept. To save the new one, run trestle keys set %s.", providerCredentialDisplayDirectory(), err, variable), Warning: true}
 	}
 	text += " Saved the key for " + variable + " in " + providerCredentialDisplayDirectory() + " (" + providerCredentialProtection() + ")."
 	inShell := providerKeyStatus(variable).source == providerKeyFromEnvironment
@@ -595,7 +663,7 @@ func (s *setupSession) saveRest(w *initWizard) {
 		text := "Saved the key for " + s.keyVariable + " in " + providerCredentialDisplayDirectory() + " (" + providerCredentialProtection() + ")."
 		err := storeKey(w.ctx, s.keyVariable, s.key)
 		if err != nil {
-			text = fmt.Sprintf("The key could not be saved (%v). It is used for this session only; save it later.", err)
+			text = fmt.Sprintf("The key was not saved in %s (%v). This trestle ui uses it until it stops. To keep it, run this command:", providerCredentialDisplayDirectory(), err)
 			setProviderSessionKey(s.keyVariable, s.key)
 		}
 		row("Key", text, err, "trestle keys set "+s.keyVariable)
@@ -756,9 +824,8 @@ func (s *setupSession) stepState(state *reviewapp.Setup) {
 		state.Destination = setupDestination(provider)
 		state.Key = s.keyState()
 	}
+	state.Servers = s.serverState()
 	switch provider.key {
-	case "local":
-		state.Servers = s.serverState()
 	case "ollama-cloud", ollamaSigninProvider:
 		state.Provider, state.Route = setupCard(provider.key), provider.key
 		if s.ollamaApp != nil && (*s.ollamaApp || provider.key == ollamaSigninProvider) {
@@ -794,6 +861,7 @@ func (s *setupSession) stepState(state *reviewapp.Setup) {
 		state.Checker = checker
 	}
 	state.FinderFacts, state.CheckerFacts = s.form.roleFacts["generation"], s.form.roleFacts["verification"]
+	state.Signin = s.signinState()
 	if s.step >= 3 {
 		state.Spending = s.spendingState()
 		state.Sandbox = setupSandbox()

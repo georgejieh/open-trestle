@@ -53,6 +53,9 @@ type Setup struct {
 	// chosen models.
 	FinderFacts  []string `json:"finder_facts,omitempty"`
 	CheckerFacts []string `json:"checker_facts,omitempty"`
+	// Signin is the sign-in check of a setup through Ollama on this machine,
+	// once both models are chosen.
+	Signin *SetupSignin `json:"signin,omitempty"`
 	// Spending says what a spending limit does, or why there is none to set.
 	Spending *SetupSpending `json:"spending,omitempty"`
 	// Sandbox says why this machine cannot run the repository checks.
@@ -166,6 +169,16 @@ type SetupModel struct {
 	Notes  []string `json:"notes,omitempty"`
 }
 
+// SetupSignin says what the sign-in check sends, and how the last check of
+// the chosen finder model went: Result is empty before one, OK is set when it
+// passed, and Commands fix what it found.
+type SetupSignin struct {
+	About    string   `json:"about"`
+	Result   string   `json:"result,omitempty"`
+	OK       bool     `json:"ok,omitempty"`
+	Commands []string `json:"commands,omitempty"`
+}
+
 // SetupSpending is the spending limit step. Unset says why there is no limit
 // to set here.
 type SetupSpending struct {
@@ -207,6 +220,9 @@ type SetupSession interface {
 	Fetch(question string) error
 	// Reload looks again at what could not be read.
 	Reload() error
+	// CheckSignin sends the sign-in check's test message, which the operator
+	// asked for.
+	CheckSignin() error
 	// Save saves the setup the state shows, which the operator confirmed.
 	Save(probe bool) error
 	// Close forgets the session and its key.

@@ -220,6 +220,7 @@ export interface SetupState {
   rule?: string;
   finder_facts?: string[];
   checker_facts?: string[];
+  signin?: SetupSignin;
   spending?: { about: string; unset?: string };
   sandbox?: string;
   summary?: Row[];
@@ -253,6 +254,15 @@ export interface SetupProvider {
   name: string;
   about: string;
   detail: string;
+}
+
+// SetupSignin says what the sign-in check sends, and how the last check of
+// the chosen finder model went.
+export interface SetupSignin {
+  about: string;
+  result?: string;
+  ok?: boolean;
+  commands?: string[];
 }
 
 export interface SetupServer {

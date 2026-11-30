@@ -30,8 +30,8 @@ setup may be missing.
   shows what each API key of the setup spent of its limit, as [`trestle
   usage`](spending-limits.md#seeing-the-state) works it out, with the command
   that sets the limit. It is read from the usage folder only, so it leaves out
-  OpenRouter's own figures. A setup without an API key has no Spending. Without
-  a setup, Home offers Set up this repository.
+  OpenRouter's own figures. A setup without an API key has no Spending. A
+  repository without a setup opens on the [setup](#setup) instead.
 - **Start a review:** turn the [repository checks](repository-checks.md) and
   the [model-written checks](repository-checks.md#model-written-checks) on or
   off for this review, see where the source is sent, and add a note for the
@@ -64,17 +64,29 @@ a fix against the source before you use it.
 
 ## Setup
 
-**Set up this repository** on Home does what
+A repository without a setup opens straight into its setup, on a page of its
+own without the sidebar, because nothing else works before it. A reload goes on
+with the same setup. Cancel ends it without saving anything, and **Set up this
+repository** starts it again. When it cannot start, for example because another
+setup is in progress, the page says why and offers Try again. A repository that
+has a setup starts one only when you choose Change setup. The setup does what
 [`trestle init`](getting-started.md) does, with the same questions, checks and
 saved files, in five steps:
 
 1. **Where models run:** the provider, a model server found on this machine, and
-   the API key. The page sends no request to a provider or to a model server
-   before you pick it.
+   the API key. When the setup opens, the page looks for model servers on this
+   machine, and This machine shows what it found, such as Found Ollama. It sends
+   no request off this machine before you pick a provider.
 2. **Models:** the finder and the checker, from the provider's model list with
    the families, limits and prices it reports, and any limit or price it does
    not. The checker must be a different model; one from another family is
-   recommended.
+   recommended. With Ollama Cloud through the Ollama app on this machine,
+   **Send the test message** checks the sign-in as `trestle init` does. It
+   sends one fixed message, "Reply with OK", to the finder model through Ollama
+   on this machine. The message holds none of your code, but Ollama sends it to
+   Ollama Cloud, and it counts toward the usage of your Ollama plan. Nothing is
+   sent until you press the button. When you are not signed in, run
+   `ollama signin` in a terminal and send it again.
 3. **Spending limit:** a monthly [limit](spending-limits.md) for the key, or
    none.
 4. **Repository checks:** whether reviews run the
@@ -85,16 +97,16 @@ saved files, in five steps:
    after any redirect, and its SHA-256.
 
 Nothing is saved until the last step, and no model request is sent, except two
-test requests to a local server if you ask for them. A finished setup returns to
-Home. When something needs a terminal, such as `ollama signin`, the page shows the
-command and a Check again button.
+test requests to a local server and the sign-in test message, each if you ask
+for it. A finished setup returns to Home. When something needs a terminal,
+such as `ollama signin`, the page shows the command and a Check again button.
 
 **Change setup** replaces the key, the spending limit or the checks answer of a
 saved setup at once. An empty amount keeps the limit; Remove the limit removes
 it. Another provider or other models make a new setup in a new folder, as
 [`trestle init` does](getting-started.md#changing-the-setup). The names, another
-key variable, another setup folder and the Ollama sign-in test stay with
-`trestle init`.
+key variable and another setup folder stay with `trestle init`. Changing a
+setup keeps the sidebar.
 
 One setup is in progress at a time. It ends when you cancel it or stop
 `trestle ui`; a window that still shows it then changes nothing. While a review
@@ -108,7 +120,10 @@ the commits you confirmed.
 
 A key typed here is kept in the memory of `trestle ui` until the last step, and
 then saved in the [credential store](keys.md). It is not asked for when its
-variable is set.
+variable is set. When the key cannot be saved, the page says that it was not
+saved, names the folder it would have gone to, and shows the
+`trestle keys set` command that saves it later. `trestle ui` uses the key until
+it stops.
 
 ## Search
 
@@ -154,9 +169,14 @@ coming when you leave the screen or reload the page.
   other host name, so a website that points its own name at your machine
   cannot reach it.
 - The address it opens ends in `#token=` and a random key for this session.
-  The page keeps the key in memory only, removes it from the address bar, and
-  sends it with every request. A request without it, or from another site,
-  is refused. Do not share the address while `trestle ui` runs.
+  The page removes the key from the address bar and its history, and sends it
+  with every request. A request without it, or from another site, is refused.
+  Do not share the address while `trestle ui` runs.
+- So that reloading the tab keeps working, the page keeps the key in the tab's
+  session storage. The browser keeps that storage for this address and this
+  tab only, and deletes it when you close the tab. A refused key is deleted
+  from it too. When a browser blocks the storage, a reload asks you to open the
+  printed address again.
 - The page loads no outside resources, and its content security policy
   allows scripts and styles from `trestle ui` only.
 - A key is sent from the browser once, when you type it during setup, in a small

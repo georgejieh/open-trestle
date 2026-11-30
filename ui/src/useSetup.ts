@@ -17,6 +17,9 @@ const pollDelay = 1000;
 
 export interface SetupControl {
   state: SetupState | null;
+  // first is what the first read found: a session, none (also when the read
+  // failed), or nothing yet while it is under way.
+  first: "reading" | "none" | "found";
   // working names the request on its way, and is empty without one.
   working: string;
   error: string;
@@ -40,6 +43,7 @@ export function useSetup(
   const [state, setState] = useState<SetupState | null>(null);
   const [working, setWorking] = useState("");
   const [error, setError] = useState("");
+  const [first, setFirst] = useState<SetupControl["first"]>("reading");
   const latest = useRef<SetupState | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   // Requests are numbered as they are sent, so that an answer is not shown
@@ -158,11 +162,12 @@ export function useSetup(
     }
     read().then(
       (current) => {
+        setFirst(current ? "found" : "none");
         if (current) {
           found.current();
         }
       },
-      () => undefined,
+      () => setFirst("none"),
     );
   }, [enabled, read]);
 
@@ -184,5 +189,5 @@ export function useSetup(
     return () => controller.abort();
   }, [busy, read]);
 
-  return { state, working, error, open, send, close };
+  return { state, first, working, error, open, send, close };
 }

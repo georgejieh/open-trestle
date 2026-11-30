@@ -313,8 +313,31 @@ const change = {
   ],
 };
 
+const signinRoute =
+  "Your local Ollama relays Ollama Cloud models (names ending in :cloud or -cloud) to ollama.com with the account you signed in with (`ollama signin`). Open Trestle talks only to Ollama on this machine and needs no API key, but your source does leave this machine: when you run a review it is secret-scanned, then sent to Ollama Cloud.";
+const cloudModels = ["gpt-oss:120b-cloud", "qwen3-coder:480b-cloud"];
+const signedIn = {
+  step: 2,
+  provider: "ollama-cloud",
+  route: "ollama-signin",
+  destination: signinRoute,
+  finder: cloudModels.map((id) => ({ id, notes: ["context 131072"] })),
+  same_models: true,
+  questions: [finder(cloudModels[0]), checker(cloudModels[1])],
+  notes: [
+    {
+      step: 2,
+      text: "If a review fails with an authentication error, run `ollama signin`.",
+    },
+  ],
+};
+const signinAbout = `The check sends one test message, "Reply with OK", to ${cloudModels[0]} through Ollama on this machine. It contains none of your code, but Ollama sends it to Ollama Cloud, and it counts toward the usage of your Ollama plan.`;
+
 export const setups = {
   "setup-start": steps({}),
+  "setup-found": steps({
+    servers: [{ ...servers[0], models: 4 }, ...servers.slice(1)],
+  }),
   "setup-busy": steps({ busy: true }),
   "setup-commits": steps({
     ...openrouter,
@@ -403,8 +426,17 @@ export const setups = {
           "Through the Ollama app on this machine, signed in with ollama signin (no API key)",
       },
     ],
-    destination:
-      "Your local Ollama relays Ollama Cloud models (names ending in :cloud or -cloud) to ollama.com with the account you signed in with (`ollama signin`). Open Trestle talks only to Ollama on this machine and needs no API key, but your source does leave this machine: when you run a review it is secret-scanned, then sent to Ollama Cloud.",
+    destination: signinRoute,
+  }),
+  "setup-signin": steps({ ...signedIn, signin: { about: signinAbout } }),
+  "setup-signin-refused": steps({
+    ...signedIn,
+    signin: {
+      about: signinAbout,
+      result:
+        "Ollama on this machine is not signed in to Ollama Cloud (HTTP 401). Run this in a terminal on this machine, then send the test message again:",
+      commands: ["ollama signin"],
+    },
   }),
   "setup-ollama-empty": steps({
     step: 2,
@@ -584,7 +616,7 @@ export const setups = {
         ),
         row(
           "Key",
-          "The key could not be saved (credential folder unavailable). It is used for this session only; save it later.",
+          "The key was not saved in ~/.config/open-trestle/credentials (credential folder unavailable). This trestle ui uses it until it stops. To keep it, run this command:",
           { state: "fail", next: [`trestle keys set ${variable}`] },
         ),
         row("Checks", "Repository checks are off."),

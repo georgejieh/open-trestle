@@ -9,7 +9,7 @@ import {
 } from "./format";
 import { RunningIcon, StateIcon, Trestle } from "./Icons";
 import { ErrorCard, Rows, Skeleton } from "./parts";
-import { TerminalAlternative, withoutInit } from "./Setup";
+import { withoutInit } from "./Setup";
 import { SpendingCard } from "./Spending";
 import type { HistoryRecord, Home as HomeData, Section } from "./types";
 
@@ -77,7 +77,7 @@ export function HomeScreen(props: Props) {
         Watch the review
       </button>
     );
-  } else if (home.ready) {
+  } else {
     action = (
       <button
         type="button"
@@ -85,16 +85,6 @@ export function HomeScreen(props: Props) {
         onClick={props.onStart}
       >
         Review this branch
-      </button>
-    );
-  } else {
-    action = (
-      <button
-        type="button"
-        className="button button-primary"
-        onClick={props.onChangeSetup}
-      >
-        {props.settingUp ? "Continue the setup" : "Set up this repository"}
       </button>
     );
   }
@@ -111,29 +101,20 @@ export function HomeScreen(props: Props) {
         aria-label="Current branch"
         data-align="page"
       >
-        {first && home.ready && <Trestle />}
+        {first && <Trestle />}
         <div className="hero-text">
           <h1 className="title" data-align="card-text">
             {branch || "No change found"}
           </h1>
           {detail !== "" && <p className="caption">{detail}</p>}
-          {first && home.ready && (
+          {first && (
             <p className="hero-note">
               Your first review takes a few minutes. You can leave this page
               while it runs.
             </p>
           )}
-          {!home.ready && (
-            <div className="hero-setup">
-              <p>
-                Set up this repository first: where the two models run, a
-                spending limit and the repository checks.
-              </p>
-              <TerminalAlternative />
-            </div>
-          )}
         </div>
-        {action && <div className="hero-action">{action}</div>}
+        <div className="hero-action">{action}</div>
       </section>
 
       <div
@@ -202,23 +183,19 @@ export function HomeScreen(props: Props) {
           <section className="card" aria-labelledby="setup-title">
             <div className="card-head">
               <h2 id="setup-title" className="headline">
-                {home.ready ? "Setup" : "Setup needed"}
+                Setup
               </h2>
-              {home.ready && (
-                <button
-                  type="button"
-                  className="link-button"
-                  onClick={props.onChangeSetup}
-                >
-                  {props.settingUp ? "Continue the setup" : "Change setup"}
-                </button>
-              )}
+              <button
+                type="button"
+                className="link-button"
+                onClick={props.onChangeSetup}
+              >
+                {props.settingUp ? "Continue the setup" : "Change setup"}
+              </button>
             </div>
             <Rows
               rows={rows}
-              rename={(label) =>
-                label === "Setup" && home.ready ? "Folder" : label
-              }
+              rename={(label) => (label === "Setup" ? "Folder" : label)}
             />
             <div className="status-line">
               {props.doctor && !props.checking && (

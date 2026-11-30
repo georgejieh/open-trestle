@@ -49,6 +49,7 @@ func (f *fakeSession) Change(setting, value string) error {
 }
 func (f *fakeSession) Fetch(question string) error { return f.work("fetch " + question) }
 func (f *fakeSession) Reload() error               { return f.work("reload") }
+func (f *fakeSession) CheckSignin() error          { return f.work("signin") }
 func (f *fakeSession) Save(probe bool) error {
 	f.state.Phase = "saved"
 	return f.work("save " + strconv.FormatBool(probe))
@@ -96,7 +97,7 @@ func isClosed(session *fakeSession) bool {
 func TestSetupNeedsTheTokenTheHostAndTheUIsOwnPage(t *testing.T) {
 	server, _, session, send := newSetupServer(t)
 	send(http.MethodPost, "/api/setup", "")
-	for _, path := range []string{"", "/answers", "/key", "/change", "/fetch", "/reload", "/save", "/cancel"} {
+	for _, path := range []string{"", "/answers", "/key", "/change", "/fetch", "/reload", "/signin", "/save", "/cancel"} {
 		path, body := "/api/setup"+path, `{"revision":1,"key":"`+setupTestKey+`"}`
 		for name, got := range map[string]int{
 			"without a token":       do(t, server, http.MethodPost, path, "", body, nil).Code,
@@ -163,7 +164,8 @@ func TestOneSetupAtATime(t *testing.T) {
 		{"/change", `{"revision":2,"setting":"checks","value":"yes"}`, "change checks yes"},
 		{"/fetch", `{"revision":3,"question":"broker-evidence-url"}`, "fetch broker-evidence-url"},
 		{"/reload", `{"revision":4}`, "reload"},
-		{"/save", `{"revision":5,"probe":true}`, "save true"},
+		{"/signin", `{"revision":5}`, "signin"},
+		{"/save", `{"revision":6,"probe":true}`, "save true"},
 	} {
 		if code, body := send(http.MethodPost, "/api/setup"+step.path, step.body); code != http.StatusOK || session.calls[len(session.calls)-1] != step.call {
 			t.Fatalf("%s: %d %s, calls %v", step.path, code, body, session.calls)

@@ -250,23 +250,59 @@ export const screens: Record<string, Screen> = {
       await expect(page.getByText("Current setup")).toBeVisible();
     },
   },
-  "home-not-set-up": {
-    scenario: "unconfigured",
+  "setup-first": {
+    scenario: "setup-opens",
     open: async (page) => {
+      await expect(
+        page.getByRole("heading", { name: "Where should the two models run?" }),
+      ).toBeVisible();
+      await expect(page.getByRole("navigation")).toHaveCount(0);
+    },
+  },
+  "setup-first-canceled": {
+    scenario: "setup-opens",
+    open: async (page) => {
+      await press(page, "Cancel");
       await expect(
         page.getByRole("button", { name: "Set up this repository" }),
       ).toBeVisible();
+      await expect(page.getByText("Setup needed")).toBeVisible();
       await expect(page.getByText("trestle init")).toHaveCount(1);
+      await expect(page.getByRole("navigation")).toHaveCount(0);
     },
   },
-  "setup-not-set-up": {
-    scenario: "unconfigured",
+  "setup-first-refused": {
+    scenario: "setup-first-refused",
+    expected: /status of 409/,
     open: async (page) => {
-      await nav(page, "Setup");
-      await expect(page.getByText("Setup needed")).toBeVisible();
+      await expect(page.getByRole("alert")).toContainText(
+        "A setup is already in progress",
+      );
+      await expect(
+        page.getByRole("button", { name: "Try again" }),
+      ).toBeVisible();
+    },
+  },
+  reload: {
+    scenario: "standard",
+    open: async (page) => {
+      await expect(page.getByText("1 problem found by doctor.")).toBeVisible();
+      await page.reload();
+      await expect(page.getByText("1 problem found by doctor.")).toBeVisible();
+      expect(page.url()).not.toContain("token");
     },
   },
   "setup-start": setup("setup-start", "Nothing is saved until the last step."),
+  "setup-found": setup(
+    "setup-found",
+    "Ollama is running at http://127.0.0.1:11434/v1 with 4 models.",
+    async (page) => {
+      await expect(
+        page.getByRole("radio", { name: /This machine/ }),
+      ).not.toBeChecked();
+      await expect(page.getByText("Found Ollama")).toBeVisible();
+    },
+  ),
   "setup-nothing-picked": setup(
     "setup-start",
     "Choose where the models run.",
@@ -310,6 +346,20 @@ export const screens: Record<string, Screen> = {
   "setup-ollama": setup("setup-ollama", "ollama signin"),
   "setup-ollama-routes": setup("setup-ollama-routes", /Your local Ollama/),
   "setup-ollama-empty": setup("setup-ollama-empty", /lists 0 Ollama Cloud/),
+  "setup-signin": setup(
+    "setup-signin",
+    /counts toward the usage of your Ollama plan/,
+    (page) =>
+      expect(
+        page.getByRole("button", { name: "Send the test message" }),
+      ).toBeVisible(),
+  ),
+  "setup-signin-refused": setup(
+    "setup-signin-refused",
+    /is not signed in to Ollama Cloud/,
+    (page) =>
+      expect(page.getByRole("button", { name: "Send it again" })).toBeVisible(),
+  ),
   "setup-scanner": setup(
     "setup-scanner",
     "Turn this on to go on without the scanner.",
@@ -353,7 +403,10 @@ export const screens: Record<string, Screen> = {
   "setup-review": setup("setup-review", "Confirm and save"),
   "setup-review-failed": setup("setup-review-failed", /the disk is full/),
   "setup-evidence": setup("setup-evidence", "Redirected to"),
-  "setup-saved": setup("setup-saved", /The key could not be saved/),
+  "setup-saved": setup(
+    "setup-saved",
+    /The key was not saved in ~\/\.config\/open-trestle\/credentials/,
+  ),
   "setup-change": setup("setup-change", "Change setup"),
   "setup-change-key": setup(
     "setup-change",
@@ -395,7 +448,7 @@ export const screens: Record<string, Screen> = {
     },
   },
   "reviews-none": {
-    scenario: "unconfigured",
+    scenario: "first",
     open: async (page) => {
       await nav(page, "Reviews");
       await expect(page.getByText("No review yet")).toBeVisible();

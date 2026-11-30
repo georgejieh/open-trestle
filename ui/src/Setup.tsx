@@ -8,7 +8,7 @@ import {
 } from "react";
 import { plural, sentence } from "./format";
 import { AlertIcon, ArrowLeftIcon, CheckIcon } from "./Icons";
-import { Command, Rows, Skeleton } from "./parts";
+import { Command, Commands, Rows, Skeleton } from "./parts";
 import type { SetupControl } from "./useSetup";
 import {
   FieldError,
@@ -26,7 +26,9 @@ import type {
   SetupChange,
   SetupKey,
   SetupNote,
+  SetupProvider,
   SetupQuestion,
+  SetupSignin,
   SetupState,
 } from "./types";
 
@@ -74,6 +76,12 @@ export function SetupScreen({
     (home?.rows ?? []).filter((row) => row.label !== "Last run"),
   );
   const ready = home?.ready === true;
+  let label = ready ? "Change setup" : "Set up this repository";
+  if (control.working === "open") {
+    label = "Opening…";
+  } else if (control.error !== "" && !ready) {
+    label = "Try again";
+  }
   return (
     <div className="page narrow">
       <div className="page-head page-head-split">
@@ -93,11 +101,7 @@ export function SetupScreen({
           aria-busy={control.working === "open"}
           onClick={onOpen}
         >
-          {control.working === "open"
-            ? "Opening…"
-            : ready
-              ? "Change setup"
-              : "Set up this repository"}
+          {label}
         </button>
       </div>
       {control.error !== "" && <SetupError text={control.error} />}
@@ -122,7 +126,7 @@ export function withoutInit(rows: Row[]): Row[] {
 }
 
 // TerminalAlternative is the command that does the same.
-export function TerminalAlternative() {
+function TerminalAlternative() {
   return (
     <div className="setup-terminal">
       <p className="caption">Or run this in a terminal:</p>
@@ -372,7 +376,14 @@ function Steps({ state, control, problem, onClose }: PartProps) {
       body = <ProviderStep {...stepProps} keyInput={keyInput} />;
       break;
     case 2:
-      body = <ModelsStep {...stepProps} notes={notes} />;
+      body = (
+        <ModelsStep
+          {...stepProps}
+          notes={notes}
+          signing={working === "signin"}
+          onSignin={() => void send({ action: "signin" })}
+        />
+      );
       break;
     case 3:
       body = <SpendingStep {...stepProps} />;
@@ -565,15 +576,30 @@ function ProviderStep({
   );
   const card = picked === "ollama-signin" ? "ollama-cloud" : picked;
   const missing = isTried && picked === "";
+  // The servers that answer on this machine show on its card before a pick.
   const answering = (state.servers ?? []).filter((server) => server.models > 0);
-  const tagOf = (key: string) => {
-    if (key !== card) {
-      return key === state.current ? "Current" : "";
-    }
-    return key === "local" && answering.length > 0
+  const found =
+    answering.length > 0
       ? `Found ${answering.map((server) => server.name).join(", ")}`
-      : "Selected";
+      : "";
+  const tagOf = (key: string) => {
+    if (key === "local" && found !== "") {
+      return found;
+    }
+    if (key === card) {
+      return "Selected";
+    }
+    return key === state.current ? "Current" : "";
   };
+  const aboutOf = (provider: SetupProvider) =>
+    provider.key === "local" && found !== ""
+      ? answering
+          .map(
+            (server) =>
+              `${server.name} is running at ${server.endpoint} with ${plural(server.models, "model", "models")}.`,
+          )
+          .join(" ")
+      : provider.about;
   return (
     <>
       {state.scanner && (
@@ -621,7 +647,7 @@ function ProviderStep({
                 <span className="tag">{tagOf(provider.key)}</span>
               )}
             </span>
-            <span>{provider.about}</span>
+            <span>{aboutOf(provider)}</span>
             <span className="caption">{provider.detail}</span>
           </label>
         ))}
@@ -821,7 +847,13 @@ function ModelsStep({
   pick,
   reload,
   notes,
-}: StepProps & { notes: SetupNote[] }) {
+  signing,
+  onSignin,
+}: StepProps & {
+  notes: SetupNote[];
+  signing: boolean;
+  onSignin: () => void;
+}) {
   const id = useId();
   const finder = ask("generation-model");
   const checker = ask("verification-model");
@@ -880,6 +912,13 @@ function ModelsStep({
         )}
       </div>
       <Notes notes={notes} />
+      {state.signin && (
+        <SigninCheck
+          signin={state.signin}
+          sending={signing}
+          onSend={onSignin}
+        />
+      )}
       {nothing && finder && (
         <div>
           <button type="button" className="button" onClick={reload}>
@@ -924,6 +963,51 @@ function ModelsStep({
         </section>
       )}
     </>
+  );
+}
+
+// SigninCheck says what the sign-in check sends and that it uses the Ollama
+// plan, and sends its test message only when the button is pressed.
+function SigninCheck({
+  signin,
+  sending,
+  onSend,
+}: {
+  signin: SetupSignin;
+  sending: boolean;
+  onSend: () => void;
+}) {
+  const id = useId();
+  let label = signin.result ? "Send it again" : "Send the test message";
+  if (sending) {
+    label = "Sending the test message…";
+  }
+  return (
+    <section className="card setup-questions" aria-labelledby={`${id}-title`}>
+      <h2 id={`${id}-title`} className="headline">
+        Check the Ollama sign-in
+      </h2>
+      <p className="caption">{signin.about}</p>
+      <div role="status">
+        {signin.result && (
+          <p className={signin.ok ? "setup-note" : "setup-note tone-medium"}>
+            {signin.ok ? <CheckIcon className="tone-ok" /> : <AlertIcon />}
+            <span>{signin.result}</span>
+          </p>
+        )}
+      </div>
+      {signin.commands && <Commands text={signin.commands.join("\n")} />}
+      <div>
+        <button
+          type="button"
+          className="button"
+          aria-busy={sending}
+          onClick={onSend}
+        >
+          {label}
+        </button>
+      </div>
+    </section>
   );
 }
 

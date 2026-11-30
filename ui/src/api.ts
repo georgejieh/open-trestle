@@ -8,20 +8,51 @@ import type {
   Turn,
 } from "./types";
 
-// The token lives only in this variable: never in storage, cookies, the
-// address or a log.
+// The token is in this variable, and in the session storage of the tab so
+// that a reload of the tab keeps working. The browser keeps that storage for
+// this origin and this tab only, and clears it when the tab is closed. The
+// token is never in a cookie, the address after load or a log.
 let token = "";
+const tokenKey = "open-trestle-token";
+const tokenPattern = /^[0-9a-f]{64}$/;
 
-// takeToken reads the token that trestle ui put after "#" in the address,
-// keeps it in memory and removes it from the address. It reports whether
-// a token was found.
+// takeToken reads the token that trestle ui put after "#" in the address and
+// removes it from the address, or without one reads the token the tab kept.
+// It reports whether a token was found.
 export function takeToken(): boolean {
-  const match = /^#token=([0-9a-f]{64})$/.exec(window.location.hash);
-  if (window.location.hash !== "") {
+  const hash = window.location.hash;
+  if (hash !== "") {
     window.history.replaceState(null, "", "/");
   }
-  token = match?.[1] ?? "";
+  const given = hash.startsWith("#token=") ? hash.slice(7) : "";
+  token = hash === "" ? keptToken() : given;
+  if (!tokenPattern.test(token)) {
+    token = "";
+  }
+  keepToken(token);
   return token !== "";
+}
+
+// keptToken and keepToken read and write the tab's copy of the token. A
+// browser that refuses the storage keeps it in memory only, until a reload.
+function keptToken(): string {
+  try {
+    return window.sessionStorage.getItem(tokenKey) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function keepToken(value: string) {
+  try {
+    if (value === "") {
+      window.sessionStorage.removeItem(tokenKey);
+    } else {
+      window.sessionStorage.setItem(tokenKey, value);
+    }
+  } catch {
+    // Without the storage, a reload asks for the printed address again.
+  }
 }
 
 export class ApiError extends Error {
@@ -64,6 +95,10 @@ async function request<T>(
     data = await response.json();
   } catch {
     data = null;
+  }
+  if (response.status === 401) {
+    // The tab does not keep a token that trestle ui refuses.
+    keepToken("");
   }
   if (!response.ok) {
     const message =
@@ -201,6 +236,7 @@ export type SetupAction =
   | { action: "change"; setting: string; value: string }
   | { action: "fetch"; question: string }
   | { action: "reload" }
+  | { action: "signin" }
   | { action: "save"; probe: boolean };
 
 // sendSetup sends one request for the session and revision shown.
