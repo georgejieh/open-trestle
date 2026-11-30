@@ -31,10 +31,6 @@ func TestSanitizedGenerationHandlerIdentityMatchesEnrolledHandler(t *testing.T) 
 	if err != nil || identity != handler.HandlerIdentity() {
 		t.Fatalf("enrolled identity mismatch: %v", err)
 	}
-	legacy, err := newLegacyGenerationHandler(store, catalog, audit.NewMemoryLedger(), fixedClock{at: time.UnixMilli(1000)})
-	if err != nil || identity == legacy.HandlerIdentity() {
-		t.Fatal("sanitized identity aliases legacy handler")
-	}
 	for _, changed := range []review.ScannerBinaryDigests{{HelperSHA256: strings.Repeat("c", 64)}} {
 		current, err := SanitizedGenerationHandlerIdentity(catalog, changed)
 		if err != nil || current == identity {

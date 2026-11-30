@@ -22,13 +22,12 @@ import (
 
 // GenerationHandler dispatches one authorized model attempt and admits candidate output.
 type GenerationHandler struct {
-	identity          string
-	store             artifact.Store
-	catalog           gateway.RouteDispatcherCatalog
-	ledger            audit.Ledger
-	clock             artifact.Clock
-	expected          review.ScannerBinaryDigests
-	requiresSanitized bool
+	identity string
+	store    artifact.Store
+	catalog  gateway.RouteDispatcherCatalog
+	ledger   audit.Ledger
+	clock    artifact.Clock
+	expected review.ScannerBinaryDigests
 	// wait waits out a rate-limit retry delay; nil waits on a timer.
 	wait routeWait
 	// answerRejected, when set, is told the class of each answer recorded as
@@ -68,19 +67,11 @@ func NewGenerationHandler(
 	clock artifact.Clock,
 	expected review.ScannerBinaryDigests,
 ) (*GenerationHandler, error) {
-	return newGenerationHandler(store, catalog, ledger, clock, expected, true)
-}
-
-func newLegacyGenerationHandler(store artifact.Store, catalog gateway.RouteDispatcherCatalog, ledger audit.Ledger, clock artifact.Clock) (*GenerationHandler, error) {
-	return newGenerationHandler(store, catalog, ledger, clock, review.ScannerBinaryDigests{}, false)
-}
-
-func newGenerationHandler(store artifact.Store, catalog gateway.RouteDispatcherCatalog, ledger audit.Ledger, clock artifact.Clock, digests review.ScannerBinaryDigests, requiresSanitized bool) (*GenerationHandler, error) {
 	if nilInterface(store) || catalog.Validate() != nil || nilInterface(ledger) || nilInterface(clock) {
 		return nil, ErrInvalidGenerationHandler
 	}
-	handler := &GenerationHandler{store: store, catalog: catalog, ledger: ledger, clock: clock, expected: digests, requiresSanitized: requiresSanitized}
-	handler.identity = deriveGenerationHandlerIdentity(catalog.Identity(), digests, handler.requiresSanitized)
+	handler := &GenerationHandler{store: store, catalog: catalog, ledger: ledger, clock: clock, expected: expected}
+	handler.identity = deriveGenerationHandlerIdentity(catalog.Identity(), expected)
 	if err := handler.Validate(); err != nil {
 		return nil, err
 	}
@@ -104,7 +95,7 @@ func (h *GenerationHandler) Kind() controlplane.TaskKind {
 func (h *GenerationHandler) Validate() error {
 	if h == nil || nilInterface(h.store) || h.catalog.Validate() != nil ||
 		nilInterface(h.ledger) || nilInterface(h.clock) ||
-		h.identity != deriveGenerationHandlerIdentity(h.catalog.Identity(), h.expected, h.requiresSanitized) {
+		h.identity != deriveGenerationHandlerIdentity(h.catalog.Identity(), h.expected) {
 		return ErrInvalidGenerationHandler
 	}
 	return nil
@@ -117,16 +108,12 @@ func SanitizedGenerationHandlerIdentity(catalog gateway.RouteDispatcherCatalog, 
 	if catalog.Validate() != nil {
 		return "", ErrInvalidGenerationHandler
 	}
-	return deriveGenerationHandlerIdentity(catalog.Identity(), expected, true), nil
+	return deriveGenerationHandlerIdentity(catalog.Identity(), expected), nil
 }
 
-func deriveGenerationHandlerIdentity(catalogIdentity string, expected review.ScannerBinaryDigests, requiresSanitized bool) string {
+func deriveGenerationHandlerIdentity(catalogIdentity string, expected review.ScannerBinaryDigests) string {
 	if !validDigest(catalogIdentity) {
 		return ""
-	}
-	schemaVersion := 3
-	if requiresSanitized {
-		schemaVersion = 4
 	}
 	encoded, err := json.Marshal(struct {
 		Contract           string `json:"contract"`
@@ -137,19 +124,17 @@ func deriveGenerationHandlerIdentity(catalogIdentity string, expected review.Sca
 		SanitizationPolicy string `json:"sanitization_policy"`
 		Scanner            string `json:"scanner"`
 		BuildProfile       string `json:"build_profile"`
-	}{"open-trestle/model-generation-handler", schemaVersion, catalogIdentity, expected.HelperSHA256, requiresSanitized, review.SanitizationPolicyIdentity, secretscan.ScannerName, secretscan.BuildProfile})
+	}{"open-trestle/model-generation-handler", 4, catalogIdentity, expected.HelperSHA256, true, review.SanitizationPolicyIdentity, secretscan.ScannerName, secretscan.BuildProfile})
 	if err != nil {
 		return ""
 	}
-	if requiresSanitized {
-		encoded, err = json.Marshal(struct {
-			Contract string          `json:"contract"`
-			Version  int             `json:"version"`
-			Handler  json.RawMessage `json:"handler"`
-		}{"open-trestle/repository-scoped-generation-handler", 1, encoded})
-		if err != nil {
-			return ""
-		}
+	encoded, err = json.Marshal(struct {
+		Contract string          `json:"contract"`
+		Version  int             `json:"version"`
+		Handler  json.RawMessage `json:"handler"`
+	}{"open-trestle/repository-scoped-generation-handler", 1, encoded})
+	if err != nil {
+		return ""
 	}
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:])
@@ -188,12 +173,12 @@ func (h *GenerationHandler) Execute(ctx context.Context, task controlplane.TaskE
 		return generationFailure(controlplane.RunFailureInvalidInput)
 	}
 	input, err := ParseGenerationInput(inputArtifact.Payload())
-	if err != nil || input.IsSanitized() != h.requiresSanitized || input.ReviewScopeIdentity() != task.Plan().Scope().Identity() ||
+	if err != nil || !input.IsSanitized() || input.ReviewScopeIdentity() != task.Plan().Scope().Identity() ||
 		!hasProvenance(inputArtifact.Provenance(), input.ContextArtifactIdentity()) ||
 		!hasProvenance(inputArtifact.Provenance(), input.Authorization().Identity()) {
 		return generationFailure(controlplane.RunFailureInvalidInput)
 	}
-	if input.IsSanitized() && (!hasProvenance(inputArtifact.Provenance(), input.SanitizedRequestArtifactIdentity()) || !hasProvenance(inputArtifact.Provenance(), input.SanitizedEgressReceiptArtifactIdentity())) {
+	if !hasProvenance(inputArtifact.Provenance(), input.SanitizedRequestArtifactIdentity()) || !hasProvenance(inputArtifact.Provenance(), input.SanitizedEgressReceiptArtifactIdentity()) {
 		return generationFailure(controlplane.RunFailureInvalidInput)
 	}
 	contextArtifact, err := h.store.Get(ctx, task.Plan().Scope(), input.ContextArtifactIdentity(), started)
@@ -212,46 +197,33 @@ func (h *GenerationHandler) Execute(ctx context.Context, task controlplane.TaskE
 	); err != nil || !contextOutputSchemaMatches(input, contextArtifact.Payload()) {
 		return generationFailure(controlplane.RunFailureInvalidInput)
 	}
-	var providerRequest provider.Request
-	var dispatchProof SanitizedDispatchProof
-	if input.IsSanitized() {
-		requestArtifact, err := h.store.Get(ctx, task.Plan().Scope(), input.SanitizedRequestArtifactIdentity(), started)
-		if err != nil {
-			return generationFailure(generationStoreReadFailure(ctx, err))
-		}
-		receiptArtifact, err := h.store.Get(ctx, task.Plan().Scope(), input.SanitizedEgressReceiptArtifactIdentity(), started)
-		if err != nil {
-			return generationFailure(generationStoreReadFailure(ctx, err))
-		}
-		if review.ValidateSanitizedEgressArtifacts(contextArtifact, requestArtifact, receiptArtifact, h.expected) != nil {
-			return generationFailure(controlplane.RunFailureInvalidInput)
-		}
-		sanitized, err := review.ParseSanitizedModelRequest(requestArtifact.Payload())
-		receipt, receiptErr := review.ParseSanitizedEgressReceipt(receiptArtifact.Payload())
-		sanitizedProviderRequest, requestErr := sanitized.ProviderRequest()
-		providerRequest = sanitizedProviderRequest
-		if err != nil || receiptErr != nil || requestErr != nil || receipt.Identity() != input.SanitizedEgressReceiptIdentity() || providerRequest.Identity() != receipt.SanitizedRequestIdentity() || providerRequest.Identity() != input.Authorization().RequestIdentity() {
-			return generationFailure(controlplane.RunFailureInvalidInput)
-		}
-		dispatchProof, err = newGenerationDispatchProof(contextArtifact, requestArtifact, receiptArtifact, h.expected)
-		if err != nil {
-			return generationFailure(controlplane.RunFailureInvalidInput)
-		}
-		dispatchProof, err = bindSanitizedDispatchProofScope(dispatchProof, task.Plan().Scope())
-		if err != nil {
-			return generationFailure(controlplane.RunFailureInvalidInput)
-		}
-	} else {
-		providerRequest, err = provider.NewRequest(provider.CapabilityReviewV1, contextArtifact.MediaType(), contextArtifact.Payload())
-		if err != nil || providerRequest.Identity() != input.Authorization().RequestIdentity() || input.Authorization().RouteReference().Zone() != provider.ProviderZoneLocal {
-			return generationFailure(controlplane.RunFailureInvalidInput)
-		}
+	requestArtifact, err := h.store.Get(ctx, task.Plan().Scope(), input.SanitizedRequestArtifactIdentity(), started)
+	if err != nil {
+		return generationFailure(generationStoreReadFailure(ctx, err))
+	}
+	receiptArtifact, err := h.store.Get(ctx, task.Plan().Scope(), input.SanitizedEgressReceiptArtifactIdentity(), started)
+	if err != nil {
+		return generationFailure(generationStoreReadFailure(ctx, err))
+	}
+	if review.ValidateSanitizedEgressArtifacts(contextArtifact, requestArtifact, receiptArtifact, h.expected) != nil {
+		return generationFailure(controlplane.RunFailureInvalidInput)
+	}
+	sanitized, err := review.ParseSanitizedModelRequest(requestArtifact.Payload())
+	receipt, receiptErr := review.ParseSanitizedEgressReceipt(receiptArtifact.Payload())
+	providerRequest, requestErr := sanitized.ProviderRequest()
+	if err != nil || receiptErr != nil || requestErr != nil || receipt.Identity() != input.SanitizedEgressReceiptIdentity() || providerRequest.Identity() != receipt.SanitizedRequestIdentity() || providerRequest.Identity() != input.Authorization().RequestIdentity() {
+		return generationFailure(controlplane.RunFailureInvalidInput)
+	}
+	dispatchProof, err := newGenerationDispatchProof(contextArtifact, requestArtifact, receiptArtifact, h.expected)
+	if err != nil {
+		return generationFailure(controlplane.RunFailureInvalidInput)
+	}
+	dispatchProof, err = bindSanitizedDispatchProofScope(dispatchProof, task.Plan().Scope())
+	if err != nil {
+		return generationFailure(controlplane.RunFailureInvalidInput)
 	}
 	dispatch := func(ctx context.Context, authorization gateway.RouteAttemptAuthorization) (gateway.RouteDispatchResult, error) {
-		if input.IsSanitized() {
-			return dispatchAuthorizedSanitizedRouteFromCatalog(ctx, h.catalog, authorization, providerRequest, dispatchProof)
-		}
-		return gateway.DispatchAuthorizedRouteFromCatalog(ctx, h.catalog, authorization, providerRequest)
+		return dispatchAuthorizedSanitizedRouteFromCatalog(ctx, h.catalog, authorization, providerRequest, dispatchProof)
 	}
 	var candidates review.CandidateBatch
 	parse := func(attempt routeAttempt) error {
@@ -304,9 +276,7 @@ func (h *GenerationHandler) Execute(ctx context.Context, task controlplane.TaskE
 	if authorization.Identity() != input.Authorization().Identity() {
 		provenance = append(provenance, input.Authorization().Identity())
 	}
-	if input.IsSanitized() {
-		provenance = append(provenance, input.SanitizedRequestArtifactIdentity(), input.SanitizedEgressReceiptArtifactIdentity())
-	}
+	provenance = append(provenance, input.SanitizedRequestArtifactIdentity(), input.SanitizedEgressReceiptArtifactIdentity())
 	sort.Strings(provenance)
 	outputArtifact, err := artifact.New(
 		task.Plan().Scope(), artifact.KindCandidateBatch, "application/json",
