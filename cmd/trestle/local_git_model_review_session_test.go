@@ -374,7 +374,7 @@ func TestLocalModelSessionCapacityAndTimingRemainBounded(t *testing.T) {
 }
 
 func TestLocalModelSessionCannotReceiveForgeOrCustomHandlerCapabilities(t *testing.T) {
-	allowed := map[string]bool{"TenantID": true, "RepositoryID": true, "Repository": true, "ObjectsRoot": true, "ObjectStoreProfile": true, "ObjectAlgorithm": true, "Inventory": true, "Policy": true, "Egress": true, "Credentials": true, "Clock": true, "Timeout": true, "ArtifactCapacity": true, "RenewalInterval": true, "Retention": true, "RetainedMemoryInput": true, "GenerationSanitizer": true, "VerificationSanitizer": true, "ModelHTTPClient": true, "ModelHTTPClientIdentity": true, "IndexContext": true, "Scanner": true, "CheckRuns": true, "AnswerRetry": true, "Progress": true, "ReviewerNote": true, "Tokens": true}
+	allowed := map[string]bool{"TenantID": true, "RepositoryID": true, "Repository": true, "ObjectsRoot": true, "ObjectStoreProfile": true, "ObjectAlgorithm": true, "Inventory": true, "Policy": true, "Egress": true, "Credentials": true, "Clock": true, "Timeout": true, "ArtifactCapacity": true, "RenewalInterval": true, "Retention": true, "RetainedMemoryInput": true, "GenerationSanitizer": true, "VerificationSanitizer": true, "ModelHTTPClient": true, "ModelHTTPClientIdentity": true, "IndexContext": true, "Scanner": true, "CheckRuns": true, "AnswerRetry": true, "Progress": true, "ReviewerNote": true, "Tokens": true, "BudgetTokens": true}
 	options := reflect.TypeOf(localreview.SessionOptions{})
 	// The policy-approved transport is a plain identity-bound HTTP client, not a handler.
 	if field, ok := options.FieldByName("ModelHTTPClient"); !ok || field.Type != reflect.TypeOf((*http.Client)(nil)) {
@@ -413,6 +413,10 @@ func TestLocalModelSessionCannotReceiveForgeOrCustomHandlerCapabilities(t *testi
 	// The token estimator only sizes requests from reported counts.
 	if tokens, ok := options.FieldByName("Tokens"); !ok || tokens.Type != reflect.TypeOf((*gateway.TokenEstimator)(nil)) {
 		t.Fatal("token option must remain the request size estimator")
+	}
+	// The budget ratios only size a review's sources.
+	if budget, ok := options.FieldByName("BudgetTokens"); !ok || budget.Type != reflect.TypeOf((*gateway.TokenEstimator)(nil)) {
+		t.Fatal("budget token option must remain the request size estimator")
 	}
 	// The reviewer note is text for the models, never a capability.
 	if note, ok := options.FieldByName("ReviewerNote"); !ok || note.Type != reflect.TypeOf("") {

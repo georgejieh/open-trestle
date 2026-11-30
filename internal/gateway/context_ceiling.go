@@ -178,6 +178,21 @@ func (e *TokenEstimator) Restore(route provider.RouteReference, ratio TokenRatio
 	}
 }
 
+// Copy returns an estimator holding the current ratios, which later reports
+// to e do not change. A nil estimator copies to an empty one.
+func (e *TokenEstimator) Copy() *TokenEstimator {
+	copied := NewTokenEstimator()
+	if e == nil {
+		return copied
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for route, ratio := range e.routes {
+		copied.routes[route] = ratio
+	}
+	return copied
+}
+
 // Reported returns a copy of the ratios that come from reported usage.
 func (e *TokenEstimator) Reported() map[provider.RouteReference]TokenRatio {
 	reported := map[provider.RouteReference]TokenRatio{}

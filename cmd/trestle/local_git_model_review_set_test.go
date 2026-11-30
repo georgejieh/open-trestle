@@ -696,3 +696,24 @@ func TestRunLocalGitModelReviewSetReportsReviewerProgress(t *testing.T) {
 		}
 	}
 }
+
+// Every member of a review set sizes its sources with the token ratios the
+// review started with, though the first member's reported usage moves them.
+func TestReviewSetMembersShareOneSourceBudget(t *testing.T) {
+	f := newLocalModelFixture(t, localModelFixtureOptions{})
+	runLocalModelSet(t, f, []string{"--specialists", "backend"}, 4)
+	_, captures := f.generation.snapshot()
+	limits := map[string]bool{}
+	for _, capture := range captures {
+		var packet struct {
+			Limits json.RawMessage `json:"limits"`
+		}
+		if err := json.Unmarshal(capture.Payload, &packet); err != nil || len(packet.Limits) == 0 {
+			t.Fatalf("generation request without limits: %v", err)
+		}
+		limits[string(packet.Limits)] = true
+	}
+	if len(captures) != 2 || len(limits) != 1 {
+		t.Fatalf("members saw %d requests with limits %v", len(captures), limits)
+	}
+}
