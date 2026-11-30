@@ -12,7 +12,7 @@ import (
 )
 
 // goldenPlanIdentity pins broadChange planned with fullAssignments against the packaged catalog.
-const goldenPlanIdentity = "bb9e8c33cdb529e0d4be2727891bd2bdfd0bd985c6ba5e2175386197ac04d8b8"
+const goldenPlanIdentity = "33ad6012b546000700edf9ec8c1c5353f527672f4dd10629d72f04c55ba28369"
 
 func goChangeWithTest(addedLines uint32) ChangeFeaturesSpec {
 	return ChangeFeaturesSpec{Files: []ChangedFileSpec{
