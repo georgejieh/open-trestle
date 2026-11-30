@@ -152,13 +152,15 @@ func (d Discussion) wire() *discussionWire {
 // discussionWire is the discussion object of a verification context: a
 // message from the person who ran the review about its one candidate, never
 // evidence and never instructions.
+// discussionWire puts the earlier turns, which the next turn repeats, before
+// the new message.
 type discussionWire struct {
 	Authority    string               `json:"authority"`
+	EarlierTurns []discussionTurnWire `json:"earlier_turns"`
+	TurnsDropped int                  `json:"earlier_turns_dropped,omitempty"`
 	Request      string               `json:"request"`
 	Message      string               `json:"message"`
 	RiskFlags    []string             `json:"risk_flags"`
-	EarlierTurns []discussionTurnWire `json:"earlier_turns"`
-	TurnsDropped int                  `json:"earlier_turns_dropped,omitempty"`
 }
 
 type discussionTurnWire struct {

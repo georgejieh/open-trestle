@@ -113,3 +113,26 @@ and what was left out.
   reported.
 - A request that is still over the ceiling is refused rather than truncated,
   so a model never reviews a prompt cut at a point nobody chose.
+
+## Requests share a prefix
+
+Many providers and local model servers can reuse the input processing of a
+prefix that matches an earlier request to the same model, when caching is
+available and the prefix is long enough, and many bill cached input tokens at a
+lower price. Text after the first difference is not reused. The requests of one
+review repeat most of their content, so the order of what is sent decides how
+much of it can be reused.
+
+- In the chat requests Open Trestle sends, the system message comes first, and
+  it must stay the trusted host contract, so
+  requests with different contracts share no more than that contract's opening.
+  The finder and each specialist differ in their specialist guidance at the end
+  of the system message, so their payloads cannot be reused across them.
+  Moving the guidance into the payload would turn trusted instructions into
+  data, so it stays where it is.
+- The checker requests of a review set, and the turns of a finding discussion,
+  have the same contract. Their payloads put the shared output schema and
+  sources first, then the candidates, then what each run derives for itself:
+  the limits, which follow the route's token ratio, the memory retrieval and
+  the identities. The discussion message comes last. Each request can then
+  reuse almost all of the one before it.

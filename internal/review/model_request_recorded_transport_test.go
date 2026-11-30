@@ -52,7 +52,7 @@ func TestRecordedInvestigationTurnTransportBytesMeasureTheRequestContract(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	v9Verification := bytes.Replace(rawVerification.Payload(), []byte(`"schema_version":11`), []byte(`"schema_version":10`), 1)
+	earlierVerification := bytes.Replace(rawVerification.Payload(), []byte(`"schema_version":12`), []byte(`"schema_version":11`), 1)
 	v5Investigation := bytes.Replace(investigation.Payload(), []byte(`"schema_version":6`), []byte(`"schema_version":5`), 1)
 	cases := []struct {
 		name           string
@@ -74,7 +74,7 @@ func TestRecordedInvestigationTurnTransportBytesMeasureTheRequestContract(t *tes
 	for name, request := range map[string]provider.Request{
 		"version 4 investigation":              recordedTransportRequest(t, recordedInvestigationV4(t, investigation.Payload())),
 		"version 5 investigation":              recordedTransportRequest(t, v5Investigation),
-		"version 9 verification envelope":      recordedLocalEnvelope(t, v9Verification, scope),
+		"version 11 verification envelope":     recordedLocalEnvelope(t, earlierVerification, scope),
 		"tampered local verification envelope": recordedTransportRequest(t, tampered),
 		"foreign envelope scope":               recordedLocalEnvelope(t, rawVerification.Payload(), string(bytes.Repeat([]byte("f"), 64))),
 		"no trusted contract":                  recordedTransportRequest(t, []byte(`{"contract":"other"}`)),

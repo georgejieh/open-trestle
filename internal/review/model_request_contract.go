@@ -24,8 +24,9 @@ const (
 	// modelVerificationContextVersion is the verification context version that
 	// answers a generation context. It copies the generation context's
 	// check_runs object unchanged and requests model-verification-batch-v2,
-	// or, with a discussion object, model-finding-discussion-v1.
-	modelVerificationContextVersion = 11
+	// or, with a discussion object, model-finding-discussion-v1. Version 12
+	// orders its fields so that the requests of one review share a prefix.
+	modelVerificationContextVersion = 12
 	// ModelRequestBudgetVersion identifies the byte-based reservation policy.
 	// Version 2 measures every sanitized request by the inner request the model
 	// receives.
