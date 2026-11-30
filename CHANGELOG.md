@@ -67,6 +67,12 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Changed
 
+- Swift changes get the back-end specialist. `CMakeLists.txt`, `vcpkg.json`, `conanfile.txt`,
+  `*.csproj`, `packages.config`, `Directory.Packages.props`, `Package.swift` and `*.gemspec` count
+  as dependency manifests, and specialist routing names test files by each language's convention.
+  `trestle profile` detects TestNG, xUnit, NUnit, MSTest, PHPUnit, Pest, XCTest, Swift Testing,
+  GoogleTest, Catch2, doctest, Unity, Rust's built-in tests, `node:test`, Ginkgo and Ruby's
+  test-unit. The README lists what each language gets.
 - `trestle init` offers Ollama Cloud once. When the Ollama app answers on this machine, it then
   asks whether to use an Ollama Cloud API key or the app, signed in with `ollama signin`;
   otherwise it uses an API key. The menu has four choices instead of five.

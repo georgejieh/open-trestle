@@ -30,30 +30,64 @@ type frameworkRule struct {
 
 var (
 	scriptLanguages = []syntaxanalysis.Language{syntaxanalysis.LanguageJavaScript, syntaxanalysis.LanguageTypeScript, syntaxanalysis.LanguageTSX}
+	cLanguages      = []syntaxanalysis.Language{syntaxanalysis.LanguageC}
+	cppLanguages    = []syntaxanalysis.Language{syntaxanalysis.LanguageCPP}
+	goLanguages     = []syntaxanalysis.Language{syntaxanalysis.LanguageGo}
+	pythonLanguages = []syntaxanalysis.Language{syntaxanalysis.LanguagePython}
+	javaLanguages   = []syntaxanalysis.Language{syntaxanalysis.LanguageJava}
+	csharpLanguages = []syntaxanalysis.Language{syntaxanalysis.LanguageCSharp}
+	phpLanguages    = []syntaxanalysis.Language{syntaxanalysis.LanguagePHP}
+	rubyLanguages   = []syntaxanalysis.Language{syntaxanalysis.LanguageRuby}
+	rustLanguages   = []syntaxanalysis.Language{syntaxanalysis.LanguageRust}
+	swiftLanguages  = []syntaxanalysis.Language{syntaxanalysis.LanguageSwift}
 
-	// frameworkRules name a test framework from an import source: the source
-	// equals the rule's or continues it after a slash or a dot.
+	// frameworkRules name a test framework from an import source: the source,
+	// without the angle brackets of a system include, equals the rule's or
+	// continues it after a slash, a dot or a backslash. A rule without a
+	// source names the built-in framework of its languages, which every test
+	// file of those languages uses.
 	frameworkRules = []frameworkRule{
-		{[]syntaxanalysis.Language{syntaxanalysis.LanguageGo}, "testing", "go_testing"},
-		{[]syntaxanalysis.Language{syntaxanalysis.LanguageGo}, "github.com/stretchr/testify", "testify"},
-		{[]syntaxanalysis.Language{syntaxanalysis.LanguagePython}, "pytest", "pytest"},
-		{[]syntaxanalysis.Language{syntaxanalysis.LanguagePython}, "unittest", "unittest"},
+		{goLanguages, "testing", "go_testing"},
+		{goLanguages, "github.com/stretchr/testify", "testify"},
+		{goLanguages, "github.com/onsi/ginkgo", "ginkgo"},
+		{pythonLanguages, "pytest", "pytest"},
+		{pythonLanguages, "unittest", "unittest"},
 		{scriptLanguages, "vitest", "vitest"},
 		{scriptLanguages, "jest", "jest"},
 		{scriptLanguages, "@jest/globals", "jest"},
 		{scriptLanguages, "mocha", "mocha"},
 		{scriptLanguages, "@playwright/test", "playwright"},
-		{[]syntaxanalysis.Language{syntaxanalysis.LanguageJava}, "org.junit", "junit"},
-		{[]syntaxanalysis.Language{syntaxanalysis.LanguageRuby}, "rspec", "rspec"},
-		{[]syntaxanalysis.Language{syntaxanalysis.LanguageRuby}, "minitest", "minitest"},
+		{scriptLanguages, "node:test", "node_test"},
+		{javaLanguages, "org.junit", "junit"},
+		{javaLanguages, "org.testng", "testng"},
+		{csharpLanguages, "Xunit", "xunit"},
+		{csharpLanguages, "NUnit", "nunit"},
+		{csharpLanguages, "Microsoft.VisualStudio.TestTools.UnitTesting", "mstest"},
+		{phpLanguages, "PHPUnit", "phpunit"},
+		{phpLanguages, "Pest", "pest"},
+		{swiftLanguages, "XCTest", "xctest"},
+		{swiftLanguages, "Testing", "swift_testing"},
+		{cLanguages, "unity", "unity"},
+		{cppLanguages, "gtest", "googletest"},
+		{cppLanguages, "gmock", "googletest"},
+		{cppLanguages, "catch2", "catch2"},
+		{cppLanguages, "catch", "catch2"},
+		{cppLanguages, "doctest", "doctest"},
+		{rustLanguages, "", "rust_test"},
+		{rubyLanguages, "rspec", "rspec"},
+		{rubyLanguages, "spec_helper", "rspec"},
+		{rubyLanguages, "rails_helper", "rspec"},
+		{rubyLanguages, "minitest", "minitest"},
+		{rubyLanguages, "test/unit", "test_unit"},
 	}
 
 	testDirectories = map[string]bool{"test": true, "tests": true, "__tests__": true, "spec": true, "specs": true}
 )
 
 func (r frameworkRule) matches(language syntaxanalysis.Language, source string) bool {
-	return slices.Contains(r.languages, language) &&
-		(source == r.source || strings.HasPrefix(source, r.source+"/") || strings.HasPrefix(source, r.source+"."))
+	source = strings.TrimSuffix(strings.TrimPrefix(source, "<"), ">")
+	return r.source != "" && slices.Contains(r.languages, language) &&
+		(source == r.source || strings.HasPrefix(source, r.source+"/") || strings.HasPrefix(source, r.source+".") || strings.HasPrefix(source, r.source+"\\"))
 }
 
 func detectTests(files []repoindex.FileEntry, imports func(path string) []string) Tests {
@@ -77,6 +111,11 @@ func detectTests(files []repoindex.FileEntry, imports func(path string) []string
 		for _, element := range strings.Split(dir, "/") {
 			if testDirectories[element] {
 				layouts[LayoutTestDirectory] = true
+			}
+		}
+		for _, rule := range frameworkRules {
+			if rule.source == "" && slices.Contains(rule.languages, f.Language) {
+				frameworks[rule.framework] = true
 			}
 		}
 		if imports == nil {
