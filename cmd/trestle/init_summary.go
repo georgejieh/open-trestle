@@ -173,7 +173,7 @@ func (w *initWizard) summaryRows() [][2]string {
 	switch state := providerKeyStatus(a.credentialEnv); {
 	case a.credentialEnv == "":
 		rows = append(rows, [2]string{"Key", "none"})
-	case state.source == providerKeyFromSession && slices.Contains(w.enteredKeys, a.credentialEnv):
+	case slices.Contains(w.enteredKeys, a.credentialEnv) && (state.source == providerKeyFromSession || w.form != nil):
 		rows = append(rows, [2]string{"Key", a.credentialEnv + " (to be saved in " + providerCredentialDisplayDirectory() + " with the setup)"})
 	case state.available():
 		rows = append(rows, [2]string{"Key", a.credentialEnv + " (" + state.where() + ")"})
@@ -259,11 +259,11 @@ func (w *initWizard) changeSettings() error {
 func (w *initWizard) changeCommits() error {
 	normalize := func(value string) (string, error) { return initNormalizeSelection(w.ctx, w.checkout, value) }
 	for range initMaxTries {
-		base, err := w.prompt.ask("Base: the starting point to compare against", w.a.base, normalize)
+		base, err := w.prompt.ask(initBaseQuestion, w.a.base, normalize)
 		if err != nil {
 			return err
 		}
-		head, err := w.prompt.ask("Head: the commit with your changes", w.a.head, normalize)
+		head, err := w.prompt.ask(initHeadQuestion, w.a.head, normalize)
 		if err != nil {
 			return err
 		}

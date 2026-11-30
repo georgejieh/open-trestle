@@ -18,10 +18,14 @@ export function checkTouch(page: Page): Promise<string[]> {
 }
 
 // checkGeometry looks for layout defects the eye misses: an element wider
-// than its parent outside a code scroller, a page that scrolls sideways,
-// text cut off by overflow: hidden, interactive elements on top of each
-// other, and elements of one data-align group whose left edges differ.
-// It returns one line per defect.
+// than its parent, a page that scrolls sideways, text cut off by overflow:
+// hidden, interactive elements on top of each other, and elements of one
+// data-align group whose left edges differ. Content inside a scroll box is
+// checked too, also where it is scrolled out of view: within a box that
+// scrolls sideways an element may be wider than its parent but not than what
+// the box scrolls through, and elements that scroll together are compared
+// where they are, not where the box shows them. It returns one line per
+// defect.
 export function checkGeometry(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const problems: string[] = [];
@@ -59,11 +63,36 @@ export function checkGeometry(page: Page): Promise<string[]> {
       }
       return false;
     };
+    // scroller is the scroll box an element moves with, if any.
+    const scroller = (element: Element): Element | null => {
+      for (let item = element.parentElement; item; item = item.parentElement) {
+        if (scrolls(item)) {
+          return item;
+        }
+      }
+      return null;
+    };
     const pinned = (element: Element) =>
       ["fixed", "sticky"].includes(style(element).position) ||
       within(element, (item) =>
         ["fixed", "sticky"].includes(style(item).position),
       );
+
+    // visible is the part of an element that its scrollers show.
+    const visible = (element: Element) => {
+      const { left, top, right, bottom } = element.getBoundingClientRect();
+      const part = { left, top, right, bottom };
+      for (let item = element.parentElement; item; item = item.parentElement) {
+        if (scrolls(item)) {
+          const box = item.getBoundingClientRect();
+          part.left = Math.max(part.left, box.left);
+          part.top = Math.max(part.top, box.top);
+          part.right = Math.min(part.right, box.right);
+          part.bottom = Math.min(part.bottom, box.bottom);
+        }
+      }
+      return part;
+    };
 
     const root = document.documentElement;
     if (root.scrollWidth > root.clientWidth) {
@@ -76,13 +105,30 @@ export function checkGeometry(page: Page): Promise<string[]> {
     for (const element of all) {
       const parent = element.parentElement;
       const position = style(element).position;
-      if (!parent || parent === document.body || within(element, scrolls)) {
+      if (!parent || parent === document.body) {
         continue;
       }
       if (position === "absolute" || position === "fixed") {
         continue;
       }
       const box = element.getBoundingClientRect();
+      // A box that scrolls sideways holds content as wide as it scrolls.
+      const sideways = scroller(element);
+      if (sideways && sideways.scrollWidth > sideways.clientWidth + 1) {
+        const start =
+          sideways.getBoundingClientRect().left +
+          sideways.clientLeft -
+          sideways.scrollLeft;
+        if (
+          box.left < start - 1 ||
+          box.right > start + sideways.scrollWidth + 1
+        ) {
+          problems.push(
+            `${name(element)} overflows what ${name(sideways)} scrolls through`,
+          );
+        }
+        continue;
+      }
       const outer = parent.getBoundingClientRect();
       if (box.left < outer.left - 1 || box.right > outer.right + 1) {
         problems.push(
@@ -123,8 +169,10 @@ export function checkGeometry(page: Page): Promise<string[]> {
         if (a.contains(b) || b.contains(a) || pinned(a) !== pinned(b)) {
           continue;
         }
-        const p = a.getBoundingClientRect();
-        const q = b.getBoundingClientRect();
+        // Elements of one scroll box overlap wherever it is scrolled to.
+        const together = scroller(a) !== null && scroller(a) === scroller(b);
+        const p = together ? a.getBoundingClientRect() : visible(a);
+        const q = together ? b.getBoundingClientRect() : visible(b);
         const width = Math.min(p.right, q.right) - Math.max(p.left, q.left);
         const height = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top);
         if (width > 1 && height > 1) {

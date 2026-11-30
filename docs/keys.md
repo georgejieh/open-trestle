@@ -9,9 +9,11 @@ Setups and policies name only the key's variable, such as
 for the key for that variable in this order:
 
 1. the environment variable, when it is set in the shell that runs the review;
-2. the key saved in the credential store by `trestle init` or `trestle keys set`;
+2. the key saved in the credential store by `trestle init`, the setup of the
+   [web UI](web-ui.md#setup) or `trestle keys set`;
 3. a key typed into the current `trestle init` run, until it is saved with the
-   setup (or for that run only, if it cannot be saved).
+   setup (or for that run only, if it cannot be saved). `trestle ui` uses a key
+   typed there only if it cannot be saved, and until it stops.
 
 Model reviews, the setup checks, `trestle usage`, `trestle review` and the home
 screen all use this order. The `trestled` daemon still reads keys from its own

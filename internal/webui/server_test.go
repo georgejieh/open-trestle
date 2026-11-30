@@ -19,6 +19,7 @@ type fakeBackend struct {
 	requests []reviewapp.ReviewRequest
 	runs     []*reviewapp.Run
 	doctors  int
+	setups   func(context.Context) reviewapp.SetupSession
 	discuss  func(context.Context, reviewapp.DiscussionRequest) reviewapp.DiscussionResult
 }
 
@@ -42,6 +43,10 @@ func (f *fakeBackend) Source(_ context.Context, commit, path string) ([]string, 
 
 func (f *fakeBackend) Discuss(ctx context.Context, request reviewapp.DiscussionRequest) reviewapp.DiscussionResult {
 	return f.discuss(ctx, request)
+}
+
+func (f *fakeBackend) OpenSetup(ctx context.Context) reviewapp.SetupSession {
+	return f.setups(ctx)
 }
 
 func (f *fakeBackend) Doctor(context.Context) []reviewapp.Section {

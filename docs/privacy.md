@@ -116,6 +116,11 @@ line saying so. See
 On a development install, the update check reads only a local folder and makes
 no request, and it says nothing when it cannot tell. See [updates](updates.md).
 
+The setup of the [web UI](web-ui.md#setup) sends the requests of `trestle init`
+above, and the test message through Ollama only when you press Send the test
+message. When it opens, it looks for model servers on this machine (loopback
+only).
+
 ## What is not done
 
 - A review runs the repository's tests only after you consent, inside a sandbox

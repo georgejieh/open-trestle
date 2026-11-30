@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { setups } from "./setups.mjs";
 
 const dist = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -422,7 +423,6 @@ const unkept = {
   },
 };
 Object.assign(scenarios, {
-  unconfigured: { home: unset },
   loading: { hangs: true },
   failing: { fails: "the repository cannot be read: the index is locked" },
   lost: { home: home(history), run: { events: running }, drops: true },
@@ -440,6 +440,27 @@ Object.assign(scenarios, {
     home: home(history),
     turns: [turn("f1", {})],
     drops: true,
+  },
+});
+
+// A scenario with a setup in progress; a page that sends to it gets the setup
+// back as it is.
+for (const [name, setup] of Object.entries(setups)) {
+  scenarios[name] = {
+    home: ["choose", "saved"].includes(setup.phase) ? home(history) : unset,
+    setup,
+  };
+}
+Object.assign(scenarios, {
+  "setup-refused": {
+    home: home(history),
+    refuses: "a review is running. Set up when it has ended",
+  },
+  // A repository without a setup and no session yet: the page opens one.
+  "setup-opens": { home: unset, opens: setups["setup-start"] },
+  "setup-first-refused": {
+    home: unset,
+    refuses: "a setup is already in progress",
   },
 });
 
@@ -535,6 +556,17 @@ createServer((request, response) => {
   }
   if (path === "/api/reviews" && request.method === "POST") {
     return json(response, 409, { error: "a review is already running" });
+  }
+  if (path === "/api/setup" && request.method === "POST" && scenario.refuses) {
+    return json(response, 409, { error: scenario.refuses });
+  }
+  if (path === "/api/setup" && scenario.opens) {
+    return json(response, 200, {
+      setup: request.method === "POST" ? scenario.opens : null,
+    });
+  }
+  if (path === "/api/setup" || path.startsWith("/api/setup/")) {
+    return json(response, 200, { setup: scenario.setup ?? null });
   }
   if (path === "/api/discussions" && request.method === "GET") {
     return json(response, 200, { turns: scenario.turns ?? [] });

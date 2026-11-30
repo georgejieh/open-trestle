@@ -22,6 +22,8 @@ cd path/to/your-repository
 trestle init
 ```
 
+`trestle ui` asks the same questions [in your browser](web-ui.md#setup).
+
 The wizard is a front end for the
 [local-first bootstrap](local-first-bootstrap.md) and
 [remote model review](remote-model-review.md) commands. It runs the same
