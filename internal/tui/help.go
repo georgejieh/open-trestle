@@ -13,6 +13,7 @@ var screenKeys = map[screenID][]key{
 		{"u", "show spending and limits (trestle usage)"},
 		{"d", "run the doctor checks"},
 		{"U", "update Open Trestle, when there is a newer release"},
+		{"/", "list every action; type to filter, enter runs one"},
 		{"esc", "close the notice of a review that did not run"},
 		{"q", "quit"},
 	},

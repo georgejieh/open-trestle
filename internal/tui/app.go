@@ -42,6 +42,8 @@ type app struct {
 	home       reviewapp.Home
 	homeLoaded bool
 	homeCursor int
+	// palette is the commands list of the home screen.
+	palette paletteState
 
 	// The screen before a review: whether it runs the repository checks
 	// ("run" or "skip") and the model-written checks.
@@ -184,7 +186,7 @@ func (a *app) key(pressed string) tea.Cmd {
 		a.helping = false
 		return nil
 	}
-	if pressed == "?" && !a.confirmStop {
+	if pressed == "?" && !a.confirmStop && !a.palette.open {
 		a.helping = true
 		return nil
 	}

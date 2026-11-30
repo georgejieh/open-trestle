@@ -37,4 +37,4 @@
  │   OPEN_TRESTLE_PROVIDER_SECOND --limit USD --provider │ │                                                                              │
  │   openrouter                                          │ │                                                                              │
  ╰───────────────── an upper-bound estimate, not a bill ─╯ ╰──────────────────────────────────────────────────────────────────────────────╯
- r review  f findings  enter open  U update  s setup  k keys  u spending  d doctor  ? help  q quit
+ r review  f findings  s setup  d doctor  / commands  U update  ? help  q quit
