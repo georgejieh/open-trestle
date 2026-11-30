@@ -44,7 +44,7 @@ func answering(backend *fakeBackend, result reviewapp.DiscussionResult) (asked c
 		case <-release:
 			return result
 		case <-ctx.Done():
-			return reviewapp.DiscussionResult{Code: 1, Problem: "the turn was stopped; a request already sent is still counted."}
+			return reviewapp.DiscussionResult{Code: 1, Problem: "the answer was stopped. A request already sent still counts toward spending."}
 		}
 	}
 	return asked, release

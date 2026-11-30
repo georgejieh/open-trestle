@@ -125,6 +125,15 @@ func (w *initWizard) askNames() error {
 	return w.setLabels(values)
 }
 
+// flagHint is a note about a flag, which the terminal shows and a form does
+// not.
+func (w *initWizard) flagHint(text string) string {
+	if w.form != nil {
+		return ""
+	}
+	return text
+}
+
 // summaryRows lists every setting, asked or filled in, in plain words.
 func (w *initWizard) summaryRows() [][2]string {
 	a := w.a
@@ -149,9 +158,9 @@ func (w *initWizard) summaryRows() [][2]string {
 	}
 	rows := [][2]string{{"Review", commits}, {"Runs on", runsOn}, {"Finder", a.generationModel}, {"Checker", checker}}
 	if w.specialists() == specialistModeNone {
-		rows = append(rows, [2]string{"Specialists", "off: the general review only (--specialists auto turns them on)"})
+		rows = append(rows, [2]string{"Specialists", "off: the general review only" + w.flagHint(" (--specialists auto turns them on)")})
 	} else {
-		rows = append(rows, [2]string{"Specialists", fmt.Sprintf("on: the general review, then up to %d specialist reviews picked from the change, each a full review (--specialists none turns them off)", defaultMaxSpecialists)})
+		rows = append(rows, [2]string{"Specialists", fmt.Sprintf("on: the general review, then up to %d specialist reviews picked from the change, each a full review", defaultMaxSpecialists) + w.flagHint(" (--specialists none turns them off)")})
 	}
 	if a.contextTokens != "" {
 		rows = append(rows, [2]string{"Limits", "context " + a.contextTokens + " · output " + a.outputTokens + " tokens"})

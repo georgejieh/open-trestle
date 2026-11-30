@@ -410,7 +410,7 @@ const refused = {
 const unkept = {
   code: 1,
   problem:
-    "the checker answered, but the turn could not be kept in the review history (the disk is full), so it is not part of the discussion. Its cost is counted.",
+    "the checker answered, but the answer could not be saved in the review history (the disk is full), so it is not part of the discussion. Its cost still counts toward spending.",
   turn: {
     at: at("11:59:55"),
     message:
@@ -454,13 +454,13 @@ for (const [name, setup] of Object.entries(setups)) {
 Object.assign(scenarios, {
   "setup-refused": {
     home: home(history),
-    refuses: "a review is running. Set up when it has ended",
+    refuses: "a review is running. Open the setup when it has finished",
   },
   // A repository without a setup and no session yet: the page opens one.
   "setup-opens": { home: unset, opens: setups["setup-start"] },
   "setup-first-refused": {
     home: unset,
-    refuses: "a setup is already in progress",
+    refuses: "a setup is already in progress, perhaps in another window",
   },
 });
 

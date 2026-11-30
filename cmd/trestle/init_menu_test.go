@@ -380,7 +380,7 @@ func TestInitRerunChangesTheModelsInANewSetupFolder(t *testing.T) {
 	initFakeModelList(t, "gemma4:31b", "qwen3.5:397b")
 	result := runInitScript(t, checkout, args, "3", "1", "2", "y", "n")
 	next := dir + "-2"
-	if result.code != initExitDone || !initHas(result.stdout, "The saved setup stays as it is.") || !initHas(result.stdout, "Declaration: the two model routes") {
+	if result.code != initExitDone || !initHas(result.stdout, "The saved setup stays as it is.") || !initHas(result.stdout, "Declaration: the two models") {
 		t.Fatalf("exit=%d\n%s\n%s", result.code, result.stdout, result.stderr)
 	}
 	setup, err := loadInitSetup(context.Background(), next)

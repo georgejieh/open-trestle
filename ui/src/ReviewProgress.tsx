@@ -136,7 +136,9 @@ export function ReviewProgress({
           <p id="stop-title" className="callout-title">
             Stop the review?
           </p>
-          <p id="stop-help">Requests already sent are still recorded.</p>
+          <p id="stop-help">
+            Model requests already sent still count toward spending.
+          </p>
           <div className="actions">
             <button
               type="button"

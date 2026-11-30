@@ -265,7 +265,7 @@ func TestWebSetupSavesWhatTheWizardSaves(t *testing.T) {
 		t.Fatal("setup sent a request before a provider was picked")
 	}
 	page.setupCommits("openrouter")
-	if len(fake.requests) != requests || page.state.Destination != "A review sends the selected source, after secret scanning, to OpenRouter." || page.state.Key.Set != "from the environment" {
+	if len(fake.requests) != requests || page.state.Destination != "Each review scans the selected source for secrets, then sends it to OpenRouter." || page.state.Key.Set != "from the environment" {
 		t.Fatalf("step 1: %d requests, %+v", len(fake.requests), page.state)
 	}
 	page.answer(2, nil)
@@ -280,7 +280,7 @@ func TestWebSetupSavesWhatTheWizardSaves(t *testing.T) {
 	}
 	page.answer(5, nil)
 	page.at(5)
-	if len(page.state.Declarations) != 1 || page.state.Declarations[0].Facts[0] != "each review sends the selected source, after secret scanning, to OpenRouter for vendor/generator and other/verifier" || page.row(page.state.Summary, "Runs on").Value != "OpenRouter, zero data retention required on every request" {
+	if len(page.state.Declarations) != 1 || page.state.Declarations[0].Facts[0] != "each review scans the selected source for secrets, then sends it to OpenRouter for vendor/generator and other/verifier" || page.row(page.state.Summary, "Runs on").Value != "OpenRouter, zero data retention required on every request" {
 		t.Fatalf("step 5: %+v %+v", page.state.Declarations, page.state.Summary)
 	}
 	initAssertAbsent(t, filepath.Join(page.home, ".local"))
@@ -730,7 +730,7 @@ func TestWebSetupOfOpenCodeGoNeedsEvidence(t *testing.T) {
 	page.answer(5, map[string]string{"broker-evidence-record": "yes"})
 	page.answer(5, map[string]string{"generation-model-evidence-url": "https://evidence.fixture.invalid/missing"})
 	page.do("fetch", map[string]any{"question": "generation-model-evidence-url"})
-	if got := page.question("generation-model-evidence-url"); !strings.Contains(got.Problem, "Could not fetch it") {
+	if got := page.question("generation-model-evidence-url"); !strings.Contains(got.Problem, "Could not fetch the page") {
 		t.Fatalf("fetched %+v", got)
 	}
 	page.answer(5, map[string]string{
@@ -1288,7 +1288,7 @@ func TestWebSetupSavesTheCommitsItShowed(t *testing.T) {
 	shown := page.row(page.state.Summary, "Review").Value
 	addCommit(t, checkout)
 	page.do("save", nil)
-	if page.state.Phase != "steps" || page.state.Problem == nil || !strings.HasPrefix(page.state.Problem.Text, "The commits changed meanwhile") || setupExists(defaultSetupDirectory(page.checkout)) {
+	if page.state.Phase != "steps" || page.state.Problem == nil || !strings.HasPrefix(page.state.Problem.Text, "The commits to compare changed") || setupExists(defaultSetupDirectory(page.checkout)) {
 		t.Fatalf("phase %s problem %+v", page.state.Phase, page.state.Problem)
 	}
 	if now := page.row(page.state.Summary, "Review").Value; now == shown {

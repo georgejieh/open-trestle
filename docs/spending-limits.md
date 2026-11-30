@@ -26,10 +26,10 @@ For a remote provider that charges per token, `trestle init` asks one question
 once the key variable is known:
 
 ```text
-  Spending limit for this key. Open Trestle adds up what each
-  review may have cost, prints an alert when the month's
-  total reaches 80% of the limit, and refuses to start a
-  review once it reaches the limit. ... Type none for no
+  Spending limit for this key. Open Trestle adds up the most
+  each review could have cost. It warns you when the month's
+  total reaches 80% of the limit, and it starts no new review
+  once the total reaches the limit. ... Type none for no
   limit.
   OpenRouter reports $0.08 used this month of this key's
   $50.00 monthly limit.

@@ -20,7 +20,7 @@ export function problemOf(
   question: SetupQuestion | undefined,
   tried: boolean,
   value = question?.value ?? "",
-  missing = "An answer is needed here.",
+  missing = "Fill this in to continue.",
 ): string {
   const open =
     tried &&
@@ -213,7 +213,7 @@ export function ServerChoice({
         {checking && "Looking for model servers…"}
         {!checking &&
           !found &&
-          "No model server answers at the usual addresses. Start yours, then check again."}
+          "No model server is answering at the usual addresses. Start yours, then check again."}
       </p>
       <div className="options">
         {servers.map((server) => (

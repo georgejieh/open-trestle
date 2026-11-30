@@ -233,7 +233,7 @@ func TestDiscussNeedsACheckerThatDidNotProposeTheFinding(t *testing.T) {
 	proposer := finding.Finders
 	finding.Finders = nil
 	rewriteRecord(t, dir, record)
-	if result := discussNow(t, checkout, record); result.Code != 3 || !strings.Contains(result.Problem, "does not say which model proposed this finding") || result.Hint != "trestle review" {
+	if result := discussNow(t, checkout, record); result.Code != 3 || !strings.Contains(result.Problem, "does not record which model found this finding") || result.Hint != "trestle review" {
 		t.Fatalf("a record without finders: %+v", result)
 	}
 	// The finder and the checker were swapped after the review.
@@ -344,10 +344,10 @@ func TestDiscussTurnsAreSerialized(t *testing.T) {
 	if first.Code != 0 || first.Discussion == nil || len(first.Discussion.Turns) != 1 {
 		t.Fatalf("first turn: code %d, %s", first.Code, first.Problem)
 	}
-	if second.Code != 3 || !strings.Contains(second.Problem, "another discussion turn is running") || second.Turn != nil || len(transport.payloads) != 3 {
+	if second.Code != 3 || !strings.Contains(second.Problem, "already answering another message") || second.Turn != nil || len(transport.payloads) != 3 {
 		t.Fatalf("second turn: code %d, %s, %d requests", second.Code, second.Problem, len(transport.payloads))
 	}
-	if third := discussNow(t, checkout, record); third.Code != 3 || !strings.Contains(third.Problem, "has no room for another turn") || len(transport.payloads) != 3 {
+	if third := discussNow(t, checkout, record); third.Code != 3 || !strings.Contains(third.Problem, "has no room for another message") || len(transport.payloads) != 3 {
 		t.Fatalf("third turn: code %d, %s", third.Code, third.Problem)
 	}
 }
@@ -362,7 +362,7 @@ func TestDiscussFailsWhenTheTurnIsLost(t *testing.T) {
 		}
 	}
 	code, stdout, stderr := runDiscussCommand(t, checkout, "--finding", "1", "Is the zero guard needed?")
-	if code != 1 || !strings.HasPrefix(stdout, remoteDiscussionAnswer) || !strings.Contains(stderr, "the turn could not be kept in the review history (the review is no longer in the history)") {
+	if code != 1 || !strings.HasPrefix(stdout, remoteDiscussionAnswer) || !strings.Contains(stderr, "the answer could not be saved in the review history (the review is no longer in the history)") {
 		t.Fatalf("exit=%d\n%s\n%s", code, stdout, stderr)
 	}
 	if _, err := os.Lstat(reviewDiscussionPath(dir, record.ID)); !os.IsNotExist(err) {

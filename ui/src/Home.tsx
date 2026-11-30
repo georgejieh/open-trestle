@@ -205,8 +205,8 @@ export function HomeScreen(props: Props) {
                 {props.checking || props.doctor === null
                   ? "Doctor checks the install, the repository, the setup and the keys."
                   : problems > 0
-                    ? `${plural(problems, "problem", "problems")} found by doctor.`
-                    : "No problems found by doctor."}
+                    ? `Doctor found ${plural(problems, "problem", "problems")}.`
+                    : "Doctor found no problems."}
               </span>
               <button
                 type="button"

@@ -11,7 +11,7 @@ import (
 )
 
 // initOllamaSigninRoute says where the source goes through a signed-in Ollama.
-const initOllamaSigninRoute = "Your local Ollama relays Ollama Cloud models (names ending in :cloud or -cloud) to ollama.com with the account you signed in with (`ollama signin`). Open Trestle talks only to Ollama on this machine and needs no API key, but your source does leave this machine: when you run a review it is secret-scanned, then sent to Ollama Cloud."
+const initOllamaSigninRoute = "Ollama on this machine passes requests for Ollama Cloud models (names ending in :cloud or -cloud) to ollama.com, using the account you signed in with (`ollama signin`). Open Trestle talks only to Ollama on this machine and needs no API key. Your source still leaves this machine: each review scans it for secrets, then Ollama sends it to Ollama Cloud."
 
 // ollamaSigninModels runs step 4 for "Ollama on this machine, signed in to
 // Ollama Cloud": it reads the local daemon's model list (one bounded loopback

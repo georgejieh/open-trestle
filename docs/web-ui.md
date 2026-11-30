@@ -44,7 +44,7 @@ setup may be missing.
   [specialist review](agent-profiles.md) with what it is doing, and the
   lines `trestle review` prints, under Log. Stop asks before it stops the
   review. While a review runs, the sidebar shows it above the other places.
-- **Findings:** the reviewed branch (or the time of a review that kept none) and
+- **Reviews:** the reviewed branch (or the time of a review that kept none) and
   the verdict, such as Blocked: 2 confirmed problems, then the findings by rank,
   with a severity filter. The selected finding shows its claim, its code from
   the reviewed commit with its lines highlighted, the suggested fix with a Copy
@@ -93,8 +93,9 @@ saved files, in five steps:
    none.
 4. **Repository checks:** whether reviews run the
    [repository's own tests](repository-checks.md).
-5. **Review and save:** every setting and what you state by saving it. OpenCode Go
-   asks for its [evidence](remote-model-review.md#opencode-go) here. A page that
+5. **Review and save:** every setting and what you confirm by saving it. For
+   OpenCode Go, setup asks here for the pages you read about its
+   [privacy terms](remote-model-review.md#opencode-go). A page that
    `trestle ui` fetched counts once you confirm the address it was read from,
    after any redirect, and its SHA-256.
 
@@ -105,7 +106,7 @@ such as `ollama signin`, the page shows the command and a Check again button.
 
 **Change setup** replaces the key, the spending limit or the checks answer of a
 saved setup at once. An empty amount keeps the limit; Remove the limit removes
-it. Another provider or other models make a new setup in a new folder, as
+it. Changing the provider or the models creates a new setup in a new folder, as
 [`trestle init` does](getting-started.md#changing-the-setup). The names, another
 key variable and another setup folder stay with `trestle init`. Changing a
 setup keeps the sidebar.
@@ -150,9 +151,10 @@ says what a message sends and where; nothing is sent until you press a button or
 Ctrl-Enter (Cmd-Enter on a Mac).
 
 - **Send** (or Ctrl-Enter) asks a question.
-- **Re-check with this** asks the checker to check the finding again with the
+- **Send and re-check** asks the checker to check the finding again with the
   message in mind, as `trestle discuss --recheck` does.
-- **Stop the answer** stops it. A request already sent is still counted.
+- **Stop the answer** stops it. A request already sent still counts toward
+  spending.
 
 Each answer ends with the checker's verdict and its cost. When the provider did
 not report the usage, the cost is shown as unknown with the amount counted. A

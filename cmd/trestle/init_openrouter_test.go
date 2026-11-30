@@ -108,12 +108,12 @@ func TestInitOpenRouterBothModelsWithZDRRequiresItByDefault(t *testing.T) {
 		"Prices: up to $3.30 input and $16.50 output", "Endpoints that may keep prompts for Safety Retention are left out.",
 		// The per-request bound is set for the full context and shown in the
 		// panel; the only cost question is the spending limit.
-		"Spending limit for this key. Open Trestle adds up", "The total is an upper-bound estimate at the highest pinned price, not a bill, and the limit is best effort",
+		"Spending limit for this key. Open Trestle adds up", "The total is an estimate at the highest prices saved with the setup, not a bill",
 		"OpenRouter's usage could not be read: OpenRouter could not be reached",
 		"Spending limit for this key, USD per month [20]:",
 		"$16.50 out per million tokens ·", "up to $0.69 a request and $2.76 a review", "Spending no limit (optional; trestle usage set adds",
 		"Every request will require zero data retention and use only the endpoints listed above (--without-zdr turns this off).",
-		"Declaration: sending your source to OpenRouter", "each review sends the selected source, after secret scanning, to OpenRouter for vendor/generator and other/verifier",
+		"Declaration: sending your source to OpenRouter", "each review scans the selected source for secrets, then sends it to OpenRouter for vendor/generator and other/verifier",
 		"every request requires zero data retention, so OpenRouter uses only zero-data-retention endpoints",
 		"Spending limit: no limit", "Confirm all of the above and save this setup? (Y/n):",
 		"Zero data retention is required on every request", "Review finished: 1 confirmed finding",

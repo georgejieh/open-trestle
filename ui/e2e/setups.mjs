@@ -3,13 +3,13 @@
 const variable = "OPEN_TRESTLE_PROVIDER_OPENROUTER";
 const folder = "~/.local/state/open-trestle/ledger-1a2b3c4d";
 const rule =
-  "The checker must be a different model. A model from a different family is recommended, because different families tend to miss different problems.";
+  "The checker must be a different model from the finder. A model from another family works best, because different families tend to miss different problems.";
 const providers = [
   {
     key: "openrouter",
     name: "OpenRouter",
     about:
-      "Hundreds of models with one key. Every request requires zero data retention by default.",
+      "Hundreds of models with one key. By default, requests go only to endpoints that keep no data.",
     detail: "Pay per token · key required",
   },
   {
@@ -23,7 +23,7 @@ const providers = [
     key: "opencode-go",
     name: "OpenCode Go",
     about:
-      "Open models on the OpenCode Go plan. It asks for evidence of what you reviewed.",
+      "Open models on the OpenCode Go plan. Setup asks you to confirm that you read OpenCode Go's privacy terms and checked your workspace settings.",
     detail: "Subscription · key required",
   },
   {
@@ -58,13 +58,13 @@ function steps(rest) {
 const openrouter = {
   provider: "openrouter",
   destination:
-    "A review sends the selected source, after secret scanning, to OpenRouter.",
+    "Each review scans the selected source for secrets, then sends it to OpenRouter.",
   key,
 };
 const local = {
   provider: "local",
   destination:
-    "A review sends the selected source, after secret scanning, to your local model server.",
+    "Each review scans the selected source for secrets, then sends it to your local model server.",
 };
 const servers = [
   ["Ollama", 11434],
@@ -154,7 +154,7 @@ const limit = (value, rest = {}) =>
   );
 const spending = {
   about:
-    "Open Trestle adds up what each review may have cost, prints an alert when the month's total reaches 80% of the limit, and refuses to start a review once it reaches the limit. The total is an upper-bound estimate at the highest pinned price, not a bill, and the limit is best effort: other tools using this key and price changes are invisible to it, so your provider's own limit is the guarantee.",
+    "Open Trestle adds up the most each review could have cost. It warns you when the month's total reaches 80% of the limit, and it starts no new review once the total reaches the limit. The total is an estimate at the highest prices saved with the setup, not a bill. Open Trestle cannot see other tools that use this key, or price changes, so set a limit with your provider too if you need a firm cap.",
 };
 const checksQuestion =
   "Run this repository's tests inside a sandbox on this machine? It has no network and no access to your home folder or keys.";
@@ -196,7 +196,7 @@ const last = {
     {
       title: "sending your source to OpenRouter",
       facts: [
-        "each review sends the selected source, after secret scanning, to OpenRouter for deepseek/deepseek-v4-flash and anthropic/claude-haiku-5.5",
+        "each review scans the selected source for secrets, then sends it to OpenRouter for deepseek/deepseek-v4-flash and anthropic/claude-haiku-5.5",
         "every request requires zero data retention, so OpenRouter uses only zero-data-retention endpoints",
         "you have not turned on prompt logging for this key in your OpenRouter settings",
       ],
@@ -207,15 +207,15 @@ const last = {
 const evidence = [
   [
     "broker-evidence",
-    "OpenCode Go's documentation of its service privacy scope",
+    "OpenCode Go's privacy documentation",
   ],
   [
     "account-evidence",
-    "your review of the actual Go workspace that owns this key (a public page is not an account review)",
+    "the settings of the OpenCode Go workspace this key belongs to (your own workspace page, not a public page)",
   ],
 ].flatMap(([name, group], index) => [
   {
-    ...text(5, `${name}-url`, "Web address you read (https://...)", "", {
+    ...text(5, `${name}-url`, "Address of the page you read (https://...)", "", {
       group,
       missing: index === 1,
     }),
@@ -250,14 +250,14 @@ const evidence = [
         text(
           5,
           `${name}-digest`,
-          "SHA-256 of the copy you saved, or that file's path (computed here)",
+          "SHA-256 of a copy you saved, or the path to that copy (Open Trestle computes the SHA-256)",
           "",
           { group, missing: true },
         ),
       ]),
 ]);
 const remoteChecks = [
-  row("The saved configuration loads into the model dispatcher", ""),
+  row("The saved settings load and are ready to send requests", ""),
   row(
     `API key variable ${variable} is set`,
     "Save the key once (the input is hidden), or export it in this shell without showing it, then check again:",
@@ -270,7 +270,7 @@ const remoteChecks = [
     },
   ),
   row(
-    "The secret scanner is installed (it checks every request before it leaves)",
+    "The secret scanner is installed (it checks every request before it leaves this machine)",
     "",
   ),
 ];
@@ -314,7 +314,7 @@ const change = {
 };
 
 const signinRoute =
-  "Your local Ollama relays Ollama Cloud models (names ending in :cloud or -cloud) to ollama.com with the account you signed in with (`ollama signin`). Open Trestle talks only to Ollama on this machine and needs no API key, but your source does leave this machine: when you run a review it is secret-scanned, then sent to Ollama Cloud.";
+  "Ollama on this machine passes requests for Ollama Cloud models (names ending in :cloud or -cloud) to ollama.com, using the account you signed in with (`ollama signin`). Open Trestle talks only to Ollama on this machine and needs no API key. Your source still leaves this machine: each review scans it for secrets, then Ollama sends it to Ollama Cloud.";
 const cloudModels = ["gpt-oss:120b-cloud", "qwen3-coder:480b-cloud"];
 const signedIn = {
   step: 2,
@@ -407,7 +407,7 @@ export const setups = {
   "setup-ollama": steps({
     provider: "ollama-cloud",
     destination:
-      "A review sends the selected source, after secret scanning, to Ollama Cloud.",
+      "Each review scans the selected source for secrets, then sends it to Ollama Cloud.",
     key: { ...key, provider: "Ollama Cloud" },
     hint: {
       text: "To use the Ollama app on this machine instead, start it and sign in.",
@@ -455,7 +455,7 @@ export const setups = {
   "setup-scanner": steps({
     ...openrouter,
     scanner: {
-      text: "Your source is secret-scanned before it reaches a model, and this development build has no secret scanner of its own, so it refuses. Build trestle with its scanner in a folder (docs/remote-model-review.md):",
+      text: "Open Trestle scans your source for secrets before any model sees it. This development build has no secret scanner, so it will not send source to a model. Build trestle with its scanner into a folder (see docs/remote-model-review.md):",
       commands: ["python3 tools/package_secret_scanner.py --development DIR"],
     },
     questions: [
@@ -463,7 +463,8 @@ export const setups = {
         step: 1,
         name: "anyway",
         kind: "yesno",
-        label: "Set it up anyway, and review later with a trestle that has it",
+        label:
+          "Set up anyway, and run reviews later with a trestle build that has the scanner",
         value: "no",
         missing: true,
       },
@@ -519,7 +520,7 @@ export const setups = {
     notes: [
       {
         step: 2,
-        text: "Could not read OpenRouter's API: no answer within 20 seconds. Type each model ID exactly (format: vendor/model-name, exactly as listed at https://openrouter.ai/models); its limits and prices are asked instead.",
+        text: "Could not read OpenRouter's API: no answer within 20 seconds. Type each model ID exactly (format: vendor/model-name, exactly as listed at https://openrouter.ai/models). Setup then asks for each model's limits and prices.",
         warning: true,
       },
     ],
@@ -574,7 +575,7 @@ export const setups = {
     step: 4,
     questions: [...chosen, limit("20"), checks],
     sandbox:
-      "The sandbox is not available on this machine, so checks would be reported as could not run (bubblewrap is not installed).",
+      "The sandbox is not available on this machine (bubblewrap is not installed). Repository checks need it, so reviews would report them as not run.",
   }),
   "setup-review": steps(last),
   "setup-review-failed": steps({
@@ -593,7 +594,7 @@ export const setups = {
       text(
         5,
         "valid-days",
-        "How many days should this review stay valid (1-365)",
+        "How many days should your privacy check stay valid (1-365)",
         "30",
       ),
     ],
@@ -609,7 +610,7 @@ export const setups = {
       folder,
       summary: "2 passed, 1 waiting",
       rows: [
-        row("Setup", `Saved protected configuration in ${folder}`),
+        row("Setup", `Saved the setup in ${folder}`),
         row(
           "Spending",
           `Saved a $20.00 monthly limit for ${variable}, alerts at 80% and 100%.`,
