@@ -282,6 +282,34 @@ func sanitizedGenerationFixture(t *testing.T, scope audit.ReviewScope, rawArtifa
 	return request, receipt, requestArtifact, receiptArtifact, expected
 }
 
+// storeSanitizedGeneration puts a generation context, its sanitized request
+// and receipt, and the sanitized input that authorizes the request into store.
+// It returns the input artifact, its authorization, and the scanner digests
+// the handler must expect.
+func storeSanitizedGeneration(t *testing.T, store artifact.Store, scope audit.ReviewScope, snapshot review.ReviewSnapshot, packet review.ContextPacket, contextArtifact artifact.Artifact, raw provider.Request) (artifact.Artifact, gateway.RouteAttemptAuthorization, review.ScannerBinaryDigests) {
+	t.Helper()
+	sanitized, _, requestArtifact, receiptArtifact, expected := sanitizedGenerationFixture(t, scope, contextArtifact, raw, "")
+	request, err := sanitized.ProviderRequest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	authorization := generationAuthorization(t, scope, request)
+	input, err := NewSanitizedGenerationInput(contextArtifact, packet, snapshot, requestArtifact, receiptArtifact, expected, authorization)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inputArtifact, err := NewGenerationInputArtifact(input, contextArtifact, []string{strings.Repeat("4", 64)}, time.UnixMilli(70))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, value := range []artifact.Artifact{contextArtifact, requestArtifact, receiptArtifact, inputArtifact} {
+		if _, err := store.Put(context.Background(), value, time.UnixMilli(70)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return inputArtifact, authorization, expected
+}
+
 // successfulProviderResult answers a version 7 generation context with candidate batch v2.
 func successfulProviderResult(t *testing.T) gateway.RouteDispatchResult {
 	t.Helper()
@@ -538,17 +566,13 @@ func TestGenerationHandlerRejectsIncompleteOrCrossWiredSanitizedAuthorityBeforeC
 
 func TestGenerationHandlerRejectsControlPlaneRetryAuthority(t *testing.T) {
 	scope, snapshot, packet, contextArtifact, providerRequest := generationContextFixture(t)
-	authorization := generationAuthorization(t, scope, providerRequest)
 	dispatcher := &recordingDispatcher{adapterID: "test-model", result: successfulProviderResult(t)}
 	catalog, _ := gateway.NewRouteDispatcherCatalog([]gateway.RouteDispatcher{dispatcher})
+	store, _ := artifact.NewMemoryStore(artifact.ProtectionProcessPrivate, 20)
+	inputArtifact, authorization, expected := storeSanitizedGeneration(t, store, scope, snapshot, packet, contextArtifact, providerRequest)
 	ledger := audit.NewMemoryLedger()
 	seedRouteSelection(t, ledger, scope, authorization)
-	store, _ := artifact.NewMemoryStore(artifact.ProtectionProcessPrivate, 20)
-	_, _ = store.Put(context.Background(), contextArtifact, time.UnixMilli(60))
-	handler, _ := newLegacyGenerationHandler(store, catalog, ledger, fixedClock{at: time.UnixMilli(200)})
-	input, _ := NewGenerationInput(contextArtifact, packet, snapshot, authorization)
-	inputArtifact, _ := NewGenerationInputArtifact(input, contextArtifact, []string{strings.Repeat("4", 64)}, time.UnixMilli(70))
-	_, _ = store.Put(context.Background(), inputArtifact, time.UnixMilli(70))
+	handler, _ := NewGenerationHandler(store, catalog, ledger, fixedClock{at: time.UnixMilli(200)}, expected)
 	completion := handler.Execute(context.Background(), generationTaskRequest(t, scope, inputArtifact.Identity(), handler.HandlerIdentity(), 2))
 	if completion.Status() != controlplane.TaskCompletionFailed || completion.Failure() != controlplane.RunFailurePolicy || dispatcher.calls != 0 {
 		t.Fatalf("completion=%#v calls=%d", completion, dispatcher.calls)
@@ -557,7 +581,6 @@ func TestGenerationHandlerRejectsControlPlaneRetryAuthority(t *testing.T) {
 
 func TestGenerationHandlerAuditsTypedProviderFailureWithoutOutput(t *testing.T) {
 	scope, snapshot, packet, contextArtifact, providerRequest := generationContextFixture(t)
-	authorization := generationAuthorization(t, scope, providerRequest)
 	// A server error is not retried, so the one attempt is audited alone.
 	failedResult, _ := gateway.NewFailedRouteDispatchResult(
 		gateway.RouteFailureProviderServer, gateway.RouteReplayOutcomeUnknown,
@@ -565,14 +588,11 @@ func TestGenerationHandlerAuditsTypedProviderFailureWithoutOutput(t *testing.T) 
 	)
 	dispatcher := &recordingDispatcher{adapterID: "test-model", result: failedResult}
 	catalog, _ := gateway.NewRouteDispatcherCatalog([]gateway.RouteDispatcher{dispatcher})
+	store, _ := artifact.NewMemoryStore(artifact.ProtectionProcessPrivate, 20)
+	inputArtifact, authorization, expected := storeSanitizedGeneration(t, store, scope, snapshot, packet, contextArtifact, providerRequest)
 	ledger := audit.NewMemoryLedger()
 	seedRouteSelection(t, ledger, scope, authorization)
-	store, _ := artifact.NewMemoryStore(artifact.ProtectionProcessPrivate, 20)
-	_, _ = store.Put(context.Background(), contextArtifact, time.UnixMilli(60))
-	handler, _ := newLegacyGenerationHandler(store, catalog, ledger, fixedClock{at: time.UnixMilli(200)})
-	input, _ := NewGenerationInput(contextArtifact, packet, snapshot, authorization)
-	inputArtifact, _ := NewGenerationInputArtifact(input, contextArtifact, []string{strings.Repeat("4", 64)}, time.UnixMilli(70))
-	_, _ = store.Put(context.Background(), inputArtifact, time.UnixMilli(70))
+	handler, _ := NewGenerationHandler(store, catalog, ledger, fixedClock{at: time.UnixMilli(200)}, expected)
 	completion := handler.Execute(context.Background(), generationTaskRequest(t, scope, inputArtifact.Identity(), handler.HandlerIdentity(), 1))
 	if completion.Status() != controlplane.TaskCompletionFailed || completion.Failure() != controlplane.RunFailureTransient || completion.OutputIdentity() != "" || dispatcher.calls != 1 {
 		t.Fatalf("completion=%#v failure=%s calls=%d", completion, completion.Failure(), dispatcher.calls)
@@ -619,19 +639,15 @@ func TestGenerationHandlerRefusesProviderRefusalAsPolicy(t *testing.T) {
 		failure := test.failure
 		t.Run(failure.String()+"/"+test.safety.String(), func(t *testing.T) {
 			scope, snapshot, packet, contextArtifact, providerRequest := generationContextFixture(t)
-			authorization := generationAuthorization(t, scope, providerRequest)
 			failedResult, _ := gateway.NewFailedRouteDispatchResult(failure, test.safety, provider.NewUnknownRouteTokenUsage(), test.retryAfter)
 			dispatcher := &recordingDispatcher{adapterID: "test-model", result: failedResult}
 			catalog, _ := gateway.NewRouteDispatcherCatalog([]gateway.RouteDispatcher{dispatcher})
+			store, _ := artifact.NewMemoryStore(artifact.ProtectionProcessPrivate, 20)
+			inputArtifact, authorization, expected := storeSanitizedGeneration(t, store, scope, snapshot, packet, contextArtifact, providerRequest)
 			ledger := audit.NewMemoryLedger()
 			seedRouteSelection(t, ledger, scope, authorization)
-			store, _ := artifact.NewMemoryStore(artifact.ProtectionProcessPrivate, 20)
-			_, _ = store.Put(context.Background(), contextArtifact, time.UnixMilli(60))
-			handler, _ := newLegacyGenerationHandler(store, catalog, ledger, fixedClock{at: time.UnixMilli(200)})
+			handler, _ := NewGenerationHandler(store, catalog, ledger, fixedClock{at: time.UnixMilli(200)}, expected)
 			handler.wait = func(context.Context, time.Duration) error { return nil }
-			input, _ := NewGenerationInput(contextArtifact, packet, snapshot, authorization)
-			inputArtifact, _ := NewGenerationInputArtifact(input, contextArtifact, []string{strings.Repeat("4", 64)}, time.UnixMilli(70))
-			_, _ = store.Put(context.Background(), inputArtifact, time.UnixMilli(70))
 			completion := handler.Execute(context.Background(), generationTaskRequest(t, scope, inputArtifact.Identity(), handler.HandlerIdentity(), 1))
 			// A rate limit the provider refused before processing is retried
 			// twice on the same route; every other refusal is sent once.
@@ -719,15 +735,11 @@ func TestGenerationInputEncodingIsCanonicalAndDefensive(t *testing.T) {
 
 func TestGenerationHandlerRequiresAuditedSelectionBeforeDispatch(t *testing.T) {
 	scope, snapshot, packet, contextArtifact, providerRequest := generationContextFixture(t)
-	authorization := generationAuthorization(t, scope, providerRequest)
 	dispatcher := &recordingDispatcher{adapterID: "test-model", result: successfulProviderResult(t)}
 	catalog, _ := gateway.NewRouteDispatcherCatalog([]gateway.RouteDispatcher{dispatcher})
 	store, _ := artifact.NewMemoryStore(artifact.ProtectionProcessPrivate, 20)
-	_, _ = store.Put(context.Background(), contextArtifact, time.UnixMilli(60))
-	handler, _ := newLegacyGenerationHandler(store, catalog, audit.NewMemoryLedger(), fixedClock{at: time.UnixMilli(200)})
-	input, _ := NewGenerationInput(contextArtifact, packet, snapshot, authorization)
-	inputArtifact, _ := NewGenerationInputArtifact(input, contextArtifact, []string{strings.Repeat("4", 64)}, time.UnixMilli(70))
-	_, _ = store.Put(context.Background(), inputArtifact, time.UnixMilli(70))
+	inputArtifact, _, expected := storeSanitizedGeneration(t, store, scope, snapshot, packet, contextArtifact, providerRequest)
+	handler, _ := NewGenerationHandler(store, catalog, audit.NewMemoryLedger(), fixedClock{at: time.UnixMilli(200)}, expected)
 	completion := handler.Execute(context.Background(), generationTaskRequest(t, scope, inputArtifact.Identity(), handler.HandlerIdentity(), 1))
 	if completion.Status() != controlplane.TaskCompletionFailed || completion.Failure() != controlplane.RunFailureInternal || dispatcher.calls != 0 {
 		t.Fatalf("completion=%#v calls=%d", completion, dispatcher.calls)

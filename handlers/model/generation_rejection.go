@@ -129,7 +129,7 @@ func ParseGenerationRejectionArtifact(value, inputArtifact, contextArtifact arti
 }
 
 func (h *GenerationHandler) recordDocumentShapeRejection(ctx context.Context, task controlplane.TaskExecutionRequest, inputArtifact, contextArtifact artifact.Artifact, input GenerationInput, authorization gateway.RouteAttemptAuthorization, outcome gateway.RouteAttemptOutcome, cost gateway.RouteCostReconciliation) error {
-	if !h.requiresSanitized || !input.IsSanitized() {
+	if !input.IsSanitized() {
 		return ErrInvalidGenerationRejection
 	}
 	live := func() bool {

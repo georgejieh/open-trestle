@@ -83,23 +83,19 @@ func TestGenerationHandlerRecordsAnInvalidModelAnswer(t *testing.T) {
 	for _, test := range invalidGenerationAnswers() {
 		t.Run(test.name, func(t *testing.T) {
 			scope, snapshot, packet, contextArtifact, providerRequest := generationContextFixture(t)
-			authorization := generationAuthorization(t, scope, providerRequest)
 			dispatcher := &recordingDispatcher{adapterID: "test-model", result: test.result(t)}
 			catalog, _ := gateway.NewRouteDispatcherCatalog([]gateway.RouteDispatcher{dispatcher})
+			store, _ := artifact.NewMemoryStore(artifact.ProtectionProcessPrivate, 20)
+			inputArtifact, authorization, expected := storeSanitizedGeneration(t, store, scope, snapshot, packet, contextArtifact, providerRequest)
 			ledger := audit.NewMemoryLedger()
 			seedRouteSelection(t, ledger, scope, authorization)
-			store, _ := artifact.NewMemoryStore(artifact.ProtectionProcessPrivate, 20)
-			_, _ = store.Put(context.Background(), contextArtifact, time.UnixMilli(60))
-			handler, _ := newLegacyGenerationHandler(store, catalog, ledger, fixedClock{at: time.UnixMilli(200)})
+			handler, _ := NewGenerationHandler(store, catalog, ledger, fixedClock{at: time.UnixMilli(200)}, expected)
 			var observed []review.ModelOutputProblem
 			observedHandler := handler.WithAnswerRejectionObserver(func(problem review.ModelOutputProblem) { observed = append(observed, problem) })
 			if observedHandler.HandlerIdentity() != handler.HandlerIdentity() {
 				t.Fatal("the observer changed the handler identity")
 			}
 			handler = observedHandler
-			input, _ := NewGenerationInput(contextArtifact, packet, snapshot, authorization)
-			inputArtifact, _ := NewGenerationInputArtifact(input, contextArtifact, []string{strings.Repeat("4", 64)}, time.UnixMilli(70))
-			_, _ = store.Put(context.Background(), inputArtifact, time.UnixMilli(70))
 			completion := handler.Execute(context.Background(), generationTaskRequest(t, scope, inputArtifact.Identity(), handler.HandlerIdentity(), 1))
 			if completion.Status() != controlplane.TaskCompletionFailed || completion.Validate() != nil || completion.Failure() != controlplane.RunFailureInternal || completion.FailureReason() != test.reason || completion.OutputIdentity() != "" || dispatcher.calls != 1 {
 				t.Fatalf("completion failure=%s reason=%q calls=%d", completion.Failure(), completion.FailureReason(), dispatcher.calls)
@@ -115,17 +111,13 @@ func TestGenerationHandlerRecordsAnInvalidModelAnswer(t *testing.T) {
 	}
 	// A valid answer still succeeds.
 	scope, snapshot, packet, contextArtifact, providerRequest := generationContextFixture(t)
-	authorization := generationAuthorization(t, scope, providerRequest)
 	dispatcher := &recordingDispatcher{adapterID: "test-model", result: successfulProviderResult(t)}
 	catalog, _ := gateway.NewRouteDispatcherCatalog([]gateway.RouteDispatcher{dispatcher})
+	store, _ := artifact.NewMemoryStore(artifact.ProtectionProcessPrivate, 20)
+	inputArtifact, authorization, expected := storeSanitizedGeneration(t, store, scope, snapshot, packet, contextArtifact, providerRequest)
 	ledger := audit.NewMemoryLedger()
 	seedRouteSelection(t, ledger, scope, authorization)
-	store, _ := artifact.NewMemoryStore(artifact.ProtectionProcessPrivate, 20)
-	_, _ = store.Put(context.Background(), contextArtifact, time.UnixMilli(60))
-	handler, _ := newLegacyGenerationHandler(store, catalog, ledger, fixedClock{at: time.UnixMilli(200)})
-	input, _ := NewGenerationInput(contextArtifact, packet, snapshot, authorization)
-	inputArtifact, _ := NewGenerationInputArtifact(input, contextArtifact, []string{strings.Repeat("4", 64)}, time.UnixMilli(70))
-	_, _ = store.Put(context.Background(), inputArtifact, time.UnixMilli(70))
+	handler, _ := NewGenerationHandler(store, catalog, ledger, fixedClock{at: time.UnixMilli(200)}, expected)
 	if completion := handler.Execute(context.Background(), generationTaskRequest(t, scope, inputArtifact.Identity(), handler.HandlerIdentity(), 1)); completion.Status() != controlplane.TaskCompletionSucceeded {
 		t.Fatalf("a valid answer failed: %s", completion.Failure())
 	}

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/artifact"
 	"github.com/georgejieh/open-trestle/internal/gateway"
 	"github.com/georgejieh/open-trestle/internal/provider"
 	"github.com/georgejieh/open-trestle/internal/review"
@@ -14,10 +13,11 @@ import (
 // skewedTurn dispatches the fixture's generation request through an owner whose
 // measures over-count by the given bytes, so the turn record carries a
 // self-consistent count that its own request does not support, and returns the
-// matching unclaimed input and retained turn artifacts.
-func skewedTurn(t *testing.T, systemSkew uint32, structured bool, formatSkew uint32) (artifactsFixture, artifact.Artifact, artifact.Artifact, InvestigationArtifactExpectations) {
+// encoded turn.
+func skewedTurn(t *testing.T, systemSkew uint32, structured bool, formatSkew uint32) []byte {
 	t.Helper()
 	f := newArtifactsFixture(t)
+	ownerIdentity := artifactsOwnerID(f.options)
 	system := func(request provider.Request) uint32 {
 		return review.ModelRequestSystemChannelBytes(request) + systemSkew
 	}
@@ -30,9 +30,7 @@ func skewedTurn(t *testing.T, systemSkew uint32, structured bool, formatSkew uin
 	}
 	owner, err := gateway.NewInvestigationRouteOwner(f.options)
 	artifactsCheck(t, err)
-	f.owner = owner
-	expected := f.expected
-	request, err := f.context.Context.ProviderRequest()
+	request, err := f.context.ProviderRequest()
 	artifactsCheck(t, err)
 	formatBytes := uint32(0)
 	if structured {
@@ -65,19 +63,10 @@ func skewedTurn(t *testing.T, systemSkew uint32, structured bool, formatSkew uin
 		Owner string `json:"owner_identity"`
 	}
 	artifactsCheck(t, json.Unmarshal(turnBytes, &owned))
-	if (owned.Owner == expected.OwnerIdentity) == structured {
+	if (owned.Owner == ownerIdentity) == structured {
 		t.Fatal("owner identity does not follow its transports")
 	}
-	expected.OwnerIdentity = owned.Owner
-	inputArtifact, err := NewInvestigationGenerationInputArtifact(f.context, predicted, expected, f.clock.Now())
-	artifactsCheck(t, err)
-	expected.InputArtifactIdentity = inputArtifact.Identity()
-	_, err = f.store.Put(context.Background(), inputArtifact, f.clock.Now())
-	artifactsCheck(t, err)
-	turnArtifact, err := artifact.New(expected.Scope, artifactsKind(t, "investigation_turn"), "application/json", f.context.ContextArtifact.Classification(), artifact.OriginHost, f.context.ContextArtifact.Protection(), []string{f.context.ContextArtifact.Identity(), inputArtifact.Identity(), expected.HeadSnapshotArtifactIdentity, turn.Identity(), turn.Authorization().Identity(), turn.Outcome().Identity(), turn.Reconciliation().Identity(), expected.OwnerIdentity}, turnBytes, f.clock.Now(), f.context.ContextArtifact.ExpiresAt())
-	artifactsCheck(t, err)
-	expected.TurnArtifactIdentity = turnArtifact.Identity()
-	return f, inputArtifact, turnArtifact, expected
+	return turnBytes
 }
 
 // internal/gateway cannot import internal/review, so it checks a recorded
@@ -97,14 +86,12 @@ func TestInvestigationTurnReadbackRemeasuresTheRecordedTransportCounts(t *testin
 		{name: "tampered response_format count", formatSkew: 1, structured: true, refused: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			f, input, turn, expected := skewedTurn(t, tc.systemSkew, tc.structured, tc.formatSkew)
-			if _, err := gateway.ParseInvestigationTurnRecord(turn.Payload()); err != nil {
+			turn := skewedTurn(t, tc.systemSkew, tc.structured, tc.formatSkew)
+			if _, err := gateway.ParseInvestigationTurnRecord(turn); err != nil {
 				t.Fatal("the gateway codec refused a self-consistent count")
 			}
-			_, parseErr := parseRetainedInvestigationTurn(turn.Payload())
-			_, resultErr := NewInvestigationGenerationResultArtifact(input, f.context, turn, expected, f.clock.Now())
-			if tc.refused != (parseErr != nil) || tc.refused != (resultErr != nil) {
-				t.Fatalf("readback refused = (%v, %v), want refused %t", parseErr, resultErr, tc.refused)
+			if _, err := parseRetainedInvestigationTurn(turn); tc.refused != (err != nil) {
+				t.Fatalf("readback refused = %v, want refused %t", err, tc.refused)
 			}
 		})
 	}

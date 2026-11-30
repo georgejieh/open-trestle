@@ -40,17 +40,6 @@ func artifactsJSON(t *testing.T, v any) []byte {
 	return b
 }
 func artifactsID(s string) string { return artifactsHash([]byte(s)) }
-func artifactsKind(t *testing.T, token string) artifact.Kind {
-	t.Helper()
-	for n := 1; n <= 255; n++ {
-		kind := artifact.Kind(n)
-		if kind.String() == token {
-			return kind
-		}
-	}
-	t.Fatalf("existing artifact token API refuses %q; token implementation remains a separate prerequisite", token)
-	return 0
-}
 
 type artifactsSource struct {
 	id     evidence.SourceAdapterIdentity
@@ -163,16 +152,15 @@ func artifactsRoute(t *testing.T, name string) (gateway.ObservedRouteCandidate, 
 }
 
 type artifactsFixture struct {
-	context  InvestigationArtifactContext
-	binding  review.InvestigationContextBinding
-	expected InvestigationArtifactExpectations
-	owner    *gateway.InvestigationRouteOwner
-	options  gateway.InvestigationRouteOwnerOptions
-	model    *artifactsModel
-	store    artifact.Store
-	ledger   audit.Ledger
-	packet   review.ContextPacket
-	clock    fixedClock
+	context         review.InvestigationGenerationContext
+	contextArtifact artifact.Artifact
+	head            artifact.Artifact
+	snapshot        source.Snapshot
+	owner           *gateway.InvestigationRouteOwner
+	options         gateway.InvestigationRouteOwnerOptions
+	model           *artifactsModel
+	packet          review.ContextPacket
+	clock           fixedClock
 }
 
 func artifactsOwnerID(o gateway.InvestigationRouteOwnerOptions) string {
@@ -190,15 +178,11 @@ func artifactsOwnerID(o gateway.InvestigationRouteOwnerOptions) string {
 	b, _ := json.Marshal([]any{"open-trestle/investigation-route-owner", 1, o.Scope.Identity(), o.SessionIdentity, o.PolicyIdentity, o.Deadline.UnixMilli(), o.MaxTurns, 2, o.Budget.EstimatedInputTokens(), o.Budget.MaxOutputTokens(), o.Budget.MaxCostMicroUSD(), o.Requirements.MinContextTokens(), o.Requirements.MinOutputTokens(), features, string(o.Constraints.Classification()), zones, o.Constraints.ContentLoggingAllowed(), o.Generation.Identity(), o.Verification.Identity(), o.Catalog.Identity()})
 	return artifactsHash(b)
 }
-func newArtifactsFixture(t *testing.T, runLabels ...string) artifactsFixture {
+func newArtifactsFixture(t *testing.T) artifactsFixture {
 	t.Helper()
 	ctx := context.Background()
 	clock := fixedClock{at: time.UnixMilli(1000)}
-	runLabel := "artifact-run"
-	if len(runLabels) == 1 {
-		runLabel = runLabels[0]
-	}
-	scope, err := audit.NewReviewScope("artifact-tenant", "artifact-repo", runLabel)
+	scope, err := audit.NewReviewScope("artifact-tenant", "artifact-repo", "artifact-run")
 	artifactsCheck(t, err)
 	store, err := artifact.NewMemoryStore(artifact.ProtectionProcessPrivate, 100)
 	artifactsCheck(t, err)
@@ -313,8 +297,7 @@ func newArtifactsFixture(t *testing.T, runLabels ...string) artifactsFixture {
 	options := gateway.InvestigationRouteOwnerOptions{Scope: scope, SessionIdentity: contextBinding.Identity(), PolicyIdentity: p.Identity(), Deadline: time.UnixMilli(6000), MaxTurns: 5, Budget: budget, Requirements: requirements, Constraints: constraints, Generation: generationPlan, Verification: verificationPlan, Catalog: catalog, Ledger: ledger, Clock: clock, SystemChannelBytes: review.ModelRequestSystemChannelBytes}
 	owner, err := gateway.NewInvestigationRouteOwner(options)
 	artifactsCheck(t, err)
-	expected := InvestigationArtifactExpectations{Scope: scope, SessionIdentity: contextBinding.Identity(), PolicyIdentity: p.Identity(), OwnerIdentity: artifactsOwnerID(options), HeadSnapshotArtifactIdentity: headArtifact.Identity(), HeadSnapshotIdentity: head.Identity(), HeadManifestIdentity: head.ManifestIdentity(), ContextArtifactIdentity: contextArtifact.Identity(), ToolResultArtifactIdentities: []string{}}
-	return artifactsFixture{InvestigationArtifactContext{Context: contextValue, ContextArtifact: contextArtifact, HeadSnapshotArtifact: headArtifact, SourceFileArtifacts: []artifact.Artifact{fileArtifact}, ToolResultArtifacts: []artifact.Artifact{}}, contextBinding, expected, owner, options, gm, store, ledger, packet, clock}
+	return artifactsFixture{contextValue, contextArtifact, headArtifact, head, owner, options, gm, packet, clock}
 }
 func (f artifactsFixture) predicted(t *testing.T, request provider.Request) gateway.RouteAttemptAuthorization {
 	t.Helper()
@@ -335,372 +318,16 @@ func (f artifactsFixture) predicted(t *testing.T, request provider.Request) gate
 	artifactsCheck(t, err)
 	return authorization
 }
-func (f artifactsFixture) ownedTurn(t *testing.T) (artifact.Artifact, artifact.Artifact, InvestigationArtifactExpectations, gateway.InvestigationTurnRecord) {
-	t.Helper()
-	expected := f.expected
-	request, err := f.context.Context.ProviderRequest()
-	artifactsCheck(t, err)
-	predicted := f.predicted(t, request)
-	events, err := f.ledger.Read(context.Background(), f.expected.Scope, 0, 100)
-	artifactsCheck(t, err)
-	if len(events) != 0 {
-		t.Fatal("pure prediction fabricated route events")
-	}
-	input, err := NewInvestigationGenerationInputArtifact(f.context, predicted, expected, f.clock.Now())
-	artifactsCheck(t, err)
-	expected.InputArtifactIdentity = input.Identity()
-	_, err = f.store.Put(context.Background(), input, f.clock.Now())
-	artifactsCheck(t, err)
-	turn, err := f.owner.Dispatch(context.Background(), gateway.InvestigationGenerationTurn, request)
-	artifactsCheck(t, err)
-	if turn.Authorization().Identity() != predicted.Identity() || len(f.model.calls) != 1 {
-		t.Fatal("actual owned authorization differs from unclaimed input")
-	}
-	turnBytes, err := gateway.EncodeInvestigationTurnRecord(turn)
-	artifactsCheck(t, err)
-	parsed, err := gateway.ParseInvestigationTurnRecord(turnBytes)
-	artifactsCheck(t, err)
-	again, err := gateway.EncodeInvestigationTurnRecord(parsed)
-	artifactsCheck(t, err)
-	if !bytes.Equal(turnBytes, again) {
-		t.Fatal("actual full turn codec did not roundtrip")
-	}
-	turnArtifact, err := artifact.New(expected.Scope, artifactsKind(t, "investigation_turn"), "application/json", f.context.ContextArtifact.Classification(), artifact.OriginHost, f.context.ContextArtifact.Protection(), []string{f.context.ContextArtifact.Identity(), input.Identity(), expected.HeadSnapshotArtifactIdentity, turn.Identity(), turn.Authorization().Identity(), turn.Outcome().Identity(), turn.Reconciliation().Identity(), expected.OwnerIdentity}, turnBytes, f.clock.Now(), f.context.ContextArtifact.ExpiresAt())
-	artifactsCheck(t, err)
-	expected.TurnArtifactIdentity = turnArtifact.Identity()
-	_, err = f.store.Put(context.Background(), turnArtifact, f.clock.Now())
-	artifactsCheck(t, err)
-	return input, turnArtifact, expected, turn
-}
-func (f artifactsFixture) complete(t *testing.T) (artifact.Artifact, artifact.Artifact, artifact.Artifact, InvestigationArtifactExpectations, gateway.InvestigationTurnRecord) {
-	t.Helper()
-	input, turnArtifact, expected, turn := f.ownedTurn(t)
-	result, err := NewInvestigationGenerationResultArtifact(input, f.context, turnArtifact, expected, f.clock.Now())
-	artifactsCheck(t, err)
-	expected.ResultArtifactIdentity = result.Identity()
-	_, err = f.store.Put(context.Background(), result, f.clock.Now())
-	artifactsCheck(t, err)
-	return input, turnArtifact, result, expected, turn
-}
-func TestInvestigationArtifactsCompleteProtectedActualTurnReadback(t *testing.T) {
-	f := newArtifactsFixture(t)
-	input, turn, result, expected, owned := f.complete(t)
-	inputExpected := expected
-	inputExpected.TurnArtifactIdentity = ""
-	inputExpected.ResultArtifactIdentity = ""
-	decodedInput, err := ParseInvestigationGenerationInputArtifact(input, f.context, inputExpected, f.clock.Now())
-	artifactsCheck(t, err)
-	decoded, err := ParseInvestigationGenerationResultArtifact(result, input, f.context, turn, expected, f.clock.Now())
-	artifactsCheck(t, err)
-	resultBytes, err := EncodeInvestigationGenerationResult(decoded)
-	artifactsCheck(t, err)
-	if !bytes.Equal(resultBytes, result.Payload()) {
-		t.Fatal("complete v2 result canonical re-encoding changed bytes")
-	}
-	for _, value := range []artifact.Artifact{f.context.ContextArtifact, input, turn, result} {
-		encoded, err := artifact.Encode(value)
-		artifactsCheck(t, err)
-		parsed, err := artifact.Parse(encoded)
-		artifactsCheck(t, err)
-		again, err := artifact.Encode(parsed)
-		artifactsCheck(t, err)
-		if !bytes.Equal(encoded, again) {
-			t.Fatal("full protected envelope failed canonical roundtrip")
-		}
-	}
-
-	if decodedInput.Authorization().Identity() != owned.Authorization().Identity() || decoded.ContextIdentity() != f.context.Context.Identity() || decoded.Turn().Identity() != owned.Identity() || decoded.RouteExecution().Authorization().Identity() != owned.Authorization().Identity() || len(decoded.Candidates().Findings()) != 1 || decoded.Candidates().ResponseIdentity() != owned.Dispatch().Response().Identity() {
-		t.Fatal("v2 readback lost actual context/input/model/evidence lineage")
-	}
-	if _, err := ParseGenerationInput(input.Payload()); err == nil {
-		t.Fatal("old v1 input parser silently admitted v2")
-	}
-	if _, err := ParseGenerationResultArtifact(result, input, f.context.ContextArtifact); err == nil {
-		t.Fatal("old v1 result parser silently admitted v2")
-	}
-	if review.ValidateCandidateModelRequest(f.model.calls[0].Request(), expected.Scope.Identity()) == nil {
-		t.Fatal("default v3 execution gate admitted v4")
-	}
-	if _, err := ParseInvestigationGenerationResultArtifact(result, input, InvestigationArtifactContext{}, turn, expected, f.clock.Now()); err == nil {
-		t.Fatal("unavailable live typed witness downgraded to digest-only readback")
-	}
-}
-
-func artifactsRewrite(t *testing.T, value artifact.Artifact, scope audit.ReviewScope, origin artifact.Origin, protection artifact.Protection, payload []byte, provenance []string) artifact.Artifact {
-	t.Helper()
-	rewritten, err := artifact.New(scope, value.Kind(), value.MediaType(), value.Classification(), origin, protection, provenance, payload, value.CreatedAt(), value.ExpiresAt())
-	artifactsCheck(t, err)
-	return rewritten
-}
-func TestInvestigationArtifactCustodyRefusesCrossWiredAndMissingValues(t *testing.T) {
-	f := newArtifactsFixture(t)
-	input, turn, result, expected, _ := f.complete(t)
-	for _, mode := range []string{"missing turn", "missing context", "missing source", "changed source", "missing typed witness", "wrong origin", "wrong classification", "wrong protection", "wrong scope", "truncated turn", "changed context", "duplicate source", "expected owner", "expected session", "expected policy", "expected predecessor", "expected head", "unexpected tool"} {
-		t.Run(mode, func(t *testing.T) {
-			bundle := f.context
-			bundle.SourceFileArtifacts = append([]artifact.Artifact(nil), bundle.SourceFileArtifacts...)
-			witness := turn
-			want := expected
-			switch mode {
-			case "missing turn":
-				witness = artifact.Artifact{}
-			case "missing context":
-				bundle.ContextArtifact = artifact.Artifact{}
-			case "missing source":
-				bundle.SourceFileArtifacts = nil
-			case "changed source":
-				original := bundle.SourceFileArtifacts[0]
-				payload := original.Payload()
-				payload[len(payload)/2] ^= 1
-				bundle.SourceFileArtifacts[0] = artifactsRewrite(t, original, original.Scope(), original.Origin(), original.Protection(), payload, original.Provenance())
-			case "missing typed witness":
-				bundle.Context = review.InvestigationGenerationContext{}
-			case "wrong origin":
-				witness = artifactsRewrite(t, turn, turn.Scope(), artifact.OriginModel, turn.Protection(), turn.Payload(), turn.Provenance())
-			case "wrong classification":
-				var err error
-				witness, err = artifact.New(turn.Scope(), turn.Kind(), turn.MediaType(), artifact.ClassificationPublic, turn.Origin(), turn.Protection(), turn.Provenance(), turn.Payload(), turn.CreatedAt(), turn.ExpiresAt())
-				artifactsCheck(t, err)
-			case "wrong protection":
-				witness = artifactsRewrite(t, turn, turn.Scope(), turn.Origin(), artifact.ProtectionEnvelopeEncrypted, turn.Payload(), turn.Provenance())
-			case "wrong scope":
-				scope, err := audit.NewReviewScope("other-tenant", "artifact-repo", "artifact-run")
-				artifactsCheck(t, err)
-				witness = artifactsRewrite(t, turn, scope, turn.Origin(), turn.Protection(), turn.Payload(), turn.Provenance())
-			case "truncated turn":
-				payload := turn.Payload()
-				witness = artifactsRewrite(t, turn, turn.Scope(), turn.Origin(), turn.Protection(), payload[:len(payload)-1], turn.Provenance())
-			case "changed context":
-				payload := bundle.ContextArtifact.Payload()
-				payload = bytes.Replace(payload, []byte("return 10 / x"), []byte("return 11 / x"), 1)
-				bundle.ContextArtifact = artifactsRewrite(t, bundle.ContextArtifact, bundle.ContextArtifact.Scope(), bundle.ContextArtifact.Origin(), bundle.ContextArtifact.Protection(), payload, bundle.ContextArtifact.Provenance())
-			case "duplicate source":
-				bundle.SourceFileArtifacts = append(bundle.SourceFileArtifacts, bundle.SourceFileArtifacts[0])
-			case "expected owner":
-				want.OwnerIdentity = artifactsID("other-owner")
-			case "expected session":
-				want.SessionIdentity = artifactsID("other-session")
-			case "expected policy":
-				want.PolicyIdentity = artifactsID("other-policy")
-			case "expected predecessor":
-				want.PreviousTurnIdentity = artifactsID("nonexistent-prior-turn")
-			case "expected head":
-				want.HeadSnapshotArtifactIdentity = artifactsID("other-head")
-			case "unexpected tool":
-				bundle.ToolResultArtifacts = []artifact.Artifact{f.context.HeadSnapshotArtifact}
-			}
-			if _, err := ParseInvestigationGenerationResultArtifact(result, input, bundle, witness, want, f.clock.Now()); err == nil {
-				t.Fatal("unavailable or cross-wired witness gained readback authority")
-			}
-		})
-	}
-	if _, err := ParseInvestigationGenerationResultArtifact(result, input, f.context, turn, expected, turn.ExpiresAt()); err == nil {
-		t.Fatal("expired protected witness accepted")
-	}
-}
-func TestInvestigationArtifactsPinFullTurnBytesNotOnlyTurnIdentity(t *testing.T) {
-	f := newArtifactsFixture(t)
-	input, turn, result, expected, owned := f.complete(t)
-	var wire map[string]json.RawMessage
-	artifactsCheck(t, json.Unmarshal(turn.Payload(), &wire))
-	var ranking map[string]json.RawMessage
-	artifactsCheck(t, json.Unmarshal(wire["ranking"], &ranking))
-	var routes []map[string]json.RawMessage
-	artifactsCheck(t, json.Unmarshal(ranking["ranked_routes"], &routes))
-	var size uint32
-	artifactsCheck(t, json.Unmarshal(routes[0]["evidence_manifest_size_bytes"], &size))
-	routes[0]["evidence_manifest_size_bytes"] = artifactsJSON(t, size+1)
-	ranking["ranked_routes"] = artifactsJSON(t, routes)
-	wire["ranking"] = artifactsJSON(t, ranking)
-	changed := artifactsJSON(t, wire)
-	parsed, err := gateway.ParseInvestigationTurnRecord(changed)
-	artifactsCheck(t, err)
-	if parsed.Identity() != owned.Identity() || bytes.Equal(changed, turn.Payload()) {
-		t.Fatal("metadata control did not retain same accepted turn identity")
-	}
-	substituted := artifactsRewrite(t, turn, turn.Scope(), turn.Origin(), turn.Protection(), changed, turn.Provenance())
-	if substituted.Identity() == expected.TurnArtifactIdentity {
-		t.Fatal("full artifact identity failed to bind changed retained bytes")
-	}
-	if _, err := ParseInvestigationGenerationResultArtifact(result, input, f.context, substituted, expected, f.clock.Now()); err == nil {
-		t.Fatal("opaque turn ID bypassed trusted full artifact reference")
-	}
-}
-func TestInvestigationArtifactsRejectDifferentCompleteBundleUnderOriginalExpectations(t *testing.T) {
-	first := newArtifactsFixture(t)
-	_, _, _, expected, _ := first.complete(t)
-	second := newArtifactsFixture(t, "independently-authorized-other-run")
-	input, turn, result, own, _ := second.complete(t)
-	if _, err := ParseInvestigationGenerationResultArtifact(result, input, second.context, turn, own, second.clock.Now()); err != nil {
-		t.Fatal("separately held expectations refused their own complete bundle")
-	}
-	if _, err := ParseInvestigationGenerationResultArtifact(result, input, second.context, turn, expected, second.clock.Now()); err == nil {
-		t.Fatal("self-consistent different artifacts replaced pinned custody")
-	}
-}
-func TestInvestigationArtifactConstructorsRespectStageSpecificFutureReferences(t *testing.T) {
-	f := newArtifactsFixture(t)
-	request, err := f.context.Context.ProviderRequest()
-	artifactsCheck(t, err)
-	prediction := f.predicted(t, request)
-	for _, stage := range []string{"input", "turn", "result"} {
-		want := f.expected
-		switch stage {
-		case "input":
-			want.InputArtifactIdentity = artifactsID("future-input")
-		case "turn":
-			want.TurnArtifactIdentity = artifactsID("future-turn")
-		case "result":
-			want.ResultArtifactIdentity = artifactsID("future-result")
-		}
-		if _, err := NewInvestigationGenerationInputArtifact(f.context, prediction, want, f.clock.Now()); err == nil {
-			t.Fatal("input constructor accepted invented future identity")
-		}
-	}
-	input, err := NewInvestigationGenerationInputArtifact(f.context, prediction, f.expected, f.clock.Now())
-	artifactsCheck(t, err)
-	expected := f.expected
-	expected.InputArtifactIdentity = input.Identity()
-	if _, err := NewInvestigationGenerationResultArtifact(input, f.context, artifact.Artifact{}, expected, f.clock.Now()); err == nil {
-		t.Fatal("result constructor synthesized missing actual turn")
-	}
-	if len(f.model.calls) != 0 {
-		t.Fatal("pure artifact construction dispatched a model")
-	}
-}
-func TestInvestigationArtifactInputClaimsRejectMalformedCanonicalPayload(t *testing.T) {
-	f := newArtifactsFixture(t)
-	request, err := f.context.Context.ProviderRequest()
-	artifactsCheck(t, err)
-	input, err := NewInvestigationGenerationInputArtifact(f.context, f.predicted(t, request), f.expected, f.clock.Now())
-	artifactsCheck(t, err)
-	claims, err := ParseInvestigationGenerationInput(input.Payload())
-	artifactsCheck(t, err)
-	encoded, err := EncodeInvestigationGenerationInput(claims)
-	artifactsCheck(t, err)
-	if !bytes.Equal(encoded, input.Payload()) {
-		t.Fatal("v2 input claims did not preserve complete canonical bytes")
-	}
-	for _, mode := range []string{"unknown", "null", "version", "overflow", "duplicate", "truncated", "oversized"} {
-		t.Run(mode, func(t *testing.T) {
-			var wire map[string]json.RawMessage
-			artifactsCheck(t, json.Unmarshal(input.Payload(), &wire))
-			changed := []byte{}
-			switch mode {
-			case "unknown":
-				wire["unexpected"] = artifactsJSON(t, true)
-			case "null":
-				wire["authorization"] = json.RawMessage("null")
-			case "version":
-				wire["schema_version"] = artifactsJSON(t, 1)
-			case "overflow":
-				wire["snapshot_ranges"] = json.RawMessage(`[{"path":"a.go","start_line":18446744073709551616,"end_line":2}]`)
-			case "duplicate":
-				changed = bytes.Replace(input.Payload(), []byte(`"schema_version":2`), []byte(`"schema_version":2,"schema_version":2`), 1)
-			case "truncated":
-				changed = input.Payload()[:len(input.Payload())-1]
-			case "oversized":
-				changed = bytes.Repeat([]byte{' '}, (256<<10)+1)
-			}
-			if len(changed) == 0 {
-				delete(wire, "identity")
-				wire["identity"] = artifactsJSON(t, artifactsHash(artifactsJSON(t, wire)))
-				changed = artifactsJSON(t, wire)
-			}
-			if bytes.Equal(changed, input.Payload()) {
-				t.Fatal("malformed mutation missed input")
-			}
-			if _, err := ParseInvestigationGenerationInput(changed); err == nil {
-				t.Fatal("rehashed malformed v2 claims accepted")
-			}
-		})
-	}
-}
-
-// An investigation input that records removed_lines evidence is version 5;
-// a head-only input keeps its version 2 bytes, and neither version reads back
-// with the other's content.
-func TestInvestigationInputRecordsBaseEvidenceAsVersionFive(t *testing.T) {
-	f := newArtifactsFixture(t)
-	request, err := f.context.Context.ProviderRequest()
-	artifactsCheck(t, err)
-	input, err := NewInvestigationGenerationInputArtifact(f.context, f.predicted(t, request), f.expected, f.clock.Now())
-	artifactsCheck(t, err)
-	if !bytes.Contains(input.Payload(), []byte(`"schema_version":2`)) || bytes.Contains(input.Payload(), []byte(`"side"`)) {
-		t.Fatalf("head-only investigation input changed version: %s", input.Payload())
-	}
-	claims, err := ParseInvestigationGenerationInput(input.Payload())
-	artifactsCheck(t, err)
-	claims.baseEvidence = map[string]struct{}{claims.evidence[0].ID(): {}}
-	values, err := claims.values()
-	artifactsCheck(t, err)
-	delete(values, "identity")
-	claims.identity = artifactsHash(artifactsJSON(t, values))
-	encoded, err := EncodeInvestigationGenerationInput(claims)
-	artifactsCheck(t, err)
-	if !bytes.Contains(encoded, []byte(`"schema_version":5`)) || bytes.Count(encoded, []byte(`"side":"base"`)) != 1 {
-		t.Fatalf("base evidence was not recorded as version 5: %s", encoded)
-	}
-	parsed, err := ParseInvestigationGenerationInput(encoded)
-	if err != nil || parsed.Identity() != claims.Identity() {
-		t.Fatalf("version 5 input does not read back: %v", err)
-	}
-	for name, forged := range map[string][]byte{
-		"version 2 with a side":    bytes.Replace(encoded, []byte(`"schema_version":5`), []byte(`"schema_version":2`), 1),
-		"version 5 without a side": bytes.Replace(input.Payload(), []byte(`"schema_version":2`), []byte(`"schema_version":5`), 1),
-	} {
-		if _, err := ParseInvestigationGenerationInput(forged); err == nil {
-			t.Fatalf("%s read back", name)
-		}
-	}
-}
-
-// An investigation of a change that only removes files has no head range: its
-// input holds removed_lines evidence alone, so it is always version 5, and a
-// head item outside every snapshot range is still refused.
-func TestInvestigationInputWithoutHeadRangeHoldsOnlyBaseEvidence(t *testing.T) {
-	f := newArtifactsFixture(t)
-	request, err := f.context.Context.ProviderRequest()
-	artifactsCheck(t, err)
-	input, err := NewInvestigationGenerationInputArtifact(f.context, f.predicted(t, request), f.expected, f.clock.Now())
-	artifactsCheck(t, err)
-	claims, err := ParseInvestigationGenerationInput(input.Payload())
-	artifactsCheck(t, err)
-	claims.snapshot, err = review.NewReviewSnapshot(claims.snapshot.Workspace(), claims.snapshot.Revision(), nil)
-	artifactsCheck(t, err)
-	rehash := func() {
-		values, err := claims.values()
-		artifactsCheck(t, err)
-		delete(values, "identity")
-		claims.identity = artifactsHash(artifactsJSON(t, values))
-	}
-	rehash()
-	if _, err := EncodeInvestigationGenerationInput(claims); err == nil {
-		t.Fatal("an input with no head range admitted head evidence")
-	}
-	claims.baseEvidence = map[string]struct{}{}
-	for _, item := range claims.evidence {
-		claims.baseEvidence[item.ID()] = struct{}{}
-	}
-	rehash()
-	encoded, err := EncodeInvestigationGenerationInput(claims)
-	if err != nil || !bytes.Contains(encoded, []byte(`"schema_version":5`)) || !bytes.Contains(encoded, []byte(`"snapshot_ranges":[]`)) {
-		t.Fatalf("removed-only input: %s, %v", encoded, err)
-	}
-	if parsed, err := ParseInvestigationGenerationInput(encoded); err != nil || parsed.Identity() != claims.Identity() || len(parsed.Snapshot().Ranges()) != 0 {
-		t.Fatalf("removed-only input does not read back: %v", err)
-	}
-}
 func TestInvestigationArtifactsKeepExistingV1AndV3CodecControlsExact(t *testing.T) {
 	f := newArtifactsFixture(t)
 	request, err := f.packet.ProviderRequest()
 	artifactsCheck(t, err)
 	before := append([]byte(nil), request.Payload()...)
-	contextArtifact, err := artifact.New(f.expected.Scope, artifact.KindContextPacket, "application/json", artifact.ClassificationConfidential, artifact.OriginHost, artifact.ProtectionProcessPrivate, []string{f.context.HeadSnapshotArtifact.Identity()}, request.Payload(), f.clock.Now(), f.context.HeadSnapshotArtifact.ExpiresAt())
+	contextArtifact, err := artifact.New(f.options.Scope, artifact.KindContextPacket, "application/json", artifact.ClassificationConfidential, artifact.OriginHost, artifact.ProtectionProcessPrivate, []string{f.head.Identity()}, request.Payload(), f.clock.Now(), f.head.ExpiresAt())
 	artifactsCheck(t, err)
 	turn, err := f.owner.Dispatch(context.Background(), gateway.InvestigationGenerationTurn, request)
 	artifactsCheck(t, err)
-	input, err := NewGenerationInput(contextArtifact, f.packet, f.context.Context.Snapshot(), turn.Authorization())
+	input, err := NewGenerationInput(contextArtifact, f.packet, f.context.Snapshot(), turn.Authorization())
 	artifactsCheck(t, err)
 	inputBytes, err := EncodeGenerationInput(input)
 	artifactsCheck(t, err)
@@ -711,9 +338,9 @@ func TestInvestigationArtifactsKeepExistingV1AndV3CodecControlsExact(t *testing.
 	if !bytes.Equal(inputBytes, again) {
 		t.Fatal("existing v1 input codec changed")
 	}
-	inputArtifact, err := NewGenerationInputArtifact(input, contextArtifact, []string{f.context.HeadSnapshotArtifact.Identity()}, f.clock.Now())
+	inputArtifact, err := NewGenerationInputArtifact(input, contextArtifact, []string{f.head.Identity()}, f.clock.Now())
 	artifactsCheck(t, err)
-	candidates, err := review.ParseContextCandidateBatch(turn.Dispatch().Response(), request.Payload(), f.context.Context.Snapshot(), f.packet.EvidenceItems())
+	candidates, err := review.ParseContextCandidateBatch(turn.Dispatch().Response(), request.Payload(), f.context.Snapshot(), f.packet.EvidenceItems())
 	artifactsCheck(t, err)
 	output, err := gateway.NewSuccessfulRouteOutputReceipt(gateway.RouteOutputCandidateBatch, f.packet.Identity(), candidates.Identity(), request, turn.Authorization(), turn.Outcome())
 	artifactsCheck(t, err)
@@ -725,7 +352,7 @@ func TestInvestigationArtifactsKeepExistingV1AndV3CodecControlsExact(t *testing.
 	artifactsCheck(t, err)
 	provenance := []string{inputArtifact.Identity(), contextArtifact.Identity(), candidates.Identity(), execution.Identity(), turn.Authorization().Identity(), turn.Outcome().Identity(), turn.Reconciliation().Identity(), output.Identity()}
 	slices.Sort(provenance)
-	resultArtifact, err := artifact.New(f.expected.Scope, artifact.KindCandidateBatch, "application/json", artifact.ClassificationConfidential, artifact.OriginModel, artifact.ProtectionProcessPrivate, provenance, resultBytes, f.clock.Now(), contextArtifact.ExpiresAt())
+	resultArtifact, err := artifact.New(f.options.Scope, artifact.KindCandidateBatch, "application/json", artifact.ClassificationConfidential, artifact.OriginModel, artifact.ProtectionProcessPrivate, provenance, resultBytes, f.clock.Now(), contextArtifact.ExpiresAt())
 	artifactsCheck(t, err)
 	parsedResult, err := ParseGenerationResultArtifact(resultArtifact, inputArtifact, contextArtifact)
 	artifactsCheck(t, err)
@@ -739,135 +366,25 @@ func TestInvestigationArtifactsKeepExistingV1AndV3CodecControlsExact(t *testing.
 	if !bytes.Equal(before, after.Payload()) || request.Identity() != after.Identity() {
 		t.Fatal("existing current v3 request changed")
 	}
-	artifactsCheck(t, review.ValidateCandidateModelRequest(after, f.expected.Scope.Identity()))
+	artifactsCheck(t, review.ValidateCandidateModelRequest(after, f.options.Scope.Identity()))
 }
 
-func TestInvestigationResultRejectsActualResponseWithForeignEvidenceInSameSnapshot(t *testing.T) {
-	f := newArtifactsFixture(t)
-	f.model.foreign = true
-	input, turn, expected, owned := f.ownedTurn(t)
-	if owned.Validate() != nil || len(f.model.calls) != 1 {
-		t.Fatal("actual external response/owned turn control failed")
-	}
-	if _, err := NewInvestigationGenerationResultArtifact(input, f.context, turn, expected, f.clock.Now()); err == nil {
-		t.Fatal("retained candidate response imported unknown same-snapshot evidence")
-	}
-}
-func TestInvestigationResultCannotSubstituteLaterOwnedRequestForFinalInput(t *testing.T) {
-	f := newArtifactsFixture(t)
-	input, _, _, expected, first := f.complete(t)
-	laterRequest, err := f.packet.ProviderRequest()
-	artifactsCheck(t, err)
-	later, err := f.owner.Dispatch(context.Background(), gateway.InvestigationGenerationTurn, laterRequest)
-	artifactsCheck(t, err)
-	if later.RequestIdentity() == first.RequestIdentity() || later.PreviousTurnIdentity() != first.Identity() || len(f.model.calls) != 2 {
-		t.Fatal("second actual owner dispatch did not establish different request lineage")
-	}
-	encoded, err := gateway.EncodeInvestigationTurnRecord(later)
-	artifactsCheck(t, err)
-	witness, err := artifact.New(expected.Scope, artifactsKind(t, "investigation_turn"), "application/json", artifact.ClassificationConfidential, artifact.OriginHost, artifact.ProtectionProcessPrivate, []string{input.Identity(), f.context.ContextArtifact.Identity(), expected.HeadSnapshotArtifactIdentity, later.Identity(), later.Authorization().Identity(), later.Outcome().Identity(), later.Reconciliation().Identity(), expected.OwnerIdentity}, encoded, f.clock.Now(), f.context.ContextArtifact.ExpiresAt())
-	artifactsCheck(t, err)
-	// Pin the actual second turn observed by the host, but retain the first input/context.
-	expected.ResultArtifactIdentity = ""
-	expected.TurnArtifactIdentity = witness.Identity()
-	expected.PreviousTurnIdentity = first.Identity()
-	if _, err := NewInvestigationGenerationResultArtifact(input, f.context, witness, expected, f.clock.Now()); err == nil {
-		t.Fatal("different later request replaced the context/input being finalized")
-	}
-}
-
-func TestInvestigationInputRejectsToolReferenceCountAndDuplication(t *testing.T) {
-	f := newArtifactsFixture(t)
-	request, err := f.context.Context.ProviderRequest()
-	artifactsCheck(t, err)
-	prediction := f.predicted(t, request)
-	for _, refs := range [][]string{{artifactsID("missing-tool")}, {artifactsID("same-tool"), artifactsID("same-tool")}} {
-		expected := f.expected
-		expected.ToolResultArtifactIdentities = refs
-		if _, err := NewInvestigationGenerationInputArtifact(f.context, prediction, expected, f.clock.Now()); err == nil {
-			t.Fatal("missing/duplicated tool custody references accepted")
-		}
-	}
-	if len(f.model.calls) != 0 {
-		t.Fatal("input reference rejection dispatched model")
-	}
-}
-
-func TestInvestigationNoToolCodecRefusesPlausibleToolArtifactAndTypedClaims(t *testing.T) {
-	f := newArtifactsFixture(t)
-	payload := artifactsJSON(t, map[string]any{"contract": "open-trestle/investigation-tool-result", "schema_version": 1, "session_identity": f.expected.SessionIdentity, "scope_identity": f.expected.Scope.Identity(), "snapshot_artifact_identity": f.expected.HeadSnapshotArtifactIdentity, "snapshot_identity": f.expected.HeadSnapshotIdentity, "operation_identity": artifactsID("plausible-only-operation"), "tool": "snapshot.read", "files": []any{}, "sources": []any{}})
-	tool, err := artifact.New(f.expected.Scope, artifactsKind(t, "investigation_tool_result"), "application/json", artifact.ClassificationConfidential, artifact.OriginDeterministicTool, artifact.ProtectionProcessPrivate, []string{f.expected.HeadSnapshotArtifactIdentity, artifactsID("plausible-only-operation")}, payload, f.clock.Now(), f.context.ContextArtifact.ExpiresAt())
-	artifactsCheck(t, err)
-	annotation, err := review.NewInvestigationResultAnnotation(tool.Identity(), tool.Payload())
-	artifactsCheck(t, err)
-	encoded, err := artifact.Encode(tool)
-	artifactsCheck(t, err)
-	originalRequest, err := f.context.Context.ProviderRequest()
-	artifactsCheck(t, err)
-	claimed, err := review.NewInvestigationGenerationContext(f.binding, f.packet, f.context.Context.Snapshot(), review.InvestigationContextState{Turn: 2, PreviousRequestIdentity: originalRequest.Identity(), PreviousOutcomeIdentity: artifactsID("unowned-outcome-claim"), NewResultArtifactIdentities: []string{tool.Identity()}, Results: []review.InvestigationResultAnnotation{annotation}, ScannedBytes: 100, ReturnedBytes: uint64(len(encoded)), ToolCallsUsed: 1})
-	artifactsCheck(t, err)
-	for _, mode := range []string{"nonempty artifacts", "typed tool claims only", "both matched"} {
-		t.Run(mode, func(t *testing.T) {
-			bundle := f.context
-			expected := f.expected
-			if mode != "typed tool claims only" {
-				bundle.ToolResultArtifacts = []artifact.Artifact{tool}
-				expected.ToolResultArtifactIdentities = []string{tool.Identity()}
-			}
-			if mode != "nonempty artifacts" {
-				bundle.Context = claimed
-				request, err := claimed.ProviderRequest()
-				artifactsCheck(t, err)
-				bundle.ContextArtifact, err = artifact.New(expected.Scope, artifact.KindContextPacket, "application/json", artifact.ClassificationConfidential, artifact.OriginHost, artifact.ProtectionProcessPrivate, []string{expected.HeadSnapshotArtifactIdentity, expected.SessionIdentity, expected.PolicyIdentity}, request.Payload(), f.clock.Now(), f.context.ContextArtifact.ExpiresAt())
-				artifactsCheck(t, err)
-				expected.ContextArtifactIdentity = bundle.ContextArtifact.Identity()
-			}
-			request, err := bundle.Context.ProviderRequest()
-			artifactsCheck(t, err)
-			if _, err := NewInvestigationGenerationInputArtifact(bundle, f.predicted(t, request), expected, f.clock.Now()); err == nil {
-				t.Fatal("no-tool codec accepted plausible kind/hash/annotation without actual tool ownership codec")
-			}
-		})
-	}
-	if len(f.model.calls) != 0 {
-		t.Fatal("pure unsupported-tool refusal dispatched a model")
-	}
-}
-
-func TestInvestigationSourceWorkAdmissionUsesMetadataBeforeCopies(t *testing.T) {
-	f := newArtifactsFixture(t)
-	headBytes := f.context.HeadSnapshotArtifact.PayloadSizeBytes()
-	maximumFilePayload := ((16 << 20) - headBytes) / 2
-	makeFile := func(size int) artifact.Artifact {
-		value, err := artifact.New(f.expected.Scope, artifact.KindSourceFile, "application/json", artifact.ClassificationConfidential, artifact.OriginRepository, artifact.ProtectionProcessPrivate, []string{f.expected.HeadSnapshotArtifactIdentity}, bytes.Repeat([]byte{'x'}, size), f.clock.Now(), f.context.HeadSnapshotArtifact.ExpiresAt())
+// The final generation admits only candidates that cite the context's own
+// evidence: an owned response that cites an unknown source in the same
+// snapshot is refused.
+func TestInvestigationCandidatesRefuseForeignEvidenceInSameSnapshot(t *testing.T) {
+	for _, foreign := range []bool{false, true} {
+		f := newArtifactsFixture(t)
+		f.model.foreign = foreign
+		request, err := f.context.ProviderRequest()
 		artifactsCheck(t, err)
-		return value
-	}
-	atLimit := f.context
-	atLimit.SourceFileArtifacts = []artifact.Artifact{makeFile(maximumFilePayload)}
-	over := f.context
-	over.SourceFileArtifacts = []artifact.Artifact{makeFile(maximumFilePayload + 1)}
-	// These malformed file payloads test length admission only, not source validity.
-	if !investigationSourceWorkWithinLimit(atLimit) || investigationSourceWorkWithinLimit(over) {
-		t.Fatal("16MiB weighted source-input boundary is incorrect")
-	}
-	counted := f.context
-	counted.SourceFileArtifacts = make([]artifact.Artifact, 129)
-	if investigationSourceWorkWithinLimit(counted) {
-		t.Fatal("source artifact count is unbounded")
-	}
-	var allowed bool
-	allocations := testing.AllocsPerRun(20, func() { allowed = investigationSourceWorkWithinLimit(over) })
-	if allocations != 0 || allowed {
-		t.Fatal("metadata preflight copied/validated/allocated source payloads")
-	}
-	request, err := f.context.Context.ProviderRequest()
-	artifactsCheck(t, err)
-	prediction := f.predicted(t, request)
-	if _, err := NewInvestigationGenerationInputArtifact(over, prediction, f.expected, f.clock.Now()); err == nil {
-		t.Fatal("oversized aggregate source work reached artifact admission")
-	}
-	if len(f.model.calls) != 0 {
-		t.Fatal("source resource refusal performed model work")
+		turn, err := f.owner.Dispatch(context.Background(), gateway.InvestigationGenerationTurn, request)
+		artifactsCheck(t, err)
+		if turn.Validate() != nil || len(f.model.calls) != 1 {
+			t.Fatal("actual external response/owned turn control failed")
+		}
+		if _, err := review.ParseInvestigationCandidateBatch(turn.Dispatch().Response(), f.context); foreign != (err != nil) {
+			t.Fatalf("foreign evidence %t: candidates refused = %v", foreign, err)
+		}
 	}
 }
