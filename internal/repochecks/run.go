@@ -161,7 +161,7 @@ func runCheck(ctx context.Context, machine host, input Input, check Check, trees
 		result.Reason = problem.reason("head")
 		return result
 	}
-	result.Ran, result.Framework = true, testFrameworks[check.Format]
+	result.Ran, result.Framework = true, check.AuthoredFramework()
 	compare(&result, [2][2]map[string]Outcome{base, head}, deletedTests(check, input.Scope, trees))
 	// A new diagnostic is shown with its head line.
 	for index, id := range result.NewFailures {

@@ -81,7 +81,7 @@ func ClassifyPath(filePath string) Role {
 		return RoleGenerated
 	}
 	language, analysable := syntaxanalysis.LanguageForPath(base)
-	if analysable && isTestFile(base, language) {
+	if syntaxanalysis.IsTestFile(base) {
 		return RoleTest
 	}
 	for _, d := range directories {
@@ -108,26 +108,6 @@ func ClassifyPath(filePath string) Role {
 		return RoleDocs
 	}
 	return RoleOther
-}
-
-// isTestFile applies each language's test file naming convention.
-func isTestFile(base string, language syntaxanalysis.Language) bool {
-	stem := strings.TrimSuffix(base, path.Ext(base))
-	switch language {
-	case syntaxanalysis.LanguageGo:
-		return strings.HasSuffix(base, "_test.go")
-	case syntaxanalysis.LanguagePython:
-		return strings.HasPrefix(stem, "test_") || strings.HasSuffix(stem, "_test") || base == "conftest.py"
-	case syntaxanalysis.LanguageJavaScript, syntaxanalysis.LanguageTypeScript, syntaxanalysis.LanguageTSX:
-		return strings.Contains(base, ".test.") || strings.Contains(base, ".spec.")
-	case syntaxanalysis.LanguageJava, syntaxanalysis.LanguageCSharp, syntaxanalysis.LanguageSwift, syntaxanalysis.LanguagePHP:
-		return strings.HasSuffix(stem, "Test") || strings.HasSuffix(stem, "Tests") || strings.HasSuffix(stem, "IT") || strings.HasSuffix(stem, "Spec")
-	case syntaxanalysis.LanguageRuby:
-		return strings.HasSuffix(stem, "_spec") || strings.HasSuffix(stem, "_test") || strings.HasPrefix(stem, "test_")
-	case syntaxanalysis.LanguageRust, syntaxanalysis.LanguageC, syntaxanalysis.LanguageCPP:
-		return strings.HasSuffix(stem, "_test") || strings.HasSuffix(stem, "_tests") || strings.HasSuffix(stem, "_unittest") || strings.HasPrefix(stem, "test_")
-	}
-	return false
 }
 
 func isDocsName(base string) bool {
