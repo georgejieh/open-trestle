@@ -19,6 +19,13 @@ type IndexContextSource interface {
 	ContextPlan(ctx context.Context, repository evidence.RepositoryIdentity, base, head evidence.RevisionIdentity) (review.ContextPlan, error)
 }
 
+// FocusedIndexContextSource also plans for the changes to some files alone. A
+// focused handler treats a source without it as unavailable.
+type FocusedIndexContextSource interface {
+	IndexContextSource
+	FocusedContextPlan(ctx context.Context, repository evidence.RepositoryIdentity, base, head evidence.RevisionIdentity, paths []string) (review.ContextPlan, error)
+}
+
 // indexContextFit is the index context a packet includes and what it left
 // out.
 type indexContextFit struct {
@@ -178,14 +185,24 @@ func manifestDefinitions(plan review.ContextPlan, selected []review.ContextSourc
 	return out, notListed
 }
 
-// indexContextPlan asks the bound source for a plan. A failure of the source
-// leaves the review with what it has, recorded as the index state; only
-// cancellation fails the task.
-func (h *Handler) indexContextPlan(ctx context.Context, repository evidence.RepositoryIdentity, base, head evidence.RevisionIdentity) (review.ContextPlan, controlplane.RunFailure) {
+// indexContextPlan asks the bound source for a plan, for the changes to seeds
+// alone when there are any. A failure of the source leaves the review with
+// what it has, recorded as the index state; only cancellation fails the task.
+func (h *Handler) indexContextPlan(ctx context.Context, repository evidence.RepositoryIdentity, base, head evidence.RevisionIdentity, seeds []string) (review.ContextPlan, controlplane.RunFailure) {
 	if nilInterface(h.index) {
 		return review.UnavailableContextPlan(review.ContextIndexUnavailable), 0
 	}
-	plan, err := h.index.ContextPlan(ctx, repository, base, head)
+	planFor := h.index.ContextPlan
+	if len(seeds) > 0 {
+		focused, ok := h.index.(FocusedIndexContextSource)
+		if !ok {
+			return review.UnavailableContextPlan(review.ContextIndexUnavailable), 0
+		}
+		planFor = func(ctx context.Context, repository evidence.RepositoryIdentity, base, head evidence.RevisionIdentity) (review.ContextPlan, error) {
+			return focused.FocusedContextPlan(ctx, repository, base, head, seeds)
+		}
+	}
+	plan, err := planFor(ctx, repository, base, head)
 	if ctx.Err() != nil {
 		return review.ContextPlan{}, controlplane.RunFailureCanceled
 	}

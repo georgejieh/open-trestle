@@ -1,10 +1,10 @@
 import {
   cost,
+  homeHeading,
   plural,
   problemCount,
   recordedWhen,
   shortCommit,
-  splitChange,
   verdict,
 } from "./format";
 import { RunningIcon, StateIcon, Trestle } from "./Icons";
@@ -57,7 +57,7 @@ export function HomeScreen(props: Props) {
       </div>
     );
   }
-  const [branch, detail] = splitChange(home.change ?? "");
+  const [heading, detail] = homeHeading(home);
   const rows = withoutInit(
     home.rows.filter((row) => !hiddenRows.includes(row.label)),
   );
@@ -104,7 +104,7 @@ export function HomeScreen(props: Props) {
         {first && <Trestle />}
         <div className="hero-text">
           <h1 className="title" data-align="card-text">
-            {branch || "No change found"}
+            {heading}
           </h1>
           {detail !== "" && <p className="caption">{detail}</p>}
           {first && (

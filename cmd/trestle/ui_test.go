@@ -64,6 +64,47 @@ func TestUIRefusesBadFlags(t *testing.T) {
 	}
 }
 
+// With --stop-on-eof a program that runs `trestle ui` stops it by closing its
+// standard input.
+func TestUIStopsWhenItsInputEnds(t *testing.T) {
+	checkout := latestChangeCheckout(t)
+	t.Chdir(checkout)
+	input, writer := io.Pipe()
+	previous := uiInput
+	uiInput = input
+	t.Cleanup(func() { uiInput = previous })
+	started := make(chan struct{})
+	stdout := writerFunc(func(p []byte) (int, error) {
+		if bytes.HasPrefix(p, []byte("Open Trestle is running at ")) {
+			close(started)
+		}
+		return len(p), nil
+	})
+	done := make(chan int, 1)
+	go func() {
+		done <- runUI(context.Background(), []string{"--no-open", "--stop-on-eof"}, stdout, io.Discard)
+	}()
+	<-started
+	select {
+	case code := <-done:
+		t.Fatalf("stopped with its input open: %d", code)
+	case <-time.After(200 * time.Millisecond):
+	}
+	writer.Close()
+	select {
+	case code := <-done:
+		if code != 0 {
+			t.Fatalf("exit=%d", code)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("still running after its input ended")
+	}
+}
+
+type writerFunc func([]byte) (int, error)
+
+func (f writerFunc) Write(p []byte) (int, error) { return f(p) }
+
 func TestUISaysWhyItIsStillStopping(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	var out bytes.Buffer

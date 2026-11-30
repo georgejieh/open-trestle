@@ -8,6 +8,8 @@ import react from "@vitejs/plugin-react";
 export default defineConfig({
   base: "/",
   plugins: [react()],
+  // The tests also load the desktop app's page.
+  server: { fs: { allow: [".", "../desktop/ui"] } },
   build: {
     outDir: "../internal/webui/dist",
     emptyOutDir: true,

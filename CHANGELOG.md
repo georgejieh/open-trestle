@@ -6,6 +6,9 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Added
 
+- The desktop app shows the web UI in its own window on Linux and Windows. It lists the recent
+  repositories, runs `trestle ui` in the one you choose, and stops it when you switch repository or
+  quit. It is built from source for now. See [desktop app](docs/desktop-app.md).
 - `trestle ui` opens a local web UI in the browser with the home, a review with live progress, the
   findings next to their code, and the doctor checks. It listens on `127.0.0.1` only and needs a key
   for each session. See [web UI](docs/web-ui.md).
@@ -19,11 +22,13 @@ All notable changes to released versions of Open Trestle will be documented in t
   and is secret-scanned before it is sent. See
   [the reviewer note](docs/local-model-review.md#the-reviewer-note).
 - `trestle discuss --finding RANK MESSAGE` asks the checker about one confirmed finding of a saved
-  review, or gives it context and asks it to check the finding again (`--recheck`). A turn is one
-  checker request of that finding on the review's own source, secret-scanned and counted against
-  spending limits like a review's. The checker answers in plain text and says whether the finding
-  stands, is withdrawn or is unclear; it never adds a finding. Turns are kept beside the review in
-  its history, and the review's own result never changes. See
+  review, or gives it context and asks it to check the finding again (`--recheck`). A turn sends the
+  checker the finding's own source, the code its verdict cites and the context around it,
+  secret-scanned and counted against spending limits like a review's request. The checker must be
+  independent of the model that proposed the finding, so a review saved before this version has to
+  be run again first. It answers in plain text and says whether the finding stands, is withdrawn or
+  is unclear; it never adds a finding. Turns are kept beside the review in its history, and the
+  review's own result never changes. See
   [discussing a finding](docs/local-model-review.md#discussing-a-finding).
 - `a` on the terminal app's findings screen discusses the selected finding with the checker, as
   `trestle discuss` does, for past reviews and one that just finished: a multi-line message, an

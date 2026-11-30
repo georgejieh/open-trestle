@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Open Trestle</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="main.js" defer></script>
+  </head>
+  <body>
+    <main class="screen">
+      <div class="picker">
+        <header class="intro">
+          <svg class="brand-mark" viewBox="60 77 392 392" width="48" height="48" fill="none" stroke="currentColor" stroke-width="36" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M92 158H420M204 158 138 388M308 158 374 388M172 274H340"/></svg>
+          <h1 class="title">Open Trestle</h1>
+          <p class="lede">Choose the Git repository you want reviewed.</p>
+          <button id="choose" class="button button-primary" type="button">Choose a repository</button>
+          <p id="status" class="status" role="status"></p>
+        </header>
+
+        <section id="problem" class="callout" role="alert" hidden>
+          <h2 id="problem-title" class="callout-title"></h2>
+          <pre id="problem-detail" class="detail" tabindex="0" aria-label="What it printed" hidden></pre>
+          <p id="problem-next" hidden></p>
+          <div id="problem-command" class="command" hidden>
+            <code id="problem-code"></code>
+            <button id="problem-copy" class="button button-small" type="button"><span aria-live="polite">Copy</span></button>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="recent-title">
+          <h2 id="recent-title" class="headline">Recent repositories</h2>
+          <ul id="recent" class="recent" hidden></ul>
+          <p id="empty" class="empty" hidden>The repositories you open are listed here.</p>
+        </section>
+
+        <p class="caption">To come back here from a repository, press <kbd>Ctrl</kbd> <kbd>O</kbd>.</p>
+      </div>
+    </main>
+
+    <template id="row">
+      <li class="recent-row">
+        <button class="recent-open" type="button">
+          <svg class="icon" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 4.5c0-.8.7-1.5 1.5-1.5h2.6l1.6 1.8h4.8c.8 0 1.5.7 1.5 1.5v5.2c0 .8-.7 1.5-1.5 1.5h-9c-.8 0-1.5-.7-1.5-1.5Z"/></svg>
+          <svg class="icon spin" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M14 8a6 6 0 1 1-6-6"/></svg>
+          <span class="recent-text">
+            <span class="recent-name"></span>
+            <span class="recent-place"></span>
+          </span>
+        </button>
+        <button class="recent-remove" type="button">
+          <svg class="icon" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/></svg>
+        </button>
+      </li>
+    </template>
+  </body>
+</html>

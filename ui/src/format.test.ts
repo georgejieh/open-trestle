@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { cost, duration, recordedWhen, severityName, verdict } from "./format";
-import type { Review } from "./types";
+import {
+  cost,
+  duration,
+  homeHeading,
+  recordedWhen,
+  severityName,
+  verdict,
+} from "./format";
+import type { Home, Review } from "./types";
 
 function review(overrides: Partial<Review>): Review {
   return {
@@ -82,5 +89,36 @@ describe("time", () => {
     expect(recordedWhen(new Date(2026, 10, 25, 9, 12).toISOString(), now)).toBe(
       "Nov 25 09:12",
     );
+  });
+});
+
+describe("homeHeading", () => {
+  const heading = (change: string, ready = true) =>
+    homeHeading({ title: "~/src/ledger", ready, change } as Home);
+  it("names the change when there is one to review", () => {
+    expect(heading("fix/rounding → main · 3 commits · 4 files")).toEqual([
+      "fix/rounding → main",
+      "3 commits · 4 files",
+    ]);
+    expect(heading("")).toEqual(["No change found", ""]);
+  });
+  it("names the repository and branch when there is nothing to review", () => {
+    expect(heading("main → main · 0 commits")).toEqual(["ledger · main", ""]);
+    expect(heading("main → main · 0 commits", false)).toEqual([
+      "ledger · main",
+      "",
+    ]);
+  });
+  it("names the repository and branch without a setup", () => {
+    expect(heading("fix/rounding → main · 1 commit", false)).toEqual([
+      "ledger · fix/rounding",
+      "1 commit",
+    ]);
+    expect(heading("", false)).toEqual(["ledger", ""]);
+  });
+  it("names only the repository without a branch checked out", () => {
+    const detached = "HEAD (merge base with main)";
+    expect(heading(`${detached} · 0 commits`, false)).toEqual(["ledger", ""]);
+    expect(heading(`${detached} · 2 commits`)).toEqual(["ledger", "2 commits"]);
   });
 });

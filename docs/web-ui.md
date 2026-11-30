@@ -13,6 +13,8 @@ trestle ui --no-open    # prints the address only
 trestle ui --port 8765  # listens on 127.0.0.1:8765 instead of a free port
 ```
 
+The [desktop app](desktop-app.md) shows the same page in its own window.
+
 `trestle ui` keeps running until you press Ctrl-C. Closing the browser tab
 does not stop it, and a review, a checker's answer on its way or a setup carries
 on when you reload the page. Ctrl-C stops them, and waits, up to about a minute

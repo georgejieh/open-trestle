@@ -56,16 +56,26 @@ ledger holds amounts, not a key, source, prompt or reply.
 
 ## What a discussion turn sends
 
-[`trestle discuss`](local-model-review.md#discussing-a-finding) sends one
-request, to the provider of the checker model only. It holds the checker's
-instructions, the same source and context that the review of those two commits
-sends, with the review's note, and the finding you ask about. It also holds
-your message and the earlier messages and answers of that finding's
-discussion, at most 8 of them. The finder's provider receives nothing. The
-whole request passes the same secret scan as a review's requests, so a secret
-in your message or in an earlier turn is masked, or the request is refused and
-nothing is sent. Your messages and the checker's answers are kept in the
-setup folder beside the review, on your machine.
+[`trestle discuss`](local-model-review.md#discussing-a-finding) sends a request
+to the provider of the checker model only. The same request can be sent to it
+again, once when the answer was not usable and after a rate limit. It holds the
+checker's instructions and the finding you ask about, and from the two reviewed
+commits:
+
+- the changed and removed lines of the finding's own file, and the code in any
+  file that the finding's verdict cites, with the changed lines beside a cited
+  deletion;
+- the code around them in the head commit: enclosing definitions, and the direct
+  references and related tests that use them, which can be in other files;
+- the instruction files and intent documents, the commit messages and the
+  review's note, as in the review.
+
+It holds nothing else of the change. It also holds your message and the earlier
+messages and answers of that finding's discussion, at most 8 of them. The finder
+model receives nothing. The whole request passes the same secret scan as a
+review's requests, so a secret in your message or in an earlier turn is masked,
+or the request is refused and nothing is sent. Your messages and the checker's
+answers are kept in the setup folder beside the review, on your machine.
 
 ## Secret scanning
 

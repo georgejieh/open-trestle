@@ -659,15 +659,35 @@ RECORD_ID`, the turn is about the newest review in the
 [review history](terminal-app.md#review-history). A record ID is the file name
 of the review in the `reviews` folder of the setup folder, without `.json`.
 
-A turn sends one checker request and nothing else. It rebuilds the review's
-context for the review's two commits with the setup's saved review command, as
-the review did: the same source selection, repository index and reviewer note,
-but no repository checks. The saved finding is the request's only candidate,
-located on the source that holds its lines. When no source holds them any
-more, for example after the setup's models or the index changed, the turn is
-refused and nothing is sent. The finder's request is built but never sent: its
-route only names the route the checker must be independent of, so the checker
-is the one a review would use.
+A turn asks the checker one question. The request can be sent again: once more
+when the answer was not usable and the spending limits leave room for it, and
+after a rate limit as in a review. Each request that was sent is counted. The
+finder's request is built but never sent.
+
+The turn rebuilds the review's context for the review's two commits with the
+setup's saved review command, narrowed to the finding. Its sources are the
+changed and removed lines of the finding's own file, every source that the
+finding's verdict cites, at the lines and with the ID it had in the review, the
+enclosing definitions, direct references and related tests that the repository
+index selects for that file, and the repository's instruction files and intent
+documents. A cited source can be in any file, and a cited deletion comes with the
+changed lines beside it. A direct reference or a test can be in another file of
+the change. For a finding on a file the change does not touch, the index selects
+for the files of the cited lines. When the sources do not all fit, the cited ones
+are kept first. The reviewer note and the commit messages go with it; repository
+checks do not. The rest of the change is left out. The saved finding is the
+request's only candidate, located on the source that holds its lines, and it
+cites every source its verdict does. When no source holds its lines any more, or
+a cited source cannot be rebuilt or does not fit, for example after the setup's
+models or the index changed, the turn is refused and nothing is sent.
+
+The checker is the one a review would use. It must be independent of the
+setup's finder and also of the model that proposed the finding, which the
+review's record names, at the level the setup's policy asks for. So when the two
+models were swapped after the review, the original finder never checks its own
+finding: the turn is refused and nothing is sent. A review saved before the
+record named that model is refused too, since no verdict on its findings could
+be called independent. Run the review again to discuss them.
 
 The request carries a `discussion` object, labeled `person_stated_unverified`:
 your message, whether it is a `question` or a `recheck`, and up to 8 earlier
@@ -693,12 +713,15 @@ on its own, so the verdict rests on the supplied source. The checker answers
 briefly in plain language and never proposes another finding. The answer is
 printed as plain text with control characters replaced.
 
-A turn checks the [spending limits](spending-limits.md) and is recorded in the
-usage ledger like one checker request of a review. Each answered turn is kept
-beside the review's record, in `reviews/RECORD_ID.discussion.json`: your
-message as typed, the answer, the verdict, the time and the cost. A finding
-whose latest verdict is withdrawn is marked withdrawn by discussion. The
-review's record, status, CI disposition and exit code never change.
+A turn checks the [spending limits](spending-limits.md), and its requests are
+recorded in the usage ledger as one entry. Each answered turn is kept beside the
+review's record, in `reviews/RECORD_ID.discussion.json`: your message as typed,
+the answer, the verdict, the time and the cost. Turns of a repository run one at
+a time, and a second one is refused while another runs. A turn that the file has
+no room for is refused before it is sent. If an answer cannot be kept, the
+command prints it and fails. A finding whose latest verdict is withdrawn is
+marked withdrawn by discussion. The review's record, status, CI disposition and
+exit code never change.
 
 ## Results and limits
 
