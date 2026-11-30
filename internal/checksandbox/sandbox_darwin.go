@@ -126,5 +126,8 @@ func run(ctx context.Context, spec Spec) (result Result, err error) {
 	if spec.Report != "" {
 		result.Report = readRegularFile(filepath.Join(temporary, spec.Report))
 	}
+	for _, report := range spec.ExtraReports {
+		result.ExtraReports = append(result.ExtraReports, readRegularFile(filepath.Join(temporary, report)))
+	}
 	return result, nil
 }

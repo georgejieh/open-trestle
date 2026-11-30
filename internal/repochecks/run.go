@@ -129,7 +129,7 @@ func sandboxSpec(ctx context.Context, machine host, limits checksandbox.Limits, 
 	}
 	spec := checksandbox.Spec{
 		Dir: filepath.FromSlash(check.Dir), Args: append([]string{program}, platformArgs(check)...),
-		Path: chain.path, ReadOnly: chain.readOnly, Env: chain.env, Report: check.Report, Limits: limits,
+		Path: chain.path, ReadOnly: chain.readOnly, Env: chain.env, Report: check.Report, ExtraReports: check.ExtraReports, Limits: limits,
 	}
 	if check.Stack == "go" {
 		// The go command comes first on a Go check's path; see resolve.
@@ -201,7 +201,8 @@ func runSide(ctx context.Context, runner Runner, spec checksandbox.Spec, check C
 }
 
 // sideArgs are the check's arguments on tree, and false when the check has
-// nothing to run there.
+// nothing to run there: its folder is missing, or none of the Go packages
+// or files it is limited to exist.
 func sideArgs(check Check, tree string) ([]string, bool) {
 	dir := filepath.Join(tree, filepath.FromSlash(check.Dir))
 	if !isDir(dir) {
@@ -212,7 +213,7 @@ func sideArgs(check Check, tree string) ([]string, bool) {
 	}
 	args := slices.Clone(check.Args)
 	for _, pattern := range check.Packages {
-		if pattern == "./..." || hasGoFiles(filepath.Join(dir, filepath.FromSlash(pattern))) {
+		if target := filepath.Join(dir, filepath.FromSlash(pattern)); pattern == "./..." || hasGoFiles(target) || isFile(target) {
 			args = append(args, pattern)
 		}
 	}
@@ -294,17 +295,33 @@ func runOnce(ctx context.Context, runner Runner, spec checksandbox.Spec, check C
 	case outcome.DiskExceeded:
 		return nil, &problem{text: "it filled its scratch space", sided: true, headFailure: "scratch space filled"}
 	}
+	format := check.Format
+	// A runner other than pytest that wrote no JUnit report, as a ctest
+	// older than CMake 3.21 does, gives one result from its exit status.
+	if format == FormatJUnit && check.Stack != "python" && outcome.Report == nil && !slices.ContainsFunc(outcome.ExtraReports, func(report []byte) bool { return report != nil }) {
+		format = FormatExit
+	}
 	var parsed *parsed
-	if check.Format == FormatDiagnostics {
+	if format == FormatDiagnostics {
 		parsed = parseDiagnostics(outcome.Stdout, outcome.Stderr, check.Dir, outcome.Work, outcome.ExitCode, trees.provides)
 	} else {
-		parsed = parseRun(check.Format, check.Name, outcome.ExitCode, outcome.Stdout, outcome.Stderr, outcome.Report, trees.provides)
+		parsed = parseRun(format, check.Name, outcome.ExitCode, outcome.Stdout, outcome.Stderr, outcome.Report, trees.provides)
+	}
+	if format == FormatJUnit {
+		for _, report := range outcome.ExtraReports {
+			extra := parseJUnit(report, trees.provides)
+			for id, result := range extra.tests {
+				parsed.record(id, result)
+			}
+			parsed.missing = append(parsed.missing, extra.missing...)
+			parsed.overflow = parsed.overflow || extra.overflow
+		}
 	}
 	switch {
 	case parsed.overflow:
 		return nil, &problem{text: fmt.Sprintf("it reported more than %d results", maxRunResults), sided: true}
 	case len(parsed.tests) > 0:
-		if check.Format != FormatExit {
+		if format != FormatExit {
 			recordExitStatus(parsed, check.Name, outcome.ExitCode)
 		}
 		return parsed, nil

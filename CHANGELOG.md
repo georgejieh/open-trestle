@@ -6,6 +6,11 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Added
 
+- Repository checks run the tests of C and C++ (CMake, a makefile's `test` or `check` target), C#,
+  Java (Maven, Gradle), PHP (PHPUnit, a composer `test` script), Ruby (RSpec, `rake test`) and
+  Swift, and the linters a repository configures for every launch language, including ESLint, tsc,
+  Biome, clang-tidy, cppcheck, `dotnet format`, Checkstyle, SpotBugs, PHPStan, Psalm, PHP_CodeSniffer,
+  RuboCop, SwiftLint, HTMLHint and html-validate. See [repository checks](docs/repository-checks.md).
 - `action.yml` is a GitHub Action: `uses: georgejieh/open-trestle@TAG` installs the release, runs
   `trestle review` on a pull request, and writes SARIF, a job summary and outputs. It is untested
   on GitHub. See [GitHub pull-request review](docs/github-pr-review.md).

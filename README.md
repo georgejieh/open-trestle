@@ -111,8 +111,8 @@ TSX counts as TypeScript below. What each language gets:
 | Test file naming, test framework detection, dependency manifests | all but HTML |
 | Value-level tracking of where a variable, constant or function is used | Go |
 | Semantic impact: changed declarations and public API | Go |
-| Repository test runs | Go, Python, Rust, and JavaScript and TypeScript through the `test` script of `package.json` |
-| Linters | Go, Python, Rust |
+| Repository test runs | all but HTML |
+| Linters | all, when the repository configures one |
 | Model-written tests | Go, Python |
 | Pattern hygiene | Go, Python, JavaScript, TypeScript |
 | Style guidance | Go, Python, JavaScript, TypeScript, HTML |

@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -75,7 +76,11 @@ type Spec struct {
 	// folder that the runner writes its structured results to. Its content
 	// is returned in Result.Report.
 	Report string
-	Limits Limits
+	// ExtraReports are further report files, relative to the same folder,
+	// that the runner may write beside Report. Their contents are returned
+	// in Result.ExtraReports, in the same order.
+	ExtraReports []string
+	Limits       Limits
 }
 
 // Result is the outcome of a command that ran.
@@ -92,8 +97,11 @@ type Result struct {
 	Stdout       []byte
 	Stderr       []byte
 	// Report is the report file's content, or nil when it was not written.
-	Report   []byte
-	Duration time.Duration
+	Report []byte
+	// ExtraReports hold the contents of Spec.ExtraReports, each nil when it
+	// was not written.
+	ExtraReports [][]byte
+	Duration     time.Duration
 	// Work is the tree copy's path as the command saw it, so absolute paths
 	// in its output can be read relative to the tree.
 	Work string
@@ -152,7 +160,7 @@ func (spec Spec) validate() error {
 	if info, err := os.Stat(spec.Tree); err != nil || !info.IsDir() {
 		return unavailable("the tree is not a folder")
 	}
-	if !localPath(spec.Dir) || spec.Report != "" && !localPath(spec.Report) {
+	if !localPath(spec.Dir) || spec.Report != "" && !localPath(spec.Report) || slices.ContainsFunc(spec.ExtraReports, func(report string) bool { return report == "" || !localPath(report) }) {
 		return unavailable("a relative path leaves the scratch")
 	}
 	for _, path := range append(append([]string{}, spec.ReadOnly...), spec.Path...) {

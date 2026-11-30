@@ -27,16 +27,19 @@ type Check struct {
 	// tree root.
 	Dir  string
 	Args []string
-	// Packages are the Go package patterns, which follow Args. Each tree
-	// runs only those it has, so a package added on head is new there.
+	// Packages are the Go package patterns, or the files a check is limited
+	// to, which follow Args. Each tree runs only those it has, so a package
+	// or file added on head is new there.
 	Packages []string
 	// Vendored is set for a Go module with a vendor/modules.txt file, whose
 	// dependencies come from its vendor folder.
 	Vendored bool
 	Format   Format
 	// Report is the report file, relative to the sandbox's temporary
-	// folder, that Args ask the runner to write.
-	Report string
+	// folder, that Args ask the runner to write. ExtraReports are further
+	// JUnit reports the runner may write beside it.
+	Report       string
+	ExtraReports []string
 	// Missing, when set, says why the check cannot run before it is tried.
 	Missing string
 }
@@ -69,12 +72,11 @@ func Detect(root string, scope Scope) ([]Check, error) {
 		return data
 	}
 	exists := func(name string) bool { return isFile(filepath.Join(root, filepath.FromSlash(name))) }
-	used := usedTools(root, files)
+	tree := repo{files: files, read: read, exists: exists, used: usedTools(root, files)}
 	var checks []Check
-	checks = append(checks, detectGo(files, exists, used, scope)...)
-	checks = append(checks, detectNode(files, read, scope)...)
-	checks = append(checks, detectPython(files, read, used, scope)...)
-	checks = append(checks, detectRust(files, used, scope)...)
+	for _, stack := range stacks {
+		checks = append(checks, stack.detect(tree, scope)...)
+	}
 	return checks, nil
 }
 
@@ -111,24 +113,10 @@ func readBounded(name string, limit int64) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(file, limit+1))
 }
 
-// linter is a linter or type checker that runs when the repository uses
-// tool, with arguments that keep it offline, leave the tree unchanged,
-// keep its caches in the sandbox and print one line per diagnostic.
-type linter struct {
-	tool, name, program string
-	args                []string
-}
-
 var goLinters = []linter{
 	{tool: "staticcheck", name: "staticcheck", program: "staticcheck"},
 	{tool: "golangci-lint", name: "golangci-lint run", program: "golangci-lint", args: []string{"run", "--fix=false", "--new=false", "--path-mode=abs", "--max-issues-per-linter=0", "--max-same-issues=0",
 		"--output.text.path=stdout", "--output.text.print-issued-lines=false", "--output.text.colors=false", "--show-stats=false"}},
-}
-
-var pythonLinters = []linter{
-	{tool: "ruff", name: "ruff check", program: "ruff", args: []string{"check", "--no-cache", "--no-fix", "--output-format=concise", "--quiet", "."}},
-	{tool: "flake8", name: "flake8", program: "flake8", args: []string{"."}},
-	{tool: "mypy", name: "mypy", program: "mypy", args: []string{"--cache-dir=$TMPDIR/mypy-cache", "--no-error-summary", "--no-pretty", "--no-color-output", "."}},
 }
 
 // listFiles returns the tree's files, slash-separated and sorted.
@@ -154,10 +142,10 @@ func listFiles(root string) ([]string, error) {
 	return files, err
 }
 
-func detectGo(files []string, exists func(string) bool, used map[string]bool, scope Scope) []Check {
+func detectGo(tree repo, scope Scope) []Check {
 	var modules []string
 	packages := map[string]bool{}
-	for _, file := range files {
+	for _, file := range tree.files {
 		if path.Base(file) == "go.mod" {
 			modules = append(modules, path.Dir(file))
 		}
@@ -193,7 +181,7 @@ func detectGo(files []string, exists func(string) bool, used map[string]bool, sc
 		if slices.Contains(patterns, "./...") {
 			patterns = []string{"./..."}
 		}
-		vendored := exists(path.Join(module, "vendor", "modules.txt"))
+		vendored := tree.exists(path.Join(module, "vendor", "modules.txt"))
 		listed := strings.Join(patterns, " ")
 		if module != "." {
 			listed += " (in " + module + ")"
@@ -203,21 +191,9 @@ func detectGo(files []string, exists func(string) bool, used map[string]bool, sc
 			Check{Name: "go vet " + listed, Stack: "go", Tool: "go", Dir: module, Args: []string{"vet"}, Packages: patterns, Vendored: vendored, Format: FormatDiagnostics},
 		)
 		for _, linter := range goLinters {
-			if used[linter.tool] {
+			if tree.used[linter.tool] {
 				checks = append(checks, Check{Name: linter.name + " " + listed, Stack: "go", Tool: linter.program, Dir: module, Args: linter.args, Packages: patterns, Vendored: vendored, Format: FormatDiagnostics})
 			}
-		}
-	}
-	return checks
-}
-
-// lintChecks are the checks of the linters the repository uses, run in the
-// tree root.
-func lintChecks(linters []linter, stack string, used map[string]bool) []Check {
-	var checks []Check
-	for _, linter := range linters {
-		if used[linter.tool] {
-			checks = append(checks, Check{Name: linter.name, Stack: stack, Tool: linter.program, Dir: ".", Args: linter.args, Format: FormatDiagnostics})
 		}
 	}
 	return checks
@@ -259,12 +235,12 @@ var shellSyntax = regexp.MustCompile("[|&;<>()$`\\\\\"'*?\\[\\]#~=%]")
 // test has a result; any other script runs through the package manager and
 // gives one result for the whole script. Declared dependencies are not
 // installed in the sandbox; a run that needs one reports it missing.
-func detectNode(files []string, read func(string) []byte, scope Scope) []Check {
-	if !slices.Contains(files, "package.json") || !touches(scope, ".js", ".mjs", ".cjs", ".ts", ".mts", ".cts", ".jsx", ".tsx", "package.json") {
+func detectNode(tree repo, scope Scope) []Check {
+	if !tree.has("package.json") || !touches(scope, append(slices.Clone(nodeFiles), "package.json")...) {
 		return nil
 	}
 	var manifest packageJSON
-	if json.Unmarshal(read("package.json"), &manifest) != nil {
+	if json.Unmarshal(tree.read("package.json"), &manifest) != nil {
 		return []Check{{Name: "npm test", Stack: "node", Tool: "npm", Dir: ".", Missing: "package.json cannot be parsed"}}
 	}
 	script := strings.TrimSpace(manifest.Scripts["test"])
@@ -273,9 +249,9 @@ func detectNode(files []string, read func(string) []byte, scope Scope) []Check {
 	}
 	manager := "npm"
 	switch {
-	case slices.Contains(files, "pnpm-lock.yaml"):
+	case tree.has("pnpm-lock.yaml"):
 		manager = "pnpm"
-	case slices.Contains(files, "yarn.lock"):
+	case tree.has("yarn.lock"):
 		manager = "yarn"
 	}
 	check := Check{Name: manager + " test", Stack: "node", Tool: manager, Dir: ".", Args: []string{"test"}, Format: FormatExit}
@@ -286,58 +262,9 @@ func detectNode(files []string, read func(string) []byte, scope Scope) []Check {
 	return []Check{check}
 }
 
-// detectPython runs pytest when the repository configures it, and
-// unittest discovery otherwise, when the tree has Python tests and a Python
-// file changed. Either runs the whole suite: which tests cover a changed
-// module is not known here. The linters the repository uses run after them.
-func detectPython(files []string, read func(string) []byte, used map[string]bool, scope Scope) []Check {
-	if !touches(scope, ".py", "pyproject.toml", "setup.cfg", "pytest.ini", "tox.ini", "ruff.toml", "mypy.ini", ".flake8") {
-		return nil
-	}
-	return append(pythonTests(files, read, scope), lintChecks(pythonLinters, "python", used)...)
-}
-
-func pythonTests(files []string, read func(string) []byte, scope Scope) []Check {
-	var tests []string
-	pytest := false
-	for _, file := range files {
-		base := path.Base(file)
-		if isPythonTest(file) {
-			tests = append(tests, file)
-		}
-		switch {
-		case base == "conftest.py" || file == "pytest.ini":
-			pytest = true
-		case file == "pyproject.toml" && strings.Contains(string(read(file)), "[tool.pytest"),
-			file == "setup.cfg" && strings.Contains(string(read(file)), "[tool:pytest]"),
-			file == "tox.ini" && strings.Contains(string(read(file)), "[pytest]"):
-			pytest = true
-		}
-	}
-	if len(tests) == 0 || !touches(scope, ".py", "pyproject.toml", "setup.cfg", "pytest.ini", "tox.ini") {
-		return nil
-	}
-	if !pytest {
-		return []Check{{Name: "python -m unittest", Stack: "python", Tool: "python", Dir: ".", Args: []string{"-m", "unittest", "discover", "-v", "-b"}, Format: FormatUnittest}}
-	}
-	args := []string{"-m", "pytest", "-p", "no:cacheprovider", "-q", "--junitxml=$TMPDIR/pytest-report.xml"}
-	return []Check{{Name: "pytest", Stack: "python", Tool: "python", Dir: ".", Args: args, Format: FormatJUnit, Report: "pytest-report.xml"}}
-}
-
 func isPythonTest(file string) bool {
 	base := path.Base(file)
 	return strings.HasSuffix(base, ".py") && (strings.HasPrefix(base, "test_") || strings.HasSuffix(base, "_test.py"))
-}
-
-func detectRust(files []string, used map[string]bool, scope Scope) []Check {
-	if !slices.Contains(files, "Cargo.toml") || !touches(scope, ".rs", "Cargo.toml", "Cargo.lock", "clippy.toml") {
-		return nil
-	}
-	checks := []Check{{Name: "cargo test", Stack: "rust", Tool: "cargo", Dir: ".", Args: []string{"test", "--offline"}, Format: FormatLibtest}}
-	if used["clippy"] {
-		checks = append(checks, Check{Name: "cargo clippy", Stack: "rust", Tool: "cargo", Dir: ".", Args: []string{"clippy", "--offline", "--message-format=short"}, Format: FormatDiagnostics})
-	}
-	return checks
 }
 
 // touches reports whether a changed or dependent file has one of the

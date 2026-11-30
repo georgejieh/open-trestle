@@ -39,8 +39,10 @@ type childConfig struct {
 	ReadOnly []string
 	Env      []string
 	Report   string
-	HomeSeed string
-	Limits   Limits
+	// ExtraReports are Spec.ExtraReports.
+	ExtraReports []string
+	HomeSeed     string
+	Limits       Limits
 }
 
 // childStatus is what the sandbox's first process sends back. Error means
@@ -50,6 +52,8 @@ type childStatus struct {
 	ExitCode int
 	DiskFull bool   `json:",omitempty"`
 	Report   []byte `json:",omitempty"`
+	// ExtraReports are Result.ExtraReports.
+	ExtraReports [][]byte `json:",omitempty"`
 }
 
 const namespaceFlags = syscall.CLONE_NEWUSER | syscall.CLONE_NEWNS | syscall.CLONE_NEWPID | syscall.CLONE_NEWNET |
@@ -86,7 +90,7 @@ func run(ctx context.Context, spec Spec) (result Result, err error) {
 	limits.Processes = processLimit(limits.Processes)
 	config := childConfig{
 		Root: scratch, Tree: spec.Tree, Dir: spec.Dir, Args: paths.args(spec.Args), Path: spec.Path,
-		ReadOnly: spec.ReadOnly, Env: env, Report: spec.Report, HomeSeed: spec.HomeSeed, Limits: limits,
+		ReadOnly: spec.ReadOnly, Env: env, Report: spec.Report, ExtraReports: spec.ExtraReports, HomeSeed: spec.HomeSeed, Limits: limits,
 	}
 
 	configRead, configWrite, err := os.Pipe()
@@ -159,7 +163,7 @@ func run(ctx context.Context, spec Spec) (result Result, err error) {
 	if status.Error != "" {
 		return Result{}, unavailable("%s", status.Error)
 	}
-	result.ExitCode, result.DiskExceeded, result.Report = status.ExitCode, status.DiskFull, status.Report
+	result.ExitCode, result.DiskExceeded, result.Report, result.ExtraReports = status.ExitCode, status.DiskFull, status.Report, status.ExtraReports
 	return result, nil
 }
 
