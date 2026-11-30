@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { duration } from "./format";
-import { ArrowLeftIcon, CheckIcon, DashIcon, RunningIcon } from "./Icons";
+import { ArrowLeftIcon } from "./Icons";
 import { Commands, VerdictBanner } from "./parts";
+import { Piers, reviewerLook, StateGlyph, stepLook } from "./Piers";
 import {
   elapsed,
   readEvents,
@@ -59,19 +60,6 @@ const stepWords: Record<Step["state"], string> = {
   skipped: "Skipped",
   stopped: "Stopped",
 };
-
-function StepMark({ state }: { state: Step["state"] }) {
-  if (state === "done") {
-    return <CheckIcon />;
-  }
-  if (state === "active") {
-    return <RunningIcon />;
-  }
-  if (state === "skipped" || state === "stopped") {
-    return <DashIcon />;
-  }
-  return <span className="step-dot" />;
-}
 
 export function ReviewProgress({
   run,
@@ -131,14 +119,6 @@ export function ReviewProgress({
           </button>
         )}
       </div>
-
-      <progress
-        className="bar"
-        max={progress.steps.length}
-        value={progress.passed}
-        aria-label="Steps done"
-        data-align="page"
-      />
 
       {confirming && !run.done && (
         <div
@@ -216,109 +196,106 @@ export function ReviewProgress({
         />
       )}
 
+      <section
+        className="card piers-card"
+        aria-labelledby="steps-title"
+        data-align="page"
+      >
+        <h2 id="steps-title" className="headline">
+          Steps
+        </h2>
+        <Piers
+          steps={progress.steps}
+          reviewers={progress.reviewers}
+          passed={progress.passed}
+        />
+        <ol className="steps">
+          {progress.steps.map((step) => (
+            <li
+              key={step.key}
+              className={`step is-${step.state}`}
+              aria-current={step.state === "active" ? "step" : undefined}
+            >
+              <span className="step-mark">
+                <StateGlyph look={stepLook[step.state]} />
+              </span>
+              <span className="step-name">
+                {step.label}
+                {step.retrying && (
+                  <span className="muted normal">, retrying</span>
+                )}
+              </span>
+              <span className="step-time numeric">
+                {step.state === "done" && step.seconds > 0
+                  ? duration(step.seconds)
+                  : step.state === "done"
+                    ? ""
+                    : end === "failed" && step.state === "pending"
+                      ? "Not run"
+                      : stepWords[step.state]}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
       <div className="progress-grid">
-        <section
-          className="card"
-          aria-labelledby="steps-title"
-          data-align="page"
-        >
-          <h2 id="steps-title" className="headline">
-            Steps
-          </h2>
-          <ol className="steps">
-            {progress.steps.map((step) => (
-              <li
-                key={step.key}
-                className={`step is-${step.state}`}
-                aria-current={step.state === "active" ? "step" : undefined}
-              >
-                <span className="step-mark">
-                  <StepMark state={step.state} />
-                </span>
-                <span className="step-name">
-                  {step.label}
-                  {step.retrying && (
-                    <span className="muted normal">, retrying</span>
-                  )}
-                </span>
-                <span className="step-time numeric">
-                  {step.state === "done" && step.seconds > 0
-                    ? duration(step.seconds)
-                    : step.state === "done"
-                      ? ""
-                      : end === "failed" && step.state === "pending"
-                        ? "Not run"
-                        : stepWords[step.state]}
-                </span>
-              </li>
-            ))}
-          </ol>
+        <section className="card" aria-labelledby="reviewers-title">
+          <div className="card-head">
+            <h2 id="reviewers-title" className="headline">
+              Reviewers
+            </h2>
+            {progress.total > 0 && (
+              <span className="muted numeric">
+                {progress.reviewersDone} of {progress.total} done
+              </span>
+            )}
+          </div>
+          {progress.reviewers.length === 0 ? (
+            <p className="muted">
+              {run.done ? "No reviewer started." : "None started yet."}
+            </p>
+          ) : (
+            <ul className="reviewer-rows">
+              {progress.reviewers.map((reviewer) => (
+                <li
+                  key={reviewer.name}
+                  className={`reviewer-row is-${reviewer.state}`}
+                >
+                  <span className="step-mark">
+                    <StateGlyph look={reviewerLook[reviewer.state]} />
+                  </span>
+                  <span className="reviewer-name">{reviewer.name}</span>
+                  <span className="reviewer-activity">{reviewer.activity}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
-        <div className="progress-side">
-          <section className="card" aria-labelledby="reviewers-title">
-            <div className="card-head">
-              <h2 id="reviewers-title" className="headline">
-                Reviewers
-              </h2>
-              {progress.total > 0 && (
-                <span className="muted numeric">
-                  {progress.reviewersDone} of {progress.total} done
-                </span>
-              )}
-            </div>
-            {progress.reviewers.length === 0 ? (
-              <p className="muted">
-                {run.done ? "No reviewer started." : "None started yet."}
-              </p>
-            ) : (
-              <ul className="reviewer-rows">
-                {progress.reviewers.map((reviewer) => (
-                  <li
-                    key={reviewer.name}
-                    className={`reviewer-row is-${reviewer.state}`}
-                  >
-                    <span className="step-mark">
-                      {reviewer.state === "done" ? (
-                        <CheckIcon />
-                      ) : reviewer.state === "running" ? (
-                        <RunningIcon />
-                      ) : reviewer.state === "stopped" ? (
-                        <DashIcon />
-                      ) : (
-                        <span className="step-dot" />
-                      )}
-                    </span>
-                    <span className="reviewer-name">{reviewer.name}</span>
-                    <span className="reviewer-activity">
-                      {reviewer.activity}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+        {(run.note.trim() !== "" || progress.notices.length > 0) && (
+          <div className="progress-side">
+            {run.note.trim() !== "" && (
+              <section className="card" aria-labelledby="note-title">
+                <h2 id="note-title" className="headline">
+                  Your note
+                </h2>
+                <p className="muted prewrap">{run.note}</p>
+              </section>
             )}
-          </section>
 
-          {run.note.trim() !== "" && (
-            <section className="card" aria-labelledby="note-title">
-              <h2 id="note-title" className="headline">
-                Your note
-              </h2>
-              <p className="muted prewrap">{run.note}</p>
-            </section>
-          )}
-
-          {progress.notices.length > 0 && (
-            <details className="log">
-              <summary>Log ({progress.notices.length})</summary>
-              <ul>
-                {progress.notices.map((notice, index) => (
-                  <li key={index}>{notice}</li>
-                ))}
-              </ul>
-            </details>
-          )}
-        </div>
+            {progress.notices.length > 0 && (
+              <details className="log">
+                <summary>Log ({progress.notices.length})</summary>
+                <ul>
+                  {progress.notices.map((notice, index) => (
+                    <li key={index}>{notice}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </div>
+        )}
       </div>
       {!run.done && (
         <p className="caption" data-align="page">

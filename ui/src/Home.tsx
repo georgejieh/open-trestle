@@ -7,7 +7,7 @@ import {
   shortCommit,
   verdict,
 } from "./format";
-import { RunningIcon, StateIcon, Trestle } from "./Icons";
+import { MarkOutline, RunningIcon, StateIcon } from "./Icons";
 import { ErrorCard, Rows, Skeleton } from "./parts";
 import { withoutInit } from "./Setup";
 import { SpendingCard } from "./Spending";
@@ -101,7 +101,7 @@ export function HomeScreen(props: Props) {
         aria-label="Current branch"
         data-align="page"
       >
-        {first && <Trestle />}
+        {first && <MarkOutline />}
         <div className="hero-text">
           <h1 className="title" data-align="card-text">
             {heading}

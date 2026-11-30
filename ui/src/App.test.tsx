@@ -692,7 +692,7 @@ describe("the events loop", () => {
     expect(screen.getByText(/^Running for 42s/)).toBeInTheDocument();
     expect(
       screen.getByRole("progressbar", { name: "Steps done" }),
-    ).toHaveAttribute("value", "3");
+    ).toHaveAttribute("aria-valuenow", "3");
     expect(screen.getByText("0 of 2 done")).toBeInTheDocument();
     expect(screen.getByText("Reviewer 2")).toBeInTheDocument();
     expect(

@@ -19,7 +19,7 @@ import {
   severityName,
   shortCommit,
 } from "./format";
-import { ArrowLeftIcon, CheckIcon, RunningIcon, Trestle } from "./Icons";
+import { ArrowLeftIcon, CheckIcon, MarkOutline, RunningIcon } from "./Icons";
 import {
   Commands,
   CopyButton,
@@ -251,7 +251,7 @@ export function Findings({
           Findings
         </h1>
         <div className="empty-state" data-align="page">
-          <Trestle />
+          <MarkOutline />
           <p className="headline">No review yet</p>
           <p className="muted">
             The findings of your reviews show up here, next to their code.

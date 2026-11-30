@@ -587,7 +587,7 @@ export function App({ hasToken }: { hasToken: boolean }) {
       <button
         type="button"
         key="review"
-        className="live-row"
+        className={running ? "live-row is-running" : "live-row"}
         aria-current={screen === "review" ? "page" : undefined}
         onClick={() => setScreen("review")}
       >
