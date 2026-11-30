@@ -1039,7 +1039,7 @@ describe("the discussion of a finding", () => {
       ),
     );
     expect(
-      within(chat).getByText("Because <b>int64</b> truncates."),
+      await within(chat).findByText("Because <b>int64</b> truncates."),
     ).toBeInTheDocument();
     expect(container.querySelector("b")).toBeNull();
     expect(chat).toHaveTextContent("The finding stands");
