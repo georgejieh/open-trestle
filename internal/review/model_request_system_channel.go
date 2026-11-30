@@ -20,6 +20,15 @@ func ModelRequestSystemChannelBytes(request provider.Request) uint32 {
 	return systemBytes
 }
 
+// ModelRequestInputBytes is the input count ModelRequestBudget measures for
+// request, before any declared floor: its payload, the trusted system channel
+// and the framing reserve. A request is measured the same before and after the
+// sanitizer wraps it.
+func ModelRequestInputBytes(request provider.Request) uint64 {
+	payload, systemBytes := modelRequestEstimateParts(request)
+	return uint64(len(payload)) + uint64(systemBytes) + modelRequestFramingReserve
+}
+
 // modelRequestEstimateParts returns the payload ModelRequestBudget measures and
 // the system channel bytes sent with it.
 func modelRequestEstimateParts(request provider.Request) ([]byte, uint32) {
@@ -34,18 +43,15 @@ func modelRequestEstimateParts(request provider.Request) ([]byte, uint32) {
 }
 
 // modelRequestMeasuredPayloads returns the payload ModelRequestBudget measures
-// and the payload whose trusted contract the adapter sends. Only a sanitized
-// verification request is measured by its smaller inner payload; every other
-// request is measured by its complete payload. A sanitized request and a valid
-// local verification envelope carry their contract in the inner request.
+// and the payload whose trusted contract the adapter sends. A sanitized
+// request and a valid local verification envelope are measured by the inner
+// request they carry, which is what the model receives, and carry their
+// contract in it; every other request is measured by its complete payload.
 func modelRequestMeasuredPayloads(request provider.Request) ([]byte, []byte) {
 	payload := request.Payload()
 	contract := payload
 	if sanitized, err := ParseSanitizedModelRequest(payload); err == nil {
-		contract = sanitized.request.Payload()
-		if ValidateVerificationModelRequest(sanitized.request, sanitized.ReviewScopeIdentity()) == nil {
-			payload = contract
-		}
+		payload, contract = sanitized.request.Payload(), sanitized.request.Payload()
 	} else if scope, err := ModelRequestReviewScopeIdentity(request); err == nil {
 		if inner, err := LocalVerificationPayload(request, scope, provider.ProviderZoneLocal); err == nil {
 			contract = inner

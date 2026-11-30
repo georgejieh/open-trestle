@@ -593,6 +593,8 @@ func (d *turnEncodingDispatcher) DispatchRoute(ctx context.Context, request Rout
 	return result
 }
 
+const turnEncodingLargeRequestBytes = 2*ContextCeilingTokens - investigationOwnerSystemBytes - 256
+
 func turnEncodingRichRecord(t *testing.T, large bool) InvestigationTurnRecord {
 	t.Helper()
 	options, original, _, _ := investigationOwnerOptionsFixture(t, "", 30000000, 2)
@@ -605,7 +607,10 @@ func turnEncodingRichRecord(t *testing.T, large bool) InvestigationTurnRecord {
 	partPayloads := [][]byte{[]byte("private-response-marker\r\n<&>"), []byte("other response part")}
 	if large {
 		count, contextTokens = 64, 20000000
-		requestBytes = bytes.Repeat([]byte{'x'}, 8<<20)
+		// The largest request whose default estimate, with the fixture's
+		// system channel and the 256-byte framing reserve, fits the
+		// 100,000-token ceiling.
+		requestBytes = bytes.Repeat([]byte{'x'}, turnEncodingLargeRequestBytes)
 		partPayloads = make([][]byte, 4)
 		for i := range partPayloads {
 			partPayloads[i] = bytes.Repeat([]byte{byte('a' + i)}, 2<<20)
@@ -672,7 +677,7 @@ func turnEncodingRichRecord(t *testing.T, large bool) InvestigationTurnRecord {
 func TestInvestigationTurnEncodingBoundaryPayloadsAndRouteCount(t *testing.T) {
 	record := turnEncodingRichRecord(t, true)
 	encoded := turnEncodingJSON(t, turnEncodingDocument(t, record))
-	if len(encoded) >= turnEncodingByteLimit || len(record.request.Payload()) != 8<<20 || len(record.ranking.RankedRoutes()) != 63 {
+	if len(encoded) >= turnEncodingByteLimit || len(record.request.Payload()) != turnEncodingLargeRequestBytes || len(record.ranking.RankedRoutes()) != 63 {
 		t.Fatal("fixture did not reach component boundaries within aggregate wire cap")
 	}
 	turnEncodingAssertRoundTrip(t, record)

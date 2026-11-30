@@ -93,3 +93,23 @@ test could fake that answer, but a determined test can get past those lists.
 Even a kept test changes nothing about the status, the CI
 disposition or the exit code. Only the repository's own tests can block a
 change.
+
+## Requests stay under a token ceiling
+
+A model request carries at most 100,000 input tokens, and at most half the
+window of a model whose window is 200,000 tokens or less. A request that fills
+the window leaves no room for the answer, and every token sent is paid for and
+read by the model. Sending only what the call needs keeps the cost per review
+down, and the run's context manifest keeps the record of what was selected
+and what was left out.
+
+- The generation request leaves the output allowance free because the
+  checker's request repeats its sources and adds the finder's candidates.
+- Open Trestle has no tokenizer for every model it may call. A route's token
+  count is estimated from the request's bytes, starting high at one token per
+  two bytes, and is then corrected from the input tokens the provider reports
+  for the bytes that were sent. The ratios are kept per setup, so the first
+  request of a review, the finder's, is sized with what earlier reviews
+  reported.
+- A request that is still over the ceiling is refused rather than truncated,
+  so a model never reviews a prompt cut at a point nobody chose.

@@ -200,7 +200,7 @@ func TestInvestigationContextCurrentControlAndCanonicalV4Contract(t *testing.T) 
 	v4Check(t, err)
 	var current contextPacketWire
 	v4Check(t, json.Unmarshal(before.Payload(), &current))
-	if current.SchemaVersion != 11 || current.ToolCalls != "proposals_only" || current.OutputSchemaIdentity != ModelCandidateBatchSchemaIdentity {
+	if current.SchemaVersion != 12 || current.ToolCalls != "proposals_only" || current.OutputSchemaIdentity != ModelCandidateBatchSchemaIdentity {
 		t.Fatal("current v8 constructor contract changed")
 	}
 	v4Check(t, ValidateCandidateModelRequest(before, f.binding.Scope.Identity()))

@@ -27,7 +27,7 @@ import (
 // and each earlier message and answer are scanned as discussion_text; its
 // authority, request, verdicts, risk flags and count are host-derived.
 const (
-	generationSanitizableWireShapeIdentity   = "59841d54cf9474ebf0f1f2c95c07eb7d79e02c0dc53e15c3b9f72334c6563dae"
+	generationSanitizableWireShapeIdentity   = "f67509b92db3ff5b18b411eef1b4b5e48a2b51145397040e883374acaff9a33a"
 	verificationSanitizableWireShapeIdentity = "117feb49f90aa4b17a290bf7f5ea51541581ef307ef9630d16feca159c97a5c7"
 )
 

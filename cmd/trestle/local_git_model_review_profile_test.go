@@ -125,7 +125,7 @@ func TestRunLocalGitModelReviewProfilePlacesSpecialistOnlyInGeneration(t *testin
 	}
 	generation := generated[0]
 	var block map[string]string
-	if generation.Packet.Version != 11 || generation.Packet.Task != "candidate_generation" || json.Unmarshal(generation.Packet.Specialist, &block) != nil {
+	if generation.Packet.Version != 12 || generation.Packet.Task != "candidate_generation" || json.Unmarshal(generation.Packet.Specialist, &block) != nil {
 		t.Fatal("generation request is not a version 10 specialist context")
 	}
 	// The payload binds the profile by identity only; the skill text travels
@@ -169,7 +169,7 @@ func TestRunLocalGitModelReviewProfileTextNamesProfile(t *testing.T) {
 		t.Fatalf("text result did not name the profile: %q", stdout.String())
 	}
 	_, generated := f.generation.snapshot()
-	if len(generated) != 1 || generated[0].Packet.Version != 11 {
+	if len(generated) != 1 || generated[0].Packet.Version != 12 {
 		t.Fatal("text-format profile run did not send a version 10 generation context")
 	}
 }

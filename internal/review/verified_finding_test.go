@@ -51,7 +51,7 @@ func reviewRouteAuthorization(t *testing.T, scope audit.ReviewScope, request pro
 	constraints, _ := policy.NewProviderDataConstraints(policy.DataClassificationConfidential, zones, false)
 	routing, _ := gateway.NewReviewRoutingInput(scope, request, requirements, constraints)
 	budget, _ := provider.NewModelCostBudget(1, 16_000, 0)
-	eligibility, err := gateway.FilterEligibleRoutes(routing, budget, 1, []gateway.ObservedRouteCandidate{observed})
+	eligibility, err := gateway.FilterEligibleRoutes(routing, budget, 1, []gateway.ObservedRouteCandidate{observed}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -20,7 +20,7 @@ func TestVersionedVerifierClarificationFixedContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	generationFields := modelContractFields(t, request.Payload())
-	if generationFields["instructions"] != nil || string(generationFields["instructions_identity"]) != `"`+modelInstructionsIdentity(candidateOutputInstructions)+`"` || string(generationFields["schema_version"]) != "11" {
+	if generationFields["instructions"] != nil || string(generationFields["instructions_identity"]) != `"`+modelInstructionsIdentity(candidateOutputInstructions)+`"` || string(generationFields["schema_version"]) != "12" {
 		t.Error("generation must bind the pinned candidate instructions by identity")
 	}
 	response, _, _ := candidateFixture(t, `{"schema_version":1,"candidates":[]}`)

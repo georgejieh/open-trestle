@@ -18,15 +18,18 @@ const (
 	// modelGenerationContextVersion is the generation context version. It
 	// requests model-candidate-batch-v2. Its contract and any specialist
 	// guidance travel only in the trusted system channel; the payload carries
-	// an instructions_identity digest.
-	modelGenerationContextVersion = 11
+	// an instructions_identity digest. Version 12 records the token budget and
+	// the request's estimate in its context manifest.
+	modelGenerationContextVersion = 12
 	// modelVerificationContextVersion is the verification context version that
 	// answers a generation context. It copies the generation context's
 	// check_runs object unchanged and requests model-verification-batch-v2,
 	// or, with a discussion object, model-finding-discussion-v1.
 	modelVerificationContextVersion = 11
 	// ModelRequestBudgetVersion identifies the byte-based reservation policy.
-	ModelRequestBudgetVersion  = 1
+	// Version 2 measures every sanitized request by the inner request the model
+	// receives.
+	ModelRequestBudgetVersion  = 2
 	modelRequestFramingReserve = 256
 
 	// instructionHierarchy opens every contract. Contracts are sent only
@@ -465,9 +468,8 @@ func ModelRequestBudget(request provider.Request, declared provider.ModelCostBud
 	// The trusted system channel is sent alongside the payload, so its bytes
 	// (the host contract and any specialist guidance) count toward the
 	// estimate. A request without a trusted contract adds none.
-	payload, systemBytes := modelRequestEstimateParts(request)
 	// Request.Validate bounds payload length to 8 MiB and the system channel is
 	// bounded by the pinned contracts and the embedded catalog.
-	estimated := max(uint64(declared.EstimatedInputTokens()), uint64(len(payload))+uint64(systemBytes)+modelRequestFramingReserve)
+	estimated := max(uint64(declared.EstimatedInputTokens()), ModelRequestInputBytes(request))
 	return provider.NewModelCostBudget(estimated, uint64(declared.MaxOutputTokens()), declared.MaxCostMicroUSD())
 }

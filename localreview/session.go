@@ -104,6 +104,11 @@ type SessionOptions struct {
 	// Progress, when set, is called before each model request is sent. It runs
 	// on the dispatching goroutine and must return quickly.
 	Progress func(ProgressEvent)
+	// Tokens estimates each request's input tokens for the context ceiling and
+	// is corrected from the usage each dispatch reports. It may be shared by
+	// the sessions of one review and kept between reviews; nil gives the
+	// session an estimator of its own.
+	Tokens *gateway.TokenEstimator
 }
 type Session struct {
 	mu                               sync.Mutex
@@ -347,7 +352,11 @@ func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolic
 	if err != nil {
 		return nil, ErrInvalidSession
 	}
-	routeFailures := &routeFailureObserver{progress: o.Progress}
+	tokens := o.Tokens
+	if tokens == nil {
+		tokens = gateway.NewTokenEstimator()
+	}
+	routeFailures := &routeFailureObserver{progress: o.Progress, tokens: tokens}
 	if dispatchers, err = observeRouteDispatchers(dispatchers, routeFailures); err != nil {
 		return nil, ErrInvalidSession
 	}
@@ -370,6 +379,7 @@ func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolic
 		if err != nil {
 			return nil, ErrInvalidSession
 		}
+		policyGenerationAuthority = policyGenerationAuthority.WithTokenEstimator(routeFailures.tokens)
 		generationAuthority := observedGenerationAuthorizer{policyGenerationAuthority, routeFailures}
 		verificationInventory, err := runtimecatalog.NewStaticVerificationRouteInventory(o.Inventory)
 		if err != nil {
@@ -379,6 +389,7 @@ func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolic
 		if err != nil {
 			return nil, ErrInvalidSession
 		}
+		policyVerificationAuthority = policyVerificationAuthority.WithTokenEstimator(routeFailures.tokens)
 		verificationAuthority := observedVerificationAuthorizer{policyVerificationAuthority, routeFailures}
 		sourceHandler, err := sourcehandler.NewHandler(store, source, o.Clock)
 		if err != nil {
@@ -426,7 +437,7 @@ func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolic
 		if err != nil {
 			return nil, ErrInvalidSession
 		}
-		assembly, err = assembly.WithRepositoryContext(o.IndexContext, routeContextBudget(o.Inventory, o.Policy))
+		assembly, err = assembly.WithRepositoryContext(o.IndexContext, routeContextBudget(o.Inventory, o.Policy.Budget().MaxOutputTokens(), routeFailures.tokens))
 		if err != nil {
 			return nil, ErrInvalidSession
 		}
@@ -529,7 +540,7 @@ func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolic
 		if err != nil {
 			return nil, ErrInvalidSession
 		}
-		configuration := runtimecatalog.InvestigationCatalogOptions{Store: store, Diagnostics: diagnosticStore, Ledger: ledger, Journal: journal, Clock: o.Clock, Dispatchers: dispatchers, Source: source, PublicationScanner: publicationScanner, PlanningRefusals: routeFailures.refused}
+		configuration := runtimecatalog.InvestigationCatalogOptions{Store: store, Diagnostics: diagnosticStore, Ledger: ledger, Journal: journal, Clock: o.Clock, Dispatchers: dispatchers, Source: source, PublicationScanner: publicationScanner, PlanningRefusals: routeFailures.refused, Tokens: routeFailures.tokens}
 		catalog, prototype, err := runtimecatalog.NewInvestigationPipelineCatalog(profile, configuration)
 		if err != nil {
 			return nil, ErrInvalidSession

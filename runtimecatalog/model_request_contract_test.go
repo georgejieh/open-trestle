@@ -117,7 +117,10 @@ func TestGenerationRouteFactoryBudgetsFullReadableRequest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wireBytes := len(request.Payload()) + len(trusted)
+	wireBytes := len(inner) + len(trusted)
+	// The smallest window whose context ceiling holds the estimate beside the
+	// 100 output tokens.
+	fit, _ := gateway.ContextWindowFor(gateway.DefaultTokenRatio().Estimate(uint64(wireBytes+256)), 100)
 	for _, tc := range []struct {
 		name                   string
 		contextTokens, costCap uint64
@@ -126,11 +129,13 @@ func TestGenerationRouteFactoryBudgetsFullReadableRequest(t *testing.T) {
 	}{
 		{"allowed", 128000, 100000, 1, true},
 		{"declared floor", 128000, 100000, 20000, true},
-		{"context exact", uint64(wireBytes + 356), 100000, 1, true},
-		{"context too small", uint64(wireBytes + 355), 100000, 1, false},
+		{"context exact", fit, 100000, 1, true},
+		{"context too small", fit - 1, 100000, 1, false},
 		{"cost exact", 128000, uint64(wireBytes + 356), 1, true},
 		{"cost too small", 128000, uint64(wireBytes + 355), 1, false},
-		{"declared floor exceeds context", 20099, 100000, 20000, false},
+		// A declared floor of 20,000 estimates to 10,000 tokens, which needs a
+		// 20,000-token window.
+		{"declared floor exceeds context", 19999, 100000, 20000, false},
 		{"declared floor exceeds cost", 128000, 20099, 20000, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

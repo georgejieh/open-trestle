@@ -274,7 +274,7 @@ func TestPlanLocalGenerationRouteNeverFallsBackFromIneligiblePinnedRecord(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	all, err := gateway.FilterEligibleRoutes(input, budget, inventory.RegistryRevision(), inventory.Candidates())
+	all, err := gateway.FilterEligibleRoutes(input, budget, inventory.RegistryRevision(), inventory.Candidates(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

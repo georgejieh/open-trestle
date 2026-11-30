@@ -16,7 +16,7 @@ Before they accept readiness, the setup-plan parsers replay the embedded checker
 
 The runtime-status schemas constrain years to 1970 through 9999 and allow only valid Gregorian leap days. The runtime-status parsers also enforce rules that the schemas cannot express completely: calendar-valid UTC millisecond timestamps, the repository projection, unique and sorted handler kinds and components, backend compatibility, and conditional review, route, worker and publication rules.
 
-The executable review-context packet is generation context version 11, and the verification-context packet is version 11. A verification context asks for `model-verification-batch-v2`, whose verdicts may carry an optional `check`, and a version 1 answer is still read. The verification-context packet labels its candidates `c1`, `c2` and so on in `candidates[].candidate_id`, in candidate batch order. A verdict names its candidate by that label, and the host maps each label back to the candidate identity before the verdict checks. Counted source omissions are part of the request identities and coverage equations of both packets. Both may carry the optional `check_runs` object, the bounded outcomes of the repository's own checks (see [repository checks](repository-checks.md)), and the sanitized-egress receipt names those scanned fields with the role `check_run_text`. A verification context with a `discussion` object is a finding discussion turn: its task is `finding_discussion`, it has exactly one candidate and no `check_runs`, and it asks for `model-finding-discussion-v1`, one verdict and a plain-text `answer`. The receipt names the discussion's scanned messages and answers with the role `discussion_text`.
+The executable review-context packet is generation context version 12, and the verification-context packet is version 11. A verification context asks for `model-verification-batch-v2`, whose verdicts may carry an optional `check`, and a version 1 answer is still read. The verification-context packet labels its candidates `c1`, `c2` and so on in `candidates[].candidate_id`, in candidate batch order. A verdict names its candidate by that label, and the host maps each label back to the candidate identity before the verdict checks. Counted source omissions are part of the request identities and coverage equations of both packets. Both may carry the optional `check_runs` object, the bounded outcomes of the repository's own checks (see [repository checks](repository-checks.md)), and the sanitized-egress receipt names those scanned fields with the role `check_run_text`. A verification context with a `discussion` object is a finding discussion turn: its task is `finding_discussion`, it has exactly one candidate and no `check_runs`, and it asks for `model-finding-discussion-v1`, one verdict and a plain-text `answer`. The receipt names the discussion's scanned messages and answers with the role `discussion_text`.
 
 Routing, policy, provider, and review schemas:
 
@@ -118,7 +118,7 @@ A failed source acquisition may record one closed, content-free reason:
 
 A context assembly task that is refused before any model effect records one of two route reasons, on the same v3 completion, v7 `task_failed` event and v3 receipt:
 
-- `route_context_insufficient` applies when the request's byte-based reservation exceeds the declared context of every candidate route. The reservation is an upper bound on the request's input tokens plus the output allowance.
+- `route_context_insufficient` applies when the request's estimated input tokens exceed the context ceiling of every candidate route.
 - `no_eligible_route` applies to any other route refusal.
 
 `NewContextTaskRefusal` binds the policy failure, the reason, the plan and the `assemble_context` task. A `context_shortfall` object is carried with `route_context_insufficient`, and only with it. Its fields are:
@@ -126,7 +126,7 @@ A context assembly task that is refused before any model effect records one of t
 - `required_tokens`, which equals `estimated_input_tokens` plus `max_output_tokens`;
 - `estimated_input_tokens`;
 - `max_output_tokens`;
-- `declared_context_tokens`, the largest declared context among the routes that were too small, which is below the required tokens.
+- `declared_context_tokens`, the most context any route refused for its ceiling allows: that route's ceiling plus the output allowance, which is below the required tokens.
 
 The counts are bound into the completion and event identities, and replay restores them. A source reason is accepted only for `acquire_source`, and a route reason only for `assemble_context`.
 

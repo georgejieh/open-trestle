@@ -9,6 +9,7 @@ import (
 	"github.com/georgejieh/open-trestle/agentprofile"
 	"github.com/georgejieh/open-trestle/audit"
 	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/open-trestle/internal/gateway"
 	"github.com/georgejieh/open-trestle/internal/memory"
 	"github.com/georgejieh/open-trestle/internal/review"
 	"github.com/georgejieh/open-trestle/internal/scm"
@@ -380,6 +381,7 @@ func runLocalGitModelReviewObserved(ctx context.Context, args []string, stdout, 
 	defer cancel()
 	inputs, status := prepareLocalModelReview(execution, &options, repository, base, head, stderr)
 	defer inputs.index.close()
+	defer saveTokenRatios(ctx, inputs.tokensPath, inputs.tokens)
 	checks = inputs.checks
 	if status == "" {
 		inputs.spending = newReviewSpending(inputs, options, stderr)
@@ -428,6 +430,10 @@ type localModelReviewInputs struct {
 	// scanner opens each member's scan helper session; nil only when tests
 	// replace the sanitizers.
 	scanner secretscan.ReviewSessionOpener
+	// tokens estimates request tokens for every member, loaded from and saved
+	// to tokensPath, the setup's token-ratios.json, when there is one.
+	tokens     *gateway.TokenEstimator
+	tokensPath string
 }
 
 // prepareLocalModelReview loads protected configuration and resolves the source
@@ -445,6 +451,8 @@ func prepareLocalModelReview(execution context.Context, options *localModelRevie
 		return inputs, "canceled"
 	}
 	inputs.inventory, inputs.policy = inventory, policy
+	inputs.tokensPath = tokenRatiosPath(options.inventory)
+	inputs.tokens = loadTokenRatios(inputs.tokensPath)
 	if options.investigation != "" {
 		inputs.investigationPolicy, err = runtimeconfig.LoadProtectedInvestigationPolicy(execution, options.investigation)
 		if err != nil || inputs.investigationPolicy.ValidateRuntimeBudget(policy.Budget()) != nil {
@@ -647,7 +655,7 @@ func memberSessionOptions(execution context.Context, options localModelReviewOpt
 		}
 		return scan.Close()
 	}
-	sessionOptions := localreview.SessionOptions{TenantID: options.tenant, RepositoryID: options.repository, Repository: inputs.repository, ObjectsRoot: objects, ObjectStoreProfile: options.objectStoreProfile, Inventory: inputs.inventory, Policy: inputs.policy, Egress: options.egress, Credentials: credentials, Clock: localReviewClock{}, Timeout: options.timeout, RetainedMemoryInput: inputs.retainedInput, CheckRuns: inputs.checks, ReviewerNote: options.note, Scanner: scan, GenerationSanitizer: localReviewGenerationSanitizer, VerificationSanitizer: localReviewVerificationSanitizer, AnswerRetry: inputs.spending.allowAnswerRetry}
+	sessionOptions := localreview.SessionOptions{TenantID: options.tenant, RepositoryID: options.repository, Repository: inputs.repository, ObjectsRoot: objects, ObjectStoreProfile: options.objectStoreProfile, Inventory: inputs.inventory, Policy: inputs.policy, Egress: options.egress, Credentials: credentials, Clock: localReviewClock{}, Timeout: options.timeout, RetainedMemoryInput: inputs.retainedInput, CheckRuns: inputs.checks, ReviewerNote: options.note, Scanner: scan, GenerationSanitizer: localReviewGenerationSanitizer, VerificationSanitizer: localReviewVerificationSanitizer, AnswerRetry: inputs.spending.allowAnswerRetry, Tokens: inputs.tokens}
 	if options.egress == localreview.EgressPolicyApproved {
 		sessionOptions.ModelHTTPClient, sessionOptions.ModelHTTPClientIdentity = localReviewModelHTTPClient, localReviewModelHTTPClientIdentity
 	}

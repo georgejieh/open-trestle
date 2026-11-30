@@ -17,9 +17,14 @@ type WalkthroughContext struct {
 	// Complete is false when the analysis did not cover every file.
 	Index    string `json:"index"`
 	Complete bool   `json:"complete"`
-	// Budget is how the source budget was chosen: route_window or default.
-	Budget             string `json:"budget"`
-	MaxSourceBytes     uint32 `json:"max_source_bytes"`
+	// Budget is how the token budget was chosen: route_window or default.
+	// CeilingTokens is the most estimated input tokens the generation
+	// request could carry.
+	Budget        string `json:"budget"`
+	CeilingTokens uint32 `json:"ceiling_tokens"`
+	// EstimatedTokens is the estimated input tokens the generation request
+	// carried.
+	EstimatedTokens    uint32 `json:"estimated_tokens"`
 	RouteContextTokens uint32 `json:"route_context_tokens,omitempty"`
 	// Definitions, Callers, Tests and MapEntries count the included sources
 	// of each index stage.
@@ -55,7 +60,7 @@ func contextWalkthrough(m review.ContextManifestSummary) *WalkthroughContext {
 	if !m.Present {
 		return nil
 	}
-	w := &WalkthroughContext{Index: m.State, Complete: m.Complete, Budget: m.Budget.Basis, MaxSourceBytes: m.Budget.MaxSourceBytes, RouteContextTokens: m.Budget.RouteContextTokens,
+	w := &WalkthroughContext{Index: m.State, Complete: m.Complete, Budget: m.Budget.Basis, CeilingTokens: m.Budget.CeilingTokens, EstimatedTokens: m.EstimatedTokens, RouteContextTokens: m.Budget.RouteContextTokens,
 		Included: []WalkthroughContextSource{}, Omitted: []WalkthroughContextOmitted{}, Checks: append([]string{}, m.Checks...)}
 	for _, source := range m.Included {
 		switch source.Stage {
@@ -99,7 +104,7 @@ func (w *WalkthroughContext) valid() bool {
 	default:
 		return false
 	}
-	if w.Budget != review.ContextBudgetDefault && w.Budget != review.ContextBudgetRouteWindow {
+	if w.Budget != review.ContextBudgetDefault && w.Budget != review.ContextBudgetRouteWindow || w.CeilingTokens == 0 || w.EstimatedTokens == 0 {
 		return false
 	}
 	stages := map[string]int{}
@@ -162,7 +167,7 @@ func contextText(w *WalkthroughContext) []string {
 		}
 		line += "; left out: " + strings.Join(parts, ", ")
 	}
-	lines := []string{line + fmt.Sprintf("; budget %d KiB (%s)", w.MaxSourceBytes>>10, strings.ReplaceAll(w.Budget, "_", " "))}
+	lines := []string{line + fmt.Sprintf("; budget %d tokens (%s), %d used", w.CeilingTokens, strings.ReplaceAll(w.Budget, "_", " "), w.EstimatedTokens)}
 	if len(w.Checks) > 0 {
 		lines = append(lines, "checks the repository's CI enforces: "+strings.Join(w.Checks, ", "))
 	}

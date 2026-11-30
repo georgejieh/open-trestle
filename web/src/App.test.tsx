@@ -607,13 +607,13 @@ describe("console", () => {
     await waitFor(() =>
       expect(
         screen.getAllByText(
-          /Route context insufficient: the review request needs more context than the route declares/,
+          /Route context insufficient: the review request needs more context than the route allows/,
         ).length,
       ).toBeGreaterThan(0),
     );
     expect(
       screen.getAllByText(
-        /the review needs up to 14282 tokens \(a byte-based upper bound: 10186 input plus 4096 output\) but the route declares max_context_tokens 4097/,
+        /the review needs about 14282 tokens \(an estimate: 10186 input plus 4096 output\) but the routes allow at most 4097/,
       ).length,
     ).toBeGreaterThan(0);
   });

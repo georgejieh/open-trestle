@@ -11,8 +11,8 @@ import (
 	"github.com/georgejieh/open-trestle/runtimeconfig"
 )
 
-// A bound route the request outgrows is refused with the shortfall counts, so
-// a caller can record why the context task stopped.
+// A bound route whose context ceiling the request is over is refused with the
+// shortfall counts, so a caller can record why the context task stopped.
 func TestPlanLocalGenerationRouteExplainsContextShortfall(t *testing.T) {
 	for _, test := range []struct {
 		name    string
@@ -45,7 +45,8 @@ func TestPlanLocalGenerationRouteExplainsContextShortfall(t *testing.T) {
 				t.Fatalf("refusal = %v", err)
 			}
 			shortfall, ok := gateway.RouteContextShortfallOf(err)
-			want := gateway.RouteContextShortfall{EstimatedInputTokens: budget.EstimatedInputTokens(), MaxOutputTokens: budget.MaxOutputTokens(), RequiredTokens: uint64(budget.EstimatedInputTokens()) + uint64(budget.MaxOutputTokens()), DeclaredContextTokens: test.context}
+			estimate := uint32(gateway.DefaultTokenRatio().Estimate(uint64(budget.EstimatedInputTokens())))
+			want := gateway.RouteContextShortfall{EstimatedInputTokens: estimate, MaxOutputTokens: budget.MaxOutputTokens(), RequiredTokens: uint64(estimate) + uint64(budget.MaxOutputTokens()), DeclaredContextTokens: gateway.ContextCeiling(test.context, budget.MaxOutputTokens()) + budget.MaxOutputTokens()}
 			if !ok || shortfall != want {
 				t.Fatalf("shortfall = %+v, %v; want %+v", shortfall, ok, want)
 			}

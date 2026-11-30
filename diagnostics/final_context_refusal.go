@@ -5,8 +5,8 @@ package diagnostics
 type ContextRefusalReason string
 
 const (
-	// ContextRefusalRouteContextInsufficient means the request's byte-based
-	// reservation exceeded the route's declared context.
+	// ContextRefusalRouteContextInsufficient means the request's estimated
+	// input tokens exceeded every route's context ceiling.
 	ContextRefusalRouteContextInsufficient ContextRefusalReason = "route_context_insufficient"
 	// ContextRefusalNoEligibleRoute is any other route refusal.
 	ContextRefusalNoEligibleRoute ContextRefusalReason = "no_eligible_route"
@@ -14,7 +14,8 @@ const (
 
 // ContextRefusal is a content-free copy of a refused context task's recorded
 // reason and, for route_context_insufficient, its counts. RequiredTokens is
-// EstimatedInputTokens plus MaxOutputTokens and exceeds DeclaredContextTokens.
+// EstimatedInputTokens plus MaxOutputTokens and exceeds DeclaredContextTokens,
+// the most context a route allowed (see gateway.RouteContextShortfall).
 type ContextRefusal struct {
 	Reason                                                       ContextRefusalReason
 	RequiredTokens                                               uint64

@@ -282,6 +282,7 @@ func discussFinding(ctx context.Context, checkout, dir string, request reviewapp
 	defer cancel()
 	inputs, status := prepareLocalModelReview(execution, &options, repository, base, head, notices)
 	defer inputs.index.close()
+	defer saveTokenRatios(ctx, inputs.tokensPath, inputs.tokens)
 	switch status {
 	case "":
 	case "canceled":

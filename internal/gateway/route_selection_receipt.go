@@ -319,7 +319,7 @@ func validateRouteSelectionCandidateScore(score RouteSelectionCandidateScore, pe
 	if err := score.qualityTier.Validate(); err != nil {
 		return err
 	}
-	if score.maxContextTokens == 0 || score.maxOutputTokens == 0 || score.maxOutputTokens > score.maxContextTokens || budget.MaxOutputTokens() > score.maxOutputTokens || uint64(budget.EstimatedInputTokens())+uint64(budget.MaxOutputTokens()) > uint64(score.maxContextTokens) {
+	if score.maxContextTokens == 0 || score.maxOutputTokens == 0 || score.maxOutputTokens > score.maxContextTokens || budget.MaxOutputTokens() > score.maxOutputTokens || ContextCeiling(score.maxContextTokens, budget.MaxOutputTokens()) == 0 {
 		return ErrInvalidRouteSelectionReceiptCandidates
 	}
 	if err := score.maximumCost.Validate(); err != nil {

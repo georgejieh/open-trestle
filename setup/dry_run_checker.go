@@ -242,7 +242,7 @@ func authorizeSetupRoute(scope audit.ReviewScope, request provider.Request, inve
 	if err != nil {
 		return gateway.RouteAttemptAuthorization{}, err
 	}
-	eligibility, err := gateway.FilterEligibleRoutes(routing, budget, inventory.RegistryRevision(), candidates)
+	eligibility, err := gateway.FilterEligibleRoutes(routing, budget, inventory.RegistryRevision(), candidates, nil)
 	if err != nil {
 		return gateway.RouteAttemptAuthorization{}, err
 	}

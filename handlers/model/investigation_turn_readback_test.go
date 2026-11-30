@@ -43,7 +43,7 @@ func skewedTurn(t *testing.T, systemSkew uint32, structured bool, formatSkew uin
 	input, err := gateway.NewReviewRoutingInput(f.options.Scope, request, f.options.Requirements, f.options.Constraints)
 	artifactsCheck(t, err)
 	route, performance, _ := artifactsRoute(t, "a")
-	eligible, err := gateway.FilterEligibleRoutes(input, budget, 1, []gateway.ObservedRouteCandidate{route})
+	eligible, err := gateway.FilterEligibleRoutes(input, budget, 1, []gateway.ObservedRouteCandidate{route}, nil)
 	artifactsCheck(t, err)
 	pin, err := gateway.NewPinnedRouteRankingPolicy(route.ResolvedRecord().RouteRegistryRecord().RouteCandidateDeclaration().RouteCapabilityDeclaration().RouteReference(), nil)
 	artifactsCheck(t, err)
