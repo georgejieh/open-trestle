@@ -151,11 +151,18 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// sentTokens are the tokens of the requests made.
+function sentTokens(fetchMock: ReturnType<typeof mockServer>): string[] {
+  return fetchMock.mock.calls.map(([url, init]) => {
+    expect(String(url)).not.toContain(token);
+    const headers = (init as RequestInit).headers as Record<string, string>;
+    return headers.Authorization ?? "";
+  });
+}
+
 describe("token", () => {
-  it("is removed from the address, sent as a header and never stored", async () => {
-    // Node's own web storage can stand in for the browser's, so the check
-    // is that nothing was written to any storage at all.
-    const storageWrites = vi.spyOn(Storage.prototype, "setItem");
+  it("is removed from the address, sent as a header and kept only for the tab", async () => {
+    window.sessionStorage.clear();
     window.history.replaceState(null, "", `/#token=${token}`);
     expect(takeToken()).toBe(true);
     expect(window.location.hash).toBe("");
@@ -167,19 +174,57 @@ describe("token", () => {
     await screen.findByText("Recent reviews");
 
     expect(fetchMock).toHaveBeenCalled();
-    for (const call of fetchMock.mock.calls) {
-      const headers = (call[1] as RequestInit).headers as Record<
-        string,
-        string
-      >;
-      expect(headers.Authorization).toBe(`Bearer ${token}`);
-      expect(String(call[0])).not.toContain(token);
-    }
-    expect(storageWrites).not.toHaveBeenCalled();
+    expect(new Set(sentTokens(fetchMock))).toEqual(
+      new Set([`Bearer ${token}`]),
+    );
+    expect(Object.values({ ...window.sessionStorage })).toEqual([token]);
+    expect({ ...window.localStorage }).toEqual({});
     expect(document.cookie).toBe("");
   });
 
+  it("keeps working after a reload of the tab", async () => {
+    // A reload loads the page again without the token in the address.
+    window.history.replaceState(null, "", "/");
+    expect(takeToken()).toBe(true);
+    expect(window.location.href).not.toContain(token);
+    const fetchMock = mockServer(defaults());
+    render(<App hasToken />);
+    await screen.findByText("Recent reviews");
+    expect(new Set(sentTokens(fetchMock))).toEqual(
+      new Set([`Bearer ${token}`]),
+    );
+  });
+
+  it("works for the page without storage, until a reload", async () => {
+    // A browser that blocks the storage throws when the page reaches for it.
+    vi.spyOn(window, "sessionStorage", "get").mockImplementation(() => {
+      throw new DOMException("denied", "SecurityError");
+    });
+    window.history.replaceState(null, "", `/#token=${token}`);
+    expect(takeToken()).toBe(true);
+    const fetchMock = mockServer(defaults());
+    render(<App hasToken />);
+    await screen.findByText("Recent reviews");
+    expect(new Set(sentTokens(fetchMock))).toEqual(
+      new Set([`Bearer ${token}`]),
+    );
+    window.history.replaceState(null, "", "/");
+    expect(takeToken()).toBe(false);
+  });
+
+  it("forgets a token that the server refuses", async () => {
+    mockServer({
+      ...defaults(),
+      "GET /api/home": () => ({ status: 401, body: { error: "no" } }),
+    });
+    render(<App hasToken />);
+    await screen.findByText("Open the address that trestle ui printed.");
+    window.history.replaceState(null, "", "/");
+    expect(takeToken()).toBe(false);
+  });
+
   it("asks for the printed address without a token", () => {
+    window.sessionStorage.clear();
     window.history.replaceState(null, "", "/");
     expect(takeToken()).toBe(false);
     const fetchMock = mockServer(defaults());
@@ -190,10 +235,11 @@ describe("token", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("rejects a malformed token and still clears the address", () => {
+  it("rejects a malformed token, clears the address and keeps no token", () => {
     window.history.replaceState(null, "", "/#token=xyz");
     expect(takeToken()).toBe(false);
     expect(window.location.hash).toBe("");
+    expect(takeToken()).toBe(false);
   });
 
   it("shows the address page when the server refuses the token", async () => {
@@ -209,34 +255,6 @@ describe("token", () => {
 });
 
 describe("home", () => {
-  it("names the repository and shows one setup command without a setup", async () => {
-    mockServer({
-      ...defaults(),
-      "GET /api/home": () => ({
-        ...home(),
-        ready: false,
-        change: "main → main · 0 commits",
-        rows: [
-          {
-            label: "Setup",
-            value: "none yet",
-            state: "fail",
-            next: ["trestle init"],
-          },
-        ],
-        history: [],
-      }),
-    });
-    render(<App hasToken />);
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "ledger · main" }),
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/0 commits/)).not.toBeInTheDocument();
-    expect(screen.getAllByText("trestle init")).toHaveLength(1);
-    fireEvent.click(screen.getByRole("button", { name: "Setup" }));
-    expect(screen.getAllByText("trestle init")).toHaveLength(1);
-  });
-
   it("renders the branch, the setup rows and the history", async () => {
     mockServer(defaults());
     render(<App hasToken />);
@@ -479,7 +497,17 @@ describe("search", () => {
     );
   });
 
-  it("runs a command, and leaves out a review without a setup", async () => {
+  it("runs a command", async () => {
+    mockServer(defaults());
+    render(<App hasToken />);
+    await screen.findByText("Recent reviews");
+    press("/");
+    fireEvent.change(input()!, { target: { value: "doc" } });
+    press("Enter", {}, input()!);
+    expect(await screen.findByText("No problems")).toBeInTheDocument();
+  });
+
+  it("does not open on the page of the first setup", async () => {
     mockServer({
       ...defaults(),
       "GET /api/home": () => ({ ...home(), ready: false, history: [] }),
@@ -487,10 +515,8 @@ describe("search", () => {
     render(<App hasToken />);
     await screen.findByText("Setup needed");
     press("/");
-    expect(screen.queryByText("Review this branch")).toBeNull();
-    fireEvent.change(input()!, { target: { value: "doc" } });
-    press("Enter", {}, input()!);
-    expect(await screen.findByText("No problems")).toBeInTheDocument();
+    press("k", { ctrlKey: true });
+    expect(input()).toBeNull();
   });
 });
 

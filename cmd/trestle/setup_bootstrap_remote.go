@@ -305,6 +305,7 @@ func runRemoteSetupBootstrap(ctx context.Context, args []string, stdout, stderr 
 		if err := initializeRemoteSetupBootstrap(ctx, directoryAbs, values, numbers, declarations, set, clock); err != nil {
 			return writeRemoteBootstrapRefusalFor(stdout, stderr, err.Error(), *values["provider"])
 		}
+		setSetupInitialized(ctx)
 	}
 	manifest, inventory, policy, err := loadRemoteSetupBootstrap(ctx, directoryAbs)
 	if err != nil {

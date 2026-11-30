@@ -40,7 +40,55 @@ type initOutcome struct {
 	code          int
 	ready         bool
 	reviewCommand []string
+	rows          []initCheckRow
 	summary       string
+}
+
+// initCheckRow is one line of the setup checks: its state, as mark names it,
+// and the notes under it.
+type initCheckRow struct {
+	state, label string
+	notes        []initCheckNote
+}
+
+// initCheckNote is a hint, or a command to run.
+type initCheckNote struct {
+	text    string
+	command bool
+}
+
+func (r *initCheckRow) hint(text string) { r.notes = append(r.notes, initCheckNote{text: text}) }
+
+func (r *initCheckRow) command(text string) {
+	r.notes = append(r.notes, initCheckNote{text: text, command: true})
+}
+
+// sayChecks prints the lines of the setup checks.
+func (w *initWizard) sayChecks(rows []initCheckRow) {
+	for _, row := range rows {
+		w.say("    %s %s", w.mark(row.state), row.label)
+		for _, note := range row.notes {
+			if note.command {
+				w.sayVerbatim("          " + note.text)
+			} else {
+				w.hint("        " + note.text)
+			}
+		}
+	}
+}
+
+// initOtherFolder sets up in another folder, which the page cannot pick.
+var initOtherFolder = []string{"trestle init --directory NEW_FOLDER"}
+
+func initCannotCreate(dir string) error {
+	problem := "could not create " + initDisplayPath(dir) + "."
+	return &initStop{code: initExitRefused, message: problem + " Pass --directory with a folder you can write.", reason: problem + " Make its parent folder writable and save again, or use another folder from a terminal:", commands: initOtherFolder}
+}
+
+// initFolderStop refuses a setup folder: flag names another one in a
+// terminal, and page says what to do before checking again.
+func initFolderStop(code int, problem, flag, page string, commands ...string) error {
+	return &initStop{code: code, message: problem + " " + flag, reason: problem + " " + page + " and check again, or use another folder from a terminal:", commands: append(commands, initOtherFolder...)}
 }
 
 // existingSetup reports whether the chosen directory already holds a finished
@@ -55,23 +103,24 @@ func (w *initWizard) existingSetup() (bool, error) {
 		return false, nil
 	}
 	if err != nil || !info.IsDir() {
-		return false, initStopf(initExitUsage, "%s exists but is not a folder. Pass --directory with another path.", initDisplayPath(dir))
+		return false, initFolderStop(initExitUsage, initDisplayPath(dir)+" exists but is not a folder.", "Pass --directory with another path.", "Move it away")
 	}
 	if _, err := os.Lstat(filepath.Join(dir, "bootstrap.json")); err == nil {
 		return true, nil
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return false, initStopf(initExitRefused, "cannot read %s. Pass --directory with a folder you own.", initDisplayPath(dir))
+		return false, initFolderStop(initExitRefused, "cannot read "+initDisplayPath(dir)+".", "Pass --directory with a folder you own.", "Make it readable")
 	}
 	if len(entries) != 0 {
-		return false, initStopf(initExitRefused, "%s already contains files but no finished Open Trestle setup (an earlier setup may have stopped part-way). Nothing was changed. Keep or inspect those files, then pass --directory with a new, empty folder.", initDisplayPath(dir))
+		return false, initFolderStop(initExitRefused, initDisplayPath(dir)+" already contains files but no finished Open Trestle setup (an earlier setup may have stopped part-way). Nothing was changed.", "Keep or inspect those files, then pass --directory with a new, empty folder.", "Inspect those files, move the folder away")
 	}
 	if !fileauthority.PrivateDirectory(dir, info) {
 		if runtime.GOOS == "windows" {
-			return false, initStopf(initExitRefused, "%s exists but is not private: accounts other than yours, SYSTEM, Administrators and TrustedInstaller have access to it. Pass --directory with a new folder.", initDisplayPath(dir))
+			return false, initFolderStop(initExitRefused, initDisplayPath(dir)+" exists but is not private: accounts other than yours, SYSTEM, Administrators and TrustedInstaller have access to it.", "Pass --directory with a new folder.", "Make it private")
 		}
-		return false, initStopf(initExitRefused, "%s exists but is not private (mode %04o). Run chmod 700 %s, or pass --directory with a new folder.", initDisplayPath(dir), info.Mode().Perm(), initShellQuote(dir))
+		chmod := "chmod 700 " + initShellQuote(dir)
+		return false, initFolderStop(initExitRefused, fmt.Sprintf("%s exists but is not private (mode %04o).", initDisplayPath(dir), info.Mode().Perm()), "Run "+chmod+", or pass --directory with a new folder.", "Make it private", chmod)
 	}
 	return false, nil
 }
@@ -80,7 +129,9 @@ func (w *initWizard) loadSetup() (initSetup, error) {
 	dir := w.a.directory
 	setup, err := loadInitSetup(w.ctx, dir)
 	if err != nil {
-		return initSetup{}, initStopf(initExitRefused, "%s holds an Open Trestle setup that could not be read (%s). Nothing was changed. Run `trestle doctor` or `trestle setup bootstrap inspect --directory %s` for details, or pass --directory with a new folder.", dir, err.Error(), initShellQuote(dir))
+		inspect := "trestle setup bootstrap inspect --directory " + initShellQuote(dir)
+		problem := fmt.Sprintf("%s holds an Open Trestle setup that could not be read (%s). Nothing was changed.", dir, err.Error())
+		return initSetup{}, &initStop{code: initExitRefused, message: problem + " Run `trestle doctor` or `" + inspect + "` for details, or pass --directory with a new folder.", reason: problem + " See what is wrong and check again, or use another folder from a terminal:", commands: append([]string{"trestle doctor", inspect}, initOtherFolder...)}
 	}
 	return setup, nil
 }
@@ -160,6 +211,11 @@ func loadInitSetup(ctx context.Context, dir string) (initSetup, error) {
 		}
 	}
 	return setup, nil
+}
+
+// keyed reports a setup whose key and spending limit can be changed.
+func (s initSetup) keyed() bool {
+	return s.remote && initSpendingProvider(s.provider.key) != "" && len(s.credentials) != 0
 }
 
 func (s initSetup) destination() string {
@@ -243,7 +299,7 @@ func (w *initWizard) resume() (int, error) {
 func (w *initWizard) changeSetting(setup initSetup) (int, error) {
 	labels := []string{"Provider and models (a new setup folder)"}
 	changes := []func() error{nil}
-	keyed := setup.remote && initSpendingProvider(setup.provider.key) != "" && len(setup.credentials) != 0
+	keyed := setup.keyed()
 	if keyed {
 		name := setup.credentials[0]
 		labels = append(labels, "API key ("+name+", "+providerKeyStatus(name).where()+")", "Spending limit ("+w.currentSpending(setup)+")")
@@ -327,6 +383,19 @@ func (w *initWizard) currentSpending(setup initSetup) string {
 	return "none"
 }
 
+// initLimitTerms is the period and alerts of the key's limit and its amount
+// in dollars, or the defaults without one.
+func initLimitTerms(store *spending.Store, scope spending.Scope) (spending.Period, []int, string) {
+	if current, found, _ := store.Limit(scope); found {
+		return current.Period, current.AlertPercents, strings.TrimPrefix(spending.FormatUSD(current.AmountMicroUSD), "$")
+	}
+	return spending.PeriodMonth, initSpendingAlerts(80), initSpendingDefault
+}
+
+func initSpendingQuestion(period spending.Period) string {
+	return "Spending limit for this key, USD per " + string(period)
+}
+
 // changeSpendingLimit asks the limit again, proposing the current one, and
 // saves it at once; none removes it. The period and alerts are kept.
 func (w *initWizard) changeSpendingLimit(setup initSetup) error {
@@ -336,22 +405,28 @@ func (w *initWizard) changeSpendingLimit(setup initSetup) error {
 		w.say("  Spending limits are not available: the usage folder cannot be found (set HOME or XDG_STATE_HOME).")
 		return nil
 	}
-	period, alerts, proposed := spending.PeriodMonth, initSpendingAlerts(80), initSpendingDefault
-	current, found, _ := store.Limit(scope)
-	if found {
-		period, alerts, proposed = current.Period, current.AlertPercents, strings.TrimPrefix(spending.FormatUSD(current.AmountMicroUSD), "$")
-	}
-	value, err := w.prompt.ask("Spending limit for this key, USD per "+string(period), proposed, initSpendingAmount)
+	period, alerts, proposed := initLimitTerms(store, scope)
+	value, err := w.prompt.ask(initSpendingQuestion(period), proposed, initSpendingAmount)
 	if err != nil {
 		return err
 	}
+	text, err := w.replaceSpendingLimit(store, scope, period, alerts, value)
+	mark := w.ok
+	if err != nil {
+		mark = w.bad
+	}
+	w.say("  %s %s", mark, text)
+	return nil
+}
+
+// replaceSpendingLimit saves an amount in micro-USD as the limit, or removes
+// the limit for "", and says what it did or why it did not.
+func (w *initWizard) replaceSpendingLimit(store *spending.Store, scope spending.Scope, period spending.Period, alerts []int, value string) (string, error) {
 	if value == "" {
 		if _, err := store.ClearLimit(w.ctx, scope); err != nil {
-			w.say("  %s The limit could not be removed (%v). Remove it with trestle usage.", w.bad, err)
-			return nil
+			return fmt.Sprintf("The limit could not be removed (%v). Remove it with trestle usage.", err), err
 		}
-		w.say("  %s No spending limit for %s.", w.ok, scope.CredentialEnvironment)
-		return nil
+		return "No spending limit for " + scope.CredentialEnvironment + ".", nil
 	}
 	micro, _ := strconv.ParseUint(value, 10, 64)
 	limit, err := spending.NewLimit(scope, period, micro, alerts, spendingNow())
@@ -359,11 +434,9 @@ func (w *initWizard) changeSpendingLimit(setup initSetup) error {
 		err = store.SetLimit(w.ctx, limit)
 	}
 	if err != nil {
-		w.say("  %s The spending limit could not be saved (%v). Set it with trestle usage set.", w.bad, err)
-		return nil
+		return fmt.Sprintf("The spending limit could not be saved (%v). Set it with trestle usage set.", err), err
 	}
-	w.say("  %s Saved a %s for %s, alerts at %s.", w.ok, limit.Describe(), scope.CredentialEnvironment, spending.AlertList(limit.AlertPercents))
-	return nil
+	return fmt.Sprintf("Saved a %s for %s, alerts at %s.", limit.Describe(), scope.CredentialEnvironment, spending.AlertList(limit.AlertPercents)), nil
 }
 
 // sayNextCommands is the closing block on a terminal: the commands for
@@ -471,9 +544,11 @@ func (w *initWizard) reviewOutputArgs() []string {
 	return nil
 }
 
+// bootstrapArgs names the commits that the summary showed, not the refs, which
+// may have moved since.
 func (w *initWizard) bootstrapArgs() []string {
 	a := w.a
-	common := []string{"--directory", a.directory, "--tenant", a.tenant, "--repository", a.repository, "--checkout", w.checkout, "--base", a.base, "--head", a.head, "--repository-authority", a.authority, "--repository-namespace", a.namespace, "--repository-name", a.name, "--generation-model", a.generationModel, "--verification-model", a.verificationModel, "--context-tokens", a.contextTokens, "--output-tokens", a.outputTokens}
+	common := []string{"--directory", a.directory, "--tenant", a.tenant, "--repository", a.repository, "--checkout", w.checkout, "--base", a.source.base, "--head", a.source.head, "--repository-authority", a.authority, "--repository-namespace", a.namespace, "--repository-name", a.name, "--generation-model", a.generationModel, "--verification-model", a.verificationModel, "--context-tokens", a.contextTokens, "--output-tokens", a.outputTokens}
 	if a.provider.key == "local" {
 		args := append([]string{"init"}, common...)
 		// The wizard prepares only the direct review it runs, so it does not
@@ -508,43 +583,10 @@ func (w *initWizard) bootstrapArgs() []string {
 
 func (w *initWizard) stepWrite() (int, error) {
 	w.header(5, "Save and check")
-	dir := w.a.directory
-	if dir == "" {
-		return 0, initStopf(initExitUsage, "cannot find your home folder for the default setup folder. Pass --directory PATH.")
+	if err := w.write(); err != nil {
+		return 0, err
 	}
-	created := false
-	if _, err := os.Lstat(dir); os.IsNotExist(err) {
-		if err := fileauthority.MkdirAllPrivate(filepath.Dir(dir)); err != nil {
-			return 0, initStopf(initExitRefused, "could not create %s. Pass --directory with a folder you can write.", initDisplayPath(filepath.Dir(dir)))
-		}
-		if err := fileauthority.MkdirPrivate(dir); err != nil {
-			return 0, initStopf(initExitRefused, "could not create %s. Pass --directory with a folder you can write.", initDisplayPath(dir))
-		}
-		created = true
-	}
-	var out, errOut bytes.Buffer
-	ctx := w.ctx
-	if w.openRouter != nil && w.a.provider.key == "openrouter" {
-		ctx = withOpenRouterObservation(ctx, w.openRouter)
-	}
-	code := runSetupBootstrapWithContext(ctx, w.bootstrapArgs(), &out, &errOut, w.clock)
-	if (code == initExitRefused || code == initExitUsage || code == initExitFailed) && !w.setupWritten() {
-		reason := w.refusalReason(out.Bytes(), errOut.String())
-		cleanup := ""
-		if created {
-			if os.Remove(dir) == nil {
-				cleanup = " Nothing was left behind."
-			} else {
-				cleanup = fmt.Sprintf(" Some files were written to %s before the refusal; keep or inspect them and use a new --directory.", initDisplayPath(dir))
-			}
-		}
-		if code == initExitFailed {
-			return 0, initStopf(initExitFailed, "saving the setup failed: %s.%s", reason, cleanup)
-		}
-		return 0, initStopf(initExitRefused, "setup was refused: %s.%s", reason, cleanup)
-	}
-	w.saved = true
-	w.say("  %s Saved protected configuration in %s", w.ok, initDisplayPath(dir))
+	w.say("  %s Saved protected configuration in %s", w.ok, initDisplayPath(w.a.directory))
 	w.saveSpendingLimit()
 	w.saveEnteredKey()
 	setup, err := w.loadSetup()
@@ -558,13 +600,53 @@ func (w *initWizard) stepWrite() (int, error) {
 	return w.finish(setup, outcome)
 }
 
-// setupWritten reports whether the bootstrap saved a setup in the chosen folder.
-// The bootstrap writes bootstrap.json last, and a re-run resumes any folder that
-// holds it, so the setup is saved even when the bootstrap's own check then
-// refused, for example the scanner check of a development build.
-func (w *initWizard) setupWritten() bool {
-	_, err := os.Lstat(filepath.Join(w.a.directory, "bootstrap.json"))
-	return err == nil
+// write saves the setup in its folder through the bootstrap. A setup counts as
+// saved once the bootstrap wrote it, or found the same one, even when its
+// check then refused, for example for a development build without a scanner.
+func (w *initWizard) write() error {
+	dir := w.a.directory
+	if dir == "" {
+		return &initStop{code: initExitUsage, message: "cannot find your home folder for the default setup folder. Pass --directory PATH.", reason: "cannot find your home folder for the setup folder. Set HOME and start trestle ui again, or use another folder from a terminal:", commands: initOtherFolder}
+	}
+	created := false
+	if _, err := os.Lstat(dir); os.IsNotExist(err) {
+		if err := fileauthority.MkdirAllPrivate(filepath.Dir(dir)); err != nil {
+			return initCannotCreate(filepath.Dir(dir))
+		}
+		if err := fileauthority.MkdirPrivate(dir); err != nil {
+			return initCannotCreate(dir)
+		}
+		created = true
+	}
+	var out, errOut bytes.Buffer
+	initialized := false
+	ctx := withSetupInitialized(w.ctx, &initialized)
+	if w.openRouter != nil && w.a.provider.key == "openrouter" {
+		ctx = withOpenRouterObservation(ctx, w.openRouter)
+	}
+	code := runSetupBootstrapWithContext(ctx, w.bootstrapArgs(), &out, &errOut, w.clock)
+	if !initialized {
+		reason := w.refusalReason(out.Bytes(), errOut.String())
+		cleanup, page := "", ""
+		if created {
+			if os.Remove(dir) == nil {
+				cleanup = " Nothing was left behind."
+				page = cleanup
+			} else {
+				cleanup = fmt.Sprintf(" Some files were written to %s before the refusal; keep or inspect them and use a new --directory.", initDisplayPath(dir))
+				page = fmt.Sprintf(" Some files were written to %s before the refusal. Keep or inspect them, and move that folder away before you save again.", initDisplayPath(dir))
+			}
+		}
+		stop := &initStop{code: initExitRefused, message: "setup was refused: " + reason + "."}
+		if code == initExitFailed {
+			stop.code, stop.message = initExitFailed, "saving the setup failed: "+reason+"."
+		}
+		stop.reason = stop.message + page
+		stop.message += cleanup
+		return stop
+	}
+	w.saved = true
+	return nil
 }
 
 // rerunCommand is the `trestle init` command that finds this setup again.
@@ -624,23 +706,38 @@ func (w *initWizard) localProbeConsent() (bool, error) {
 			}
 		}
 	}
-	w.say("\n  Optional: send two tiny test requests (fixed sample code, never your source) to your local servers to check that both models answer in the expected format.")
+	w.say("\n  Optional: %s", initLocalProbe)
 	return w.prompt.confirm("Send the two test requests?", false)
 }
 
+// initLocalProbe is the optional test of a local setup's models.
+const initLocalProbe = "send two tiny test requests (fixed sample code, never your source) to your local servers to check that both models answer in the expected format."
+
+// check runs the setup checks and prints them.
 func (w *initWizard) check(setup initSetup) (initOutcome, error) {
+	probe := false
+	if !setup.remote {
+		var err error
+		if probe, err = w.localProbeConsent(); err != nil {
+			return initOutcome{}, err
+		}
+	}
+	w.say("\n  Setup checks:")
+	outcome, err := w.runChecks(setup, probe)
+	w.sayChecks(outcome.rows)
+	return outcome, err
+}
+
+// runChecks runs the setup checks, with the test requests to a local setup's
+// models when probe is set.
+func (w *initWizard) runChecks(setup initSetup, probe bool) (initOutcome, error) {
 	args := []string{"check", "--directory", w.a.directory}
 	if !setup.remote {
 		args = append(args, "--approved-by", setup.owner, "--scope", setupBootstrapDirectReviewScope)
-		probe, err := w.localProbeConsent()
-		if err != nil {
-			return initOutcome{}, err
-		}
 		if probe {
 			args = append(args, "--allow-local-probe")
 		}
 	}
-	w.say("\n  Setup checks:")
 	var out, errOut bytes.Buffer
 	code := runSetupBootstrapWithContext(w.ctx, args, &out, &errOut, w.clock)
 	if code == initExitFailed || code == initExitUsage {
@@ -651,17 +748,17 @@ func (w *initWizard) check(setup initSetup) (initOutcome, error) {
 		if json.Unmarshal(out.Bytes(), &result) != nil {
 			return initOutcome{}, initStopf(initExitFailed, "the setup check returned an unreadable result")
 		}
-		summary := w.renderRemote(result, setup)
-		return initOutcome{code: code, ready: result.Ready, reviewCommand: result.ReviewCommand, summary: summary}, nil
+		rows, summary := w.remoteCheckRows(result, setup)
+		return initOutcome{code: code, ready: result.Ready, reviewCommand: result.ReviewCommand, rows: rows, summary: summary}, nil
 	}
 	var result setupBootstrapResult
 	if json.Unmarshal(out.Bytes(), &result) != nil {
 		return initOutcome{}, initStopf(initExitFailed, "the setup check returned an unreadable result")
 	}
-	summary := w.renderLocal(result.Messages, slices.Contains(result.Pending, setupScannerCheck))
+	rows, summary := w.localCheckRows(result.Messages, slices.Contains(result.Pending, setupScannerCheck))
 	// The direct-review scope reports ready only when every check the review
 	// relies on passed; the daemon-only items are not part of it.
-	return initOutcome{code: code, ready: result.Ready && result.Scope == setupBootstrapDirectReviewScope && len(result.EphemeralReviewCommand) > 3, reviewCommand: result.EphemeralReviewCommand, summary: summary}, nil
+	return initOutcome{code: code, ready: result.Ready && result.Scope == setupBootstrapDirectReviewScope && len(result.EphemeralReviewCommand) > 3, reviewCommand: result.EphemeralReviewCommand, rows: rows, summary: summary}, nil
 }
 
 func (w *initWizard) mark(state string) string {
@@ -688,8 +785,9 @@ func (t initTally) String() string {
 	return strings.Join(parts, ", ")
 }
 
-func (w *initWizard) renderRemote(result remoteBootstrapResult, setup initSetup) string {
+func (w *initWizard) remoteCheckRows(result remoteBootstrapResult, setup initSetup) ([]initCheckRow, string) {
 	tally := initTally{}
+	rows := []initCheckRow{}
 	keys := []string{}
 	if setup.windowed {
 		keys = append(keys, "privacy_declaration_current")
@@ -741,36 +839,38 @@ func (w *initWizard) renderRemote(result remoteBootstrapResult, setup initSetup)
 	for _, key := range keys {
 		current := state(key)
 		tally[current]++
-		w.say("    %s %s", w.mark(current), labels[key])
+		row := initCheckRow{state: current, label: labels[key]}
 		if hint := hints[key+"/"+current]; hint != "" {
-			w.hint("        " + hint)
+			row.hint(hint)
 		}
 		if key == "credential_environment_present" && current == "pending" {
 			for _, name := range setup.credentials {
 				if state := providerKeyStatus(name); !state.available() {
 					if state.problem != nil {
-						w.hint("        " + name + ": " + state.where() + ".")
+						row.hint(name + ": " + state.where() + ".")
 					}
-					w.sayVerbatim("          trestle keys set " + name)
-					w.sayVerbatim("          read -rs " + name + " && export " + name)
+					row.command("trestle keys set " + name)
+					row.command("read -rs " + name + " && export " + name)
 				}
 			}
 		}
+		rows = append(rows, row)
 	}
 	for _, key := range append(append([]string{}, result.Pending...), result.Refused...) {
 		if !slices.Contains(keys, key) {
 			tally[state(key)]++
-			w.say("    %s %s", w.mark(state(key)), key)
-			w.hint("        " + strings.Join(result.Messages, " "))
+			row := initCheckRow{state: state(key), label: key}
+			row.hint(strings.Join(result.Messages, " "))
+			rows = append(rows, row)
 		}
 	}
 	switch result.DataRetention {
 	case "required_per_request":
-		w.say("    %s Zero data retention is required on every request", w.ok)
+		rows = append(rows, initCheckRow{state: "passed", label: "Zero data retention is required on every request"})
 	case "not_required_by_open_trestle":
-		w.say("    %s Zero data retention is not required by Open Trestle (your OpenRouter account or key settings may still enforce it); a model provider may keep prompts under its own terms", w.optional)
+		rows = append(rows, initCheckRow{state: "optional", label: "Zero data retention is not required by Open Trestle (your OpenRouter account or key settings may still enforce it); a model provider may keep prompts under its own terms"})
 	}
-	return tally.String()
+	return rows, tally.String()
 }
 
 // initKeyCheckLabel names the key check and, once every key is available,
@@ -819,15 +919,15 @@ var initLocalCheckText = map[setupcore.CheckKey][2]string{
 // never reads them, and the direct-review check does not run them.
 var initDaemonOnlyChecks = []setupcore.CheckKey{setupcore.CheckObserverCredentialPostureValidated, setupcore.CheckBackupValidated}
 
-// renderLocal prints each local setup check. A refused test request that the
-// bootstrap check named (messages) shows that fixed reason instead of the
+// localCheckRows lists each local setup check. A refused test request that
+// the bootstrap check named (messages) shows that fixed reason instead of the
 // generic advice.
-func (w *initWizard) renderLocal(messages []string, scannerMissing bool) string {
+func (w *initWizard) localCheckRows(messages []string, scannerMissing bool) ([]initCheckRow, string) {
 	tally := initTally{}
+	rows := []initCheckRow{}
 	plan, err := setupcore.InspectStateFile(w.ctx, filepath.Join(w.a.directory, "runs", "setup", "plan.json"))
 	if err != nil {
-		w.say("    %s The setup plan could not be read back.", w.bad)
-		return "the setup plan could not be read back"
+		return []initCheckRow{{state: "refused", label: "The setup plan could not be read back."}}, "the setup plan could not be read back"
 	}
 	daemonOnly := false
 	for _, requirement := range plan.Requirements() {
@@ -865,10 +965,11 @@ func (w *initWizard) renderLocal(messages []string, scannerMissing bool) string 
 			}
 		}
 		tally[state]++
-		w.say("    %s %s", w.mark(state), text[0])
+		row := initCheckRow{state: state, label: text[0]}
 		if state != "passed" && text[1] != "" {
-			w.hint("        " + text[1])
+			row.hint(text[1])
 		}
+		rows = append(rows, row)
 	}
 	scanner, hint := "passed", ""
 	switch {
@@ -878,15 +979,16 @@ func (w *initWizard) renderLocal(messages []string, scannerMissing bool) string 
 		scanner, hint = "pending", initScannerPendingHint
 	}
 	tally[scanner]++
-	w.say("    %s %s", w.mark(scanner), initScannerLabel)
+	row := initCheckRow{state: scanner, label: initScannerLabel}
 	if hint != "" {
-		w.hint("        " + hint)
+		row.hint(hint)
 	}
+	rows = append(rows, row)
 	if daemonOnly {
 		tally["optional"]++
-		w.say("    %s Background-service tokens and backup (only for the optional daemon; not needed here)", w.optional)
+		rows = append(rows, initCheckRow{state: "optional", label: "Background-service tokens and backup (only for the optional daemon; not needed here)"})
 	}
-	return tally.String()
+	return rows, tally.String()
 }
 
 func (w *initWizard) finish(setup initSetup, outcome initOutcome) (int, error) {

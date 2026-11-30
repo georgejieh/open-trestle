@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { childEnvironment, validExecutable } from "./config";
+import { childEnvironment, shellCommand, validExecutable } from "./config";
 import {
   repositoryRoot,
   reviewArguments,
@@ -12,6 +12,7 @@ let output: vscode.OutputChannel | undefined;
 let findings: vscode.DiagnosticCollection | undefined;
 let busy = false;
 let current: Run | undefined;
+const terminals = new Map<string, vscode.Terminal>();
 const severity: Record<Level, vscode.DiagnosticSeverity> = {
   error: vscode.DiagnosticSeverity.Error,
   warning: vscode.DiagnosticSeverity.Warning,
@@ -169,17 +170,27 @@ async function reviewBranch() {
     busy = false;
   }
 }
+// inTerminal types the command into a terminal on the default shell, so the
+// shell and its output stay after the command ends. A terminal still open
+// from an earlier run is replaced.
 function inTerminal(name: string, args: string[]) {
   const chosen = target();
   if (!chosen) return;
-  vscode.window
-    .createTerminal({
-      name,
-      shellPath: chosen.executable,
-      shellArgs: args,
-      cwd: chosen.folder.uri,
-    })
-    .show();
+  const command = shellCommand(vscode.env.shell, chosen.executable, args);
+  if (!command) {
+    void vscode.window.showErrorMessage(
+      `Open Trestle cannot quote ${chosen.executable} for ${vscode.env.shell}.`,
+    );
+    return;
+  }
+  terminals.get(name)?.dispose();
+  const terminal = vscode.window.createTerminal({
+    name,
+    cwd: chosen.folder.uri,
+  });
+  terminals.set(name, terminal);
+  terminal.show();
+  terminal.sendText(command);
 }
 const setUp = () => inTerminal("Open Trestle setup", ["init"]);
 // checkSetup runs trestle doctor and shows its report in the output

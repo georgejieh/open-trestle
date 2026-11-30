@@ -42,16 +42,18 @@ export function Command({ command }: { command: string }) {
 }
 
 // Rows is a list of status rows: a mark, the label, the value and the
-// commands that fix the row.
+// commands that fix the row. Wide rows have the value under the label.
 export function Rows({
   rows,
   rename,
+  wide = false,
 }: {
   rows: Row[];
   rename?: (label: string) => string;
+  wide?: boolean;
 }) {
   return (
-    <dl className="rows">
+    <dl className={wide ? "rows rows-wide" : "rows"}>
       {rows.map((row, index) => (
         <div className="row" key={`${row.label}-${index}`}>
           <dt>

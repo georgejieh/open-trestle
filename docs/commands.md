@@ -87,7 +87,8 @@ directory. It listens on `127.0.0.1` only, on a free port unless `--port`
 names one, and prints the address, which carries a key for this session.
 `--no-open` prints the address without opening the browser. It runs until
 Ctrl-C, or with `--stop-on-eof` until standard input ends, and exits `2` for a
-bad flag and `1` when it cannot listen.
+bad flag and `1` when it cannot listen. It can also
+[set the repository up](web-ui.md#setup), as `trestle init` does.
 
 ### `trestle review`
 

@@ -93,6 +93,20 @@ func runSetupBootstrapWithClock(args []string, stdout, stderr io.Writer, clock s
 	return runSetupBootstrapWithContext(context.Background(), args, stdout, stderr, clock)
 }
 
+type setupInitializedKey struct{}
+
+// withSetupInitialized lets the caller of an in-process init learn, whatever
+// the check after it says, that it wrote the setup or found the same one.
+func withSetupInitialized(ctx context.Context, initialized *bool) context.Context {
+	return context.WithValue(ctx, setupInitializedKey{}, initialized)
+}
+
+func setSetupInitialized(ctx context.Context) {
+	if initialized, ok := ctx.Value(setupInitializedKey{}).(*bool); ok {
+		*initialized = true
+	}
+}
+
 func runSetupBootstrapWithContext(ctx context.Context, args []string, stdout, stderr io.Writer, clock setupClock) int {
 	if ctx == nil || ctx.Err() != nil {
 		return writeSetupBootstrapRefusal(stdout)
@@ -199,6 +213,7 @@ func runSetupBootstrapWithContext(ctx context.Context, args []string, stdout, st
 		if err := initializeSetupBootstrap(ctx, directoryAbs, values, *contextTokens, *outputTokens, *reviewOutputTokens, *scope == setupBootstrapDirectReviewScope, clock); err != nil {
 			return writeSetupBootstrapRefusal(stdout)
 		}
+		setSetupInitialized(ctx)
 	}
 	manifest, plan, inventory, policy, err := loadSetupBootstrap(ctx, directoryAbs)
 	if err != nil {

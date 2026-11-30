@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"strings"
 
@@ -100,22 +101,14 @@ func (w *initWizard) enterProviderKey(name, provider, label string, saveNow bool
 			w.say("  %s", skipped)
 			return nil
 		}
-		if credentialstore.ValidKey(key) != nil {
-			w.say("  %s That is not a usable API key: it must be one line of printable characters without spaces. Paste it again, or press Enter to skip.", w.bad)
+		switch state, text := w.vetKey(provider, label, key); state {
+		case "refused":
+			w.say("  %s %s, or press Enter to skip.", w.bad, text)
 			continue
-		}
-		switch outcome, detail := w.checkProviderKey(provider, key); outcome {
-		case initKeyRefused:
-			w.say("  %s %s refused this key (%s). Check that you copied the whole key, then paste it again, or press Enter to skip.", w.bad, label, detail)
-			continue
-		case initKeyAccepted:
-			w.say("  %s %s accepted the key (one GET /api/v1/key, which costs nothing and sends no source).", w.ok, label)
+		case "unchecked":
+			w.say("  %s", text)
 		default:
-			if detail != "" {
-				w.say("  %s The key could not be checked: %s. It is used as typed; the first review shows whether it works.", w.wait, detail)
-			} else {
-				w.say("  %s has no call that checks a key for free, so the key is not checked now; the first review shows whether it works.", label)
-			}
+			w.say("  %s %s", w.mark(state), text)
 		}
 		setProviderSessionKey(name, key)
 		if saveNow {
@@ -130,14 +123,37 @@ func (w *initWizard) enterProviderKey(name, provider, label string, saveNow bool
 	return nil
 }
 
+// vetKey checks a typed key's shape and, where the provider has a free call,
+// the key itself, and says what it found, never the key. A refused text has
+// no final full stop.
+func (w *initWizard) vetKey(provider, label, key string) (state, text string) {
+	if credentialstore.ValidKey(key) != nil {
+		return "refused", "That is not a usable API key: it must be one line of printable characters without spaces. Paste it again"
+	}
+	switch outcome, detail := w.checkProviderKey(provider, key); {
+	case outcome == initKeyRefused:
+		return "refused", label + " refused this key (" + detail + "). Check that you copied the whole key, then paste it again"
+	case outcome == initKeyAccepted:
+		return "passed", label + " accepted the key (one GET /api/v1/key, which costs nothing and sends no source)."
+	case detail != "":
+		return "pending", "The key could not be checked: " + detail + ". It is used as typed; the first review shows whether it works."
+	}
+	return "unchecked", label + " has no call that checks a key for free, so the key is not checked now; the first review shows whether it works."
+}
+
+// storeKey writes a key to the credential store.
+func storeKey(ctx context.Context, name, key string) error {
+	store, err := providerCredentialStore()
+	if err != nil {
+		return err
+	}
+	return store.Set(ctx, name, key)
+}
+
 // saveKey writes a key to the credential store and says where; a failure
 // leaves the key in use for this session only.
 func (w *initWizard) saveKey(name, key string) {
-	store, err := providerCredentialStore()
-	if err == nil {
-		err = store.Set(w.ctx, name, key)
-	}
-	if err != nil {
+	if err := storeKey(w.ctx, name, key); err != nil {
 		w.say("  %s The key could not be saved (%v). It is used for this session only; save it later with `trestle keys set %s`.", w.bad, err, name)
 		return
 	}

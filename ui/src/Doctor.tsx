@@ -1,7 +1,7 @@
-import { plural, problemCount, setupCommand, withoutSetup } from "./format";
+import { plural, problemCount } from "./format";
 import { StateIcon } from "./Icons";
-import { Command, ErrorCard, Rows, Skeleton } from "./parts";
-import type { Home, Section } from "./types";
+import { ErrorCard, Rows, Skeleton } from "./parts";
+import type { Section } from "./types";
 
 interface DoctorProps {
   sections: Section[] | null;
@@ -68,36 +68,6 @@ export function Doctor({ sections, error, checking, onRun }: DoctorProps) {
             </section>
           ))}
         </>
-      )}
-    </div>
-  );
-}
-
-export function SetupInfo({ home }: { home: Home | null }) {
-  const rows = withoutSetup(home?.rows ?? []).filter(
-    (row) => row.label !== "Last run",
-  );
-  return (
-    <div className="page narrow">
-      <div className="page-head">
-        <h1 className="title" data-align="page">
-          Setup
-        </h1>
-        <p className="muted" data-align="page">
-          Setup is not available in the browser yet. Run this in a terminal in
-          the repository, then reload this page:
-        </p>
-      </div>
-      <div data-align="page">
-        <Command command={setupCommand} />
-      </div>
-      {rows.length > 0 && (
-        <section className="card" aria-labelledby="setup-now" data-align="page">
-          <h2 id="setup-now" className="headline">
-            {home?.ready ? "Current setup" : "Setup needed"}
-          </h2>
-          <Rows rows={rows} />
-        </section>
       )}
     </div>
   );

@@ -4,13 +4,12 @@ import {
   plural,
   problemCount,
   recordedWhen,
-  setupCommand,
   shortCommit,
   verdict,
-  withoutSetup,
 } from "./format";
 import { RunningIcon, StateIcon, Trestle } from "./Icons";
-import { Command, ErrorCard, Rows, Skeleton } from "./parts";
+import { ErrorCard, Rows, Skeleton } from "./parts";
+import { withoutInit } from "./Setup";
 import { SpendingCard } from "./Spending";
 import type { HistoryRecord, Home as HomeData, Section } from "./types";
 
@@ -22,6 +21,9 @@ interface Props {
   home: HomeData | null;
   error: string;
   running: boolean;
+  // settingUp is a setup in progress, and notice what one just did.
+  settingUp: boolean;
+  notice: string;
   doctor: Section[] | null;
   checking: boolean;
   onRetry: () => void;
@@ -29,7 +31,7 @@ interface Props {
   onWatch: () => void;
   onOpen: (record: HistoryRecord) => void;
   onDoctor: () => void;
-  onSetup: () => void;
+  onChangeSetup: () => void;
 }
 
 export function HomeScreen(props: Props) {
@@ -56,8 +58,9 @@ export function HomeScreen(props: Props) {
     );
   }
   const [heading, detail] = homeHeading(home);
-  const shown = home.rows.filter((row) => !hiddenRows.includes(row.label));
-  const rows = home.ready ? shown : withoutSetup(shown);
+  const rows = withoutInit(
+    home.rows.filter((row) => !hiddenRows.includes(row.label)),
+  );
   const spending = home.spending ?? [];
   const first = home.history.length === 0;
   const problems = props.doctor ? problemCount(props.doctor) : 0;
@@ -74,7 +77,7 @@ export function HomeScreen(props: Props) {
         Watch the review
       </button>
     );
-  } else if (home.ready) {
+  } else {
     action = (
       <button
         type="button"
@@ -88,31 +91,30 @@ export function HomeScreen(props: Props) {
 
   return (
     <div className="page">
+      {props.notice !== "" && (
+        <div className="callout tone-box-ok" role="status" data-align="page">
+          <p>{props.notice}</p>
+        </div>
+      )}
       <section
         className={first ? "card hero is-first" : "card hero"}
         aria-label="Current branch"
         data-align="page"
       >
-        {first && home.ready && <Trestle />}
+        {first && <Trestle />}
         <div className="hero-text">
           <h1 className="title" data-align="card-text">
             {heading}
           </h1>
           {detail !== "" && <p className="caption">{detail}</p>}
-          {first && home.ready && (
+          {first && (
             <p className="hero-note">
               Your first review takes a few minutes. You can leave this page
               while it runs.
             </p>
           )}
-          {!home.ready && (
-            <div className="hero-setup">
-              <p>Set up this repository first. Run this in a terminal:</p>
-              <Command command={setupCommand} />
-            </div>
-          )}
         </div>
-        {action && <div className="hero-action">{action}</div>}
+        <div className="hero-action">{action}</div>
       </section>
 
       <div
@@ -181,21 +183,19 @@ export function HomeScreen(props: Props) {
           <section className="card" aria-labelledby="setup-title">
             <div className="card-head">
               <h2 id="setup-title" className="headline">
-                {home.ready ? "Setup" : "Setup needed"}
+                Setup
               </h2>
               <button
                 type="button"
                 className="link-button"
-                onClick={props.onSetup}
+                onClick={props.onChangeSetup}
               >
-                Change setup
+                {props.settingUp ? "Continue the setup" : "Change setup"}
               </button>
             </div>
             <Rows
               rows={rows}
-              rename={(label) =>
-                label === "Setup" && home.ready ? "Folder" : label
-              }
+              rename={(label) => (label === "Setup" ? "Folder" : label)}
             />
             <div className="status-line">
               {props.doctor && !props.checking && (
