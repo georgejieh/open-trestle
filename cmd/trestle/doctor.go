@@ -14,6 +14,7 @@ import (
 
 	"github.com/georgejieh/open-trestle/internal/checksandbox"
 	"github.com/georgejieh/open-trestle/internal/secretscan"
+	"github.com/georgejieh/open-trestle/internal/wallclock"
 	"github.com/georgejieh/open-trestle/modelcatalog"
 	"github.com/georgejieh/open-trestle/runtimecatalog"
 	"github.com/georgejieh/open-trestle/runtimeconfig"
@@ -272,7 +273,7 @@ func doctorRoute(ctx context.Context, repo repositorySetup) healthRow {
 	if err != nil {
 		return healthRow{Label: "Settings", Value: err.Error(), State: healthFail, Next: []string{"trestle init"}}
 	}
-	result := checkRemoteSetupBootstrap(ctx, manifest, inventory, policy, time.Now().UTC())
+	result := checkRemoteSetupBootstrap(ctx, manifest, inventory, policy, wallclock.Now())
 	for i, check := range result.checks {
 		if check == "credential_environment_present" || check == setupScannerCheck {
 			continue

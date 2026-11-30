@@ -14,6 +14,7 @@ import (
 	"github.com/georgejieh/open-trestle/artifact"
 	"github.com/georgejieh/open-trestle/internal/gateway"
 	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/open-trestle/internal/wallclock"
 	"github.com/georgejieh/open-trestle/runtimeconfig"
 )
 
@@ -92,7 +93,7 @@ type OpenAICatalogOptions struct {
 
 type catalogSystemClock struct{}
 
-func (catalogSystemClock) Now() time.Time { return time.Now().UTC() }
+func (catalogSystemClock) Now() time.Time { return wallclock.Now() }
 
 func NewOpenAIRouteDispatcherCatalogFromRuntimePolicy(inventory runtimeconfig.RouteInventory, configuration runtimeconfig.RuntimePolicy, resolver OpenAICredentialResolver) (gateway.RouteDispatcherCatalog, error) {
 	return NewOpenAIRouteDispatcherCatalogWithOptions(inventory, configuration, resolver, OpenAICatalogOptions{})

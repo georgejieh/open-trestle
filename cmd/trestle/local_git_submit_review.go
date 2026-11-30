@@ -11,6 +11,7 @@ import (
 	"github.com/georgejieh/open-trestle/audit"
 	"github.com/georgejieh/open-trestle/client"
 	"github.com/georgejieh/open-trestle/controlplane"
+	"github.com/georgejieh/open-trestle/internal/wallclock"
 	"github.com/georgejieh/open-trestle/runtimecatalog"
 )
 
@@ -81,7 +82,7 @@ func runLocalGitSubmitReviewWithOpener(args []string, stdout, stderr io.Writer, 
 		fmt.Fprintln(stderr, "local-git submit-review: local source validation failed")
 		return 1
 	}
-	createdAt := time.Now().UTC()
+	createdAt := wallclock.Now()
 	if extra["--created-at-unix-milliseconds"] != "" {
 		millis, parseErr := strconv.ParseInt(extra["--created-at-unix-milliseconds"], 10, 64)
 		if parseErr != nil || millis <= 0 || millis > 253402300799999 || strconv.FormatInt(millis, 10) != extra["--created-at-unix-milliseconds"] {
