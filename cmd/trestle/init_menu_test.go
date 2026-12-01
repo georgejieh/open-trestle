@@ -64,6 +64,34 @@ func useFakeKeyTerminal(t *testing.T) *fakeKeyTerminal {
 	return terminal
 }
 
+// keyAtATime returns one key's bytes per Read, as a terminal in raw mode
+// does, and fails the test when asked for a key that was not pressed.
+type keyAtATime struct {
+	t    *testing.T
+	keys []string
+}
+
+func (k *keyAtATime) Read(p []byte) (int, error) {
+	if len(k.keys) == 0 {
+		k.t.Fatal("read waited for a key after the last one")
+	}
+	n := copy(p, k.keys[0])
+	k.keys = k.keys[1:]
+	return n, nil
+}
+
+func TestReadMenuKeyReturnsEnterWithoutWaitingForTheNextKey(t *testing.T) {
+	for _, enter := range []string{"\r", "\n", "\r\n"} {
+		reader := bufio.NewReader(&keyAtATime{t: t, keys: []string{enter}})
+		if key, err := readMenuKey(reader); err != nil || key.kind != menuEnter {
+			t.Fatalf("%q: got %+v %v", enter, key, err)
+		}
+		if reader.Buffered() != 0 {
+			t.Fatalf("%q: %d bytes left for the next prompt", enter, reader.Buffered())
+		}
+	}
+}
+
 func TestReadMenuKeyDecodesKeysAndSequences(t *testing.T) {
 	reader := bufio.NewReader(strings.NewReader("\x1b[A\x1b[B\x1bOC\x1b[D\x1b[5~\x1b[6~\x1b[H\x1b[4~\r\n\x7f\x15\x03\x04é\x1bq\x1b[1;5A\x1b"))
 	want := []menuKey{{kind: menuUp}, {kind: menuDown}, {kind: menuRight}, {kind: menuLeft}, {kind: menuPageUp}, {kind: menuPageDown}, {kind: menuHome}, {kind: menuEnd}, {kind: menuEnter}, {kind: menuBackspace}, {kind: menuClear}, {kind: menuInterrupt}, {kind: menuEndOfInput}, {kind: menuRune, r: 'é'}, {kind: menuEscape}, {kind: menuRune, r: 'q'}, {kind: menuUp}, {kind: menuEscape}}
