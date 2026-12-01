@@ -94,6 +94,12 @@ Even a kept test changes nothing about the status, the CI
 disposition or the exit code. Only the repository's own tests can block a
 change.
 
+The checker writes each test in a request of its own, after it has judged the
+findings. Judging then carries no rules or material about tests, and the test
+writer sees only the finding, the code it cites and the nearest existing test,
+so neither task competes with the other for the context, and a failed test
+request cannot cost a verdict.
+
 ## Requests stay under a token ceiling
 
 A model request carries at most 100,000 input tokens, and at most half the

@@ -50,54 +50,65 @@ func waitForRetry(ctx context.Context, delay time.Duration) error {
 // rate-limited attempt is returned instead. It returns the last settled
 // attempt, or a failed completion when the task cannot continue.
 func settleRouteAttempts(ctx context.Context, task controlplane.TaskExecutionRequest, ledger audit.Ledger, clock artifact.Clock, wait routeWait, authorization gateway.RouteAttemptAuthorization, started time.Time, dispatch routeDispatch) (routeAttempt, controlplane.TaskCompletion, bool) {
+	attempt, failure, settled := settleRoute(ctx, task.Plan().Scope(), task.Task().RetryDelayMilliseconds(), ledger, clock, wait, authorization, started, dispatch)
+	if !settled {
+		return routeAttempt{}, generationFailure(failure), false
+	}
+	return attempt, controlplane.TaskCompletion{}, true
+}
+
+// settleRoute settles a request as settleRouteAttempts does, in scope, with
+// retryDelayMilliseconds the fixed rate-limit retry delay, so a request sent
+// outside a task settles the same way. It returns the run failure of a
+// request it cannot settle.
+func settleRoute(ctx context.Context, scope audit.ReviewScope, retryDelayMilliseconds uint32, ledger audit.Ledger, clock artifact.Clock, wait routeWait, authorization gateway.RouteAttemptAuthorization, started time.Time, dispatch routeDispatch) (routeAttempt, controlplane.RunFailure, bool) {
 	if wait == nil {
 		wait = waitForRetry
 	}
-	policy, err := gateway.NewRateLimitRetryPolicy(task.Task().RetryDelayMilliseconds())
+	policy, err := gateway.NewRateLimitRetryPolicy(retryDelayMilliseconds)
 	if err != nil {
-		return routeAttempt{}, generationFailure(controlplane.RunFailureInternal), false
+		return routeAttempt{}, controlplane.RunFailureInternal, false
 	}
-	scope := task.Plan().Scope()
 	for {
 		if _, acquired, err := gateway.ClaimRouteAttempt(ctx, ledger, scope, authorization, started); err != nil || !acquired {
-			return routeAttempt{}, generationFailure(controlplane.RunFailureInternal), false
+			return routeAttempt{}, controlplane.RunFailureInternal, false
 		}
 		result, err := dispatch(ctx, authorization)
 		if err != nil {
-			return routeAttempt{}, generationFailure(controlplane.RunFailurePolicy), false
+			return routeAttempt{}, controlplane.RunFailurePolicy, false
 		}
 		finished := clock.Now().UTC()
 		duration, ok := boundedDurationMilliseconds(started, finished)
 		if !ok {
-			return routeAttempt{}, generationFailure(controlplane.RunFailureInternal), false
+			return routeAttempt{}, controlplane.RunFailureInternal, false
 		}
 		outcome, err := gateway.NewRouteAttemptOutcomeFromDispatch(authorization, result, duration)
 		if err != nil {
-			return routeAttempt{}, generationFailure(controlplane.RunFailureInternal), false
+			return routeAttempt{}, controlplane.RunFailureInternal, false
 		}
 		if _, err := gateway.RecordRouteDispatchCompleted(ctx, ledger, scope, authorization, result, outcome, finished); err != nil {
-			return routeAttempt{}, generationFailure(controlplane.RunFailureInternal), false
+			return routeAttempt{}, controlplane.RunFailureInternal, false
 		}
 		reconciliation, err := gateway.ReconcileAuthorizedRouteAttemptCost(authorization, outcome)
 		if err != nil {
-			return routeAttempt{}, generationFailure(controlplane.RunFailureInternal), false
+			return routeAttempt{}, controlplane.RunFailureInternal, false
 		}
 		if _, err := gateway.RecordRouteCostReconciliation(ctx, ledger, scope, authorization, outcome, reconciliation, finished); err != nil {
-			return routeAttempt{}, generationFailure(controlplane.RunFailureInternal), false
+			return routeAttempt{}, controlplane.RunFailureInternal, false
 		}
 		if reconciliation.Status() == gateway.RouteCostBudgetExceeded {
-			return routeAttempt{}, generationFailure(controlplane.RunFailurePolicy), false
+			return routeAttempt{}, controlplane.RunFailurePolicy, false
 		}
 		attempt := routeAttempt{authorization: authorization, result: result, outcome: outcome, reconciliation: reconciliation, finished: finished}
 		next, delay, retry := rateLimitRetry(policy, attempt)
 		if !retry {
-			return attempt, controlplane.TaskCompletion{}, true
+			return attempt, 0, true
 		}
 		if deadline, bounded := ctx.Deadline(); bounded && time.Until(deadline) < delay {
-			return attempt, controlplane.TaskCompletion{}, true
+			return attempt, 0, true
 		}
 		if err := wait(ctx, delay); err != nil {
-			return routeAttempt{}, generationFailure(controlplane.RunFailureCanceled), false
+			return routeAttempt{}, controlplane.RunFailureCanceled, false
 		}
 		authorization, started = next, clock.Now().UTC()
 	}

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/open-trestle/internal/review"
 	"github.com/georgejieh/open-trestle/internal/wallclock"
 	"github.com/georgejieh/open-trestle/localreview"
 	"github.com/georgejieh/open-trestle/spending"
@@ -48,6 +49,11 @@ type reviewSpending struct {
 	// worst is the most one review run may cost: the per-request bound for
 	// each of its two requests, or an investigation policy's run budget.
 	worst uint64
+	// checks is the most the invocation's model-written check requests may
+	// cost: the per-request bound for each of at most
+	// review.MaxAuthoredChecks, once for the invocation, a review set
+	// included; zero without --model-checks.
+	checks uint64
 	// runs is how many review runs the invocation may start: 1, or for a
 	// specialist review set the general review plus every specialist it may
 	// select. The first check warns for all of them.
@@ -121,16 +127,14 @@ func newReviewSpending(inputs localModelReviewInputs, options localModelReviewOp
 	if len(scopes) == 0 {
 		return nil
 	}
-	worst := inputs.policy.Budget().MaxCostMicroUSD()
-	if worst > ^uint64(0)/2 {
-		worst = ^uint64(0)
-	} else {
-		worst *= 2
-	}
+	bound := inputs.policy.Budget().MaxCostMicroUSD()
+	worst, checks := timesRuns(bound, 2), uint64(0)
 	if options.investigation != "" {
 		worst = inputs.investigationPolicy.MaxCostMicroUSD()
+	} else if options.modelChecks {
+		checks = timesRuns(bound, review.MaxAuthoredChecks)
 	}
-	s := &reviewSpending{scopes: scopes, models: models, policy: inputs.policy.Identity(), worst: worst, runs: invocationRuns(options), text: options.format == "text", stderr: stderr, shown: map[spending.Scope]bool{}}
+	s := &reviewSpending{scopes: scopes, models: models, policy: inputs.policy.Identity(), worst: worst, checks: checks, runs: invocationRuns(options), text: options.format == "text", stderr: stderr, shown: map[spending.Scope]bool{}}
 	dir, err := spending.DefaultDirectory(os.Getenv)
 	if err == nil {
 		s.store, err = spending.NewStore(dir)
@@ -165,7 +169,7 @@ func (s *reviewSpending) refuse() bool {
 	defer s.mu.Unlock()
 	worst := uint64(0)
 	if !s.warned {
-		worst, s.warned = timesRuns(s.worst, s.runs), true
+		worst, s.warned = s.invocationWorst(), true
 	}
 	now := spendingNow()
 	refused := false
@@ -192,6 +196,9 @@ func (s *reviewSpending) refuse() bool {
 			if s.runs > 1 {
 				lines = append(lines, fmt.Sprintf("That counts every review this command may run: the general review and up to %d specialist review%s, each up to %s.", s.runs-1, map[bool]string{true: "", false: "s"}[s.runs == 2], spending.FormatUSD(s.worst)))
 			}
+			if s.checks > 0 {
+				lines = append(lines, fmt.Sprintf("That counts up to %d model-written check requests too, up to %s together.", review.MaxAuthoredChecks, spending.FormatUSD(s.checks)))
+			}
 		}
 	}
 	if len(lines) != 0 {
@@ -212,7 +219,7 @@ func (s *reviewSpending) allowAnswerRetry(reserved uint64) bool {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	worst := timesRuns(s.worst, s.runs)
+	worst := s.invocationWorst()
 	for _, add := range []uint64{s.retried, reserved} {
 		worst = min(worst, ^uint64(0)-add) + add
 	}
@@ -232,6 +239,51 @@ func (s *reviewSpending) allowAnswerRetry(reserved uint64) bool {
 	}
 	s.retried = min(s.retried, ^uint64(0)-reserved) + reserved
 	return true
+}
+
+// invocationWorst is the most the invocation may cost: every review run it
+// may start and its model-written check requests, saturating.
+func (s *reviewSpending) invocationWorst() uint64 {
+	worst := timesRuns(s.worst, s.runs)
+	return min(worst, ^uint64(0)-s.checks) + s.checks
+}
+
+// limitReached reports whether a limited key is at or over its limit, or its
+// limit cannot be read. Model-written check requests are then not sent, as a
+// run is not started.
+func (s *reviewSpending) limitReached() bool {
+	if s == nil || s.store == nil {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := spendingNow()
+	for _, scope := range s.scopes {
+		limit, found, err := s.store.Limit(scope)
+		if err == nil && !found {
+			continue
+		}
+		var status spending.Status
+		if err == nil {
+			status, err = s.store.CurrentStatus(limit, now)
+		}
+		if err != nil || status.Reached() {
+			return true
+		}
+	}
+	return false
+}
+
+// recordSince appends the ledger entry of the requests a run sent after its
+// spend was before, such as its model-written check requests, as one more
+// entry of the run: their settled cost when every request of the run had a
+// known one, otherwise their upper bound.
+func (s *reviewSpending) recordSince(runID string, before, after localreview.SpendObservation) {
+	if after.RequestsSent <= before.RequestsSent {
+		return
+	}
+	sent := localreview.SpendObservation{RequestsSent: after.RequestsSent - before.RequestsSent, UpperBoundMicroUSD: after.UpperBoundMicroUSD - min(before.UpperBoundMicroUSD, after.UpperBoundMicroUSD), AllKnown: after.AllKnown}
+	s.recordCost(runID, sent, sent.UpperBoundMicroUSD, sent.AllKnown)
 }
 
 // record appends the ledger entry of one run that sent at least one request:

@@ -23,12 +23,17 @@ import (
 // numbers, so they add no scanned field. Each check_runs run name, reason,
 // regression ID, new-failure ID and stopped-running ID is repository text,
 // scanned as check_run_text; its source, authority, commit IDs, scope,
-// states, counts and test_authoring are host-derived. A discussion's message
-// and each earlier message and answer are scanned as discussion_text; its
-// authority, request, verdicts, risk flags and count are host-derived.
+// states and counts are host-derived. A discussion's message and each
+// earlier message and answer are scanned as discussion_text; its authority,
+// request, verdicts, risk flags and count are host-derived. A check
+// authoring request's sources are scanned as the context's sources are, and
+// its finding's title, claim and path as a candidate's; its test object,
+// severity, source IDs, line numbers, authorities and identities are
+// host-derived.
 const (
-	generationSanitizableWireShapeIdentity   = "f67509b92db3ff5b18b411eef1b4b5e48a2b51145397040e883374acaff9a33a"
-	verificationSanitizableWireShapeIdentity = "3e035655492a26b4debcb117abd56cf4323320d0a787b5b71a160b99d8a2aa30"
+	generationSanitizableWireShapeIdentity     = "cac688c71c40d308b26d14e8370dd09572d60b04fb118a19ed007ceeb706e116"
+	verificationSanitizableWireShapeIdentity   = "472ffd2327ab0ab45c7c5259d855b27cdc5a7b91c2bfc0ee9328b91701d0547c"
+	checkAuthoringSanitizableWireShapeIdentity = "d1f85b69e38ccc9ab814de729b088991c44f3f384d30cd492d6c79efcfcb003e"
 )
 
 func wireShapeIdentity(root reflect.Type) string {
@@ -58,16 +63,22 @@ func sanitizedWireShapeIdentity() string {
 func verificationWireShapeIdentity() string {
 	return wireShapeIdentity(reflect.TypeOf(verificationContextWire{}))
 }
+func checkAuthoringWireShapeIdentity() string {
+	return wireShapeIdentity(reflect.TypeOf(checkAuthoringContextWire{}))
+}
 
 type sanitizedFieldReference struct {
 	role  FieldRole
 	value *string
 }
 
+// sanitizedRequestDocument is one decoded request: exactly one of
+// generation, verification and checkAuthoring is set.
 type sanitizedRequestDocument struct {
-	generation   *contextPacketWire
-	verification *verificationContextWire
-	fields       []sanitizedFieldReference
+	generation     *contextPacketWire
+	verification   *verificationContextWire
+	checkAuthoring *checkAuthoringContextWire
+	fields         []sanitizedFieldReference
 }
 
 func parseSanitizableRequest(request provider.Request, reviewScopeIdentity string) (sanitizedRequestDocument, error) {
@@ -104,6 +115,26 @@ func parseSanitizableRequest(request provider.Request, reviewScopeIdentity strin
 		document.fields = appendCheckRunsFieldReferences(document.fields, wire.CheckRuns)
 		return document, nil
 	case "open-trestle/verification-context-packet":
+		if checkAuthoringPayload(request.Payload()) {
+			if checkAuthoringWireShapeIdentity() != checkAuthoringSanitizableWireShapeIdentity || ValidateVerificationModelRequest(request, reviewScopeIdentity) != nil {
+				return sanitizedRequestDocument{}, ErrInvalidSanitizedModelRequest
+			}
+			wire, err := decodeCheckAuthoringContextWire(request.Payload())
+			if err != nil {
+				return sanitizedRequestDocument{}, ErrInvalidSanitizedModelRequest
+			}
+			document := sanitizedRequestDocument{checkAuthoring: &wire}
+			for index := range wire.Sources {
+				source := &wire.Sources[index]
+				document.fields = append(document.fields, sanitizedFieldReference{FieldRoleSourcePath, &source.Path}, sanitizedFieldReference{FieldRoleSourceContent, &source.Content})
+			}
+			document.fields = append(document.fields,
+				sanitizedFieldReference{FieldRoleCandidateTitle, &wire.Finding.Title},
+				sanitizedFieldReference{FieldRoleCandidateClaim, &wire.Finding.Claim},
+				sanitizedFieldReference{FieldRoleCandidatePath, &wire.Finding.Path},
+			)
+			return document, nil
+		}
 		if verificationWireShapeIdentity() != verificationSanitizableWireShapeIdentity || ValidateVerificationModelRequest(request, reviewScopeIdentity) != nil {
 			return sanitizedRequestDocument{}, ErrInvalidSanitizedModelRequest
 		}
@@ -218,11 +249,13 @@ func appendMemoryFieldReferences(fields []sanitizedFieldReference, memoryValue *
 }
 
 func (document sanitizedRequestDocument) encode() ([]byte, error) {
-	if document.generation != nil && document.verification == nil {
+	switch {
+	case document.generation != nil && document.verification == nil && document.checkAuthoring == nil:
 		return json.Marshal(document.generation)
-	}
-	if document.verification != nil && document.generation == nil {
+	case document.verification != nil && document.generation == nil && document.checkAuthoring == nil:
 		return json.Marshal(document.verification)
+	case document.checkAuthoring != nil && document.generation == nil && document.verification == nil:
+		return json.Marshal(document.checkAuthoring)
 	}
 	return nil, ErrInvalidSanitizedModelRequest
 }

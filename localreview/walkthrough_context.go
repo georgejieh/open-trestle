@@ -142,10 +142,11 @@ type WalkthroughTokens struct {
 }
 
 // WalkthroughTokenStage is one stage: finder or specialist for generation,
-// with the specialist's profile ID, and checker for verification.
-// BudgetPercent is its reported input as a percentage of the ceiling, absent
-// without a ceiling or known usage; CachedPercent is the cached share of that
-// input, absent without known input.
+// with the specialist's profile ID, checker for verification, and
+// check_writer for the requests that asked for model-written checks, when
+// the run sent any. BudgetPercent is its reported input as a percentage of
+// the ceiling, absent without a ceiling or known usage; CachedPercent is the
+// cached share of that input, absent without known input.
 type WalkthroughTokenStage struct {
 	Stage         string  `json:"stage"`
 	Profile       string  `json:"profile,omitempty"`
@@ -166,10 +167,15 @@ func tokensWalkthrough(in walkthroughInputs) *WalkthroughTokens {
 		generation = WalkthroughTokenStage{Stage: "specialist", Profile: in.specialist}
 	}
 	w := &WalkthroughTokens{ConfirmedFindings: in.confirmed, EvidenceNotSent: in.evidenceNotSent}
-	for _, stage := range []struct {
+	type stageCount struct {
 		value WalkthroughTokenStage
 		count TokenCount
-	}{{generation, in.tokens.Generation}, {WalkthroughTokenStage{Stage: "checker"}, in.tokens.Verification}} {
+	}
+	stages := []stageCount{{generation, in.tokens.Generation}, {WalkthroughTokenStage{Stage: "checker"}, in.tokens.Verification}}
+	if in.tokens.CheckWriting != nil {
+		stages = append(stages, stageCount{WalkthroughTokenStage{Stage: "check_writer"}, *in.tokens.CheckWriting})
+	}
+	for _, stage := range stages {
 		value := stage.value
 		if stage.count.Known && stage.count.RouteAttempts > 0 {
 			input := *stage.count.InputTokens
@@ -209,11 +215,14 @@ func (w *WalkthroughTokens) valid() bool {
 	if w == nil {
 		return true
 	}
-	if len(w.Stages) != 2 || w.ConfirmedFindings < 0 || w.EvidenceNotSent < 0 || w.EvidenceNotSent > w.ConfirmedFindings {
+	if len(w.Stages) != 2 && len(w.Stages) != 3 || w.ConfirmedFindings < 0 || w.EvidenceNotSent < 0 || w.EvidenceNotSent > w.ConfirmedFindings {
 		return false
 	}
 	generation, checker := w.Stages[0], w.Stages[1]
 	if !(generation.Stage == "finder" && generation.Profile == "" || generation.Stage == "specialist" && generation.Profile != "" && len(generation.Profile) <= maxWalkthroughNameBytes && utf8.ValidString(generation.Profile)) || checker.Stage != "checker" || checker.Profile != "" {
+		return false
+	}
+	if len(w.Stages) == 3 && (w.Stages[2].Stage != "check_writer" || w.Stages[2].Profile != "") {
 		return false
 	}
 	for _, stage := range w.Stages {
@@ -232,7 +241,7 @@ func TokensText(w *WalkthroughTokens, member string) string {
 	}
 	parts := []string{}
 	for _, stage := range w.Stages {
-		name := stage.Stage
+		name := strings.ReplaceAll(stage.Stage, "_", " ")
 		if stage.Profile != "" {
 			name += " " + stage.Profile
 		}

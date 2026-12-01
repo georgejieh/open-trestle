@@ -53,7 +53,7 @@ func (value *FixedVerificationRequestSanitizer) SanitizeVerification(ctx context
 		return SanitizedModelRequest{}, SanitizedEgressReceipt{}, sanitizationError(secretscan.FailurePolicy)
 	}
 	document, err := parseSanitizableRequest(raw, reviewScopeIdentity)
-	if err != nil || document.verification == nil || document.generation != nil {
+	if err != nil || (document.verification == nil) == (document.checkAuthoring == nil) || document.generation != nil {
 		return SanitizedModelRequest{}, SanitizedEgressReceipt{}, sanitizationError(secretscan.FailurePolicy)
 	}
 	if !sanitizableFieldBounds(document) {

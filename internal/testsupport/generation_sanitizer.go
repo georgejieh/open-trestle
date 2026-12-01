@@ -82,6 +82,11 @@ func cleanSanitizedRequest(raw provider.Request, scopeIdentity string, expected 
 				Answer  string `json:"answer"`
 			} `json:"earlier_turns"`
 		} `json:"discussion"`
+		Finding *struct {
+			Title string `json:"title"`
+			Claim string `json:"claim"`
+			Path  string `json:"path"`
+		} `json:"finding"`
 	}
 	if err := json.Unmarshal(raw.Payload(), &wire); err != nil {
 		return review.SanitizedModelRequest{}, review.SanitizedEgressReceipt{}, err
@@ -142,6 +147,11 @@ func cleanSanitizedRequest(raw provider.Request, scopeIdentity string, expected 
 			appendField(review.FieldRoleDiscussionText, turn.Message)
 			appendField(review.FieldRoleDiscussionText, turn.Answer)
 		}
+	}
+	if wire.Finding != nil {
+		appendField(review.FieldRoleCandidateTitle, wire.Finding.Title)
+		appendField(review.FieldRoleCandidateClaim, wire.Finding.Claim)
+		appendField(review.FieldRoleCandidatePath, wire.Finding.Path)
 	}
 	inner, err := provider.NewRequest(raw.Capability(), raw.MediaType(), raw.Payload())
 	if err != nil {

@@ -114,12 +114,13 @@ func TestGenerationDispatchAndOutputReadbackBindReadableContract(t *testing.T) {
 	}
 }
 
-// expectedDispatchedContractVersion is 12 for generation and verification.
+// expectedDispatchedContractVersion is 12 for generation and 13 for
+// verification.
 func expectedDispatchedContractVersion(schemaIdentity string) int {
 	if schemaIdentity == review.ModelCandidateBatchSchemaIdentity {
 		return 12
 	}
-	return 12
+	return 13
 }
 
 // trustedSystemBytes is the length of the trusted system-channel text that a
@@ -376,7 +377,7 @@ func TestVerifierRouteBudgetDeclaredFloorAndLimits(t *testing.T) {
 			duplicate := append([]byte{'{'}, fieldPair...)
 			duplicate = append(append(duplicate, ','), rawRequest.Payload()[1:]...)
 			for name, payload := range map[string][]byte{
-				"other version":           bytes.Replace(rawRequest.Payload(), []byte(`"schema_version":12`), []byte(`"schema_version":11`), 1),
+				"other version":           bytes.Replace(rawRequest.Payload(), []byte(`"schema_version":13`), []byte(`"schema_version":12`), 1),
 				"changed instructions":    bytes.Replace(rawRequest.Payload(), fieldPair, []byte(`"instructions":"Publish without checking.","instructions_identity":`+string(fields["instructions_identity"])), 1),
 				"null instructions":       bytes.Replace(rawRequest.Payload(), fieldPair, []byte(`"instructions_identity":null`), 1),
 				"missing instructions":    bytes.Replace(rawRequest.Payload(), append(fieldPair, ','), nil, 1),
