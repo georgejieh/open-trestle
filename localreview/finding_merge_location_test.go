@@ -88,7 +88,7 @@ func TestDeduplicateFindingsMergesParaphrasesInOneDeclaration(t *testing.T) {
 	// the declaration anchor makes them one defect.
 	divide := anchored(t, mergeFixture("a", divideTitle, divideClaim, diagnostics.SeverityError, "stats.go", 9, 9, "correctness", "hunk", "caller"))
 	panics := anchored(t, mergeFixture("b", paraphraseTitle, paraphraseClaim, diagnostics.SeverityError, "stats.go", 4, 10, "reliability"))
-	if nearIdentical(defectStatementTokens(divideTitle, divideClaim), defectStatementTokens(paraphraseTitle, paraphraseClaim)) {
+	if NearIdentical(DefectStatementTokens(divideTitle, divideClaim), DefectStatementTokens(paraphraseTitle, paraphraseClaim)) {
 		t.Fatal("the paraphrase is near-identical, so it does not exercise the location pass")
 	}
 	merged := RankFindings(DeduplicateFindings([]FindingOrigin{{Label: "bug_hunter", Findings: []ReportFinding{divide}}, {Label: "backend", Findings: []ReportFinding{panics}}}))
@@ -103,19 +103,19 @@ func TestDeduplicateFindingsMergesParaphrasesInOneDeclaration(t *testing.T) {
 	if len(also) != 1 || also[0].Title != paraphraseTitle || also[0].Claim != paraphraseClaim || also[0].Origin != "backend" {
 		t.Fatalf("also reported as = %+v", also)
 	}
-	text := FindingText(group, group.OriginLabels())
+	text := FindingText(group, group.OriginLabels(), "")
 	if !strings.Contains(text, "also reported as: "+paraphraseTitle+" (backend)\n") {
 		t.Fatalf("text lacks the other wording:\n%s", text)
 	}
-	if markdown := findingMarkdown(group, group.OriginLabels()); !strings.Contains(markdown, "   Also reported as: Avg panics on an empty slice (`backend`)\n") {
+	if markdown := findingMarkdown(group, group.OriginLabels(), ""); !strings.Contains(markdown, "   Also reported as: Avg panics on an empty slice (`backend`)\n") {
 		t.Fatalf("Markdown lacks the other wording:\n%s", markdown)
 	}
 	// A single review names no reviewer: it counts the merge and lists the
 	// other wording.
-	if single := FindingText(group, nil); !strings.Contains(single, "merged duplicates: 1\nalso reported as: "+paraphraseTitle+"\n") {
+	if single := FindingText(group, nil, ""); !strings.Contains(single, "merged duplicates: 1\nalso reported as: "+paraphraseTitle+"\n") {
 		t.Fatalf("single-review text lacks the other wording:\n%s", single)
 	}
-	if markdown := findingMarkdown(group, nil); !strings.Contains(markdown, "   Merged duplicates: 1\n   Also reported as: Avg panics on an empty slice\n") {
+	if markdown := findingMarkdown(group, nil, ""); !strings.Contains(markdown, "   Merged duplicates: 1\n   Also reported as: Avg panics on an empty slice\n") {
 		t.Fatalf("single-review Markdown lacks the other wording:\n%s", markdown)
 	}
 	// A rewording that shares too few words stays a finding of its own: the
@@ -147,8 +147,8 @@ func TestDeduplicateFindingsMergesOtherReviewersDetailAtOnePlace(t *testing.T) {
 	const title, claim = "Avg divides by zero for an empty slice", "TestAvgEmpty fails: the guard on line 5 was removed, so Avg(nil) divides by zero."
 	divide := anchored(t, mergeFixture("a", divideTitle, divideClaim, diagnostics.SeverityError, "stats.go", 9, 9, "correctness", "hunk"))
 	detail := anchored(t, mergeFixture("b", title, claim, diagnostics.SeverityWarning, "stats.go", 4, 10, "reliability"))
-	one, other := defectStatementTokens(divideTitle, divideClaim), defectStatementTokens(title, claim)
-	if relatedStatements(one, other) || !overlappingStatements(one, other) {
+	one, other := DefectStatementTokens(divideTitle, divideClaim), DefectStatementTokens(title, claim)
+	if RelatedStatements(one, other) || !overlappingStatements(one, other) {
 		t.Fatal("the statements do not exercise the rule for other origins")
 	}
 	merged := DeduplicateFindings([]FindingOrigin{{Label: "bug_hunter", Findings: []ReportFinding{divide}}, {Label: "backend", Findings: []ReportFinding{detail}}})
@@ -240,8 +240,8 @@ func TestDeduplicateFindingsMergesSecurityOnlyByTheStrictRule(t *testing.T) {
 // also when the other finding is the more severe one and so the
 // representative.
 func TestDeduplicateFindingsMergesOneDefectAcrossTheSecurityLabel(t *testing.T) {
-	one, other := defectStatementTokens(divideTitle, divideClaim), defectStatementTokens(paraphraseTitle, paraphraseClaim)
-	if nearIdentical(one, other) || !relatedStatements(one, other) {
+	one, other := DefectStatementTokens(divideTitle, divideClaim), DefectStatementTokens(paraphraseTitle, paraphraseClaim)
+	if NearIdentical(one, other) || !RelatedStatements(one, other) {
 		t.Fatal("the statements do not exercise the location rule")
 	}
 	for _, severities := range [][2]diagnostics.Severity{{diagnostics.SeverityWarning, diagnostics.SeverityError}, {diagnostics.SeverityError, diagnostics.SeverityWarning}} {
@@ -277,8 +277,8 @@ func TestDeduplicateFindingsMergesOneDefectAcrossTheSecurityLabel(t *testing.T) 
 // findings of one family.
 func TestDeduplicateFindingsKeepsOtherDefectsApartFromSecurity(t *testing.T) {
 	const title, claim = "Avg leaks the slice length", "The error message includes len(xs), which reveals the request size to callers."
-	one, other := defectStatementTokens(divideTitle, divideClaim), defectStatementTokens(title, claim)
-	if relatedStatements(one, other) || !overlappingStatements(one, other) {
+	one, other := DefectStatementTokens(divideTitle, divideClaim), DefectStatementTokens(title, claim)
+	if RelatedStatements(one, other) || !overlappingStatements(one, other) {
 		t.Fatal("the statements do not exercise the rule for other origins")
 	}
 	divide := mergeFixture("a", divideTitle, divideClaim, diagnostics.SeverityError, "stats.go", 9, 9, "correctness")

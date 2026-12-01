@@ -20,6 +20,7 @@ what is out of scope.
 - [API keys](keys.md): save, list and remove provider keys.
 - [Spending limits](spending-limits.md): per-key limits and `trestle usage`.
 - [Review output and options](local-model-review.md): text, JSON, SARIF and Markdown results, ranking, the walkthrough and specialists.
+- [Review state](review-state.md): the finding keys that later reviews keep, and `trestle state`.
 - [Specialist profiles](agent-profiles.md): the nine packaged reviewers.
 - [Remote model review](remote-model-review.md): OpenRouter, OpenCode Go and Ollama Cloud, with [OpenRouter zero data retention](openrouter-zdr-profile.md), the [OpenCode Go profile](opencode-go-profile.md) and the [OpenAI Responses adapter](openai-provider.md).
 - [Local models](named-local-runtimes.md): Ollama, llama.cpp, vLLM, LM Studio and other servers on your machine, including servers that need no API key.

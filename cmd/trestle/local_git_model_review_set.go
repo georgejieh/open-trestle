@@ -469,7 +469,7 @@ type modelReviewSetWire struct {
 // not succeed (refused, failed, canceled, or source unreadable); it never
 // retries. preparedStatus is a non-empty unstarted status when configuration
 // or source preparation already failed, in which case no session starts.
-func runLocalModelReviewSet(ctx, execution context.Context, options localModelReviewOptions, inputs localModelReviewInputs, preparedStatus string, stdout, stderr io.Writer, observe func(modelReviewOutcome)) int {
+func runLocalModelReviewSet(ctx, execution context.Context, options localModelReviewOptions, inputs localModelReviewInputs, preparedStatus string, stdout, stderr io.Writer, observe modelReviewObserver) int {
 	request := options.specialists
 	selection := specialistSelectionWire{Mode: request.mode, MaxSpecialists: request.max, Selected: []selectedSpecialistWire{}, Dropped: []droppedSpecialistWire{}, Inactive: []string{}, RouteAssignment: routeAssignmentNotApplied}
 	progress := reviewProgressOf(ctx)
@@ -607,6 +607,7 @@ func runLocalModelReviewSet(ctx, execution context.Context, options localModelRe
 		set.CheckRegressions, set.CI = regressions, "blocked"
 	}
 	inputs.spending.finish()
+	render := options.renderOptions()
 	if observe != nil {
 		outcome := modelReviewOutcome{status: set.Status, findings: len(set.Findings), advisory: set.Status == "findings" && set.CI == "inconclusive", view: setReviewView(set)}
 		outcome.view.routes = inventoryRoutes(inputs.inventory)
@@ -622,9 +623,9 @@ func runLocalModelReviewSet(ctx, execution context.Context, options localModelRe
 				outcome.unfinished = append(outcome.unfinished, member.Member+" ("+text+")")
 			}
 		}
-		observe(outcome)
+		render.Keys = observe(outcome)
 	}
-	return writeModelReviewSet(options.format, options.exitPolicy, options.renderOptions(), set, stdout, stderr)
+	return writeModelReviewSet(options.format, options.exitPolicy, render, set, stdout, stderr)
 }
 
 // featuresUnavailableReason explains why no change features were read from the
@@ -1029,7 +1030,7 @@ func writeModelReviewSet(format string, policy localreview.ExitPolicy, options l
 	case "markdown":
 		encoded, err = renderModelReviewSetMarkdown(set, options)
 	case "sarif":
-		encoded, err = encodeModelReviewSetSARIF(set)
+		encoded, err = encodeModelReviewSetSARIF(set, options.Keys)
 	default:
 		encoded, err = json.Marshal(set)
 		if err == nil {
@@ -1274,8 +1275,9 @@ func sortedCounts(counts map[string]int) []string {
 }
 
 // encodeModelReviewSetSARIF emits one SARIF run whose results are the merged
-// verified findings, each carrying trestleContributors.
-func encodeModelReviewSetSARIF(set modelReviewSetWire) ([]byte, error) {
+// verified findings, each carrying trestleContributors, and its tracked key
+// from keys when it has one.
+func encodeModelReviewSetSARIF(set modelReviewSetWire, keys map[string]string) ([]byte, error) {
 	report := localreview.Report{
 		Status: set.Status, CIDisposition: set.CI, RunStatus: set.runStatus, Failure: set.failure, Independence: set.independence,
 		Limitations: append([]string{}, set.Limitations...), HeadRevision: set.headRevision, Findings: []localreview.ReportFinding{}, Omissions: []localreview.ReportOmission{},
@@ -1305,7 +1307,7 @@ func encodeModelReviewSetSARIF(set modelReviewSetWire) ([]byte, error) {
 			}
 		}
 	}
-	log, err := buildModelReviewSARIFWithContributors(report, contributors)
+	log, err := buildModelReviewSARIFWithContributors(report, contributors, keys)
 	if err != nil {
 		return nil, err
 	}

@@ -306,7 +306,7 @@ func (a *app) detailLines(width int) []string {
 	case finding.UnprovenOrigin:
 		origin = "on unchanged lines the change may affect"
 	}
-	meta := []string{location(finding), origin}
+	meta := []string{strings.TrimSuffix(location(finding)+" · "+finding.Key, " · "), origin}
 	if finding.Category != "" {
 		meta = append(meta, finding.Category)
 	}

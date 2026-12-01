@@ -194,7 +194,7 @@ For a pull request, pin the commits with `github.event.pull_request.base.sha` an
 | `message.text` | `title: claim`, the text that the verifier checked |
 | `locations[0].physicalLocation` | repository-relative path and start and end line |
 | `fingerprints` | `openTrestleVerifiedFindingId/v1`, the run-specific finding identity |
-| `partialFingerprints` | `openTrestleFindingFingerprint/v1` and `openTrestleContentHash/v1` (path, category, title and claim, plus `side=base` for a finding on a removed base line) |
+| `partialFingerprints` | `openTrestleFindingFingerprint/v1` and `openTrestleContentHash/v1` (path, category, title and claim, plus `side=base` for a finding on a removed base line); from `trestle review`, also `openTrestleFindingKey/v1`, the finding's [key](review-state.md#the-key) |
 | `properties` | category, severity, verification independence, evidence IDs, `trestleRank`, `trestlePreExisting` and `trestleUnprovenOrigin` (the last two only when true), and `trestleFixGuidance` with `trestleFixAuthority: unverified_model_guidance` |
 | run `properties` | status, CI disposition, run status, failure, sorted limitations, counts, source coverage and omissions, `trestleComprehensiveClearance: false`, and the [style advice](#style-recommendations) |
 

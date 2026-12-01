@@ -39,6 +39,9 @@ type reviewView struct {
 	// finder, or of a single review's under "", and routes the setup's routes.
 	generationRoutes map[string]string
 	routes           []reviewapp.Route
+	// keys are the tracked finding keys by finding identity, when the review
+	// assigned them.
+	keys map[string]string
 }
 
 // reviewViewMember is a reviewer of a set that did not finish or did not run.
@@ -243,6 +246,9 @@ func (v *reviewView) renderFinding(p outPrinter, group localreview.MergedFinding
 		p.sayVerbatim(part)
 	}
 	where := []string{reviewViewText(localreview.SourceText(finding.Path, finding.Side, finding.StartLine, finding.EndLine, finding.HeadLine))}
+	if key := v.keys[finding.Identity]; key != "" {
+		where = append(where, key)
+	}
 	if finding.Category != "" {
 		where = append(where, reviewViewText(finding.Category))
 	}

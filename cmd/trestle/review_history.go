@@ -28,6 +28,9 @@ import (
 
 const (
 	reviewRecordContract = "open-trestle/review-record"
+	// reviewRecordVersion 2 adds each finding's key; a version 1 record
+	// reads with empty keys.
+	reviewRecordVersion  = 2
 	maxReviewRecordBytes = fileauthority.MaxProtectedWriteBytes
 	maxReviewHistory     = 50
 )
@@ -52,7 +55,7 @@ func recordReviewHistory(ctx context.Context, dir string, review *reviewapp.Revi
 	}
 	at := spendingNow().UTC().Truncate(time.Second)
 	id := at.Format("20060102T150405Z") + "-" + review.Head[:12]
-	encoded, err := json.Marshal(reviewRecordFile{Contract: reviewRecordContract, Version: 1, Record: reviewapp.Record{ID: id, RecordedAt: at, Review: *review}})
+	encoded, err := json.Marshal(reviewRecordFile{Contract: reviewRecordContract, Version: reviewRecordVersion, Record: reviewapp.Record{ID: id, RecordedAt: at, Review: *review}})
 	if err != nil {
 		return "", err
 	}
@@ -172,7 +175,7 @@ func readReviewRecord(path string) (reviewapp.Record, bool) {
 	var file reviewRecordFile
 	decoder := json.NewDecoder(bytes.NewReader(content))
 	decoder.DisallowUnknownFields()
-	if decoder.Decode(&file) != nil || decoder.Decode(&struct{}{}) != io.EOF || file.Contract != reviewRecordContract || file.Version != 1 {
+	if decoder.Decode(&file) != nil || decoder.Decode(&struct{}{}) != io.EOF || file.Contract != reviewRecordContract || file.Version < 1 || file.Version > reviewRecordVersion {
 		return reviewapp.Record{}, false
 	}
 	return file.Record, true

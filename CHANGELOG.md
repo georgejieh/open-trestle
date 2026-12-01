@@ -6,6 +6,12 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Added
 
+- `trestle review` gives each confirmed finding a key, such as `F-3f9a2c71b0d4`, that later reviews
+  of the repository keep for the same defect, and tracks each finding as open, gone or not
+  reported in a private folder that all setups and clones of the repository share. Text and
+  Markdown print the key after the location, SARIF carries it as a partial fingerprint, and the
+  review history keeps it. `trestle state` shows the folder and the counts. See
+  [review state](docs/review-state.md).
 - Repository checks run the tests of C and C++ (CMake, a makefile's `test` or `check` target), C#,
   Java (Maven, Gradle), PHP (PHPUnit, a composer `test` script), Ruby (RSpec, `rake test`) and
   Swift, and the linters a repository configures for every launch language, including ESLint, tsc,

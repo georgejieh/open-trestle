@@ -591,7 +591,8 @@ func runLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, o
 		code = 2
 		return
 	}
-	if _, _, _, _, err := parseLocalModelReview(command[3:]); err != nil {
+	_, repository, _, _, err := parseLocalModelReview(command[3:])
+	if err != nil {
 		var unknown errUnknownModelReviewProfile
 		if errors.As(err, &unknown) {
 			w.say("  %s %s", w.bad, unknown.Error())
@@ -610,8 +611,18 @@ func runLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, o
 	if viewed {
 		out = &document
 	}
+	// Keys are assigned after ranking, before the result is shown and kept.
+	tracker := newFindingTracker(repository, w.checkout, repo.directory)
+	defer tracker.close()
 	var outcome modelReviewOutcome
-	code = runLocalGitModelReviewObserved(ctx, command[3:], out, stderr, func(result modelReviewOutcome) { outcome = result })
+	code = runLocalGitModelReviewObserved(ctx, command[3:], out, stderr, func(result modelReviewOutcome) map[string]string {
+		outcome = result
+		if result.view == nil {
+			return nil
+		}
+		result.view.keys = tracker.assign(ctx, result.view, source.head)
+		return result.view.keys
+	})
 	run.outcome, run.base, run.head = outcome, source.base, source.head
 	if viewed {
 		if outcome.view == nil {
@@ -630,6 +641,12 @@ func runLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, o
 				w.say("  %s The review could not be kept in this repository's review history (%v).", w.wait, err)
 			}
 			run.recordID = id
+			if err := tracker.save(ctx, id); err != nil {
+				w.say("  %s The finding keys could not be kept for later reviews (%v).", w.wait, err)
+			}
+		}
+		if line := tracker.unusableLine(); line != "" {
+			w.say("  %s %s", w.wait, line)
 		}
 		if viewed && outcome.view != nil {
 			ran = true

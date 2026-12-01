@@ -229,6 +229,10 @@ type DiscussionResult struct {
 type Finding struct {
 	Rank     int    `json:"rank"`
 	Identity string `json:"identity"`
+	// Key is the tracked finding key, which later reviews of the repository
+	// keep for the same defect. It is empty in records kept before keys, and
+	// when the review assigned none.
+	Key      string `json:"key,omitempty"`
 	Severity string `json:"severity"`
 	Title    string `json:"title"`
 	Claim    string `json:"claim"`

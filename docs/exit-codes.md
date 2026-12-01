@@ -87,6 +87,7 @@ The first review inside `trestle init` uses these codes, not the table for
 | `trestle usage`, `set`, `clear` | `0`; `2` for a bad flag or value; `1` when the usage folder cannot be found or used. |
 | `trestle doctor` | `0` when nothing needs fixing (rows marked `…` or `–` do not count); `1` when a row is marked `✗`; `2` for a bad flag. |
 | `trestle status` | `0` with a usable setup, also when a row needs action; `1` outside a Git checkout or without a usable setup; `2` for a bad flag. |
+| `trestle state` | `0`; `1` when `findings.json` cannot be read or the state folder cannot be found; `2` outside a Git checkout or for an argument; `3` without a setup; `4` with a setup that cannot be used. |
 | `trestle` | In a terminal, `0` after you quit the terminal app, and `1` when it cannot run. Without a terminal, `2`, with the usage on standard error. |
 | `--help`, `-h`, `help` | `0`, usage on standard output. |
 | `trestle COMMAND --help` | `0`, that command's usage on standard output. |

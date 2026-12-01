@@ -43,7 +43,7 @@ func TestServiceReviewReportsEventsAndTheFindings(t *testing.T) {
 		t.Fatalf("review %+v", review)
 	}
 	finding := review.Findings[0]
-	if finding.Rank != 1 || finding.Severity != "high" || finding.Path != "a.go" || finding.Side != "head" || !finding.Blocking || finding.Title == "" {
+	if finding.Rank != 1 || finding.Severity != "high" || finding.Path != "a.go" || finding.Side != "head" || !finding.Blocking || finding.Title == "" || !strings.HasPrefix(finding.Key, "F-") {
 		t.Fatalf("finding %+v", finding)
 	}
 	var kinds []reviewapp.EventKind

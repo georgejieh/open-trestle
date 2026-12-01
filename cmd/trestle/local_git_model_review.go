@@ -292,6 +292,11 @@ func runLocalGitModelReview(ctx context.Context, args []string, stdout, stderr i
 	return runLocalGitModelReviewObserved(ctx, args, stdout, stderr, nil)
 }
 
+// modelReviewObserver receives a finished review's outcome just before the
+// result is written, and returns the tracked finding key of each finding by
+// identity, which the result shows, or nil.
+type modelReviewObserver func(modelReviewOutcome) map[string]string
+
 // modelReviewOutcome is what a finished review tells an in-process caller,
 // such as `trestle review`: the result status and the number of confirmed
 // findings. It carries no source, prompt or model reply.
@@ -315,10 +320,11 @@ type modelReviewOutcome struct {
 const advisoryOutcomeNote = " None of them blocks CI: each is low severity or on lines the change did not touch."
 
 // observeModelResult reports a single run's result, made with the routes of
-// inventory, to observe, when set.
-func observeModelResult(observe func(modelReviewOutcome), result localreview.Result, inventory runtimeconfig.RouteInventory) {
+// inventory, to observe, when set, and returns the render options of the
+// result with the keys observe returned.
+func observeModelResult(observe modelReviewObserver, result localreview.Result, inventory runtimeconfig.RouteInventory, render localreview.RenderOptions) localreview.RenderOptions {
 	if observe == nil {
-		return
+		return render
 	}
 	if report, err := result.Report(); err == nil {
 		outcome := modelReviewOutcome{status: report.Status, findings: len(report.Findings), advisory: report.Status == "findings" && report.CIDisposition == "inconclusive", view: singleReviewView(report)}
@@ -326,13 +332,14 @@ func observeModelResult(observe func(modelReviewOutcome), result localreview.Res
 		if report.CheckRegressions != nil {
 			outcome.regressions = report.CheckRegressions.Count
 		}
-		observe(outcome)
+		render.Keys = observe(outcome)
 	}
+	return render
 }
 
 // runLocalGitModelReviewObserved is `trestle local-git model-review`; observe,
 // when set, receives the outcome just before the result is written.
-func runLocalGitModelReviewObserved(ctx context.Context, args []string, stdout, stderr io.Writer, observe func(modelReviewOutcome)) int {
+func runLocalGitModelReviewObserved(ctx context.Context, args []string, stdout, stderr io.Writer, observe modelReviewObserver) int {
 	options, repository, base, head, err := parseLocalModelReview(args)
 	if err != nil {
 		var unknownProfile errUnknownModelReviewProfile
@@ -354,8 +361,8 @@ func runLocalGitModelReviewObserved(ctx context.Context, args []string, stdout, 
 			return 1
 		}
 		result = localreview.WithCheckRegressions(result, checks)
-		observeModelResult(observe, result, runtimeconfig.RouteInventory{})
-		return writeLocalModelResultWithOptions(options.format, options.exitPolicy, options.renderOptions(), result, stdout, stderr)
+		render := observeModelResult(observe, result, runtimeconfig.RouteInventory{}, options.renderOptions())
+		return writeLocalModelResultWithOptions(options.format, options.exitPolicy, render, result, stdout, stderr)
 	}
 	if ctx == nil {
 		if options.specialists.active() {
@@ -412,8 +419,8 @@ func runLocalGitModelReviewObserved(ctx context.Context, args []string, stdout, 
 		fmt.Fprintln(stderr, partialCheckoutHint)
 	}
 	inputs.spending.finish()
-	observeModelResult(observe, result, inputs.inventory)
-	return writeLocalModelResultWithOptions(options.format, options.exitPolicy, options.renderOptions(), result, stdout, stderr)
+	render := observeModelResult(observe, result, inputs.inventory, options.renderOptions())
+	return writeLocalModelResultWithOptions(options.format, options.exitPolicy, render, result, stdout, stderr)
 }
 
 // localModelReviewInputs is the protected configuration and pinned revisions
@@ -788,7 +795,8 @@ func writeLocalModelResultWithPolicy(format string, policy localreview.ExitPolic
 }
 
 // writeLocalModelResultWithOptions writes one result in format (json, text,
-// sarif or markdown); options apply to text and Markdown.
+// sarif or markdown); options apply to text and Markdown, and its keys to
+// SARIF too.
 func writeLocalModelResultWithOptions(format string, policy localreview.ExitPolicy, options localreview.RenderOptions, result localreview.Result, stdout, stderr io.Writer) int {
 	var err error
 	if format == "text" {
@@ -798,7 +806,7 @@ func writeLocalModelResultWithOptions(format string, policy localreview.ExitPoli
 	} else {
 		var encoded []byte
 		if format == "sarif" {
-			encoded, err = encodeModelReviewSARIF(result)
+			encoded, err = encodeModelReviewSARIF(result, options.Keys)
 		} else {
 			encoded, err = localreview.EncodeResult(result)
 		}
