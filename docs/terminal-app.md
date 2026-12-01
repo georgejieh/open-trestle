@@ -64,9 +64,14 @@ this review only; `trestle checks` saves one.
 
 ## A review in progress
 
-While a review runs, the app shows each stage with the time it took, each
-reviewer of a [specialist review](agent-profiles.md) with what it is doing, and
-the lines that `trestle review` prints, such as a spending warning.
+While a review runs, the app shows its stages as a row of segments, one for each,
+and beneath it each stage by name with its state: `✓` and the time it took when
+done, a spinner while running, `○ waiting`, `· skipped`, or `✗ stopped` when
+the review ended during it. In the row a done stage is solid, the running one
+shaded, a waiting one dashed, a skipped one dotted and a stopped one crossed.
+Below are each reviewer of a [specialist review](agent-profiles.md) with what it
+is doing, and the lines that `trestle review` prints, such as a spending
+warning.
 
 | Key | Action |
 | --- | --- |
@@ -171,7 +176,13 @@ kept beside it. See [environment and files](environment-and-files.md).
 ## Colors
 
 The app asks the terminal for its background color and uses a dark or a light
-palette to match; text keeps the terminal's own color. A terminal with 16 colors
-gets those. `NO_COLOR`, set to anything, turns color off. No meaning depends on
-color alone: severities, results and states are words or marks, and the selected
-row has a bar at its start.
+palette to match, the same as the [web UI](web-ui.md): ink, with cyan for keys,
+actions and the selected row, and magenta for work in progress, such as a
+running review. Text keeps the terminal's own color. A terminal with 16 colors
+gets its own cyan and magenta. `NO_COLOR`, set to anything, turns color off. No
+meaning depends on color alone: severities, results and states are words or
+marks, and the selected row has a bar at its start.
+
+While the home screen has no review to list, it shows the Open Trestle mark in
+the space below: a span in cyan on two piers, the left one in the text color and
+the right one magenta.

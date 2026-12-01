@@ -1,8 +1,12 @@
  ◆ Open Trestle  Reviewing                 fix/divide → main · 1 commit · 1m48s
  ╭─ Stages ───────────────────────────────────────────────────────────────────╮
+ │ ██████████ ██████████ ·········· ·········· ▒▒▒▒▒▒▒▒▒▒ ┄┄┄┄┄┄┄┄┄┄          │
  │ ✓ Indexing the repository      6s                                          │
  │ ✓ Repository checks            42s                                         │
+ │ · Preparing the review         skipped                                     │
+ │ · Finding problems             skipped                                     │
  │ ⠋ Checking findings                                                        │
+ │ ○ Finishing                    waiting                                     │
  ╰────────────────────────────────────────────────────────────────────────────╯
  ╭─ Reviewers · 1 of 4 done ──────────────────────────────────────────────────╮
  │ ✓ general              finished                                            │
@@ -11,10 +15,6 @@
  ╭─ Log ──────────────────────────────────────────────────────────────────────╮
  │ A review sends the selected source to OpenRouter, after the secret scan.   │
  │ 80% of this month's limit is spent.                                        │
- │                                                                            │
- │                                                                            │
- │                                                                            │
- │                                                                            │
  │                                                                            │
  │                                                                            │
  │                                                                            │

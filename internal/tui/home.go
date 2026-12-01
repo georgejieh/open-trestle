@@ -10,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	"github.com/georgejieh/open-trestle/internal/brand"
 	"github.com/georgejieh/open-trestle/internal/reviewapp"
 )
 
@@ -89,7 +90,7 @@ func (a *app) homeView() string {
 	}
 	status := a.status
 	if status == "" && a.run != nil {
-		status = "a review is running: press r"
+		status = a.theme.fg(a.theme.run).Render("a review is running: press r")
 	}
 	var body []string
 	height := a.rows()
@@ -343,7 +344,8 @@ func (a *app) historyBox(width, height int) string {
 		case !a.home.Ready:
 			text = "Reviews show here once this repository is set up."
 		}
-		return a.box("Recent reviews", "", a.paragraph(text, a.theme.muted, room), width, height, false)
+		lines := a.paragraph(text, a.theme.muted, room)
+		return a.box("Recent reviews", "", append(lines, a.mark(room, height-2-len(lines))...), width, height, false)
 	}
 	size := max(height-2, 1)
 	start := window(len(history), size, a.homeCursor)
@@ -363,6 +365,22 @@ func (a *app) historyBox(width, height int) string {
 		note = fmt.Sprintf("%d of %d", a.homeCursor+1, len(history))
 	}
 	return a.box("Recent reviews", note, lines, width, height, true)
+}
+
+// mark is the product's mark centered in width cells and the middle of
+// height lines below other text, or nothing when it does not fit with a
+// blank line above it. The span is in the accent, the left pier in the text
+// color and the right pier in the color of work in progress.
+func (a *app) mark(width, height int) []string {
+	if width < brand.Width || height < len(brand.Mark)+1 {
+		return nil
+	}
+	tones := map[brand.Part]color.Color{brand.Span: a.theme.accent, brand.LeftPier: a.theme.text, brand.RightPier: a.theme.run}
+	lines := make([]string, max((height-len(brand.Mark))/2, 1))
+	for _, line := range brand.Lines(false, func(part brand.Part, text string) string { return a.theme.fg(tones[part]).Render(text) }) {
+		lines = append(lines, strings.Repeat(" ", (width-brand.Width)/2)+line)
+	}
+	return lines
 }
 
 // reviewOutcome words a review's result in a few words.

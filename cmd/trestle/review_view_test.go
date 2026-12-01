@@ -138,7 +138,7 @@ func TestReviewViewColorsTheSeverity(t *testing.T) {
 	latestFixtureTransport(t)
 	initColorEnv(t, "xterm-256color", "")
 	code, stdout, _ := runReviewOnTerminal(t, checkout)
-	if code != 4 || !strings.Contains(stdout, "  1. \x1b[38;5;131merror\x1b[0m  Zero-valued caller now panics\n") || !strings.Contains(stdout, "\x1b[38;5;131m✗\x1b[0m 1 confirmed finding") {
+	if code != 4 || !strings.Contains(stdout, "  1. \x1b[38;5;160merror\x1b[0m  Zero-valued caller now panics\n") || !strings.Contains(stdout, "\x1b[38;5;160m✗\x1b[0m 1 confirmed finding") {
 		t.Fatalf("exit=%d\n%q", code, stdout)
 	}
 }

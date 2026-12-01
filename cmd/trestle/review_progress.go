@@ -255,7 +255,7 @@ func (p *reviewProgress) drawLocked() {
 	if p.style.ascii {
 		frames = progressFramesASCII
 	}
-	spinner := p.style.paint(initTonePrompt, frames[p.frame%len(frames)])
+	spinner := p.style.paint(initToneRun, frames[p.frame%len(frames)])
 	p.frame++
 	tail := p.style.paint(initToneDim, " · "+progressElapsed(p.now().Sub(p.since)))
 	fmt.Fprint(p.out, "\r"+p.fit(spinner+" ", p.textLocked(), tail)+"\x1b[K")

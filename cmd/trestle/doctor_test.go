@@ -356,7 +356,7 @@ func TestDoctorOnATerminal(t *testing.T) {
 		term string
 		want []string
 	}{
-		{"xterm-256color", []string{"\x1b[1;38;5;25mOpen Trestle · doctor\x1b[0m\n", "  \x1b[38;5;131m✗\x1b[0m Key ", "\x1b[2m    -> trestle keys set OPEN_TRESTLE_PROVIDER_REMOTE_TEST\x1b[0m\n", "\x1b[38;5;131m1 problem to fix:\x1b[0m\n"}},
+		{"xterm-256color", []string{"\x1b[1;38;5;30mOpen Trestle · doctor\x1b[0m\n", "  \x1b[38;5;160m✗\x1b[0m Key ", "\x1b[2m    -> trestle keys set OPEN_TRESTLE_PROVIDER_REMOTE_TEST\x1b[0m\n", "\x1b[38;5;160m1 problem to fix:\x1b[0m\n"}},
 		{"dumb", []string{"  [x] Key ", "  [ok] Scanner ", "  [--] Spending ", "\n1 problem to fix:\n"}},
 	} {
 		initColorEnv(t, test.term, "")

@@ -48,9 +48,12 @@ only signal:
 | `–` | `[--]` | dim | Optional, or not set up. |
 | `->` | `->` | dim | The command to run next. |
 
-Titles are bold blue, questions are blue, frames and the bridge mark are slate,
-and hints are dim. Other text keeps the terminal's own color, so it reads on
-light and dark themes. Lines are at most 60 columns wide, but a command to copy
+Titles are bold cyan, questions are cyan, the spinner of work in progress is
+magenta, frames are ink gray, and hints are dim. Other text keeps the
+terminal's own color, so it reads on light and dark themes. `trestle init`
+opens with the Open Trestle mark, a span on two piers, drawn in block
+characters: the span cyan, the left pier in the terminal's own color and the
+right pier magenta. With `TERM=dumb` it is drawn in ASCII. Lines are at most 60 columns wide, but a command to copy
 is never wrapped, even when it is longer.
 
 Color is used only when standard output is a terminal. `NO_COLOR` (set to any
