@@ -97,11 +97,28 @@ bad flag and `1` when it cannot listen. It can also
 
 Reviews the latest committed change with the setup that `trestle init` made.
 
+Before it sends anything, it says on standard error what it reviews. When no
+flag picks the kind of review, it chooses one and says why:
+
+```text
+  Reviewing:  the commits on feature/login since its merge
+              base with main
+  Chosen because HEAD has commits since its merge base with
+  main. Others: --last-commit, --base A --head B
+```
+
+It reviews the branch when `HEAD` has commits since its merge base with the
+default branch, and otherwise the last commit. When `HEAD` is the first commit
+in the repository there is nothing to compare it with, so nothing is sent and
+it exits `3`.
+
 It shows [progress](local-model-review.md#progress) on standard error and ends a finished review with `Review took 2m 14s.`.
 
 | Flag | Meaning |
 | --- | --- |
-| `--base REF`, `--head REF` | The two commits. Default: `HEAD` against its merge base with the default branch; with `--head` alone, that head against its merge base. |
+| `--branch` | Review `HEAD`, or `--head REF`, against its merge base with the default branch. |
+| `--last-commit` | Review `HEAD` against its first parent. |
+| `--base REF`, `--head REF` | Review exactly these two commits. `--head` defaults to `HEAD`. With `--head` alone, that head against its merge base with the default branch. |
 | `--directory PATH` | The setup folder, when it is not the one `trestle init` proposes. |
 | `--format text\|json\|sarif\|markdown` | The result format. Default: the setup's. |
 | `--all` | List every finding, not only confirmed high and medium ones. |
@@ -116,8 +133,11 @@ It shows [progress](local-model-review.md#progress) on standard error and ends a
 | `--stop-on-stdin-close` | Stop the review, as Ctrl-C does, when standard input reaches end of file, so a program can cancel it by closing its input. The checks question is not asked. |
 | `--note TEXT`, `--note-file PATH` | Give both models a short note: what the change must do, or what to focus on. At most 4 KiB of UTF-8 text after trimming, with no control characters other than newline and tab. See [the reviewer note](local-model-review.md#the-reviewer-note). |
 
-You cannot combine `--profile` and `--specialists`, or `--note` and
-`--note-file`. `trestle review PATH` reviews a local fixture file instead.
+You cannot combine `--branch`, `--last-commit` and `--base`, `--last-commit`
+and `--head`, `--profile` and `--specialists`, or `--note` and `--note-file`.
+The review history keeps the kind of each review as `review_kind`: `branch`,
+`last_commit` or `commits`. `trestle review PATH` reviews a local fixture file
+instead.
 
 ### `trestle discuss`
 

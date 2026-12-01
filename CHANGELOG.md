@@ -79,6 +79,11 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Changed
 
+- `trestle review` chooses what to review and says why: the branch when `HEAD` has commits since
+  its merge base with the default branch, otherwise the last commit. On the tip of the default
+  branch, or with no `main` or `master`, it reviews the last commit instead of stopping. `--branch`,
+  `--last-commit` and `--base REF [--head REF]` pick the kind yourself, and the review history keeps
+  it as `review_kind`. See [`trestle review`](docs/commands.md#trestle-review).
 - The terminal app, `trestle init` and the other terminal output use the web UI's colors: cyan for
   actions and magenta for work in progress. `trestle init` and the terminal app's empty home show
   the Open Trestle mark, and a review in the terminal app shows its stages as a row of segments.
