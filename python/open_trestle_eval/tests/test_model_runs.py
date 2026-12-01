@@ -91,6 +91,11 @@ UNKNOWN_TOKENS = {
     "verification": {"known": False, "route_attempts": 1},
 }
 RESULT_V6 = {**RESULT, "schema_version": 6, "token_usage": KNOWN_TOKENS}
+# A version 6 result of a run that asked for a model-written check.
+CHECK_WRITING_TOKENS = {
+    **KNOWN_TOKENS, "route_attempts": 3, "input_tokens": 600, "output_tokens": 200,
+    "check_writing": {"known": True, "route_attempts": 1, "input_tokens": 100, "output_tokens": 50, "cached_input_tokens": 0},
+}
 
 
 def operator_flags(root: Path, egress: str = "policy-approved", timeout: str = "1s") -> list[str]:
@@ -146,7 +151,8 @@ class OperatorArgumentTest(unittest.TestCase):
         self.assertIsNone(summarize_result((json.dumps(RESULT) + "\n").encode())["token_usage"])
         estimated = {**KNOWN_TOKENS, "estimated_input_tokens": 640, "generation": {**KNOWN_TOKENS["generation"], "estimated_input_tokens": 320}}
         unknown_estimated = {**UNKNOWN_TOKENS, "estimated_input_tokens": 640}
-        for name, usage in (("known", KNOWN_TOKENS), ("unknown", UNKNOWN_TOKENS), ("estimated", estimated), ("unknown estimated", unknown_estimated)):
+        unknown_check_writing = {**UNKNOWN_TOKENS, "route_attempts": 3, "check_writing": {"known": False, "route_attempts": 1}}
+        for name, usage in (("known", KNOWN_TOKENS), ("unknown", UNKNOWN_TOKENS), ("estimated", estimated), ("unknown estimated", unknown_estimated), ("check writing", CHECK_WRITING_TOKENS), ("unknown check writing", unknown_check_writing)):
             with self.subTest(name=name):
                 summary = summarize_result((json.dumps({**RESULT_V6, "token_usage": usage}) + "\n").encode())
                 self.assertEqual(summary["token_usage"], usage)
@@ -167,6 +173,9 @@ class OperatorArgumentTest(unittest.TestCase):
             "total not the sum": {**KNOWN_TOKENS, "input_tokens": 501},
             "fewer attempts than its stages": {**KNOWN_TOKENS, "route_attempts": 1},
             "not an object": [KNOWN_TOKENS],
+            "total without check writing": {**CHECK_WRITING_TOKENS, "input_tokens": 500, "output_tokens": 150},
+            "check writing attempts outside the total": {**CHECK_WRITING_TOKENS, "route_attempts": 2},
+            "malformed check writing": {**CHECK_WRITING_TOKENS, "check_writing": {"known": True, "route_attempts": 1}},
         }
         for name, usage in malformed.items():
             with self.subTest(name=name):
@@ -320,12 +329,19 @@ class DriverTest(unittest.TestCase):
         validate(SCHEMA, bundle)
         recorded = [item["runs"][0]["result"]["token_usage"] for item in bundle["cases"]]
         self.assertEqual(recorded, [KNOWN_TOKENS, UNKNOWN_TOKENS, None])
+        # A run that asked for model-written checks records its check_writing
+        # share too, and a bundle stored before that share existed still
+        # validates, since the share is optional.
+        checked = json.loads(json.dumps(bundle))
+        checked["cases"][0]["runs"][0]["result"]["token_usage"] = CHECK_WRITING_TOKENS
+        validate(SCHEMA, checked)
         for mutate in (
             lambda usage: usage.update(known=False),
             lambda usage: usage.update(input_tokens=-1),
             lambda usage: usage.update(verification={"known": False, "route_attempts": 1, "input_tokens": 0}),
             lambda usage: usage["generation"].pop("cached_input_tokens"),
             lambda usage: usage.update(tokens=1),
+            lambda usage: usage.update(check_writing={"known": True, "route_attempts": 1}),
         ):
             altered = json.loads(json.dumps(bundle))
             mutate(altered["cases"][0]["runs"][0]["result"]["token_usage"])

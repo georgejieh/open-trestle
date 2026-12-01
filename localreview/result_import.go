@@ -29,8 +29,9 @@ type CompletedResultMetadata struct {
 // differs only by finding_guidance, a v5 result that adds style advice (and
 // may carry finding_guidance), or a v6 result that adds token_usage to any of
 // them and may carry the recorded judgement (rank, checked against its own
-// diagnostics, and an advisory pre_existing list), a walkthrough and check
-// regressions, not candidate or diagnostic JSON.
+// diagnostics, and an advisory pre_existing list), a walkthrough, check
+// regressions, and model-written checks with the token usage of the requests
+// that wrote them, not candidate or diagnostic JSON.
 // Structural consistency and a capture hash do not authenticate its producer.
 //
 // It is the strict reader: the CI disposition must be the one the recorded
@@ -155,8 +156,14 @@ func parseCompletedResult(encoded []byte, observe bool) (Result, error) {
 			return Result{}, ErrInvalidResult
 		}
 	}
+	// Each check authoring attempt of a run that asked for model-written
+	// checks records one more of each event.
+	checkWriting := 0
+	if wire.TokenUsage != nil && wire.TokenUsage.CheckWriting != nil {
+		checkWriting = int(wire.TokenUsage.CheckWriting.RouteAttempts)
+	}
 	counts := map[string]int{"route_selected": 0, "route_attempt_claimed": 0, "route_dispatch_completed": 0, "route_cost_reconciled": 0}
-	if len(wire.Audit) != 8 {
+	if len(wire.Audit) != 8+4*checkWriting {
 		return Result{}, ErrInvalidResult
 	}
 	for _, event := range wire.Audit {
@@ -166,7 +173,7 @@ func parseCompletedResult(encoded []byte, observe bool) (Result, error) {
 		counts[event.Kind]++
 	}
 	for _, count := range counts {
-		if count != 2 {
+		if count != 2+checkWriting {
 			return Result{}, ErrInvalidResult
 		}
 	}

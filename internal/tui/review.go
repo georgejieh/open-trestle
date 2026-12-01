@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -229,8 +230,8 @@ func (a *app) reviewView() string {
 	if a.run == nil {
 		detail = "finished"
 	}
-	frame := a.theme.fg(a.theme.accent).Render(spinner[a.frame%len(spinner)])
-	stages, reviewers := a.stageLines(state, frame), a.reviewerLines(state, frame)
+	frame := a.theme.fg(a.theme.run).Render(spinner[a.frame%len(spinner)])
+	steps, reviewers := a.steps(state.stages), a.reviewerLines(state, frame)
 	title := "Reviewers"
 	if state.total > 0 {
 		done := 0
@@ -248,11 +249,11 @@ func (a *app) reviewView() string {
 		left := 42
 		right := inner - left - 1
 		size := min(len(reviewers), height-8) + 2
-		body = columns(a.tailBox("Stages", stages, left, height), a.tailBox(title, reviewers, right, size)+"\n"+a.logBox(state.notices, right, height-size))
+		body = columns(a.stagesBox(steps, frame, left, height), a.tailBox(title, reviewers, right, size)+"\n"+a.logBox(state.notices, right, height-size))
 	} else {
 		people := min(len(reviewers), max(height/4, 1)) + 2
-		steps := min(len(stages)+2, height-people-5)
-		body = a.tailBox("Stages", stages, inner, steps) + "\n" + a.tailBox(title, reviewers, inner, people) + "\n" + a.logBox(state.notices, inner, height-people-steps)
+		stages := min(len(steps)+3, height-people-5)
+		body = a.stagesBox(steps, frame, inner, stages) + "\n" + a.tailBox(title, reviewers, inner, people) + "\n" + a.logBox(state.notices, inner, height-people-stages)
 	}
 	keys := []key{{"esc", "stop the review"}, {"h", "home (the review keeps running)"}, {"?", "help"}}
 	status := a.status
@@ -263,17 +264,151 @@ func (a *app) reviewView() string {
 	return a.screen(a.header("Reviewing", strings.Trim(a.home.Change+" · "+detail, " ·")), body, a.footer(keys, status))
 }
 
-func (a *app) stageLines(state reviewState, frame string) []string {
-	var lines []string
-	for _, stage := range state.stages {
-		mark, name, took := frame, a.theme.bold(a.theme.text).Render(stage.name), ""
-		if stage.done {
-			mark, name, took = a.theme.state("ok"), a.plain(stage.name), a.muted(seconds(stage.seconds))
-		}
-		lines = append(lines, mark+" "+pad(name, 28)+" "+took)
+// reviewSteps are the steps of every review in order, each with the stage
+// names that trestle review sends for it. The first name stands for a step
+// that has not started.
+var reviewSteps = [][]string{
+	{"Indexing the repository"},
+	{"Repository checks"},
+	{"Preparing the review", "Preparing the secret scanner"},
+	{"Finding problems", "Reviewing"},
+	{"Checking findings"},
+	{"Model-written checks"},
+	{"Finishing"},
+}
+
+// stepLook is how a step of the review is drawn.
+type stepLook int
+
+const (
+	stepWaiting stepLook = iota
+	stepRunning
+	stepDone
+	stepSkipped
+	stepFailed
+)
+
+// step is one step of a review as its progress shows it.
+type step struct {
+	name    string
+	look    stepLook
+	seconds float64
+}
+
+// steps folds the review's stages into its steps: those of reviewSteps that
+// this review runs, with any other stage before the last. A step that did
+// not start before one that did was skipped, and one still open when the run
+// ended failed.
+func (a *app) steps(stages []stageState) []step {
+	type track struct {
+		name          string
+		seconds       float64
+		started, open bool
 	}
-	if len(lines) == 0 {
-		lines = append(lines, frame+" "+a.muted("Starting…"))
+	tracks := make([]track, len(reviewSteps))
+	var extra []track
+	for _, stage := range stages {
+		name := strings.TrimSuffix(stage.name, " (retrying)")
+		var t *track
+		if at := slices.IndexFunc(reviewSteps, func(names []string) bool { return slices.Contains(names, name) }); at >= 0 {
+			t = &tracks[at]
+		} else if at := slices.IndexFunc(extra, func(e track) bool { return e.name == stage.name }); at >= 0 {
+			t = &extra[at]
+		} else {
+			extra = append(extra, track{})
+			t = &extra[len(extra)-1]
+		}
+		t.name, t.started, t.open = stage.name, true, !stage.done
+		t.seconds += stage.seconds
+	}
+	planned := map[string]bool{"Repository checks": a.checks == "run", "Model-written checks": a.modelChecks}
+	var order []track
+	for at, t := range tracks {
+		first := reviewSteps[at][0]
+		if on, optional := planned[first]; optional && !on && !t.started {
+			continue
+		}
+		if !t.started {
+			t.name = first
+		}
+		if at == len(reviewSteps)-1 {
+			order = append(order, extra...)
+		}
+		order = append(order, t)
+	}
+	reached := -1
+	for index, t := range order {
+		if t.started {
+			reached = index
+		}
+	}
+	out := make([]step, len(order))
+	for index, t := range order {
+		look := stepWaiting
+		switch {
+		case t.open && a.run == nil:
+			look = stepFailed
+		case t.open:
+			look = stepRunning
+		case t.started:
+			look = stepDone
+		case index < reached:
+			look = stepSkipped
+		}
+		out[index] = step{name: t.name, look: look, seconds: t.seconds}
+	}
+	return out
+}
+
+// stagesBox is the steps as a row of span segments above a line for each,
+// scrolled to the running one.
+func (a *app) stagesBox(steps []step, frame string, width, height int) string {
+	lines := a.stepLines(steps, frame)
+	size := max(height-3, 1)
+	offset := window(len(lines), size, slices.IndexFunc(steps, func(s step) bool { return s.look == stepRunning }))
+	shown, note := scrolled(lines, size, &offset)
+	return a.box("Stages", note, append([]string{a.stepRow(steps, width-4)}, shown...), width, height, false)
+}
+
+// stepRow draws one span segment per step in width cells: solid when done,
+// shaded while running, dashed while waiting, dotted when skipped and
+// crossed when it failed, so each state shows without color too.
+func (a *app) stepRow(steps []step, width int) string {
+	cells := min(max((width-len(steps)+1)/max(len(steps), 1), 1), 10)
+	parts := make([]string, len(steps))
+	for index, s := range steps {
+		fill, color := "┄", a.theme.faint
+		switch s.look {
+		case stepDone:
+			fill, color = "█", a.theme.accent
+		case stepRunning:
+			fill, color = "▒", a.theme.run
+		case stepSkipped:
+			fill = "·"
+		case stepFailed:
+			fill, color = "╳", a.theme.high
+		}
+		parts[index] = a.theme.fg(color).Render(strings.Repeat(fill, cells))
+	}
+	return strings.Join(parts, " ")
+}
+
+// stepLines are the steps by name, each with its state in a mark and words.
+func (a *app) stepLines(steps []step, frame string) []string {
+	var lines []string
+	for _, s := range steps {
+		mark, name, state := a.theme.fg(a.theme.faint).Render("○"), a.muted(s.name), a.muted("waiting")
+		switch s.look {
+		case stepDone:
+			mark, name, state = a.theme.state("ok"), a.plain(s.name), a.muted(seconds(s.seconds))
+		case stepRunning:
+			mark, name, state = frame, a.theme.bold(a.theme.text).Render(s.name), ""
+		case stepSkipped:
+			mark, state = a.theme.fg(a.theme.faint).Render("·"), a.muted("skipped")
+		case stepFailed:
+			mark, name, state = a.theme.state("fail"), a.plain(s.name), a.theme.fg(a.theme.high).Render("stopped")
+		}
+		lines = append(lines, mark+" "+pad(name, 28)+" "+state)
 	}
 	return lines
 }

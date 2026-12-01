@@ -259,9 +259,9 @@ func (w *initWizard) saveChecksAnswer(repository string, allowed bool) {
 // some of them, the result says so. A failure to prepare the trees becomes
 // one check that could not run; it never stops the review. A change that no
 // check applies to is an outcome too, so the walkthrough says so. With
-// authoring, the outcomes ask the checker for tests in the frameworks whose
-// checks ran.
-func runRepositoryChecks(ctx context.Context, objectsPath string, base, head evidence.RevisionIdentity, index *reviewIndexContext, authoring bool, stderr io.Writer) *review.CheckRuns {
+// authoring, it also returns the test frameworks whose checks ran, in which
+// the checker is asked for model-written checks; nil when none ran.
+func runRepositoryChecks(ctx context.Context, objectsPath string, base, head evidence.RevisionIdentity, index *reviewIndexContext, authoring bool, stderr io.Writer) (*review.CheckRuns, []string) {
 	fmt.Fprintln(stderr, "Running this repository's checks for the change in a sandbox (tests twice on each side, linters once)...")
 	progress := reviewProgressOf(ctx)
 	progress.begin("Repository checks", true)
@@ -285,22 +285,23 @@ func runRepositoryChecks(ctx context.Context, objectsPath string, base, head evi
 	value, err := review.NewCheckRuns(base.Digest(), head.Digest(), scope, checkRunsOf(report))
 	if err != nil {
 		fmt.Fprintln(stderr, "The check results could not be bound to the review; the review continues without them.")
-		return nil
+		return nil, nil
 	}
-	if authoring {
-		var frameworks []string
-		for _, result := range report.Results {
-			if result.Framework != "" {
-				frameworks = append(frameworks, result.Framework)
-			}
-		}
-		if asked, err := value.WithTestAuthoring(frameworks); err == nil {
-			value = asked
-		} else {
-			fmt.Fprintln(stderr, "No Go or Python test check ran on head, so the checker is not asked to write tests.")
+	if !authoring {
+		return &value, nil
+	}
+	var ran []string
+	for _, result := range report.Results {
+		if result.Framework != "" {
+			ran = append(ran, result.Framework)
 		}
 	}
-	return &value
+	frameworks, err := review.CheckFrameworks(ran)
+	if err != nil {
+		fmt.Fprintln(stderr, "No Go or Python test check ran on head, so the checker is not asked to write tests.")
+		return &value, nil
+	}
+	return &value, frameworks
 }
 
 // checkRunsOf converts a report for the model requests. Test IDs and
@@ -439,6 +440,123 @@ func pendingModelChecks(result localreview.Result, authored []review.AuthoredChe
 		pending = append(pending, pendingModelCheck{finding: finding.Identity, check: repochecks.Authored{Framework: check.Framework, Dir: path.Dir(finding.Path), Content: check.Content}})
 	}
 	return pending, dropped
+}
+
+// reportUnwrittenChecks says, for each model-written check the checker was
+// asked for and did not write, which finding of the result it was for and
+// why, and returns how many of them count as discarded.
+func reportUnwrittenChecks(result localreview.Result, unwritten []review.UnwrittenCheck, stderr io.Writer) int {
+	if len(unwritten) == 0 {
+		return 0
+	}
+	report, _ := result.Report()
+	discarded := 0
+	for _, check := range unwritten {
+		name := "a finding"
+		if index := slices.IndexFunc(report.Findings, func(finding localreview.ReportFinding) bool { return finding.SourceIdentity == check.FindingIdentity }); index >= 0 {
+			name = localreview.FindingName(report.Findings)(report.Findings[index].Identity)
+		}
+		fmt.Fprintf(stderr, "No model-written check for %s: %s.\n", terminalText(name, 500), check.Reason)
+		if check.Discarded {
+			discarded++
+		}
+	}
+	return discarded
+}
+
+// modelCheckChoice is a finding chosen for a model-written check: the member
+// whose checker verified it, and its diagnostic and verified finding
+// identities.
+type modelCheckChoice struct {
+	member            int
+	finding, verified string
+}
+
+// chooseModelChecks picks, from a review's findings in rank order (groups),
+// the highest-ranked ones whose language has one of frameworks, the test
+// frameworks whose checks ran, at most review.MaxAuthoredChecks, each with
+// the member whose checker verified it. findings holds each member's
+// findings, nil for a member that cannot be asked. A pre-existing finding is
+// left out: its defect is on base too, so no test can pass there and fail on
+// head.
+func chooseModelChecks(findings [][]localreview.ReportFinding, groups []localreview.MergedFinding, frameworks []string) []modelCheckChoice {
+	owner := map[string]int{}
+	for index, memberFindings := range findings {
+		for _, finding := range memberFindings {
+			owner[finding.Identity] = index
+		}
+	}
+	var chosen []modelCheckChoice
+	for _, group := range groups {
+		index, ok := owner[group.Finding.Identity]
+		if len(chosen) == review.MaxAuthoredChecks || !ok || group.PreExisting() || len(review.CheckFrameworksFor(group.Finding.Path, frameworks)) == 0 {
+			continue
+		}
+		chosen = append(chosen, modelCheckChoice{member: index, finding: group.Finding.Identity, verified: group.Finding.SourceIdentity})
+	}
+	return chosen
+}
+
+// writeModelChecks asks for the model-written checks of a review, alone or a
+// set, once its findings are merged and ranked (groups, in rank order): for
+// each finding chooseModelChecks picks, a check authoring request to the
+// checker of the member that verified it, on that member's open session. A
+// member's result becomes the one its session read again after the
+// requests, which counts them, and their spend is recorded as an entry of
+// the member's run. It then closes every member session kept open, says why
+// each check asked for was not written, and runs the tests in the sandbox in
+// rank order. It returns nil when no check was asked for.
+func writeModelChecks(execution context.Context, options localModelReviewOptions, inputs localModelReviewInputs, members []localModelReviewMember, groups []localreview.MergedFinding, stderr io.Writer) *localreview.ModelWrittenChecks {
+	findings := make([][]localreview.ReportFinding, len(members))
+	for index, member := range members {
+		if report, err := member.result.Report(); err == nil && member.open != nil {
+			findings[index] = report.Findings
+		}
+	}
+	chosen := chooseModelChecks(findings, groups, inputs.checkFrameworks)
+	if len(chosen) > 0 && inputs.spending.limitReached() {
+		fmt.Fprintln(stderr, "No model-written checks were asked for: a spending limit is reached or could not be read.")
+		chosen = nil
+	}
+	asked := map[int][]string{}
+	var order []int
+	for _, choice := range chosen {
+		if _, seen := asked[choice.member]; !seen {
+			order = append(order, choice.member)
+		}
+		asked[choice.member] = append(asked[choice.member], choice.verified)
+	}
+	var pending []pendingModelCheck
+	dropped := 0
+	for _, index := range order {
+		member := &members[index]
+		before := member.open.session.SpendObservation()
+		result, checks, unwritten, err := member.open.session.WriteChecks(execution, member.open.prepared, asked[index])
+		if err != nil {
+			unwritten = nil
+			for _, verified := range asked[index] {
+				unwritten = append(unwritten, review.UnwrittenCheck{FindingIdentity: verified, Reason: review.CheckRefused, Discarded: true})
+			}
+		}
+		if _, err := result.Report(); err == nil {
+			member.result = result
+		}
+		inputs.spending.recordSince(member.open.runID, before, member.open.session.SpendObservation())
+		written, lost := pendingModelChecks(member.result, checks)
+		pending = append(pending, written...)
+		dropped += lost + reportUnwrittenChecks(member.result, unwritten, stderr)
+	}
+	for index := range members {
+		closeMember(inputs, &members[index])
+	}
+	// A check request that reached the plan's usage limit says so too.
+	inputs.chatGPT.finish(execution)
+	position := map[string]int{}
+	for index, choice := range chosen {
+		position[choice.finding] = index
+	}
+	slices.SortStableFunc(pending, func(a, b pendingModelCheck) int { return position[a.finding] - position[b.finding] })
+	return runModelWrittenChecks(execution, options.objects, inputs.base, inputs.head, pending, dropped, stderr)
 }
 
 // runModelWrittenChecks runs the checks the checker wrote, at most

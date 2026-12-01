@@ -343,6 +343,8 @@ def capture_run(command: Sequence[str], *, timeout_seconds: float, cwd: Path) ->
 
 
 _TOKEN_COUNTS = ("input_tokens", "output_tokens", "cached_input_tokens")
+# The stages of a token_usage, in result order; check_writing is optional.
+_TOKEN_STAGES = ("generation", "verification", "check_writing")
 
 
 def _token_count(value: Any) -> dict[str, Any] | None:
@@ -372,18 +374,20 @@ def read_token_usage(value: Any) -> dict[str, Any] | None:
 
     A version 6 result reports the provider-reported input, output and
     cached-input tokens summed over the run's route attempts, with generation
-    and verification shares; the counts are absent, never zero, when not every
+    and verification shares, and a check_writing share when the run asked for
+    model-written checks; the counts are absent, never zero, when not every
     attempt reported usage. Earlier result versions carry none.
     """
     if not isinstance(value, dict) or not {"generation", "verification"} <= set(value):
         return None
-    total = _token_count({key: item for key, item in value.items() if key not in ("generation", "verification")})
-    stages = [_token_count(value[stage]) for stage in ("generation", "verification")]
+    names = [name for name in _TOKEN_STAGES if name in value]
+    total = _token_count({key: item for key, item in value.items() if key not in names})
+    stages = [_token_count(value[name]) for name in names]
     if total is None or None in stages or total["route_attempts"] < sum(stage["route_attempts"] for stage in stages):
         return None
     if total["known"] and all(stage["known"] for stage in stages) and any(total[key] != sum(stage[key] for stage in stages) for key in _TOKEN_COUNTS):
         return None
-    return {**total, "generation": stages[0], "verification": stages[1]}
+    return {**total, **dict(zip(names, stages))}
 
 
 def summarize_result(stdout: bytes) -> dict[str, Any]:

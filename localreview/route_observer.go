@@ -50,6 +50,8 @@ type routeFailureObserver struct {
 	// requests names the request each dispatched authorization sent, so a
 	// retry's attempt is counted in its request's stage.
 	requests map[string]string
+	// checkWriting names the requests that asked for a model-written check.
+	checkWriting map[string]bool
 	// progress, when set, is told of each request before it is sent. stage is
 	// the kind of the next request, set by its authorizer; retryNext marks the
 	// request after an unusable answer as a retry.
@@ -278,6 +280,7 @@ func (o *routeFailureObserver) reset() {
 	o.answerRetried = false
 	o.proposer = false
 	o.requests = nil
+	o.checkWriting = nil
 }
 
 // recordProposer notes a checker route refused because it proposed the
@@ -329,6 +332,29 @@ func (o *routeFailureObserver) requestOf(authorization string) string {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	return o.requests[authorization]
+}
+
+// recordCheckWriting notes a request that asks for a model-written check.
+func (o *routeFailureObserver) recordCheckWriting(request string) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.checkWriting == nil {
+		o.checkWriting = map[string]bool{}
+	}
+	if len(o.checkWriting) < maxObservedRouteUsages {
+		o.checkWriting[request] = true
+	}
+}
+
+// writesCheck reports whether an authorization dispatched a request that
+// asks for a model-written check.
+func (o *routeFailureObserver) writesCheck(authorization string) bool {
+	if o == nil {
+		return false
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.checkWriting[o.requests[authorization]]
 }
 
 // lastFailed reports whether the most recent dispatch failed with failure

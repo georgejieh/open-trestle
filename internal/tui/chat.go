@@ -368,7 +368,8 @@ func (a *app) chatLines(c *chat, waiting bool, width int) []string {
 		case a.turn.recheck:
 			state = "checking again"
 		}
-		say("Checker", " "+spinner[a.frame%len(spinner)]+" "+state+" · "+a.now().Sub(a.turn.started).Truncate(time.Second).String(), "")
+		say("Checker", "", "")
+		lines[len(lines)-1] += " " + a.theme.fg(a.theme.run).Render(spinner[a.frame%len(spinner)]) + a.theme.fg(a.theme.muted).Render(" "+state+" · "+a.now().Sub(a.turn.started).Truncate(time.Second).String())
 		return lines
 	}
 	for index, notice := range c.notices {

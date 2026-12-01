@@ -34,7 +34,7 @@ Every model request has two channels. The system channel is the Responses `instr
 
 The user message is one JSON document, the review context. Repository text appears in it only as JSON string values, such as `sources[].content`, `sources[].path`, `memory.items[].text`, `candidates[].claim` and the investigation `tool_results`.
 
-Generation context version 12 and verification context version 12 carry no instruction prose in the user message. Instead they bind the host contract with `instructions_identity`, the SHA-256 of the contract text, which the readback, routing, sanitized egress and verifier construction checks all validate. A context of any other version is refused.
+Generation context version 12 and verification context version 13 carry no instruction prose in the user message. Instead they bind the host contract with `instructions_identity`, the SHA-256 of the contract text, which the readback, routing, sanitized egress and verifier construction checks all validate. A context of any other version is refused.
 
 The `specialist` object holds only `profile_id`, `profile_identity` and `catalog_identity`. The request identity therefore still binds the profile, but the object carries no skill text and no authority label.
 
@@ -134,7 +134,7 @@ The version 11 generation contract adds one sentence covering these points:
 
 The version 10 verification contract adds one sentence: a listed regression is strong evidence that the change broke that test, but a test that stopped running is not, and a check that could not run, the absence of a regression or a passing test is not evidence that the code is correct.
 
-With `--model-checks`, the `check_runs` object of a verification request also carries `test_authoring` (`max` and `frameworks`, host-derived tokens only), and the version 11 verification contract adds one sentence asking for at most that many test files of verified findings. The checker returns only a framework and the file text. The host picks the path, validates and runs the file, and never treats its output as more than a demonstration (see [model-written checks](repository-checks.md#model-written-checks)).
+With `--model-checks`, the verification request still only judges. After it, each check is asked for in a verification context of its own whose task is `check_authoring`, with its own pinned contract and the `model-check-authoring-v1` output schema. It carries the finding, labeled `checker_verified_model_text`, the sources the finding cites, the existing test nearest to them when the context has one, and a `test` object of host-derived tokens (the frameworks, the size bound and the example's source ID). It carries no memory, stated intent, reviewer note or check runs. The secret scanner scans its sources as context sources and the finding's title, claim and path as a candidate's. The checker returns only a framework and the file text. The host picks the path, validates and runs the file, and never treats its output as more than a demonstration (see [model-written checks](repository-checks.md#model-written-checks)).
 
 ## Finding discussions
 

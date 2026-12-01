@@ -512,8 +512,10 @@ func (s *Session) readResult(ctx context.Context, p runtimecatalog.PreparedRevie
 	// rate limit adds a claim, a completion and a settlement, at most
 	// gateway.MaxRateLimitRetries times for each of its two model tasks. An
 	// answer retry takes one of those retries, and after a wrong-shape answer
-	// it adds one more rejection event.
-	auditLimit, maximumAudit := uint16(32), 16+2*3*gateway.MaxRateLimitRetries+1
+	// it adds one more rejection event. Each of at most
+	// review.MaxAuthoredChecks check authoring requests adds a selection, and
+	// a claim, a completion and a settlement for it and each of its retries.
+	auditLimit, maximumAudit := uint16(64), 16+2*3*gateway.MaxRateLimitRetries+1+review.MaxAuthoredChecks*(1+3*(1+gateway.MaxRateLimitRetries))
 	if s.investigation != nil {
 		auditLimit, maximumAudit = 1000, 1000
 	}
@@ -742,14 +744,16 @@ func (s *Session) readResult(ctx context.Context, p runtimecatalog.PreparedRevie
 			recorded[execution.Authorization().Identity()] = recordedAttempt{execution.Outcome().Usage(), execution.Reconciliation().ActualCost(), tokenStageVerification}
 		}
 		// A direct run claims the generation attempt, whose authorization its
-		// recorded input names, then the verification attempt; a retry of
-		// either sends its request again.
+		// recorded input names, then the verification attempt, then any check
+		// authoring attempts; a retry of any of them sends its request again.
 		stageOf := func(authorization string) tokenStage {
 			switch {
 			case generationAuthorization == "":
 				return tokenStageUnattributed
 			case authorization == generationAuthorization || s.routeFailures.requestOf(authorization) == w.GenerationRequest:
 				return tokenStageGeneration
+			case s.routeFailures.writesCheck(authorization):
+				return tokenStageCheckWriting
 			default:
 				return tokenStageVerification
 			}

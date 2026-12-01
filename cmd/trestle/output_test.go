@@ -126,11 +126,11 @@ func TestCommandOutputOnATerminal(t *testing.T) {
 		want       []string
 	}{
 		{"colors", "xterm-256color", false, []string{
-			"\x1b[1;38;5;25mAPI keys\x1b[0m\n",
-			"  \x1b[38;5;65m✓\x1b[0m OPEN_TRESTLE_PROVIDER_REMOTE_TEST\n    from the environment · ",
+			"\x1b[1;38;5;30mAPI keys\x1b[0m\n",
+			"  \x1b[38;5;29m✓\x1b[0m OPEN_TRESTLE_PROVIDER_REMOTE_TEST\n    from the environment · ",
 			"\x1b[2m  -> trestle keys set NAME\x1b[0m\n",
-			"  \x1b[38;5;94m…\x1b[0m OPEN_TRESTLE_PROVIDER_OPENROUTER (openrouter)\n",
-			"\x1b[38;5;94m    $9.00 of your $10.00 monthly limit this month (90%),\x1b[0m\n",
+			"  \x1b[38;5;130m…\x1b[0m OPEN_TRESTLE_PROVIDER_OPENROUTER (openrouter)\n",
+			"\x1b[38;5;130m    $9.00 of your $10.00 monthly limit this month (90%),\x1b[0m\n",
 			"  \x1b[2m–\x1b[0m OPEN_TRESTLE_PROVIDER_REMOTE_TEST (ollama-cloud)\n",
 		}},
 		{"NO_COLOR", "xterm-256color", true, []string{

@@ -6,6 +6,11 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Added
 
+- Repository checks run the tests of C and C++ (CMake, a makefile's `test` or `check` target), C#,
+  Java (Maven, Gradle), PHP (PHPUnit, a composer `test` script), Ruby (RSpec, `rake test`) and
+  Swift, and the linters a repository configures for every launch language, including ESLint, tsc,
+  Biome, clang-tidy, cppcheck, `dotnet format`, Checkstyle, SpotBugs, PHPStan, Psalm, PHP_CodeSniffer,
+  RuboCop, SwiftLint, HTMLHint and html-validate. See [repository checks](docs/repository-checks.md).
 - `action.yml` is a GitHub Action: `uses: georgejieh/open-trestle@TAG` installs the release, runs
   `trestle review` on a pull request, and writes SARIF, a job summary and outputs. It is untested
   on GitHub. See [GitHub pull-request review](docs/github-pr-review.md).
@@ -83,6 +88,9 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Changed
 
+- The terminal app, `trestle init` and the other terminal output use the web UI's colors: cyan for
+  actions and magenta for work in progress. `trestle init` and the terminal app's empty home show
+  the Open Trestle mark, and a review in the terminal app shows its stages as a row of segments.
 - Swift changes get the back-end specialist. `CMakeLists.txt`, `vcpkg.json`, `conanfile.txt`,
   `*.csproj`, `packages.config`, `Directory.Packages.props`, `Package.swift` and `*.gemspec` count
   as dependency manifests, and specialist routing names test files by each language's convention.
@@ -96,6 +104,15 @@ All notable changes to released versions of Open Trestle will be documented in t
   so a long name no longer pushes the state off a narrow terminal.
 - `trestle review --model-checks` says why each test it ran was discarded, for example
   `Check 1 was discarded: it did not show a regression.`
+- `--model-checks` asks for each test in a request of its own, sent after the findings are judged,
+  merged and ranked. The host chooses the 3 highest-ranked confirmed findings whose language has a
+  test check that ran, and a specialist review set asks for at most 3 tests in all, each from the
+  checker of the reviewer that confirmed the finding. The checker's verification request now only
+  judges, and the test request carries only the finding, the code it cites, the nearest existing
+  test and the test frameworks of its language. It is secret-scanned, held to the token ceiling and
+  the spending limits, and counted as `check_writing` in `token_usage`. A test request that fails
+  or is refused leaves the finding as judged, and the review says why the test was not written.
+  See [model-written checks](docs/repository-checks.md#model-written-checks).
 - The setup summary of `trestle init` shows the most a review can cost with answer retries and with
   its specialist reviews, not only the cost of the general review's two requests.
 - The review context budget is in tokens. Every model request has a ceiling of 100,000 input

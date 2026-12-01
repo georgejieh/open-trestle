@@ -44,7 +44,7 @@ var toolClass = map[string]string{
 	"go-fuzz":      ClassFuzzing,
 
 	"go-vet": ClassStaticAnalysis, "staticcheck": ClassStaticAnalysis, "gosec": ClassStaticAnalysis,
-	"codeql": ClassStaticAnalysis, "semgrep": ClassStaticAnalysis,
+	"codeql": ClassStaticAnalysis, "semgrep": ClassStaticAnalysis, "cppcheck": ClassStaticAnalysis,
 
 	"govulncheck": ClassVulnerabilityScan, "cargo-audit": ClassVulnerabilityScan, "osv-scanner": ClassVulnerabilityScan,
 
@@ -115,6 +115,7 @@ var commandRules = []commandRule{
 	{[]string{"dotnet", "test"}, nil, "dotnet-test"},
 
 	{[]string{"shellcheck"}, nil, "shellcheck"},
+	{[]string{"cppcheck"}, nil, "cppcheck"},
 	{[]string{"semgrep"}, nil, "semgrep"},
 	{[]string{"gitleaks"}, nil, "gitleaks"},
 	{[]string{"trufflehog"}, nil, "trufflehog"},
@@ -142,7 +143,7 @@ var hookTools = map[string]string{
 	"pyright": "pyright", "eslint": "eslint", "prettier": "prettier", "gitleaks": "gitleaks",
 	"detect-secrets": "detect-secrets", "shellcheck": "shellcheck", "golangci-lint": "golangci-lint",
 	"go-fmt": "gofmt", "go-imports": "goimports", "go-vet": "go-vet", "rubocop": "rubocop",
-	"trufflehog": "trufflehog", "semgrep": "semgrep", "clippy": "clippy", "pytest": "pytest",
+	"trufflehog": "trufflehog", "semgrep": "semgrep", "clippy": "clippy", "pytest": "pytest", "cppcheck": "cppcheck",
 }
 
 // configTools maps the start of a configuration file name to the tool it

@@ -33,7 +33,6 @@ import (
 	"net/http"
 	"os"
 	"reflect"
-	"slices"
 	"sync"
 	"time"
 )
@@ -91,6 +90,10 @@ type SessionOptions struct {
 	// investigation session refuses them: its pipeline has its own context
 	// contract.
 	CheckRuns *review.CheckRuns
+	// ModelCheckFrameworks, when set, lets WriteChecks ask the checker for
+	// model-written checks in these frameworks, the test frameworks whose
+	// checks ran on head (see review.CheckFrameworks). It needs CheckRuns.
+	ModelCheckFrameworks []string
 	// ReviewerNote is the note of the person running the review, as
 	// review.ReviewerNoteText returns it; the finder and the verifier receive
 	// it in the context's stated_intent object. Empty means none. An
@@ -140,35 +143,12 @@ type Session struct {
 	activeInvestigation              *modelhandler.InvestigationPipeline
 	lastInvestigationResult          Result
 	routeFailures                    *routeFailureObserver
-	authored                         *authoredChecks
+	// checkWriter, set with ModelCheckFrameworks, sends WriteChecks's
+	// requests.
+	checkWriter *modelhandler.CheckWriter
 	// discussing marks a finding discussion session, whose runs Discuss
 	// reads.
 	discussing bool
-}
-
-// authoredChecks collects the checks the verifier wrote.
-type authoredChecks struct {
-	mu      sync.Mutex
-	checks  []review.AuthoredCheck
-	dropped int
-}
-
-func (a *authoredChecks) record(checks []review.AuthoredCheck, dropped int) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	a.checks, a.dropped = append(a.checks, checks...), a.dropped+dropped
-}
-
-// AuthoredChecks returns the checks the verifier wrote for its verified
-// findings when the session's check runs asked for them, each naming the
-// verified finding it demonstrates, and the number it dropped.
-func (s *Session) AuthoredChecks() ([]review.AuthoredCheck, int) {
-	if s == nil || s.authored == nil {
-		return nil, 0
-	}
-	s.authored.mu.Lock()
-	defer s.authored.mu.Unlock()
-	return slices.Clone(s.authored.checks), s.authored.dropped
 }
 
 // NewSession transfers root ownership only on success and never starts work.
@@ -236,6 +216,13 @@ func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolic
 		if text, err := review.ReviewerNoteText(o.ReviewerNote); err != nil || text != o.ReviewerNote || investigationPolicy != nil {
 			return nil, ErrInvalidSession
 		}
+	}
+	if o.ModelCheckFrameworks != nil {
+		frameworks, err := review.CheckFrameworks(o.ModelCheckFrameworks)
+		if err != nil || o.CheckRuns == nil || investigationPolicy != nil || turn != nil {
+			return nil, ErrInvalidSession
+		}
+		o.ModelCheckFrameworks = frameworks
 	}
 	if _, err := audit.NewReviewScope(o.TenantID, o.RepositoryID, "session-validation"); err != nil {
 		return nil, ErrInvalidSession
@@ -377,7 +364,7 @@ func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolic
 		publicationScanner = provider.PublicationContentScanner()
 	}
 	var catalog runtimecatalog.PipelineCatalog
-	var authored *authoredChecks
+	var checkWriter *modelhandler.CheckWriter
 	if investigationPolicy == nil {
 		policyGenerationAuthority, err := runtimecatalog.NewGenerationPolicyAuthorizerFromRuntimePolicy(o.Policy, o.Inventory, ledger)
 		if err != nil {
@@ -513,9 +500,10 @@ func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolic
 			if retry != nil {
 				verification = verification.WithAnswerRetry(retry)
 			}
-			if o.CheckRuns != nil && len(o.CheckRuns.TestFrameworks()) > 0 {
-				authored = &authoredChecks{}
-				verification = verification.WithAuthoredChecksObserver(authored.record)
+			if o.ModelCheckFrameworks != nil {
+				if checkWriter, err = modelhandler.NewCheckWriter(store, dispatchers, ledger, observedCheckAuthoringAuthorizer{policyVerificationAuthority, routeFailures}, o.Clock, verificationSanitizer, o.ModelCheckFrameworks); err != nil {
+					return nil, ErrInvalidSession
+				}
 			}
 			readiness, err := publicationhandler.NewReadinessHandler(store, diagnosticStore, o.Clock, o.Policy.ReviewPolicyIdentity(), o.Policy.Publication(), publicationScanner)
 			if err != nil {
@@ -542,7 +530,7 @@ func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolic
 	}
 	// This nonce binds a live opened root capability, not a pathname or Git origin.
 	rootID := digest("open-trestle/local-root-session/v1:" + hex.EncodeToString(nonce))
-	session := &Session{options: o, rootID: rootID, adapter: source.Identity(), objectStore: objects, classification: classification, catalog: catalog, store: store, diagnostics: diagnosticStore, ledger: ledger, journal: journal, coordinator: coordinator, finalizer: finalizer, issued: map[string]bool{}, admitted: map[string]bool{}, specialist: specialist, routeFailures: routeFailures, authored: authored, discussing: turn != nil}
+	session := &Session{options: o, rootID: rootID, adapter: source.Identity(), objectStore: objects, classification: classification, catalog: catalog, store: store, diagnostics: diagnosticStore, ledger: ledger, journal: journal, coordinator: coordinator, finalizer: finalizer, issued: map[string]bool{}, admitted: map[string]bool{}, specialist: specialist, routeFailures: routeFailures, checkWriter: checkWriter, discussing: turn != nil}
 	if investigationPolicy != nil {
 		profile, err := runtimecatalog.NewInvestigationProfileFromRuntimePolicy(o.Policy, o.Inventory, *investigationPolicy, dispatchers.Identity())
 		if err != nil {

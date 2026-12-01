@@ -96,7 +96,11 @@ hint: the spend recorded for an API key this review uses has reached its spendin
 If the review's worst case could take the recorded spend past a limit, the
 review runs with a warning. The worst case is two requests (one to each model) at
 the per-request bound, `max_cost_micro_usd`, or the budget of an
-`--investigation-policy` run. A specialist review set (the default for a new
+`--investigation-policy` run. With `--model-checks`, the worst case adds three
+more requests at the per-request bound, once for the command, because a review
+or a whole review set asks the checker for at most 3 tests. A check request is
+not sent while a limit is reached, and its spend is a ledger entry of the run
+that sent it. A specialist review set (the default for a new
 setup) may run the general review and up to `--max-specialists` specialists
 (default 3), each a full review. The set prints a single warning before its
 first member, counting all the members and adding a line such as "That counts

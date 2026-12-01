@@ -37,8 +37,9 @@ const (
 	// FormatExit records one result for the whole command from its exit
 	// status.
 	FormatExit Format = "exit_status"
-	// FormatDiagnostics reads linter and type checker lines of the form
-	// path:line[:column]: message; each diagnostic is a failure.
+	// FormatDiagnostics reads linter and type checker diagnostics, one per
+	// line (see diagnosticLines), or ESLint's JSON report; each diagnostic
+	// is a failure.
 	FormatDiagnostics Format = "diagnostics"
 )
 
@@ -485,7 +486,72 @@ func cargoBinaries(stderr []byte) []string {
 // within maxTestIDBytes.
 const maxMessageBytes = maxTestIDBytes - maxNameBytes - 16
 
-var diagnosticLine = regexp.MustCompile(`^((?:[A-Za-z]:)?[^:\s][^:]*):(\d{1,9})(?::\d{1,9})?: ([^\s:].*?)\s*$`)
+// diagnosticLines are the forms of a diagnostic line, each matching its
+// path, line number and message.
+var diagnosticLines = []*regexp.Regexp{
+	// path:line[:column]: message, as compilers and most linters print.
+	regexp.MustCompile(`^((?:[A-Za-z]:)?[^:\s][^:]*):(\d{1,9})(?::\d{1,9})?: ([^\s:].*?)\s*$`),
+	// path(line[,column]): message [project], as tsc and MSBuild print.
+	regexp.MustCompile(`^((?:[A-Za-z]:)?[^:\s(][^:(]*\.\w+)\((\d{1,9})(?:,\d{1,9})*\): ([^\s:].*?)(?: \[[^\]]*\])?\s*$`),
+	// path:[line,column] message, as Maven's Checkstyle plugin prints.
+	regexp.MustCompile(`^((?:[A-Za-z]:)?[^:\s][^:]*):\[(\d{1,9})(?:,\d{1,9})?\] ([^\s:].*?)\s*$`),
+	// ::error file=path,line=N::message, a GitHub Actions workflow command,
+	// as Biome, PHPStan and Psalm print.
+	regexp.MustCompile(`^::(?:error|warning|notice) (?:[^:]*,)?file=((?:[A-Za-z]:)?[^,:]+),line=(\d{1,9})[^:]*::(.+?)\s*$`),
+}
+
+// diagnosticPrefix is what go vet, Gradle and Maven put before a
+// diagnostic line: go vet before the type errors of a package it cannot
+// check, the others a log level or task name.
+var diagnosticPrefix = regexp.MustCompile(`^(?:vet: |\[ant:checkstyle\] |\[(?:ERROR|WARN|WARNING)\] )+`)
+
+// diagnosticOf returns the path, line number and message of a diagnostic
+// line, or nil.
+func diagnosticOf(line string) []string {
+	line = diagnosticPrefix.ReplaceAllString(line, "")
+	for _, pattern := range diagnosticLines {
+		if match := pattern.FindStringSubmatch(line); match != nil {
+			return match[1:]
+		}
+	}
+	return nil
+}
+
+// eslintReport is ESLint's JSON report.
+type eslintReport []struct {
+	FilePath string
+	Messages []struct {
+		RuleID  string
+		Message string
+		Line    int
+	}
+}
+
+// eslintLines writes an ESLint JSON report as path:line: message lines,
+// leaving any other output as it is.
+func eslintLines(output []byte) []byte {
+	if !bytes.HasPrefix(bytes.TrimSpace(output), []byte(`[{"filePath"`)) {
+		return output
+	}
+	var report eslintReport
+	if json.Unmarshal(output, &report) != nil {
+		return output
+	}
+	var lines bytes.Buffer
+	for _, file := range report {
+		for _, message := range file.Messages {
+			text := strings.Join(strings.Fields(message.Message), " ")
+			if message.Line <= 0 || text == "" {
+				continue
+			}
+			if message.RuleID != "" {
+				text += " (" + message.RuleID + ")"
+			}
+			fmt.Fprintf(&lines, "%s:%d: %s\n", file.FilePath, message.Line, text)
+		}
+	}
+	return lines.Bytes()
+}
 
 type diagnostic struct {
 	path    string
@@ -504,19 +570,18 @@ func parseDiagnostics(stdout, stderr []byte, dir, work string, exitCode int, pro
 	result := newParsed()
 	result.located = map[string]string{}
 	var found []diagnostic
-	for _, output := range [][]byte{stdout, stderr} {
+	for _, output := range [][]byte{eslintLines(stdout), stderr} {
 		for _, line := range strings.Split(string(output), "\n") {
-			// go vet prefixes the type errors of a package it cannot check.
-			match := diagnosticLine.FindStringSubmatch(strings.TrimPrefix(line, "vet: "))
-			if match == nil || strings.HasPrefix(match[3], "note:") || result.addMissing(provided, []byte(match[3])) {
+			match := diagnosticOf(line)
+			if match == nil || strings.HasPrefix(match[2], "note:") || result.addMissing(provided, []byte(match[2])) {
 				continue
 			}
 			if len(found) == maxRunResults {
 				result.overflow = true
 				return result
 			}
-			number, _ := strconv.Atoi(match[2])
-			found = append(found, diagnostic{cut(treePath(match[1], dir, work), maxNameBytes), number, cut(match[3], maxMessageBytes)})
+			number, _ := strconv.Atoi(match[1])
+			found = append(found, diagnostic{cut(treePath(match[0], dir, work), maxNameBytes), number, cut(match[2], maxMessageBytes)})
 		}
 	}
 	slices.SortStableFunc(found, func(a, b diagnostic) int {
@@ -567,6 +632,15 @@ var missingDependencyPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`(?m)^sh: \d+: ([\w@./-]+): not found$`),
 	regexp.MustCompile(`'([\w@./-]+)' is not recognized as an internal or external command`),
 	regexp.MustCompile(`no matching package named ` + "`" + `([^` + "`" + `]+)` + "`"),
+	regexp.MustCompile(`the artifact (\S+) has not been downloaded from it before`),
+	regexp.MustCompile(`No cached version of (\S+) available for offline mode`),
+	regexp.MustCompile(`(?m)^Downloading (https?://\S+)\s*$`),
+	regexp.MustCompile(`Unable to find package ([\w.-]*\w)`),
+	regexp.MustCompile(`Unable to load the service index for source (\S+?)\.?(?:\s|$)`),
+	regexp.MustCompile(`cannot load such file -- (\S+)`),
+	regexp.MustCompile(`Could not find gem '([^']+)'`),
+	regexp.MustCompile(`Cannot open bootstrap script "([^"]+)"`),
+	regexp.MustCompile(`Could not find a package configuration file provided by "([^"]+)"`),
 }
 
 // printable reports whether text has no control or format character.

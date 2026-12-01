@@ -398,11 +398,16 @@ func runLocalGitModelReviewObserved(ctx context.Context, args []string, stdout, 
 	if !ok {
 		return 1
 	}
-	result := localreview.WithCheckRegressions(member.result, checks)
+	var modelChecks *localreview.ModelWrittenChecks
 	if options.modelChecks {
-		pending, dropped := pendingModelChecks(member.result, member.authored)
-		result = localreview.WithModelWrittenChecks(result, runModelWrittenChecks(execution, options.objects, inputs.base, inputs.head, pending, dropped+member.authoredDropped, stderr))
+		// A review alone asks for checks as a review set does, for its
+		// findings in the rank its result records.
+		members := []localModelReviewMember{member}
+		report, _ := member.result.Report()
+		modelChecks = writeModelChecks(execution, options, inputs, members, report.Ranked, stderr)
+		member = members[0]
 	}
+	result := localreview.WithModelWrittenChecks(localreview.WithCheckRegressions(member.result, checks), modelChecks)
 	reviewProgressOf(ctx).finish()
 	if member.partialCheckout {
 		fmt.Fprintln(stderr, partialCheckoutHint)
@@ -432,6 +437,9 @@ type localModelReviewInputs struct {
 	index *reviewIndexContext
 	// checks are the repository's check runs, or nil when none ran.
 	checks *review.CheckRuns
+	// checkFrameworks are the test frameworks whose checks ran, in which the
+	// checker is asked for model-written checks; nil when none are asked for.
+	checkFrameworks []string
 	// scanner opens each member's scan helper session; nil only when tests
 	// replace the sanitizers.
 	scanner secretscan.ReviewSessionOpener
@@ -501,7 +509,7 @@ func prepareLocalModelReview(execution context.Context, options *localModelRevie
 		inputs.index = prepareReviewIndex(execution, openReviewIndexSession(execution, *options, base), base, head, stderr)
 	}
 	if options.repositoryChecks && options.objects != "" {
-		inputs.checks = runRepositoryChecks(execution, options.objects, base, head, inputs.index, options.modelChecks, stderr)
+		inputs.checks, inputs.checkFrameworks = runRepositoryChecks(execution, options.objects, base, head, inputs.index, options.modelChecks, stderr)
 		if execution.Err() != nil {
 			return inputs, "canceled"
 		}
@@ -553,10 +561,59 @@ type localModelReviewMember struct {
 	// styleConfigUnread counts base style configuration files the features
 	// could not carry.
 	styleConfigUnread int
-	// authored are the checks its checker wrote, and authoredDropped those it
-	// dropped.
-	authored        []review.AuthoredCheck
-	authoredDropped int
+	// open, when set, is its review session kept open after a run that
+	// succeeded with findings, so that its checker can be asked for
+	// model-written checks once the invocation's findings are ranked;
+	// closeMember closes it.
+	open *openMemberSession
+}
+
+// openMemberSession is a member's review session kept open after its run,
+// with what closing it needs.
+type openMemberSession struct {
+	session  *localreview.Session
+	prepared runtimecatalog.PreparedReviewRun
+	runID    string
+	close    func() error
+	runErr   error
+	// recorded is set once the run's spend is in the usage ledger, and
+	// closed once the session is closed, so a copy of the member closes it
+	// once.
+	recorded, closed bool
+}
+
+// closeMember closes a member's open session, if any. A run that failed, or
+// a session that does not close, leaves the member the session's failure
+// result, an unknown state rather than a claim that no work started; drain
+// failure retains ownership, and there is no reaper. The run's spend is
+// recorded when it was not yet.
+func closeMember(inputs localModelReviewInputs, member *localModelReviewMember) {
+	open := member.open
+	member.open = nil
+	if open == nil || open.closed {
+		return
+	}
+	open.closed = true
+	if closeErr := open.close(); closeErr != nil || open.runErr != nil {
+		member.result = open.session.FailureResult()
+	}
+	if !open.recorded {
+		// The ledger entry uses the result's settled cost when its usage is
+		// known, and otherwise the requests the session saw sent, at their
+		// reservation.
+		inputs.spending.record(open.runID, member.result, open.session.SpendObservation())
+	}
+}
+
+// keepsMemberOpen reports whether a member's session stays open after its
+// run for model-written checks: they were asked for, a test framework ran,
+// and the run succeeded with findings.
+func keepsMemberOpen(options localModelReviewOptions, inputs localModelReviewInputs, result localreview.Result, runErr error) bool {
+	if !options.modelChecks || inputs.checkFrameworks == nil || options.investigation != "" || runErr != nil {
+		return false
+	}
+	report, err := result.Report()
+	return err == nil && report.RunStatus == "succeeded" && len(report.Findings) > 0
 }
 
 // runLocalModelReviewMember runs one review session to a terminal result under
@@ -565,7 +622,9 @@ type localModelReviewMember struct {
 // session that fails at its close fails the member. ok is false
 // only when not even an unstarted result could be constructed. When
 // wantFeatures is set, the change features are read back from the run's own
-// recorded change and analysis artifacts before the session closes.
+// recorded change and analysis artifacts before the session closes. A
+// session that keepsMemberOpen holds stays open, with its run's spend
+// recorded, until closeMember.
 func runLocalModelReviewMember(ctx, execution context.Context, options localModelReviewOptions, inputs localModelReviewInputs, specialist review.ContextSpecialist, wantFeatures bool) (localModelReviewMember, bool) {
 	member := localModelReviewMember{specialist: specialist}
 	unstarted := func(status string) (localModelReviewMember, bool) {
@@ -614,28 +673,25 @@ func runLocalModelReviewMember(ctx, execution context.Context, options localMode
 		return unstarted(status)
 	}
 	result, runErr := session.Run(execution, prepared)
-	member.authored, member.authoredDropped = session.AuthoredChecks()
 	if wantFeatures && runErr == nil && execution.Err() == nil {
 		// Read-only replay of this run's own recorded artifacts; no model call.
 		if features, unread, err := session.ChangeFeatures(execution, prepared); err == nil {
 			member.features, member.hasFeatures, member.styleConfigUnread = features, true, len(unread)
 		}
 	}
-	// Render normal journal/artifact readback only after safe closure. On failure,
-	// emit only an unknown-state error, not a false claim that no work started.
-	// Drain failure retains ownership; there is no reaper.
-	closeErr := closeSession()
 	if options.checkout != "" && result.CIDisposition() == "inconclusive" && runErr == nil && result.IncompleteSourceRead() && checkoutIsPartialClone(ctx, options.checkout) {
 		member.partialCheckout = true
 	}
-	if runErr != nil || closeErr != nil {
-		member.result = session.FailureResult()
-	} else {
-		member.result = result
+	member.result = result
+	member.open = &openMemberSession{session: session, prepared: prepared, runID: scope.ReviewRunID(), close: closeSession, runErr: runErr}
+	if keepsMemberOpen(options, inputs, result, runErr) {
+		// The run's spend is recorded now, so the limit check of a later
+		// member counts it; its check requests are recorded when sent.
+		inputs.spending.record(scope.ReviewRunID(), result, session.SpendObservation())
+		member.open.recorded = true
+		return member, true
 	}
-	// The ledger entry uses the result's settled cost when its usage is known,
-	// and otherwise the requests the session saw sent, at their reservation.
-	inputs.spending.record(scope.ReviewRunID(), member.result, session.SpendObservation())
+	closeMember(inputs, &member)
 	// A run that reached the plan's usage limit says so, with its wait.
 	inputs.chatGPT.finish(execution)
 	return member, true
@@ -672,7 +728,7 @@ func memberSessionOptions(execution context.Context, options localModelReviewOpt
 		}
 		return scan.Close()
 	}
-	sessionOptions := localreview.SessionOptions{TenantID: options.tenant, RepositoryID: options.repository, Repository: inputs.repository, ObjectsRoot: objects, ObjectStoreProfile: options.objectStoreProfile, Inventory: inputs.inventory, Policy: inputs.policy, Egress: options.egress, Credentials: credentials, Clock: localReviewClock{}, Timeout: options.timeout, RetainedMemoryInput: inputs.retainedInput, CheckRuns: inputs.checks, ReviewerNote: options.note, Scanner: scan, GenerationSanitizer: localReviewGenerationSanitizer, VerificationSanitizer: localReviewVerificationSanitizer, AnswerRetry: inputs.spending.allowAnswerRetry, Tokens: inputs.tokens, BudgetTokens: inputs.budgetTokens}
+	sessionOptions := localreview.SessionOptions{TenantID: options.tenant, RepositoryID: options.repository, Repository: inputs.repository, ObjectsRoot: objects, ObjectStoreProfile: options.objectStoreProfile, Inventory: inputs.inventory, Policy: inputs.policy, Egress: options.egress, Credentials: credentials, Clock: localReviewClock{}, Timeout: options.timeout, RetainedMemoryInput: inputs.retainedInput, CheckRuns: inputs.checks, ModelCheckFrameworks: inputs.checkFrameworks, ReviewerNote: options.note, Scanner: scan, GenerationSanitizer: localReviewGenerationSanitizer, VerificationSanitizer: localReviewVerificationSanitizer, AnswerRetry: inputs.spending.allowAnswerRetry, Tokens: inputs.tokens, BudgetTokens: inputs.budgetTokens}
 	if options.egress == localreview.EgressPolicyApproved {
 		sessionOptions.ModelHTTPClient, sessionOptions.ModelHTTPClientIdentity = localReviewModelHTTPClient, localReviewModelHTTPClientIdentity
 	}

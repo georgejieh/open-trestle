@@ -90,6 +90,21 @@ func (a observedVerificationAuthorizer) Authorize(ctx context.Context, scope aud
 	return authority, err
 }
 
+// observedCheckAuthoringAuthorizer names each check authoring request to the
+// observer, so its route attempts are counted as a stage of their own, and
+// moves progress to writing checks. It reports no planning refusal: a
+// refused check authoring request never fails the review.
+type observedCheckAuthoringAuthorizer struct {
+	modelhandler.CheckAuthoringAuthorizer
+	observer *routeFailureObserver
+}
+
+func (a observedCheckAuthoringAuthorizer) AuthorizeCheckAuthoring(ctx context.Context, scope audit.ReviewScope, request provider.Request, generation, verification gateway.RouteAttemptAuthorization) (gateway.RouteAttemptAuthorization, error) {
+	a.observer.setStage(ProgressCheckWriter)
+	a.observer.recordCheckWriting(request.Identity())
+	return a.CheckAuthoringAuthorizer.AuthorizeCheckAuthoring(ctx, scope, request, generation, verification)
+}
+
 // observedDiscussionAuthorizer reports the checker's planning refusals in a
 // finding discussion as observedVerificationAuthorizer does.
 type observedDiscussionAuthorizer struct {

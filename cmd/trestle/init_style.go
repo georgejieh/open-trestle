@@ -6,13 +6,15 @@ import (
 	"regexp"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/georgejieh/open-trestle/internal/brand"
 )
 
-// The look of `trestle init`. It extends the product's identity rather than
-// inventing one: the Ambassador Bridge mark and the web console's colors
-// (web/src/styles.css). Body text keeps the terminal's own foreground so it
-// reads on light and dark themes, and every state keeps its mark, so nothing
-// depends on color alone.
+// The look of `trestle init` and the other terminal output: the product's
+// mark and the palette of the web UI (ui/src/styles.css), ink with cyan for
+// actions and magenta for work in progress. Body text keeps the terminal's
+// own foreground so it reads on light and dark themes, and every state keeps
+// its mark, so nothing depends on color alone.
 //
 // Color is used only on an interactive terminal: never when NO_COLOR is set
 // (to any value), TERM is dumb, standard output is not a terminal, or with
@@ -21,16 +23,6 @@ import (
 // initWidth is the widest line trestle init prints, the narrowest terminal it
 // supports. Copyable commands keep their full paths and are the one exception.
 const initWidth = 60
-
-// bridgeCompactMark is the Ambassador Bridge in three lines for narrow
-// headers: the two X-braced towers, the suspension cables leaving each tower
-// and the deck. Every line is ASCII and the same width, so text can sit beside
-// it.
-var bridgeCompactMark = [3]string{
-	"   |X|\\            /|X|   ",
-	" __|X| \\___----___/ |X|__ ",
-	"===|X|=|==|==|==|===|X|===",
-}
 
 const initSteps = 5
 
@@ -46,25 +38,28 @@ type initTone int
 
 const (
 	initToneBody    initTone = iota // the terminal's own color
-	initToneHeading                 // cobalt, bold: titles and the active step
-	initTonePrompt                  // cobalt: questions
-	initToneRule                    // slate: rules, frames and the mark
-	initToneSuccess                 // lichen: ✓
+	initToneHeading                 // cyan, bold: titles and the active step
+	initTonePrompt                  // cyan: questions and the mark's span
+	initToneRule                    // ink: rules and frames
+	initToneSuccess                 // green: ✓
 	initToneWarning                 // amber: …
-	initToneDanger                  // oxide: ✗
+	initToneDanger                  // red: ✗
+	initToneRun                     // magenta: work in progress and the mark's right pier
 	initToneDim                     // faint: hints and not-yet steps
 )
 
-// Console tokens: --cobalt #1c5da8, --rule-dark #496069 (the slate rule that
-// stays visible on dark backgrounds), --lichen #347158, --amber #875511 and
-// --oxide #a43e2e, each with its nearest xterm-256 color.
+// The output cannot tell a light terminal from a dark one, so each color lies
+// between its light and its dark token (--accent, --control-border, --ok,
+// --medium, --high, --run), where it reads at about 4.3:1 on both a black and
+// a white background. Each has an xterm-256 color that reads on both too.
 var initToneCodes = map[initTone][2]string{
-	initToneHeading: {"1;38;2;28;93;168", "1;38;5;25"},
-	initTonePrompt:  {"38;2;28;93;168", "38;5;25"},
-	initToneRule:    {"38;2;73;96;105", "38;5;59"},
-	initToneSuccess: {"38;2;52;113;88", "38;5;65"},
-	initToneWarning: {"38;2;135;85;17", "38;5;94"},
-	initToneDanger:  {"38;2;164;62;46", "38;5;131"},
+	initToneHeading: {"1;38;2;8;133;123", "1;38;5;30"},
+	initTonePrompt:  {"38;2;8;133;123", "38;5;30"},
+	initToneRule:    {"38;2;110;116;154", "38;5;60"},
+	initToneSuccess: {"38;2;40;134;83", "38;5;29"},
+	initToneWarning: {"38;2;150;112;14", "38;5;130"},
+	initToneDanger:  {"38;2;207;72;57", "38;5;160"},
+	initToneRun:     {"38;2;207;51;159", "38;5;163"},
 	initToneDim:     {"2", "2"},
 }
 
@@ -162,13 +157,17 @@ func initFit(line string, width int) []string {
 	return append(lines, current)
 }
 
-// banner is the opening: the compact bridge mark with the product name beside
-// it, what a review does in three lines, then how to answer.
+// banner is the opening: the mark with the product name beside it, what a
+// review does in three lines, then how to answer.
 func (s initStyle) banner(noInput, menus bool) []string {
-	mark := bridgeCompactMark
-	title := s.paint(initToneHeading, "Open Trestle · setup")
-	lines := []string{s.paint(initToneRule, strings.TrimRight(mark[0], " ")), s.paint(initToneRule, mark[1]) + "  " + title, s.paint(initToneRule, strings.TrimRight(mark[2], " ")), ""}
-	lines = append(lines,
+	var lines []string
+	for index, line := range s.mark() {
+		if index == 1 {
+			line += "  " + s.paint(initToneHeading, "Open Trestle · setup")
+		}
+		lines = append(lines, strings.TrimRight(line, " "))
+	}
+	lines = append(lines, "",
 		"  Two AI models review your change: one lists possible",
 		"  problems, a different one double-checks each, and only",
 		"  confirmed findings are reported. Setup sends no source.")
@@ -179,6 +178,13 @@ func (s initStyle) banner(noInput, menus bool) []string {
 		return append(lines, s.paint(initToneDim, "  Enter accepts the highlighted answer; Esc goes back."))
 	}
 	return append(lines, s.paint(initToneDim, "  Enter accepts a value in [brackets]; Ctrl-D stops."))
+}
+
+// mark is the product's mark: the span in cyan, the left pier in the
+// terminal's own color and the right pier in magenta, in ASCII with TERM=dumb.
+func (s initStyle) mark() []string {
+	tones := map[brand.Part]initTone{brand.Span: initTonePrompt, brand.LeftPier: initToneBody, brand.RightPier: initToneRun}
+	return brand.Lines(s.ascii, func(part brand.Part, text string) string { return s.paint(tones[part], text) })
 }
 
 // stepHeader is the step indicator, title and rule, for example

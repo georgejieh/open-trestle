@@ -177,14 +177,19 @@ func (m *rmModelEndpoint) serve(t *testing.T, w http.ResponseWriter, r *http.Req
 	payload := []byte(wire.Input[0].Content[0].Text)
 	var packet rmModelPacket
 	request, requestErr := provider.NewRequest(provider.CapabilityReviewV1, "application/json", payload)
-	if json.Unmarshal(payload, &packet) != nil || requestErr != nil || packet.Version != 12 {
-		t.Error("model did not receive the v12 generation or verification context")
+	decodeErr := json.Unmarshal(payload, &packet)
+	contextVersion := 13
+	if packet.Task == "candidate_generation" {
+		contextVersion = 12
+	}
+	if decodeErr != nil || requestErr != nil || packet.Version != contextVersion {
+		t.Error("model did not receive the v12 generation or the v13 verification context")
 		http.Error(w, "invalid context", http.StatusBadRequest)
 		return
 	}
 	if packet.Task == "candidate_generation" {
 		err = review.ValidateCandidateModelRequest(request, packet.Scope)
-	} else if packet.Task == "candidate_verification" || packet.Task == "finding_discussion" {
+	} else if packet.Task == "candidate_verification" || packet.Task == "finding_discussion" || packet.Task == "check_authoring" {
 		err = review.ValidateVerificationModelRequest(request, packet.Scope)
 	} else {
 		err = fmt.Errorf("unexpected model task")
@@ -204,6 +209,16 @@ func (m *rmModelEndpoint) serve(t *testing.T, w http.ResponseWriter, r *http.Req
 			m.cancelOnce.Do(func() { close(m.canceled) })
 		case <-m.stop:
 		}
+		return
+	}
+	// A check authoring request is answered with a test file; check_invalid
+	// names a framework the request did not offer.
+	if packet.Task == "check_authoring" {
+		result := map[string]any{"schema_version": 1, "framework": "go_test", "content": "package calc\n"}
+		if m.mode == "check_invalid" {
+			result["framework"] = "jest"
+		}
+		m.respond(t, w, result)
 		return
 	}
 
@@ -276,6 +291,12 @@ func (m *rmModelEndpoint) serve(t *testing.T, w http.ResponseWriter, r *http.Req
 			result = map[string]any{"schema_version": 1, "verdicts": verdicts, "answer": rmDiscussionAnswer}
 		}
 	}
+	m.respond(t, w, result)
+}
+
+// respond writes result as the endpoint's Responses answer, with the usage
+// its mode reports.
+func (m *rmModelEndpoint) respond(t *testing.T, w http.ResponseWriter, result any) {
 	text, err := json.Marshal(result)
 	if err != nil {
 		t.Error(err)

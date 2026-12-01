@@ -519,6 +519,12 @@ func runLocalModelReviewSet(ctx, execution context.Context, options localModelRe
 		selection.Features.StyleConfigurationUnread = general.styleConfigUnread
 	}
 	members := []localModelReviewMember{general}
+	// Sessions kept open for model-written checks close on every return.
+	defer func() {
+		for index := range members {
+			closeMember(inputs, &members[index])
+		}
+	}()
 	notLaunched := map[int]string{}
 	stopReason := ""
 	if report, err := general.result.Report(); err != nil || report.RunStatus != "succeeded" {
@@ -568,6 +574,9 @@ func runLocalModelReviewSet(ctx, execution context.Context, options localModelRe
 		// Members are recorded in selection order, whichever finished first.
 		for slot, member := range wave {
 			if !launched[slot] {
+				for index := range wave {
+					closeMember(inputs, &wave[index])
+				}
 				return 1
 			}
 			if member.partialCheckout {
@@ -586,13 +595,10 @@ func runLocalModelReviewSet(ctx, execution context.Context, options localModelRe
 	}
 	var modelChecks *localreview.ModelWrittenChecks
 	if options.modelChecks {
-		var pending []pendingModelCheck
-		dropped := 0
-		for _, member := range members {
-			checks, lost := pendingModelChecks(member.result, member.authored)
-			pending, dropped = append(pending, checks...), dropped+lost+member.authoredDropped
-		}
-		modelChecks = runModelWrittenChecks(execution, options.objects, inputs.base, inputs.head, pending, dropped, stderr)
+		// The set's merged findings in rank order decide which checks are
+		// asked for, at most review.MaxAuthoredChecks for the whole set.
+		ranked := buildModelReviewSet(selection, members, notLaunched, options, concurrency, sequentialReason).rankedGroups()
+		modelChecks = writeModelChecks(execution, options, inputs, members, ranked, stderr)
 	}
 	progress.finish()
 	set := buildModelReviewSet(selection, members, notLaunched, options, concurrency, sequentialReason)

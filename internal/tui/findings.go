@@ -352,7 +352,7 @@ func (a *app) detailLines(width int) []string {
 		lines = append(lines, "", a.muted(text))
 	}
 	if a.turn != nil && a.turn.chat.key == (chatKey{a.findings.recordID, finding.Identity}) {
-		lines = append(lines, "", a.muted(spinner[a.frame%len(spinner)]+" the checker is answering"))
+		lines = append(lines, "", a.theme.fg(a.theme.run).Render(spinner[a.frame%len(spinner)])+a.muted(" the checker is answering"))
 	}
 	if len(finding.AlsoReportedAs) > 0 {
 		lines = append(append(lines, ""), a.paragraph("Also reported as: "+strings.Join(finding.AlsoReportedAs, "; "), a.theme.muted, width)...)

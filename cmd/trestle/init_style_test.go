@@ -52,10 +52,10 @@ func TestInitStyleColorsOnlyAnInteractiveTerminal(t *testing.T) {
 		terminal, noColor     bool
 		want, unwanted        []string
 	}{
-		{"256 colors", "xterm-256color", "", true, false, []string{"\x1b[1;38;5;25mOpen Trestle · setup\x1b[0m", "\x1b[38;5;59m===|X|", "\x1b[1;38;5;25m●\x1b[0m\x1b[2m○○○○\x1b[0m", "\x1b[38;5;25m  Choose (1-5) [1]:\x1b[0m "}, []string{"38;2;"}},
-		{"24-bit colors", "xterm-256color", "truecolor", true, false, []string{"\x1b[1;38;2;28;93;168mOpen Trestle · setup", "\x1b[38;2;73;96;105m", "\x1b[38;2;28;93;168m"}, []string{"38;5;"}},
+		{"256 colors", "xterm-256color", "", true, false, []string{"\x1b[1;38;5;30mOpen Trestle · setup\x1b[0m", "\x1b[38;5;30m▄██████████▄\x1b[0m\n", "\n ▄██    \x1b[38;5;163m██▄\x1b[0m\n", "\x1b[1;38;5;30m●\x1b[0m\x1b[2m○○○○\x1b[0m", "\x1b[38;5;30m  Choose (1-5) [1]:\x1b[0m "}, []string{"38;2;"}},
+		{"24-bit colors", "xterm-256color", "truecolor", true, false, []string{"\x1b[1;38;2;8;133;123mOpen Trestle · setup", "\x1b[38;2;110;116;154m", "\x1b[38;2;8;133;123m", "\x1b[38;2;207;51;159m▀██▄"}, []string{"38;5;"}},
 		{"NO_COLOR", "xterm-256color", "truecolor", true, true, []string{"Open Trestle · setup", "●○○○○"}, []string{"\x1b["}},
-		{"TERM=dumb", "dumb", "truecolor", true, false, []string{"#....  Step 1 of 5", "Open Trestle · setup"}, []string{"\x1b[", "●"}},
+		{"TERM=dumb", "dumb", "truecolor", true, false, []string{"#....  Step 1 of 5", ".##########.\n ''      ''   Open Trestle · setup\n"}, []string{"\x1b[", "●", "█"}},
 		{"not a terminal", "xterm-256color", "truecolor", false, false, []string{"●○○○○  Step 1 of 5"}, []string{"\x1b["}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -92,7 +92,7 @@ func TestInitStyleNoInputNeverColors(t *testing.T) {
 
 func TestInitStyleMarksKeepTheirGlyphsInColor(t *testing.T) {
 	ok, wait, bad, optional := initStyle{palette: initColor256}.marks()
-	for mark, want := range map[string]string{ok: "\x1b[38;5;65m✓", wait: "\x1b[38;5;94m…", bad: "\x1b[38;5;131m✗", optional: "\x1b[2m–"} {
+	for mark, want := range map[string]string{ok: "\x1b[38;5;29m✓", wait: "\x1b[38;5;130m…", bad: "\x1b[38;5;160m✗", optional: "\x1b[2m–"} {
 		if !strings.HasPrefix(mark, want) || !strings.HasSuffix(mark, "\x1b[0m") {
 			t.Fatalf("mark %q, want prefix %q", mark, want)
 		}
@@ -147,31 +147,27 @@ func TestInitPanelFramesRowsWithinTheWidth(t *testing.T) {
 	}
 }
 
-// The compact mark keeps the full mark's identity: two X-braced towers at the
-// same columns on every line, a cable leaving each tower, and the deck.
-func TestCompactBridgeMarkKeepsTheTowersAligned(t *testing.T) {
-	width := len(bridgeCompactMark[0])
-	towers := -1
-	for index, line := range bridgeCompactMark {
-		for _, r := range line {
-			if r > 127 {
-				t.Fatalf("line %d is not ASCII: %q", index+1, line)
+// The banner shows the mark with the product name beside its second line,
+// in block characters, or in ASCII with TERM=dumb, and the same characters
+// with or without color.
+func TestInitBannerShowsTheMark(t *testing.T) {
+	blocks := []string{"▄██████████▄", " ▀▀      ▀▀   Open Trestle · setup", " ▄██    ██▄", "▄██▀    ▀██▄", ""}
+	for _, test := range []struct {
+		style initStyle
+		want  []string
+	}{
+		{initStyle{}, blocks},
+		{initStyle{palette: initColorTrue}, blocks},
+		{initStyle{ascii: true}, []string{".##########.", " ''      ''   Open Trestle · setup", " .##    ##.", ".##'    '##.", ""}},
+	} {
+		lines := test.style.banner(true, false)
+		for index, want := range test.want {
+			if got := initANSI.ReplaceAllString(lines[index], ""); got != want {
+				t.Fatalf("%+v: line %d is %q, want %q", test.style, index+1, got, want)
 			}
 		}
-		if len(line) != width || width > initWidth/2 {
-			t.Fatalf("line %d width %d (want %d, at most %d): %q", index+1, len(line), width, initWidth/2, line)
+		if colored := strings.Contains(strings.Join(lines, "\n"), "\x1b["); colored != (test.style.palette != initPlain) {
+			t.Fatalf("%+v: color %t: %q", test.style, colored, lines)
 		}
-		first, last := strings.Index(line, "|X|"), strings.LastIndex(line, "|X|")
-		if first < 0 || last == first || strings.Count(line, "|X|") != 2 {
-			t.Fatalf("line %d lacks two towers: %q", index+1, line)
-		}
-		if towers < 0 {
-			towers = first*100 + last
-		} else if first*100+last != towers {
-			t.Fatalf("line %d moves a tower: %q", index+1, line)
-		}
-	}
-	if !strings.Contains(bridgeCompactMark[0], `|X|\`) || !strings.Contains(bridgeCompactMark[0], `/|X|`) || !strings.HasPrefix(bridgeCompactMark[2], "===") {
-		t.Fatalf("the compact mark lost its cables or deck: %q", bridgeCompactMark)
 	}
 }
