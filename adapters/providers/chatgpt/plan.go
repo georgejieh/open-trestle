@@ -37,6 +37,9 @@ const (
 	// FailureOutputCapped is a stream the client stopped at its output limit.
 	// The answer is truncated.
 	FailureOutputCapped
+	// FailureNotAccepted is a stream that ended in an answer Open Trestle did
+	// not accept. PlanError.Rejection says why.
+	FailureNotAccepted
 )
 
 func (f Failure) String() string {
@@ -53,6 +56,127 @@ func (f Failure) String() string {
 		return "cancelled"
 	case FailureOutputCapped:
 		return "output_capped"
+	case FailureNotAccepted:
+		return "not_accepted"
+	}
+	return ""
+}
+
+// Rejection is why Open Trestle did not accept an answer of the plan route.
+// It is decided by comparing the answer with what was asked for, so it holds
+// no text of the answer.
+type Rejection uint8
+
+const (
+	// RejectNotEventStream is a 200 answer whose content type is not
+	// text/event-stream.
+	RejectNotEventStream Rejection = iota + 1
+	// RejectStreamTooLarge is a stream, or one line of it, longer than the
+	// client reads.
+	RejectStreamTooLarge
+	// RejectMalformedStream is an event whose data is not UTF-8 JSON with a
+	// type.
+	RejectMalformedStream
+	// RejectEventKeys is a final event with a key that is empty, has a
+	// capital letter or a control character, or appears twice.
+	RejectEventKeys
+	// RejectNoResponse is a final event without its response object.
+	RejectNoResponse
+	// RejectUndecodableResponse is a response object with a field of the
+	// wrong JSON type.
+	RejectUndecodableResponse
+	// RejectStatusNotCompleted is a response.completed event whose response
+	// status is not completed.
+	RejectStatusNotCompleted
+	// RejectID is a response ID that is empty or longer than 512 bytes.
+	RejectID
+	// RejectObjectNotResponse is a response whose object is not "response".
+	RejectObjectNotResponse
+	// RejectModelDiffers is a response that names another model than the
+	// slug the request sent.
+	RejectModelDiffers
+	// RejectModelVariant is a response whose model is the slug the request
+	// sent followed by "-" and more, such as a dated version.
+	RejectModelVariant
+	// RejectTooManyOutputItems is a response with more output items or parts
+	// than the client reads.
+	RejectTooManyOutputItems
+	// RejectFinishReason is a completed response that also names a reason
+	// for stopping early.
+	RejectFinishReason
+	// RejectOutputItemKind is an output item that is not a message or a
+	// reasoning item, such as a tool call.
+	RejectOutputItemKind
+	// RejectReasoningItem is a reasoning item without an ID, a summary list
+	// or a known status, or with an empty summary text.
+	RejectReasoningItem
+	// RejectMessage is a message without an ID, from another role than the
+	// assistant, or not completed.
+	RejectMessage
+	// RejectOutputPart is a message part that is empty or neither output text
+	// nor a refusal.
+	RejectOutputPart
+	// RejectNoOutputText is a response with no output text or refusal.
+	RejectNoOutputText
+	// RejectUsage is a usage whose counts do not add up.
+	RejectUsage
+	// RejectResponse is a response that passed the checks above but not the
+	// final check of a provider response.
+	RejectResponse
+	// RejectIncompleteReason is a response.incomplete event whose reason is
+	// missing or not in planIncompleteReasons.
+	RejectIncompleteReason
+	// RejectUnexpectedStatus is an admission answer whose HTTP status no
+	// failure class names, such as 409.
+	RejectUnexpectedStatus
+)
+
+func (r Rejection) String() string {
+	switch r {
+	case RejectNotEventStream:
+		return "not_event_stream"
+	case RejectStreamTooLarge:
+		return "stream_too_large"
+	case RejectMalformedStream:
+		return "malformed_stream"
+	case RejectEventKeys:
+		return "event_keys_not_accepted"
+	case RejectNoResponse:
+		return "no_response_in_final_event"
+	case RejectUndecodableResponse:
+		return "undecodable_response"
+	case RejectStatusNotCompleted:
+		return "status_not_completed"
+	case RejectID:
+		return "id_not_accepted"
+	case RejectObjectNotResponse:
+		return "object_not_response"
+	case RejectModelDiffers:
+		return "model_differs"
+	case RejectModelVariant:
+		return "model_is_variant_of_requested"
+	case RejectTooManyOutputItems:
+		return "too_many_output_items"
+	case RejectFinishReason:
+		return "finish_reason"
+	case RejectOutputItemKind:
+		return "output_item_kind"
+	case RejectReasoningItem:
+		return "reasoning_item_not_accepted"
+	case RejectMessage:
+		return "message_not_accepted"
+	case RejectOutputPart:
+		return "output_part_not_accepted"
+	case RejectNoOutputText:
+		return "no_output_text"
+	case RejectUsage:
+		return "usage_not_accepted"
+	case RejectResponse:
+		return "response_not_accepted"
+	case RejectIncompleteReason:
+		return "incomplete_reason_unlisted"
+	case RejectUnexpectedStatus:
+		return "unexpected_http_status"
 	}
 	return ""
 }
@@ -99,6 +223,8 @@ type PlanError struct {
 	Param string
 	// Reason is incomplete_details.reason of an incomplete response.
 	Reason string
+	// Rejection is why Open Trestle did not accept the answer, or zero.
+	Rejection Rejection
 	// RequestID is the x-request-id header of the answer.
 	RequestID string
 	// RetryAfter is the delay an admission answer's Retry-After header
@@ -199,7 +325,7 @@ func (e *PlanError) Error() string {
 	if e.Status != 0 {
 		parts = append(parts, "HTTP "+strconv.Itoa(e.Status))
 	}
-	for _, value := range []string{e.Code, e.Reason} {
+	for _, value := range []string{e.Code, e.Reason, e.Rejection.String()} {
 		if value != "" {
 			parts = append(parts, value)
 		}

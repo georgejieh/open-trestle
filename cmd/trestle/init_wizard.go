@@ -194,6 +194,7 @@ type initWizard struct {
 	a                       initAnswers
 	models                  map[string][]modelcatalog.Model
 	saved                   bool // the bootstrap wrote or found a complete setup
+	replacing               bool // a new setup is made beside a saved one
 	fetched                 map[string]initFetchedEvidence
 	lastFetch               time.Time                       // the latest evidence fetch, if any
 	modelEndpoint           string                          // the local server whose model is being chosen

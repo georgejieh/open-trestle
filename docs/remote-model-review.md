@@ -474,8 +474,33 @@ desktop app offers the same choice and saves the same setup; see
   replacement; when it can no longer be renewed, sign in again with
   `trestle init`. If you disconnect Open Trestle in your ChatGPT settings,
   OpenAI does not tell Open Trestle: the next request is refused, and the
-  review, in the terminal and in the web UI, says to sign in again with
-  `trestle init` and "Continue with ChatGPT".
+  review, in the terminal and in the web UI, says to sign in again.
+- When the account of a repository's setup is signed out, or its sign-in does
+  not allow plan usage, `trestle init` in that repository offers "Sign in to
+  ChatGPT again" as the first choice. It signs in the same account in the
+  browser, writes no new setup folder and changes no saved setting, and then
+  runs the setup checks again. A sign-in as another ChatGPT account is refused
+  and changes nothing, since the setup stays bound to its account; to review
+  with another account, choose "Change a setting", then "Provider and models".
+  When the account's record is no longer on this machine, that is the way to
+  sign in too. With `--no-input` nothing is asked.
+- When OpenAI answers but Open Trestle does not accept the answer, the review
+  fails as `provider_response_invalid` and prints one line that says what was
+  not accepted, with the request ID, for example "OpenAI answered, but Open
+  Trestle did not accept the answer: it names a variant of the model that was
+  asked for, such as a dated version, not the model itself (request
+  req_...)." The reason comes from a fixed list and never repeats text of the
+  answer, since a server may reflect what it was sent. The reasons are
+  `not_event_stream`, `stream_too_large`, `malformed_stream`,
+  `event_keys_not_accepted`, `no_response_in_final_event`,
+  `undecodable_response`, `status_not_completed`, `id_not_accepted`,
+  `object_not_response`, `model_differs`, `model_is_variant_of_requested`,
+  `too_many_output_items`, `finish_reason`, `output_item_kind`,
+  `reasoning_item_not_accepted`, `message_not_accepted`,
+  `output_part_not_accepted`, `no_output_text`, `usage_not_accepted`,
+  `response_not_accepted`, `incomplete_reason_unlisted` and
+  `unexpected_http_status`. The line goes to standard error only; the result's
+  `failure_detail` stays `provider_response_invalid`.
 - When OpenAI answers that the plan's usage limit is reached, the review fails
   and the account is paused: the chatgpt folder keeps a pause file beside the
   account's record. Until it ends, no plan request of the account is sent, by

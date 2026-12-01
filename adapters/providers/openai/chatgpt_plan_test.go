@@ -520,6 +520,113 @@ func TestChatGPTPlanTokenFailures(t *testing.T) {
 	}
 }
 
+// An answer Open Trestle does not accept is reported with the reason, and
+// nothing of the answer is kept: every field of the fake answer holds a
+// canary. The result keeps its class and replay safety, and nothing pauses.
+func TestChatGPTPlanRejectionsNameTheirReason(t *testing.T) {
+	const canary = "CANARY-answer-5e2a"
+	answer := func() map[string]any {
+		response := completedResponse(t)
+		response["id"], response["instructions"], response["metadata"] = "resp_"+canary, canary, map[string]any{"note": canary}
+		output := response["output"].([]any)
+		output[0].(map[string]any)["id"] = "rs_" + canary
+		message := output[1].(map[string]any)
+		message["id"] = "msg_" + canary
+		message["content"].([]any)[0].(map[string]any)["text"] = `{"summary":"` + canary + `","findings":[]}`
+		return response
+	}
+	completed := func(mutate func(response map[string]any)) http.HandlerFunc {
+		return func(w http.ResponseWriter, _ *http.Request) {
+			response := answer()
+			mutate(response)
+			writeEvents(w, delta(canary), map[string]any{"type": "response.completed", "note": canary, "response": response})
+		}
+	}
+	raw := func(status int, contentType, body string) http.HandlerFunc {
+		return func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", contentType)
+			w.Header().Set("X-Request-Id", "req_stream1")
+			w.WriteHeader(status)
+			_, _ = io.WriteString(w, body)
+		}
+	}
+	message := func(response map[string]any) map[string]any {
+		return response["output"].([]any)[1].(map[string]any)
+	}
+	for _, test := range []struct {
+		name    string
+		handler http.HandlerFunc
+		want    chatgpt.Rejection
+	}{
+		{"not an event stream", raw(http.StatusOK, "text/plain", canary), chatgpt.RejectNotEventStream},
+		{"stream too large", raw(http.StatusOK, "text/event-stream", ": "+canary+strings.Repeat("x", maximumResponseBytes)+"\n"), chatgpt.RejectStreamTooLarge},
+		{"malformed stream", raw(http.StatusOK, "text/event-stream", "data: {"+canary+"\n\n"), chatgpt.RejectMalformedStream},
+		{"capital key", completed(func(r map[string]any) { r["Note"] = canary }), chatgpt.RejectEventKeys},
+		{"no response", raw(http.StatusOK, "text/event-stream", `data: {"type":"response.completed","note":"`+canary+`"}`+"\n\n"), chatgpt.RejectNoResponse},
+		{"undecodable", completed(func(r map[string]any) { r["usage"] = canary }), chatgpt.RejectUndecodableResponse},
+		{"status", completed(func(r map[string]any) { r["status"] = canary }), chatgpt.RejectStatusNotCompleted},
+		{"long id", completed(func(r map[string]any) { r["id"] = strings.Repeat(canary, 64) }), chatgpt.RejectID},
+		{"object", completed(func(r map[string]any) { r["object"] = canary }), chatgpt.RejectObjectNotResponse},
+		{"other model", completed(func(r map[string]any) { r["model"] = canary }), chatgpt.RejectModelDiffers},
+		{"model variant", completed(func(r map[string]any) { r["model"] = "gpt-6.1-sol-" + canary }), chatgpt.RejectModelVariant},
+		{"too many items", completed(func(r map[string]any) {
+			items := []any{}
+			for range maximumOutputItems + 1 {
+				items = append(items, map[string]any{"type": "reasoning", "id": "rs_" + canary, "summary": []any{}})
+			}
+			r["output"] = items
+		}), chatgpt.RejectTooManyOutputItems},
+		{"finish reason", completed(func(r map[string]any) { r["incomplete_details"] = map[string]any{"reason": canary} }), chatgpt.RejectFinishReason},
+		{"tool call", completed(func(r map[string]any) {
+			r["output"] = append(r["output"].([]any), map[string]any{"type": "function_call", "id": canary, "arguments": canary})
+		}), chatgpt.RejectOutputItemKind},
+		{"reasoning item", completed(func(r map[string]any) {
+			r["output"].([]any)[0].(map[string]any)["summary"] = []any{map[string]any{"type": canary, "text": canary}}
+		}), chatgpt.RejectReasoningItem},
+		{"message", completed(func(r map[string]any) { message(r)["role"] = canary }), chatgpt.RejectMessage},
+		{"output part", completed(func(r map[string]any) { message(r)["content"].([]any)[0].(map[string]any)["type"] = canary }), chatgpt.RejectOutputPart},
+		{"no output text", completed(func(r map[string]any) { r["output"] = r["output"].([]any)[:1] }), chatgpt.RejectNoOutputText},
+		{"usage", completed(func(r map[string]any) { r["usage"].(map[string]any)["total_tokens"] = 1 }), chatgpt.RejectUsage},
+		{"incomplete reason", func(w http.ResponseWriter, _ *http.Request) {
+			response := answer()
+			response["status"], response["incomplete_details"] = "incomplete", map[string]any{"reason": canary}
+			writeEvents(w, map[string]any{"type": "response.incomplete", "response": response})
+		}, chatgpt.RejectIncompleteReason},
+		{"unexpected status", raw(http.StatusConflict, "application/json", `{"error":{"code":"`+canary+`","param":"`+canary+`"},"detail":"`+canary+`"}`), chatgpt.RejectUnexpectedStatus},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			fixture := newPlanFixture(t, test.handler)
+			result := fixture.dispatch(t, 4096)
+			failure := fixture.failure(t)
+			wantFailure, wantStatus, wantSafety := chatgpt.FailureNotAccepted, http.StatusOK, gateway.RouteReplayOutcomeUnknown
+			switch test.want {
+			case chatgpt.RejectIncompleteReason:
+				wantFailure = chatgpt.FailureIncomplete
+			case chatgpt.RejectUnexpectedStatus:
+				wantFailure, wantStatus, wantSafety = chatgpt.FailureAdmission, http.StatusConflict, gateway.RouteReplayNoSideEffect
+			}
+			if result.Failure() != gateway.RouteFailureInvalidResponse || result.ReplaySafety() != wantSafety || failure.Rejection != test.want || failure.Failure != wantFailure || failure.Status != wantStatus || failure.RequestID != "req_stream1" {
+				t.Fatalf("result %s %s, failure %+v", result.Failure(), result.ReplaySafety(), *failure)
+			}
+			if text := fmt.Sprintf("%v %+v", failure, *failure); strings.Contains(text, canary) || !strings.Contains(text, test.want.String()) {
+				t.Fatalf("plan failure %s", text)
+			}
+			if fixture.adapter.planPaused.Load() {
+				t.Fatal("an answer that was not accepted paused the plan")
+			}
+		})
+	}
+	// A response that passes every field check but not the final one has its
+	// own reason.
+	var wire responseWire
+	if err := json.Unmarshal([]byte(successfulResponse("gpt-6.1-sol")), &wire); err != nil {
+		t.Fatal(err)
+	}
+	if got := planRejection(wire, planRoute(t)); got != chatgpt.RejectResponse {
+		t.Fatalf("rejection of an accepted response = %s", got)
+	}
+}
+
 func TestChatGPTPlanStreamFraming(t *testing.T) {
 	completed := `{"type":"response.completed","response":{"status":"completed"}}`
 	for _, test := range []struct {

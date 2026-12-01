@@ -20,15 +20,15 @@ func checkChatGPTPlanBootstrap(ctx context.Context, policy runtimeconfig.Runtime
 			clientID = connection.ChatGPTAccount()
 		}
 	}
-	const again = "run `trestle init` and choose " + chatGPTContinueLabel + " to sign in again"
+	const again = "to sign in again, " + chatGPTSignInAgainHint
 	client, err := newChatGPTClient()
 	if err != nil {
-		pending("chatgpt_signed_in", "the ChatGPT sign-in records cannot be read ("+chatGPTSignInProblem(err)+"); "+again)
+		pending("chatgpt_signed_in", "the ChatGPT sign-in records cannot be read ("+chatGPTSignInProblem(err)+"); run `trestle doctor` to see more")
 		return
 	}
 	accounts, err := client.Accounts(ctx)
 	if err != nil {
-		pending("chatgpt_signed_in", "the ChatGPT sign-in records cannot be read ("+chatGPTSignInProblem(err)+"); "+again)
+		pending("chatgpt_signed_in", "the ChatGPT sign-in records cannot be read ("+chatGPTSignInProblem(err)+"); run `trestle doctor` to see more")
 		return
 	}
 	for _, account := range accounts {
@@ -43,5 +43,5 @@ func checkChatGPTPlanBootstrap(ctx context.Context, policy runtimeconfig.Runtime
 		}
 		return
 	}
-	pending("chatgpt_signed_in", "this setup's ChatGPT account is not signed in on this machine; "+again)
+	pending("chatgpt_signed_in", "this setup's ChatGPT account is not saved on this machine; to sign in, run `trestle init` in this repository and choose Change a setting, then Provider and models")
 }

@@ -37,6 +37,10 @@ import (
 const (
 	chatGPTPlanProvider     = provider.ChatGPTPlanProviderID
 	chatGPTContinueLabel    = "Continue with ChatGPT"
+	chatGPTSignInAgainLabel = "Sign in to ChatGPT again"
+	// chatGPTSignInAgainHint is how to sign in again the account of a setup
+	// on the ChatGPT plan.
+	chatGPTSignInAgainHint  = "run `trestle init` in this repository and choose " + chatGPTSignInAgainLabel
 	chatGPTUsingPlanLabel   = "Using ChatGPT plan"
 	chatGPTManageUsageLabel = "Manage usage"
 	chatGPTNoSpendingLimit  = chatGPTUsingPlanLabel + ": no spending limit applies; plan usage counts against the ChatGPT plan's own limits"
@@ -291,7 +295,48 @@ const chatGPTUsageUnavailableLine = "OpenAI answered that ChatGPT plan usage is 
 
 // chatGPTSignInAgainLine is the line after OpenAI refused the sign-in, or
 // after the sign-in ended on this machine.
-const chatGPTSignInAgainLine = "OpenAI did not accept the ChatGPT sign-in, or it has ended, for example because Open Trestle was disconnected in your ChatGPT settings. Sign in again: run `trestle init` and choose " + chatGPTContinueLabel + "."
+const chatGPTSignInAgainLine = "OpenAI did not accept the ChatGPT sign-in, or it has ended, for example because Open Trestle was disconnected in your ChatGPT settings. To sign in again, " + chatGPTSignInAgainHint + "."
+
+// chatGPTRejections word each chatgpt.Rejection after "Open Trestle did not
+// accept the answer: ".
+var chatGPTRejections = map[chatgpt.Rejection]string{
+	chatgpt.RejectNotEventStream:      "it is not an event stream, which is how the ChatGPT plan answers",
+	chatgpt.RejectStreamTooLarge:      "it is longer than the 8 MiB Open Trestle reads",
+	chatgpt.RejectMalformedStream:     "one of its events is not readable JSON",
+	chatgpt.RejectEventKeys:           "its last event has a field name that is empty, has a capital letter or appears twice",
+	chatgpt.RejectNoResponse:          "its last event carries no response",
+	chatgpt.RejectUndecodableResponse: "its response has a field of the wrong type",
+	chatgpt.RejectStatusNotCompleted:  "it says the response is complete, but the response's own status says otherwise",
+	chatgpt.RejectID:                  "its response ID is missing or too long",
+	chatgpt.RejectObjectNotResponse:   "it is not marked as a response",
+	chatgpt.RejectModelDiffers:        "it names a different model than the one that was asked for",
+	chatgpt.RejectModelVariant:        "it names a variant of the model that was asked for, such as a dated version, not the model itself",
+	chatgpt.RejectTooManyOutputItems:  "it has more output items than Open Trestle reads",
+	chatgpt.RejectFinishReason:        "it says the response is complete but also gives a reason for stopping early",
+	chatgpt.RejectOutputItemKind:      "it has an output item Open Trestle does not handle, such as a tool call",
+	chatgpt.RejectReasoningItem:       "one of its reasoning items is not in the expected form",
+	chatgpt.RejectMessage:             "its message is not a finished assistant message with an ID",
+	chatgpt.RejectOutputPart:          "a part of its message is empty or is neither text nor a refusal",
+	chatgpt.RejectNoOutputText:        "it has no answer text",
+	chatgpt.RejectUsage:               "its token counts do not add up",
+	chatgpt.RejectResponse:            "it failed Open Trestle's final check of an answer, for example on its total size",
+	chatgpt.RejectIncompleteReason:    "it stopped early for a reason Open Trestle does not know",
+	chatgpt.RejectUnexpectedStatus:    "it came with HTTP status %d, which the ChatGPT plan does not use",
+}
+
+// chatGPTRejectionLine says what Open Trestle did not accept in an answer on
+// the plan, with the request ID to report.
+func chatGPTRejectionLine(failure *chatgpt.PlanError) string {
+	sentence := chatGPTRejections[failure.Rejection]
+	if failure.Rejection == chatgpt.RejectUnexpectedStatus {
+		sentence = fmt.Sprintf(sentence, failure.Status)
+	}
+	line := "OpenAI answered, but Open Trestle did not accept the answer: " + sentence
+	if failure.RequestID != "" {
+		line += " (request " + failure.RequestID + ")"
+	}
+	return line + ". If it happens again, report this line."
+}
 
 // planReview is the ChatGPT plan state of one review invocation; nil when
 // the policy has no plan connection.
@@ -306,6 +351,10 @@ type planReview struct {
 	unavailable bool
 	signIn      bool
 	pauseErr    error
+	// rejected is the first answer Open Trestle did not accept, until finish
+	// reports it; rejectionSaid keeps it to one line per invocation.
+	rejected      *chatgpt.PlanError
+	rejectionSaid bool
 }
 
 // observe notes a plan failure that finish reports.
@@ -315,6 +364,9 @@ func (p *planReview) observe(failure *chatgpt.PlanError) {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if failure.Rejection != 0 && p.rejected == nil && !p.rejectionSaid {
+		p.rejected = failure
+	}
 	switch {
 	// At admission the gateway sends the request again; a review that still
 	// fails says to wait, as for any rate limit.
@@ -346,8 +398,8 @@ func (p *planReview) pauseFailed(err error) {
 }
 
 // finish runs after a member run: it reports a usage-unavailable answer, a
-// sign-in to renew and a pause that could not be saved, and a usage-limit
-// pause the run may have started.
+// sign-in to renew, an answer Open Trestle did not accept and a pause that
+// could not be saved, and a usage-limit pause the run may have started.
 func (p *planReview) finish(ctx context.Context) {
 	if p == nil {
 		return
@@ -360,6 +412,10 @@ func (p *planReview) finish(ctx context.Context) {
 	if p.signIn {
 		p.signIn = false
 		fmt.Fprintln(p.stderr, chatGPTSignInAgainLine)
+	}
+	if p.rejected != nil {
+		fmt.Fprintln(p.stderr, chatGPTRejectionLine(p.rejected))
+		p.rejected, p.rejectionSaid = nil, true
 	}
 	if p.pauseErr != nil {
 		fmt.Fprintf(p.stderr, "The ChatGPT plan's usage-limit pause could not be saved (%s), so other reviews on this account are not stopped before it would end.\n", chatGPTSignInProblem(p.pauseErr))

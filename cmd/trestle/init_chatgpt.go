@@ -1,9 +1,11 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/georgejieh/open-trestle/adapters/providers/chatgpt"
 	"github.com/georgejieh/open-trestle/modelcatalog"
@@ -118,6 +120,19 @@ func (w *initWizard) chatGPTAccount(client *chatgpt.Client) (chatgpt.Account, er
 // chatGPTSignIn signs in in the browser, a new account when clientID is
 // empty. The sign-in ends the account's usage-limit pause.
 func (w *initWizard) chatGPTSignIn(client *chatgpt.Client, clientID string) (chatgpt.Account, error) {
+	account, err := w.chatGPTBrowserSignIn(client, clientID)
+	if err != nil {
+		return chatgpt.Account{}, initStopf(initExitPending, "the ChatGPT sign-in did not finish: %s. Nothing was written. Run `trestle init` again to retry.", chatGPTSignInProblem(err))
+	}
+	if !account.PlanUsage {
+		return chatgpt.Account{}, initStopf(initExitPending, "%s. Nothing was written. Run `trestle init` again and allow ChatGPT plan usage in the browser.", chatGPTSignInProblem(chatgpt.ErrPlanUsageDisabled))
+	}
+	return account, nil
+}
+
+// chatGPTBrowserSignIn runs the browser sign-in of chatGPTSignIn and returns
+// its error unworded.
+func (w *initWizard) chatGPTBrowserSignIn(client *chatgpt.Client, clientID string) (chatgpt.Account, error) {
 	w.say("  Opening your browser to sign in with ChatGPT. Allow Open Trestle to use your ChatGPT plan, then come back here.")
 	ctx, abort, cancel := chatGPTSignInContext(w.ctx)
 	defer cancel()
@@ -127,13 +142,69 @@ func (w *initWizard) chatGPTSignIn(client *chatgpt.Client, clientID string) (cha
 	}, abort)
 	defer stop()
 	account, err := client.SignIn(ctx, clientID, open)
-	if err = chatGPTSignInEnd(ctx, err); err != nil {
-		return chatgpt.Account{}, initStopf(initExitPending, "the ChatGPT sign-in did not finish: %s. Nothing was written. Run `trestle init` again to retry.", chatGPTSignInProblem(err))
+	return account, chatGPTSignInEnd(ctx, err)
+}
+
+// chatGPTSetupSignedOut reports whether setup runs on the ChatGPT plan with an
+// account that is saved on this machine but signed out, or signed in without
+// plan usage. Only such an account can be signed in again without a new
+// setup.
+func chatGPTSetupSignedOut(ctx context.Context, setup initSetup) bool {
+	if setup.chatGPTAccount == "" {
+		return false
 	}
-	if !account.PlanUsage {
-		return chatgpt.Account{}, initStopf(initExitPending, "%s. Nothing was written. Run `trestle init` again and allow ChatGPT plan usage in the browser.", chatGPTSignInProblem(chatgpt.ErrPlanUsageDisabled))
+	client, err := newChatGPTClient()
+	if err != nil {
+		return false
 	}
-	return account, nil
+	accounts, err := client.Accounts(ctx)
+	if err != nil {
+		return false
+	}
+	index := slices.IndexFunc(accounts, func(account chatgpt.Account) bool { return account.ClientID == setup.chatGPTAccount })
+	return index >= 0 && !(accounts[index].SignedIn && accounts[index].PlanUsage)
+}
+
+// chatGPTSignInOffered reports whether the menu of an existing setup offers
+// to sign in again its ChatGPT account, and says why when it does.
+func (w *initWizard) chatGPTSignInOffered(setup initSetup) bool {
+	if !chatGPTSetupSignedOut(w.ctx, setup) {
+		return false
+	}
+	w.say("  %s The ChatGPT account of this setup (account %s) is signed out, or its sign-in does not allow plan usage.", w.wait, chatGPTAccountTag(chatgpt.Account{ClientID: setup.chatGPTAccount}))
+	return true
+}
+
+// chatGPTSignInAgain signs in again the ChatGPT account of an existing setup.
+// It writes no setup and changes no saved setting. The setup stays bound to
+// its account, so a sign-in as another account is refused and changes
+// nothing.
+func (w *initWizard) chatGPTSignInAgain(setup initSetup) error {
+	client, err := newChatGPTClient()
+	if err != nil {
+		return initStopf(initExitRefused, "the ChatGPT sign-in folder cannot be used: %s. Nothing was changed.", chatGPTSignInProblem(err))
+	}
+	tag := chatGPTAccountTag(chatgpt.Account{ClientID: setup.chatGPTAccount})
+	account, err := w.chatGPTBrowserSignIn(client, setup.chatGPTAccount)
+	switch {
+	case errors.Is(err, chatgpt.ErrAccountMismatch):
+		return initStopf(initExitPending, "the browser signed in to a different ChatGPT account than this setup's account %s. Nothing was changed: the setup stays with its own account. To review with another account, run `trestle init` and choose Change a setting, then Provider and models.", tag)
+	case err != nil:
+		return initStopf(initExitPending, "the ChatGPT sign-in did not finish: %s. Nothing was changed. Run `trestle init` again to retry.", chatGPTSignInProblem(err))
+	case !account.PlanUsage:
+		return initStopf(initExitPending, "the sign-in did not allow ChatGPT plan usage. Run `trestle init` again, choose %s and allow it in the browser.", chatGPTSignInAgainLabel)
+	}
+	w.say("  %s Signed in to ChatGPT again as account %s.", w.ok, tag)
+	return nil
+}
+
+// chatGPTPendingHint is the setup check's advice when the ChatGPT account of
+// setup is not signed in.
+func chatGPTPendingHint(ctx context.Context, setup initSetup) string {
+	if chatGPTSetupSignedOut(ctx, setup) {
+		return "Run `trestle init` again in this repository and choose " + chatGPTSignInAgainLabel + "."
+	}
+	return "This setup's ChatGPT account is not saved on this machine. Run `trestle init` again in this repository and choose Change a setting, then Provider and models, to sign in."
 }
 
 // chatGPTModelsProblem words a failed model list: OpenAI's refusal by its

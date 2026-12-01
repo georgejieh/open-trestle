@@ -34,6 +34,9 @@ type initSetup struct {
 	windowed bool
 	// retention is the OpenRouter data-retention requirement, or "".
 	retention string
+	// chatGPTAccount is the client ID of the ChatGPT account a setup on the
+	// ChatGPT plan uses, or "".
+	chatGPTAccount string
 }
 
 type initOutcome struct {
@@ -192,6 +195,9 @@ func loadInitSetup(ctx context.Context, dir string) (initSetup, error) {
 		if name := connection.CredentialEnvironment(); name != "" && !slices.Contains(setup.credentials, name) {
 			setup.credentials = append(setup.credentials, name)
 		}
+		if connection.RequestProfile() == runtimeconfig.ChatGPTPlanProfile {
+			setup.chatGPTAccount = connection.ChatGPTAccount()
+		}
 	}
 	if routes, err := readSetupBootstrapFile(filepath.Join(dir, "routes.json")); err == nil {
 		var inventory struct {
@@ -243,10 +249,26 @@ func (w *initWizard) resume() (int, error) {
 	// with --run-review. The commits saved at setup time are never reviewed
 	// again: every review picks the latest change.
 	latest := w.prompt == nil && w.bools["run-review"]
+	// A setup whose ChatGPT account is signed out offers its sign-in first;
+	// the setup checks run after it.
+	signIn := w.prompt != nil && w.chatGPTSignInOffered(setup)
 	for w.prompt != nil {
-		choice, err := w.prompt.choose("What would you like to do?", []string{"Review the latest change (sends it to " + setup.provider.short + ")", "Re-run the setup checks", "Change a setting", "Quit without changes"}, 0)
+		labels := []string{"Review the latest change (sends it to " + setup.provider.short + ")", "Re-run the setup checks", "Change a setting", "Quit without changes"}
+		if signIn {
+			labels = append([]string{chatGPTSignInAgainLabel}, labels...)
+		}
+		choice, err := w.prompt.choose("What would you like to do?", labels, 0)
 		if err != nil {
 			return 0, err
+		}
+		if signIn {
+			if choice == 0 {
+				if err := w.chatGPTSignInAgain(setup); err != nil {
+					return 0, err
+				}
+				break
+			}
+			choice--
 		}
 		if choice == 3 {
 			w.say("  Nothing was changed.")
@@ -349,11 +371,11 @@ func (w *initWizard) changeSetting(setup initSetup) (int, error) {
 func (w *initWizard) changeRoute(setup initSetup) (int, error) {
 	saved := w.a
 	w.a = initAnswers{directory: w.newSetupDirectory(), provider: setup.provider, generationModel: setup.generationModel, verificationModel: setup.verificationModel}
-	w.saved = false
-	w.say("\n  The saved setup stays as it is. The new one is saved in %s, and reviews of this repository use it from then on.", initDisplayPath(w.a.directory))
+	w.saved, w.replacing = false, true
+	w.say("\n  The saved setup stays as it is. The new one goes in %s.", initDisplayPath(w.a.directory))
 	code, err := w.firstRun([]func() error{w.stepSelection, w.stepProvider, w.stepModels, w.stepCredentials, w.autoNames, w.stepDeclarations, w.stepSummary}, true)
 	if errors.Is(err, errInitBack) {
-		w.a, w.saved = saved, true
+		w.a, w.saved, w.replacing = saved, true, false
 	}
 	return code, err
 }
@@ -593,6 +615,9 @@ func (w *initWizard) stepWrite() (int, error) {
 		return 0, err
 	}
 	w.say("  %s Saved protected configuration in %s", w.ok, initDisplayPath(w.a.directory))
+	if w.replacing {
+		w.sayWhichSetupReviewsUse()
+	}
 	w.saveSpendingLimit()
 	w.saveEnteredKey()
 	setup, err := w.loadSetup()
@@ -843,7 +868,7 @@ func (w *initWizard) remoteCheckRows(result remoteBootstrapResult, setup initSet
 		"credential_environment_present/pending": "Save the key once (the input is hidden), or export it in this shell without showing it, then run `trestle init` again in this repository:",
 		"ollama_cloud_models_listed/pending":     "Start Ollama on this machine (`ollama serve`, or the Ollama app), then run `trestle init` again in this repository.",
 		"ollama_cloud_models_listed/refused":     "A chosen model is no longer listed as an Ollama Cloud model by your local Ollama. Set up again with trestle init --directory NEW_FOLDER.",
-		"chatgpt_signed_in/pending":              "Run `trestle init` again in this repository and choose " + chatGPTContinueLabel + " to sign in.",
+		"chatgpt_signed_in/pending":              chatGPTPendingHint(w.ctx, setup),
 		"sanitized_egress_scanner/pending":       initScannerPendingHint,
 		"sanitized_egress_scanner/refused":       initScannerRefusedHint + scannerDetail,
 	}

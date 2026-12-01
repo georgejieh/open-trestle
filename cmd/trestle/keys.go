@@ -286,9 +286,9 @@ func chatGPTDisplayDirectory() string {
 func chatGPTAccountState(account chatgpt.Account) string {
 	switch {
 	case !account.SignedIn:
-		return "signed out; sign in with `trestle init`"
+		return "signed out; to sign in again, run `trestle init` in a repository set up with this account and choose " + chatGPTSignInAgainLabel
 	case !account.PlanUsage:
-		return "signed in, but the sign-in does not allow ChatGPT plan usage; sign in again with `trestle init` and allow it"
+		return "signed in, but the sign-in does not allow ChatGPT plan usage; run `trestle init` in a repository set up with this account, choose " + chatGPTSignInAgainLabel + " and allow it"
 	}
 	return "signed in · ChatGPT plan usage allowed"
 }

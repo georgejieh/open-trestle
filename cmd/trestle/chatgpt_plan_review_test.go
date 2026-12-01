@@ -66,6 +66,9 @@ type fakeChatGPTAccounts struct {
 	// expiresIn is the lifetime of an issued access token in seconds, an
 	// hour when it is 0.
 	expiresIn int
+	// subject is the account the browser signs in to, user-fixture when it
+	// is "".
+	subject string
 }
 
 func (f *fakeChatGPTAccounts) secret(value string) string {
@@ -121,7 +124,11 @@ func (f *fakeChatGPTAccounts) token(request *http.Request) (*http.Response, erro
 		return chatGPTFixtureResponse(request, http.StatusBadRequest, nil, `{"error":"invalid_grant"}`), nil
 	}
 	delete(f.codes, form.Get("code"))
-	claims := map[string]any{"iss": chatGPTFixtureIssuer, "aud": chatGPTFixtureClientID, "sub": "user-fixture", "email": "someone@example.com", "exp": time.Now().Add(time.Hour).Unix(), "nonce": pending.Get("nonce")}
+	subject := f.subject
+	if subject == "" {
+		subject = "user-fixture"
+	}
+	claims := map[string]any{"iss": chatGPTFixtureIssuer, "aud": chatGPTFixtureClientID, "sub": subject, "email": "someone@example.com", "exp": time.Now().Add(time.Hour).Unix(), "nonce": pending.Get("nonce")}
 	f.access = f.secret("access-" + chatGPTFixtureCanary)
 	expiresIn := f.expiresIn
 	if expiresIn == 0 {
@@ -148,7 +155,8 @@ func (f *fakeChatGPTAccounts) browser(address string) error {
 		return fmt.Errorf("the loopback address did not redirect to the authorize endpoint (HTTP %d)", response.StatusCode)
 	}
 	query := authorization.Query()
-	if query.Get("client_id") != "dynamic_agent_client" || query.Get("code_challenge_method") != "S256" || query.Get("code_challenge") == "" || query.Get("state") == "" || !regexp.MustCompile(`^http://127\.0\.0\.1:[0-9]+/auth/callback$`).MatchString(query.Get("redirect_uri")) || !strings.Contains(query.Get("scope"), "chatgpt.tokens.use.direct") {
+	// A first sign-in registers; a sign-in again names the issued client ID.
+	if query.Get("client_id") != "dynamic_agent_client" && query.Get("client_id") != chatGPTFixtureClientID || query.Get("code_challenge_method") != "S256" || query.Get("code_challenge") == "" || query.Get("state") == "" || !regexp.MustCompile(`^http://127\.0\.0\.1:[0-9]+/auth/callback$`).MatchString(query.Get("redirect_uri")) || !strings.Contains(query.Get("scope"), "chatgpt.tokens.use.direct") {
 		return errors.New("the authorize request lost PKCE, state, the loopback callback or the plan scope")
 	}
 	f.mu.Lock()
@@ -184,8 +192,9 @@ type fakeChatGPTResponses struct {
 	accounts *fakeChatGPTAccounts
 	// refusal is "", "not_eligible", "invalid_user", "usage_limit",
 	// "usage_unavailable" (in the stream), "usage_unavailable_admission" (a
-	// 503 for every request) or "usage_unavailable_admission_once" (a 503
-	// for the first request only).
+	// 503 for every request), "usage_unavailable_admission_once" (a 503
+	// for the first request only) or "model_variant" (a completed response
+	// that names a variant of the model asked for).
 	refusal  string
 	mu       sync.Mutex
 	requests []string
@@ -297,6 +306,10 @@ func (f *fakeChatGPTResponses) RoundTrip(request *http.Request) (*http.Response,
 		requestID.Set("Content-Type", "text/event-stream")
 		failed := `{"type":"response.failed","response":{"id":"resp_fixture","object":"response","status":"failed","model":"` + wire.Model + `","output":[],"error":{"code":"subscription_sharing_usage_unavailable"}}}`
 		return chatGPTFixtureResponse(request, http.StatusOK, requestID, "event: response.failed\ndata: "+failed+"\n\n"), nil
+	case "model_variant":
+		requestID.Set("Content-Type", "text/event-stream")
+		variant := `{"type":"response.completed","response":{"id":"resp_` + chatGPTFixtureCanary + `","object":"response","status":"completed","model":"` + wire.Model + `-` + chatGPTFixtureCanary + `","output":[]}}`
+		return chatGPTFixtureResponse(request, http.StatusOK, requestID, "event: response.completed\ndata: "+variant+"\n\n"), nil
 	}
 	text, _ := json.Marshal(output)
 	delta, _ := json.Marshal(map[string]any{"type": "response.output_text.delta", "delta": string(text)})
@@ -547,8 +560,23 @@ func TestChatGPTPlanRefusedSignInSaysToSignInAgain(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	run(command, &stdout, &stderr)
 	output.WriteString(stdout.String() + stderr.String())
-	if !strings.Contains(stderr.String(), chatGPTSignInAgainLine) || !strings.Contains(chatGPTSignInAgainLine, "run `trestle init` and choose "+chatGPTContinueLabel) {
+	if !strings.Contains(stderr.String(), chatGPTSignInAgainLine) || !strings.Contains(chatGPTSignInAgainLine, "run `trestle init` in this repository and choose "+chatGPTSignInAgainLabel) {
 		t.Fatalf("the review did not say how to sign in again:\n%s", stderr.String())
+	}
+	requireNoChatGPTSecret(t, accounts, output.String(), directory, os.Getenv("XDG_STATE_HOME"))
+}
+
+// An answer Open Trestle does not accept ends the review with one line that
+// says why and names the request, and nothing of the answer.
+func TestChatGPTPlanRejectedAnswerSaysWhyOnce(t *testing.T) {
+	spendingTestStore(t)
+	accounts, _, directory, command, output := chatGPTPlanFixture(t, "model_variant")
+	var stdout, stderr bytes.Buffer
+	run(command, &stdout, &stderr)
+	output.WriteString(stdout.String() + stderr.String())
+	line := "OpenAI answered, but Open Trestle did not accept the answer: " + chatGPTRejections[chatgpt.RejectModelVariant] + " (request req_fixture). If it happens again, report this line."
+	if strings.Count(stderr.String(), line) != 1 {
+		t.Fatalf("the review did not say once why the answer was not accepted:\n%s", stderr.String())
 	}
 	requireNoChatGPTSecret(t, accounts, output.String(), directory, os.Getenv("XDG_STATE_HOME"))
 }

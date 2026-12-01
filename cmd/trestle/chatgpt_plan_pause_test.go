@@ -22,6 +22,33 @@ func TestChatGPTPauseLineClaimsNoResetItWasNotTold(t *testing.T) {
 	}
 }
 
+// Every rejection has a sentence, and an invocation says only its first one,
+// once.
+func TestChatGPTRejectionLineIsSaidOnce(t *testing.T) {
+	for rejection := chatgpt.Rejection(1); rejection.String() != ""; rejection++ {
+		if chatGPTRejections[rejection] == "" {
+			t.Errorf("%s has no sentence", rejection)
+		}
+	}
+	keyStoreForTest(t)
+	commandsTestAccount(t, "someone@example.com", true, commandsTestPlanScopes, time.Now().Add(time.Hour))
+	var stderr bytes.Buffer
+	plan := &planReview{clientID: commandsTestClientID, stderr: &stderr}
+	status := chatgpt.NewPlanError(chatgpt.FailureAdmission, 409, "req_line1", "", "", "")
+	status.Rejection = chatgpt.RejectUnexpectedStatus
+	other := chatgpt.NewPlanError(chatgpt.FailureNotAccepted, 200, "req_line2", "", "", "")
+	other.Rejection = chatgpt.RejectNoOutputText
+	plan.observe(status)
+	plan.observe(other)
+	plan.finish(context.Background())
+	plan.observe(other)
+	plan.finish(context.Background())
+	want := "OpenAI answered, but Open Trestle did not accept the answer: it came with HTTP status 409, which the ChatGPT plan does not use (request req_line1). If it happens again, report this line.\n"
+	if got := stderr.String(); got != want {
+		t.Fatalf("stderr = %q", got)
+	}
+}
+
 // A usage limit pauses the account in the chatgpt folder; unavailable plan
 // usage does not, and a pause that cannot be saved is said.
 func TestChatGPTUsageLimitPausesTheAccount(t *testing.T) {

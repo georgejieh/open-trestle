@@ -55,12 +55,23 @@ func (a *Adapter) planResult(ctx context.Context, response *http.Response, route
 		drainAndClose(response.Body)
 		refusal := chatgpt.AdmissionError(response.StatusCode, requestID, body)
 		refusal.RetryAfter = time.Duration(retryAfterMilliseconds(response.Header.Get("Retry-After"))) * time.Millisecond
-		return a.planFailure(refusal, statusFailure(response.StatusCode, response.Header))
+		fallback := statusFailure(response.StatusCode, response.Header)
+		if refusal.Recovery() == chatgpt.RecoveryReport && fallback.Failure() == gateway.RouteFailureInvalidResponse {
+			refusal.Rejection = chatgpt.RejectUnexpectedStatus
+		}
+		return a.planFailure(refusal, fallback)
+	}
+	// A stream that ends in an answer Open Trestle does not accept keeps the
+	// unknown outcome of a request the model may have run.
+	rejected := func(rejection chatgpt.Rejection) gateway.RouteDispatchResult {
+		refusal := chatgpt.NewPlanError(chatgpt.FailureNotAccepted, http.StatusOK, requestID, "", "", "")
+		refusal.Rejection = rejection
+		return a.planFailure(refusal, failed(gateway.RouteFailureInvalidResponse, gateway.RouteReplayOutcomeUnknown, 0))
 	}
 	mediaType, _, err := mime.ParseMediaType(response.Header.Get("Content-Type"))
 	if err != nil || mediaType != "text/event-stream" {
 		drainAndClose(response.Body)
-		return failed(gateway.RouteFailureInvalidResponse, gateway.RouteReplayOutcomeUnknown, 0)
+		return rejected(chatgpt.RejectNotEventStream)
 	}
 	event, err := readPlanStream(response.Body, uint64(maxOutputTokens)*planOutputBytesPerToken)
 	stop()
@@ -68,13 +79,14 @@ func (a *Adapter) planResult(ctx context.Context, response *http.Response, route
 	streamFailure := func(failure chatgpt.Failure, class gateway.RouteFailureClass) gateway.RouteDispatchResult {
 		return a.planFailure(chatgpt.NewPlanError(failure, http.StatusOK, requestID, "", "", ""), failed(class, gateway.RouteReplayOutcomeUnknown, 0))
 	}
+	var malformed planStreamError
 	switch {
 	case errors.Is(err, errPlanOutputCapped):
 		return streamFailure(chatgpt.FailureOutputCapped, gateway.RouteFailureOutputExhausted)
 	case errors.Is(err, io.ErrUnexpectedEOF):
 		return streamFailure(chatgpt.FailureInterrupted, gateway.RouteFailureTransport)
-	case errors.Is(err, errInvalidResponseBody):
-		return failed(gateway.RouteFailureInvalidResponse, gateway.RouteReplayOutcomeUnknown, 0)
+	case errors.As(err, &malformed):
+		return rejected(malformed.rejection)
 	case err != nil:
 		class := bodyReadFailure(ctx, err)
 		if class == gateway.RouteFailureCancelled {
@@ -87,7 +99,7 @@ func (a *Adapter) planResult(ctx context.Context, response *http.Response, route
 		Error *planErrorWire `json:"error"`
 	}
 	if len(event.Response) != 0 && json.Unmarshal(event.Response, &wire) != nil {
-		return failed(gateway.RouteFailureInvalidResponse, gateway.RouteReplayOutcomeUnknown, 0)
+		return rejected(chatgpt.RejectUndecodableResponse)
 	}
 	if event.Type == "response.completed" || event.Type == "response.incomplete" {
 		a.planReasoning(wire.Usage)
@@ -95,15 +107,15 @@ func (a *Adapter) planResult(ctx context.Context, response *http.Response, route
 	switch event.Type {
 	case "response.completed":
 		if wire.Status != "completed" {
-			return failed(gateway.RouteFailureInvalidResponse, gateway.RouteReplayOutcomeUnknown, 0)
+			return rejected(chatgpt.RejectStatusNotCompleted)
 		}
 		normalized, err := normalizeResponse(event.Response, route)
 		if err != nil {
-			return failed(gateway.RouteFailureInvalidResponse, gateway.RouteReplayOutcomeUnknown, 0)
+			return rejected(planRejection(wire.responseWire, route))
 		}
 		result, err := gateway.NewSuccessfulRouteDispatchResult(normalized)
 		if err != nil {
-			return failed(gateway.RouteFailureInvalidResponse, gateway.RouteReplayOutcomeUnknown, 0)
+			return rejected(chatgpt.RejectResponse)
 		}
 		return result
 	case "response.incomplete":
@@ -119,7 +131,11 @@ func (a *Adapter) planResult(ctx context.Context, response *http.Response, route
 		if reason == "max_output_tokens" {
 			class = gateway.RouteFailureOutputExhausted
 		}
-		return a.planFailure(chatgpt.NewPlanError(chatgpt.FailureIncomplete, http.StatusOK, requestID, "", "", reason), failedWithUsage(class, gateway.RouteReplayOutcomeUnknown, usage))
+		incomplete := chatgpt.NewPlanError(chatgpt.FailureIncomplete, http.StatusOK, requestID, "", "", reason)
+		if incomplete.Reason == "" {
+			incomplete.Rejection = chatgpt.RejectIncompleteReason
+		}
+		return a.planFailure(incomplete, failedWithUsage(class, gateway.RouteReplayOutcomeUnknown, usage))
 	default:
 		// response.failed carries its error in the response; an error event
 		// carries it at the top level.
@@ -184,13 +200,82 @@ func (a *Adapter) planFailure(err *chatgpt.PlanError, fallback gateway.RouteDisp
 	return fallback
 }
 
+// planStreamError is a stream Open Trestle does not accept, with the
+// rejection that says why. It is errInvalidResponseBody to other callers.
+type planStreamError struct{ rejection chatgpt.Rejection }
+
+func (e planStreamError) Error() string        { return errInvalidResponseBody.Error() }
+func (e planStreamError) Is(target error) bool { return target == errInvalidResponseBody }
+
+// planRejection says why normalizeResponse refused the response object of a
+// response.completed event whose status is completed. It runs only after that
+// refusal, so it changes nothing that is accepted, and it compares the fields
+// without keeping any of them. It checks in normalizeResponse's order.
+func planRejection(wire responseWire, route provider.RouteReference) chatgpt.Rejection {
+	requested := modelSelector(route)
+	switch {
+	case wire.ID == "" || len(wire.ID) > 512:
+		return chatgpt.RejectID
+	case wire.Object != "response":
+		return chatgpt.RejectObjectNotResponse
+	case wire.Model != requested && strings.HasPrefix(wire.Model, requested+"-"):
+		return chatgpt.RejectModelVariant
+	case wire.Model != requested:
+		return chatgpt.RejectModelDiffers
+	case len(wire.Output) > maximumOutputItems:
+		return chatgpt.RejectTooManyOutputItems
+	}
+	if _, err := finishReason(wire); err != nil {
+		return chatgpt.RejectFinishReason
+	}
+	parts := 0
+	for _, raw := range wire.Output {
+		var header outputHeaderWire
+		if json.Unmarshal(raw, &header) != nil {
+			return chatgpt.RejectOutputItemKind
+		}
+		switch header.Type {
+		case "reasoning":
+			var reasoning reasoningWire
+			if json.Unmarshal(raw, &reasoning) != nil || !validReasoning(reasoning) {
+				return chatgpt.RejectReasoningItem
+			}
+		case "message":
+			var message messageWire
+			if json.Unmarshal(raw, &message) != nil || message.ID == "" || len(message.ID) > 512 || message.Role != "assistant" || message.Status != "completed" {
+				return chatgpt.RejectMessage
+			}
+			if len(message.Content) > maximumOutputItems {
+				return chatgpt.RejectTooManyOutputItems
+			}
+			for _, item := range message.Content {
+				if _, err := normalizeContent(item); err != nil {
+					return chatgpt.RejectOutputPart
+				}
+				if parts++; parts > maximumOutputItems {
+					return chatgpt.RejectTooManyOutputItems
+				}
+			}
+		default:
+			return chatgpt.RejectOutputItemKind
+		}
+	}
+	if parts == 0 {
+		return chatgpt.RejectNoOutputText
+	}
+	if _, err := normalizeUsage(wire.Usage); err != nil {
+		return chatgpt.RejectUsage
+	}
+	return chatgpt.RejectResponse
+}
+
 // readPlanStream reads server-sent events until a terminal event
 // (response.completed, response.failed, response.incomplete or error) and
 // returns it. The text of the delta events counts toward limit bytes, and so
 // does the output text of the terminal event; passing it returns
 // errPlanOutputCapped. A stream that ends before a
 // terminal event returns io.ErrUnexpectedEOF; a malformed one, or one longer
-// than maximumResponseBytes, returns errInvalidResponseBody.
+// than maximumResponseBytes, returns a planStreamError.
 func readPlanStream(body io.Reader, limit uint64) (planEventWire, error) {
 	scanner := bufio.NewScanner(&boundedReader{reader: body, remaining: maximumResponseBytes})
 	scanner.Buffer(make([]byte, 0, 64<<10), maximumResponseBytes)
@@ -215,12 +300,15 @@ func readPlanStream(body io.Reader, limit uint64) (planEventWire, error) {
 		}
 		var event planEventWire
 		if !utf8.Valid(data) || json.Unmarshal(data, &event) != nil || event.Type == "" {
-			return planEventWire{}, errInvalidResponseBody
+			return planEventWire{}, planStreamError{chatgpt.RejectMalformedStream}
 		}
 		switch event.Type {
 		case "response.completed", "response.failed", "response.incomplete", "error":
-			if validateJSONShape(data) != nil || event.Type != "error" && len(event.Response) == 0 {
-				return planEventWire{}, errInvalidResponseBody
+			if validateJSONShape(data) != nil {
+				return planEventWire{}, planStreamError{chatgpt.RejectEventKeys}
+			}
+			if event.Type != "error" && len(event.Response) == 0 {
+				return planEventWire{}, planStreamError{chatgpt.RejectNoResponse}
 			}
 			// The final output is held to the limit too, since a stream may
 			// carry it without deltas. It holds the streamed text, so it is
@@ -243,8 +331,8 @@ func readPlanStream(body io.Reader, limit uint64) (planEventWire, error) {
 		data, pending = data[:0], false
 	}
 	if err := scanner.Err(); err != nil {
-		if errors.Is(err, bufio.ErrTooLong) {
-			return planEventWire{}, errInvalidResponseBody
+		if errors.Is(err, bufio.ErrTooLong) || errors.Is(err, errInvalidResponseBody) {
+			return planEventWire{}, planStreamError{chatgpt.RejectStreamTooLarge}
 		}
 		return planEventWire{}, err
 	}
