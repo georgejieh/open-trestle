@@ -51,8 +51,12 @@ func readMenuKey(reader *bufio.Reader) (menuKey, error) {
 	}
 	switch r {
 	case '\r', '\n':
-		if next, err := reader.Peek(1); r == '\r' && err == nil && reader.Buffered() > 0 && next[0] == '\n' {
-			_, _ = reader.ReadByte()
+		// Only bytes that arrived with the key are looked at: Peek on an empty
+		// buffer would wait for the next key.
+		if r == '\r' && reader.Buffered() > 0 {
+			if next, _ := reader.Peek(1); next[0] == '\n' {
+				_, _ = reader.ReadByte()
+			}
 		}
 		return menuKey{kind: menuEnter}, nil
 	case 0x7f, 0x08:

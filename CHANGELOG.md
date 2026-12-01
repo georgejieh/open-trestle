@@ -119,6 +119,8 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Fixed
 
+- Enter in an arrow-key menu of `trestle init` takes effect at once. It waited for the next key,
+  which then went to the following question.
 - The command that `trestle doctor` gives to set a spending limit names the provider with
   `--provider` when the key's variable does not have a provider's usual name.
 - `trestle init` also looks for a llama.cpp server on port 9931, the server's current default, as
