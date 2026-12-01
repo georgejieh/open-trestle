@@ -434,6 +434,10 @@ Builds and queries the [repository index](repository-index.md) of the checkout i
 
 Prints the repository profile of a commit (default `HEAD`) of the checkout in the current directory: its languages and their shares, its test frameworks and layout, the checks its CI enforces (grouped by class), and the checks that are only configured. A check counts as enforced when a GitHub Actions step runs it, on pushes or pull requests, and the step is not disabled or allowed to fail. Checks in other CI systems, or only in a linter configuration, are listed as configured. Configuration files are read as data from the verified Git object store and never run. A review reads the checks of its base commit. Flags: `--commit REF`, `--directory PATH`, `--json`.
 
+### `trestle codebase`
+
+Prints the structure of a commit (default `HEAD`) of the checkout in the current directory, from the [repository index](repository-index.md): its modules and their packages, the imports between them with levels and cycles, its generated, vendored and ignored areas, and its CODEOWNERS owners. It builds the index first when the commit is not indexed. Nothing is run. Flags: `--commit REF`, `--format text|json` (default `text`), `--directory PATH`. The JSON document is described in [codebase](codebase.md).
+
 ### `trestle version`
 
 `trestle version` and `trestle --version` print one line: `Open Trestle 0.1.0
