@@ -304,6 +304,8 @@ func keysListChatGPT(ctx context.Context, p outPrinter, stdout io.Writer) {
 	if err == nil && len(accounts) == 0 {
 		return
 	}
+	// Signing out is offered only when an account is signed in.
+	signedIn := slices.ContainsFunc(accounts, func(account chatgpt.Account) bool { return account.SignedIn })
 	if !p.terminal {
 		fmt.Fprintf(stdout, "ChatGPT sign-in (saved in %s):\n", chatGPTDisplayDirectory())
 		if err != nil {
@@ -313,7 +315,11 @@ func keysListChatGPT(ctx context.Context, p outPrinter, stdout io.Writer) {
 		for _, account := range accounts {
 			fmt.Fprintf(stdout, "  %s  %s\n", chatGPTAccountName(account), chatGPTAccountState(account))
 		}
-		fmt.Fprintln(stdout, "Sign out: trestle keys sign-out chatgpt · sign in again: trestle init")
+		if signedIn {
+			fmt.Fprintln(stdout, "Sign out: trestle keys sign-out chatgpt · sign in again: trestle init")
+		} else {
+			fmt.Fprintln(stdout, "Sign in again: trestle init")
+		}
 		return
 	}
 	p.heading("ChatGPT sign-in")
@@ -330,7 +336,11 @@ func keysListChatGPT(ctx context.Context, p outPrinter, stdout io.Writer) {
 		p.rows(outRow{mark: mark, value: chatGPTAccountName(account)})
 		p.detail(chatGPTAccountState(account), initToneBody)
 	}
-	p.next("trestle keys sign-out chatgpt", "trestle init")
+	if signedIn {
+		p.next("trestle keys sign-out chatgpt", "trestle init")
+	} else {
+		p.next("trestle init")
+	}
 }
 
 // runKeysSignOutChatGPT signs out the signed-in ChatGPT account, or the one

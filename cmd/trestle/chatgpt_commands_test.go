@@ -132,7 +132,7 @@ func TestKeysListsTheChatGPTAccountWithoutATokenAndSignsItOut(t *testing.T) {
 		t.Fatalf("sign-out names the account by its email or not at all:\n%s", out)
 	}
 	code, out, _ = runKeysCommand(t, "")
-	if code != 0 || !strings.Contains(out, "ChatGPT account "+tag+"  signed out") {
+	if code != 0 || !strings.Contains(out, "ChatGPT account "+tag+"  signed out") || strings.Contains(out, "keys sign-out chatgpt") || !strings.Contains(out, "Sign in again: trestle init") {
 		t.Fatalf("list after sign-out:\n%s", out)
 	}
 	code, out, _ = runKeysCommand(t, "", "sign-out", "chatgpt")
