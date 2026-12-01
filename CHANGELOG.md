@@ -119,6 +119,9 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Fixed
 
+- SARIF output reports a group of merged findings once, under the group's category and severity,
+  like the other formats. The other members' regions are `relatedLocations` and their rule IDs
+  are in `trestleMergedRuleIds`. See [SARIF output](docs/local-model-review.md#sarif-output).
 - Enter in an arrow-key menu of `trestle init` takes effect at once. It waited for the next key,
   which then went to the following question.
 - The command that `trestle doctor` gives to set a spending limit names the provider with

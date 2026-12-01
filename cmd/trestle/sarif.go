@@ -64,11 +64,13 @@ type sarifConfiguration struct {
 }
 
 type sarifResult struct {
-	RuleID       string            `json:"ruleId"`
-	Level        string            `json:"level"`
-	Message      sarifMessage      `json:"message"`
-	Locations    []sarifLocation   `json:"locations"`
-	Fingerprints map[string]string `json:"fingerprints,omitempty"`
+	RuleID    string          `json:"ruleId"`
+	Level     string          `json:"level"`
+	Message   sarifMessage    `json:"message"`
+	Locations []sarifLocation `json:"locations"`
+	// RelatedLocations are the regions of the findings merged into this result.
+	RelatedLocations []sarifLocation   `json:"relatedLocations,omitempty"`
+	Fingerprints     map[string]string `json:"fingerprints,omitempty"`
 	// PartialFingerprints carry cross-run dedup keys (GitHub code scanning reads
 	// this property); omitted for results that do not define any.
 	PartialFingerprints map[string]string     `json:"partialFingerprints,omitempty"`
@@ -190,11 +192,13 @@ type sarifResultProperties struct {
 	// Contributors names the review set members (general, or a specialist
 	// profile ID) whose verified findings were merged into this result.
 	Contributors []string `json:"trestleContributors,omitempty"`
-	// Rank is the finding's 1-based rank (results are listed in rank order,
-	// a merged duplicate after its representative); PreExisting marks a
-	// finding on unchanged lines that never blocks CI, and UnprovenOrigin a
-	// finding on unchanged lines that the change may have caused, which
-	// blocks like an introduced one.
+	// MergedRuleIDs are the rule IDs that the findings merged into this result
+	// were reported under, when they differ from the result's own.
+	MergedRuleIDs []string `json:"trestleMergedRuleIds,omitempty"`
+	// Rank is the finding's 1-based rank (results are listed in rank order);
+	// PreExisting marks a finding on unchanged lines that never blocks CI, and
+	// UnprovenOrigin a finding on unchanged lines that the change may have
+	// caused, which blocks like an introduced one.
 	Rank           int  `json:"trestleRank,omitempty"`
 	PreExisting    bool `json:"trestlePreExisting,omitempty"`
 	UnprovenOrigin bool `json:"trestleUnprovenOrigin,omitempty"`
