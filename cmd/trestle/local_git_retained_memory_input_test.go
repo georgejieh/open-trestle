@@ -12,6 +12,7 @@ import (
 
 	"github.com/georgejieh/open-trestle/internal/evidence"
 	"github.com/georgejieh/open-trestle/internal/memory"
+	"github.com/georgejieh/open-trestle/internal/wallclock"
 	"github.com/georgejieh/open-trestle/runtimeconfig"
 )
 
@@ -149,7 +150,10 @@ func rmiLoadOutput(t *testing.T, f *localModelFixture, path string) (runtimeconf
 	if err != nil {
 		t.Fatal(err)
 	}
-	loaded, err := runtimeconfig.LoadProtectedRetainedMemoryInput(context.Background(), path, scope, repository, policy, time.Now().UTC())
+	// The command dates the file with the clock that never goes back, so the
+	// file is read at that clock too: the system clock can be behind it for a
+	// moment after a correction.
+	loaded, err := runtimeconfig.LoadProtectedRetainedMemoryInput(context.Background(), path, scope, repository, policy, wallclock.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
