@@ -39,13 +39,18 @@ const AuthoredBudget = 5 * time.Minute
 
 const maxAuthoredBytes = 12 << 10
 
-// testFrameworks names the test framework of each format whose tests a
-// model-written check can add to.
+// testFrameworks names the test framework of each Go and Python format
+// whose tests a model-written check can add to.
 var testFrameworks = map[Format]string{FormatGoJSON: "go_test", FormatJUnit: "pytest", FormatUnittest: "unittest"}
 
 // AuthoredFramework returns the framework of the model-written checks that
 // can add to this check's tests, or "" when none can.
-func (c Check) AuthoredFramework() string { return testFrameworks[c.Format] }
+func (c Check) AuthoredFramework() string {
+	if c.Stack != "go" && c.Stack != "python" {
+		return ""
+	}
+	return testFrameworks[c.Format]
+}
 
 // Authored is one model-written test file: its framework, the
 // slash-separated folder of the finding it demonstrates, and its text.

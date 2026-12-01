@@ -78,6 +78,19 @@ func (h host) resolve(check Check) (string, toolchain, error) {
 			chain.readOnly = append(chain.readOnly, rustup)
 			chain.env = append(chain.env, "RUSTUP_HOME="+rustup)
 		}
+	case "csharp":
+		chain.env = []string{"DOTNET_CLI_HOME=$HOME", "NUGET_PACKAGES=$HOME/.nuget/packages", "DOTNET_CLI_TELEMETRY_OPTOUT=1",
+			"DOTNET_NOLOGO=1", "DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1"}
+	case "java":
+		// Java reads its home folder from the account, not $HOME.
+		chain.env = []string{"JAVA_TOOL_OPTIONS=-Duser.home=$HOME", "GRADLE_USER_HOME=$HOME/.gradle"}
+		if java := h.getenv("JAVA_HOME"); filepath.IsAbs(java) && isDir(java) {
+			chain.path = append(chain.path, filepath.Join(java, "bin"))
+			chain.readOnly = append(chain.readOnly, java)
+			chain.env = append(chain.env, "JAVA_HOME="+java)
+		}
+	case "php":
+		chain.env = []string{"COMPOSER_HOME=$HOME/.composer", "COMPOSER_DISABLE_NETWORK=1", "COMPOSER_NO_INTERACTION=1"}
 	}
 	return program, chain, nil
 }

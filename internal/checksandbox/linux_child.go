@@ -101,6 +101,9 @@ func runInSandbox(config childConfig) childStatus {
 	if config.Report != "" {
 		status.Report = readReport(filepath.Join(sandboxTemp, config.Report))
 	}
+	for _, report := range config.ExtraReports {
+		status.ExtraReports = append(status.ExtraReports, readReport(filepath.Join(sandboxTemp, report)))
+	}
 	return status
 }
 

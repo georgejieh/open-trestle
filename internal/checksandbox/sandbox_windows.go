@@ -164,6 +164,9 @@ func runContained(ctx context.Context, spec Spec, container *appContainer, appli
 	if spec.Report != "" {
 		result.Report = readRegularFile(filepath.Join(temporary, spec.Report))
 	}
+	for _, report := range spec.ExtraReports {
+		result.ExtraReports = append(result.ExtraReports, readRegularFile(filepath.Join(temporary, report)))
+	}
 	if !result.Succeeded() && deniedNullDevice(result) && nullDeviceClosed() {
 		return Result{}, unavailable("%s needs the NUL device, which grants nothing to sandboxed (AppContainer) processes on this system; only an administrator can change that", spec.Args[0])
 	}
@@ -177,6 +180,11 @@ func runContained(ctx context.Context, spec Spec, container *appContainer, appli
 func deniedNullDevice(result Result) bool {
 	if len(result.Stdout) != 0 || len(result.Report) != 0 {
 		return false
+	}
+	for _, report := range result.ExtraReports {
+		if len(report) != 0 {
+			return false
+		}
 	}
 	output := strings.ToLower(string(result.Stderr))
 	for _, text := range []string{"open nul: access is denied", "permission denied: 'nul'", "nul: access is denied", "nul: permission denied"} {
