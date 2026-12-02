@@ -48,6 +48,28 @@ func TestGoImportsResolveThroughModulesAndDeclaredPackageNames(t *testing.T) {
 	}
 }
 
+func TestEachImportGivesLinesAndTargets(t *testing.T) {
+	g := indexRepository(t, map[string]string{
+		"go.mod":          "module example.com/app\n",
+		"lib/api.go":      "package lib\n\nfunc Run() int { return 1 }\n",
+		"lib/api_test.go": "package lib\n",
+		"main.go":         "package main\n\nimport (\n\t\"errors\"\n\n\t\"example.com/app/lib\"\n)\n\nfunc main() {\n\t_ = errors.New(\"x\")\n\t_ = lib.Run()\n}\n",
+	})
+	var got []string
+	g.EachImport(func(i ResolvedImport) bool {
+		got = append(got, fmt.Sprintf("%s:%d %v", i.Path, i.Line, i.Files))
+		return true
+	})
+	if want := "[main.go:4 [] main.go:6 [lib/api.go]]"; fmt.Sprint(got) != want {
+		t.Fatalf("imports = %v, want %s", got, want)
+	}
+	calls := 0
+	g.EachImport(func(ResolvedImport) bool { calls++; return false })
+	if calls != 1 {
+		t.Fatalf("visit was called %d times after it returned false", calls)
+	}
+}
+
 func TestGoModulesLeftOutMakeCoverageIncomplete(t *testing.T) {
 	g := indexRepository(t, map[string]string{"go.mod": "go 1.22\n", "a.go": "package a\n"})
 	if c := g.Coverage(); c.Complete || c.Coverage.ModulesLeftOut != 1 {

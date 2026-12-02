@@ -12,6 +12,10 @@ All notable changes to released versions of Open Trestle will be documented in t
   Markdown print the key after the location, SARIF carries it as a partial fingerprint, and the
   review history keeps it. `trestle state` shows the folder and the counts. See
   [review state](docs/review-state.md).
+- `trestle codebase` shows the structure of a commit from the repository index: its modules and their
+  packages, the imports between them with levels and cycles, its generated, vendored and ignored
+  areas, and its CODEOWNERS owners, as text or as JSON. `.trestle/ignore` in the commit removes paths
+  from it. Nothing is run. See [codebase](docs/codebase.md).
 - Repository checks run the tests of C and C++ (CMake, a makefile's `test` or `check` target), C#,
   Java (Maven, Gradle), PHP (PHPUnit, a composer `test` script), Ruby (RSpec, `rake test`) and
   Swift, and the linters a repository configures for every launch language, including ESLint, tsc,
@@ -85,6 +89,11 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Changed
 
+- `trestle review` chooses what to review and says why: the branch when `HEAD` has commits since
+  its merge base with the default branch, otherwise the last commit. On the tip of the default
+  branch, or with no `main` or `master`, it reviews the last commit instead of stopping. `--branch`,
+  `--last-commit` and `--base REF [--head REF]` pick the kind yourself, and the review history keeps
+  it as `review_kind`. See [`trestle review`](docs/commands.md#trestle-review).
 - The terminal app, `trestle init` and the other terminal output use the web UI's colors: cyan for
   actions and magenta for work in progress. `trestle init` and the terminal app's empty home show
   the Open Trestle mark, and a review in the terminal app shows its stages as a row of segments.
@@ -125,6 +134,9 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Fixed
 
+- SARIF output reports a group of merged findings once, under the group's category and severity,
+  like the other formats. The other members' regions are `relatedLocations` and their rule IDs
+  are in `trestleMergedRuleIds`. See [SARIF output](docs/local-model-review.md#sarif-output).
 - Enter in an arrow-key menu of `trestle init` takes effect at once. It waited for the next key,
   which then went to the following question.
 - The command that `trestle doctor` gives to set a spending limit names the provider with

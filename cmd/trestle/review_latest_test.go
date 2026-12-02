@@ -132,7 +132,7 @@ func TestReviewWithoutAPathReviewsTheLatestChange(t *testing.T) {
 	if code != 4 || len(transport.requests) != 2 || !strings.HasPrefix(stdout, "status: findings\n") {
 		t.Fatalf("trestle review: exit=%d requests=%v\nstdout:\n%s\nstderr:\n%s", code, transport.requests, stdout, stderr)
 	}
-	for _, want := range []string{"Open Trestle · review the latest change", "Base: " + initShort(base) + " (merge base with main)", "Head: HEAD (" + initShort(head) + ")", "Changes: 2 commits", "A review sends the selected source to Ollama Cloud (https://ollama.com/v1).", "Review finished: 1 confirmed finding."} {
+	for _, want := range []string{"Open Trestle · review the latest change", "Reviewing: the commits on review since its merge base with main", "Chosen because HEAD has commits since its merge base with main. Others: --last-commit, --base A --head B", "Base: " + initShort(base) + " (merge base with main)", "Head: HEAD (" + initShort(head) + ")", "Changes: 2 commits", "A review sends the selected source to Ollama Cloud (https://ollama.com/v1).", "Review finished: 1 confirmed finding."} {
 		if !initHas(stderr, want) {
 			t.Fatalf("stderr lacks %q:\n%s", want, stderr)
 		}
@@ -143,6 +143,9 @@ func TestReviewWithoutAPathReviewsTheLatestChange(t *testing.T) {
 	review, ok := readLastReview(dir)
 	if !ok || review.Head != head || review.Base != base || review.Status != "findings" || review.Findings != 1 {
 		t.Fatalf("last review %+v %v; want head %s (the setup saved %s)", review, ok, head, savedHead)
+	}
+	if records := readReviewHistory(dir); len(records) != 1 || records[0].Review.Kind != reviewKindBranch {
+		t.Fatalf("history %+v, want one branch review", records)
 	}
 	if stringMustRead(t, filepath.Join(dir, "bootstrap.json")) != manifest {
 		t.Fatal("trestle review changed the saved setup")
@@ -197,13 +200,13 @@ func TestReviewExplainsWhatIsMissingBeforeSendingAnything(t *testing.T) {
 			t.Fatalf("exit=%d\n%s", code, stderr)
 		}
 	})
-	t.Run("nothing to review", func(t *testing.T) {
+	t.Run("root commit", func(t *testing.T) {
 		checkout := latestChangeCheckout(t)
 		latestChangeSetup(t, checkout)
 		transport := latestFixtureTransport(t)
 		checkoutGit(t, checkout, "checkout", "-q", "main")
 		code, stdout, stderr := runReviewCommand(t, checkout)
-		if code != 3 || stdout != "" || len(transport.requests) != 0 || !initHas(stderr, "Nothing to review: HEAD") || !initHas(stderr, "is already the merge base with main") {
+		if code != 3 || stdout != "" || len(transport.requests) != 0 || !initHas(stderr, "is the first commit in this repository, so there is no earlier commit to compare it with. Nothing was sent.") {
 			t.Fatalf("exit=%d requests=%v\n%s", code, transport.requests, stderr)
 		}
 	})
@@ -302,9 +305,9 @@ func TestDefaultBaseFollowsTheSelectedHead(t *testing.T) {
 	checkoutGit(t, repo, "checkout", "-q", "main")
 	checkoutGit(t, repo, "commit", "-q", "--allow-empty", "-m", "main moved")
 	main := checkoutGit(t, repo, "rev-parse", "HEAD")
-	base, label, head, _, code, problem := latestChange(ctx, latestReviewPrinter(ctx, io.Discard, repo), latestReviewOptions{head: "feature"})
-	if code != 0 || base != fork || label != "merge base with main" || head != "refs/heads/feature" {
-		t.Fatalf("review --head feature: base %s %q head %s (exit %d, %s), want base %s, not main %s", base, label, head, code, problem, fork, main)
+	choice, code, problem := latestChange(ctx, latestReviewPrinter(ctx, io.Discard, repo), latestReviewOptions{head: "feature"})
+	if code != 0 || choice.base != fork || choice.label != "merge base with main" || choice.head != "refs/heads/feature" || choice.kind != reviewKindBranch || choice.reason != "" {
+		t.Fatalf("review --head feature: %+v (exit %d, %s), want base %s, not main %s", choice, code, problem, fork, main)
 	}
 	// The wizard proposes the same base for --head.
 	result := runInitScript(t, repo, []string{"--no-input", "--directory", filepath.Join(t.TempDir(), "setup"), "--head", "refs/heads/feature"})
@@ -446,5 +449,297 @@ func TestReviewStopsWhenStandardInputCloses(t *testing.T) {
 	}
 	if entries := spendingMonthEntries(t, store); len(entries) != 1 || entries[0].RequestsSent == 0 {
 		t.Fatalf("ledger entries %+v, want the canceled review", entries)
+	}
+}
+
+// kindRepository is an empty repository whose first branch is named branch.
+func kindRepository(t *testing.T, branch string) string {
+	t.Helper()
+	repo := t.TempDir()
+	checkoutGit(t, repo, "init", "-q", "-b", branch)
+	return repo
+}
+
+// kindCommit makes an empty commit and returns its ID.
+func kindCommit(t *testing.T, repo, message string) string {
+	t.Helper()
+	checkoutGit(t, repo, "commit", "-q", "--allow-empty", "-m", message)
+	return checkoutGit(t, repo, "rev-parse", "HEAD")
+}
+
+// Each kind of review on its own repository: the base it compares with, the
+// kind and the reason given when no flag chose it.
+func TestLatestChangeChoosesTheKindOfReview(t *testing.T) {
+	const (
+		since   = "Chosen because HEAD has commits since its merge base with main."
+		noneNew = "Chosen because HEAD has no commits since its merge base with main."
+		noMain  = "Chosen because there is no main or master branch to compare with."
+	)
+	for name, test := range map[string]struct {
+		// prepare builds the repository and returns it with the base the
+		// review must compare with.
+		prepare func(t *testing.T) (repo, base string)
+		options latestReviewOptions
+		kind    string
+		reason  string
+		code    int
+		problem string
+	}{
+		"feature branch": {
+			prepare: func(t *testing.T) (string, string) {
+				repo := kindRepository(t, "main")
+				fork := kindCommit(t, repo, "fork point")
+				checkoutGit(t, repo, "checkout", "-q", "-b", "feature")
+				kindCommit(t, repo, "one")
+				kindCommit(t, repo, "two")
+				return repo, fork
+			},
+			kind:   reviewKindBranch,
+			reason: since,
+		},
+		"tip of main without origin": {
+			prepare: func(t *testing.T) (string, string) {
+				repo := kindRepository(t, "main")
+				first := kindCommit(t, repo, "first")
+				kindCommit(t, repo, "second")
+				return repo, first
+			},
+			kind:   reviewKindLastCommit,
+			reason: noneNew,
+		},
+		"main ahead of origin": {
+			prepare: func(t *testing.T) (string, string) {
+				repo := kindRepository(t, "main")
+				pushed := kindCommit(t, repo, "pushed")
+				checkoutGit(t, repo, "update-ref", "refs/remotes/origin/main", pushed)
+				kindCommit(t, repo, "not pushed")
+				return repo, pushed
+			},
+			kind:   reviewKindBranch,
+			reason: since,
+		},
+		"no main or master": {
+			prepare: func(t *testing.T) (string, string) {
+				repo := kindRepository(t, "trunk")
+				first := kindCommit(t, repo, "first")
+				kindCommit(t, repo, "second")
+				return repo, first
+			},
+			kind:   reviewKindLastCommit,
+			reason: noMain,
+		},
+		"detached HEAD": {
+			prepare: func(t *testing.T) (string, string) {
+				repo := kindRepository(t, "main")
+				fork := kindCommit(t, repo, "fork point")
+				checkoutGit(t, repo, "checkout", "-q", "-b", "feature")
+				kindCommit(t, repo, "work")
+				checkoutGit(t, repo, "checkout", "-q", "--detach", "feature")
+				return repo, fork
+			},
+			kind:   reviewKindBranch,
+			reason: since,
+		},
+		"root commit only": {
+			prepare: func(t *testing.T) (string, string) {
+				repo := kindRepository(t, "main")
+				kindCommit(t, repo, "only")
+				return repo, ""
+			},
+			code:    3,
+			problem: "is the first commit in this repository, so there is no earlier commit to compare it with",
+		},
+		"last commit of a merge uses the first parent": {
+			prepare: func(t *testing.T) (string, string) {
+				repo := kindRepository(t, "main")
+				kindCommit(t, repo, "start")
+				checkoutGit(t, repo, "checkout", "-q", "-b", "side")
+				kindCommit(t, repo, "side work")
+				checkoutGit(t, repo, "checkout", "-q", "main")
+				first := kindCommit(t, repo, "main work")
+				checkoutGit(t, repo, "merge", "-q", "--no-ff", "-m", "merge side", "side")
+				return repo, first
+			},
+			options: latestReviewOptions{lastCommit: true},
+			kind:    reviewKindLastCommit,
+		},
+		"two commits given": {
+			prepare: func(t *testing.T) (string, string) {
+				repo := kindRepository(t, "main")
+				start := kindCommit(t, repo, "start")
+				checkoutGit(t, repo, "update-ref", "refs/heads/start", start)
+				kindCommit(t, repo, "one")
+				kindCommit(t, repo, "two")
+				return repo, start
+			},
+			options: latestReviewOptions{base: "start"},
+			kind:    reviewKindCommits,
+		},
+		"--branch at the tip of main": {
+			prepare: func(t *testing.T) (string, string) {
+				repo := kindRepository(t, "main")
+				kindCommit(t, repo, "first")
+				kindCommit(t, repo, "second")
+				return repo, ""
+			},
+			options: latestReviewOptions{branch: true},
+			code:    3,
+			problem: "has no commits since its merge base with main, so the branch has no change of its own. Nothing was sent. Run trestle review --last-commit",
+		},
+		"--branch without main or master": {
+			prepare: func(t *testing.T) (string, string) {
+				repo := kindRepository(t, "trunk")
+				kindCommit(t, repo, "first")
+				kindCommit(t, repo, "second")
+				return repo, ""
+			},
+			options: latestReviewOptions{branch: true},
+			code:    3,
+			problem: "no main or master branch was found here",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx := t.Context()
+			repo, base := test.prepare(t)
+			choice, code, problem := latestChange(ctx, latestReviewPrinter(ctx, io.Discard, repo), test.options)
+			if code != test.code || !strings.Contains(problem, test.problem) || test.problem == "" && problem != "" {
+				t.Fatalf("exit %d, problem %q; want exit %d with %q", code, problem, test.code, test.problem)
+			}
+			if strings.Contains(strings.ToLower(problem), "nothing to review") {
+				t.Fatalf("problem %q says nothing to review", problem)
+			}
+			if choice.kind != test.kind || choice.reason != test.reason || choice.source.base != base {
+				t.Fatalf("kind %q, reason %q, base %s; want %q, %q, %s", choice.kind, choice.reason, choice.source.base, test.kind, test.reason, base)
+			}
+		})
+	}
+}
+
+// The kind is printed before the review; an automatic choice adds its reason
+// and the flags that pick another.
+func TestReviewKindIsPrintedWithTheReason(t *testing.T) {
+	ctx := t.Context()
+	repo := kindRepository(t, "main")
+	kindCommit(t, repo, "fork point")
+	checkoutGit(t, repo, "checkout", "-q", "-b", "feature/login")
+	kindCommit(t, repo, "work")
+	for name, test := range map[string]struct {
+		options latestReviewOptions
+		want    []string
+		absent  string
+	}{
+		"automatic branch": {
+			want: []string{"Reviewing: the commits on feature/login since its merge base with main", "Chosen because HEAD has commits since its merge base with main. Others: --last-commit, --base A --head B"},
+		},
+		"last commit": {
+			options: latestReviewOptions{lastCommit: true},
+			want:    []string{"Reviewing: the last commit, HEAD against its first parent"},
+			absent:  "Chosen because",
+		},
+		"two commits": {
+			options: latestReviewOptions{base: "main"},
+			want:    []string{"Reviewing: exactly the two commits below"},
+			absent:  "Chosen because",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var out bytes.Buffer
+			printer := latestReviewPrinter(ctx, &out, repo)
+			choice, code, problem := latestChange(ctx, printer, test.options)
+			if code != 0 {
+				t.Fatalf("exit %d: %s", code, problem)
+			}
+			printer.sayReviewKind(choice)
+			for _, want := range test.want {
+				if !initHas(out.String(), want) {
+					t.Fatalf("output lacks %q:\n%s", want, out.String())
+				}
+			}
+			if test.absent != "" && strings.Contains(out.String(), test.absent) {
+				t.Fatalf("a kind chosen by a flag printed a reason:\n%s", out.String())
+			}
+		})
+	}
+	// The other automatic choice names --branch among the others.
+	checkoutGit(t, repo, "checkout", "-q", "main")
+	kindCommit(t, repo, "second on main")
+	var out bytes.Buffer
+	printer := latestReviewPrinter(ctx, &out, repo)
+	choice, code, problem := latestChange(ctx, printer, latestReviewOptions{})
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, problem)
+	}
+	printer.sayReviewKind(choice)
+	if !initHas(out.String(), "Chosen because HEAD has no commits since its merge base with main. Others: --branch, --base A --head B") {
+		t.Fatalf("output lacks the last-commit reason:\n%s", out.String())
+	}
+}
+
+// --branch, --last-commit and --base exclude each other, and --head does not
+// pair with --last-commit.
+func TestReviewKindFlagsAreExclusive(t *testing.T) {
+	const one = "trestle review: give one of --branch, --last-commit or --base, not more."
+	for _, test := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--branch", "--last-commit"}, one},
+		{[]string{"--branch", "--base", "main"}, one},
+		{[]string{"--last-commit", "--base", "main"}, one},
+		{[]string{"--branch", "--last-commit", "--base", "main"}, one},
+		{[]string{"--last-commit", "--head", "feature"}, "trestle review: --last-commit reviews HEAD, so it cannot be combined with --head."},
+		{[]string{"--branch", "--head", "feature"}, ""},
+		{[]string{"--base", "main", "--head", "feature"}, ""},
+		{[]string{"--head", "feature"}, ""},
+		{[]string{"--last-commit"}, ""},
+	} {
+		var stdout, stderr bytes.Buffer
+		_, code, done := parseLatestReviewFlags(test.args, &stdout, &stderr)
+		if test.want == "" {
+			if code != 0 || done || stderr.Len() != 0 {
+				t.Fatalf("%v: exit %d, done %v, %s", test.args, code, done, stderr.String())
+			}
+			continue
+		}
+		if code != 2 || !done || stderr.String() != test.want+"\n" {
+			t.Fatalf("%v: exit %d, %q; want exit 2 with %q", test.args, code, stderr.String(), test.want)
+		}
+	}
+}
+
+// The saved review command's --base and --head are replaced, and added when
+// the saved command has none.
+func TestLatestReviewCommandSetsTheCommits(t *testing.T) {
+	for name, template := range map[string][]string{
+		"saved commits":    {"--checkout", "/repository", "--base", "old-base", "--head", "old-head", "--format", "text"},
+		"no saved commits": {"--checkout", "/repository", "--format", "text"},
+	} {
+		command := strings.Join(latestReviewCommand(template, "new-base", "new-head", latestReviewOptions{}), " ")
+		if strings.Contains(command, "old-") || strings.Count(command, "--base new-base") != 1 || strings.Count(command, "--head new-head") != 1 || strings.Count(command, "--base") != 1 || strings.Count(command, "--head") != 1 {
+			t.Fatalf("%s: %s", name, command)
+		}
+	}
+}
+
+// At the tip of the default branch with no origin, `trestle review` reviews
+// the last commit instead of stopping, and keeps the kind with the review.
+func TestReviewAtTheTipOfTheDefaultBranchReviewsTheLastCommit(t *testing.T) {
+	checkout := latestChangeCheckout(t)
+	dir := latestChangeSetup(t, checkout)
+	checkoutGit(t, checkout, "checkout", "-q", "main")
+	checkoutGit(t, checkout, "merge", "-q", "--ff-only", "review")
+	transport := latestFixtureTransport(t)
+	code, stdout, stderr := runReviewCommand(t, checkout, "--format", "json")
+	var result map[string]any
+	if code != 4 || len(transport.requests) != 2 || json.Unmarshal([]byte(stdout), &result) != nil || result["status"] != "findings" {
+		t.Fatalf("exit=%d requests=%v\nstdout:\n%s\nstderr:\n%s", code, transport.requests, stdout, stderr)
+	}
+	for _, want := range []string{"Reviewing: the last commit, HEAD against its first parent", "Chosen because HEAD has no commits since its merge base with main. Others: --branch, --base A --head B", "(first parent of HEAD)", "Changes: 1 commit"} {
+		if !initHas(stderr, want) {
+			t.Fatalf("stderr lacks %q:\n%s", want, stderr)
+		}
+	}
+	if records := readReviewHistory(dir); len(records) != 1 || records[0].Review.Kind != reviewKindLastCommit {
+		t.Fatalf("history %+v, want one last_commit review", records)
 	}
 }

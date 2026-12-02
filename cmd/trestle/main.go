@@ -63,6 +63,12 @@ func main() {
 		stop()
 		os.Exit(code)
 	}
+	if len(os.Args) >= 2 && os.Args[1] == "codebase" {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		code := runCodebase(ctx, os.Args[2:], os.Stdout, os.Stderr)
+		stop()
+		os.Exit(code)
+	}
 	if len(os.Args) >= 2 && os.Args[1] == "mcp" {
 		os.Exit(runMCP(os.Args[2:], os.Stdin, os.Stdout, os.Stderr))
 	}
@@ -149,6 +155,9 @@ func runWithContext(ctx context.Context, args []string, stdout, stderr io.Writer
 	}
 	if len(args) >= 1 && args[0] == "profile" {
 		return runProfile(ctx, args[1:], stdout, stderr)
+	}
+	if len(args) >= 1 && args[0] == "codebase" {
+		return runCodebase(ctx, args[1:], stdout, stderr)
 	}
 	if len(args) >= 1 && args[0] == "doctor" {
 		return runDoctor(ctx, args[1:], stdout, stderr)
@@ -321,6 +330,7 @@ var trestleCommandGroups = []struct {
 		{"admin", "The daemon's runtime status", writeAdminUsage},
 		{"index", "The repository index", writeIndexUsage},
 		{"profile", "Languages, tests and CI checks", writeProfileUsage},
+		{"codebase", "Modules, imports, areas and owners", writeCodebaseUsage},
 		{"version", "The version, in one line", func(w io.Writer) { fmt.Fprintln(w, "usage: trestle version   (or trestle --version)") }},
 		{"build-info", "The build's source identity, as JSON", func(w io.Writer) { fmt.Fprintln(w, "usage: trestle build-info") }},
 	}},

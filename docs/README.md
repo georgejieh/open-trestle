@@ -27,6 +27,7 @@ what is out of scope.
 - [Local-first bootstrap](local-first-bootstrap.md): `trestle setup bootstrap` for a review with models on your machine.
 - [Model catalog](model-catalog.md): how setup learns model facts.
 - [Repository index](repository-index.md): `trestle index`, the map and the context a review reads from it.
+- [Codebase](codebase.md): `trestle codebase`, the modules of a commit, the imports between them, its generated, vendored and ignored areas, and its owners.
 - [Repository checks](repository-checks.md): run the repository's own tests in a sandbox during a review.
 - [Review feedback](local-feedback.md): record notes on a past review for later reviews to use.
 - Static local Git commands: [inspect](local-git-inspect.md), [change](local-git-change.md) and [debug-output review](local-git-review.md).

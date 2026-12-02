@@ -549,15 +549,21 @@ commits again on every run, so a setup keeps working after the commits saved at
 setup time are rewritten or garbage-collected. It says what it compares and
 where the source goes before it sends anything.
 
-- The head is `HEAD`, the commit checked out now. The base is the newest commit
-  that `HEAD` shares with the default branch, as your repository or `origin`
-  has it, whichever is newer: one `git merge-base HEAD main origin/main`. A
-  local `main` that is behind `origin` therefore does not pull commits that are
+- When `HEAD`, the commit checked out now, has commits since its merge base
+  with the default branch, it reviews the branch: `HEAD` against the newest
+  commit it shares with the default branch, as your repository or `origin` has
+  it, whichever is newer: one `git merge-base HEAD main origin/main`. A local
+  `main` that is behind `origin` therefore does not pull commits that are
   already upstream into the review. On the default branch itself, the base is
   `origin`'s copy, so your unpushed commits are the change. The default branch
   is the one `origin/HEAD` names, otherwise `main`, otherwise `master`.
-  `--base REF` and `--head REF` pick exact commits, and with `--head REF` alone
-  the base is the newest commit that REF shares with the default branch.
+- Otherwise, for example on the default branch with nothing new on it or in a
+  repository with no `main` or `master`, it reviews the last commit: `HEAD`
+  against its first parent. It prints which one it chose, why, and the flags
+  that pick another.
+- `--branch` and `--last-commit` pick the kind yourself. `--base REF` and
+  `--head REF` pick exact commits, and with `--head REF` alone the base is the
+  newest commit that REF shares with the default branch.
 - When you have uncommitted changes or untracked files, the review says that
   they are not included and that committing them will include them. It writes
   nothing into your repository and does not fetch.
@@ -568,7 +574,8 @@ where the source goes before it sends anything.
   lists what it returns. For example, a review blocked by a confirmed medium,
   high or critical finding exits `4`.
 - Nothing is sent when the repository has no setup (run `trestle init`), when
-  there is no committed change to review, or when no API key is found
+  `HEAD` is the first commit and has nothing to compare with, or when no API
+  key is found
   (`trestle keys set NAME`). In each case, `trestle review` says so and exits
   `3`.
 

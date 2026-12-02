@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -39,23 +40,34 @@ func buildModelReviewSARIF(report localreview.Report) (sarifLog, error) {
 func buildModelReviewSARIFWithContributors(report localreview.Report, contributors map[string][]string, keys map[string]string) (sarifLog, error) {
 	rules := map[string]sarifRule{}
 	results := make([]sarifResult, 0, len(report.Findings))
-	// order keeps each placed result's rank and whether it is a merged
-	// duplicate, for the rank ordering below.
-	type rankOrder struct {
-		rank      int
-		duplicate bool
-	}
-	order := make([]rankOrder, 0, len(report.Findings))
+	// order keeps each placed result's rank, for the rank ordering below.
+	order := make([]int, 0, len(report.Findings))
 	var unplaced []sarifNotification
+	// A merged group is one result: its representative, in the group's
+	// category, with the other members as related locations.
+	groups := map[string]localreview.MergedFinding{}
+	for _, group := range report.Ranked {
+		groups[group.Finding.Identity] = group
+	}
+	byIdentity := make(map[string]localreview.ReportFinding, len(report.Findings))
 	for _, finding := range report.Findings {
+		byIdentity[finding.Identity] = finding
+	}
+	for _, finding := range report.Findings {
+		if finding.DuplicateOf != "" {
+			continue
+		}
+		group, merged := groups[finding.Identity]
+		if merged {
+			finding.Category = group.Finding.Category
+		}
 		level, err := diagnosticSARIFLevel(finding.Severity)
 		if err != nil {
 			return sarifLog{}, err
 		}
-		ruleID := modelReviewUncategorizedRule
+		ruleID := modelReviewRuleID(finding.Category)
 		description := "Independently verified finding"
 		if finding.Category != "" {
-			ruleID = modelReviewRulePrefix + finding.Category
 			description = "Independently verified " + finding.Category + " finding"
 		}
 		properties := sarifResultProperties{
@@ -92,23 +104,21 @@ func buildModelReviewSARIFWithContributors(report localreview.Report, contributo
 			unplaced = append(unplaced, *notification)
 			continue
 		}
+		if merged {
+			result.RelatedLocations, result.Properties.MergedRuleIDs = mergedMembers(group, byIdentity, ruleID)
+		}
 		rules[ruleID] = sarifRule{ID: ruleID, ShortDescription: sarifMessage{Text: description}, DefaultConfiguration: sarifConfiguration{Level: "warning"}}
 		results = append(results, *result)
-		order = append(order, rankOrder{rank: finding.Rank, duplicate: finding.DuplicateOf != ""})
+		order = append(order, finding.Rank)
 	}
-	// Results are in rank order, a merged duplicate after its representative;
-	// equal ranks keep the location order.
+	// Results are in rank order; equal ranks keep the location order.
 	indices := make([]int, len(results))
 	for index := range indices {
 		indices[index] = index
 	}
 	sort.SliceStable(indices, func(i, j int) bool {
-		x, y := order[indices[i]], order[indices[j]]
-		if x.rank != y.rank {
-			return x.rank < y.rank
-		}
-		if x.duplicate != y.duplicate {
-			return !x.duplicate
+		if x, y := order[indices[i]], order[indices[j]]; x != y {
+			return x < y
 		}
 		a, b := results[indices[i]], results[indices[j]]
 		ap, bp := a.Locations[0].PhysicalLocation, b.Locations[0].PhysicalLocation
@@ -180,6 +190,47 @@ func buildModelReviewSARIFWithContributors(report localreview.Report, contributo
 		Results:     results, Properties: properties,
 	}}}
 	return log, nil
+}
+
+func modelReviewRuleID(category string) string {
+	if category == "" {
+		return modelReviewUncategorizedRule
+	}
+	return modelReviewRulePrefix + category
+}
+
+// mergedMembers describes the findings merged into a group's representative:
+// the head regions of the members other than the representative that have one,
+// and the rule IDs that any member, the representative included, was reported
+// under, other than the result's own. A member on removed base lines with no
+// head line beside them has no region, but keeps its rule ID.
+func mergedMembers(group localreview.MergedFinding, byIdentity map[string]localreview.ReportFinding, ruleID string) ([]sarifLocation, []string) {
+	var related []sarifLocation
+	var ruleIDs []string
+	for _, contributor := range group.Contributors {
+		member, ok := byIdentity[contributor.Identity]
+		if !ok {
+			continue
+		}
+		if memberRule := modelReviewRuleID(member.Category); memberRule != ruleID && !slices.Contains(ruleIDs, memberRule) {
+			ruleIDs = append(ruleIDs, memberRule)
+		}
+		if member.DuplicateOf == "" {
+			continue
+		}
+		start, end := member.StartLine, member.EndLine
+		if member.Side != diagnostics.LineSideHead {
+			start, end = member.HeadLine, member.HeadLine
+		}
+		if start == 0 {
+			continue
+		}
+		related = append(related, sarifLocation{PhysicalLocation: sarifPhysicalLocation{
+			ArtifactLocation: sarifArtifactLocation{URI: sarifArtifactURI(member.Path)},
+			Region:           sarifRegion{StartLine: int(start), EndLine: int(end)},
+		}})
+	}
+	return related, ruleIDs
 }
 
 // withUnplacedFindings adds the notifications of verified findings that have no

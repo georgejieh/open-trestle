@@ -20,23 +20,34 @@ import (
 )
 
 // `trestle review` with no fixture path reviews the latest change in the
-// repository `trestle init` set up: HEAD against its merge base with the
-// default branch. It finds the setup folder the way `trestle init` does,
-// takes the saved review command's route inventory, runtime policy, scope
-// labels, egress and timeout, and replaces only the two commits, which are
-// picked again on every run. The review itself is the unchanged
-// `trestle local-git model-review` path, so its egress, secret-scanning and
-// spending-limit behaviour and messages are exactly that command's.
+// repository `trestle init` set up. It finds the setup folder the way
+// `trestle init` does, takes the saved review command's route inventory,
+// runtime policy, scope labels, egress and timeout, and sets only the two
+// commits, which are picked again on every run. The review itself is the
+// unchanged `trestle local-git model-review` path, so its egress,
+// secret-scanning and spending-limit behaviour and messages are exactly that
+// command's.
 //
-// Which commits:
-//   - head: HEAD, the commit checked out now (--head REF picks another);
-//   - base: the newest commit the head shares with the default branch, as
-//     this repository has it or as origin has it, whichever is newer (git
-//     merge-base HEAD BRANCH origin/BRANCH). The default branch is the one origin/HEAD
-//     names, else main, else master. --base REF picks the base exactly.
+// Which commits, by kind of review:
+//   - branch (--branch): HEAD, or --head REF, against the newest commit it
+//     shares with the default branch, as this repository has it or as origin
+//     has it, whichever is newer (git merge-base HEAD BRANCH origin/BRANCH).
+//     The default branch is the one origin/HEAD names, else main, else master.
+//   - last commit (--last-commit): HEAD against its first parent.
+//   - commits (--base REF): exactly --base and --head, which defaults to HEAD.
+//
+// With no kind given it is the branch when HEAD has commits since that merge
+// base, and otherwise the last commit, when HEAD has a parent.
 //
 // Uncommitted changes are never included and nothing is written into the
 // repository.
+
+// The kinds of review `trestle review` runs, as the review history names them.
+const (
+	reviewKindBranch     = "branch"
+	reviewKindLastCommit = "last_commit"
+	reviewKindCommits    = "commits"
+)
 
 // defaultSetupDirectory is the setup folder `trestle init` proposes for a
 // checkout: ~/.local/state/open-trestle/<folder name>-<8 hex characters of
@@ -195,6 +206,9 @@ type latestReviewOptions struct {
 	profile, specialists  string
 	maxSpecialists        string
 	exitPolicy            string
+	// branch and lastCommit pick the kind of review; with neither and no
+	// base it is chosen automatically.
+	branch, lastCommit bool
 	// all lists every confirmed finding in text and Markdown output.
 	all bool
 	// verbose adds the internal tokens to text output.
@@ -214,7 +228,9 @@ type latestReviewOptions struct {
 }
 
 // latestReviewCommand is the saved review command with fresh commits and the
-// operator's pass-through flags; every other argument stays as saved.
+// operator's pass-through flags; every other argument stays as saved. The
+// commits replace a saved --base and --head, or are added when the saved
+// command has none.
 func latestReviewCommand(template []string, base, head string, options latestReviewOptions) []string {
 	replace := map[string]string{"--base": base, "--head": head}
 	if options.format != "" {
@@ -237,7 +253,7 @@ func latestReviewCommand(template []string, base, head string, options latestRev
 		}
 		args = append(args, flag, value)
 	}
-	for _, flag := range []string{"--format", "--timeout"} {
+	for _, flag := range []string{"--base", "--head", "--format", "--timeout"} {
 		if value, ok := replace[flag]; ok {
 			args = append(args, flag, value)
 		}
@@ -304,8 +320,12 @@ func readReviewNote(text, path string) (string, error) {
 }
 
 func writeLatestReviewUsage(w io.Writer) {
-	fmt.Fprintln(w, "usage: trestle review [--format text|json|sarif|markdown] [--all] [--verbose] [--timeout DURATION] [--profile ID | --specialists auto|none|ID[,ID...] [--max-specialists N]] [--exit-code-policy default|findings|strict|always-zero] [--base REF] [--head REF] [--checks|--no-checks] [--model-checks] [--note TEXT | --note-file PATH] [--directory PATH] [--stop-on-stdin-close]")
-	fmt.Fprintln(w, "       review the latest change (HEAD against its merge base with the default branch) with the setup trestle init made; see docs/getting-started.md")
+	fmt.Fprintln(w, "usage: trestle review [--format text|json|sarif|markdown] [--all] [--verbose] [--timeout DURATION] [--profile ID | --specialists auto|none|ID[,ID...] [--max-specialists N]] [--exit-code-policy default|findings|strict|always-zero] [--branch [--head REF] | --last-commit | --base REF [--head REF]] [--checks|--no-checks] [--model-checks] [--note TEXT | --note-file PATH] [--directory PATH] [--stop-on-stdin-close]")
+	fmt.Fprintln(w, "       review the latest change with the setup trestle init made; see docs/getting-started.md")
+	fmt.Fprintln(w, "       --branch: HEAD against its merge base with the default branch")
+	fmt.Fprintln(w, "       --last-commit: HEAD against its first parent")
+	fmt.Fprintln(w, "       --base REF [--head REF]: exactly these two commits")
+	fmt.Fprintln(w, "       with none of them: the branch when HEAD has commits since that merge base, else the last commit")
 	fmt.Fprintln(w, "       trestle review <path>   (review a local fixture file)")
 }
 
@@ -317,6 +337,8 @@ func parseLatestReviewFlags(args []string, stdout, stderr io.Writer) (latestRevi
 	for name, target := range map[string]*string{"directory": &options.directory, "base": &options.base, "head": &options.head, "format": &options.format, "timeout": &options.timeout, "profile": &options.profile, "specialists": &options.specialists, "max-specialists": &options.maxSpecialists, "exit-code-policy": &options.exitPolicy, "note": &options.note, "note-file": &options.noteFile} {
 		flags.StringVar(target, name, "", name)
 	}
+	flags.BoolVar(&options.branch, "branch", false, "branch")
+	flags.BoolVar(&options.lastCommit, "last-commit", false, "last-commit")
 	flags.BoolVar(&options.all, "all", false, "all")
 	flags.BoolVar(&options.verbose, "verbose", false, "verbose")
 	flags.BoolVar(&options.checks, "checks", false, "checks")
@@ -345,6 +367,20 @@ func parseLatestReviewFlags(args []string, stdout, stderr io.Writer) (latestRevi
 	if flags.NArg() != 0 {
 		fmt.Fprintf(stderr, "trestle review: unexpected argument %q; give either one fixture path or flags.\n", flags.Arg(0))
 		writeLatestReviewUsage(stderr)
+		return options, 2, true
+	}
+	kinds := 0
+	for _, given := range []bool{options.branch, options.lastCommit, seen["base"]} {
+		if given {
+			kinds++
+		}
+	}
+	if kinds > 1 {
+		fmt.Fprintln(stderr, "trestle review: give one of --branch, --last-commit or --base, not more.")
+		return options, 2, true
+	}
+	if options.lastCommit && seen["head"] {
+		fmt.Fprintln(stderr, "trestle review: --last-commit reviews HEAD, so it cannot be combined with --head.")
 		return options, 2, true
 	}
 	if options.checks && options.noChecks {
@@ -380,44 +416,115 @@ func latestReviewPrinter(ctx context.Context, w io.Writer, checkout string) *ini
 	return printer
 }
 
+// latestSelection is the change latestChange picked: the two commits, the
+// base's label for printSelection, and the kind of review. reason says why
+// the kind was chosen when no flag chose it.
+type latestSelection struct {
+	base, label, head string
+	source            localCheckoutSource
+	kind, reason      string
+}
+
 // latestChange picks the two commits of the latest change, or explains why
-// there is nothing to review. code is the exit code for a problem.
-func latestChange(ctx context.Context, w *initWizard, options latestReviewOptions) (base, label, head string, source localCheckoutSource, code int, problem string) {
-	head = "HEAD"
+// there is nothing to send. code is the exit code for a problem.
+func latestChange(ctx context.Context, w *initWizard, options latestReviewOptions) (choice latestSelection, code int, problem string) {
+	choice.head = "HEAD"
 	if options.head != "" {
 		value, err := initNormalizeSelection(ctx, w.checkout, options.head)
 		if err != nil {
-			return "", "", "", source, 2, "--head: " + err.Error()
+			return latestSelection{}, 2, "--head: " + err.Error()
 		}
-		head = value
+		choice.head = value
 	}
-	if options.base != "" {
+	switch {
+	case options.base != "":
 		value, err := initNormalizeSelection(ctx, w.checkout, options.base)
 		if err != nil {
-			return "", "", "", source, 2, "--base: " + err.Error()
+			return latestSelection{}, 2, "--base: " + err.Error()
 		}
-		base = value
-	} else {
-		base, label = initDefaultMergeBase(ctx, w.checkout, head)
-		if base == "" {
-			return "", "", "", source, 3, "no main or master branch was found here (locally or on origin), so there is no default branch to compare against. Pass --base REF, for example --base main."
+		choice.base, choice.kind = value, reviewKindCommits
+	case options.lastCommit:
+		return lastCommitChange(ctx, w, choice)
+	default:
+		choice.kind = reviewKindBranch
+		choice.base, choice.label = initDefaultMergeBase(ctx, w.checkout, choice.head)
+		if !options.branch && options.head == "" {
+			if choice.base == "" {
+				choice.reason = "Chosen because there is no main or master branch to compare with."
+				return lastCommitChange(ctx, w, choice)
+			}
+			if gitRevParse(ctx, w.checkout, choice.base) == gitRevParse(ctx, w.checkout, choice.head) {
+				choice.reason = fmt.Sprintf("Chosen because HEAD has no commits since %s.", mergeBaseText(choice))
+				return lastCommitChange(ctx, w, choice)
+			}
+			choice.reason = fmt.Sprintf("Chosen because HEAD has commits since %s.", mergeBaseText(choice))
+		}
+		if choice.base == "" {
+			return latestSelection{}, 3, "no main or master branch was found here (locally or on origin), so there is no default branch to compare against. Pass --base REF, for example --base main, or --last-commit."
 		}
 	}
-	source, problem = w.resolvePair(base, head)
+	choice.source, problem = w.resolvePair(choice.base, choice.head)
 	if problem == "" {
-		return base, label, head, source, 0, ""
+		return choice, 0, ""
 	}
 	if options.base == "" && options.head == "" && strings.Contains(problem, "same commit") {
-		if label == "" {
-			label = "tip of the default branch"
-		}
-		return "", "", "", source, 3, fmt.Sprintf("nothing to review: HEAD (%s) is already the %s, so there is no committed change on it. Commit your change and run trestle review again, or pass --base REF.", initShort(strings.TrimSpace(gitRevParse(ctx, w.checkout, "HEAD"))), label)
+		return latestSelection{}, 3, fmt.Sprintf("HEAD (%s) has no commits since %s, so the branch has no change of its own. Nothing was sent. Run trestle review --last-commit to review its last commit, or pass --base REF.", initShort(strings.TrimSpace(gitRevParse(ctx, w.checkout, "HEAD"))), mergeBaseText(choice))
 	}
 	code = 2
 	if options.base == "" && options.head == "" {
 		code = 3
 	}
-	return "", "", "", source, code, problem
+	return latestSelection{}, code, problem
+}
+
+// mergeBaseText names the base of a branch review in a sentence.
+func mergeBaseText(choice latestSelection) string {
+	if choice.label == "" {
+		return choice.base
+	}
+	return "its " + choice.label
+}
+
+// lastCommitChange completes choice as HEAD against its first parent, or
+// explains that HEAD has no parent.
+func lastCommitChange(ctx context.Context, w *initWizard, choice latestSelection) (latestSelection, int, string) {
+	choice.kind, choice.label = reviewKindLastCommit, "first parent of HEAD"
+	head, _, err := initGit(ctx, w.checkout, "rev-parse", "--verify", "--quiet", "--end-of-options", "HEAD^{commit}")
+	if err != nil {
+		return latestSelection{}, 3, "this repository has no commits yet. Nothing was sent. Commit your change and run trestle review again."
+	}
+	parent, _, err := initGit(ctx, w.checkout, "rev-parse", "--verify", "--quiet", "--end-of-options", "HEAD^1^{commit}")
+	if err != nil {
+		return latestSelection{}, 3, fmt.Sprintf("HEAD (%s) is the first commit in this repository, so there is no earlier commit to compare it with. Nothing was sent.", initShort(head))
+	}
+	choice.base = parent
+	var problem string
+	if choice.source, problem = w.resolvePair(choice.base, choice.head); problem != "" {
+		return latestSelection{}, 3, problem
+	}
+	return choice, 0, ""
+}
+
+// sayReviewKind says what kind of review runs and, when it was chosen
+// automatically, why and which flags pick another.
+func (w *initWizard) sayReviewKind(choice latestSelection) {
+	subject := choice.head
+	if branch := reviewedBranch(w.ctx, w.checkout, choice.head); branch != "" {
+		subject = branch
+	}
+	others := "--branch, --base A --head B"
+	switch choice.kind {
+	case reviewKindBranch:
+		w.say("  Reviewing:  the commits on %s since %s", subject, mergeBaseText(choice))
+		others = "--last-commit, --base A --head B"
+	case reviewKindLastCommit:
+		w.say("  Reviewing:  the last commit, HEAD against its first parent")
+	default:
+		w.say("  Reviewing:  exactly the two commits below")
+	}
+	if choice.reason != "" {
+		w.say("  %s Others: %s", choice.reason, others)
+	}
 }
 
 // reviewedBranch names the branch that head, a selection of latestChange, is
@@ -549,6 +656,8 @@ type latestChangeRun struct {
 	base, head string
 	// branch is the reviewed branch, or empty.
 	branch string
+	// kind is the kind of review, such as reviewKindBranch.
+	kind string
 	// recordID names the review in the history, when it was kept.
 	recordID string
 }
@@ -557,13 +666,15 @@ func runLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, o
 	code, ran := 0, false
 	defer func() { run.code, run.ran = code, ran }()
 	w.say("%s", w.style.paint(initToneHeading, "Open Trestle · review the latest change"))
-	base, label, head, source, code, problem := latestChange(ctx, w, options)
+	choice, code, problem := latestChange(ctx, w, options)
 	if problem != "" {
 		w.say("  %s %s", w.wait, strings.ToUpper(problem[:1])+problem[1:])
 		return
 	}
-	run.branch = reviewedBranch(ctx, w.checkout, head)
-	w.printSelection(base, label, head, source, initSummarizeChange(ctx, w.checkout, source.base, source.head))
+	source := choice.source
+	run.branch, run.kind = reviewedBranch(ctx, w.checkout, choice.head), choice.kind
+	w.sayReviewKind(choice)
+	w.printSelection(choice.base, choice.label, choice.head, source, initSummarizeChange(ctx, w.checkout, source.base, source.head))
 	if missing := missingReviewKeys(repo.setup); len(missing) != 0 {
 		for _, name := range missing {
 			w.say("  %s No API key for %s: it is not set in this shell and no key is saved for it. Nothing was sent. Save it once (the input is hidden), or export it without showing it:", w.bad, name)
@@ -635,7 +746,7 @@ func runLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, o
 		recordLastReview(ctx, repo.directory, lastReview{Status: outcome.status, Findings: outcome.findings, Base: source.base, Head: source.head})
 		if outcome.view != nil {
 			kept := appReview(outcome.view, source.base, source.head)
-			kept.Note, kept.Branch = options.note, run.branch
+			kept.Note, kept.Branch, kept.Kind = options.note, run.branch, run.kind
 			id, err := recordReviewHistory(ctx, repo.directory, kept)
 			if err != nil {
 				w.say("  %s The review could not be kept in this repository's review history (%v).", w.wait, err)
