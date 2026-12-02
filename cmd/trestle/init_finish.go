@@ -1066,7 +1066,7 @@ func (w *initWizard) review(command []string) int {
 	var outcome modelReviewOutcome
 	// The transcript is shown after the review, so progress goes to the terminal.
 	progress := startReviewProgress(w.errOut)
-	code := runLocalGitModelReviewObserved(withReviewProgress(w.ctx, progress), command[3:], io.MultiWriter(&out, transcript), transcript, func(result modelReviewOutcome) { outcome = result })
+	code := runLocalGitModelReviewObserved(withReviewProgress(w.ctx, progress), command[3:], io.MultiWriter(&out, transcript), transcript, func(result modelReviewOutcome) map[string]string { outcome = result; return nil })
 	progress.stop()
 	if outcome.status != "" {
 		values := map[string]string{}

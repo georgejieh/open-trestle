@@ -6,6 +6,12 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Added
 
+- `trestle review` gives each confirmed finding a key, such as `F-3f9a2c71b0d4`, that later reviews
+  of the repository keep for the same defect, and tracks each finding as open, gone or not
+  reported in a private folder that all setups and clones of the repository share. Text and
+  Markdown print the key after the location, SARIF carries it as a partial fingerprint, and the
+  review history keeps it. `trestle state` shows the folder and the counts. See
+  [review state](docs/review-state.md).
 - `trestle codebase` shows the structure of a commit from the repository index: its modules and their
   packages, the imports between them with levels and cycles, its generated, vendored and ignored
   areas, and its CODEOWNERS owners, as text or as JSON. `.trestle/ignore` in the commit removes paths

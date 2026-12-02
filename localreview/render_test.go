@@ -78,3 +78,18 @@ func TestFindingSectionsHideLowerSeverityBehindAShownFinding(t *testing.T) {
 		t.Fatalf("pre-existing medium with low findings: confirmed=%d pre-existing=%d hidden=%d", len(confirmed), len(preExisting), hidden)
 	}
 }
+
+// A tracked finding's key follows its location in text and Markdown, and a
+// finding without one shows none.
+func TestFindingKeysFollowTheLocation(t *testing.T) {
+	ranked := rankedLow(2)
+	options := RenderOptions{Keys: map[string]string{ranked[0].Finding.Identity: "F-0123456789ab"}}
+	text := FindingsText(ranked, options, nil)
+	if !strings.Contains(text, "\nkey: F-0123456789ab\nmessage: "+ranked[0].Finding.Claim+"\n") || strings.Count(text, "key: ") != 1 {
+		t.Fatalf("text:\n%s", text)
+	}
+	markdown := FindingsMarkdown(ranked, options, nil)
+	if !strings.Contains(markdown, "a.go:1-1`, `F-0123456789ab`, style)") || strings.Count(markdown, "F-") != 1 {
+		t.Fatalf("Markdown:\n%s", markdown)
+	}
+}

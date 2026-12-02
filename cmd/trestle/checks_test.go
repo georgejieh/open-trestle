@@ -284,7 +284,7 @@ func TestCheckRegressionsBlockAReviewSet(t *testing.T) {
 	if err != nil || !bytes.Contains(markdown, []byte("### Check regressions")) || !bytes.Contains(markdown, []byte("- `go test ./calc`: `calc.TestDivide`\n")) {
 		t.Fatalf("Markdown: %v\n%s", err, markdown)
 	}
-	sarif, err := encodeModelReviewSetSARIF(set)
+	sarif, err := encodeModelReviewSetSARIF(set, nil)
 	if err != nil || !bytes.Contains(sarif, []byte(`{"level":"error","message":{"text":"Check regression (source: repository check, not a model finding): go test ./calc: calc.TestDivide passed on base and failed on head."}}`)) || !bytes.Contains(sarif, []byte(`"trestleCheckRegressions":{"source":"repository_check","count":1,`)) {
 		t.Fatalf("SARIF: %v\n%s", err, sarif)
 	}
@@ -293,7 +293,7 @@ func TestCheckRegressionsBlockAReviewSet(t *testing.T) {
 	if text, err := renderModelReviewSetText(set, localreview.RenderOptions{}); err != nil || !bytes.Contains(text, []byte("check regressions: the model review did not finish")) {
 		t.Fatalf("unfinished text: %v\n%s", err, text)
 	}
-	if sarif, err := encodeModelReviewSetSARIF(set); err != nil || !bytes.Contains(sarif, []byte("Check regression (source: repository check")) {
+	if sarif, err := encodeModelReviewSetSARIF(set, nil); err != nil || !bytes.Contains(sarif, []byte("Check regression (source: repository check")) {
 		t.Fatalf("unfinished SARIF lost the regression: %v\n%s", err, sarif)
 	}
 }

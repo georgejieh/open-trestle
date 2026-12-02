@@ -57,6 +57,29 @@ func (g *Graph) Definitions(name string) []Symbol {
 	return out
 }
 
+// DefinitionAt returns the innermost definition of a file whose lines hold
+// line, or false when none does.
+func (g *Graph) DefinitionAt(filePath string, line int) (Symbol, bool) {
+	file, ok := g.byPath[filePath]
+	if !ok {
+		return Symbol{}, false
+	}
+	f := g.files[file]
+	best, bestSpan := int32(-1), int32(0)
+	for i := f.defs.start; i < f.defs.end; i++ {
+		start, end := g.defs[i].rng.lines()
+		// Definitions are in tree order, so of two with one span the later is
+		// the inner.
+		if int(start) <= line && line <= int(end) && (best < 0 || end-start <= bestSpan) {
+			best, bestSpan = i, end-start
+		}
+	}
+	if best < 0 {
+		return Symbol{}, false
+	}
+	return g.symbol(best), true
+}
+
 // Files returns every file of the graph in tree order.
 func (g *Graph) Files() []FileEntry {
 	out := make([]FileEntry, len(g.files))

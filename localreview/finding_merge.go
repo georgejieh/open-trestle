@@ -100,7 +100,7 @@ type MergedFinding struct {
 	Rank int
 
 	origin int
-	tokens defectStatement
+	tokens DefectStatement
 	labels map[string]bool
 	// stage is the near-identical group of the representative.
 	stage int
@@ -202,10 +202,10 @@ func MergedDuplicates(findings []MergedFinding) int {
 //   - they have the same path and side (base and head line numbers are
 //     different coordinates and never merge);
 //   - the finding's line range overlaps the group representative's range;
-//   - their categories are the same or compatible (see compatibleCategories);
+//   - their categories are the same or compatible (see CompatibleCategories);
 //   - their defect statements (title and claim) are near-identical once
 //     normalized: at least four fifths of their combined distinctive words are
-//     shared (see defectStatementTokens).
+//     shared (see DefectStatementTokens).
 //
 // The second pass merges the groups of the first whose representatives are
 // paraphrases of one defect at one place (sameDefectLocation and
@@ -261,7 +261,7 @@ func deduplicateFindings(origins []FindingOrigin, rule mergeRule) []MergedFindin
 		ordered := append([]ReportFinding(nil), origin.Findings...)
 		sort.SliceStable(ordered, func(i, j int) bool { return locationLess(ordered[i], ordered[j]) })
 		for _, finding := range ordered {
-			tokens := defectStatementTokens(finding.Title, finding.Claim)
+			tokens := DefectStatementTokens(finding.Title, finding.Claim)
 			contributor := FindingContributor{Origin: origin.Label, Identity: finding.Identity, Severity: finding.Severity, StartLine: finding.StartLine, EndLine: finding.EndLine, Side: finding.Side, PreExisting: finding.PreExisting, UnprovenOrigin: finding.UnprovenOrigin, Title: finding.Title, Claim: finding.Claim, order: order}
 			order++
 			var group *MergedFinding
@@ -269,7 +269,7 @@ func deduplicateFindings(origins []FindingOrigin, rule mergeRule) []MergedFindin
 				representative := candidate.Finding
 				if representative.Path == finding.Path && representative.Side == finding.Side &&
 					finding.StartLine <= representative.EndLine && representative.StartLine <= finding.EndLine &&
-					compatibleCategories(representative.Category, finding.Category) && (rule == currentMerge || !crossesSecurity(representative.Category, finding.Category)) && nearIdentical(candidate.tokens, tokens) {
+					CompatibleCategories(representative.Category, finding.Category) && (rule == currentMerge || !crossesSecurity(representative.Category, finding.Category)) && NearIdentical(candidate.tokens, tokens) {
 					group = candidate
 					break
 				}
@@ -368,9 +368,9 @@ func otherOrigins(a, b map[string]bool) bool {
 // Under the earlier rules such a group never merges here.
 func sameDefect(a, b *MergedFinding, rule mergeRule) bool {
 	if a.security || b.security {
-		return rule == currentMerge && relatedStatements(a.tokens, b.tokens)
+		return rule == currentMerge && RelatedStatements(a.tokens, b.tokens)
 	}
-	return rule == locationOnlyMerge || relatedStatements(a.tokens, b.tokens) || otherOrigins(a.labels, b.labels) && overlappingStatements(a.tokens, b.tokens)
+	return rule == locationOnlyMerge || RelatedStatements(a.tokens, b.tokens) || otherOrigins(a.labels, b.labels) && overlappingStatements(a.tokens, b.tokens)
 }
 
 // sameDefectLocation reports whether two findings are at one place, where
@@ -384,7 +384,7 @@ func sameDefectLocation(a, b ReportFinding) (string, bool) {
 		return "", false
 	}
 	family, other := categoryFamilies[a.Category], categoryFamilies[b.Category]
-	if family == 0 || other == 0 || family == securityFamily && other == securityFamily || !compatibleCategories(a.Category, b.Category) {
+	if family == 0 || other == 0 || family == securityFamily && other == securityFamily || !CompatibleCategories(a.Category, b.Category) {
 		return "", false
 	}
 	if a.Anchor.set() || b.Anchor.set() {
@@ -540,10 +540,10 @@ var categoryFamilies = map[string]int{
 // only with related statements (see sameDefect).
 const securityFamily = 2
 
-// compatibleCategories reports equal categories, categories of one family, a
+// CompatibleCategories reports equal categories, categories of one family, a
 // security and any other category, or an uncategorized finding (a result
 // without finding guidance), which is compatible with any category.
-func compatibleCategories(a, b string) bool {
+func CompatibleCategories(a, b string) bool {
 	if a == b || a == "" || b == "" {
 		return true
 	}
@@ -570,25 +570,25 @@ const (
 	overlappingDenominator   = 5
 )
 
-// defectStatement is a finding's normalized title and claim: its distinctive
+// DefectStatement is a finding's normalized title and claim: its distinctive
 // words, and those of them that look like code symbols.
-type defectStatement struct {
+type DefectStatement struct {
 	words   map[string]bool
 	symbols map[string]bool
 }
 
-// nearIdentical reports two statements that share at least four fifths of
+// NearIdentical reports two statements that share at least four fifths of
 // their combined distinctive words and differ in no symbol: a word that only
 // one of them uses must not be an identifier or number, so "a / b" and
 // "a / c", or "limit 10" and "limit 100", describe different defects.
-func nearIdentical(a, b defectStatement) bool {
+func NearIdentical(a, b DefectStatement) bool {
 	return sharedStatements(a, b, nearIdenticalNumerator, nearIdenticalDenominator)
 }
 
-// relatedStatements reports two statements that share at least half of their
+// RelatedStatements reports two statements that share at least half of their
 // combined distinctive words and differ in no symbol: the wording evidence
 // the location pass needs before two findings at one place are one defect.
-func relatedStatements(a, b defectStatement) bool {
+func RelatedStatements(a, b DefectStatement) bool {
 	return sharedStatements(a, b, relatedNumerator, relatedDenominator)
 }
 
@@ -598,20 +598,26 @@ func relatedStatements(a, b defectStatement) bool {
 // origin describes the defect in its own detail, naming a test or a line the
 // other leaves out, so their statements share fewer words than two findings
 // of one origin and differ in symbols.
-func overlappingStatements(a, b defectStatement) bool {
+func overlappingStatements(a, b DefectStatement) bool {
+	shared := SharedWords(a, b)
+	union := len(a.words) + len(b.words) - shared
+	return union > 0 && shared*overlappingDenominator >= union*overlappingNumerator
+}
+
+// SharedWords counts the distinctive words two statements share.
+func SharedWords(a, b DefectStatement) int {
 	shared := 0
 	for word := range a.words {
 		if b.words[word] {
 			shared++
 		}
 	}
-	union := len(a.words) + len(b.words) - shared
-	return union > 0 && shared*overlappingDenominator >= union*overlappingNumerator
+	return shared
 }
 
 // sharedStatements reports two statements that differ in no symbol and share
 // at least numerator / denominator of their combined distinctive words.
-func sharedStatements(a, b defectStatement, numerator, denominator int) bool {
+func sharedStatements(a, b DefectStatement, numerator, denominator int) bool {
 	shared := 0
 	for word := range a.words {
 		if b.words[word] {
@@ -643,13 +649,13 @@ func init() {
 	}
 }
 
-// defectStatementTokens normalizes a finding's title and claim: runs of
+// DefectStatementTokens normalizes a finding's title and claim: runs of
 // letters, digits and underscores, lowercased, without function words, with a
 // plural "s" or "ies" reduced to its singular. A word is a symbol when it is
 // at most two characters long, holds a digit or an underscore, or has a
 // capital letter after its first character (camelCase or an all-caps name).
-func defectStatementTokens(title, claim string) defectStatement {
-	statement := defectStatement{words: map[string]bool{}, symbols: map[string]bool{}}
+func DefectStatementTokens(title, claim string) DefectStatement {
+	statement := DefectStatement{words: map[string]bool{}, symbols: map[string]bool{}}
 	var word []rune
 	flush := func() {
 		if len(word) == 0 {

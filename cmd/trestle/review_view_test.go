@@ -13,6 +13,8 @@ import (
 
 // The text document a script reads from `trestle review`, pinned for the
 // general review and for the default specialist set of the offline fixture.
+// A finding key depends on the checkout's folder, so maskFindingKeys hides
+// its digits.
 const (
 	reviewPlainEvidence = "evidence: 8d0ff8ec7334f5ca6ce109719eb841cfdf1d435ccd4cb4e5fee4717000ccfe69, f84bfca8f400a5604197baaa59ed97fe16cd0fd11d90cec3a5eb683334594e75\n"
 	reviewPlainSingle   = "status: findings\nci: blocked\nrun: succeeded\nwalkthrough:\n" +
@@ -26,7 +28,7 @@ const (
 		"stated intent (author-stated, unverified): \"change\"\n" +
 		"file: a.go modified +1 -1; changed function Changed\n" +
 		"missing verification: no test file references the changed function Changed (a.go)\n" +
-		"confirmed findings (ranked): 1\nfinding: error Zero-valued caller now panics\nrank: 1\nsource: a.go:2-2\n" +
+		"confirmed findings (ranked): 1\nfinding: error Zero-valued caller now panics\nrank: 1\nsource: a.go:2-2\nkey: F-xxxxxxxxxxxx\n" +
 		"message: Consume passes zero to Changed after removal of the division guard.\n" + reviewPlainEvidence +
 		"category: correctness\n" +
 		"coverage: candidates=1 verified=1 rejected=0 inconclusive=0\n" +
@@ -45,7 +47,7 @@ const (
 		"stated intent (author-stated, unverified): \"change\"\n" +
 		"file: a.go modified +1 -1; changed function Changed\n" +
 		"missing verification: no test file references the changed function Changed (a.go)\n" +
-		"confirmed findings (ranked): 1\nfinding: error Zero-valued caller now panics\nrank: 1\nsource: a.go:2-2\n" +
+		"confirmed findings (ranked): 1\nfinding: error Zero-valued caller now panics\nrank: 1\nsource: a.go:2-2\nkey: F-xxxxxxxxxxxx\n" +
 		"message: Consume passes zero to Changed after removal of the division guard.\n" + reviewPlainEvidence +
 		"category: correctness\nconfirmed by: general, bug_hunter, backend, drift_auditor\n" +
 		"tokens: input=960 output=640 cached_input=0 over 8 route attempts (4 reviewers)\n" +
@@ -81,7 +83,7 @@ func TestReviewTextForScriptsIsUnchanged(t *testing.T) {
 			latestChangeSetupWith(t, checkout, test.extra...)
 			latestFixtureTransport(t)
 			code, stdout, stderr := runReviewCommand(t, checkout)
-			if code != 4 || stdout != test.want {
+			if code != 4 || maskFindingKeys(stdout) != test.want {
 				t.Fatalf("exit=%d\n%s\nwant\n%s", code, stdout, test.want)
 			}
 			if !initHas(stderr, "Review finished: 1 confirmed finding.") {
@@ -98,14 +100,15 @@ func TestReviewOnATerminalStartsWithTheVerdict(t *testing.T) {
 	initColorEnv(t, "xterm-256color", "")
 	t.Setenv("NO_COLOR", "1")
 	code, stdout, stderr := runReviewOnTerminal(t, checkout)
+	stdout = maskFindingKeys(stdout)
 	want := "\n" +
 		"  ✗ 1 confirmed finding · CI blocked (exit 4)\n" +
 		"    4 of 4 reviewers ran: general, bug_hunter, backend,\n" +
 		"    drift_auditor\n" +
 		"\n" +
 		"  1. error  Zero-valued caller now panics\n" +
-		"     a.go:2-2 · correctness · confirmed by general,\n" +
-		"     bug_hunter, backend, drift_auditor\n" +
+		"     a.go:2-2 · F-xxxxxxxxxxxx · correctness · confirmed by\n" +
+		"     general, bug_hunter, backend, drift_auditor\n" +
 		"     Consume passes zero to Changed after removal of the\n" +
 		"     division guard.\n" +
 		"\n" +

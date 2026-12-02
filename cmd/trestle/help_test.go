@@ -25,7 +25,7 @@ func TestUsageGroupsCommandsByAudience(t *testing.T) {
 		name     string
 		commands []string
 	}{
-		{"Everyday", []string{"\n  review ", "\n  status ", "\n  update ", "\n  usage "}},
+		{"Everyday", []string{"\n  review ", "\n  status ", "\n  state ", "\n  update ", "\n  usage "}},
 		{"Setup and keys", []string{"\n  init ", "\n  keys ", "\n  doctor "}},
 		{"Integrations", []string{"\n  local-git ", "\n  runs ", "\n  mcp ", "\n  lsp "}},
 		{"Operators", []string{"\n  setup ", "\n  config ", "\n  admin "}},
@@ -84,7 +84,7 @@ func TestHelpIsShortAndEveryCommandHasItsOwn(t *testing.T) {
 	var usage bytes.Buffer
 	writeUsage(&usage)
 	text := usage.String()
-	if lines := strings.Count(text, "\n"); lines > 46 || !strings.HasPrefix(text, "usage: trestle <command> [flags]\n") || !strings.HasSuffix(text, "\nRun trestle <command> --help for flags.\n") {
+	if lines := strings.Count(text, "\n"); lines > 47 || !strings.HasPrefix(text, "usage: trestle <command> [flags]\n") || !strings.HasSuffix(text, "\nRun trestle <command> --help for flags.\n") {
 		t.Fatalf("%d lines:\n%s", lines, text)
 	}
 	initAssertWidth(t, strings.ReplaceAll(text, homeDocs, "docs/"))
