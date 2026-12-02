@@ -68,12 +68,21 @@ func (a *Adapter) planResult(ctx context.Context, response *http.Response, route
 		refusal.Rejection = rejection
 		return a.planFailure(refusal, failed(gateway.RouteFailureInvalidResponse, gateway.RouteReplayOutcomeUnknown, 0))
 	}
+	limit := uint64(maxOutputTokens) * planOutputBytesPerToken
+	var event planEventWire
 	mediaType, _, err := mime.ParseMediaType(response.Header.Get("Content-Type"))
-	if err != nil || mediaType != "text/event-stream" {
-		drainAndClose(response.Body)
-		return rejected(chatgpt.RejectNotEventStream)
+	switch {
+	case err != nil:
+		err = planStreamError{chatgpt.RejectNoContentType}
+	case mediaType == "text/event-stream":
+		event, err = readPlanStream(response.Body, limit)
+	case mediaType == "application/json":
+		event, err = readPlanBody(response.Body, limit)
+	case mediaType == "text/html":
+		err = planStreamError{chatgpt.RejectHTML}
+	default:
+		err = planStreamError{chatgpt.RejectNotEventStream}
 	}
-	event, err := readPlanStream(response.Body, uint64(maxOutputTokens)*planOutputBytesPerToken)
 	stop()
 	_ = response.Body.Close()
 	streamFailure := func(failure chatgpt.Failure, class gateway.RouteFailureClass) gateway.RouteDispatchResult {
@@ -337,6 +346,45 @@ func readPlanStream(body io.Reader, limit uint64) (planEventWire, error) {
 		return planEventWire{}, err
 	}
 	return planEventWire{}, io.ErrUnexpectedEOF
+}
+
+// readPlanBody reads a 200 answer sent as one JSON document instead of an
+// event stream, and returns it as the terminal event it stands for: a
+// response object as the event of its status, an error object as an error
+// event. The response is then held to the checks of a streamed one.
+func readPlanBody(body io.Reader, limit uint64) (planEventWire, error) {
+	content, err := io.ReadAll(&boundedReader{reader: body, remaining: maximumResponseBytes})
+	if errors.Is(err, errInvalidResponseBody) {
+		return planEventWire{}, planStreamError{chatgpt.RejectStreamTooLarge}
+	}
+	if err != nil {
+		return planEventWire{}, err
+	}
+	var wire struct {
+		Object string         `json:"object"`
+		Status string         `json:"status"`
+		Error  *planErrorWire `json:"error"`
+	}
+	if !utf8.Valid(content) || json.Unmarshal(content, &wire) != nil {
+		return planEventWire{}, planStreamError{chatgpt.RejectJSONBody}
+	}
+	switch {
+	case wire.Object == "response":
+		if validateJSONShape(content) != nil {
+			return planEventWire{}, planStreamError{chatgpt.RejectEventKeys}
+		}
+		if planOutputBytes(content) > limit {
+			return planEventWire{}, errPlanOutputCapped
+		}
+		event := planEventWire{Type: "response.completed", Response: content}
+		if wire.Status == "failed" || wire.Status == "incomplete" {
+			event.Type = "response." + wire.Status
+		}
+		return event, nil
+	case wire.Error != nil:
+		return planEventWire{Type: "error", Code: wire.Error.Code, Param: wire.Error.Param}, nil
+	}
+	return planEventWire{}, planStreamError{chatgpt.RejectJSONBody}
 }
 
 // planOutputBytes is the length of the output text of a response object, or 0

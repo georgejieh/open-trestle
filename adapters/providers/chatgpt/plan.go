@@ -129,6 +129,13 @@ const (
 	// RejectUnexpectedStatus is an admission answer whose HTTP status no
 	// failure class names, such as 409.
 	RejectUnexpectedStatus
+	// RejectNoContentType is a 200 answer without a readable content type.
+	RejectNoContentType
+	// RejectHTML is a 200 answer that is an HTML page.
+	RejectHTML
+	// RejectJSONBody is a 200 answer in JSON that is neither a response nor
+	// an error object.
+	RejectJSONBody
 )
 
 func (r Rejection) String() string {
@@ -177,6 +184,12 @@ func (r Rejection) String() string {
 		return "incomplete_reason_unlisted"
 	case RejectUnexpectedStatus:
 		return "unexpected_http_status"
+	case RejectNoContentType:
+		return "no_content_type"
+	case RejectHTML:
+		return "html_page"
+	case RejectJSONBody:
+		return "json_not_response"
 	}
 	return ""
 }

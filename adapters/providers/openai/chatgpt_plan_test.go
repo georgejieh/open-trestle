@@ -259,6 +259,39 @@ func TestChatGPTPlanCompletedStreamSucceeds(t *testing.T) {
 	}
 }
 
+// A 200 answer sent as one JSON document is read like the last event of a
+// stream: a completed response succeeds, and an error object is the failure
+// of its code.
+func TestChatGPTPlanReadsAJSONAnswer(t *testing.T) {
+	body := func(value any) http.HandlerFunc {
+		return func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+			w.Header().Set("X-Request-Id", "req_json1")
+			_ = json.NewEncoder(w).Encode(value)
+		}
+	}
+	fixture := newPlanFixture(t, body(completedResponse(t)))
+	result := fixture.dispatch(t, 4096)
+	if result.Status() != gateway.RouteDispatchSucceeded || result.Validate() != nil {
+		t.Fatalf("JSON answer result = %v %s", result.Status(), result.Failure())
+	}
+	if parts := result.Response().Parts(); len(parts) != 1 || string(parts[0].Payload()) != `{"summary":"ok","findings":[]}` {
+		t.Fatalf("JSON answer parts = %v", parts)
+	}
+
+	fixture = newPlanFixture(t, body(map[string]any{"error": map[string]any{"code": "subscription_sharing_usage_limit_exceeded", "message": "CANARY"}}))
+	result = fixture.dispatch(t, 4096)
+	failure := fixture.failure(t)
+	if result.Failure() != gateway.RouteFailurePaymentRequired || failure.Failure != chatgpt.FailureResponse || failure.Code != "subscription_sharing_usage_limit_exceeded" || failure.RequestID != "req_json1" {
+		t.Fatalf("JSON error result %s, failure %+v", result.Failure(), *failure)
+	}
+
+	fixture = newPlanFixture(t, body(completedResponse(t)))
+	if result = fixture.dispatch(t, 1); result.Failure() != gateway.RouteFailureOutputExhausted {
+		t.Fatalf("JSON answer past the output limit = %s", result.Failure())
+	}
+}
+
 func TestChatGPTPlanReportsReasoningTokens(t *testing.T) {
 	for name, reasoning := range map[string]any{"reported": 12, "more than the output": 31, "absent": nil} {
 		t.Run(name, func(t *testing.T) {
@@ -559,6 +592,17 @@ func TestChatGPTPlanRejectionsNameTheirReason(t *testing.T) {
 		want    chatgpt.Rejection
 	}{
 		{"not an event stream", raw(http.StatusOK, "text/plain", canary), chatgpt.RejectNotEventStream},
+		{"no content type", raw(http.StatusOK, "", canary), chatgpt.RejectNoContentType},
+		{"web page", raw(http.StatusOK, "text/html; charset=utf-8", "<html>"+canary+"</html>"), chatgpt.RejectHTML},
+		{"JSON that is no response", raw(http.StatusOK, "application/json", `{"object":"list","data":["`+canary+`"]}`), chatgpt.RejectJSONBody},
+		{"JSON that is not JSON", raw(http.StatusOK, "application/json", canary), chatgpt.RejectJSONBody},
+		{"JSON response in progress", func(w http.ResponseWriter, _ *http.Request) {
+			response := answer()
+			response["status"] = "in_progress"
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("X-Request-Id", "req_stream1")
+			_ = json.NewEncoder(w).Encode(response)
+		}, chatgpt.RejectStatusNotCompleted},
 		{"stream too large", raw(http.StatusOK, "text/event-stream", ": "+canary+strings.Repeat("x", maximumResponseBytes)+"\n"), chatgpt.RejectStreamTooLarge},
 		{"malformed stream", raw(http.StatusOK, "text/event-stream", "data: {"+canary+"\n\n"), chatgpt.RejectMalformedStream},
 		{"capital key", completed(func(r map[string]any) { r["Note"] = canary }), chatgpt.RejectEventKeys},

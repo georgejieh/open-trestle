@@ -300,7 +300,10 @@ const chatGPTSignInAgainLine = "OpenAI did not accept the ChatGPT sign-in, or it
 // chatGPTRejections word each chatgpt.Rejection after "Open Trestle did not
 // accept the answer: ".
 var chatGPTRejections = map[chatgpt.Rejection]string{
-	chatgpt.RejectNotEventStream:      "it is not an event stream, which is how the ChatGPT plan answers",
+	chatgpt.RejectNotEventStream:      "it is neither an event stream nor JSON, which are the forms Open Trestle reads",
+	chatgpt.RejectNoContentType:       "it does not say what kind of content it is",
+	chatgpt.RejectHTML:                "it is a web page, not an answer from the API; a proxy or a sign-in page may be in the way",
+	chatgpt.RejectJSONBody:            "it is JSON, but neither a response nor an error",
 	chatgpt.RejectStreamTooLarge:      "it is longer than the 8 MiB Open Trestle reads",
 	chatgpt.RejectMalformedStream:     "one of its events is not readable JSON",
 	chatgpt.RejectEventKeys:           "its last event has a field name that is empty, has a capital letter or appears twice",
