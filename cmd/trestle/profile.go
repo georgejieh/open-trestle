@@ -68,18 +68,31 @@ func profileFail(stderr io.Writer, code int, format string, values ...any) int {
 // left out. Test frameworks come from the imports the index recorded.
 func repositoryProfile(ctx context.Context, s *indexSession, graph *repoindex.Graph) (repoprofile.Profile, error) {
 	files := graph.Files()
-	objects := make(map[string]string, len(files))
-	for _, f := range files {
+	contents, err := readCommitFiles(ctx, s, graph, repoprofile.ConfigPaths(files), repoprofile.MaxFileBytes)
+	if err != nil {
+		return repoprofile.Profile{}, fmt.Errorf("the repository profile could not be read: %w", err)
+	}
+	imports := func(path string) []string {
+		sources, _ := graph.ImportSources(path)
+		return sources
+	}
+	return repoprofile.Detect(files, imports, contents), nil
+}
+
+// readCommitFiles reads files of a graph's commit from the object store. A
+// file that cannot be read, or is larger than maxBytes, is left out.
+func readCommitFiles(ctx context.Context, s *indexSession, graph *repoindex.Graph, paths []string, maxBytes int) (map[string][]byte, error) {
+	objects := map[string]string{}
+	for _, f := range graph.Files() {
 		objects[f.Path] = f.Object
 	}
-	paths := repoprofile.ConfigPaths(files)
 	revision, err := evidence.NewRevisionIdentity(evidence.RevisionKindGitCommit, evidence.RevisionAlgorithm(s.algorithm), graph.Coverage().Commit)
 	if err != nil {
-		return repoprofile.Profile{}, err
+		return nil, err
 	}
 	tree, err := repoindex.NewGitTree(s.store, revision)
 	if err != nil {
-		return repoprofile.Profile{}, err
+		return nil, err
 	}
 	contents := map[string][]byte{}
 	read, next := 0, 0
@@ -92,19 +105,12 @@ func repositoryProfile(ctx context.Context, s *indexSession, graph *repoindex.Gr
 	}, func(content []byte, err error) error {
 		path := paths[read]
 		read++
-		if err == nil && len(content) <= repoprofile.MaxFileBytes {
+		if err == nil && len(content) <= maxBytes {
 			contents[path] = slices.Clone(content)
 		}
 		return nil
 	})
-	if err != nil {
-		return repoprofile.Profile{}, fmt.Errorf("the repository profile could not be read: %w", err)
-	}
-	imports := func(path string) []string {
-		sources, _ := graph.ImportSources(path)
-		return sources
-	}
-	return repoprofile.Detect(files, imports, contents), nil
+	return contents, err
 }
 
 func writeProfileText(w io.Writer, p repoprofile.Profile) {

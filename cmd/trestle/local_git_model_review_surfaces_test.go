@@ -215,8 +215,8 @@ func TestMarkdownEscapesUntrustedText(t *testing.T) {
 	}
 }
 
-// SARIF lists results in rank order (a merged duplicate after its
-// representative) and carries the rank and the pre-existing class.
+// SARIF lists results in rank order, without the merged duplicates, and
+// carries the rank and the pre-existing class.
 func TestModelReviewSARIFUsesRankOrder(t *testing.T) {
 	finding := func(id, path string, start uint32, rank int, duplicateOf string, preExisting bool) localreview.ReportFinding {
 		return localreview.ReportFinding{Identity: id, Fingerprint: id, Title: "t" + id, Claim: "c", Severity: diagnostics.SeverityWarning, Path: path, StartLine: start, EndLine: start, EvidenceIDs: []string{"e"}, Rank: rank, DuplicateOf: duplicateOf, PreExisting: preExisting}
@@ -235,10 +235,73 @@ func TestModelReviewSARIFUsesRankOrder(t *testing.T) {
 	for _, result := range log.Runs[0].Results {
 		got = append(got, result.Fingerprints["openTrestleVerifiedFindingId/v1"])
 	}
-	if strings.Join(got, ",") != "b,d,c,a" {
-		t.Fatalf("SARIF order = %v, want b,d,c,a", got)
+	if strings.Join(got, ",") != "b,c,a" {
+		t.Fatalf("SARIF order = %v, want b,c,a", got)
 	}
-	if results := log.Runs[0].Results; results[0].Properties.Rank != 1 || results[2].Properties.Rank != 2 || !results[2].Properties.PreExisting || results[0].Properties.PreExisting {
+	if results := log.Runs[0].Results; results[0].Properties.Rank != 1 || results[1].Properties.Rank != 2 || !results[1].Properties.PreExisting || results[0].Properties.PreExisting {
 		t.Fatalf("SARIF rank properties: %+v", results)
+	}
+}
+
+// A merged group is one SARIF result in the group's category and severity,
+// with the other member's region and rule ID kept; findings that are not
+// merged stay separate results.
+func TestModelReviewSARIFReportsMergedGroupOnce(t *testing.T) {
+	finding := func(id, category string, severity diagnostics.Severity, start uint32, rank int, duplicateOf string) localreview.ReportFinding {
+		return localreview.ReportFinding{Identity: id, Fingerprint: id, Title: "t" + id, Claim: "c", Severity: severity, Path: "a.go", StartLine: start, EndLine: start, EvidenceIDs: []string{"e"}, Category: category, Rank: rank, DuplicateOf: duplicateOf}
+	}
+	representative := finding("a", "correctness", diagnostics.SeverityError, 3, 1, "")
+	grouped := representative
+	grouped.Category = "security"
+	report := localreview.Report{Status: "findings", CIDisposition: "blocked", RunStatus: "succeeded",
+		Findings: []localreview.ReportFinding{
+			representative,
+			finding("b", "security", diagnostics.SeverityWarning, 5, 1, "a"),
+			finding("c", "style", diagnostics.SeverityInformation, 20, 2, ""),
+			finding("d", "style", diagnostics.SeverityInformation, 40, 3, ""),
+		},
+		Ranked: []localreview.MergedFinding{{Finding: grouped, Rank: 1, Contributors: []localreview.FindingContributor{{Identity: "a"}, {Identity: "b"}}}},
+	}
+	log, err := buildModelReviewSARIF(report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	results := log.Runs[0].Results
+	if len(results) != 3 {
+		t.Fatalf("results = %d, want 3 (one merged group and two unmerged findings)", len(results))
+	}
+	merged := results[0]
+	if merged.RuleID != "open-trestle/security" || merged.Level != "error" || merged.Properties.Category != "security" || merged.Properties.Severity != "error" {
+		t.Fatalf("merged result = %+v", merged)
+	}
+	if merged.Fingerprints["openTrestleVerifiedFindingId/v1"] != "a" || merged.Locations[0].PhysicalLocation.Region.StartLine != 3 {
+		t.Fatalf("merged result is not the representative: %+v", merged)
+	}
+	if len(merged.RelatedLocations) != 1 || merged.RelatedLocations[0].PhysicalLocation.Region.StartLine != 5 {
+		t.Fatalf("related locations = %+v, want the other member at line 5", merged.RelatedLocations)
+	}
+	if got := merged.Properties.MergedRuleIDs; strings.Join(got, ",") != "open-trestle/correctness" {
+		t.Fatalf("merged rule IDs = %v, want the representative's own rule", got)
+	}
+	if results[1].RuleID != "open-trestle/style" || results[2].RuleID != "open-trestle/style" || len(results[1].RelatedLocations) != 0 {
+		t.Fatalf("unmerged results changed: %+v %+v", results[1], results[2])
+	}
+}
+
+// A merged member reported under another rule keeps that rule ID in the result.
+func TestModelReviewSARIFKeepsMergedRuleIDs(t *testing.T) {
+	representative := localreview.ReportFinding{Identity: "a", Fingerprint: "a", Title: "ta", Claim: "c", Severity: diagnostics.SeverityError, Path: "a.go", StartLine: 3, EndLine: 3, EvidenceIDs: []string{"e"}, Category: "security", Rank: 1}
+	other := representative
+	other.Identity, other.Fingerprint, other.Category, other.StartLine, other.EndLine, other.DuplicateOf = "b", "b", "correctness", 4, 4, "a"
+	report := localreview.Report{Status: "findings", CIDisposition: "blocked", RunStatus: "succeeded",
+		Findings: []localreview.ReportFinding{representative, other},
+		Ranked:   []localreview.MergedFinding{{Finding: representative, Rank: 1, Contributors: []localreview.FindingContributor{{Identity: "a"}, {Identity: "b"}}}},
+	}
+	log, err := buildModelReviewSARIF(report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if results := log.Runs[0].Results; len(results) != 1 || strings.Join(results[0].Properties.MergedRuleIDs, ",") != "open-trestle/correctness" {
+		t.Fatalf("results = %+v", results)
 	}
 }

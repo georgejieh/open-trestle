@@ -97,11 +97,28 @@ bad flag and `1` when it cannot listen. It can also
 
 Reviews the latest committed change with the setup that `trestle init` made.
 
+Before it sends anything, it says on standard error what it reviews. When no
+flag picks the kind of review, it chooses one and says why:
+
+```text
+  Reviewing:  the commits on feature/login since its merge
+              base with main
+  Chosen because HEAD has commits since its merge base with
+  main. Others: --last-commit, --base A --head B
+```
+
+It reviews the branch when `HEAD` has commits since its merge base with the
+default branch, and otherwise the last commit. When `HEAD` is the first commit
+in the repository there is nothing to compare it with, so nothing is sent and
+it exits `3`.
+
 It shows [progress](local-model-review.md#progress) on standard error and ends a finished review with `Review took 2m 14s.`.
 
 | Flag | Meaning |
 | --- | --- |
-| `--base REF`, `--head REF` | The two commits. Default: `HEAD` against its merge base with the default branch; with `--head` alone, that head against its merge base. |
+| `--branch` | Review `HEAD`, or `--head REF`, against its merge base with the default branch. |
+| `--last-commit` | Review `HEAD` against its first parent. |
+| `--base REF`, `--head REF` | Review exactly these two commits. `--head` defaults to `HEAD`. With `--head` alone, that head against its merge base with the default branch. |
 | `--directory PATH` | The setup folder, when it is not the one `trestle init` proposes. |
 | `--format text\|json\|sarif\|markdown` | The result format. Default: the setup's. |
 | `--all` | List every finding, not only confirmed high and medium ones. |
@@ -116,8 +133,11 @@ It shows [progress](local-model-review.md#progress) on standard error and ends a
 | `--stop-on-stdin-close` | Stop the review, as Ctrl-C does, when standard input reaches end of file, so a program can cancel it by closing its input. The checks question is not asked. |
 | `--note TEXT`, `--note-file PATH` | Give both models a short note: what the change must do, or what to focus on. At most 4 KiB of UTF-8 text after trimming, with no control characters other than newline and tab. See [the reviewer note](local-model-review.md#the-reviewer-note). |
 
-You cannot combine `--profile` and `--specialists`, or `--note` and
-`--note-file`. `trestle review PATH` reviews a local fixture file instead.
+You cannot combine `--branch`, `--last-commit` and `--base`, `--last-commit`
+and `--head`, `--profile` and `--specialists`, or `--note` and `--note-file`.
+The review history keeps the kind of each review as `review_kind`: `branch`,
+`last_commit` or `commits`. `trestle review PATH` reviews a local fixture file
+instead.
 
 ### `trestle discuss`
 
@@ -446,6 +466,10 @@ Builds and queries the [repository index](repository-index.md) of the checkout i
 ### `trestle profile`
 
 Prints the repository profile of a commit (default `HEAD`) of the checkout in the current directory: its languages and their shares, its test frameworks and layout, the checks its CI enforces (grouped by class), and the checks that are only configured. A check counts as enforced when a GitHub Actions step runs it, on pushes or pull requests, and the step is not disabled or allowed to fail. Checks in other CI systems, or only in a linter configuration, are listed as configured. Configuration files are read as data from the verified Git object store and never run. A review reads the checks of its base commit. Flags: `--commit REF`, `--directory PATH`, `--json`.
+
+### `trestle codebase`
+
+Prints the structure of a commit (default `HEAD`) of the checkout in the current directory, from the [repository index](repository-index.md): its modules and their packages, the imports between them with levels and cycles, its generated, vendored and ignored areas, and its CODEOWNERS owners. It builds the index first when the commit is not indexed. Nothing is run. Flags: `--commit REF`, `--format text|json` (default `text`), `--directory PATH`. The JSON document is described in [codebase](codebase.md).
 
 ### `trestle version`
 

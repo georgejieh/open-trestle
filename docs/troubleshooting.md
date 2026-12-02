@@ -55,12 +55,15 @@ and reports `provider_authentication_failed` if it fails.
 Pipe the key in instead with `printf '%s' "$KEY" | trestle keys set NAME`, or
 export the variable. Never put a key on a command line.
 
-### Nothing to review, or no default branch
+### Nothing to compare with, or no default branch
 
-`trestle review` compares `HEAD` with its merge base on the default branch. It
-exits `3` and says why in two cases: `HEAD` is the default branch with nothing
-ahead of it, or neither `main` nor `master` exists. Commit your change, or pass
-`--base REF`, for example `--base main`. Uncommitted changes are not reviewed.
+`trestle review` reviews the branch when `HEAD` has commits since its merge
+base with the default branch, and otherwise the last commit. It exits `3` and
+says why when `HEAD` is the first commit in the repository, so there is no
+earlier commit to compare with. With `--branch` it also exits `3` when `HEAD`
+has nothing since its merge base, or when neither `main` nor `master` exists;
+run `trestle review --last-commit`, or pass `--base REF`, for example
+`--base main`. Uncommitted changes are not reviewed.
 
 ### Setup refuses to send source to a remote provider
 

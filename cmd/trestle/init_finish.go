@@ -495,8 +495,8 @@ func (w *initWizard) latestCommand() string {
 	return command
 }
 
-// reviewLatest reviews HEAD against its merge base with the default branch,
-// picked now, with the saved setup.
+// reviewLatest reviews the latest change, picked now as `trestle review`
+// picks it, with the saved setup.
 func (w *initWizard) reviewLatest(setup initSetup) (int, error) {
 	repo, err := loadRepositorySetup(w.ctx, w.checkout, w.a.directory)
 	if err != nil {
@@ -507,12 +507,14 @@ func (w *initWizard) reviewLatest(setup initSetup) (int, error) {
 	}
 	w.say("\n%s", w.style.paint(initToneHeading, "Review the latest change"))
 	w.say("%s", w.style.paint(initToneRule, strings.Repeat("─", 24)))
-	base, label, head, source, code, problem := latestChange(w.ctx, w, latestReviewOptions{})
+	choice, code, problem := latestChange(w.ctx, w, latestReviewOptions{})
 	if problem != "" {
 		w.say("  %s %s", w.wait, strings.ToUpper(problem[:1])+problem[1:])
 		return code, nil
 	}
-	w.printSelection(base, label, head, source, initSummarizeChange(w.ctx, w.checkout, source.base, source.head))
+	source := choice.source
+	w.sayReviewKind(choice)
+	w.printSelection(choice.base, choice.label, choice.head, source, initSummarizeChange(w.ctx, w.checkout, source.base, source.head))
 	w.say("  A review sends the selected source to %s.", setup.destination())
 	return w.review(latestReviewCommand(repo.template, source.base, source.head, latestReviewOptions{})), nil
 }
