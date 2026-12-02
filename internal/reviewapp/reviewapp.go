@@ -142,7 +142,10 @@ type Review struct {
 	Head        string `json:"head"`
 	// Branch is the branch that held Head when the review ran, as text safe
 	// to show. It is empty for a review of no branch, and in older records.
-	Branch    string   `json:"branch,omitempty"`
+	Branch string `json:"branch,omitempty"`
+	// Kind is the kind of review: branch, last_commit or commits. It is
+	// empty in older records.
+	Kind      string   `json:"review_kind,omitempty"`
 	Reviewers []string `json:"reviewers,omitempty"`
 	// Unfinished names reviewers that did not finish, with why.
 	Unfinished  []string     `json:"unfinished,omitempty"`
