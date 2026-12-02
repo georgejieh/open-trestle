@@ -3,7 +3,6 @@ package agentprofile
 import (
 	"errors"
 	"path"
-	"slices"
 	"sort"
 	"strings"
 
@@ -90,43 +89,6 @@ func languageForPath(filePath string) (Language, bool) {
 	}
 }
 
-// Dependency manifests, by lowercase base name or extension, split into the
-// files people edit and the lock files package managers generate. Both
-// classify as dependency manifests for routing; style recommendations skip
-// lock files.
-var (
-	dependencyManifestNames = map[string]struct{}{
-		"go.mod": {}, "package.json": {}, "requirements.txt": {}, "pipfile": {}, "pyproject.toml": {},
-		"cargo.toml": {}, "gemfile": {}, "pom.xml": {}, "build.gradle": {}, "build.gradle.kts": {},
-		"composer.json": {}, "cmakelists.txt": {}, "vcpkg.json": {}, "conanfile.txt": {},
-		"packages.config": {}, "directory.packages.props": {}, "package.swift": {},
-	}
-	dependencyManifestExtensions = []string{".csproj", ".gemspec"}
-	dependencyLockNames          = map[string]struct{}{
-		"go.sum": {}, "package-lock.json": {}, "npm-shrinkwrap.json": {}, "yarn.lock": {}, "pnpm-lock.yaml": {},
-		"bun.lock": {}, "pipfile.lock": {}, "poetry.lock": {}, "uv.lock": {}, "cargo.lock": {},
-		"gemfile.lock": {}, "composer.lock": {}, "packages.lock.json": {}, "conan.lock": {}, "package.resolved": {},
-	}
-)
-
-// isDependencyLockFile reports whether a path names a generated dependency lock file.
-func isDependencyLockFile(filePath string) bool {
-	_, lock := dependencyLockNames[strings.ToLower(path.Base(filePath))]
-	return lock
-}
-
-// isDependencyManifest reports whether a lowercase base name names a
-// dependency manifest or lock file.
-func isDependencyManifest(base string) bool {
-	if _, ok := dependencyManifestNames[base]; ok || isDependencyLockFile(base) {
-		return true
-	}
-	if strings.HasPrefix(base, "requirements") && strings.HasSuffix(base, ".txt") {
-		return true
-	}
-	return slices.Contains(dependencyManifestExtensions, path.Ext(base))
-}
-
 // classifyPath derives one file class from exact path rules, first match wins.
 func classifyPath(filePath string, language Language, hasLanguage bool) FileClass {
 	lower := strings.ToLower(filePath)
@@ -146,7 +108,9 @@ func classifyPath(filePath string, language Language, hasLanguage bool) FileClas
 	if strings.HasPrefix(base, "zz_generated") {
 		return FileClassGenerated
 	}
-	if isDependencyManifest(base) {
+	// Manifests and their lock files both classify as dependency manifests
+	// for routing; style recommendations skip lock files.
+	if syntaxanalysis.IsDependencyManifest(base) || syntaxanalysis.IsDependencyLockFile(base) {
 		return FileClassDependencyManifest
 	}
 	if isCIBuildPath(lower, base) {

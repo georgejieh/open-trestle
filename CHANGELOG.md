@@ -6,6 +6,10 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Added
 
+- `trestle codebase` shows the structure of a commit from the repository index: its modules and their
+  packages, the imports between them with levels and cycles, its generated, vendored and ignored
+  areas, and its CODEOWNERS owners, as text or as JSON. `.trestle/ignore` in the commit removes paths
+  from it. Nothing is run. See [codebase](docs/codebase.md).
 - Repository checks run the tests of C and C++ (CMake, a makefile's `test` or `check` target), C#,
   Java (Maven, Gradle), PHP (PHPUnit, a composer `test` script), Ruby (RSpec, `rake test`) and
   Swift, and the linters a repository configures for every launch language, including ESLint, tsc,

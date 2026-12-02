@@ -100,7 +100,7 @@ The first review inside `trestle init` uses these codes, not the table for
 | --- | --- |
 | `trestle checks on`, `off`, `status` | `0`; `2` for a bad usage or when the folder is not inside a Git checkout; `3` when the repository has no setup yet; `4` when the answer could not be saved. |
 | `trestle index build`, `status`, `query` | `0`; `1` for a failure; `2` for a bad usage or a `--commit` that does not resolve. |
-| `trestle profile` | The same as `trestle index`. |
+| `trestle profile`, `trestle codebase` | The same as `trestle index`. |
 | `trestle build-info` | `0`; `1` when the build identity cannot be written; `2` for a bad usage. |
 
 ## Setup

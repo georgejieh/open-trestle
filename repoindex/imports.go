@@ -98,6 +98,39 @@ func (g *Graph) Imports(filePath string) ([]string, int, bool) {
 	return out, int(g.unresolved[id]), true
 }
 
+// ResolvedImport is one import: the file it is in, its first line, and the
+// other files of the repository it resolves to, none when it names nothing
+// in the repository.
+type ResolvedImport struct {
+	Path  string
+	Line  int
+	Files []string
+}
+
+// EachImport calls visit with every import of the graph, in tree order and
+// in file order within a file, until visit returns false. An import
+// resolves as Imports resolves it.
+func (g *Graph) EachImport(visit func(ResolvedImport) bool) {
+	r := g.newResolver()
+	for i, f := range g.files {
+		file := int32(i)
+		for k := f.imports.start; k < f.imports.end; k++ {
+			found := r.resolve(file, g.imports[k])
+			out := ResolvedImport{Path: f.entry.Path, Line: int(g.imports[k].rng.startLine)}
+			for _, t := range found.files {
+				target := g.files[t]
+				if t == file || target.family.name != f.family.name || found.unit && target.entry.Role == RoleTest && f.entry.Role != RoleTest {
+					continue
+				}
+				out.Files = append(out.Files, target.entry.Path)
+			}
+			if !visit(out) {
+				return
+			}
+		}
+	}
+}
+
 // ImportSources returns the import text of a file as its analysis recorded
 // it, such as a package path or a module name, in file order.
 func (g *Graph) ImportSources(filePath string) ([]string, bool) {

@@ -6,6 +6,8 @@ import (
 	"sort"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/georgejieh/open-trestle/syntaxanalysis"
 )
 
 // StyleIntent identifies a repository-declared style contract.
@@ -308,7 +310,7 @@ func RecommendStyles(changedPaths []string, configFiles []ConfigFile, unreadConf
 			return StyleAdvice{}, fmt.Errorf("%w: changed path is not a clean relative repository path", ErrInvalidChangeFeatures)
 		}
 		language, hasLanguage := languageForPath(changedPath)
-		if class := classifyPath(changedPath, language, hasLanguage); !hasLanguage || class == FileClassVendor || class == FileClassGenerated || isDependencyLockFile(changedPath) {
+		if class := classifyPath(changedPath, language, hasLanguage); !hasLanguage || class == FileClassVendor || class == FileClassGenerated || syntaxanalysis.IsDependencyLockFile(changedPath) {
 			continue
 		}
 		if _, ok := recommendedStyles[language]; ok {

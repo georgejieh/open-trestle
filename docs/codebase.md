@@ -1,0 +1,82 @@
+# Codebase
+
+`trestle codebase` shows the structure of a commit: its modules and their packages, the imports between them, the generated, vendored and ignored parts of the tree, and who owns what. It computes everything from the [repository index](repository-index.md) and two files of the commit, `CODEOWNERS` and `.trestle/ignore`. It reads them from the Git object store, never from the working tree, and runs nothing.
+
+## The command
+
+```text
+trestle codebase [--commit REF] [--format text|json] [--directory PATH]
+```
+
+- `--commit REF`: the commit to describe, `HEAD` by default. When the index has no snapshot of it, the command builds one first, as `trestle index build` does.
+- `--format text|json`: text by default. Text wraps at 60 columns and has color only on a terminal.
+- `--directory PATH`: the setup folder whose index to use, as for `trestle index`.
+
+Exit codes are those of `trestle index` (see [exit codes](exit-codes.md)).
+
+## What it shows
+
+Modules. A directory holding a dependency manifest is a module root. The manifests are those of the launch languages: `go.mod`, `package.json`, `pyproject.toml`, `requirements*.txt`, `Pipfile`, `Cargo.toml`, `Gemfile`, `*.gemspec`, `pom.xml`, `build.gradle`, `build.gradle.kts`, `composer.json`, `CMakeLists.txt`, `vcpkg.json`, `conanfile.txt`, `*.csproj`, `packages.config`, `Directory.Packages.props` and `Package.swift`. A file belongs to the module of the nearest root above it. Files under no root group by their top-level directory, and files at the root under no root manifest form the module `.`. A manifest that is vendored, generated or ignored, or that lies under a `testdata`, `fixtures` or `__fixtures__` directory, is not a root.
+
+For each module the map gives its manifests, its languages (most used first), its file count, its level, its owners, its imports from outside the repository, its packages and the imports between them. Vendored and ignored files belong to no module.
+
+Packages. A package is a directory of a module that holds code files (source, test or generated files of an analysed language). A module with one manifest at the top of a large tree still shows its inner structure through its packages.
+
+Imports. Edges come from the imports the index resolves (see [repository index](repository-index.md#reference-candidates)). An edge between modules, or between packages of one module, counts the imports that reach it and names the first one found. An import counts once for each module or package it reaches. Only source and generated files count: a test may import a package that imports its own, which is no cycle in the program. An import that resolves to no file of the repository, such as one of an external package, is counted on its module as an import from outside the repository. Imports of vendored or ignored files are left out.
+
+Levels and cycles. A module that imports no other module of the repository has level 0; any other module has one more than the highest level of a module it imports. Modules that import each other, directly or through each other, form a cycle and share one level. Packages get levels and cycles the same way within their module.
+
+Areas. Each generated, vendored or ignored file belongs to one area: the highest directory all of whose files are of that kind, written with a trailing `/`, or the file itself when its directory holds other files too. Generated and vendored come from the roles of the index.
+
+Owners. The map reads the first `CODEOWNERS` file of `.github/CODEOWNERS`, `CODEOWNERS` and `docs/CODEOWNERS`, in that order. The last rule that matches a file gives its owners, and a rule without owners leaves its files without one. A pattern matches a file or a directory above it, except that a pattern ending in `/*` matches only the files directly in its directory. A module's owners are the owners of any of its files. Patterns and owner names are shown as written. Text output quotes any that hold characters a terminal could act on.
+
+## The ignore file
+
+`.trestle/ignore` at the root of the commit removes paths from the map. Ignored files belong to no module, take part in no import, and appear only as ignored areas. Only the file in the commit being described is read, never one in the working tree. It does not change what a review reviews.
+
+It uses gitignore syntax. This subset is supported, and `CODEOWNERS` patterns use the same subset without `!`:
+
+- blank lines and lines starting with `#` are skipped; `\#` and `\!` start a pattern with that character;
+- trailing spaces are dropped unless the last one follows a backslash;
+- `!` puts back a path an earlier pattern removed, but not a path under a removed directory;
+- a trailing `/` matches directories only;
+- a `/` at the start or in the middle ties the pattern to the root; without one it matches a name at any depth;
+- `*` and `?` match within one path segment, `[a-z]` and `[!a-z]` match one character of a class, and `\` escapes the next character;
+- `**` as a whole segment matches any number of segments, and at the end one or more.
+
+A line with more than 64 segments, more than two `**` segments or a malformed class is skipped, and the map says so.
+
+## JSON
+
+`--format json` prints one document:
+
+| Field | Meaning |
+| --- | --- |
+| `contract` | `open-trestle/codebase`. |
+| `schema_version` | `1`. |
+| `commit` | The commit described. |
+| `complete` | `false` when the index or a limit left something out. |
+| `incomplete` | The reasons, from the list under [Limits](#limits). |
+| `modules` | Each with `root`, `manifests`, `languages`, `files`, `level`, `owners`, `unresolved_imports`, `packages` (each with `path`, `languages`, `files` and `level`), `edges` and `cycles` between its packages. |
+| `edges` | The imports between modules: `from`, `to`, `imports`, and `example` with `path` and `line`. |
+| `cycles` | Lists of modules that import each other, each in path order. |
+| `areas` | Each with `kind` (`generated`, `vendored` or `ignored`), `path` and `files`. |
+| `owners` | `file`, the CODEOWNERS file read, and `rules`, each with `line`, `pattern` and `owners`. |
+
+Every path, pattern and owner name comes from the repository and is untrusted text.
+
+## Limits
+
+| Limit | Default | Reason when reached |
+| --- | --- | --- |
+| Modules | 1,000 | `module_limit` |
+| Packages, all modules together | 20,000 | `package_limit` |
+| Edges, of modules and packages together | 50,000 | `edge_limit` |
+| Cycles reported | 100 | `cycle_limit` |
+| Areas | 500 | `area_limit` |
+| CODEOWNERS rules | 2,000 | `owner_rule_limit` |
+| Ignore file rules | 1,000 | `ignore_rule_limit` |
+| Checks of a path against a rule | 20,000,000 | `pattern_work_limit` |
+| Size of `CODEOWNERS` and of `.trestle/ignore` | 256 KiB | `owners_file_not_read`, `ignore_file_not_read` |
+
+A file that could not be read gives the same reason as one that is too large. A skipped line gives `owners_pattern_skipped` or `ignore_pattern_skipped`, and an incomplete index gives `index_incomplete`. The search for cycles visits each module, package and edge once, so the limits on those bound it too.
