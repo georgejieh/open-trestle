@@ -286,6 +286,23 @@ func TestChatGPTPlanReadsAJSONAnswer(t *testing.T) {
 		t.Fatalf("JSON error result %s, failure %+v", result.Failure(), *failure)
 	}
 
+	// Without a Content-Type header the answer is read as what it starts like.
+	for name, write := range map[string]func(http.ResponseWriter){
+		"JSON": func(w http.ResponseWriter) { _ = json.NewEncoder(w).Encode(completedResponse(t)) },
+		"stream": func(w http.ResponseWriter) {
+			encoded, _ := json.Marshal(map[string]any{"type": "response.completed", "response": completedResponse(t)})
+			fmt.Fprintf(w, "event: response.completed\ndata: %s\n\n", encoded)
+		},
+	} {
+		fixture = newPlanFixture(t, func(w http.ResponseWriter, _ *http.Request) {
+			w.Header()["Content-Type"] = nil
+			write(w)
+		})
+		if result = fixture.dispatch(t, 4096); result.Status() != gateway.RouteDispatchSucceeded {
+			t.Fatalf("%s answer without a content type = %v %s", name, result.Status(), result.Failure())
+		}
+	}
+
 	fixture = newPlanFixture(t, body(completedResponse(t)))
 	if result = fixture.dispatch(t, 1); result.Failure() != gateway.RouteFailureOutputExhausted {
 		t.Fatalf("JSON answer past the output limit = %s", result.Failure())
@@ -593,6 +610,10 @@ func TestChatGPTPlanRejectionsNameTheirReason(t *testing.T) {
 	}{
 		{"not an event stream", raw(http.StatusOK, "text/plain", canary), chatgpt.RejectNotEventStream},
 		{"no content type", raw(http.StatusOK, "", canary), chatgpt.RejectNoContentType},
+		{"no content type, no body", raw(http.StatusOK, "", " \n"), chatgpt.RejectEmptyBody},
+		{"no content type, web page", raw(http.StatusOK, "", "\n<html>"+canary+"</html>"), chatgpt.RejectHTML},
+		{"no content type, other JSON", raw(http.StatusOK, "", `{"object":"list","data":["`+canary+`"]}`), chatgpt.RejectJSONBody},
+		{"no content type, malformed stream", raw(http.StatusOK, "", "data: {"+canary+"\n\n"), chatgpt.RejectMalformedStream},
 		{"web page", raw(http.StatusOK, "text/html; charset=utf-8", "<html>"+canary+"</html>"), chatgpt.RejectHTML},
 		{"JSON that is no response", raw(http.StatusOK, "application/json", `{"object":"list","data":["`+canary+`"]}`), chatgpt.RejectJSONBody},
 		{"JSON that is not JSON", raw(http.StatusOK, "application/json", canary), chatgpt.RejectJSONBody},

@@ -70,16 +70,22 @@ func (a *Adapter) planResult(ctx context.Context, response *http.Response, route
 	}
 	limit := uint64(maxOutputTokens) * planOutputBytesPerToken
 	var event planEventWire
+	body := bufio.NewReader(response.Body)
 	mediaType, _, err := mime.ParseMediaType(response.Header.Get("Content-Type"))
-	switch {
-	case err != nil:
-		err = planStreamError{chatgpt.RejectNoContentType}
-	case mediaType == "text/event-stream":
-		event, err = readPlanStream(response.Body, limit)
-	case mediaType == "application/json":
-		event, err = readPlanBody(response.Body, limit)
-	case mediaType == "text/html":
+	if err != nil {
+		mediaType = sniffPlanBody(body)
+	}
+	switch mediaType {
+	case "text/event-stream":
+		event, err = readPlanStream(body, limit)
+	case "application/json":
+		event, err = readPlanBody(body, limit)
+	case "text/html":
 		err = planStreamError{chatgpt.RejectHTML}
+	case "":
+		err = planStreamError{chatgpt.RejectEmptyBody}
+	case sniffedUnknown:
+		err = planStreamError{chatgpt.RejectNoContentType}
 	default:
 		err = planStreamError{chatgpt.RejectNotEventStream}
 	}
@@ -346,6 +352,35 @@ func readPlanStream(body io.Reader, limit uint64) (planEventWire, error) {
 		return planEventWire{}, err
 	}
 	return planEventWire{}, io.ErrUnexpectedEOF
+}
+
+// sniffedUnknown is what sniffPlanBody returns for a body it does not know.
+const sniffedUnknown = "unknown"
+
+// sniffPlanBody names the media type of an answer that came without a
+// Content-Type header, from the first byte after any white space: a field of
+// an event stream, a JSON object or a tag. It is "" for an empty body. The
+// body is then read and checked as that type, so a wrong guess is refused
+// there.
+func sniffPlanBody(body *bufio.Reader) string {
+	for {
+		first, err := body.Peek(1)
+		if err != nil {
+			return ""
+		}
+		switch first[0] {
+		case ' ', '\t', '\r', '\n':
+			_, _ = body.Discard(1)
+		case ':', 'd', 'e', 'i', 'r':
+			return "text/event-stream"
+		case '{':
+			return "application/json"
+		case '<':
+			return "text/html"
+		default:
+			return sniffedUnknown
+		}
+	}
 }
 
 // readPlanBody reads a 200 answer sent as one JSON document instead of an

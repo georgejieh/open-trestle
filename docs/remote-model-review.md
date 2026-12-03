@@ -499,9 +499,10 @@ desktop app offers the same choice and saves the same setup; see
   `reasoning_item_not_accepted`, `message_not_accepted`,
   `output_part_not_accepted`, `no_output_text`, `usage_not_accepted`,
   `response_not_accepted`, `incomplete_reason_unlisted`,
-  `unexpected_http_status`, `no_content_type`, `html_page` and
-  `json_not_response`. An answer sent as one JSON document instead of an event
-  stream is read the same way as the last event of a stream. The line goes to standard error only; the result's
+  `unexpected_http_status`, `no_content_type`, `html_page`,
+  `json_not_response` and `empty_body`. An answer sent as one JSON document
+  instead of an event stream is read the same way as the last event of a
+  stream, and an answer without a content type is read as what it starts like. The line goes to standard error only; the result's
   `failure_detail` stays `provider_response_invalid`.
 - When OpenAI answers that the plan's usage limit is reached, the review fails
   and the account is paused: the chatgpt folder keeps a pause file beside the
