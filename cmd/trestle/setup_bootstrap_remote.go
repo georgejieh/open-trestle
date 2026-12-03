@@ -74,6 +74,8 @@ var remoteBootstrapProviders = map[string]remoteBootstrapProvider{
 	// A local Ollama daemon signed in to Ollama Cloud: loopback endpoint, no
 	// key, but source leaves the machine, so the zone is private_remote.
 	ollamaSigninProvider: {provider.ProviderZonePrivateRemote, runtimeconfig.OllamaSigninProviderID, ollamaSigninDefaultBaseURL, runtimeconfig.OllamaSigninChatProfile, 7, false},
+	// A ChatGPT sign-in: requests use the account's ChatGPT plan and no key.
+	chatGPTPlanProvider: {provider.ProviderZoneSubscriptionOAuth, provider.ChatGPTPlanProviderID, "https://api.openai.com/v1", runtimeconfig.ChatGPTPlanProfile, 9, false},
 }
 
 type remoteBootstrapManifest struct {
@@ -107,9 +109,9 @@ type remoteBootstrapResult struct {
 	checks []string
 }
 
-var remoteBootstrapStringFlags = []string{"provider", "specialists", "tenant", "repository", "checkout", "base", "head", "repository-authority", "repository-namespace", "repository-name", "generation-model", "verification-model", "generation-credential-environment", "verification-credential-environment", "endpoint", "declared-by", "valid-from", "valid-until", "reviewed-at", "evidence-retrieved-at", "generation-provider-slug", "verification-provider-slug", "generation-upstream-evidence", "verification-upstream-evidence", "generation-slug-evidence", "verification-slug-evidence", "generation-model-evidence", "verification-model-evidence", "broker-evidence", "account-evidence"}
+var remoteBootstrapStringFlags = []string{"provider", "specialists", "tenant", "repository", "checkout", "base", "head", "repository-authority", "repository-namespace", "repository-name", "generation-model", "verification-model", "generation-credential-environment", "verification-credential-environment", "endpoint", "declared-by", "valid-from", "valid-until", "reviewed-at", "evidence-retrieved-at", "generation-provider-slug", "verification-provider-slug", "generation-upstream-evidence", "verification-upstream-evidence", "generation-slug-evidence", "verification-slug-evidence", "generation-model-evidence", "verification-model-evidence", "broker-evidence", "account-evidence", "chatgpt-account"}
 var remoteBootstrapUintFlags = []string{"context-tokens", "output-tokens", "max-output-tokens", "input-micro-usd-per-million-tokens", "output-micro-usd-per-million-tokens", "max-cost-micro-usd"}
-var remoteBootstrapBoolFlags = []string{"declare-remote-route", "declare-openrouter-zdr-account", "declare-opencode-go-account", "declare-ollama-cloud-signin"}
+var remoteBootstrapBoolFlags = []string{"declare-remote-route", "declare-openrouter-zdr-account", "declare-opencode-go-account", "declare-ollama-cloud-signin", "declare-chatgpt-plan"}
 
 // Flags that only one provider family may use. Every other flag is common.
 var remoteBootstrapProviderOnlyFlags = map[string][]string{
@@ -117,6 +119,7 @@ var remoteBootstrapProviderOnlyFlags = map[string][]string{
 	"opencode-go":        {"generation-model-evidence", "verification-model-evidence", "declare-opencode-go-account"},
 	"ollama-cloud":       {"endpoint"},
 	ollamaSigninProvider: {"endpoint", "declare-ollama-cloud-signin"},
+	chatGPTPlanProvider:  {"chatgpt-account", "declare-chatgpt-plan"},
 }
 var remoteBootstrapWitnessFlags = []string{"valid-from", "valid-until", "reviewed-at", "evidence-retrieved-at", "broker-evidence", "account-evidence"}
 
@@ -172,6 +175,9 @@ func remoteSetupBootstrapRequested(args []string) bool {
 }
 
 func remoteBootstrapLimitations(providerName string, policy runtimeconfig.RuntimePolicy) []string {
+	if providerName == chatGPTPlanProvider {
+		return []string{"operator_declared_model_capacity_not_verified", "chatgpt_plan_usage_counts_against_plan_limits", "zero_data_retention_not_required_by_open_trestle", "chatgpt_signin_read_locally_no_model_call_during_setup", "ready_is_local_prerequisites_not_review_clearance", "foreground_review_is_ephemeral_no_resume", "no_publication", "no_credential_provisioning"}
+	}
 	if providerName == ollamaSigninProvider {
 		return []string{"operator_declared_provider_account_and_model_facts_not_verified", "loopback_ollama_model_list_read_no_model_call_during_setup", "ollama_cloud_signin_not_verified_by_setup", "ready_is_local_prerequisites_not_review_clearance", "foreground_review_is_ephemeral_no_resume", "no_publication", "no_credential_provisioning"}
 	}
@@ -241,7 +247,7 @@ func writeRemoteBootstrapRefusalFor(stdout, stderr io.Writer, reason, providerNa
 }
 
 func writeRemoteSetupBootstrapUsage(w io.Writer) {
-	fmt.Fprintln(w, "usage: trestle setup bootstrap init --provider openrouter-zdr|openrouter|opencode-go|ollama-cloud|ollama-signin --directory PATH --tenant ID --repository ID --checkout PATH --base FULL_REF_OR_COMMIT --head FULL_REF_OR_COMMIT --repository-authority LABEL --repository-namespace NAME --repository-name NAME --generation-model ID --verification-model ID [--generation-credential-environment OPEN_TRESTLE_PROVIDER_NAME [--verification-credential-environment OPEN_TRESTLE_PROVIDER_NAME]] --declared-by NAME --context-tokens N --output-tokens N [--max-output-tokens N] --input-micro-usd-per-million-tokens N --output-micro-usd-per-million-tokens N --max-cost-micro-usd N --declare-remote-route [provider declarations, see docs/remote-model-review.md]")
+	fmt.Fprintln(w, "usage: trestle setup bootstrap init --provider openrouter-zdr|openrouter|opencode-go|ollama-cloud|ollama-signin|chatgpt-plan --directory PATH --tenant ID --repository ID --checkout PATH --base FULL_REF_OR_COMMIT --head FULL_REF_OR_COMMIT --repository-authority LABEL --repository-namespace NAME --repository-name NAME --generation-model ID --verification-model ID [--generation-credential-environment OPEN_TRESTLE_PROVIDER_NAME [--verification-credential-environment OPEN_TRESTLE_PROVIDER_NAME]] --declared-by NAME --context-tokens N --output-tokens N [--max-output-tokens N] --input-micro-usd-per-million-tokens N --output-micro-usd-per-million-tokens N --max-cost-micro-usd N --declare-remote-route [provider declarations, see docs/remote-model-review.md]")
 	fmt.Fprintln(w, "       trestle setup bootstrap check --directory PATH")
 	fmt.Fprintln(w, "       trestle setup bootstrap inspect --directory PATH")
 }
@@ -361,7 +367,7 @@ func checkRemoteSetupBootstrap(ctx context.Context, manifest remoteBootstrapMani
 		}
 	}
 	if current {
-		resolver, err := runtimecatalog.NewEnvironmentOpenAICredentialResolver(providerCredentialLookup)
+		resolver, err := newReviewCredentials(providerCredentialLookup)
 		if err == nil {
 			// Construction resolves only credential references and performs no request.
 			_, err = runtimecatalog.NewOpenAIRouteDispatcherCatalogFromRuntimePolicy(inventory, policy, resolver)
@@ -372,6 +378,9 @@ func checkRemoteSetupBootstrap(ctx context.Context, manifest remoteBootstrapMani
 	}
 	if manifest.Provider == ollamaSigninProvider {
 		checkOllamaSigninBootstrap(ctx, inventory, policy, pending, refused)
+	}
+	if manifest.Provider == chatGPTPlanProvider {
+		checkChatGPTPlanBootstrap(ctx, policy, pending)
 	}
 	for _, name := range manifest.CredentialEnvironments {
 		if state := providerKeyStatus(name); !state.available() {
@@ -546,7 +555,7 @@ func initializeRemoteSetupBootstrap(ctx context.Context, dir string, values map[
 	name := value("provider")
 	family, ok := remoteBootstrapProviders[name]
 	if !ok {
-		return errors.New("--provider must be openrouter-zdr, openrouter, opencode-go, ollama-cloud or ollama-signin")
+		return errors.New("--provider must be openrouter-zdr, openrouter, opencode-go, ollama-cloud, ollama-signin or chatgpt-plan")
 	}
 	openRouter := family.providerID == "openrouter"
 	allowed := map[string]bool{"directory": true}
@@ -571,6 +580,12 @@ func initializeRemoteSetupBootstrap(ctx context.Context, dir string, values map[
 		// The daemon uses its own `ollama signin` account; no key is sent.
 		allowed["generation-credential-environment"], allowed["verification-credential-environment"] = false, false
 	}
+	if name == chatGPTPlanProvider {
+		// Plan requests send the sign-in's access token and have no per-token price.
+		for _, flagName := range chatGPTPlanUnusedFlags {
+			allowed[flagName] = false
+		}
+	}
 	for flagName := range set {
 		if !allowed[flagName] {
 			if openRouter && (slices.Contains(remoteBootstrapRetiredFlags, flagName) || slices.Contains(remoteBootstrapWitnessFlags, flagName)) {
@@ -582,14 +597,23 @@ func initializeRemoteSetupBootstrap(ctx context.Context, dir string, values map[
 			if name == ollamaSigninProvider && strings.HasSuffix(flagName, "-credential-environment") {
 				return fmt.Errorf("--%s does not apply to --provider %s: it sends no key; your local Ollama uses its own `ollama signin` account", flagName, name)
 			}
+			if name == chatGPTPlanProvider && slices.Contains(chatGPTPlanUnusedFlags, flagName) {
+				return fmt.Errorf("--%s does not apply to --provider %s: it sends no key, and plan usage has no per-token price", flagName, name)
+			}
 			return fmt.Errorf("--%s does not apply to --provider %s", flagName, name)
 		}
 	}
-	required := []string{"tenant", "repository", "checkout", "base", "head", "repository-authority", "repository-namespace", "repository-name", "generation-model", "verification-model", "declared-by", "max-cost-micro-usd"}
-	if !openRouter {
+	required := []string{"tenant", "repository", "checkout", "base", "head", "repository-authority", "repository-namespace", "repository-name", "generation-model", "verification-model", "declared-by"}
+	switch {
+	case name == chatGPTPlanProvider:
+		required = append(required, "context-tokens", "output-tokens", "chatgpt-account")
+	case !openRouter:
 		required = append(required, remoteBootstrapOpenRouterDetected...)
 	}
-	if name != ollamaSigninProvider {
+	if name != chatGPTPlanProvider {
+		required = append(required, "max-cost-micro-usd")
+	}
+	if name != ollamaSigninProvider && name != chatGPTPlanProvider {
 		required = append(required, "generation-credential-environment")
 	}
 	switch name {
@@ -621,6 +645,23 @@ func initializeRemoteSetupBootstrap(ctx context.Context, dir string, values map[
 	if name == ollamaSigninProvider && !*declarations["declare-ollama-cloud-signin"] {
 		return errors.New("refusing to send source to Ollama Cloud without consent: pass --declare-ollama-cloud-signin only after confirming that the local Ollama daemon is signed in (`ollama signin`) to an Ollama account you control, and that each review sends the selected repository source, after secret scanning, from that daemon to Ollama Cloud (https://ollama.com) under that account; the models do not run on this machine")
 	}
+	if name == chatGPTPlanProvider && !*declarations["declare-chatgpt-plan"] {
+		return errors.New("refusing to send source to OpenAI without consent: pass --declare-chatgpt-plan only after confirming that each review sends the selected repository source, after secret scanning, to OpenAI under the signed-in ChatGPT account, where it counts against the account's ChatGPT plan; requests are sent with store set to false, and the sign-in gives no access to ChatGPT conversations or memories")
+	}
+	if name == chatGPTPlanProvider {
+		// The account tag `trestle keys` shows names a saved account; the
+		// policy names it by the client ID OpenAI issued.
+		if client, err := newChatGPTClient(); err == nil {
+			if accounts, err := client.Accounts(ctx); err == nil {
+				if account, found := chatGPTAccountNamed(accounts, value("chatgpt-account")); found {
+					*values["chatgpt-account"] = account.ClientID
+				}
+			}
+		}
+	}
+	if _, ok := runtimeconfig.ChatGPTAccountIdentity(value("chatgpt-account")); name == chatGPTPlanProvider && !ok {
+		return errors.New("--chatgpt-account must name a ChatGPT sign-in by the account tag `trestle keys` shows")
+	}
 	if value("generation-model") == value("verification-model") {
 		return errors.New("--generation-model and --verification-model must differ; the verifier must be an independent model")
 	}
@@ -629,7 +670,7 @@ func initializeRemoteSetupBootstrap(ctx context.Context, dir string, values map[
 		environments["verification"] = environments["generation"]
 	}
 	for _, role := range []string{"generation", "verification"} {
-		if name == ollamaSigninProvider {
+		if name == ollamaSigninProvider || name == chatGPTPlanProvider {
 			break
 		}
 		if err := remoteCredentialEnvironmentError(role+"-credential-environment", environments[role]); err != nil {
@@ -792,9 +833,12 @@ func initializeRemoteSetupBootstrap(ctx context.Context, dir string, values map[
 			return errors.New("cannot encode evidence manifest")
 		}
 		routes = append(routes, map[string]any{"zone": family.zone.String(), "provider_id": family.providerID, "adapter_id": adapter, "connection_id": connectionID, "model_id": model, "model_version": "", "max_context_tokens": contextTokens, "max_output_tokens": outputTokens, "features": []string{"structured_output"}, "content_logging": "disabled", "pricing_known": true, "input_micro_usd_per_million_tokens": inputPrice, "output_micro_usd_per_million_tokens": outputPrice, "quality": "tier_1", "registry_revision": 1, "registry_status": "approved", "evidence_manifest_base64": base64.StdEncoding.EncodeToString(encodedManifest), "operational_revision": 1, "health": "healthy", "quota": "available", "performance_revision": 1, "latency_known": false, "p95_latency_milliseconds": 0, "latency_sample_count": 0})
-		if name == ollamaSigninProvider {
+		switch name {
+		case ollamaSigninProvider:
 			connections = append(connections, map[string]any{"implementation": "openai_chat_completions", "adapter_id": adapter, "endpoint": endpoint, "credential_mode": "none", "request_profile": family.profile})
-		} else {
+		case chatGPTPlanProvider:
+			connections = append(connections, map[string]any{"implementation": "openai_responses", "adapter_id": adapter, "endpoint": endpoint, "request_profile": family.profile, "chatgpt_account": value("chatgpt-account")})
+		default:
 			connections = append(connections, map[string]any{"implementation": "openai_chat_completions", "adapter_id": adapter, "endpoint": endpoint, "credential_environment": environments[role]})
 		}
 	}

@@ -56,6 +56,8 @@ type Setup struct {
 	// Signin is the sign-in check of a setup through Ollama on this machine,
 	// once both models are chosen.
 	Signin *SetupSignin `json:"signin,omitempty"`
+	// ChatGPT is the ChatGPT sign-in of a setup on a ChatGPT plan.
+	ChatGPT *SetupChatGPT `json:"chatgpt,omitempty"`
 	// Spending says what a spending limit does, or why there is none to set.
 	Spending *SetupSpending `json:"spending,omitempty"`
 	// Sandbox says why this machine cannot run the repository checks.
@@ -179,6 +181,32 @@ type SetupSignin struct {
 	Commands []string `json:"commands,omitempty"`
 }
 
+// SetupChatGPT is the ChatGPT sign-in of a setup on a ChatGPT plan. It names
+// accounts by their tag and holds no token, code, state or client ID.
+type SetupChatGPT struct {
+	// Status is "signed-out", "pending", "signed-in", "failed", "canceled" or
+	// "timed-out".
+	Status string `json:"status"`
+	// Open is the one-time address on this machine that leads to OpenAI's
+	// sign-in page while Status is "pending".
+	Open string `json:"open,omitempty"`
+	// Account is the tag of the account the setup uses.
+	Account string `json:"account,omitempty"`
+	// Accounts are the other accounts saved on this machine.
+	Accounts []SetupChatGPTAccount `json:"accounts,omitempty"`
+	// Message says how the last sign-in or sign-out went.
+	Message string `json:"message,omitempty"`
+	// Usage is the page where the plan's usage is managed.
+	Usage string `json:"usage"`
+}
+
+// SetupChatGPTAccount is a ChatGPT account saved on this machine. Ready is
+// one signed in with plan usage allowed.
+type SetupChatGPTAccount struct {
+	Tag   string `json:"tag"`
+	Ready bool   `json:"ready,omitempty"`
+}
+
 // SetupSpending is the spending limit step. Unset says why there is no limit
 // to set here.
 type SetupSpending struct {
@@ -223,6 +251,12 @@ type SetupSession interface {
 	// CheckSignin sends the sign-in check's test message, which the operator
 	// asked for.
 	CheckSignin() error
+	// ChatGPT acts on the ChatGPT sign-in of a setup on a ChatGPT plan:
+	// "start" signs in in the browser, again as the account tag names or as
+	// a new account without one; "use" uses the signed-in account tag names;
+	// "status" reads how a sign-in under way stands; "cancel" stops it; and
+	// "sign-out" signs out the account the setup uses.
+	ChatGPT(action, tag string) error
 	// Save saves the setup the state shows, which the operator confirmed.
 	Save(probe bool) error
 	// Close forgets the session and its key.

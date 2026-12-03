@@ -381,16 +381,11 @@ func repositoryChecksReport(ctx context.Context, objectsPath string, base, head 
 // verified object store, into a new scratch folder, calls use with them and
 // the changed paths, and removes the folder.
 func withChangeTrees(ctx context.Context, objectsPath string, base, head evidence.RevisionIdentity, use func(trees [2]string, changed []string) error) error {
-	objects, err := os.OpenRoot(objectsPath)
+	objects, store, err := openCheckoutObjectStore(objectsPath, base.Algorithm())
 	if err != nil {
-		return errors.New("the checkout's Git objects cannot be opened")
+		return err
 	}
 	defer objects.Close()
-	repository, _ := evidence.NewRepositoryIdentity("local", []string{"checkout"}, "repository")
-	store, err := scm.NewLocalGitObjectStoreWithOptions(scm.LocalGitObjectStoreOptions{ObjectsRoot: objects, Repository: repository, Profile: scm.LocalGitObjectStoreProfileLooseAndPackIndexV1, ObjectAlgorithm: base.Algorithm()})
-	if err != nil {
-		return errors.New("the checkout's Git objects cannot be read")
-	}
 	defer store.Close(context.WithoutCancel(ctx))
 	changed, err := repochecks.ChangedPaths(ctx, store, base, head)
 	if err != nil {
@@ -411,6 +406,22 @@ func withChangeTrees(ctx context.Context, objectsPath string, base, head evidenc
 		}
 	}
 	return use(trees, changed)
+}
+
+// openCheckoutObjectStore opens the verified object store of a checkout's
+// objects folder. The caller closes both.
+func openCheckoutObjectStore(objectsPath string, algorithm evidence.RevisionAlgorithm) (*os.Root, *scm.LocalGitObjectStore, error) {
+	objects, err := os.OpenRoot(objectsPath)
+	if err != nil {
+		return nil, nil, errors.New("the checkout's Git objects cannot be opened")
+	}
+	repository, _ := evidence.NewRepositoryIdentity("local", []string{"checkout"}, "repository")
+	store, err := scm.NewLocalGitObjectStoreWithOptions(scm.LocalGitObjectStoreOptions{ObjectsRoot: objects, Repository: repository, Profile: scm.LocalGitObjectStoreProfileLooseAndPackIndexV1, ObjectAlgorithm: algorithm})
+	if err != nil {
+		_ = objects.Close()
+		return nil, nil, errors.New("the checkout's Git objects cannot be read")
+	}
+	return objects, store, nil
 }
 
 // pendingModelCheck is a model-written check of one reported finding, named
@@ -549,6 +560,8 @@ func writeModelChecks(execution context.Context, options localModelReviewOptions
 	for index := range members {
 		closeMember(inputs, &members[index])
 	}
+	// A check request that reached the plan's usage limit says so too.
+	inputs.chatGPT.finish(execution)
 	position := map[string]int{}
 	for index, choice := range chosen {
 		position[choice.finding] = index

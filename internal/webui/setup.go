@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"regexp"
+	"strings"
 
 	"github.com/georgejieh/open-trestle/internal/reviewapp"
 )
@@ -12,7 +13,7 @@ import (
 // most bytes a model adapter takes, with every character escaped.
 const maxKeyRequestBytes = 2*4096 + 64
 
-var setupPath = regexp.MustCompile(`^/api/setup(?:/(answers|key|change|fetch|reload|signin|save|cancel))?$`)
+var setupPath = regexp.MustCompile(`^/api/setup(?:/(answers|key|change|fetch|reload|signin|save|cancel|chatgpt/(?:start|use|status|cancel|sign-out)))?$`)
 
 // setup is the session in progress. Only the request at work (busy) uses the
 // session; state is how it stood before, with its name and revision. saving
@@ -62,9 +63,13 @@ func (s *Server) serveSetup(w http.ResponseWriter, r *http.Request, action strin
 			writeError(w, http.StatusBadRequest, "the setup request is not valid")
 			return
 		}
-		// A change to a saved setup is written at once; starting its steps is not.
-		saves := action == "save" || action == "change" && request.Setting != "route"
+		// A change to a saved setup is written at once; starting its steps is
+		// not. A ChatGPT sign-out ends the sign-in that reviews use.
+		saves := action == "save" || action == "change" && request.Setting != "route" || action == "chatgpt/sign-out"
 		s.workOnSetup(w, r, request.setupForm, func(string) bool { return saves }, func(session reviewapp.SetupSession) error {
+			if chatGPT, found := strings.CutPrefix(action, "chatgpt/"); found {
+				return session.ChatGPT(chatGPT, request.Value)
+			}
 			switch action {
 			case "answers":
 				return session.Answer(request.Step, request.Answers)

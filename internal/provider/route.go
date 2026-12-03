@@ -15,6 +15,10 @@ const (
 	maxProviderModelVersionBytes = 128
 )
 
+// ChatGPTPlanProviderID is the provider ID of routes that use a ChatGPT plan
+// through Sign in with ChatGPT.
+const ChatGPTPlanProviderID = "chatgpt-plan"
+
 var (
 	// ErrInvalidProviderZone identifies an unknown provider route class.
 	ErrInvalidProviderZone = errors.New("invalid provider zone")

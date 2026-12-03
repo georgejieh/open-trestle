@@ -237,6 +237,8 @@ export type SetupAction =
   | { action: "fetch"; question: string }
   | { action: "reload" }
   | { action: "signin" }
+  | { action: "chatgpt/start" | "chatgpt/use"; value: string }
+  | { action: "chatgpt/status" | "chatgpt/cancel" | "chatgpt/sign-out" }
   | { action: "save"; probe: boolean };
 
 // sendSetup sends one request for the session and revision shown.

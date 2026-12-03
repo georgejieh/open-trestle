@@ -3,12 +3,8 @@ package main
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"io"
-	"os"
 	"path/filepath"
 	"regexp"
 	"time"
@@ -75,35 +71,8 @@ func readLastReview(dir string) (lastReview, bool) {
 	return review, true
 }
 
-// replaceProtectedFile installs content at path through a new protected
-// temporary file in the same folder and a rename, so a reader sees the old
-// content or the new, never part of either. An existing entry that is not a
-// regular 0600 file owned by this account, such as a symbolic link, is
-// refused.
+// replaceProtectedFile replaces path with content of at most 64 KiB, as
+// fileauthority.ReplaceProtectedFile does.
 func replaceProtectedFile(ctx context.Context, path string, content []byte) error {
-	return replaceProtectedFileLimit(ctx, path, content, 65536)
-}
-
-// replaceProtectedFileLimit is replaceProtectedFile for content of at most
-// limit bytes.
-func replaceProtectedFileLimit(ctx context.Context, path string, content []byte, limit int) error {
-	if info, err := os.Lstat(path); err == nil && !fileauthority.PrivateFile(path, info) {
-		return errors.New("not a protected file")
-	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
-	}
-	suffix := make([]byte, 8)
-	if _, err := rand.Read(suffix); err != nil {
-		return err
-	}
-	temporary := filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+"."+hex.EncodeToString(suffix)+".tmp")
-	if err := fileauthority.WriteNewProtectedFile(ctx, temporary, content, limit); err != nil {
-		_ = os.Remove(temporary)
-		return err
-	}
-	defer func() { _ = os.Remove(temporary) }()
-	if err := os.Rename(temporary, path); err != nil {
-		return err
-	}
-	return fileauthority.SyncDirectory(filepath.Dir(path))
+	return fileauthority.ReplaceProtectedFile(ctx, path, content, 65536, nil)
 }

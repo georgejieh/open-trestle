@@ -120,7 +120,7 @@ It shows [progress](local-model-review.md#progress) on standard error and ends a
 | `--last-commit` | Review `HEAD` against its first parent. |
 | `--base REF`, `--head REF` | Review exactly these two commits. `--head` defaults to `HEAD`. With `--head` alone, that head against its merge base with the default branch. |
 | `--directory PATH` | The setup folder, when it is not the one `trestle init` proposes. |
-| `--format text\|json\|sarif\|markdown` | The result format. Default: the setup's. |
+| `--format text\|json\|sarif\|markdown\|brief` | The result format. Default: the setup's. `brief` prints the [brief for a coding agent](brief.md) in place of the result. |
 | `--strictness serious\|standard\|all` | Which findings text and Markdown list. `standard` (the default) lists high and medium findings, and the first lower-severity ones when there are none of those. `serious` lists only high and medium findings. `all` lists every finding. JSON, SARIF, the review history and the exit status do not change. |
 | `--all` | The short form of `--strictness all`. It cannot be combined with another level. |
 | `--verbose` | Add internal fields to the text output. On a terminal, print the full text document instead of the [short view](local-model-review.md#the-result-on-a-terminal). |
@@ -168,6 +168,30 @@ rules as `--note`. Put `--` before a message that starts with `-`. The command
 exits `0` with an answer, `3` when the turn is refused, `2` for a usage error
 and `1` when the request fails or the turn cannot be kept. See
 [exit codes](exit-codes.md#trestle-discuss).
+
+### `trestle brief`
+
+```text
+trestle brief [RECORD_ID] [--finding KEY] [--all] [--no-mask] [--directory PATH]
+```
+
+Prints a saved review as Markdown to hand to a coding agent: rules for the
+agent, then each finding with its claim, the code around it at the reviewed
+commit with secrets masked, and the repository checks that cover its file. It
+reads local files only and sends nothing. See
+[brief for a coding agent](brief.md).
+
+| Flag | Meaning |
+| --- | --- |
+| `RECORD_ID` | The saved review. Default: the newest one in this repository's review history. |
+| `--finding KEY` | Only the finding with this key. |
+| `--all` | List every finding, not only the ones the text output lists. |
+| `--no-mask` | Print the code without running the secret scanner over it. |
+| `--directory PATH` | The setup folder, when it is not the one `trestle init` proposes. |
+
+It exits `0` with the brief, `2` for an unknown record or key, `3` without a
+setup or a saved review, and `1` when the brief cannot be written. See
+[exit codes](exit-codes.md#trestle-brief).
 
 ### `trestle status`
 
@@ -234,7 +258,8 @@ On a terminal, the download and the archive check show a spinner with the elapse
 
 ### `trestle usage`
 
-Shows the spending recorded in this period against each key's limit. See
+Shows the spending recorded in this period against each key's limit, and the
+ChatGPT plan usage of the month in tokens. See
 [spending limits](spending-limits.md).
 
 | Command | Meaning |
@@ -247,6 +272,11 @@ On a terminal, each key's mark and color follow its percentage of the limit:
 a dim `✓` below 50%, a plain `✓` from 50%, an amber `…` from the first alert
 percentage (80% by default), and a red `✗` at 100% or more. The percentage is
 always printed.
+
+A setup on a ChatGPT plan adds a "Using ChatGPT plan" row: the requests sent
+through the plan this month, their input and output tokens, and how many of
+the output tokens were reasoning. It never shows a dollar figure, and it ends
+with "Manage usage" and OpenAI's usage page.
 
 ### `trestle profiles`
 
@@ -266,7 +296,7 @@ Every answer has a flag, and `--no-input` never prompts. See
 | Group | Flags |
 | --- | --- |
 | Where | `--directory`, `--base`, `--head` |
-| Provider | `--provider openrouter\|openrouter-zdr\|ollama-cloud\|opencode-go\|local\|ollama-signin`, `--endpoint`, `--verification-endpoint`, `--transport openai_chat_completions\|openai_responses` |
+| Provider | `--provider openrouter\|openrouter-zdr\|ollama-cloud\|opencode-go\|local\|ollama-signin\|chatgpt-plan`, `--chatgpt-account`, `--endpoint`, `--verification-endpoint`, `--transport openai_chat_completions\|openai_responses` |
 | Models | `--generation-model`, `--verification-model`, `--generation-provider-slug`, `--verification-provider-slug` |
 | Key | `--credential-env OPEN_TRESTLE_PROVIDER_NAME` |
 | Names | `--owner`, `--tenant`, `--repository`, `--repository-authority`, `--repository-namespace`, `--repository-name` |
@@ -274,7 +304,7 @@ Every answer has a flag, and `--no-input` never prompts. See
 | Spending | `--spending-limit USD`, `--spending-alert PERCENT` |
 | Review | `--specialists auto\|none`, `--run-review`, `--allow-local-probe`, `--checks` |
 | Evidence | `--generation-model-evidence`, `--verification-model-evidence`, `--broker-evidence`, `--account-evidence`, `--evidence-retrieved-at`, `--reviewed-at`, `--valid-from`, `--valid-until` |
-| Declarations | `--declare-remote-route`, `--declare-opencode-go-account`, `--declare-ollama-cloud-signin`, `--declare-local-capabilities`, `--without-zdr` |
+| Declarations | `--declare-remote-route`, `--declare-opencode-go-account`, `--declare-ollama-cloud-signin`, `--declare-chatgpt-plan`, `--declare-local-capabilities`, `--without-zdr` |
 | Mode | `--no-input` |
 
 ### `trestle keys`
@@ -286,6 +316,11 @@ See [API keys](keys.md).
 | `trestle keys` or `trestle keys list` | Show each key variable and where its key comes from. |
 | `trestle keys set OPEN_TRESTLE_PROVIDER_NAME` | Type the key (hidden) or pipe it in. The key is checked and saved. |
 | `trestle keys remove OPEN_TRESTLE_PROVIDER_NAME` | Delete the saved key. |
+| `trestle keys sign-out chatgpt [ACCOUNT]` | Sign out of ChatGPT on this machine: revoke the sign-in at OpenAI and delete its tokens. When more than one is signed in, name ACCOUNT by the tag `trestle keys` shows, or by its email when no other account shares it. |
+
+`trestle keys` also lists each saved ChatGPT account by its tag, whether it
+is signed in, and whether the sign-in allows ChatGPT plan usage. It never shows
+a token.
 
 ### `trestle checks`
 
@@ -307,8 +342,9 @@ trestle doctor [--live] [--json]
 ```
 
 Checks this install, the repository in the current folder and its setup, and
-names the command that fixes each problem. It changes nothing and sends no
-source. The sections, in order:
+names the command that fixes each problem. It sends no source and changes
+nothing, except that it renews the access token of a ChatGPT sign-in that is
+due. The sections, in order:
 
 | Section | What it checks |
 | --- | --- |
@@ -316,6 +352,7 @@ source. The sections, in order:
 | Repository | A Git checkout, its default branch, a shallow clone, and uncommitted changes (which reviews leave out). |
 | Setup | The setup folder and whether it loads, the provider, the two models, the route checks of `trestle setup bootstrap check`, and the zero-data-retention requirement for OpenRouter. |
 | Keys | Each key variable the setup names, whether it is from the environment or saved, and at most its last four characters. |
+| Keys, on a ChatGPT plan | Whether the setup's ChatGPT account is signed in with plan usage allowed, until when its access token is valid (never the token), and whether a usage-limit pause is in force. |
 | Spending | Each key's limit and how much of it is used, from the usage folder. |
 | Repository checks | Whether checks are on, off or not decided, and whether the sandbox can run here. |
 | Update | The cached update notice. Doctor itself never asks for one. |

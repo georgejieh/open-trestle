@@ -12,6 +12,12 @@ All notable changes to released versions of Open Trestle will be documented in t
   changes the level, and the list starts at standard, which now leaves out low-severity findings
   when a higher one exists. JSON, SARIF, the review history and the exit status do not change.
   See [commands](docs/commands.md).
+- `trestle brief` prints a saved review as Markdown to hand to a coding agent, and
+  `trestle review --format brief` prints the review it ran that way. The brief gives the agent
+  its rules, then each finding with its claim and suggested fix quoted, the code around it at the
+  reviewed commit with secrets masked by the secret scanner, and the repository checks that cover
+  its file. It is only printed: nothing is sent and nothing is run. See
+  [brief for a coding agent](docs/brief.md).
 - `trestle review` gives each confirmed finding a key, such as `F-3f9a2c71b0d4`, that later reviews
   of the repository keep for the same defect, and tracks each finding as open, gone or not
   reported in a private folder that all setups and clones of the repository share. Text and
@@ -75,6 +81,18 @@ All notable changes to released versions of Open Trestle will be documented in t
 - The web UI sets a repository up in five steps, with the same questions, checks and saved files as
   `trestle init`, and changes a saved setup. Nothing is saved until the last step, and a key typed
   there goes to the credential store only. See [web UI](docs/web-ui.md#setup).
+- Reviews can run on a ChatGPT plan instead of an API key. "Continue with ChatGPT" in
+  `trestle init`, and in the setup of the web UI and the desktop app, signs in with ChatGPT in the
+  browser, lists the plan's models and saves the same setup. Every output names the account by its
+  tag, never its email. The page can cancel a sign-in under way and signs out with revocation; it
+  never receives a token, code or client ID. A usage-limit answer pauses the account's plan
+  requests for every review, setup and program: for the seconds its `Retry-After` header names,
+  or ten minutes without one. A request refused at admission because plan usage is unavailable is
+  sent again on the plan route, at most twice, after a wait. When the account of a setup is signed
+  out, `trestle init` in that repository offers "Sign in to ChatGPT again" first; it signs in the
+  same account and makes no new setup. When OpenAI answers but Open Trestle does not accept the
+  answer, the review prints one line that says what was not accepted, from a fixed list of
+  reasons, with the request ID. See [ChatGPT plan](docs/remote-model-review.md#chatgpt-plan).
 - `trestle review` and the first review of `trestle init` end by printing how long the review took,
   for example `Review took 2m 14s.`, on standard error. Standard output is unchanged.
 - `trestle update` shows a spinner with the elapsed time while it downloads and verifies a release.
@@ -149,6 +167,9 @@ All notable changes to released versions of Open Trestle will be documented in t
   `--provider` when the key's variable does not have a provider's usual name.
 - `trestle init` also looks for a llama.cpp server on port 9931, the server's current default, as
   well as on 8080.
+- After "Change a setting", then "Provider and models", `trestle init` no longer says in advance
+  that reviews use the new setup. Once it is saved, it says whether they do, and when they do not,
+  which setup they still use, why, and the `trestle review --directory` command for the new one.
 - A review is no longer refused with `provider_request_rejected` when the checker model accepts
   structured output but not the review's output schema. A request rejected with HTTP 400 or 422
   is sent once more without `response_format`.

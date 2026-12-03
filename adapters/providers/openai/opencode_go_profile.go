@@ -40,6 +40,12 @@ func cloneOpenCodeGoAuthority(value *OpenCodeGoRouteAuthority) *OpenCodeGoRouteA
 }
 
 func (a *Adapter) validServiceProfile() bool {
+	if a.requestProfile == RequestProfileChatGPTPlanResponsesV1 {
+		return a.validChatGPTPlanProfile()
+	}
+	if !nilInterface(a.planTokens) || a.onPlanFailure != nil || a.onPlanReasoning != nil {
+		return false
+	}
 	if a.requestProfile == RequestProfileOllamaSigninChatV1 {
 		return a.validOllamaSigninProfile()
 	}
@@ -64,6 +70,9 @@ func (a *Adapter) validServiceProfile() bool {
 }
 
 func (a *Adapter) serviceProfileCurrent() bool {
+	if a.requestProfile == RequestProfileChatGPTPlanResponsesV1 {
+		return a.validChatGPTPlanProfile()
+	}
 	if a.requestProfile == RequestProfileOllamaSigninChatV1 {
 		return a.validOllamaSigninProfile()
 	}
@@ -81,6 +90,9 @@ func (a *Adapter) serviceProfileCurrent() bool {
 }
 
 func (a *Adapter) serviceProfileMatches(route provider.RouteReference) bool {
+	if a.requestProfile == RequestProfileChatGPTPlanResponsesV1 {
+		return a.chatGPTPlanRouteMatches(route)
+	}
 	if a.requestProfile == RequestProfileOllamaSigninChatV1 {
 		return a.ollamaSigninRouteMatches(route)
 	}
@@ -94,11 +106,15 @@ func (a *Adapter) serviceProfileMatches(route provider.RouteReference) bool {
 }
 
 // serviceProfileRecordMatches binds a profile adapter to its one authorized
-// route record. The Ollama sign-in profile has no per-record authority; its
-// routes are bound by namespace and the Ollama cloud model suffix instead.
+// route record. The Ollama sign-in and ChatGPT plan profiles have no
+// per-record authority; their routes are bound by namespace instead, and
+// Ollama's by the Ollama cloud model suffix.
 func (a *Adapter) serviceProfileRecordMatches(record string) bool {
 	if a.requestProfile == RequestProfileOllamaSigninChatV1 {
 		return a.validOllamaSigninProfile()
+	}
+	if a.requestProfile == RequestProfileChatGPTPlanResponsesV1 {
+		return a.validChatGPTPlanProfile()
 	}
 	return record == a.serviceProfileRecord()
 }
@@ -114,6 +130,9 @@ func (a *Adapter) serviceProfileRecord() string {
 }
 
 func (a *Adapter) serviceProofMatches(proof modelhandler.SanitizedDispatchProof, scope, request string) bool {
+	if a.requestProfile == RequestProfileChatGPTPlanResponsesV1 {
+		return a.chatGPTPlanProofMatches(proof, scope, request)
+	}
 	if a.requestProfile == RequestProfileOllamaSigninChatV1 {
 		return a.ollamaSigninProofMatches(proof, scope, request)
 	}
@@ -133,6 +152,9 @@ func (a *Adapter) serviceProofMatches(proof modelhandler.SanitizedDispatchProof,
 }
 
 func (a *Adapter) serviceIdentityPreimage(configuration []byte) []byte {
+	if a.requestProfile == RequestProfileChatGPTPlanResponsesV1 {
+		return a.chatGPTPlanIdentityPreimage(configuration)
+	}
 	if a.requestProfile == RequestProfileOllamaSigninChatV1 {
 		return a.ollamaSigninIdentityPreimage(configuration)
 	}

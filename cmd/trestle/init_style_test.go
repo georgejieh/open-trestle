@@ -52,7 +52,7 @@ func TestInitStyleColorsOnlyAnInteractiveTerminal(t *testing.T) {
 		terminal, noColor     bool
 		want, unwanted        []string
 	}{
-		{"256 colors", "xterm-256color", "", true, false, []string{"\x1b[1;38;5;30mOpen Trestle · setup\x1b[0m", "\x1b[38;5;30m▄██████████▄\x1b[0m\n", "\n ▄██    \x1b[38;5;163m██▄\x1b[0m\n", "\x1b[1;38;5;30m●\x1b[0m\x1b[2m○○○○\x1b[0m", "\x1b[38;5;30m  Choose (1-4) [1]:\x1b[0m "}, []string{"38;2;"}},
+		{"256 colors", "xterm-256color", "", true, false, []string{"\x1b[1;38;5;30mOpen Trestle · setup\x1b[0m", "\x1b[38;5;30m▄██████████▄\x1b[0m\n", "\n ▄██    \x1b[38;5;163m██▄\x1b[0m\n", "\x1b[1;38;5;30m●\x1b[0m\x1b[2m○○○○\x1b[0m", "\x1b[38;5;30m  Choose (1-5) [1]:\x1b[0m "}, []string{"38;2;"}},
 		{"24-bit colors", "xterm-256color", "truecolor", true, false, []string{"\x1b[1;38;2;8;133;123mOpen Trestle · setup", "\x1b[38;2;110;116;154m", "\x1b[38;2;8;133;123m", "\x1b[38;2;207;51;159m▀██▄"}, []string{"38;5;"}},
 		{"NO_COLOR", "xterm-256color", "truecolor", true, true, []string{"Open Trestle · setup", "●○○○○"}, []string{"\x1b["}},
 		{"TERM=dumb", "dumb", "truecolor", true, false, []string{"#....  Step 1 of 5", ".##########.\n ''      ''   Open Trestle · setup\n"}, []string{"\x1b[", "●", "█"}},

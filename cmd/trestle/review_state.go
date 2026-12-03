@@ -158,7 +158,7 @@ func (t *findingTracker) save(ctx context.Context, record string) error {
 	if err != nil {
 		return err
 	}
-	return replaceProtectedFileLimit(context.WithoutCancel(ctx), filepath.Join(t.folder, findingsFileName), encoded, findingtrack.MaxBytes)
+	return fileauthority.ReplaceProtectedFile(context.WithoutCancel(ctx), filepath.Join(t.folder, findingsFileName), encoded, findingtrack.MaxBytes, nil)
 }
 
 func (t *findingTracker) close() {

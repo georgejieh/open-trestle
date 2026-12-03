@@ -133,7 +133,7 @@ prints a hint, and these fixes say what else to check.
 | `provider_no_allowed_endpoint` | OpenRouter has no allowed endpoint for the model. With zero data retention required, choose a model that has zero-data-retention endpoints. |
 | `provider_request_rejected` | Check the model ID, the endpoint and that the model accepts structured output and the output allowance, then re-run setup. |
 | `provider_rate_limited` | Wait and run the review again. Open Trestle already retried twice. |
-| `provider_response_invalid` | Run the review again. If it repeats, choose another model or route. |
+| `provider_response_invalid` | Run the review again. If it repeats, choose another model or route. On a ChatGPT plan the review also prints one line saying what was not accepted, with the request ID; include that line when you report it. See [ChatGPT plan](remote-model-review.md#chatgpt-plan). |
 | `model_output_invalid` | The hint names the class of the problem, for example `unknown_candidate` when the checker named a candidate the request does not have. Open Trestle already sent the request once more, unless the class is `refusal` or the retry could pass a spending limit. Run the review again, and if the same class repeats, choose another model for that role. See [failure details](failure-details.md). |
 | `model_output_exhausted` | The model spent its output allowance on reasoning, on the one retry too. OpenRouter requests already ask for low reasoning effort where every pinned endpoint accepts it; the wizard says when a reasoning model's endpoints do not. Choose a model that does not reason at length for that role, or set up again with a larger allowance: `trestle init --directory NEW_FOLDER --max-output-tokens N`. |
 | `route_context_insufficient` | The request is over the context ceiling of every route. Raise `max_context_tokens` on the route and the model server's context length to at least the number the hint prints, or, when the hint says no context length holds it, review a smaller range. See [named local runtimes](named-local-runtimes.md#context-length). |
@@ -149,6 +149,20 @@ A failure with no detail:
 
 A review that exits `3` with `no_candidates` or incomplete coverage is not a
 clearance. Read the `limitations`, and run the review again with `--verbose`.
+
+A review on a ChatGPT plan whose account is signed out says so. Run
+`trestle init` in the repository and choose "Sign in to ChatGPT again": it
+signs in the setup's own account and makes no new setup.
+
+## Reviews use an older setup
+
+When a repository has several setup folders (`NAME`, `NAME-2`, `NAME-3`),
+`trestle review`, `trestle doctor`, `trestle status`, the terminal app and
+`trestle ui` use the newest one that loads, unless `--directory` names another.
+`trestle doctor` shows which folder it loads from. After "Change a setting",
+then "Provider and models", `trestle init` says whether reviews use the new
+setup, and when they do not, why and the `trestle review --directory` command
+that uses it.
 
 ## Repository checks did not run
 

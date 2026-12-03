@@ -116,6 +116,8 @@ func statusRows(ctx context.Context, repo repositorySetup) []healthRow {
 	switch {
 	case setup.provider.key == ollamaSigninProvider:
 		rows = append(rows, healthRow{Label: "Key", Value: "none (your local Ollama's signed-in account)", State: healthOK})
+	case setup.provider.key == chatGPTPlanProvider:
+		rows = append(rows, healthRow{Label: "Key", Value: "none (" + chatGPTUsingPlanLabel + ")", State: healthOK})
 	case len(setup.credentials) == 0:
 		rows = append(rows, healthRow{Label: "Key", Value: "none", State: healthOK})
 	default:

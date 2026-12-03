@@ -125,7 +125,7 @@ func appendDiscussionTurn(ctx context.Context, dir, id, finding string, turn rev
 	if len(encoded)+1 > maxReviewRecordBytes {
 		return reviewapp.Discussion{}, errors.New("the discussion file is full")
 	}
-	if err := replaceProtectedFileLimit(context.WithoutCancel(ctx), reviewDiscussionPath(dir, id), append(encoded, '\n'), maxReviewRecordBytes); err != nil {
+	if err := fileauthority.ReplaceProtectedFile(context.WithoutCancel(ctx), reviewDiscussionPath(dir, id), append(encoded, '\n'), maxReviewRecordBytes, nil); err != nil {
 		return reviewapp.Discussion{}, err
 	}
 	return discussions[index], nil
@@ -299,6 +299,9 @@ func discussFinding(ctx context.Context, checkout, dir string, request reviewapp
 	}
 	if inputs.spending.refuse() {
 		return refuse(3, "an API key of this setup is at its spending limit. Nothing was sent.", "trestle usage")
+	}
+	if newPlanReview(inputs, notices).refuse(execution) {
+		return refuse(3, "the ChatGPT plan's usage limit is reached. Nothing was sent.", "trestle doctor")
 	}
 	turn, observed, runID := runFindingDiscussion(execution, options, inputs, recordedFinding(finding), finders, discussion)
 	inputs.spending.recordCost(runID, observed, observed.UpperBoundMicroUSD, observed.AllKnown)

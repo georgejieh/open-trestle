@@ -140,6 +140,12 @@ func decodeBrokeredAuthority(w *brokeredRouteAuthorityWire) (BrokeredRouteAuthor
 }
 
 func validatePolicyProfileFields(encoded []byte, version int) bool {
+	if version == chatGPTPlanPolicyVersion {
+		return validateV9PolicyProfileFields(encoded)
+	}
+	if refusesChatGPTAccountField(encoded) {
+		return false
+	}
 	if version == openRouterObservedPolicyVersion {
 		return validateV8PolicyProfileFields(encoded)
 	}
@@ -201,6 +207,12 @@ func validatePolicyProfileFields(encoded []byte, version int) bool {
 }
 
 func validConnectionProfile(c ProviderConnection, version int) bool {
+	if c.requestProfile == ChatGPTPlanProfile || c.chatGPTAccount != "" {
+		return validChatGPTPlanConnection(c, version)
+	}
+	if version == chatGPTPlanPolicyVersion {
+		return c.requestProfile == "" && c.brokeredAuthority == (BrokeredRouteAuthority{}) && c.openCodeGoAuthority == (OpenCodeGoRouteAuthority{}) && c.openCodeConsoleAuthority == (OpenCodeConsoleRouteAuthority{}) && !c.localStructuredOutput
+	}
 	if version == ollamaSigninPolicyVersion || c.requestProfile == OllamaSigninChatProfile {
 		return validOllamaSigninConnection(c, version)
 	}

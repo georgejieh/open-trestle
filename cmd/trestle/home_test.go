@@ -76,7 +76,7 @@ func TestUsageNamesTheEverydayCommands(t *testing.T) {
 	}
 	// Each command's own help keeps every form and flag.
 	for command, want := range map[string][]string{
-		"review":    {"usage: trestle review [--format text|json|sarif|markdown] [--strictness serious|standard|all | --all]", "       trestle review <path>   (review a local fixture file)\n"},
+		"review":    {"usage: trestle review [--format text|json|sarif|markdown|brief] [--strictness serious|standard|all | --all]", "       trestle review <path>   (review a local fixture file)\n"},
 		"keys":      {"usage: trestle keys [list]", "       trestle keys set OPEN_TRESTLE_PROVIDER_NAME", "       trestle keys remove OPEN_TRESTLE_PROVIDER_NAME"},
 		"update":    {"usage: trestle update [--check] [--yes]"},
 		"local-git": {"usage: trestle local-git model-review ", "usage: trestle local-git submit-review --objects-root PATH"},

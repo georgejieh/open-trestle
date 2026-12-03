@@ -20,7 +20,7 @@ The endpoint cannot be a `localhost` or `*.localhost` name, an unspecified addre
 
 A dispatch must match every bound value, and a mismatch fails before the adapter retrieves a credential or touches the network. Register each instance in `gateway.RouteDispatcherCatalog` under its adapter ID.
 
-If the route declares a model version, the adapter sends that version as the API `model` selector, and otherwise it sends the model ID. The `model` in the reply must match the same selector. A pinned version must be a model selector that the configured Responses API accepts.
+If the route declares a model version, the adapter sends that version as the API `model` selector, and otherwise it sends the model ID. The adapter accepts a reply only when its `model` is the same selector; that is the adapter's own check. A pinned version must be a model selector that the configured Responses API accepts.
 
 ## Request and response contract
 
