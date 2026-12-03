@@ -288,18 +288,10 @@ function Steps({ state, control, problem, onClose }: PartProps) {
   };
 
   // pick sends an answer at once. Another provider, server or model ends
-  // what was typed for the earlier one; only the commits stay.
+  // what was typed for the earlier one.
   const pick = (answers: Record<string, string>, ends = true) => {
-    const sent = ends
-      ? Object.fromEntries(
-          Object.entries(draft).filter(([name]) =>
-            ["base", "head"].includes(name),
-          ),
-        )
-      : {};
-    Object.assign(sent, answers);
-    setDraft((current) => (ends ? sent : { ...current, ...answers }));
-    void answer(step, sent);
+    setDraft((current) => (ends ? answers : { ...current, ...answers }));
+    void answer(step, answers);
   };
 
   // withProposals is typed with what is proposed for a missing answer.
@@ -571,12 +563,10 @@ interface StepProps {
 
 function ProviderStep({
   state,
-  questions,
   ask,
   isTried,
   provider: picked,
   valueOf,
-  edit,
   checking,
   pick,
   reload,
@@ -590,9 +580,6 @@ function ProviderStep({
   const id = useId();
   const endpoint = ask("endpoint");
   const anyway = ask("anyway");
-  const commits = questions.filter((question) =>
-    ["base", "head"].includes(question.name),
-  );
   const card = picked === "ollama-signin" ? "ollama-cloud" : picked;
   const missing = isTried && picked === "";
   // The servers that answer on this machine show on its card before a pick.
@@ -628,22 +615,6 @@ function ProviderStep({
           checking={checking}
           onAgain={reload}
         />
-      )}
-      {commits.length > 0 && (
-        <section className="card" aria-labelledby={`${id}-commits`}>
-          <h2 id={`${id}-commits`} className="headline">
-            What to compare
-          </h2>
-          {commits.map((question) => (
-            <TextField
-              key={question.name}
-              question={question}
-              value={valueOf(question)}
-              problem={problemOf(question, isTried, valueOf(question))}
-              onChange={(value) => edit(question.name, value)}
-            />
-          ))}
-        </section>
       )}
       <fieldset
         className="providers"

@@ -82,6 +82,67 @@ func TestSetupBootstrapDirectReviewScopeAcceptsPackedCheckout(t *testing.T) {
 	}
 }
 
+// Without --base and --head a direct-review setup reads HEAD's commit with the
+// review's reader and saves a review command without commits, which a review
+// completes with its own. A HEAD that names no commit, or that the reader
+// cannot read, is refused; the daemon scope and a lone --base need both.
+func TestSetupBootstrapDirectReviewWithoutCommits(t *testing.T) {
+	t.Setenv("OPEN_TRESTLE_API_TOKEN", "")
+	t.Setenv("OPEN_TRESTLE_OBSERVER_TOKEN", "")
+	args, dir, f, _ := bootstrapFixture(t)
+	checkout := args[slices.Index(args, "--checkout")+1]
+	for _, name := range []string{"--base", "--head"} {
+		index := slices.Index(args, name)
+		args = slices.Delete(args, index, index+2)
+	}
+	var out, errOut bytes.Buffer
+	if code := runSetupBootstrap(args, &out, &errOut); code != 2 {
+		t.Fatalf("the daemon scope without commits: code=%d", code)
+	}
+	direct := append(slices.Clone(args), "--scope", "direct-review")
+	errOut.Reset()
+	if code := runSetupBootstrap(append(slices.Clone(direct), "--base", "refs/heads/base"), &out, &errOut); code != 2 || !strings.Contains(errOut.String(), "give --base and --head together, or neither") {
+		t.Fatalf("a lone --base: code=%d %s", code, errOut.String())
+	}
+	// The fixture's HEAD names no commit yet.
+	if result := bootstrapInvoke(t, direct, 4); result.Ready {
+		t.Fatalf("a HEAD without a commit was accepted: %+v", result)
+	}
+	// A HEAD the review's reader cannot read, here through alternates.
+	borrowed, other := t.TempDir(), t.TempDir()
+	if err := os.Chmod(other, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	checkoutGit(t, borrowed, "init")
+	if err := os.WriteFile(filepath.Join(borrowed, ".git", "objects", "info", "alternates"), []byte(filepath.Join(checkout, ".git", "objects")+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	checkoutGit(t, borrowed, "update-ref", "refs/heads/review", f.head)
+	checkoutGit(t, borrowed, "symbolic-ref", "HEAD", "refs/heads/review")
+	unreadable := replaceLocalGitChangeValue(replaceLocalGitChangeValue(slices.Clone(direct), "--checkout", borrowed), "--directory", other)
+	if result := bootstrapInvoke(t, unreadable, 4); result.Ready {
+		t.Fatalf("an unreadable HEAD was accepted: %+v", result)
+	}
+	if entries, _ := os.ReadDir(other); len(entries) != 0 {
+		t.Fatal("a refused setup wrote files")
+	}
+
+	checkoutGit(t, checkout, "symbolic-ref", "HEAD", "refs/heads/review")
+	initial := bootstrapInvoke(t, direct, 3)
+	if len(initial.EphemeralReviewCommand) < 4 || slices.Contains(initial.EphemeralReviewCommand, "--base") || slices.Contains(initial.EphemeralReviewCommand, "--head") {
+		t.Fatalf("saved review command %v", initial.EphemeralReviewCommand)
+	}
+	ready := bootstrapInvoke(t, []string{"check", "--directory", dir, "--approved-by", "owner"}, 0)
+	reviewArgs := latestReviewCommand(ready.EphemeralReviewCommand[3:], f.base, f.head, latestReviewOptions{format: "json"})[3:]
+	out.Reset()
+	errOut.Reset()
+	code := runLocalGitModelReview(context.Background(), reviewArgs, &out, &errOut)
+	var receipt localModelReceipt
+	if json.Unmarshal(out.Bytes(), &receipt) != nil || code != 4 || receipt.Status != "findings" || receipt.Diagnostics.Head != f.head {
+		t.Fatalf("review with the saved command: code=%d out=%s err=%s", code, out.String(), errOut.String())
+	}
+}
+
 // A daemon setup checked in the direct-review scope reports the direct review's
 // readiness without its daemon checks, and the daemon scope is unchanged.
 func TestSetupBootstrapDaemonSetupCheckedInDirectReviewScope(t *testing.T) {

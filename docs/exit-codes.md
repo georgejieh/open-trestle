@@ -71,10 +71,10 @@ nothing about whether the review ran, so read the SARIF or the JSON `status`.
 
 | Code | Meaning |
 | --- | --- |
-| `0` | Setup is ready and the review was declined, or the first review finished with `findings` or `no_candidates`. |
+| `0` | Setup is ready and the review was declined, the first review finished with `findings` or `no_candidates`, or `HEAD` is the only commit, so there was no change to review yet. |
 | `3` | Something must be fixed before a review can run, or the review was incomplete or canceled. |
 | `4` | A declaration was declined, setup or a setup check refused (for example, the scanner check of a build that pins no secret scan helper, which keeps the setup), or the review was refused. |
-| `2` | A missing or invalid answer, end of input, or three unusable answers in a row. With `--no-input`, every missing flag is listed. |
+| `2` | A missing or invalid answer, `--base` or `--head` (setup takes no commits), a repository with no commits yet, end of input, or three unusable answers in a row. With `--no-input`, every missing flag is listed. |
 | `1` | An internal error, or the first review failed. |
 
 The first review inside `trestle init` uses these codes, not the table for

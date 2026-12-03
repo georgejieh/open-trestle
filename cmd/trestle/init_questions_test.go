@@ -74,7 +74,7 @@ func TestInitAsksOnlyWhatOnlyTheUserKnows(t *testing.T) {
 	t.Run("openrouter", func(t *testing.T) {
 		t.Setenv("OPEN_TRESTLE_PROVIDER_OPENROUTER", remoteTestKey)
 		fakeOpenRouter(t, initOpenRouterModels()...)
-		result := initQuestionCount(t, remoteBootstrapCheckout(t), []string{"--base", "refs/heads/base", "--head", "refs/heads/review", "--generation-model", "vendor/generator", "--verification-model", "other/verifier"},
+		result := initQuestionCount(t, remoteBootstrapCheckout(t), []string{"--generation-model", "vendor/generator", "--verification-model", "other/verifier"},
 			"1", "none", "", "n") // provider, spending limit, one confirmation, review
 		// The per-request cost bound is computed, and zero data retention,
 		// saving the key, the alert percent and repository checks before a
@@ -89,7 +89,7 @@ func TestInitAsksOnlyWhatOnlyTheUserKnows(t *testing.T) {
 		t.Setenv("OPEN_TRESTLE_PROVIDER_OLLAMA_CLOUD", remoteTestKey)
 		initFakeModelList(t, "gemma4:31b", "qwen3.5:397b")
 		// The model list states no limits, so they are asked; the plan is the user's.
-		initQuestionCount(t, remoteBootstrapCheckout(t), []string{"--base", "refs/heads/base", "--head", "refs/heads/review"},
+		initQuestionCount(t, remoteBootstrapCheckout(t), nil,
 			"2", "1", "2", "128000", "8192", "n", "", "n")
 	})
 	t.Run("local server found on this machine", func(t *testing.T) {
@@ -98,7 +98,7 @@ func TestInitAsksOnlyWhatOnlyTheUserKnows(t *testing.T) {
 		initFakeLocalServers = []initLocalServer{{name: "Ollama", endpoint: endpoint, models: []modelcatalog.Model{{Selector: f.generation.model}, {Selector: f.verification.model}}}}
 		t.Cleanup(func() { initFakeLocalServers = nil })
 		checkout, _, _, _ := initLocalModelServers(t, false)
-		result := initQuestionCount(t, checkout, []string{"--base", "refs/heads/base", "--head", "refs/heads/review"},
+		result := initQuestionCount(t, checkout, nil,
 			"4", "1", "2", "", "n", "n") // provider, finder, checker, one confirmation, test requests, review
 		for _, want := range []string{"Found Ollama at " + endpoint, "Limits: context 32768 and output 4096 tokens", "No key: requests to your local server are sent without one."} {
 			if !initHas(result.stdout, want) {
@@ -120,7 +120,7 @@ func TestInitModelQuestionNarrowsPicksAndTakesUnlistedIDTwice(t *testing.T) {
 	t.Setenv("OPEN_TRESTLE_PROVIDER_OLLAMA_CLOUD", remoteTestKey)
 	initFakeModelList(t, "gemma4:31b", "qwen3.5:397b", "qwen3-coder:480b")
 	dir := filepath.Join(t.TempDir(), "setup")
-	result := runInitScript(t, remoteBootstrapCheckout(t), []string{"--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review"},
+	result := runInitScript(t, remoteBootstrapCheckout(t), []string{"--directory", dir},
 		"2", "qwen", "2", // narrow to the two qwen models, pick the second
 		"custom:tag", "custom:tag", // matches nothing; the same text again is used as typed
 		"128000", "8192", "n", "", "n")
@@ -137,11 +137,11 @@ func TestInitNamesComeFromTheGitRemoteAndCanBeChanged(t *testing.T) {
 	fakeOpenRouter(t, initOpenRouterModels()...)
 	checkout := remoteBootstrapCheckout(t)
 	checkoutGit(t, checkout, "config", "remote.origin.url", "https://fixture:token@git.example.test/team-a/widget.git")
-	args := []string{"--base", "refs/heads/base", "--head", "refs/heads/review", "--generation-model", "vendor/generator", "--verification-model", "other/verifier"}
+	args := []string{"--generation-model", "vendor/generator", "--verification-model", "other/verifier"}
 	dir := filepath.Join(t.TempDir(), "setup")
 	result := runInitScript(t, checkout, append([]string{"--directory", dir}, args...),
 		"1", "none",
-		"n", "2", // change the names
+		"n", "1", // change the names
 		"", "work", "", "", "", "", // keep each proposed name except the tenant
 		"", // confirm the settings shown
 		"n",

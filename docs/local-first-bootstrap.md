@@ -18,9 +18,11 @@ The durable daemon currently requires complete loose Git commit, tree and blob o
 
 ### The direct-review scope
 
-These source rules exist for the durable daemon, which pins the objects root for its lifetime. To prepare only the foreground `local-git model-review --checkout` review, add `--scope direct-review` to `init`. That scope reads both commits with the review's own `loose-and-pack-index-v1` reader, which verifies every object against its hash, so an ordinary packed clone with a `0755` objects folder is accepted. Alternates, multi-pack-index and promisor packs are still refused.
+These source rules exist for the durable daemon, which pins the objects root for its lifetime. To prepare only the foreground `local-git model-review --checkout` review, add `--scope direct-review` to `init`. That scope reads the commits with the review's own `loose-and-pack-index-v1` reader, which verifies every object against its hash, so an ordinary packed clone with a `0755` objects folder is accepted. Alternates, multi-pack-index and promisor packs are still refused.
 
-With this scope, the manifest records the scope and carries no daemon `review_command`, `launch_command` or `status_command`, and `prepare-review` and `check --scope daemon` refuse it. `trestle init` uses this scope for local servers.
+With this scope, `--base` and `--head` are optional. Without them, `init` reads `HEAD`'s commit with that reader and refuses a `HEAD` that names no commit or that it cannot read. The saved `ephemeral_review_command` then names no commits: `trestle review` adds them on every run, and running it by hand needs `--base` and `--head` added. The daemon scope still requires both.
+
+With this scope, the manifest records the scope and carries no daemon `review_command`, `launch_command` or `status_command`, and `prepare-review` and `check --scope daemon` refuse it. `trestle init` uses this scope for local servers, without commits.
 
 ### The models
 

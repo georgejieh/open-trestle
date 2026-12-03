@@ -21,6 +21,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"time"
 )
@@ -282,6 +283,21 @@ func parseLocalModelReview(args []string) (localModelReviewOptions, evidence.Rep
 		o.objectStoreProfile = scm.LocalGitObjectStoreProfileLooseAndPackIndexV1
 	}
 	return o, repository, base, head, nil
+}
+
+// parseModelReviewTemplate parses the review command a setup saved. A checkout
+// command may leave out --base and --head, since each review sets them; the
+// options then name no commits. Setups saved by earlier versions carry both.
+func parseModelReviewTemplate(args []string) (localModelReviewOptions, evidence.RepositoryIdentity, error) {
+	commits := slices.Contains(args, "--base") || slices.Contains(args, "--head")
+	if !commits {
+		args = append(slices.Clone(args), "--base", "HEAD", "--head", "HEAD")
+	}
+	options, repository, _, _, err := parseLocalModelReview(args)
+	if !commits {
+		options.baseSelection, options.headSelection = "", ""
+	}
+	return options, repository, err
 }
 
 // errModelChecksNeedChecks is the usage error of --model-checks without the

@@ -89,7 +89,7 @@ func TestInitOpenRouterBothModelsWithZDRRequiresItByDefault(t *testing.T) {
 	remoteModelClient(t, transport)
 	checkout := remoteBootstrapCheckout(t)
 	dir := filepath.Join(t.TempDir(), "setup")
-	result := runInitScript(t, checkout, []string{"--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review"},
+	result := runInitScript(t, checkout, []string{"--directory", dir},
 		"1",              // OpenRouter
 		"generator", "1", // finder: narrow the list, then pick
 		"vendor/generator", // checker: the same model must re-prompt
@@ -170,7 +170,7 @@ func TestInitOpenRouterFilterRanksExactIDFirstAndCountsOnlyMatches(t *testing.T)
 	fakeOpenRouter(t, models...)
 	checkout := remoteBootstrapCheckout(t)
 	dir := filepath.Join(t.TempDir(), "setup")
-	result := runInitScript(t, checkout, []string{"--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review"},
+	result := runInitScript(t, checkout, []string{"--directory", dir},
 		"1",              // OpenRouter
 		"generator", "1", // the exact name is listed first, ahead of a longer one
 		"model", "other/verifier", // 43 fillers match; 40 are listed; a listed ID picks at once
@@ -193,7 +193,7 @@ func TestInitOpenRouterModelWithoutZDRWarnsAndSteersToOne(t *testing.T) {
 	fakeOpenRouter(t, initOpenRouterModels()...)
 	checkout := remoteBootstrapCheckout(t)
 	dir := filepath.Join(t.TempDir(), "setup")
-	result := runInitScript(t, checkout, []string{"--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review"},
+	result := runInitScript(t, checkout, []string{"--directory", dir},
 		"1", "generator", "1", "plain", "1",
 		"2", // other/verifier from the ZDR-only list, in the same answer as keeping
 		"none", "", "n",
@@ -221,13 +221,13 @@ func TestInitOpenRouterModelWithoutZDRContinuesOnlyWithConsent(t *testing.T) {
 	checkout := remoteBootstrapCheckout(t)
 	// Declining the one confirmation writes nothing.
 	declined := filepath.Join(t.TempDir(), "setup")
-	stopped := runInitScript(t, checkout, []string{"--directory", declined, "--base", "refs/heads/base", "--head", "refs/heads/review"}, "1", "generator", "1", "plain", "1", "", "none", "n", "5")
+	stopped := runInitScript(t, checkout, []string{"--directory", declined}, "1", "generator", "1", "plain", "1", "", "none", "n", "4")
 	if stopped.code != initExitRefused || !initHas(stopped.stderr, "Nothing was written") || !initHas(stopped.stdout, "Open Trestle does not require zero data retention, so a model provider may keep your prompts under its own terms") {
 		t.Fatalf("declining did not stop: exit=%d\n%s\n%s", stopped.code, stopped.stdout, stopped.stderr)
 	}
 	initAssertAbsent(t, declined)
 	dir := filepath.Join(t.TempDir(), "setup")
-	result := runInitScript(t, checkout, []string{"--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review"},
+	result := runInitScript(t, checkout, []string{"--directory", dir},
 		"1", "generator", "1", "plain", "1",
 		"", // keep the model and continue without zero data retention
 		"none", "", "y",
@@ -265,7 +265,7 @@ func TestInitOpenRouterWithoutZDRFlagTurnsItOff(t *testing.T) {
 	fakeOpenRouter(t, initOpenRouterModels()...)
 	checkout := remoteBootstrapCheckout(t)
 	dir := filepath.Join(t.TempDir(), "setup")
-	result := runInitScript(t, checkout, []string{"--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review", "--without-zdr"},
+	result := runInitScript(t, checkout, []string{"--directory", dir, "--without-zdr"},
 		"1", "generator", "1", "other/verifier", "none", "", "n",
 	)
 	if result.code != initExitDone {
@@ -284,7 +284,7 @@ func TestInitOpenRouterNoInputUsesDetectionAndFlags(t *testing.T) {
 	t.Setenv("OPEN_TRESTLE_PROVIDER_OPENROUTER", remoteTestKey)
 	fakeOpenRouter(t, initOpenRouterModels()...)
 	checkout := remoteBootstrapCheckout(t)
-	base := []string{"--no-input", "--base", "refs/heads/base", "--head", "refs/heads/review", "--generation-model", "vendor/generator", "--credential-env", "OPEN_TRESTLE_PROVIDER_OPENROUTER", "--max-cost-micro-usd", "1000000", "--declare-remote-route"}
+	base := []string{"--no-input", "--generation-model", "vendor/generator", "--credential-env", "OPEN_TRESTLE_PROVIDER_OPENROUTER", "--max-cost-micro-usd", "1000000", "--declare-remote-route"}
 	run := func(extra ...string) (initRun, string) {
 		dir := filepath.Join(t.TempDir(), "setup")
 		return runInitScript(t, checkout, append(append([]string{"--directory", dir}, base...), extra...)), dir
@@ -329,7 +329,7 @@ func TestInitOpenRouterUnreachableAPIFallsBackToTypedAnswers(t *testing.T) {
 	remoteModelClient(t, transport)
 	checkout := remoteBootstrapCheckout(t)
 	dir := filepath.Join(t.TempDir(), "setup")
-	result := runInitScript(t, checkout, []string{"--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review"},
+	result := runInitScript(t, checkout, []string{"--directory", dir},
 		"1", "vendor/generator", "other/verifier",
 		"128000", "8192", // typed limits
 		"3", "15", // typed prices; the per-request bound is computed from them
@@ -368,7 +368,7 @@ func TestInitOpenRouterZDRProviderDoesNotAskAgain(t *testing.T) {
 			script = []string{"vendor/generator", "other/verifier", "128000", "8192", "3", "15", "none", "", "n"}
 		}
 		dir := filepath.Join(t.TempDir(), "setup")
-		result := runInitScript(t, checkout, []string{"--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review", "--provider", "openrouter-zdr"}, script...)
+		result := runInitScript(t, checkout, []string{"--directory", dir, "--provider", "openrouter-zdr"}, script...)
 		if result.code != initExitDone || initHas(result.stdout, "Require zero data retention on every request") || initReadOpenRouterSetup(t, dir).bootstrap["provider"] != "openrouter-zdr" {
 			t.Fatalf("reachable=%t exit=%d\n%s\n%s", reachable, result.code, result.stdout, result.stderr)
 		}

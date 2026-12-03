@@ -309,7 +309,6 @@ export const screens: Record<string, Screen> = {
     (page) => press(page, "Continue to models"),
   ),
   "setup-busy": setup("setup-busy", "Working on it…"),
-  "setup-commits": setup("setup-commits", /are the same commit/),
   "setup-key": setup("setup-key", /It is never shown again/, async (page) => {
     const key = page.getByLabel("OpenRouter API key");
     await key.fill("synthetic-key-for-this-test");

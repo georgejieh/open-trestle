@@ -40,11 +40,10 @@ type initSetup struct {
 }
 
 type initOutcome struct {
-	code          int
-	ready         bool
-	reviewCommand []string
-	rows          []initCheckRow
-	summary       string
+	code    int
+	ready   bool
+	rows    []initCheckRow
+	summary string
 }
 
 // initCheckRow is one line of the setup checks: its state, as mark names it,
@@ -246,8 +245,7 @@ func (w *initWizard) resume() (int, error) {
 	w.spendingStatus(setup)
 	w.say("  To set up something different, run trestle init --directory NEW_FOLDER.")
 	// With --no-input the checks run, and a review of the latest change only
-	// with --run-review. The commits saved at setup time are never reviewed
-	// again: every review picks the latest change.
+	// with --run-review.
 	latest := w.prompt == nil && w.bools["run-review"]
 	// A setup whose ChatGPT account is signed out offers its sign-in first;
 	// the setup checks run after it.
@@ -309,7 +307,7 @@ func (w *initWizard) resume() (int, error) {
 		w.sayVerbatim("    " + w.latestCommand())
 		return initExitDone, nil
 	}
-	return w.reviewLatest(setup)
+	return w.reviewLatest(setup, false)
 }
 
 // changeSetting re-asks one part of a saved setup. A setup folder is written
@@ -373,7 +371,7 @@ func (w *initWizard) changeRoute(setup initSetup) (int, error) {
 	w.a = initAnswers{directory: w.newSetupDirectory(), provider: setup.provider, generationModel: setup.generationModel, verificationModel: setup.verificationModel}
 	w.saved, w.replacing = false, true
 	w.say("\n  The saved setup stays as it is. The new one goes in %s.", initDisplayPath(w.a.directory))
-	code, err := w.firstRun([]func() error{w.stepSelection, w.stepProvider, w.stepModels, w.stepCredentials, w.autoNames, w.stepDeclarations, w.stepSummary}, true)
+	code, err := w.firstRun([]func() error{w.sourcePreflight, w.stepProvider, w.stepModels, w.stepCredentials, w.autoNames, w.stepDeclarations, w.stepSummary}, true)
 	if errors.Is(err, errInitBack) {
 		w.a, w.saved, w.replacing = saved, true, false
 	}
@@ -496,8 +494,11 @@ func (w *initWizard) latestCommand() string {
 }
 
 // reviewLatest reviews the latest change, picked now as `trestle review`
-// picks it, with the saved setup.
-func (w *initWizard) reviewLatest(setup initSetup) (int, error) {
+// picks it, with the saved setup and the repository checks when they are
+// allowed. The first review of a new setup follows the setup's own heading
+// and destination line, and ends setup successfully when HEAD is the only
+// commit.
+func (w *initWizard) reviewLatest(setup initSetup, first bool) (int, error) {
 	repo, err := loadRepositorySetup(w.ctx, w.checkout, w.a.directory)
 	if err != nil {
 		return 0, initStopf(initExitRefused, "the setup in %s cannot be used for a review (%s). Nothing was sent.", initDisplayPath(w.a.directory), err)
@@ -505,9 +506,17 @@ func (w *initWizard) reviewLatest(setup initSetup) (int, error) {
 	if !sameCheckout(repo.templateCheckout, w.checkout) {
 		return 0, initStopf(initExitUsage, "the setup in %s is for %s, not this repository. Run trestle init there, or trestle init --directory NEW_FOLDER here.", initDisplayPath(w.a.directory), initDisplayPath(repo.templateCheckout))
 	}
-	w.say("\n%s", w.style.paint(initToneHeading, "Review the latest change"))
-	w.say("%s", w.style.paint(initToneRule, strings.Repeat("─", 24)))
+	if !first {
+		w.say("\n%s", w.style.paint(initToneHeading, "Review the latest change"))
+		w.say("%s", w.style.paint(initToneRule, strings.Repeat("─", 24)))
+	}
 	choice, code, problem := latestChange(w.ctx, w, latestReviewOptions{})
+	if problem != "" && first {
+		if _, _, err := initGit(w.ctx, w.checkout, "rev-parse", "--verify", "--quiet", "--end-of-options", "HEAD^1^{commit}"); err != nil {
+			w.say("  No change to review yet: HEAD is the only commit. After your next commit, run trestle review.")
+			return initExitDone, nil
+		}
+	}
 	if problem != "" {
 		w.say("  %s %s", w.wait, strings.ToUpper(problem[:1])+problem[1:])
 		return code, nil
@@ -515,8 +524,14 @@ func (w *initWizard) reviewLatest(setup initSetup) (int, error) {
 	source := choice.source
 	w.sayReviewKind(choice)
 	w.printSelection(choice.base, choice.label, choice.head, source, initSummarizeChange(w.ctx, w.checkout, source.base, source.head))
-	w.say("  A review sends the selected source to %s.", setup.destination())
-	return w.review(latestReviewCommand(repo.template, source.base, source.head, latestReviewOptions{})), nil
+	if !first {
+		w.say("  A review sends the selected source to %s.", setup.destination())
+	}
+	command := latestReviewCommand(repo.template, source.base, source.head, latestReviewOptions{})
+	if allowed, _ := readChecksConsent(w.a.directory, checksRepository(w.ctx, w.checkout)); allowed {
+		command = append(command, "--repository-checks")
+	}
+	return w.review(command), nil
 }
 
 // The scanner check's label and advice, shared by the local and remote
@@ -568,11 +583,11 @@ func (w *initWizard) reviewOutputArgs() []string {
 	return nil
 }
 
-// bootstrapArgs names the commits that the summary showed, not the refs, which
-// may have moved since.
+// bootstrapArgs are the setup's answers as bootstrap arguments. They name no
+// commits: each review picks its own.
 func (w *initWizard) bootstrapArgs() []string {
 	a := w.a
-	common := []string{"--directory", a.directory, "--tenant", a.tenant, "--repository", a.repository, "--checkout", w.checkout, "--base", a.source.base, "--head", a.source.head, "--repository-authority", a.authority, "--repository-namespace", a.namespace, "--repository-name", a.name, "--generation-model", a.generationModel, "--verification-model", a.verificationModel, "--context-tokens", a.contextTokens, "--output-tokens", a.outputTokens}
+	common := []string{"--directory", a.directory, "--tenant", a.tenant, "--repository", a.repository, "--checkout", w.checkout, "--repository-authority", a.authority, "--repository-namespace", a.namespace, "--repository-name", a.name, "--generation-model", a.generationModel, "--verification-model", a.verificationModel, "--context-tokens", a.contextTokens, "--output-tokens", a.outputTokens}
 	if a.provider.key == "local" {
 		args := append([]string{"init"}, common...)
 		// The wizard prepares only the direct review it runs, so it does not
@@ -612,7 +627,7 @@ func (w *initWizard) bootstrapArgs() []string {
 }
 
 func (w *initWizard) stepWrite() (int, error) {
-	w.header(5, "Save and check")
+	w.header(4, "Save and check")
 	if err := w.write(); err != nil {
 		return 0, err
 	}
@@ -782,7 +797,7 @@ func (w *initWizard) runChecks(setup initSetup, probe bool) (initOutcome, error)
 			return initOutcome{}, initStopf(initExitFailed, "the setup check returned an unreadable result")
 		}
 		rows, summary := w.remoteCheckRows(result, setup)
-		return initOutcome{code: code, ready: result.Ready, reviewCommand: result.ReviewCommand, rows: rows, summary: summary}, nil
+		return initOutcome{code: code, ready: result.Ready, rows: rows, summary: summary}, nil
 	}
 	var result setupBootstrapResult
 	if json.Unmarshal(out.Bytes(), &result) != nil {
@@ -791,7 +806,7 @@ func (w *initWizard) runChecks(setup initSetup, probe bool) (initOutcome, error)
 	rows, summary := w.localCheckRows(result.Messages, slices.Contains(result.Pending, setupScannerCheck))
 	// The direct-review scope reports ready only when every check the review
 	// relies on passed; the daemon-only items are not part of it.
-	return initOutcome{code: code, ready: result.Ready && result.Scope == setupBootstrapDirectReviewScope && len(result.EphemeralReviewCommand) > 3, reviewCommand: result.EphemeralReviewCommand, rows: rows, summary: summary}, nil
+	return initOutcome{code: code, ready: result.Ready && result.Scope == setupBootstrapDirectReviewScope && len(result.EphemeralReviewCommand) > 3, rows: rows, summary: summary}, nil
 }
 
 func (w *initWizard) mark(state string) string {
@@ -1058,11 +1073,10 @@ func (w *initWizard) finish(setup initSetup, outcome initOutcome) (int, error) {
 		w.sayNextCommands(keyed)
 		return initExitDone, nil
 	}
-	command := outcome.reviewCommand
-	if allowed, _ := readChecksConsent(w.a.directory, checksRepository(w.ctx, w.checkout)); allowed {
-		command = append(append([]string{}, command...), "--repository-checks")
+	code, err := w.reviewLatest(setup, true)
+	if err != nil {
+		return 0, err
 	}
-	code := w.review(command)
 	w.sayNextCommands(keyed)
 	return code, nil
 }

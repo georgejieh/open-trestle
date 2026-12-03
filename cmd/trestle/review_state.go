@@ -452,7 +452,7 @@ func runState(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 	if err != nil {
 		return commandFail(stderr, 4, "state", fmt.Sprintf("the setup in %s cannot be used (%s).", initDisplayPath(dir), err), "trestle doctor", "trestle init")
 	}
-	_, repository, _, _, err := parseLocalModelReview(repo.template)
+	_, repository, err := parseModelReviewTemplate(repo.template)
 	if err != nil {
 		return commandFail(stderr, 4, "state", fmt.Sprintf("the setup in %s cannot be used (its review command does not parse).", initDisplayPath(dir)), "trestle doctor", "trestle init")
 	}

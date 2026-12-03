@@ -69,24 +69,6 @@ func initGitRefExists(ctx context.Context, directory, ref string) bool {
 	return err == nil
 }
 
-// initDefaultBase proposes the repository's default branch as a full local ref:
-// origin/HEAD's branch when that branch also exists locally, else main, else master.
-func initDefaultBase(ctx context.Context, directory string) string {
-	if target, _, err := initGit(ctx, directory, "symbolic-ref", "-q", "refs/remotes/origin/HEAD"); err == nil {
-		if branch, ok := strings.CutPrefix(target, "refs/remotes/origin/"); ok && branch != "" {
-			if local := "refs/heads/" + branch; checkoutSelection.MatchString(local) && initGitRefExists(ctx, directory, local) {
-				return local
-			}
-		}
-	}
-	for _, candidate := range []string{"refs/heads/main", "refs/heads/master"} {
-		if initGitRefExists(ctx, directory, candidate) {
-			return candidate
-		}
-	}
-	return ""
-}
-
 // initDefaultBranchName is the default branch's name: the branch origin/HEAD
 // names, else main, else master, whichever exists here or as a
 // remote-tracking branch of origin.

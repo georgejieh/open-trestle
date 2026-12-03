@@ -29,7 +29,7 @@ type initForm struct {
 	failed     map[string]bool // model lists that could not be read
 	usageLines []string
 	usageRead  bool
-	readable   map[string]bool // pairs of commits that a review can read
+	readable   map[string]bool // HEAD commits that a review can read
 	// digests are the hashed copies by question. Each lasts as long as its
 	// answer.
 	digests  map[string]string
@@ -175,46 +175,6 @@ func (f *initForm) usage(read func() []string) []string {
 		f.usageLines, f.usageRead = read(), true
 	}
 	return f.usageLines
-}
-
-// formSelection is stepSelection in a form: the change against the default
-// branch, or the commits given when that has nothing to compare.
-func (w *initWizard) formSelection() error {
-	f := w.form
-	normalize := func(value string) (string, error) { return initNormalizeSelection(w.ctx, w.checkout, value) }
-	head := "HEAD"
-	base, _ := initDefaultMergeBase(w.ctx, w.checkout, head)
-	given, problem := w.flags["base"] != "" || w.flags["head"] != "", ""
-	var source localCheckoutSource
-	if base != "" && !given {
-		source, problem = w.resolvePair(base, head)
-	}
-	if given || base == "" || problem != "" {
-		base = f.answer(initQuestion{flag: "base", question: initBaseQuestion, proposed: base, acceptProposal: given, validate: normalize}, w.flags)
-		head = f.answer(initQuestion{flag: "head", question: initHeadQuestion, proposed: head, acceptProposal: true, validate: normalize}, w.flags)
-		if base != "" && head != "" {
-			source, problem = w.resolvePair(base, head)
-		}
-		if problem != "" {
-			f.fail("base", problem)
-		}
-		if base == "" || head == "" || problem != "" {
-			return nil
-		}
-	}
-	w.a.base, w.a.head, w.a.source = base, head, source
-	commits := source.base + " " + source.head
-	if f.readable[commits] {
-		return nil
-	}
-	if err := w.sourcePreflight(); err != nil {
-		return err
-	}
-	if f.readable == nil {
-		f.readable = map[string]bool{}
-	}
-	f.readable[commits] = true
-	return nil
 }
 
 // formEvidence is one evidence item in a form: an address, and the SHA-256

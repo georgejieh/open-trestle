@@ -107,6 +107,37 @@ func resolveLocalCheckoutObjects(ctx context.Context, directory string) (objects
 	return checkoutObjects(run)
 }
 
+// errCheckoutNoHead reports a checkout whose HEAD names no commit yet.
+var errCheckoutNoHead = errors.New("HEAD names no commit")
+
+// resolveLocalCheckoutHead is a checkout's objects folder, object format and
+// HEAD's commit as the head, with no base: a setup that names no commits checks
+// that HEAD can be read, and every review picks its own commits.
+func resolveLocalCheckoutHead(ctx context.Context, directory string) (localCheckoutSource, error) {
+	if ctx == nil || ctx.Err() != nil || directory == "" || len(directory) > 4096 {
+		return localCheckoutSource{}, errors.New("checkout unavailable")
+	}
+	execution, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	run, _, err := newCheckoutGit(execution, directory)
+	if err != nil {
+		return localCheckoutSource{}, errors.New("checkout unavailable")
+	}
+	objects, algorithm, err := checkoutObjects(run)
+	if err != nil {
+		return localCheckoutSource{}, err
+	}
+	length := 40
+	if algorithm == "sha256" {
+		length = 64
+	}
+	head, err := run("rev-parse", "--verify", "--end-of-options", "HEAD^{commit}")
+	if err != nil || len(head) != length || strings.Trim(head, "0123456789abcdef") != "" {
+		return localCheckoutSource{}, errCheckoutNoHead
+	}
+	return localCheckoutSource{objects: objects, algorithm: algorithm, head: head}, nil
+}
+
 func checkoutObjects(run checkoutGitRunner) (objects, algorithm string, err error) {
 	algorithm, err = run("rev-parse", "--show-object-format")
 	if err != nil || algorithm != "sha1" && algorithm != "sha256" {

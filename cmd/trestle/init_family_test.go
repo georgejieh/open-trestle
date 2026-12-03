@@ -43,11 +43,11 @@ func TestInitRecommendsACheckerFromAnotherFamily(t *testing.T) {
 	remoteScannerInstalled(t)
 	initFakeModelList(t, "qwen3-coder:30b", "qwen3.5:397b", "gemma4:31b")
 	checkout := remoteBootstrapCheckout(t)
-	args := []string{"--base", "refs/heads/base", "--head", "refs/heads/review", "--credential-env", "OPEN_TRESTLE_PROVIDER_UNSET_FOR_TEST"}
+	args := []string{"--credential-env", "OPEN_TRESTLE_PROVIDER_UNSET_FOR_TEST"}
 
 	// Enter keeps a same-family checker: the choice is recommended, not enforced.
 	kept := runInitScript(t, checkout, append([]string{"--directory", filepath.Join(t.TempDir(), "setup")}, args...),
-		"2", "1", "2", "", "128000", "8192", "n", "n", "5")
+		"2", "1", "2", "", "128000", "8192", "n", "n", "4")
 	keptText := initUnboxed(kept.stdout)
 	if kept.code != initExitRefused || !initHas(keptText, "A model from another family works best") ||
 		!initHas(keptText, "both Qwen models") || !strings.Contains(kept.stdout, "Keep this checker?") ||
@@ -57,7 +57,7 @@ func TestInitRecommendsACheckerFromAnotherFamily(t *testing.T) {
 
 	// n picks again; a checker from another family gets no remark.
 	changed := runInitScript(t, checkout, append([]string{"--directory", filepath.Join(t.TempDir(), "setup")}, args...),
-		"2", "1", "2", "n", "3", "128000", "8192", "n", "n", "5")
+		"2", "1", "2", "n", "3", "128000", "8192", "n", "n", "4")
 	changedText := initUnboxed(changed.stdout)
 	if changed.code != initExitRefused || strings.Count(changed.stdout, "both Qwen models") != 1 ||
 		initHas(changedText, "same Qwen family as the finder") || !initHas(changedText, "Checker gemma4:31b") {

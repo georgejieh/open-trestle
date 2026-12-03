@@ -681,28 +681,21 @@ describe("the models", () => {
     }
   });
 
-  it("sends only the commits with another provider", async () => {
-    const commits = [
-      question(1, "base", { missing: true, value: "main" }),
+  it("sends only the provider with another provider", async () => {
+    const server = [
       question(1, "endpoint", {
         missing: true,
         value: "http://127.0.0.1:1/v1",
       }),
     ];
     const sent = serve(
-      steps({ provider: "local", servers: [], questions: commits }),
+      steps({ provider: "local", servers: [], questions: server }),
       [steps({ ...openrouter, revision: 2 })],
     );
     await open();
-    fireEvent.change(await screen.findByLabelText("base"), {
-      target: { value: "release" },
-    });
-    fireEvent.click(screen.getByRole("radio", { name: /OpenRouter/ }));
+    fireEvent.click(await screen.findByRole("radio", { name: /OpenRouter/ }));
     await waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0]?.body.answers).toEqual({
-      base: "release",
-      provider: "openrouter",
-    });
+    expect(sent[0]?.body.answers).toEqual({ provider: "openrouter" });
   });
 
   it("picks an exact ID or the only match with Enter, never part of one", async () => {

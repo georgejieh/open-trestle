@@ -189,13 +189,18 @@ runs:
 
         args=(
           init --no-input --directory "$TRESTLE_TMP/trestle-setup"
-          --provider "$PROVIDER" --base "$TRESTLE_BASE" --head "$TRESTLE_HEAD"
+          --provider "$PROVIDER"
           --generation-model "$GENERATION_MODEL" --verification-model "$VERIFICATION_MODEL"
           --credential-env "$TRESTLE_KEY_VAR" --declare-remote-route
           --tenant ci --repository "${GITHUB_REPOSITORY#*/}"
           --repository-authority "${GITHUB_SERVER_URL#*://}"
           --repository-namespace "${GITHUB_REPOSITORY%%/*}" --repository-name "${GITHUB_REPOSITORY#*/}"
         )
+        # A release whose setup still takes the commits to review lists --base
+        # in its help.
+        if trestle init --help 2>&1 | grep -q -- '--base '; then
+          args+=(--base "$TRESTLE_BASE" --head "$TRESTLE_HEAD")
+        fi
         if [ -n "$SPECIALISTS" ]; then args+=(--specialists "$SPECIALISTS"); fi
         if [ "$PROVIDER" = ollama-cloud ]; then
           args+=(

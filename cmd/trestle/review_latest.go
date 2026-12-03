@@ -127,7 +127,8 @@ type repositorySetup struct {
 	directory string // the setup folder
 	setup     initSetup
 	// template is the saved review command's arguments after
-	// "trestle local-git model-review"; its --base and --head are replaced.
+	// "trestle local-git model-review". A review sets --base and --head,
+	// replacing those of a setup saved by an earlier version.
 	template         []string
 	templateCheckout string
 }
@@ -167,7 +168,7 @@ func loadRepositorySetup(ctx context.Context, checkout, dir string) (repositoryS
 	if len(command) < 4 || strings.Join(command[:3], " ") != "trestle local-git model-review" {
 		return repositorySetup{}, errors.New("bootstrap.json has no usable review command")
 	}
-	options, _, _, _, err := parseLocalModelReview(command[3:])
+	options, _, err := parseModelReviewTemplate(command[3:])
 	if err != nil || options.inventory != filepath.Join(dir, "routes.json") || options.policy != filepath.Join(dir, "policy.json") || options.egress != egress || !filepath.IsAbs(options.checkout) {
 		return repositorySetup{}, errors.New("the saved review command does not use this folder's protected configuration")
 	}

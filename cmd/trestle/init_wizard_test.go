@@ -192,10 +192,11 @@ func initLocalModelServers(t *testing.T, packed bool, generationMode ...string) 
 		t.Fatal(err)
 	}
 	checkoutGit(t, checkout, "update-ref", "refs/heads/base", f.base)
-	checkoutGit(t, checkout, "update-ref", "refs/heads/review", f.head)
+	head := reviewOnBase(t, checkout, f.base, f.head)
+	checkoutGit(t, checkout, "update-ref", "refs/heads/review", head)
+	checkoutGit(t, checkout, "symbolic-ref", "HEAD", "refs/heads/review")
 	mode := os.FileMode(0o700)
 	if packed {
-		checkoutGit(t, checkout, "symbolic-ref", "HEAD", "refs/heads/review")
 		clone := filepath.Join(t.TempDir(), "clone")
 		checkoutGit(t, checkout, "clone", "--quiet", "--no-local", "--no-hardlinks", checkout, clone)
 		checkoutGit(t, clone, "update-ref", "refs/heads/base", "refs/remotes/origin/base")
@@ -203,7 +204,7 @@ func initLocalModelServers(t *testing.T, packed bool, generationMode ...string) 
 		if packs, _ := filepath.Glob(filepath.Join(clone, ".git", "objects", "pack", "*.pack")); len(packs) == 0 {
 			t.Fatal("the clone has no pack file")
 		}
-		if _, err := os.Lstat(filepath.Join(clone, ".git", "objects", f.head[:2], f.head[2:])); !os.IsNotExist(err) {
+		if _, err := os.Lstat(filepath.Join(clone, ".git", "objects", head[:2], head[2:])); !os.IsNotExist(err) {
 			t.Fatal("the clone kept the head commit loose")
 		}
 	}
@@ -238,7 +239,7 @@ func TestInitLocalServerProbedModelsThroughFirstReview(t *testing.T) {
 				t.Fatal(err)
 			}
 			dir := filepath.Join(t.TempDir(), "setup")
-			result := runInitScript(t, checkout, []string{"--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review"},
+			result := runInitScript(t, checkout, []string{"--directory", dir},
 				"4",             // a model server on this machine
 				"5", generation, // another address
 				"1",               // the only listed model
@@ -293,18 +294,18 @@ func TestInitDevelopmentBuildExplainsScannerAndOffersLocal(t *testing.T) {
 	t.Cleanup(func() { setupBootstrapScannerPrerequisite = previous })
 	checkout := remoteBootstrapCheckout(t)
 	dir := filepath.Join(t.TempDir(), "setup")
-	result := runInitScript(t, checkout, []string{"--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review"}, "1", "n", "4", "y")
+	result := runInitScript(t, checkout, []string{"--directory", dir}, "1", "n", "4", "y")
 	if result.code != initExitUsage || !initHas(result.stderr, "input ended") {
 		t.Fatalf("exit=%d\n%s\n%s", result.code, result.stdout, result.stderr)
 	}
-	provider := result.stdout[strings.Index(result.stdout, "Step 2 of 5"):]
+	provider := result.stdout[strings.Index(result.stdout, "Step 1 of 4"):]
 	wants := []string{"development build has no secret scanner", "secret-scanned before it", "python3 tools/package_secret_scanner.py --development DIR", "DIR/bin/trestle init", "This build cannot send source to OpenRouter", "This build cannot send source to your local model server", "Using: A model server on this machine"}
 	if runtime.GOOS == "linux" {
 		wants = append(wants, "python3 tools/package_secret_scanner.py --output .container", "sudo ./open-trestle-linux-amd64.pyz install", "/usr/local/bin/trestle init")
 	}
 	for _, want := range wants {
 		if !initHas(provider, want) {
-			t.Fatalf("step 2 lacks %q:\n%s", want, provider)
+			t.Fatalf("step 1 lacks %q:\n%s", want, provider)
 		}
 	}
 	if initHas(provider, "packaged build]") {
@@ -331,9 +332,10 @@ func TestInitUnreadableObjectStorageStopsBeforeQuestions(t *testing.T) {
 	for _, ref := range []string{"base", "review"} {
 		checkoutGit(t, checkout, "update-ref", "refs/heads/"+ref, checkoutGit(t, source, "rev-parse", "refs/heads/"+ref))
 	}
+	checkoutGit(t, checkout, "symbolic-ref", "HEAD", "refs/heads/review")
 	dir := filepath.Join(t.TempDir(), "setup")
-	result := runInitScript(t, checkout, []string{"--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review"})
-	if result.code != initExitRefused || !initHas(result.stderr, "cannot read the selected commits") || !initHas(result.stderr, "git clone --no-local --no-hardlinks") || initHas(result.stdout, "Step 2 of 5") {
+	result := runInitScript(t, checkout, []string{"--directory", dir})
+	if result.code != initExitRefused || !initHas(result.stderr, "cannot read HEAD's commit") || !initHas(result.stderr, "git clone --no-local --no-hardlinks") || initHas(result.stdout, "Step 1 of 4") {
 		t.Fatalf("exit=%d\n%s\n%s", result.code, result.stdout, result.stderr)
 	}
 	initAssertAbsent(t, dir)
@@ -399,8 +401,8 @@ func TestInitDecliningDeclarationWritesNothing(t *testing.T) {
 	calls := initFakeModelList(t, "gemma4:31b", "qwen3.5:397b")
 	checkout := remoteBootstrapCheckout(t)
 	dir := filepath.Join(t.TempDir(), "setup")
-	result := runInitScript(t, checkout, []string{"--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review", "--credential-env", "OPEN_TRESTLE_PROVIDER_UNSET_FOR_TEST"},
-		"2", "1", "2", "128000", "8192", "n", "n", "5") // decline the summary, then stop
+	result := runInitScript(t, checkout, []string{"--directory", dir, "--credential-env", "OPEN_TRESTLE_PROVIDER_UNSET_FOR_TEST"},
+		"2", "1", "2", "128000", "8192", "n", "n", "4") // decline the summary, then stop
 	if result.code != initExitRefused || !initHas(result.stderr, "did not confirm") || !initHas(result.stderr, "Nothing was written") {
 		t.Fatalf("declined declaration exit=%d stderr=%s", result.code, result.stderr)
 	}
@@ -415,7 +417,7 @@ func TestInitMissingCredentialThenRerunRechecks(t *testing.T) {
 	t.Setenv("OPEN_TRESTLE_PROVIDER_OLLAMA_CLOUD", "")
 	checkout := remoteBootstrapCheckout(t)
 	dir := filepath.Join(t.TempDir(), "setup")
-	args := []string{"--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review", "--provider", "ollama-cloud", "--generation-model", "gemma4:31b", "--verification-model", "qwen3.5:397b", "--context-tokens", "128000", "--output-tokens", "8192", "--input-micro-usd-per-million-tokens", "0", "--output-micro-usd-per-million-tokens", "0", "--max-cost-micro-usd", "0", "--credential-env", "OPEN_TRESTLE_PROVIDER_OLLAMA_CLOUD"}
+	args := []string{"--directory", dir, "--provider", "ollama-cloud", "--generation-model", "gemma4:31b", "--verification-model", "qwen3.5:397b", "--context-tokens", "128000", "--output-tokens", "8192", "--input-micro-usd-per-million-tokens", "0", "--output-micro-usd-per-million-tokens", "0", "--max-cost-micro-usd", "0", "--credential-env", "OPEN_TRESTLE_PROVIDER_OLLAMA_CLOUD"}
 	first := runInitScript(t, checkout, args, "")
 	if first.code != initExitPending || !initHas(first.stdout, "read -rs OPEN_TRESTLE_PROVIDER_OLLAMA_CLOUD && export OPEN_TRESTLE_PROVIDER_OLLAMA_CLOUD") || !initHas(first.stdout, "Not ready for a review yet") {
 		t.Fatalf("missing key was not a pending setup: exit=%d\n%s\n%s", first.code, first.stdout, first.stderr)
@@ -445,7 +447,7 @@ func TestInitNoInputListsMissingAnswersAndWritesNothing(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "setup")
 	// No fake API: the offline transport makes OpenRouter's API unreachable,
 	// so the facts it would have supplied are listed too.
-	result := runInitScript(t, checkout, []string{"--no-input", "--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review", "--provider", "openrouter-zdr", "--generation-model", "vendor/generator"})
+	result := runInitScript(t, checkout, []string{"--no-input", "--directory", dir, "--provider", "openrouter-zdr", "--generation-model", "vendor/generator"})
 	if result.code != initExitUsage {
 		t.Fatalf("exit=%d stderr=%s", result.code, result.stderr)
 	}
@@ -462,7 +464,7 @@ func TestInitNoInputListsMissingAnswersAndWritesNothing(t *testing.T) {
 		}
 	}
 	initAssertAbsent(t, dir)
-	noProvider := runInitScript(t, checkout, []string{"--no-input", "--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review"})
+	noProvider := runInitScript(t, checkout, []string{"--no-input", "--directory", dir})
 	if noProvider.code != initExitUsage || !initHas(noProvider.stderr, "--provider") || !initHas(noProvider.stderr, "add --provider first") {
 		t.Fatalf("missing provider: exit=%d %s", noProvider.code, noProvider.stderr)
 	}
@@ -476,7 +478,7 @@ func TestInitNoInputCompleteSetupRunsReviewOnlyWithFlag(t *testing.T) {
 	remoteModelClient(t, transport)
 	checkout := latestChangeCheckout(t)
 	dir := filepath.Join(t.TempDir(), "setup")
-	args := []string{"--no-input", "--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review", "--provider", "ollama-cloud", "--generation-model", "gemma4:31b", "--verification-model", "qwen3.5:397b", "--context-tokens", "128000", "--output-tokens", "8192", "--input-micro-usd-per-million-tokens", "0", "--output-micro-usd-per-million-tokens", "0", "--max-cost-micro-usd", "0", "--credential-env", "OPEN_TRESTLE_PROVIDER_REMOTE_TEST", "--declare-remote-route"}
+	args := []string{"--no-input", "--directory", dir, "--provider", "ollama-cloud", "--generation-model", "gemma4:31b", "--verification-model", "qwen3.5:397b", "--context-tokens", "128000", "--output-tokens", "8192", "--input-micro-usd-per-million-tokens", "0", "--output-micro-usd-per-million-tokens", "0", "--max-cost-micro-usd", "0", "--credential-env", "OPEN_TRESTLE_PROVIDER_REMOTE_TEST", "--declare-remote-route"}
 	setup := runInitScript(t, checkout, args)
 	if setup.code != initExitDone || len(transport.requests) != 0 || !initHas(setup.stdout, "No review was run") {
 		t.Fatalf("setup without --run-review: exit=%d requests=%v\n%s\n%s", setup.code, transport.requests, setup.stdout, setup.stderr)
@@ -498,7 +500,7 @@ func TestInitFailedReviewPointsToItsReason(t *testing.T) {
 	remoteModelClient(t, transport)
 	checkout := latestChangeCheckout(t)
 	dir := filepath.Join(t.TempDir(), "setup")
-	args := []string{"--no-input", "--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review", "--provider", "ollama-cloud", "--generation-model", "gemma4:31b", "--verification-model", "qwen3.5:397b", "--context-tokens", "128000", "--output-tokens", "8192", "--input-micro-usd-per-million-tokens", "0", "--output-micro-usd-per-million-tokens", "0", "--max-cost-micro-usd", "0", "--credential-env", "OPEN_TRESTLE_PROVIDER_REMOTE_TEST", "--declare-remote-route", "--run-review"}
+	args := []string{"--no-input", "--directory", dir, "--provider", "ollama-cloud", "--generation-model", "gemma4:31b", "--verification-model", "qwen3.5:397b", "--context-tokens", "128000", "--output-tokens", "8192", "--input-micro-usd-per-million-tokens", "0", "--output-micro-usd-per-million-tokens", "0", "--max-cost-micro-usd", "0", "--credential-env", "OPEN_TRESTLE_PROVIDER_REMOTE_TEST", "--declare-remote-route", "--run-review"}
 	reviewed := runInitScript(t, checkout, args)
 	if reviewed.code != initExitFailed || !initHas(reviewed.stdout, "│ hint: ") || !initHas(reviewed.stdout, "for the reason shown above") || initHas(reviewed.stdout, "reachable") {
 		t.Fatalf("failed review: exit=%d\n%s\n%s", reviewed.code, reviewed.stdout, reviewed.stderr)
@@ -510,7 +512,7 @@ func TestInitEndOfInputMidFlowLeavesNoFiles(t *testing.T) {
 	t.Setenv("OPEN_TRESTLE_PROVIDER_OPENROUTER", "")
 	checkout := remoteBootstrapCheckout(t)
 	dir := filepath.Join(t.TempDir(), "setup")
-	result := runInitScript(t, checkout, []string{"--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review"}, "1", "vendor/generator")
+	result := runInitScript(t, checkout, []string{"--directory", dir}, "1", "vendor/generator")
 	if result.code != initExitUsage || !initHas(result.stderr, "input ended") || !initHas(result.stderr, "Nothing was written") {
 		t.Fatalf("EOF: exit=%d stderr=%s", result.code, result.stderr)
 	}
@@ -522,7 +524,7 @@ func TestInitSameModelThreeTimesStops(t *testing.T) {
 	initFakeModelList(t, "gemma4:31b", "qwen3.5:397b")
 	checkout := remoteBootstrapCheckout(t)
 	dir := filepath.Join(t.TempDir(), "setup")
-	result := runInitScript(t, checkout, []string{"--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review"}, "2", "1", "1", "gemma4:31b", "1")
+	result := runInitScript(t, checkout, []string{"--directory", dir}, "2", "1", "1", "gemma4:31b", "1")
 	if result.code != initExitUsage || strings.Count(result.stdout, "same model as the finder") != 3 || !initHas(result.stderr, "three answers") {
 		t.Fatalf("same model: exit=%d\n%s\n%s", result.code, result.stdout, result.stderr)
 	}
@@ -541,11 +543,57 @@ func TestInitRefusesCredentialValueAndForeignDirectory(t *testing.T) {
 	}
 	fresh := filepath.Join(t.TempDir(), "setup")
 	key := remoteTestKey
-	result := runInitScript(t, checkout, []string{"--no-input", "--directory", fresh, "--base", "refs/heads/base", "--head", "refs/heads/review", "--provider", "ollama-cloud", "--credential-env", key})
+	result := runInitScript(t, checkout, []string{"--no-input", "--directory", fresh, "--provider", "ollama-cloud", "--credential-env", key})
 	if result.code != initExitUsage || !initHas(result.stderr, "looks like a key") {
 		t.Fatalf("credential value: exit=%d %s", result.code, result.stderr)
 	}
 	initAssertAbsent(t, fresh)
+}
+
+// Setup needs no change to review. With HEAD the only commit, on a default
+// branch without a remote or detached, --no-input setup succeeds without
+// --base, saves no commits, and the first review says what to run later.
+func TestInitSetsUpWithoutAChangeToReview(t *testing.T) {
+	for name, detach := range map[string]bool{"main without a remote": false, "detached HEAD": true} {
+		t.Run(name, func(t *testing.T) {
+			remoteScannerInstalled(t)
+			t.Setenv("OPEN_TRESTLE_PROVIDER_REMOTE_TEST", remoteTestKey)
+			transport := latestFixtureTransport(t)
+			checkout := kindRepository(t, "main")
+			if err := os.WriteFile(filepath.Join(checkout, "a.go"), []byte("package p\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			checkoutGit(t, checkout, "add", "a.go")
+			checkoutGit(t, checkout, "commit", "-q", "-m", "only")
+			only := checkoutGit(t, checkout, "rev-parse", "HEAD")
+			if detach {
+				checkoutGit(t, checkout, "checkout", "-q", "--detach", only)
+			}
+			dir := filepath.Join(t.TempDir(), "setup")
+			args := []string{"--no-input", "--run-review", "--directory", dir, "--provider", "ollama-cloud", "--generation-model", "gemma4:31b", "--verification-model", "qwen3.5:397b", "--context-tokens", "128000", "--output-tokens", "8192", "--input-micro-usd-per-million-tokens", "0", "--output-micro-usd-per-million-tokens", "0", "--max-cost-micro-usd", "0", "--credential-env", "OPEN_TRESTLE_PROVIDER_REMOTE_TEST", "--declare-remote-route"}
+			result := runInitScript(t, checkout, args)
+			if result.code != initExitDone || len(transport.requests) != 0 || !initHas(result.stdout, "No change to review yet: HEAD is the only commit. After your next commit, run trestle review.") {
+				t.Fatalf("exit=%d requests=%v\n%s\n%s", result.code, transport.requests, result.stdout, result.stderr)
+			}
+			if command := savedReviewCommand(t, dir); len(command) < 4 || slices.Contains(command, "--base") || slices.Contains(command, "--head") {
+				t.Fatalf("saved review command %v", command)
+			}
+		})
+	}
+}
+
+// --base and --head belong to trestle review, so setup refuses them.
+func TestInitRefusesTheCommitFlags(t *testing.T) {
+	checkout := remoteBootstrapCheckout(t)
+	for _, flag := range []string{"--base", "--head", "--head=refs/heads/review"} {
+		dir := filepath.Join(t.TempDir(), "setup")
+		result := runInitScript(t, checkout, []string{"--no-input", "--directory", dir, flag, "refs/heads/base"})
+		name, _, _ := strings.Cut(flag, "=")
+		if result.code != initExitUsage || !initHas(result.stderr, "trestle init: "+name+": setup no longer takes the commits to review; pass them to trestle review.") {
+			t.Fatalf("%s: exit=%d\n%s", flag, result.code, result.stderr)
+		}
+		initAssertAbsent(t, dir)
+	}
 }
 
 func TestInitSelectionHelpers(t *testing.T) {
@@ -557,9 +605,6 @@ func TestInitSelectionHelpers(t *testing.T) {
 	checkoutGit(t, repo, "checkout", "-b", "feature")
 	checkoutGit(t, repo, "commit", "--allow-empty", "-m", "change")
 	ctx := context.Background()
-	if got := initDefaultBase(ctx, repo); got != "refs/heads/trunk" {
-		t.Fatalf("default base from origin/HEAD = %q", got)
-	}
 	if got, err := initNormalizeSelection(ctx, repo, "feature"); err != nil || got != "refs/heads/feature" {
 		t.Fatalf("branch name normalized to %q, %v", got, err)
 	}

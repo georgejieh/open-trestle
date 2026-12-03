@@ -79,7 +79,7 @@ func TestInitAsksForAMissingKeyHiddenChecksItAndSavesItAfterTheSetup(t *testing.
 	terminal := useFakeTerminal(t)
 	checkout := remoteBootstrapCheckout(t)
 	dir := filepath.Join(t.TempDir(), "setup")
-	result := runInitScript(t, checkout, []string{"--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review"},
+	result := runInitScript(t, checkout, []string{"--directory", dir},
 		"1", "generator", "1", "other/verifier",
 		initRefusedTestKey, // OpenRouter refuses it: asked again
 		remoteTestKey,      // accepted, and saved with the setup without a question
@@ -141,8 +141,8 @@ func TestInitTypedKeyIsNotSavedWhenTheSetupIsDeclined(t *testing.T) {
 	useFakeTerminal(t)
 	checkout := remoteBootstrapCheckout(t)
 	dir := filepath.Join(t.TempDir(), "setup")
-	args := []string{"--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review", "--provider", "ollama-cloud", "--generation-model", "gemma4:31b", "--verification-model", "qwen3.5:397b", "--context-tokens", "128000", "--output-tokens", "8192", "--input-micro-usd-per-million-tokens", "0", "--output-micro-usd-per-million-tokens", "0", "--max-cost-micro-usd", "0", "--credential-env", "OPEN_TRESTLE_PROVIDER_OLLAMA_CLOUD"}
-	result := runInitScript(t, checkout, args, remoteTestKey, "n", "5") // decline the summary, then stop
+	args := []string{"--directory", dir, "--provider", "ollama-cloud", "--generation-model", "gemma4:31b", "--verification-model", "qwen3.5:397b", "--context-tokens", "128000", "--output-tokens", "8192", "--input-micro-usd-per-million-tokens", "0", "--output-micro-usd-per-million-tokens", "0", "--max-cost-micro-usd", "0", "--credential-env", "OPEN_TRESTLE_PROVIDER_OLLAMA_CLOUD"}
+	result := runInitScript(t, checkout, args, remoteTestKey, "n", "4") // decline the summary, then stop
 	if result.code != initExitRefused || !initHas(result.stderr, "Nothing was written") {
 		t.Fatalf("declined setup: exit=%d\n%s\n%s", result.code, result.stdout, result.stderr)
 	}
@@ -163,7 +163,7 @@ func TestInitTypedKeyIsSavedWithTheSetupAndRunsTheFirstReview(t *testing.T) {
 	remoteModelClient(t, transport)
 	checkout := remoteBootstrapCheckout(t)
 	dir := filepath.Join(t.TempDir(), "setup")
-	args := []string{"--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review", "--provider", "ollama-cloud", "--generation-model", "gemma4:31b", "--verification-model", "qwen3.5:397b", "--context-tokens", "128000", "--output-tokens", "8192", "--input-micro-usd-per-million-tokens", "0", "--output-micro-usd-per-million-tokens", "0", "--max-cost-micro-usd", "0", "--credential-env", "OPEN_TRESTLE_PROVIDER_REMOTE_TEST", "--declare-remote-route"}
+	args := []string{"--directory", dir, "--provider", "ollama-cloud", "--generation-model", "gemma4:31b", "--verification-model", "qwen3.5:397b", "--context-tokens", "128000", "--output-tokens", "8192", "--input-micro-usd-per-million-tokens", "0", "--output-micro-usd-per-million-tokens", "0", "--max-cost-micro-usd", "0", "--credential-env", "OPEN_TRESTLE_PROVIDER_REMOTE_TEST", "--declare-remote-route"}
 	result := runInitScript(t, checkout, args, remoteTestKey, "", "y")
 	if result.code != initExitDone || len(transport.requests) != 2 {
 		t.Fatalf("typed key review: exit=%d requests=%v\n%s\n%s", result.code, transport.requests, result.stdout, result.stderr)
@@ -187,7 +187,7 @@ func TestInitWithoutATerminalNeverAsksForTheKey(t *testing.T) {
 	t.Setenv("OPEN_TRESTLE_PROVIDER_OLLAMA_CLOUD", "")
 	checkout := remoteBootstrapCheckout(t)
 	dir := filepath.Join(t.TempDir(), "setup")
-	args := []string{"--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review", "--provider", "ollama-cloud", "--generation-model", "gemma4:31b", "--verification-model", "qwen3.5:397b", "--context-tokens", "128000", "--output-tokens", "8192", "--input-micro-usd-per-million-tokens", "0", "--output-micro-usd-per-million-tokens", "0", "--max-cost-micro-usd", "0", "--credential-env", "OPEN_TRESTLE_PROVIDER_OLLAMA_CLOUD"}
+	args := []string{"--directory", dir, "--provider", "ollama-cloud", "--generation-model", "gemma4:31b", "--verification-model", "qwen3.5:397b", "--context-tokens", "128000", "--output-tokens", "8192", "--input-micro-usd-per-million-tokens", "0", "--output-micro-usd-per-million-tokens", "0", "--max-cost-micro-usd", "0", "--credential-env", "OPEN_TRESTLE_PROVIDER_OLLAMA_CLOUD"}
 	result := runInitScript(t, checkout, args, "")
 	if result.code != initExitPending || initHas(result.stdout, "(hidden)") {
 		t.Fatalf("exit=%d\n%s", result.code, result.stdout)

@@ -247,7 +247,7 @@ func writeRemoteBootstrapRefusalFor(stdout, stderr io.Writer, reason, providerNa
 }
 
 func writeRemoteSetupBootstrapUsage(w io.Writer) {
-	fmt.Fprintln(w, "usage: trestle setup bootstrap init --provider openrouter-zdr|openrouter|opencode-go|ollama-cloud|ollama-signin|chatgpt-plan --directory PATH --tenant ID --repository ID --checkout PATH --base FULL_REF_OR_COMMIT --head FULL_REF_OR_COMMIT --repository-authority LABEL --repository-namespace NAME --repository-name NAME --generation-model ID --verification-model ID [--generation-credential-environment OPEN_TRESTLE_PROVIDER_NAME [--verification-credential-environment OPEN_TRESTLE_PROVIDER_NAME]] --declared-by NAME --context-tokens N --output-tokens N [--max-output-tokens N] --input-micro-usd-per-million-tokens N --output-micro-usd-per-million-tokens N --max-cost-micro-usd N --declare-remote-route [provider declarations, see docs/remote-model-review.md]")
+	fmt.Fprintln(w, "usage: trestle setup bootstrap init --provider openrouter-zdr|openrouter|opencode-go|ollama-cloud|ollama-signin|chatgpt-plan --directory PATH --tenant ID --repository ID --checkout PATH [--base FULL_REF_OR_COMMIT --head FULL_REF_OR_COMMIT] --repository-authority LABEL --repository-namespace NAME --repository-name NAME --generation-model ID --verification-model ID [--generation-credential-environment OPEN_TRESTLE_PROVIDER_NAME [--verification-credential-environment OPEN_TRESTLE_PROVIDER_NAME]] --declared-by NAME --context-tokens N --output-tokens N [--max-output-tokens N] --input-micro-usd-per-million-tokens N --output-micro-usd-per-million-tokens N --max-cost-micro-usd N --declare-remote-route [provider declarations, see docs/remote-model-review.md]")
 	fmt.Fprintln(w, "       trestle setup bootstrap check --directory PATH")
 	fmt.Fprintln(w, "       trestle setup bootstrap inspect --directory PATH")
 }
@@ -438,13 +438,13 @@ func loadRemoteSetupBootstrap(ctx context.Context, dir string) (remoteBootstrapM
 	if len(manifest.ReviewCommand) < 4 || strings.Join(manifest.ReviewCommand[:3], " ") != "trestle local-git model-review" {
 		return fail("bootstrap.json review command is invalid")
 	}
-	options, _, _, _, err := parseLocalModelReview(manifest.ReviewCommand[3:])
+	options, _, err := parseModelReviewTemplate(manifest.ReviewCommand[3:])
 	if err != nil || options.inventory != routes || options.policy != policyPath || options.egress != localreview.EgressPolicyApproved || !filepath.IsAbs(options.checkout) {
 		return fail("bootstrap.json review command does not use this directory's protected configuration")
 	}
-	// The commits in review_command are the change at setup time; a review
-	// picks its own (trestle review), so the setup stays usable after they
-	// are rewritten or garbage-collected. Only the checkout must remain.
+	// A review picks its own commits (trestle review); commits that an earlier
+	// version saved in review_command may be rewritten or garbage-collected.
+	// Only the checkout must remain.
 	if _, _, err := resolveLocalCheckoutObjects(ctx, options.checkout); err != nil {
 		return fail("the checkout is no longer a readable Git checkout")
 	}
@@ -603,7 +603,7 @@ func initializeRemoteSetupBootstrap(ctx context.Context, dir string, values map[
 			return fmt.Errorf("--%s does not apply to --provider %s", flagName, name)
 		}
 	}
-	required := []string{"tenant", "repository", "checkout", "base", "head", "repository-authority", "repository-namespace", "repository-name", "generation-model", "verification-model", "declared-by"}
+	required := []string{"tenant", "repository", "checkout", "repository-authority", "repository-namespace", "repository-name", "generation-model", "verification-model", "declared-by"}
 	switch {
 	case name == chatGPTPlanProvider:
 		required = append(required, "context-tokens", "output-tokens", "chatgpt-account")
@@ -763,9 +763,18 @@ func initializeRemoteSetupBootstrap(ctx context.Context, dir string, values map[
 	if err != nil {
 		return errors.New("invalid --checkout")
 	}
-	source, err := resolveLocalCheckout(ctx, checkout, value("base"), value("head"))
-	if err != nil {
-		return errors.New("--checkout, --base and --head must select two distinct commits in a local Git checkout (full refs/heads/... or refs/tags/... names, HEAD or full commit digests)")
+	source, err := setupCheckoutSource(ctx, checkout, value("base"), value("head"))
+	switch {
+	case errors.Is(err, errCheckoutNoHead):
+		return errors.New("--checkout must be a local Git checkout whose HEAD names a commit; commit your work first")
+	case err != nil && !set["base"] && !set["head"]:
+		return errors.New("--checkout must be a local Git checkout")
+	case err != nil:
+		return errors.New("--checkout, --base and --head must select two distinct commits in a local Git checkout (full refs/heads/... or refs/tags/... names, HEAD or full commit digests); leave out both to let each review pick its commits")
+	case source.base == "":
+		if err := setupCheckDirectReviewSource(ctx, source); err != nil {
+			return fmt.Errorf("HEAD's commit cannot be read the way a review reads it: %v", err)
+		}
 	}
 	if _, err := evidence.NewRepositoryIdentity(value("repository-authority"), strings.Split(value("repository-namespace"), "/"), value("repository-name")); err != nil {
 		return errors.New("invalid --repository-authority, --repository-namespace or --repository-name")
@@ -782,9 +791,9 @@ func initializeRemoteSetupBootstrap(ctx context.Context, dir string, values map[
 	if !validSetupSpecialists(value("specialists")) {
 		return errors.New("--specialists must be auto or none")
 	}
-	reviewArgs := []string{"--checkout", checkout, "--base", source.base, "--head", source.head, "--repository-authority", value("repository-authority"), "--repository-namespace", value("repository-namespace"), "--repository-name", value("repository-name"), "--tenant", value("tenant"), "--repository", value("repository"), "--route-inventory", filepath.Join(dir, "routes.json"), "--runtime-policy", filepath.Join(dir, "policy.json"), "--egress", string(localreview.EgressPolicyApproved), "--timeout", remoteReviewTimeout(reviewOutputTokens), "--format", "text"}
+	reviewArgs := append(setupReviewSourceArgs(checkout, source), "--repository-authority", value("repository-authority"), "--repository-namespace", value("repository-namespace"), "--repository-name", value("repository-name"), "--tenant", value("tenant"), "--repository", value("repository"), "--route-inventory", filepath.Join(dir, "routes.json"), "--runtime-policy", filepath.Join(dir, "policy.json"), "--egress", string(localreview.EgressPolicyApproved), "--timeout", remoteReviewTimeout(reviewOutputTokens), "--format", "text")
 	reviewArgs = append(reviewArgs, setupSpecialistsArgs(value("specialists"))...)
-	if _, _, _, _, err := parseLocalModelReview(reviewArgs); err != nil {
+	if _, _, err := parseModelReviewTemplate(reviewArgs); err != nil {
 		return errors.New("invalid --tenant, --repository or repository labels for local-git model-review")
 	}
 

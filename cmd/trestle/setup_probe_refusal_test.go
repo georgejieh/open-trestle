@@ -85,7 +85,7 @@ func TestInitLocalShowsTheProbeRefusalReason(t *testing.T) {
 	t.Setenv("OPEN_TRESTLE_OBSERVER_TOKEN", "")
 	checkout, generation, verification, _ := initLocalModelServers(t, false, "probe_refuse_410")
 	dir := filepath.Join(t.TempDir(), "setup")
-	result := runInitScript(t, checkout, []string{"--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review"},
+	result := runInitScript(t, checkout, []string{"--directory", dir},
 		"4",             // a model server on this machine
 		"5", generation, // another address
 		"1",
@@ -112,7 +112,7 @@ func TestInitLocalNamesARefusedProbeReply(t *testing.T) {
 	t.Setenv("OPEN_TRESTLE_OBSERVER_TOKEN", "")
 	checkout, generation, verification, _ := initLocalModelServers(t, false, "probe_reply_unknown_field")
 	dir := filepath.Join(t.TempDir(), "setup")
-	result := runInitScript(t, checkout, []string{"--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review"},
+	result := runInitScript(t, checkout, []string{"--directory", dir},
 		"4",             // a model server on this machine
 		"5", generation, // another address
 		"1",
@@ -138,7 +138,7 @@ func TestInitLocalNamesARejectedProbeRequest(t *testing.T) {
 	t.Setenv("OPEN_TRESTLE_OBSERVER_TOKEN", "")
 	checkout, generation, verification, _ := initLocalModelServers(t, false, "probe_refuse_400")
 	dir := filepath.Join(t.TempDir(), "setup")
-	result := runInitScript(t, checkout, []string{"--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review"},
+	result := runInitScript(t, checkout, []string{"--directory", dir},
 		"4",             // a model server on this machine
 		"5", generation, // another address
 		"1",
