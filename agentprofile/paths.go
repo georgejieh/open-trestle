@@ -11,12 +11,8 @@ import (
 
 const maxPathBytes = 4096
 
-var (
-	// ErrInvalidPath identifies a path that is not a clean, relative, slash-separated repository path.
-	ErrInvalidPath = errors.New("invalid repository path")
-	// ErrInvalidGlob identifies a malformed activation path glob.
-	ErrInvalidGlob = errors.New("invalid path glob")
-)
+// ErrInvalidPath identifies a path that is not a clean, relative, slash-separated repository path.
+var ErrInvalidPath = errors.New("invalid repository path")
 
 func validRepositoryPath(value string) bool {
 	if value == "" || len(value) > maxPathBytes || strings.HasPrefix(value, "/") || strings.ContainsAny(value, "\\\x00") {
@@ -212,59 +208,4 @@ func sortedSignals(set map[Signal]struct{}) []Signal {
 	}
 	sort.Slice(signals, func(i, j int) bool { return signals[i] < signals[j] })
 	return signals
-}
-
-// validateGlob checks a slash-separated glob whose segments use path.Match syntax and at most one "**".
-func validateGlob(pattern string) error {
-	if pattern == "" || len(pattern) > 256 || strings.HasPrefix(pattern, "/") || strings.Contains(pattern, "\\") {
-		return ErrInvalidGlob
-	}
-	recursiveSegments := 0
-	for _, segment := range strings.Split(pattern, "/") {
-		if segment == "" {
-			return ErrInvalidGlob
-		}
-		if segment == "**" {
-			recursiveSegments++
-			if recursiveSegments > 1 {
-				return ErrInvalidGlob
-			}
-			continue
-		}
-		if strings.Contains(segment, "**") {
-			return ErrInvalidGlob
-		}
-		if _, err := path.Match(segment, ""); err != nil {
-			return ErrInvalidGlob
-		}
-	}
-	return nil
-}
-
-// matchGlob matches a validated glob against a repository path. "**" matches zero or more segments.
-func matchGlob(pattern, filePath string) bool {
-	return matchSegments(strings.Split(pattern, "/"), strings.Split(filePath, "/"))
-}
-
-func matchSegments(pattern, segments []string) bool {
-	for len(pattern) > 0 {
-		if pattern[0] == "**" {
-			rest := pattern[1:]
-			for index := 0; index <= len(segments); index++ {
-				if matchSegments(rest, segments[index:]) {
-					return true
-				}
-			}
-			return false
-		}
-		if len(segments) == 0 {
-			return false
-		}
-		matched, err := path.Match(pattern[0], segments[0])
-		if err != nil || !matched {
-			return false
-		}
-		pattern, segments = pattern[1:], segments[1:]
-	}
-	return len(segments) == 0
 }
