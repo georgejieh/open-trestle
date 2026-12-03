@@ -190,6 +190,16 @@ const maxSourceBytes = 2 << 20
 // gitFileLines reads path at commit from the repository's objects, never
 // from the working tree, and returns its lines made safe to show.
 func gitFileLines(ctx context.Context, checkout, commit, path string) ([]string, error) {
+	lines, err := gitFileRawLines(ctx, checkout, commit, path)
+	for index, line := range lines {
+		lines[index] = appText(line)
+	}
+	return lines, err
+}
+
+// gitFileRawLines is gitFileLines with each line as the file holds it,
+// without its line break.
+func gitFileRawLines(ctx context.Context, checkout, commit, path string) ([]string, error) {
 	if !lastReviewCommit.MatchString(commit) || path == "" || strings.ContainsRune(path, 0) || strings.HasPrefix(path, "/") {
 		return nil, errors.New("the finding names no file of the change")
 	}
@@ -202,7 +212,7 @@ func gitFileLines(ctx context.Context, checkout, commit, path string) ([]string,
 	}
 	lines := strings.Split(content, "\n")
 	for index, line := range lines {
-		lines[index] = appText(strings.TrimSuffix(line, "\r"))
+		lines[index] = strings.TrimSuffix(line, "\r")
 	}
 	return lines, nil
 }

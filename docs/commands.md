@@ -120,7 +120,7 @@ It shows [progress](local-model-review.md#progress) on standard error and ends a
 | `--last-commit` | Review `HEAD` against its first parent. |
 | `--base REF`, `--head REF` | Review exactly these two commits. `--head` defaults to `HEAD`. With `--head` alone, that head against its merge base with the default branch. |
 | `--directory PATH` | The setup folder, when it is not the one `trestle init` proposes. |
-| `--format text\|json\|sarif\|markdown` | The result format. Default: the setup's. |
+| `--format text\|json\|sarif\|markdown\|brief` | The result format. Default: the setup's. `brief` prints the [brief for a coding agent](brief.md) in place of the result. |
 | `--all` | List every finding, not only confirmed high and medium ones. |
 | `--verbose` | Add internal fields to the text output. On a terminal, print the full text document instead of the [short view](local-model-review.md#the-result-on-a-terminal). |
 | `--timeout DURATION` | The time limit for the review. |
@@ -167,6 +167,30 @@ rules as `--note`. Put `--` before a message that starts with `-`. The command
 exits `0` with an answer, `3` when the turn is refused, `2` for a usage error
 and `1` when the request fails or the turn cannot be kept. See
 [exit codes](exit-codes.md#trestle-discuss).
+
+### `trestle brief`
+
+```text
+trestle brief [RECORD_ID] [--finding KEY] [--all] [--no-mask] [--directory PATH]
+```
+
+Prints a saved review as Markdown to hand to a coding agent: rules for the
+agent, then each finding with its claim, the code around it at the reviewed
+commit with secrets masked, and the repository checks that cover its file. It
+reads local files only and sends nothing. See
+[brief for a coding agent](brief.md).
+
+| Flag | Meaning |
+| --- | --- |
+| `RECORD_ID` | The saved review. Default: the newest one in this repository's review history. |
+| `--finding KEY` | Only the finding with this key. |
+| `--all` | List every finding, not only the ones the text output lists. |
+| `--no-mask` | Print the code without running the secret scanner over it. |
+| `--directory PATH` | The setup folder, when it is not the one `trestle init` proposes. |
+
+It exits `0` with the brief, `2` for an unknown record or key, `3` without a
+setup or a saved review, and `1` when the brief cannot be written. See
+[exit codes](exit-codes.md#trestle-brief).
 
 ### `trestle status`
 

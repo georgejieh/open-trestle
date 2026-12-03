@@ -6,6 +6,12 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Added
 
+- `trestle brief` prints a saved review as Markdown to hand to a coding agent, and
+  `trestle review --format brief` prints the review it ran that way. The brief gives the agent
+  its rules, then each finding with its claim and suggested fix quoted, the code around it at the
+  reviewed commit with secrets masked by the secret scanner, and the repository checks that cover
+  its file. It is only printed: nothing is sent and nothing is run. See
+  [brief for a coding agent](docs/brief.md).
 - `trestle review` gives each confirmed finding a key, such as `F-3f9a2c71b0d4`, that later reviews
   of the repository keep for the same defect, and tracks each finding as open, gone or not
   reported in a private folder that all setups and clones of the repository share. Text and
