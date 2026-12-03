@@ -83,7 +83,10 @@ trestle index query references NAME [--commit REF] [--directory PATH]
 trestle index query tests NAME [--commit REF] [--directory PATH]
 trestle index query imports PATH [--commit REF] [--directory PATH]
 trestle index query dependents --base REF [--commit REF] [--directory PATH]
+trestle index query boundaries --base REF [--commit REF] [--directory PATH]
 ```
+
+`boundaries` answers with the boundary breaches of the commit and the edges between modules that changed direction since the base, from the [codebase](codebase.md#changes-of-direction) maps of both commits; its `complete` is that of both maps.
 
 `--commit` defaults to `HEAD`, and `--directory` names the setup folder. `build` and `status` print counts only. A query first indexes the commits it needs, then prints JSON in which every name and path is a JSON string, with control, format and bidirectional characters escaped.
 

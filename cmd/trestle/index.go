@@ -31,13 +31,14 @@ import (
 //	trestle index query definitions|references|tests NAME [--commit REF]
 //	trestle index query imports PATH [--commit REF]
 //	trestle index query dependents --base REF [--commit REF]
+//	trestle index query boundaries --base REF [--commit REF]
 //
 // `trestle index worker` is the syntax worker the build starts; it is not
 // meant to be run by hand.
 
 func writeIndexUsage(w io.Writer) {
 	fmt.Fprintln(w, "usage: trestle index status|build [--commit REF] [--directory PATH]   (the repository index: every file's role, definitions, references and imports; see docs/repository-index.md)")
-	fmt.Fprintln(w, "       trestle index query definitions|references|tests NAME | imports PATH | dependents --base REF [--commit REF] [--directory PATH]   (JSON)")
+	fmt.Fprintln(w, "       trestle index query definitions|references|tests NAME | imports PATH | dependents|boundaries --base REF [--commit REF] [--directory PATH]   (JSON)")
 }
 
 func indexFail(stderr io.Writer, code int, format string, values ...any) int {

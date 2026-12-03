@@ -1,7 +1,8 @@
 // Package repoarch describes the structure of a repository at one commit
 // from its index: its modules and their packages, the imports between them
-// with their levels and cycles, its generated, vendored and ignored areas,
-// and its owners. Nothing is run. Paths, patterns and owner names come from
+// with their levels and cycles, the imports that cross a boundary their
+// language defines, its generated, vendored and ignored areas, and its
+// owners. Nothing is run. Paths, patterns and owner names come from
 // the repository and are untrusted text.
 package repoarch
 
@@ -29,6 +30,9 @@ type Map struct {
 	Cycles [][]string `json:"cycles"`
 	Areas  []Area     `json:"areas"`
 	Owners Owners     `json:"owners"`
+	// Breaches are the imports that cross a boundary their language
+	// defines, in tree order.
+	Breaches []Breach `json:"breaches"`
 }
 
 // Module is a directory holding a dependency manifest, or, for files under
@@ -117,15 +121,15 @@ type Limits struct {
 	// MaxPatternWork bounds the checks of a path against a rule of either
 	// file.
 	MaxPatternWork int
-	// MaxFileBytes bounds the CODEOWNERS file and the ignore file; a larger
-	// one is not used.
+	// MaxFileBytes bounds each file Build reads; a larger one is not used.
 	MaxFileBytes int
+	MaxBreaches  int
 }
 
 // DefaultLimits returns the limits used unless configured.
 func DefaultLimits() Limits {
 	return Limits{MaxModules: 1_000, MaxPackages: 20_000, MaxEdges: 50_000, MaxCycles: 100, MaxAreas: 500,
-		MaxOwnerRules: 2_000, MaxIgnoreRules: 1_000, MaxPatternWork: 20_000_000, MaxFileBytes: 256 << 10}
+		MaxOwnerRules: 2_000, MaxIgnoreRules: 1_000, MaxPatternWork: 20_000_000, MaxFileBytes: 256 << 10, MaxBreaches: 1_000}
 }
 
 // withDefaults replaces each limit that is not positive by its default.
@@ -133,7 +137,7 @@ func (l Limits) withDefaults() Limits {
 	d := DefaultLimits()
 	for _, pair := range []struct{ value, fallback *int }{{&l.MaxModules, &d.MaxModules}, {&l.MaxPackages, &d.MaxPackages}, {&l.MaxEdges, &d.MaxEdges},
 		{&l.MaxCycles, &d.MaxCycles}, {&l.MaxAreas, &d.MaxAreas}, {&l.MaxOwnerRules, &d.MaxOwnerRules}, {&l.MaxIgnoreRules, &d.MaxIgnoreRules},
-		{&l.MaxPatternWork, &d.MaxPatternWork}, {&l.MaxFileBytes, &d.MaxFileBytes}} {
+		{&l.MaxPatternWork, &d.MaxPatternWork}, {&l.MaxFileBytes, &d.MaxFileBytes}, {&l.MaxBreaches, &d.MaxBreaches}} {
 		if *pair.value <= 0 {
 			*pair.value = *pair.fallback
 		}
@@ -156,6 +160,8 @@ const (
 	ReasonIgnoreFile    = "ignore_file_not_read"
 	ReasonOwnersPattern = "owners_pattern_skipped"
 	ReasonIgnorePattern = "ignore_pattern_skipped"
+	ReasonBreaches      = "breach_limit"
+	ReasonModuleInfo    = "module_info_not_read"
 )
 
 // Input is what a map is built from.
@@ -167,6 +173,9 @@ type Input struct {
 	Imports func(visit func(repoindex.ResolvedImport) bool)
 	// IndexComplete is false when the index left part of the commit out.
 	IndexComplete bool
+	// GoModules are the Go modules of the commit, which give the import
+	// path of a directory.
+	GoModules []repoindex.GoModule
 	// Contents holds the files ContentPaths names, read from the commit; a
 	// file missing here could not be read.
 	Contents map[string][]byte
@@ -175,11 +184,12 @@ type Input struct {
 // GraphInput is the input of a commit's graph.
 func GraphInput(g *repoindex.Graph, contents map[string][]byte) Input {
 	coverage := g.Coverage()
-	return Input{Commit: coverage.Commit, Files: g.Files(), Imports: g.EachImport, IndexComplete: coverage.Complete, Contents: contents}
+	return Input{Commit: coverage.Commit, Files: g.Files(), Imports: g.EachImport, IndexComplete: coverage.Complete, GoModules: g.GoModules(), Contents: contents}
 }
 
 // ContentPaths returns the files of a commit that Build reads: the first
-// CODEOWNERS file in the order GitHub looks for one, and the ignore file.
+// CODEOWNERS file in the order GitHub looks for one, the ignore file, and
+// the Java module declarations of source files.
 func ContentPaths(files []repoindex.FileEntry) []string {
 	present := regularFiles(files)
 	var out []string
@@ -192,7 +202,8 @@ func ContentPaths(files []repoindex.FileEntry) []string {
 	if present[IgnorePath] {
 		out = append(out, IgnorePath)
 	}
-	return out
+	infos, _ := moduleInfoPaths(files, present)
+	return append(out, infos...)
 }
 
 func regularFiles(files []repoindex.FileEntry) map[string]bool {
@@ -236,13 +247,13 @@ func (b *builder) cut(reason string) { b.reasons[reason] = true }
 // Build describes the commit of an input.
 func Build(in Input, limits Limits) Map {
 	b := &builder{in: in, limits: limits.withDefaults(), reasons: map[string]bool{},
-		m: Map{Commit: in.Commit, Modules: []Module{}, Edges: []Edge{}, Cycles: [][]string{}, Areas: []Area{}, Owners: Owners{Rules: []OwnerRule{}}}}
+		m: Map{Commit: in.Commit, Modules: []Module{}, Edges: []Edge{}, Cycles: [][]string{}, Areas: []Area{}, Owners: Owners{Rules: []OwnerRule{}}, Breaches: []Breach{}}}
 	b.work = &work{left: b.limits.MaxPatternWork}
 	if !in.IndexComplete {
 		b.cut(ReasonIndex)
 	}
 	paths := ContentPaths(in.Files)
-	if len(paths) > 0 && paths[0] != IgnorePath {
+	if len(paths) > 0 && slices.Contains(ownersPaths, paths[0]) {
 		b.readOwners(paths[0])
 	}
 	kinds := b.kinds(b.readIgnore(slices.Contains(paths, IgnorePath)))
@@ -391,9 +402,10 @@ type packageState struct {
 // member is the module and package of a file of the map; pkg is nil for a
 // file in no package. source marks a source or generated code file.
 type member struct {
-	module int
-	pkg    *packageState
-	source bool
+	module   int
+	pkg      *packageState
+	source   bool
+	language syntaxanalysis.Language
 }
 
 // modules finds the modules and packages, assigns each file, and adds the
@@ -460,7 +472,7 @@ func (b *builder) modules(kinds []string) {
 			s.owners[owner.Untrusted()] = owner
 		}
 		code := f.Language != "" && (f.Role == repoindex.RoleSource || f.Role == repoindex.RoleTest || f.Role == repoindex.RoleGenerated)
-		entry := member{module: m, source: code && f.Role != repoindex.RoleTest}
+		entry := member{module: m, source: code && f.Role != repoindex.RoleTest, language: f.Language}
 		if code {
 			s.languages[string(f.Language)]++
 			dir := path.Dir(f.Path)
@@ -482,15 +494,17 @@ func (b *builder) modules(kinds []string) {
 		}
 		members[f.Path] = entry
 	}
-	moduleEdges := b.addImports(states, members)
+	java := b.javaModules(members, regular)
+	moduleEdges := b.addImports(states, members, java)
 	b.finish(states, moduleEdges)
 }
 
 // addImports counts the imports of source files between modules and
-// between the packages of one module. Each import counts once per module
-// or package it reaches. Tests are left out: a test may import a package
-// that imports its own.
-func (b *builder) addImports(states []*moduleState, members map[string]member) map[[2]string]*Edge {
+// between the packages of one module, and adds the breaches of every
+// import. Each import counts once per module or package it reaches. Tests
+// are left out of the counts: a test may import a package that imports
+// its own.
+func (b *builder) addImports(states []*moduleState, members map[string]member, java map[int]*javaModule) map[[2]string]*Edge {
 	moduleEdges := map[[2]string]*Edge{}
 	if b.in.Imports == nil {
 		return moduleEdges
@@ -509,7 +523,11 @@ func (b *builder) addImports(states []*moduleState, members map[string]member) m
 	}
 	b.in.Imports(func(i repoindex.ResolvedImport) bool {
 		from, ok := members[i.Path]
-		if !ok || !from.source {
+		if !ok {
+			return true
+		}
+		b.addBreaches(i, from, states, members, java)
+		if !from.source {
 			return true
 		}
 		s := states[from.module]

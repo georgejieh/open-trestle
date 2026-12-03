@@ -11,13 +11,15 @@ import (
 	"unicode"
 
 	"github.com/georgejieh/open-trestle/repoarch"
+	"github.com/georgejieh/open-trestle/repoindex"
 	"github.com/georgejieh/open-trestle/syntaxanalysis"
 )
 
 // `trestle codebase` describes the structure of a commit of the checkout in
 // the current directory: its modules and their packages, the imports
-// between them with levels and cycles, its generated, vendored and ignored
-// areas, and its owners. It reads the commit through the repository index
+// between them with levels and cycles, the imports that cross a boundary
+// their language defines, its generated, vendored and ignored areas, and
+// its owners. It reads the commit through the repository index
 // from the Git object store, never from the working tree, and runs nothing.
 
 const codebaseContract = "open-trestle/codebase"
@@ -65,17 +67,26 @@ func runCodebase(ctx context.Context, args []string, stdout, stderr io.Writer) i
 	if err != nil {
 		return codebaseFail(stderr, 1, "%v", err)
 	}
-	limits := repoarch.DefaultLimits()
-	contents, err := readCommitFiles(ctx, s, graph, repoarch.ContentPaths(graph.Files()), limits.MaxFileBytes)
+	m, err := commitMap(ctx, s, graph)
 	if err != nil {
-		return codebaseFail(stderr, 1, "the CODEOWNERS or ignore file could not be read: %v", err)
+		return codebaseFail(stderr, 1, "a file of the commit could not be read: %v", err)
 	}
-	m := repoarch.Build(repoarch.GraphInput(graph, contents), limits)
 	if format == "json" {
 		return writeIndexJSON(stdout, stderr, codebaseReport{Contract: codebaseContract, SchemaVersion: 1, Map: m})
 	}
 	writeCodebaseText(newOutPrinter(ctx, stdout), m)
 	return 0
+}
+
+// commitMap builds the map of an indexed commit, reading the files it
+// needs from the commit.
+func commitMap(ctx context.Context, s *indexSession, graph *repoindex.Graph) (repoarch.Map, error) {
+	limits := repoarch.DefaultLimits()
+	contents, err := readCommitFiles(ctx, s, graph, repoarch.ContentPaths(graph.Files()), limits.MaxFileBytes)
+	if err != nil {
+		return repoarch.Map{}, err
+	}
+	return repoarch.Build(repoarch.GraphInput(graph, contents), limits), nil
 }
 
 func codebaseFail(stderr io.Writer, code int, format string, values ...any) int {
@@ -144,6 +155,15 @@ func writeCodebaseText(p outPrinter, m repoarch.Map) {
 		line("  " + codebaseList(cycle) + " import each other")
 	}
 	if len(m.Cycles) == 0 {
+		line("  none")
+	}
+
+	p.sayVerbatim("")
+	p.heading(fmt.Sprintf("Boundary breaches (%d)", len(m.Breaches)))
+	for _, b := range m.Breaches {
+		line(fmt.Sprintf("  %s:%d: %s (%s)", codebaseText(b.At.Path), b.At.Line, codebaseText(b.Reason), b.Rule))
+	}
+	if len(m.Breaches) == 0 {
 		line("  none")
 	}
 

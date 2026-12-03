@@ -16,6 +16,12 @@ All notable changes to released versions of Open Trestle will be documented in t
   packages, the imports between them with levels and cycles, its generated, vendored and ignored
   areas, and its CODEOWNERS owners, as text or as JSON. `.trestle/ignore` in the commit removes paths
   from it. Nothing is run. See [codebase](docs/codebase.md).
+- `trestle codebase` lists the imports that cross a boundary their language defines: a Go
+  `internal` package imported from outside its parent's tree, across the modules of a repository,
+  and a Java package that its `module-info.java` does not export to the importing module.
+  `trestle index query boundaries --base REF` prints them for a commit, with the edges between
+  modules that reverse an edge of the base or close a new cycle. See
+  [codebase](docs/codebase.md#changes-of-direction).
 - Repository checks run the tests of C and C++ (CMake, a makefile's `test` or `check` target), C#,
   Java (Maven, Gradle), PHP (PHPUnit, a composer `test` script), Ruby (RSpec, `rake test`) and
   Swift, and the linters a repository configures for every launch language, including ESLint, tsc,
