@@ -50,6 +50,9 @@ func (f *fakeSession) Change(setting, value string) error {
 func (f *fakeSession) Fetch(question string) error { return f.work("fetch " + question) }
 func (f *fakeSession) Reload() error               { return f.work("reload") }
 func (f *fakeSession) CheckSignin() error          { return f.work("signin") }
+func (f *fakeSession) ChatGPT(action, tag string) error {
+	return f.work("chatgpt " + action + " " + tag)
+}
 func (f *fakeSession) Save(probe bool) error {
 	f.state.Phase = "saved"
 	return f.work("save " + strconv.FormatBool(probe))
@@ -97,7 +100,7 @@ func isClosed(session *fakeSession) bool {
 func TestSetupNeedsTheTokenTheHostAndTheUIsOwnPage(t *testing.T) {
 	server, _, session, send := newSetupServer(t)
 	send(http.MethodPost, "/api/setup", "")
-	for _, path := range []string{"", "/answers", "/key", "/change", "/fetch", "/reload", "/signin", "/save", "/cancel"} {
+	for _, path := range []string{"", "/answers", "/key", "/change", "/fetch", "/reload", "/signin", "/save", "/cancel", "/chatgpt/start", "/chatgpt/use", "/chatgpt/status", "/chatgpt/cancel", "/chatgpt/sign-out"} {
 		path, body := "/api/setup"+path, `{"revision":1,"key":"`+setupTestKey+`"}`
 		for name, got := range map[string]int{
 			"without a token":       do(t, server, http.MethodPost, path, "", body, nil).Code,
@@ -121,8 +124,33 @@ func TestSetupNeedsTheTokenTheHostAndTheUIsOwnPage(t *testing.T) {
 	if len(session.calls) != 0 || isClosed(session) {
 		t.Fatalf("a refused request reached the session: %v", session.calls)
 	}
-	if code, _ := send(http.MethodPost, "/api/setup/other", `{"revision":1}`); code != http.StatusNotFound {
-		t.Fatalf("another path: %d", code)
+	for _, path := range []string{"/api/setup/other", "/api/setup/chatgpt", "/api/setup/chatgpt/callback", "/api/setup/chatgpt/start/again"} {
+		if code, _ := send(http.MethodPost, path, `{"revision":1}`); code != http.StatusNotFound {
+			t.Fatalf("%s: %d", path, code)
+		}
+	}
+}
+
+// Each ChatGPT action reaches the session with the tag the page sent, and
+// nothing else of the request.
+func TestSetupChatGPTActions(t *testing.T) {
+	_, _, session, send := newSetupServer(t)
+	send(http.MethodPost, "/api/setup", "")
+	revision := 1
+	for _, action := range []string{"start", "status", "cancel", "use", "sign-out"} {
+		body := `{"revision":` + strconv.Itoa(revision) + `,"value":"0a1b2c3d"}`
+		if code, answer := send(http.MethodPost, "/api/setup/chatgpt/"+action, body); code != http.StatusOK || session.calls[len(session.calls)-1] != "chatgpt "+action+" 0a1b2c3d" {
+			t.Fatalf("%s: %d %s, calls %v", action, code, answer, session.calls)
+		}
+		revision++
+	}
+	for _, body := range []string{`{"revision":6,"value":"x","client_id":"app_other"}`, `{"revision":6,"redirect_uri":"http://127.0.0.1:1/"}`, `{"revision":6,"scope":"openid"}`} {
+		if code, _ := send(http.MethodPost, "/api/setup/chatgpt/start", body); code != http.StatusBadRequest {
+			t.Errorf("%s: %d", body, code)
+		}
+	}
+	if len(session.calls) != 5 {
+		t.Fatalf("a refused request reached the session: %v", session.calls)
 	}
 }
 
@@ -332,8 +360,9 @@ func TestSetupAndReviewsDoNotOverlap(t *testing.T) {
 // the steps are not.
 func TestChangesToASavedSetupAreSaves(t *testing.T) {
 	for action, body := range map[string]string{
-		"change": `{"revision":1,"setting":"spending","value":"12"}`,
-		"key":    `{"revision":1,"key":"` + setupTestKey + `"}`,
+		"change":           `{"revision":1,"setting":"spending","value":"12"}`,
+		"key":              `{"revision":1,"key":"` + setupTestKey + `"}`,
+		"chatgpt/sign-out": `{"revision":1}`,
 	} {
 		_, backend, session, send := newSetupServer(t)
 		session.state.Phase = "choose"

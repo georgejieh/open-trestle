@@ -1417,7 +1417,7 @@ func TestWebSetupShowsTheServersOfThisMachineFirst(t *testing.T) {
 	for _, provider := range page.state.Providers {
 		keys = append(keys, provider.Key)
 	}
-	if !slices.Equal(keys, []string{"openrouter", "ollama-cloud", "opencode-go", "local"}) {
+	if !slices.Equal(keys, []string{"openrouter", "ollama-cloud", "opencode-go", "local", chatGPTPlanProvider}) {
 		t.Fatalf("providers %v", keys)
 	}
 	page.setupCommits("openrouter")

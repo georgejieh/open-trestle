@@ -62,6 +62,7 @@ var initProviders = []initProviderInfo{
 	{key: "opencode-go", label: "OpenCode Go (remote, needs an API key)", short: "OpenCode Go", credentialProposal: "OPEN_TRESTLE_PROVIDER_OPENCODE_GO", catalog: &modelcatalog.Source{ID: "opencode-go", Kind: "openai_models", URL: "https://opencode.ai/inference/go/v1/models"}, example: "model-name", docs: "docs/remote-model-review.md#opencode-go"},
 	{key: "local", label: "A model server on this machine (Ollama, llama.cpp, vLLM, LM Studio)", short: "your local model server", docs: "docs/local-first-bootstrap.md"},
 	{key: ollamaSigninProvider, label: "Ollama Cloud through the Ollama app on this machine (remote, no API key)", short: "Ollama Cloud through your signed-in local Ollama", example: "name:tag-cloud", docs: "docs/remote-model-review.md#ollama-signed-in-to-ollama-cloud"},
+	{key: chatGPTPlanProvider, label: chatGPTContinueLabel, short: "ChatGPT plan", docs: "docs/remote-model-review.md#chatgpt-plan"},
 }
 
 // initProviderChoices is the provider menu. It offers Ollama Cloud once; how
@@ -134,8 +135,8 @@ var initEarlierLocalServers = []struct{ name, endpoint string }{
 	{"llama.cpp", "http://127.0.0.1:8080/v1"},
 }
 
-var initStringFlags = []string{"directory", "base", "head", "provider", "endpoint", "verification-endpoint", "transport", "generation-model", "verification-model", "credential-env", "owner", "tenant", "repository", "repository-authority", "repository-namespace", "repository-name", "context-tokens", "output-tokens", "max-output-tokens", "input-micro-usd-per-million-tokens", "output-micro-usd-per-million-tokens", "max-cost-micro-usd", "spending-limit", "spending-alert", "specialists", "generation-provider-slug", "verification-provider-slug", "generation-model-evidence", "verification-model-evidence", "broker-evidence", "account-evidence", "evidence-retrieved-at", "reviewed-at", "valid-from", "valid-until"}
-var initBoolFlags = []string{"no-input", "run-review", "checks", "allow-local-probe", "declare-local-capabilities", "declare-remote-route", "without-zdr", "declare-opencode-go-account", "declare-ollama-cloud-signin"}
+var initStringFlags = []string{"directory", "base", "head", "provider", "endpoint", "verification-endpoint", "transport", "generation-model", "verification-model", "credential-env", "owner", "tenant", "repository", "repository-authority", "repository-namespace", "repository-name", "context-tokens", "output-tokens", "max-output-tokens", "input-micro-usd-per-million-tokens", "output-micro-usd-per-million-tokens", "max-cost-micro-usd", "spending-limit", "spending-alert", "specialists", "generation-provider-slug", "verification-provider-slug", "generation-model-evidence", "verification-model-evidence", "broker-evidence", "account-evidence", "evidence-retrieved-at", "reviewed-at", "valid-from", "valid-until", "chatgpt-account"}
+var initBoolFlags = []string{"no-input", "run-review", "checks", "allow-local-probe", "declare-local-capabilities", "declare-remote-route", "without-zdr", "declare-opencode-go-account", "declare-ollama-cloud-signin", "declare-chatgpt-plan"}
 
 // initStop ends the wizard with a plain-language reason and exit code. A form
 // shows reason and commands, when set, instead of the message, which also
@@ -193,6 +194,7 @@ type initWizard struct {
 	a                       initAnswers
 	models                  map[string][]modelcatalog.Model
 	saved                   bool // the bootstrap wrote or found a complete setup
+	replacing               bool // a new setup is made beside a saved one
 	fetched                 map[string]initFetchedEvidence
 	lastFetch               time.Time                       // the latest evidence fetch, if any
 	modelEndpoint           string                          // the local server whose model is being chosen
@@ -303,7 +305,7 @@ func (w *initWizard) writtenNote() string {
 // string flag takes VALUE.
 var initFlagValues = map[string]string{
 	"directory": "PATH", "base": "REF", "head": "REF",
-	"provider": "openrouter|openrouter-zdr|ollama-cloud|opencode-go|local|ollama-signin",
+	"provider": "openrouter|openrouter-zdr|ollama-cloud|opencode-go|local|ollama-signin|chatgpt-plan",
 	"endpoint": "URL", "verification-endpoint": "URL",
 	"transport":        "openai_chat_completions|openai_responses",
 	"generation-model": "ID", "verification-model": "ID",
@@ -315,6 +317,7 @@ var initFlagValues = map[string]string{
 	"spending-limit": "USD", "spending-alert": "PERCENT", "specialists": "auto|none",
 	"generation-provider-slug": "SLUG[,SLUG]", "verification-provider-slug": "SLUG[,SLUG]",
 	"evidence-retrieved-at": "UTC_TIME", "reviewed-at": "UTC_TIME", "valid-from": "UTC_TIME", "valid-until": "UTC_TIME",
+	"chatgpt-account": "TAG",
 }
 
 // writeInitUsage lists every flag the wizard accepts, from the same tables the
@@ -928,12 +931,18 @@ func (w *initWizard) stepProvider() error {
 			return errInitTooManyTries
 		}
 	}
+	if w.a.provider.key == chatGPTPlanProvider {
+		w.say("  Using: your ChatGPT account and its plan (no API key)")
+		return nil
+	}
 	w.say("  Using: %s", w.a.provider.label)
 	return nil
 }
 
 func (w *initWizard) stepModels() error {
 	w.header(3, "The two models")
+	// Provider-specific bootstrap arguments follow the provider chosen now.
+	w.a.extra = nil
 	if w.a.provider.key == "openrouter" {
 		return w.openRouterModels()
 	}
@@ -945,13 +954,17 @@ func (w *initWizard) stepModels() error {
 		if err := w.ollamaSigninModels(); err != nil {
 			return err
 		}
+	} else if w.a.provider.key == chatGPTPlanProvider {
+		if err := w.chatGPTModels(); err != nil {
+			return err
+		}
 	} else if err := w.remoteModels(); err != nil {
 		return err
 	}
 	if err := w.capacities(); err != nil {
 		return err
 	}
-	if w.a.provider.key != "local" {
+	if w.a.provider.key != "local" && w.a.provider.key != chatGPTPlanProvider {
 		return w.prices()
 	}
 	return nil
@@ -1056,6 +1069,12 @@ func initModelNote(model modelcatalog.Model) string {
 
 func initModelNotes(model modelcatalog.Model) []string {
 	notes := []string{}
+	var named struct {
+		DisplayName string `json:"display_name"`
+	}
+	if json.Unmarshal(model.Metadata, &named) == nil && named.DisplayName != "" && named.DisplayName != model.Selector {
+		notes = append(notes, named.DisplayName)
+	}
 	if n := initMetadataNumber(model.Metadata, "context_length", "context_window", "max_context_length", "max_model_len"); n > 0 {
 		notes = append(notes, fmt.Sprintf("context %d", n))
 	}
@@ -1712,6 +1731,10 @@ func (w *initWizard) chooseCredential() (bool, error) {
 		w.say("  No API key: your local Ollama sends requests to Ollama Cloud with the account it is signed in to (`ollama signin`). Open Trestle stores and sends no key.")
 		return false, nil
 	}
+	if w.a.provider.key == chatGPTPlanProvider {
+		w.say("  No API key: reviews use the ChatGPT account you signed in with. %s.", chatGPTUsingPlanLabel)
+		return false, nil
+	}
 	if w.a.provider.key == "local" {
 		if _, given := w.flags["credential-env"]; !given {
 			_, generationListed := w.listed[w.a.generationEndpoint]
@@ -1777,20 +1800,31 @@ func (w *initWizard) stepDeclarations() error {
 		input, _ := strconv.ParseUint(a.inputPrice, 10, 64)
 		output, _ := strconv.ParseUint(a.outputPrice, 10, 64)
 		facts := []string{}
-		if a.provider.key != ollamaSigninProvider {
+		if a.provider.key != ollamaSigninProvider && a.provider.key != chatGPTPlanProvider {
 			facts = append(facts, "each review scans the selected source for secrets, then sends it to "+a.provider.short+" for "+a.generationModel+" and "+a.verificationModel)
 		}
-		return append(facts,
+		facts = append(facts,
 			"both models "+capacity(),
 			"they return structured JSON output",
 			"you use them with content logging turned off",
-			fmt.Sprintf("they cost no more than %s (input) and %s (output) per million tokens", initFormatUSD(input), initFormatUSD(output)),
-			"both models are available to your account now",
 		)
+		if a.provider.key != chatGPTPlanProvider {
+			facts = append(facts, fmt.Sprintf("they cost no more than %s (input) and %s (output) per million tokens", initFormatUSD(input), initFormatUSD(output)))
+		}
+		return append(facts, "both models are available to your account now")
 	})
 	switch a.provider.key {
 	case "opencode-go":
 		return w.openCodeGoDeclarations()
+	case chatGPTPlanProvider:
+		w.declare("declare-chatgpt-plan", "sending your source to OpenAI under your ChatGPT plan", "docs/remote-model-review.md#chatgpt-plan", func() []string {
+			return []string{
+				"each review sends the selected source, after secret scanning, to OpenAI for " + a.generationModel + " and " + a.verificationModel + " under the ChatGPT account you signed in with",
+				"its use counts against that account's ChatGPT plan, not an API key (" + chatGPTManageUsage() + ")",
+				"requests are sent with store set to false; the sign-in gives no access to ChatGPT conversations or memories",
+			}
+		})
+		return nil
 	case ollamaSigninProvider:
 		w.declare("declare-ollama-cloud-signin", "sending your source to Ollama Cloud through your signed-in Ollama", "docs/remote-model-review.md#ollama-signed-in-to-ollama-cloud", func() []string {
 			return []string{

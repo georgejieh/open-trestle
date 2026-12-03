@@ -118,7 +118,10 @@ limit allows the retry. Both requests count toward the review's cost and its num
 requests sent.
 
 After a run that sent at least one request, Open Trestle appends one entry to the
-ledger. When that entry crosses an alert percentage, a line says so.
+ledger, or two when the run used both a ChatGPT plan route and a keyed route:
+one for the key's cost and one for the plan's tokens, so that each total counts
+only its own kind. When the keyed entry crosses an alert percentage, a line says
+so.
 
 These lines go to standard error, so JSON and SARIF output each stay a single
 document. Text output also ends with the state of each limited key. For example, a
@@ -143,7 +146,9 @@ review, so each total stays an upper bound.
 
 Routes to a model server on this machine cost nothing per request, and the
 Ollama sign-in route sends no key, so Open Trestle neither records nor limits
-either of them. A usage folder that cannot be read never blocks a review. The
+either of them. Requests through a ChatGPT plan count against the
+plan's own limits, not against a key: the ledger records their tokens, with no
+cost, and no spending limit counts them. A usage folder that cannot be read never blocks a review. The
 review says that it did not check the limit or record the spend, and runs
 anyway.
 
@@ -190,6 +195,14 @@ Spending recorded by Open Trestle
 A review whose usage was not reported is noted as counted at its reservation.
 Running `trestle init` again in a configured repository shows the same state.
 
+On a ChatGPT plan, `trestle usage` adds the plan's usage this month in tokens,
+never in dollars, followed by OpenAI's usage page:
+
+```text
+  Using ChatGPT plan: 3 requests this month, 12000 input tokens, 900 output tokens (600 of them reasoning). It counts against your ChatGPT plan's limits, not a spending limit.
+  Manage usage: https://chatgpt.com/settings/usage
+```
+
 For an OpenRouter key that is set in the shell or saved (the environment takes
 precedence), `trestle usage` and `trestle init` also read OpenRouter's own
 figures with one `GET https://openrouter.ai/api/v1/key` request, which sends the
@@ -214,10 +227,13 @@ to use a folder or file that is not private or is not owned by your account.
   file atomically through a protected temporary file, and it removes the file
   only after checking its content.
 - There is one `ledger-YYYY-MM.jsonl` file per UTC month, of at most 8 MiB, with
-  one `open-trestle/usage-ledger-entry` v1 line per review run
+  one `open-trestle/usage-ledger-entry` v1 line per review run, or two when
+  the run used both a ChatGPT plan route and a keyed route
   (`schemas/runtime/usage-ledger-entry-v1.schema.json`). Lines are appended
   while `ledger.lock` is held. An entry holds no key, source, prompt or model
-  reply. Its fields, including the cost basis (`settled_usage` or
+  reply. A plan line has `price_basis` `chatgpt_plan`, no keys, a cost of zero,
+  and the reported `input_tokens`, `output_tokens` and, when reported,
+  `reasoning_tokens`. Its fields, including the cost basis (`settled_usage` or
   `reservation_upper_bound`), are listed in
   [protocol contracts](protocol-contracts.md).
 

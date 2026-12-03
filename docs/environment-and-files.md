@@ -18,7 +18,7 @@ Other variables that change behavior:
 
 | Variable | Effect |
 | --- | --- |
-| `XDG_CONFIG_HOME` | Where the credential folder lives, if absolute. |
+| `XDG_CONFIG_HOME` | Where the credential folder lives, if absolute. The ChatGPT sign-in folder is beside it. |
 | `XDG_STATE_HOME` | Where the usage folder, the review state folders and the update-check cache live, if absolute. The setup folder does not follow it. |
 | `XDG_DATA_HOME` | Where the local update folder lives, if absolute. |
 | `HOME` | The base for the defaults below when an XDG variable is unset or not absolute. |
@@ -47,6 +47,7 @@ absolute path.
 | Path | Holds | Mode |
 | --- | --- | --- |
 | `$XDG_CONFIG_HOME/open-trestle/credentials/`, default `~/.config/open-trestle/credentials/` | Saved API keys, one file per variable name. See [API keys](keys.md). | folder `0700`, files `0600`, owned by you |
+| `$XDG_CONFIG_HOME/open-trestle/chatgpt/`, default `~/.config/open-trestle/chatgpt/` | The ChatGPT sign-in: `account-<32 hex>.json`, one per account, with its email, the client ID OpenAI issued and its tokens; `pause-<32 hex>.json`, set when OpenAI answered that the account's plan usage limit is reached: until when no review, setup or program sends a plan request of the account (after the seconds the answer's `Retry-After` header names, at most 31 days, or, without one, ten minutes, a wait Open Trestle chose; this is when Open Trestle tries again, not when the limit resets, which ChatGPT's usage settings show), with no token in it, removed once that time has passed or when the account signs in again; `host-id`, this machine's ID for OpenAI; and `lock`, which keeps two programs from renewing a token or writing a file at once. Signing out deletes an account's tokens and keeps its client ID. | folder `0700`, files `0600`, owned by you |
 | `~/.local/state/open-trestle/NAME-XXXXXXXX/` | The setup folder for one repository. Its name is the repository folder's name plus the first eight hex characters of the SHA-256 of the checkout path. | `0700` |
 | `$XDG_STATE_HOME/open-trestle/usage/`, default `~/.local/state/open-trestle/usage/` | The spending limits and the usage ledger. | folder `0700`, files `0600` |
 | `$XDG_STATE_HOME/open-trestle/repositories/NAME-XXXXXXXXXXXXXXXX/`, default `~/.local/state/open-trestle/repositories/NAME-XXXXXXXXXXXXXXXX/` | The [review state](review-state.md) of one repository, which all its setups and clones share: the tracked findings and their keys. | folder `0700`, files `0600` |
@@ -58,7 +59,7 @@ absolute path.
 | `/usr/local/share/open-trestle/distribution/receipt.json` | The package receipt that marks the packaged install. | written by the package |
 | `$XDG_DATA_HOME/open-trestle/<version>/` and `current`, default `~/.local/share/open-trestle/` (Windows: `%LOCALAPPDATA%\Programs\OpenTrestle\<version>\`) | An install made by the [install scripts](install.md#install-with-one-command), with `install.log` beside it. On Linux, `~/.local/bin/trestle` and `trestled` link to `current`. | not writable by others (Windows: your account and the system's own accounts only) |
 
-On Windows, the credential, setup, usage and scan-cache folders and files have
+On Windows, the credential, ChatGPT sign-in, setup, usage and scan-cache folders and files have
 an access control list instead of these modes, which gives access only to your
 account and the system's own accounts. See
 [platforms](platforms.md#protected-files-on-windows).
@@ -79,8 +80,11 @@ The setup folder holds:
 | `index/` | The [repository index](repository-index.md): its private segment and snapshot files and, on Linux, the compiled grammar modules. |
 
 The usage folder holds `limit-<64 hex>.json`, one per limited key and provider,
-and `ledger-YYYY-MM.jsonl`, one per UTC month. None of these files holds a key,
-source, prompt or reply.
+and `ledger-YYYY-MM.jsonl`, one per UTC month. A ledger line is one review run
+through keyed routes, with its estimated cost, or one run through ChatGPT plan
+routes, with the tokens it reported (`input_tokens`, `output_tokens` and,
+when reported, `reasoning_tokens`) and no cost. A run that used both writes one
+line of each. None of these files holds a key, token, source, prompt or reply.
 
 Open Trestle refuses a path that is a symbolic link, that you do not own, or
 that has broader permissions than listed, and it names the reason. See

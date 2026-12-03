@@ -105,7 +105,7 @@ func TestAnUnreadableStoreLeavesTheReviewRunning(t *testing.T) {
 	}
 	path := filepath.Join(folder, findingsFileName)
 	broken := "{\"contract\":\"open-trestle/finding-tracking\",\"schema_version\":1,\"findings\":[\n{\"key\":\"F-0\"}]}\n"
-	if err := replaceProtectedFileLimit(t.Context(), path, []byte(broken), 1<<20); err != nil {
+	if err := fileauthority.ReplaceProtectedFile(t.Context(), path, []byte(broken), 1<<20, nil); err != nil {
 		t.Fatal(err)
 	}
 	code, stdout, stderr := runReviewCommand(t, checkout)
@@ -212,14 +212,14 @@ func TestARecordKeepsFindingKeys(t *testing.T) {
 		t.Fatalf("records %+v", records)
 	}
 	old := strings.Replace(strings.Replace(string(content), `"schema_version":2`, `"schema_version":1`, 1), `"key":"F-0123456789ab",`, "", 1)
-	if err := replaceProtectedFileLimit(t.Context(), path, []byte(old), maxReviewRecordBytes); err != nil {
+	if err := fileauthority.ReplaceProtectedFile(t.Context(), path, []byte(old), maxReviewRecordBytes, nil); err != nil {
 		t.Fatal(err)
 	}
 	if records := readReviewHistory(dir); len(records) != 1 || records[0].Review.Findings[0].Key != "" || records[0].Review.Findings[0].Identity != "identity" {
 		t.Fatalf("a version 1 record: %+v", records)
 	}
 	newer := strings.Replace(string(content), `"schema_version":2`, `"schema_version":3`, 1)
-	if err := replaceProtectedFileLimit(t.Context(), path, []byte(newer), maxReviewRecordBytes); err != nil {
+	if err := fileauthority.ReplaceProtectedFile(t.Context(), path, []byte(newer), maxReviewRecordBytes, nil); err != nil {
 		t.Fatal(err)
 	}
 	if records := readReviewHistory(dir); len(records) != 0 {

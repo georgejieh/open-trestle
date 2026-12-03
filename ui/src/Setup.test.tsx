@@ -9,7 +9,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { takeToken } from "./api";
 import { App } from "./App";
-import type { Home, SetupQuestion, SetupState } from "./types";
+import type { Home, SetupChatGPT, SetupQuestion, SetupState } from "./types";
 
 const secret = "synthetic-key-for-this-test";
 
@@ -1352,5 +1352,289 @@ describe("late answers", () => {
       "Trestle ui sent an empty answer",
     );
     expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
+  });
+});
+
+describe("the ChatGPT plan", () => {
+  const usage = "https://chatgpt.com/settings/usage";
+  const address = `http://127.0.0.1:41000/sign-in/${"ab".repeat(16)}`;
+  const plan: Partial<SetupState> = {
+    provider: "chatgpt-plan",
+    destination:
+      "Each review scans the selected source for secrets, then sends it to OpenAI under the ChatGPT account you sign in with.",
+    providers: [
+      ...steps().providers!,
+      {
+        key: "chatgpt-plan",
+        name: "ChatGPT plan",
+        about: "The models of your ChatGPT plan at OpenAI.",
+        detail: "Plan usage · ChatGPT sign-in",
+      },
+    ],
+    questions: [
+      question(1, "chatgpt", {
+        missing: true,
+        problem: "Sign in with ChatGPT to continue.",
+      }),
+    ],
+    chatgpt: { status: "signed-out", usage },
+  };
+  const signedIn = (revision: number, rest: Partial<SetupChatGPT> = {}) =>
+    steps({
+      ...plan,
+      revision,
+      questions: [],
+      chatgpt: { status: "signed-in", account: "0a1b2c3d", usage, ...rest },
+    });
+
+  it("offers the plan's card, signs in with Continue with ChatGPT and asks until the sign-in ends", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const pending = (revision: number) =>
+      steps({
+        ...plan,
+        revision,
+        chatgpt: { status: "pending", open: address, usage },
+      });
+    const sent = serve(steps(plan), [pending(2), pending(3), signedIn(4)]);
+    await open();
+    const card = await screen.findByRole("radio", { name: /ChatGPT plan/ });
+    expect(card).toBeChecked();
+    expect(screen.getByText("Using ChatGPT plan")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Manage usage" })).toHaveAttribute(
+      "href",
+      usage,
+    );
+    expect(screen.queryByText("Sign in with ChatGPT to continue.")).toBeNull();
+    press("Continue with ChatGPT");
+    expect(await screen.findByText(address)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Cancel sign-in" }),
+    ).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(1600));
+    await act(() => vi.advanceTimersByTimeAsync(1600));
+    expect(
+      await screen.findByText("Signed in to ChatGPT as account 0a1b2c3d."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Continue with ChatGPT" }),
+    ).toBeNull();
+    expect(sent).toEqual([
+      { path: "/chatgpt/start", body: { revision: 1, value: "" } },
+      { path: "/chatgpt/status", body: { revision: 2 } },
+      { path: "/chatgpt/status", body: { revision: 3 } },
+    ]);
+  });
+
+  it("cancels a sign-in under way, and shows only the addresses it expects", async () => {
+    const sent = serve(
+      steps({
+        ...plan,
+        chatgpt: {
+          status: "pending",
+          open: "https://example.com/sign-in?state=abc",
+          usage: "https://example.com/usage",
+        },
+      }),
+      [
+        steps({
+          ...plan,
+          revision: 2,
+          chatgpt: {
+            status: "canceled",
+            message: "the sign-in was stopped",
+            usage,
+          },
+        }),
+      ],
+    );
+    await open();
+    expect(document.body.textContent).not.toContain("example.com");
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Cancel sign-in" }),
+    );
+    expect(
+      await screen.findByText("The sign-in was stopped"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Continue with ChatGPT" }),
+    ).toBeVisible();
+    expect(sent).toEqual([{ path: "/chatgpt/cancel", body: { revision: 1 } }]);
+  });
+
+  it("needs a sign-in to go on, and says why the last one failed", async () => {
+    const failed = (revision: number) =>
+      steps({
+        ...plan,
+        revision,
+        chatgpt: {
+          status: "timed-out",
+          message: "ChatGPT sign-in failed: no callback within 10m0s",
+          usage,
+        },
+      });
+    const sent = serve(failed(1), [failed(2)]);
+    await open();
+    expect(
+      await screen.findByText(
+        "ChatGPT sign-in failed: no callback within 10m0s",
+      ),
+    ).toBeInTheDocument();
+    press("Continue to models");
+    const button = screen.getByRole("button", {
+      name: "Continue with ChatGPT",
+    });
+    await waitFor(() =>
+      expect(button).toHaveAccessibleDescription(
+        "Sign in with ChatGPT to continue.",
+      ),
+    );
+    expect(sent.map((item) => item.path)).toEqual(["/answers"]);
+  });
+
+  it("names accounts by their tag, uses another one and signs out", async () => {
+    const sent = serve(
+      signedIn(1, {
+        accounts: [{ tag: "ffee0011", ready: true }, { tag: "99887766" }],
+      }),
+      [
+        signedIn(2, {
+          account: "ffee0011",
+          accounts: [{ tag: "0a1b2c3d", ready: true }, { tag: "99887766" }],
+        }),
+        steps({
+          ...plan,
+          revision: 3,
+          chatgpt: {
+            status: "signed-out",
+            message:
+              "Signed out of ChatGPT as account ffee0011: OpenAI confirmed that the sign-in is revoked, and its tokens are deleted on this machine.",
+            accounts: [
+              { tag: "0a1b2c3d", ready: true },
+              { tag: "99887766" },
+              { tag: "ffee0011" },
+            ],
+            usage,
+          },
+        }),
+      ],
+    );
+    await open();
+    expect(
+      await screen.findByText("Signed in to ChatGPT as account 0a1b2c3d."),
+    ).toBeInTheDocument();
+    const others = screen.getByRole("list", { name: "Other ChatGPT accounts" });
+    expect(
+      within(others).getByRole("button", { name: "Sign in again" }),
+    ).toBeInTheDocument();
+    fireEvent.click(within(others).getByRole("button", { name: "Use" }));
+    expect(
+      await screen.findByText("Signed in to ChatGPT as account ffee0011."),
+    ).toBeInTheDocument();
+    press("Sign out");
+    expect(
+      await screen.findByText(/^Signed out of ChatGPT as account ffee0011:/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Continue with ChatGPT" }),
+    ).toBeVisible();
+    expect(sent).toEqual([
+      { path: "/chatgpt/use", body: { revision: 1, value: "ffee0011" } },
+      { path: "/chatgpt/sign-out", body: { revision: 2 } },
+    ]);
+  });
+
+  it("picks the models of the plan and shows its consent facts and usage", async () => {
+    const planModels = [
+      { id: "gpt-finder", notes: ["Finder"] },
+      { id: "gpt-checker", notes: ["Checker"] },
+    ];
+    const listed: Partial<SetupState> = {
+      ...plan,
+      step: 2,
+      finder: planModels,
+      same_models: true,
+      chatgpt: { status: "signed-in", account: "0a1b2c3d", usage },
+    };
+    const sent = serve(steps({ ...listed, questions: pair() }), [
+      steps({ ...listed, revision: 2, questions: pair("gpt-finder") }),
+      steps({
+        ...listed,
+        revision: 3,
+        step: 5,
+        questions: [],
+        summary: [
+          {
+            label: "Usage",
+            value: `Using ChatGPT plan · Manage usage: ${usage}`,
+            state: "ok",
+          },
+        ],
+        declarations: [
+          {
+            title: "sending your source to OpenAI under your ChatGPT plan",
+            facts: [
+              `its use counts against that account's ChatGPT plan, not an API key (Manage usage: ${usage})`,
+            ],
+            doc: "docs/remote-model-review.md#chatgpt-plan",
+          },
+        ],
+      }),
+    ]);
+    await open();
+    const finder = await screen.findByRole("region", { name: "Finder" });
+    fireEvent.click(within(finder).getByRole("radio", { name: /gpt-finder/ }));
+    await within(finder).findByText("gpt-finder", { selector: "code" });
+    const checker = screen.getByRole("region", { name: "Checker" });
+    fireEvent.click(
+      within(checker).getByRole("radio", { name: /gpt-checker/ }),
+    );
+    expect(
+      await screen.findByText(
+        "Sending your source to OpenAI under your ChatGPT plan",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(`Using ChatGPT plan · Manage usage: ${usage}`),
+    ).toBeInTheDocument();
+    expect(sent.map((item) => item.body.answers)).toEqual([
+      { "generation-model": "gpt-finder" },
+      { "verification-model": "gpt-checker" },
+    ]);
+  });
+
+  it("says a saved setup uses the plan, and signs its account in again", async () => {
+    const choose: SetupState = {
+      ...steps(),
+      phase: "choose",
+      destination: "ChatGPT plan (https://api.openai.com/v1)",
+      changes: [
+        { setting: "route", label: "Provider and models", value: "a, b" },
+      ],
+      chatgpt: { status: "signed-out", account: "0a1b2c3d", usage },
+    };
+    const sent = serve(
+      choose,
+      [
+        {
+          ...choose,
+          revision: 2,
+          chatgpt: { status: "pending", open: address, usage },
+        },
+      ],
+      ready,
+    );
+    await open();
+    expect(
+      await screen.findByText(
+        "Account 0a1b2c3d needs a new sign-in to use the plan.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Using ChatGPT plan")).toBeInTheDocument();
+    press("Continue with ChatGPT");
+    expect(await screen.findByText(address)).toBeInTheDocument();
+    expect(sent[0]).toEqual({
+      path: "/chatgpt/start",
+      body: { revision: 1, value: "" },
+    });
   });
 });

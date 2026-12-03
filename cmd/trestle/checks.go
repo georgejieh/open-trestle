@@ -549,6 +549,8 @@ func writeModelChecks(execution context.Context, options localModelReviewOptions
 	for index := range members {
 		closeMember(inputs, &members[index])
 	}
+	// A check request that reached the plan's usage limit says so too.
+	inputs.chatGPT.finish(execution)
 	position := map[string]int{}
 	for index, choice := range chosen {
 		position[choice.finding] = index

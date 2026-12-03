@@ -250,7 +250,7 @@ A spending limit v1 (`open-trestle/spending-limit`) is the local limit for one A
 - `limit_micro_usd`, in whole cents;
 - ascending `alert_percents`.
 
-A usage ledger entry v1 (`open-trestle/usage-ledger-entry`) records one review run that sent at least one request through a keyed route. It holds the time, the review run ID, the runtime policy identity, the keys and models used, the requests sent, `usage_known` and `cost_micro_usd`. The cost is the settled cost (`cost: settled_usage`), or, when usage was unknown, each such request at the cost reserved for it (`cost: reservation_upper_bound`). The entry always has `price_basis: route_max_price`.
+A usage ledger entry v1 (`open-trestle/usage-ledger-entry`) records one review run that sent at least one request through a keyed route. It holds the time, the review run ID, the runtime policy identity, the keys and models used, the requests sent, `usage_known` and `cost_micro_usd`. The cost is the settled cost (`cost: settled_usage`), or, when usage was unknown, each such request at the cost reserved for it (`cost: reservation_upper_bound`). Such an entry has `price_basis: route_max_price`. A plan entry, with `price_basis: chatgpt_plan`, records the requests a run sent through ChatGPT plan routes instead: it has no keys, a `cost_micro_usd` of 0, and the `input_tokens` and `output_tokens` the requests reported, with `reasoning_tokens`, the part of the output reported as reasoning, when the responses report it. No spending limit counts it. A run that used both a plan route and a keyed route writes one entry of each kind.
 
 `trestle` stores both in the private usage folder `$XDG_STATE_HOME/open-trestle/usage`, by default `~/.local/state/open-trestle/usage`, with mode `0700` and files `0600`. They never hold a key, source, prompt or reply, and they are an upper-bound estimate, not a bill. The native parsers (`spending.ParseLimit` and `spending.ParseEntry`) additionally require the canonical encoding, the derived identities and sorted keys and models. A limit is best effort, and the provider's own limit is the guarantee. See [spending limits](spending-limits.md).
 
@@ -312,6 +312,15 @@ The route's record must carry an OpenRouter privacy witness of schema version 3,
 Every request sets `provider.zdr` and `require_parameters`. When slugs are pinned, the request sends `only` with them and `allow_fallbacks` true, so OpenRouter may retry only inside the pinned slugs, and it sends no `order`. The v1 profile pins its one slug with `only` and `order` and allows no fallback.
 
 Versions 3 to 7, the `openrouter_zdr_chat_v1` profile and witness version 2 keep their bytes and identities. No v8 JSON Schema is published. See [OpenRouter zero data retention](openrouter-zdr-profile.md).
+
+Runtime policy v9 accepts generic connections and the `chatgpt_plan_responses_v1` profile, which sends review requests to `https://api.openai.com/v1` with the access token of a ChatGPT sign-in, so that they count against the account's ChatGPT plan. A plan connection must:
+
+- use `implementation: openai_responses` and the endpoint `https://api.openai.com/v1`;
+- carry exactly `request_profile: chatgpt_plan_responses_v1` and `chatgpt_account`, the client ID OpenAI issued for the ChatGPT account and workspace at sign-in, and no `credential_mode` or `credential_environment`;
+- have as its credential identity the SHA-256 of `open-trestle/chatgpt-account/` followed by the client ID, which names the account and never a token;
+- have only approved `subscription_oauth` routes of provider `chatgpt-plan` in its adapter namespace, with no model version, content logging disabled and a known price of zero.
+
+A v9 policy with a plan connection must pin its generation route (`pinned_route_record_identity`), and like every version from v2 it names its verification route. Each stage of a review therefore has exactly one route, so a refused or failed plan request is never followed by a request on another route, such as an API key's, in the same review. A setup may still use a keyed route for one stage, chosen when it is written. Other versions refuse `chatgpt_account` in any letter case. No v9 JSON Schema is published.
 
 The source-broker descriptor v1 schema covers GitHub source brokering. The descriptor keeps its native 20 fields, `single_host_exclusive` ownership and explicit booleans for token creation and demand renewal. Its schema date pattern is structural, and native source parsing validates the dates and normalizes any trailing endpoint slashes it accepts.
 

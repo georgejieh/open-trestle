@@ -21,6 +21,7 @@ type ProviderConnection struct {
 	localStructuredOutput                                                                          bool
 	implementation, adapterID, endpoint, credentialEnvironment, credentialIdentity, credentialMode string
 	requestProfile                                                                                 string
+	chatGPTAccount                                                                                 string
 	brokeredAuthority                                                                              BrokeredRouteAuthority
 	openCodeGoAuthority                                                                            OpenCodeGoRouteAuthority
 	openCodeConsoleAuthority                                                                       OpenCodeConsoleRouteAuthority
@@ -65,7 +66,7 @@ func (p RuntimePolicy) Connections() []ProviderConnection {
 	return append([]ProviderConnection(nil), p.connections...)
 }
 func (p RuntimePolicy) Validate() error {
-	if (p.schemaVersion != 1 && p.schemaVersion != 2 && p.schemaVersion != 3 && p.schemaVersion != 4 && p.schemaVersion != 5 && p.schemaVersion != 6 && p.schemaVersion != ollamaSigninPolicyVersion && p.schemaVersion != openRouterObservedPolicyVersion) || (p.schemaVersion == 1 && p.verificationRouteRecordIdentity != "") || (p.schemaVersion >= 2 && !nonzeroDigest(p.verificationRouteRecordIdentity)) || !nonzeroDigest(p.inventoryIdentity) || !nonzeroDigest(p.reviewPolicyIdentity) || p.requirements.Validate() != nil || p.constraints.Validate() != nil || p.budget.Validate() != nil || p.ranking.Validate() != nil || p.independence.Validate() != nil || p.publication.Validate() != nil || len(p.connections) == 0 || len(p.connections) > 64 || p.identity != runtimePolicyIdentity(p) {
+	if (p.schemaVersion != 1 && p.schemaVersion != 2 && p.schemaVersion != 3 && p.schemaVersion != 4 && p.schemaVersion != 5 && p.schemaVersion != 6 && p.schemaVersion != ollamaSigninPolicyVersion && p.schemaVersion != openRouterObservedPolicyVersion && p.schemaVersion != chatGPTPlanPolicyVersion) || (p.schemaVersion == 1 && p.verificationRouteRecordIdentity != "") || (p.schemaVersion >= 2 && !nonzeroDigest(p.verificationRouteRecordIdentity)) || !nonzeroDigest(p.inventoryIdentity) || !nonzeroDigest(p.reviewPolicyIdentity) || p.requirements.Validate() != nil || p.constraints.Validate() != nil || p.budget.Validate() != nil || p.ranking.Validate() != nil || p.independence.Validate() != nil || p.publication.Validate() != nil || len(p.connections) == 0 || len(p.connections) > 64 || p.identity != runtimePolicyIdentity(p) {
 		return ErrInvalidRouteInventory
 	}
 	seen := map[string]struct{}{}
@@ -77,6 +78,9 @@ func (p RuntimePolicy) Validate() error {
 			return ErrInvalidRouteInventory
 		}
 		seen[c.adapterID] = struct{}{}
+	}
+	if _, pinned := p.ranking.PinnedRoute(); p.hasChatGPTPlanConnection() && !pinned {
+		return ErrInvalidRouteInventory
 	}
 	return nil
 }
@@ -145,13 +149,20 @@ func (p RuntimePolicy) ValidateAgainstInventory(inventory RouteInventory) error 
 				if !validOllamaSigninInventoryBinding(connection, inventory) {
 					return ErrInvalidRouteInventory
 				}
+			case ChatGPTPlanProfile:
+				if !validChatGPTPlanInventoryBinding(connection, inventory) {
+					return ErrInvalidRouteInventory
+				}
 			default:
 				return ErrInvalidRouteInventory
 			}
 			zoneMatches = namespace.zone == provider.ProviderZoneBrokeredRemote && locality == provider.ServiceEndpointRemote
-			if connection.requestProfile == OllamaSigninChatProfile {
+			switch connection.requestProfile {
+			case OllamaSigninChatProfile:
 				// The one closed loopback exception: see OllamaSigninChatProfile.
 				zoneMatches = namespace.zone == provider.ProviderZonePrivateRemote && locality == provider.ServiceEndpointLoopback
+			case ChatGPTPlanProfile:
+				zoneMatches = namespace.zone == provider.ProviderZoneSubscriptionOAuth && locality == provider.ServiceEndpointRemote
 			}
 		}
 		anonymousRemote := connection.credentialMode == "none" && connection.requestProfile != OllamaSigninChatProfile
@@ -171,6 +182,9 @@ func validConnectionStructuredOutput(c ProviderConnection, version int) bool {
 }
 
 func validConnectionCredentials(c ProviderConnection, version int) bool {
+	if c.requestProfile == ChatGPTPlanProfile || c.chatGPTAccount != "" {
+		return version == chatGPTPlanPolicyVersion && validChatGPTPlanCredentials(c)
+	}
 	if c.credentialMode == "none" {
 		locality, err := provider.ClassifyServiceEndpoint(c.endpoint)
 		return version >= 2 && err == nil && locality == provider.ServiceEndpointLoopback && c.credentialEnvironment == "" && c.credentialIdentity == ""
@@ -221,6 +235,7 @@ type providerConnectionWire struct {
 	BrokeredAuthority        *brokeredRouteAuthorityWire        `json:"brokered_route_authority,omitempty"`
 	OpenCodeGoAuthority      *openCodeGoRouteAuthorityWire      `json:"opencode_go_authority,omitempty"`
 	OpenCodeConsoleAuthority *openCodeConsoleRouteAuthorityWire `json:"opencode_console_authority,omitempty"`
+	ChatGPTAccount           string                             `json:"chatgpt_account,omitempty"`
 }
 
 func validatePolicyCredentialFields(encoded []byte, schemaVersion int) error {
@@ -291,7 +306,7 @@ func DecodeRuntimePolicy(ctx context.Context, reader io.Reader, inventory RouteI
 	decoder := json.NewDecoder(bytes.NewReader(encoded))
 	decoder.DisallowUnknownFields()
 	var wire runtimePolicyWire
-	if decoder.Decode(&wire) != nil || decoder.Decode(&struct{}{}) != io.EOF || (wire.SchemaVersion != 1 && wire.SchemaVersion != 2 && wire.SchemaVersion != 3 && wire.SchemaVersion != 4 && wire.SchemaVersion != 5 && wire.SchemaVersion != 6 && wire.SchemaVersion != ollamaSigninPolicyVersion && wire.SchemaVersion != openRouterObservedPolicyVersion) || (wire.SchemaVersion == 1 && hasVerificationGrant) || (wire.SchemaVersion >= 2 && (wire.VerificationRouteRecordIdentity == nil || !nonzeroDigest(*wire.VerificationRouteRecordIdentity) || *wire.VerificationRouteRecordIdentity == wire.PinnedRouteRecordIdentity)) || wire.InventoryIdentity != inventory.Identity() || !nonzeroDigest(wire.ReviewPolicyIdentity) {
+	if decoder.Decode(&wire) != nil || decoder.Decode(&struct{}{}) != io.EOF || (wire.SchemaVersion != 1 && wire.SchemaVersion != 2 && wire.SchemaVersion != 3 && wire.SchemaVersion != 4 && wire.SchemaVersion != 5 && wire.SchemaVersion != 6 && wire.SchemaVersion != ollamaSigninPolicyVersion && wire.SchemaVersion != openRouterObservedPolicyVersion && wire.SchemaVersion != chatGPTPlanPolicyVersion) || (wire.SchemaVersion == 1 && hasVerificationGrant) || (wire.SchemaVersion >= 2 && (wire.VerificationRouteRecordIdentity == nil || !nonzeroDigest(*wire.VerificationRouteRecordIdentity) || *wire.VerificationRouteRecordIdentity == wire.PinnedRouteRecordIdentity)) || wire.InventoryIdentity != inventory.Identity() || !nonzeroDigest(wire.ReviewPolicyIdentity) {
 		return RuntimePolicy{}, ErrInvalidRouteInventory
 	}
 	if validatePolicyCredentialFields(encoded, wire.SchemaVersion) != nil || !validatePolicyProfileFields(encoded, wire.SchemaVersion) {
@@ -387,7 +402,10 @@ func DecodeRuntimePolicy(ctx context.Context, reader io.Reader, inventory RouteI
 			mode = "bearer"
 		}
 		identity := ""
-		if mode == "bearer" {
+		switch {
+		case v.RequestProfile == ChatGPTPlanProfile:
+			identity = chatGPTAccountIdentity(v.ChatGPTAccount)
+		case mode == "bearer":
 			identity = credentialEnvironmentIdentity(v.CredentialEnvironment)
 		}
 		var authority BrokeredRouteAuthority
@@ -421,7 +439,7 @@ func DecodeRuntimePolicy(ctx context.Context, reader io.Reader, inventory RouteI
 				return RuntimePolicy{}, ErrInvalidRouteInventory
 			}
 		}
-		connections[i] = ProviderConnection{localStructuredOutput: v.LocalStructuredOutput, implementation: v.Implementation, adapterID: v.AdapterID, endpoint: v.Endpoint, credentialEnvironment: v.CredentialEnvironment, credentialIdentity: identity, credentialMode: mode, requestProfile: v.RequestProfile, brokeredAuthority: authority, openCodeGoAuthority: goAuthority, openCodeConsoleAuthority: consoleAuthority}
+		connections[i] = ProviderConnection{localStructuredOutput: v.LocalStructuredOutput, implementation: v.Implementation, adapterID: v.AdapterID, endpoint: v.Endpoint, credentialEnvironment: v.CredentialEnvironment, credentialIdentity: identity, credentialMode: mode, requestProfile: v.RequestProfile, chatGPTAccount: v.ChatGPTAccount, brokeredAuthority: authority, openCodeGoAuthority: goAuthority, openCodeConsoleAuthority: consoleAuthority}
 	}
 	sort.Slice(connections, func(i, j int) bool { return connections[i].adapterID < connections[j].adapterID })
 	value := RuntimePolicy{schemaVersion: wire.SchemaVersion, verificationRouteRecordIdentity: verificationID, inventoryIdentity: inventory.Identity(), reviewPolicyIdentity: wire.ReviewPolicyIdentity, requirements: requirements, constraints: constraints, budget: budget, ranking: ranking, independence: independence, publication: publicationPolicy, connections: connections}
@@ -438,7 +456,7 @@ func runtimePolicyIdentity(p RuntimePolicy) string {
 		if c.credentialMode == "none" {
 			mode = "none"
 		}
-		connections[i] = providerConnectionWire{LocalStructuredOutput: c.localStructuredOutput, Implementation: c.implementation, AdapterID: c.adapterID, Endpoint: c.endpoint, CredentialEnvironment: c.credentialEnvironment, CredentialMode: mode, RequestProfile: c.requestProfile, BrokeredAuthority: c.brokeredAuthority.wire(), OpenCodeGoAuthority: c.openCodeGoAuthority.wire(), OpenCodeConsoleAuthority: c.openCodeConsoleAuthority.wire()}
+		connections[i] = providerConnectionWire{LocalStructuredOutput: c.localStructuredOutput, Implementation: c.implementation, AdapterID: c.adapterID, Endpoint: c.endpoint, CredentialEnvironment: c.credentialEnvironment, CredentialMode: mode, RequestProfile: c.requestProfile, BrokeredAuthority: c.brokeredAuthority.wire(), OpenCodeGoAuthority: c.openCodeGoAuthority.wire(), OpenCodeConsoleAuthority: c.openCodeConsoleAuthority.wire(), ChatGPTAccount: c.chatGPTAccount}
 	}
 	encoded, _ := json.Marshal(struct {
 		Contract                                                                                 string `json:"contract"`

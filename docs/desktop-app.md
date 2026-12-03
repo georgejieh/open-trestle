@@ -94,6 +94,10 @@ reads the address from the first line `trestle ui` prints.
   refuses every other page and address, also on the same port, and every new
   window, and opens nothing in your browser. The web view's own refresh (in its
   context menu) would lose the key, so it is refused too; **Reload** keeps it.
+  **Continue with ChatGPT** in the setup is the one thing that uses your
+  browser: `trestle ui` itself opens OpenAI's sign-in page there. The
+  **Manage usage** link opens nothing in the window; its address is shown
+  beside it.
 - The `trestle ui` page cannot call the app. Only the app's own page may ask
   it to list the recent repositories (or drop one from the list), open the
   folder picker or open a recent repository, and it can open only a folder you

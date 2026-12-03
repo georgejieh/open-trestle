@@ -46,6 +46,9 @@ You need three things.
      signed in with `ollama signin`. Through the app you need no key, but the
      models still run on Ollama Cloud and your source is sent there. See
      [Ollama signed in to Ollama Cloud](remote-model-review.md#ollama-signed-in-to-ollama-cloud).
+   - Your ChatGPT plan, with "Continue with ChatGPT". You need no API key: you
+     sign in with ChatGPT in the browser, and the models run at OpenAI under
+     your plan. See [ChatGPT plan](remote-model-review.md#chatgpt-plan).
    - A model server on this machine: Ollama, llama.cpp, vLLM or LM Studio (any
      OpenAI-compatible server on `127.0.0.1`).
 3. A `trestle` binary with its secret scan helper. Install a release with one
@@ -93,6 +96,9 @@ only the OpenRouter key check sends a key:
   `127.0.0.1`).
 - For Ollama Cloud through the Ollama app, it can send one fixed test message, but
   only if you agree.
+- With "Continue with ChatGPT", it signs in with ChatGPT in your browser (at
+  `auth.openai.com`, answered on `127.0.0.1`) and reads your plan's model list
+  from `api.openai.com`. The setup in `trestle ui` does the same.
 
 Your source goes to the models only when you agree to run a review. See
 [privacy](privacy.md) for what a review sends.
@@ -173,8 +179,8 @@ here only when it cannot find a default branch. To review other commits, pass
 
 ### Step 2: where the models run
 
-Choose OpenRouter, Ollama Cloud, OpenCode Go or a model server on this
-machine. For Ollama Cloud, when the Ollama app answers on this machine, the
+Choose OpenRouter, Ollama Cloud, OpenCode Go, "Continue with ChatGPT" or a
+model server on this machine. For Ollama Cloud, when the Ollama app answers on this machine, the
 wizard asks whether to use an Ollama Cloud API key or the app, signed in with
 `ollama signin`. Otherwise it uses an API key.
 
@@ -234,6 +240,13 @@ What happens next depends on the provider:
   the daemon relays to `https://ollama.com`. It offers to send one fixed test
   message, "Reply with OK", and sends it only if you agree. It can also run
   `ollama signin` for you if you answer `y`.
+- With "Continue with ChatGPT", the wizard opens the ChatGPT sign-in in your
+  browser, or uses an account already signed in on this machine. It shows the
+  account and "Using ChatGPT plan" with a "Manage usage" link, then offers the
+  models your plan lists. There is no key, price or spending limit to set,
+  because usage counts against your plan's own limits. With `--no-input`, an
+  account must already be signed in, and `--chatgpt-account TAG` picks it by
+  the tag `trestle keys` shows.
 - With Ollama Cloud and OpenCode Go, the wizard asks for the limits when the
   model list does not state them, and it asks whether your plan charges per
   token.
@@ -348,6 +361,12 @@ What you confirm depends on the provider:
   [sign-in declaration](remote-model-review.md#ollama-signed-in-to-ollama-cloud),
   which says that your source is sent to Ollama Cloud under your signed-in
   account.
+- For "Continue with ChatGPT", you confirm that each review sends your source,
+  after secret scanning, to OpenAI under your ChatGPT plan. Requests are
+  sent with `store` set to false, and the sign-in gives no access to your
+  ChatGPT conversations or memories (`--declare-chatgpt-plan`). Open Trestle
+  treats the plan route as not zero data retention, as its own cautious
+  choice; it makes no claim about what OpenAI keeps.
 - For a local server, you confirm the
   [local capability declaration](local-first-bootstrap.md#choose-the-repository-and-model-pair).
 

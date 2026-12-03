@@ -29,7 +29,8 @@ func writeUIUsage(w io.Writer) {
 // uiInput is the standard input that --stop-on-eof reads. Tests replace it.
 var uiInput io.Reader = os.Stdin
 
-// uiOpenBrowser opens address in the default browser. Tests replace it.
+// uiOpenBrowser opens address in the default browser. It does not wait for
+// the opener program, and reaps it when it exits. Tests replace it.
 var uiOpenBrowser = func(address string) error {
 	var command *exec.Cmd
 	switch runtime.GOOS {
@@ -40,7 +41,20 @@ var uiOpenBrowser = func(address string) error {
 	default:
 		command = exec.Command("xdg-open", address)
 	}
-	return command.Start()
+	_, err := startReaped(command)
+	return err
+}
+
+// startReaped starts command without waiting for it, and reaps it when it
+// exits, so that no exited child is left behind. The channel receives the
+// result of its wait.
+func startReaped(command *exec.Cmd) (<-chan error, error) {
+	if err := command.Start(); err != nil {
+		return nil, err
+	}
+	exited := make(chan error, 1)
+	go func() { exited <- command.Wait() }()
+	return exited, nil
 }
 
 func runUI(ctx context.Context, args []string, stdout, stderr io.Writer) int {

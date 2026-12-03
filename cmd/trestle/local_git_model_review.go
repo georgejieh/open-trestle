@@ -393,6 +393,7 @@ func runLocalGitModelReviewObserved(ctx context.Context, args []string, stdout, 
 	checks = inputs.checks
 	if status == "" {
 		inputs.spending = newReviewSpending(inputs, options, stderr)
+		inputs.chatGPT = newPlanReview(inputs, stderr)
 	}
 	if options.specialists.active() {
 		return runLocalModelReviewSet(ctx, execution, options, inputs, status, stdout, stderr, observe)
@@ -435,6 +436,9 @@ type localModelReviewInputs struct {
 	// spending checks and records the spend of each member run; nil when no
 	// route uses an API key.
 	spending *reviewSpending
+	// chatGPT refuses a member run while the ChatGPT plan is paused; nil
+	// when no route uses the plan.
+	chatGPT *planReview
 	// index is the repository index the review reads context from; nil for
 	// an investigation or when the objects have no usable index.
 	index *reviewIndexContext
@@ -648,6 +652,11 @@ func runLocalModelReviewMember(ctx, execution context.Context, options localMode
 		member.result = result
 		return member, true
 	}
+	// A ChatGPT plan whose usage limit is reached refuses the run before any
+	// request is sent.
+	if inputs.chatGPT.refuse(execution) {
+		return unstarted("refused")
+	}
 	sessionOptions, closeScan, status := memberSessionOptions(execution, options, inputs)
 	if status != "" {
 		return unstarted(status)
@@ -690,6 +699,8 @@ func runLocalModelReviewMember(ctx, execution context.Context, options localMode
 		return member, true
 	}
 	closeMember(inputs, &member)
+	// A run that reached the plan's usage limit says so, with its wait.
+	inputs.chatGPT.finish(execution)
 	return member, true
 }
 
@@ -702,11 +713,12 @@ func memberSessionOptions(execution context.Context, options localModelReviewOpt
 	if err != nil {
 		return localreview.SessionOptions{}, nil, "incomplete"
 	}
-	credentials, err := runtimecatalog.NewEnvironmentOpenAICredentialResolver(localReviewCredentialLookup)
+	credentials, err := newReviewCredentials(localReviewCredentialLookup)
 	if err != nil {
 		_ = objects.Close()
 		return localreview.SessionOptions{}, nil, "failed"
 	}
+	credentials.plan = inputs.chatGPT
 	var scan secretscan.ReviewSession
 	if inputs.scanner != nil {
 		if scan, err = inputs.scanner(execution); err != nil {

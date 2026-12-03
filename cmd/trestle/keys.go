@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/georgejieh/open-trestle/adapters/providers/chatgpt"
 	"github.com/georgejieh/open-trestle/internal/credentialstore"
 	"github.com/georgejieh/open-trestle/spending"
 )
@@ -19,15 +20,18 @@ import (
 //	trestle keys                 (or keys list) each key variable and where its key comes from
 //	trestle keys set VAR         type the key with hidden input (or pipe it in) and save it
 //	trestle keys remove VAR      delete the saved key
+//	trestle keys sign-out chatgpt [ACCOUNT]   sign out of ChatGPT and revoke the sign-in
 //
 // A key is found in the environment first, then in the credential store.
 // Nothing here prints a key: list shows the variable name, where the key
-// comes from and at most its last four characters.
+// comes from and at most its last four characters. The ChatGPT sign-in
+// is listed by its email and state, never a token.
 
 func writeKeysUsage(w io.Writer) {
 	fmt.Fprintln(w, "usage: trestle keys [list]   (each API key variable and where its key comes from)")
 	fmt.Fprintln(w, "       trestle keys set OPEN_TRESTLE_PROVIDER_NAME      (type the key, hidden, or pipe it in; it is checked and saved)")
 	fmt.Fprintln(w, "       trestle keys remove OPEN_TRESTLE_PROVIDER_NAME   (delete the saved key)")
+	fmt.Fprintln(w, "       trestle keys sign-out chatgpt [ACCOUNT]          (sign out of ChatGPT on this machine and revoke the sign-in)")
 }
 
 func keysFail(stderr io.Writer, code int, format string, values ...any) int {
@@ -41,6 +45,13 @@ func runKeys(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 	}
 	if len(args) == 0 || len(args) == 1 && args[0] == "list" {
 		return runKeysList(ctx, stdout, stderr)
+	}
+	if len(args) >= 2 && len(args) <= 3 && args[0] == "sign-out" && args[1] == "chatgpt" {
+		email := ""
+		if len(args) == 3 {
+			email = args[2]
+		}
+		return runKeysSignOutChatGPT(ctx, email, stdout, stderr)
 	}
 	if len(args) != 2 || args[0] != "set" && args[0] != "remove" {
 		writeKeysUsage(stderr)
@@ -94,8 +105,10 @@ func runKeysList(ctx context.Context, stdout, stderr io.Writer) int {
 		return keysFail(stderr, 1, "the credential folder cannot be found (set HOME or XDG_CONFIG_HOME)")
 	}
 	names, listErr := keysKnownNames(ctx, store)
-	if p := newOutPrinter(ctx, stdout); p.terminal {
+	p := newOutPrinter(ctx, stdout)
+	if p.terminal {
 		keysListTerminal(p, store, names, listErr)
+		keysListChatGPT(ctx, p, stdout)
 		return 0
 	}
 	fmt.Fprintf(stdout, "API keys (the environment first, then the keys saved in %s):\n", providerCredentialDisplayDirectory())
@@ -105,6 +118,7 @@ func runKeysList(ctx context.Context, stdout, stderr io.Writer) int {
 	if len(names) == 0 {
 		fmt.Fprintln(stdout, "  No API key is set or saved.")
 		fmt.Fprintln(stdout, "  Save one: trestle keys set OPEN_TRESTLE_PROVIDER_NAME   (for example OPEN_TRESTLE_PROVIDER_OPENROUTER)")
+		keysListChatGPT(ctx, p, stdout)
 		return 0
 	}
 	width := 0
@@ -123,6 +137,7 @@ func runKeysList(ctx context.Context, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "  %-*s  %s\n", width, name, where)
 	}
 	fmt.Fprintln(stdout, "Change one: trestle keys set NAME · delete a saved one: trestle keys remove NAME")
+	keysListChatGPT(ctx, p, stdout)
 	return 0
 }
 
@@ -255,4 +270,126 @@ func runKeysRemove(ctx context.Context, name string, stdout, stderr io.Writer) i
 		p.note(p.wait, name+" is still set in this shell; reviews from this shell keep using it.")
 	}
 	return 0
+}
+
+// chatGPTDisplayDirectory is the ChatGPT sign-in folder as shown on screen.
+func chatGPTDisplayDirectory() string {
+	dir, err := chatGPTDirectory()
+	if err != nil {
+		return "~/.config/open-trestle/chatgpt"
+	}
+	return initDisplayPath(dir)
+}
+
+// chatGPTAccountState says whether an account is signed in and may use its
+// ChatGPT plan.
+func chatGPTAccountState(account chatgpt.Account) string {
+	switch {
+	case !account.SignedIn:
+		return "signed out; to sign in again, run `trestle init` in a repository set up with this account and choose " + chatGPTSignInAgainLabel
+	case !account.PlanUsage:
+		return "signed in, but the sign-in does not allow ChatGPT plan usage; run `trestle init` in a repository set up with this account, choose " + chatGPTSignInAgainLabel + " and allow it"
+	}
+	return "signed in · ChatGPT plan usage allowed"
+}
+
+// keysListChatGPT lists the saved ChatGPT accounts after the keys, or nothing
+// when there are none.
+func keysListChatGPT(ctx context.Context, p outPrinter, stdout io.Writer) {
+	var accounts []chatgpt.Account
+	client, err := newChatGPTClient()
+	if err == nil {
+		accounts, err = client.Accounts(ctx)
+	}
+	if err == nil && len(accounts) == 0 {
+		return
+	}
+	// Signing out is offered only when an account is signed in.
+	signedIn := slices.ContainsFunc(accounts, func(account chatgpt.Account) bool { return account.SignedIn })
+	if !p.terminal {
+		fmt.Fprintf(stdout, "ChatGPT sign-in (saved in %s):\n", chatGPTDisplayDirectory())
+		if err != nil {
+			fmt.Fprintf(stdout, "  The ChatGPT sign-in cannot be read: %s\n", chatGPTSignInProblem(err))
+			return
+		}
+		for _, account := range accounts {
+			fmt.Fprintf(stdout, "  %s  %s\n", chatGPTAccountName(account), chatGPTAccountState(account))
+		}
+		if signedIn {
+			fmt.Fprintln(stdout, "Sign out: trestle keys sign-out chatgpt · sign in again: trestle init")
+		} else {
+			fmt.Fprintln(stdout, "Sign in again: trestle init")
+		}
+		return
+	}
+	p.heading("ChatGPT sign-in")
+	p.hint("  Saved in " + chatGPTDisplayDirectory() + ".")
+	if err != nil {
+		p.rows(outRow{mark: p.bad, value: "The ChatGPT sign-in cannot be read: " + chatGPTSignInProblem(err)})
+		return
+	}
+	for _, account := range accounts {
+		mark := p.ok
+		if !account.SignedIn || !account.PlanUsage {
+			mark = p.bad
+		}
+		p.rows(outRow{mark: mark, value: chatGPTAccountName(account)})
+		p.detail(chatGPTAccountState(account), initToneBody)
+	}
+	if signedIn {
+		p.next("trestle keys sign-out chatgpt", "trestle init")
+	} else {
+		p.next("trestle init")
+	}
+}
+
+// runKeysSignOutChatGPT signs out the signed-in ChatGPT account, or the one
+// whose account tag or email is email: it revokes the sign-in at OpenAI and deletes its
+// tokens on this machine.
+func runKeysSignOutChatGPT(ctx context.Context, email string, stdout, stderr io.Writer) int {
+	client, err := newChatGPTClient()
+	if err != nil {
+		return keysFail(stderr, 1, "the ChatGPT sign-in folder cannot be found (set HOME or XDG_CONFIG_HOME). Nothing was changed.")
+	}
+	accounts, err := client.Accounts(ctx)
+	if err != nil {
+		return keysFail(stderr, 1, "the ChatGPT sign-in cannot be read (%s). Nothing was changed.", chatGPTSignInProblem(err))
+	}
+	var chosen []chatgpt.Account
+	for _, account := range accounts {
+		if account.SignedIn && (email == "" || email == chatGPTAccountTag(account) || strings.EqualFold(account.Email, email)) {
+			chosen = append(chosen, account)
+		}
+	}
+	p := newOutPrinter(ctx, stdout)
+	switch {
+	case len(chosen) == 0 && email != "":
+		p.note(p.optional, "No ChatGPT account signed in on this machine has that account tag or email; nothing was changed.")
+		return 0
+	case len(chosen) == 0:
+		p.note(p.optional, "No ChatGPT account is signed in on this machine; nothing was changed.")
+		return 0
+	case len(chosen) > 1:
+		return commandFail(stderr, 2, "keys", "more than one ChatGPT account is signed in; name the one to sign out by its account tag, which `trestle keys` shows. Nothing was changed.", "trestle keys sign-out chatgpt TAG")
+	}
+	name := "account " + chatGPTAccountTag(chosen[0])
+	revoked, err := client.SignOut(ctx, chosen[0].ClientID)
+	if err != nil {
+		return commandFail(stderr, 1, "keys", fmt.Sprintf("the sign-out did not finish (%s). See what is saved:", chatGPTSignInProblem(err)), "trestle keys")
+	}
+	mark := p.ok
+	if !revoked {
+		mark = p.wait
+	}
+	p.note(mark, chatGPTSignedOut(name, revoked))
+	p.note(p.optional, "Reviews on the ChatGPT plan need a new sign-in: trestle init")
+	return 0
+}
+
+// chatGPTSignedOut says how the sign-out of the account name went.
+func chatGPTSignedOut(name string, revoked bool) string {
+	if revoked {
+		return "Signed out of ChatGPT as " + name + ": OpenAI confirmed that the sign-in is revoked, and its tokens are deleted on this machine."
+	}
+	return "Signed out of ChatGPT as " + name + " on this machine: its tokens are deleted. OpenAI did not confirm that the sign-in is revoked; you can disconnect Open Trestle in your ChatGPT settings."
 }

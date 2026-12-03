@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:open-trestle:schema:runtime:usage-ledger-entry:v1",
   "title": "Open Trestle usage ledger entry v1",
-  "description": "One line of the local usage ledger: the spend of one review run that sent at least one model request through a route with an API key. Lines are appended under a file lock to one protected 0600 file per UTC month in the private usage folder. The cost is an upper-bound estimate, not a bill: it is priced at the route's declared price, the highest pinned endpoint price (price_basis route_max_price), and is the settled cost when usage was known for every request, or otherwise counts each request whose usage is unknown at the cost reserved for it (cost reservation_upper_bound). When the review's routes use different keys, each key is charged the whole cost. The entry holds no source, prompt, model reply or key. The native parser additionally requires the canonical encoding, sorted unique keys and models, credential reference identities derived from the names, and cost equal to settled_usage exactly when usage_known is true.",
+  "description": "One line of the local usage ledger: the spend of one review run that sent at least one model request through a route with an API key. Lines are appended under a file lock to one protected 0600 file per UTC month in the private usage folder. The cost is an upper-bound estimate, not a bill: it is priced at the route's declared price, the highest pinned endpoint price (price_basis route_max_price), and is the settled cost when usage was known for every request, or otherwise counts each request whose usage is unknown at the cost reserved for it (cost reservation_upper_bound). When the review's routes use different keys, each key is charged the whole cost. A plan entry (price_basis chatgpt_plan) instead records the requests a run sent through ChatGPT plan routes, with the input and output tokens they reported (and the reasoning tokens among the output, when reported), no keys and a cost of zero; no spending limit counts it. The entry holds no source, prompt, model reply or key. The native parser additionally requires the canonical encoding, sorted unique keys and models, credential reference identities derived from the names, and cost equal to settled_usage exactly when usage_known is true.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -43,7 +43,7 @@
     },
     "keys": {
       "type": "array",
-      "minItems": 1,
+      "minItems": 0,
       "maxItems": 8,
       "uniqueItems": true,
       "items": {
@@ -104,7 +104,65 @@
       ]
     },
     "price_basis": {
-      "const": "route_max_price"
+      "enum": [
+        "route_max_price",
+        "chatgpt_plan"
+      ]
+    },
+    "input_tokens": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "output_tokens": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "reasoning_tokens": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "if": {
+    "properties": {
+      "price_basis": {
+        "const": "chatgpt_plan"
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "keys": {
+        "maxItems": 0
+      },
+      "cost_micro_usd": {
+        "const": 0
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "keys": {
+        "minItems": 1
+      }
+    },
+    "not": {
+      "anyOf": [
+        {
+          "required": [
+            "input_tokens"
+          ]
+        },
+        {
+          "required": [
+            "output_tokens"
+          ]
+        },
+        {
+          "required": [
+            "reasoning_tokens"
+          ]
+        }
+      ]
     }
   },
   "$defs": {

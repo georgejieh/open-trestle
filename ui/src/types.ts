@@ -221,6 +221,7 @@ export interface SetupState {
   finder_facts?: string[];
   checker_facts?: string[];
   signin?: SetupSignin;
+  chatgpt?: SetupChatGPT;
   spending?: { about: string; unset?: string };
   sandbox?: string;
   summary?: Row[];
@@ -263,6 +264,28 @@ export interface SetupSignin {
   result?: string;
   ok?: boolean;
   commands?: string[];
+}
+
+// SetupChatGPT is the ChatGPT sign-in of a setup on a ChatGPT plan. It names
+// accounts by their tag, and holds no token, code or client ID.
+export interface SetupChatGPT {
+  status:
+    | "signed-out"
+    | "pending"
+    | "signed-in"
+    | "failed"
+    | "canceled"
+    | "timed-out";
+  // open is the one-time address on this machine that leads to OpenAI's
+  // sign-in page while the sign-in is pending.
+  open?: string;
+  // account is the tag of the account the setup uses.
+  account?: string;
+  // accounts are the other accounts saved on this machine.
+  accounts?: { tag: string; ready?: boolean }[];
+  message?: string;
+  // usage is the page where the plan's usage is managed.
+  usage: string;
 }
 
 export interface SetupServer {
