@@ -177,9 +177,9 @@ func (m MergedFinding) UnprovenOrigin() bool {
 	return unproven
 }
 
-// ShownByDefault reports a confirmed high, critical or medium finding: text
-// and Markdown output list these and count the rest unless --all is given or
-// none of them exists (see FindingSections).
+// ShownByDefault reports a confirmed finding of the two highest severities:
+// text and Markdown output list these at every strictness level (see
+// FindingSections).
 func (m MergedFinding) ShownByDefault() bool {
 	return severityRank(m.Finding.Severity) >= severityRank(diagnostics.SeverityWarning)
 }

@@ -2,11 +2,13 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	"github.com/georgejieh/open-trestle/diagnostics"
 	"github.com/georgejieh/open-trestle/internal/reviewapp"
 )
 
@@ -18,7 +20,11 @@ type findingsView struct {
 	// saved; discussions are the ones kept with it.
 	recordID    string
 	discussions []reviewapp.Discussion
-	cursor      int
+	// level is the strictness the list shows, and shown the positions in
+	// review.Findings it lists, in rank order. cursor is a position in shown.
+	level  diagnostics.Strictness
+	shown  []int
+	cursor int
 	// offset is how far the selected finding is scrolled.
 	offset   int
 	showTest bool
@@ -39,18 +45,55 @@ type sourceMsg struct {
 // sourceContext is how many lines of code show around a finding.
 const sourceContext = 3
 
+// maxLowerShown is how many lower-severity findings the standard level lists
+// when no finding is high or medium, as in text output.
+const maxLowerShown = 10
+
+// shownFindings is the positions of the findings the level lists. Standard
+// lists the high and medium ones, or the first maxLowerShown findings when
+// there are none of those; serious lists only the high and medium ones.
+func shownFindings(findings []reviewapp.Finding, level diagnostics.Strictness) []int {
+	serious := func(finding reviewapp.Finding) bool {
+		return finding.Severity == "high" || finding.Severity == "medium"
+	}
+	lowerOnly := level == diagnostics.StrictnessStandard && !slices.ContainsFunc(findings, serious)
+	var shown []int
+	for index, finding := range findings {
+		if level == diagnostics.StrictnessAll || serious(finding) || lowerOnly && len(shown) < maxLowerShown {
+			shown = append(shown, index)
+		}
+	}
+	return shown
+}
+
 func (a *app) openFindings(record reviewapp.Record) {
 	a.findings.review, a.findings.recordID, a.findings.discussions = &record.Review, record.ID, record.Discussions
+	a.findings.level = diagnostics.StrictnessStandard
+	a.findings.shown = shownFindings(record.Review.Findings, a.findings.level)
 	a.findings.cursor, a.findings.offset, a.findings.showTest = 0, 0, false
 	a.current = screenFindings
 }
 
+// cycleLevel moves to the next strictness level and keeps the selected
+// finding when the new level lists it.
+func (a *app) cycleLevel() {
+	findings := a.findings
+	previous := -1
+	if findings.cursor < len(findings.shown) {
+		previous = findings.shown[findings.cursor]
+	}
+	a.findings.level = findings.level.Next()
+	a.findings.shown = shownFindings(findings.review.Findings, a.findings.level)
+	a.findings.cursor, a.findings.offset, a.findings.showTest = max(slices.Index(a.findings.shown, previous), 0), 0, false
+	a.status = fmt.Sprintf("%s: %d of %d findings listed", a.findings.level, len(a.findings.shown), len(findings.review.Findings))
+}
+
 func (a *app) selected() (reviewapp.Finding, bool) {
 	review := a.findings.review
-	if review == nil || a.findings.cursor >= len(review.Findings) {
+	if review == nil || a.findings.cursor >= len(a.findings.shown) {
 		return reviewapp.Finding{}, false
 	}
-	return review.Findings[a.findings.cursor], true
+	return review.Findings[a.findings.shown[a.findings.cursor]], true
 }
 
 // commitOf is the commit a finding's lines belong to.
@@ -81,7 +124,7 @@ func (a *app) loadSource() tea.Cmd {
 
 // selectFinding selects the finding at index, or the nearest one.
 func (a *app) selectFinding(index int) {
-	index = min(index, len(a.findings.review.Findings)-1)
+	index = min(index, len(a.findings.shown)-1)
 	if index = max(index, 0); index != a.findings.cursor {
 		a.findings.cursor, a.findings.offset, a.findings.showTest = index, 0, false
 	}
@@ -105,6 +148,10 @@ func (a *app) findingsKey(pressed string) tea.Cmd {
 		return nil
 	case "t":
 		a.findings.showTest = !a.findings.showTest
+	case "v":
+		if a.findings.review != nil {
+			a.cycleLevel()
+		}
 	case "c":
 		if finding, ok := a.selected(); ok && finding.Fix != "" {
 			a.status = "fix copied"
@@ -141,13 +188,14 @@ func (a *app) findingsView() string {
 		title += " · " + review.Branch
 	}
 	header := a.header(title, a.theme.fg(color).Render(verdict)+a.muted(strings.TrimRight("  "+short(review.Base)+" → "+short(review.Head)+"  "+cost(*review), " ")))
-	keys := []key{{"↑↓", "finding"}, {"a", "discuss"}, {"o", "open"}, {"c", "copy fix"}, {"t", "test"}, {"pgdn", "scroll"}, {"?", "help"}, {"esc", "back"}}
+	keys := []key{{"↑↓", "finding"}, {"a", "discuss"}, {"o", "open"}, {"c", "copy fix"}, {"t", "test"}, {"v", "level"}, {"pgdn", "scroll"}, {"?", "help"}, {"esc", "back"}}
 	if len(review.Findings) == 0 {
 		keys = []key{{"pgdn", "scroll"}, {"?", "help"}, {"esc", "back"}}
 	}
 	inner, height := a.inner(), a.rows()
+	shown := len(a.findings.shown)
 	var body string
-	if inner >= wideColumns && len(review.Findings) > 0 {
+	if inner >= wideColumns && shown > 0 {
 		left := min(max(inner/3, 34), 52)
 		// What else the review says has a box of its own when it fits in a
 		// third of the screen, and follows the finding otherwise.
@@ -165,7 +213,7 @@ func (a *app) findingsView() string {
 		}
 		body = columns(list, a.detailBox(inner-left-1, height, notes))
 	} else {
-		listHeight := min(max(len(review.Findings), 2), max(height/3-2, 2)) + 2
+		listHeight := min(max(shown, 2), max(height/3-2, 2)) + 2
 		body = a.listBox(inner, listHeight, 1) + "\n" + a.detailBox(inner, height-listHeight, a.reviewNotes(inner-4))
 	}
 	return a.screen(header, body, a.footer(keys, a.status))
@@ -173,18 +221,23 @@ func (a *app) findingsView() string {
 
 // listBox lists the findings by rank, each on one row or on two.
 func (a *app) listBox(width, height, each int) string {
-	review := a.findings.review
+	review, shown := a.findings.review, a.findings.shown
 	room := width - 4
 	if len(review.Findings) == 0 {
 		lines := a.paragraph("No problem was found and confirmed.", a.theme.text, room)
 		lines = append(lines, a.paragraph("That does not prove the change correct.", a.theme.muted, room)...)
 		return a.box("Findings", "", lines, width, height, false)
 	}
+	if len(shown) == 0 {
+		lines := a.paragraph(fmt.Sprintf("No finding reaches the %s level.", a.findings.level), a.theme.text, room)
+		lines = append(lines, a.paragraph("Press v to list more.", a.theme.muted, room)...)
+		return a.box("Findings", "", lines, width, height, false)
+	}
 	size := max((height-2)/each, 1)
-	start := window(len(review.Findings), size, a.findings.cursor)
+	start := window(len(shown), size, a.findings.cursor)
 	var lines []string
-	for index := start; index < min(start+size, len(review.Findings)); index++ {
-		finding := review.Findings[index]
+	for index := start; index < min(start+size, len(shown)); index++ {
+		finding := review.Findings[shown[index]]
 		selected := index == a.findings.cursor
 		severity := span{pad(strings.ToUpper(finding.Severity), 8), a.theme.severity(finding.Severity), true}
 		if each == 2 {
@@ -197,8 +250,8 @@ func (a *app) listBox(width, height, each int) string {
 		lines = append(lines, a.row(selected, room, severity, span{fit(finding.Title, title-lipgloss.Width(place)-2) + "  ", a.theme.text, false}, span{place, a.theme.muted, false}))
 	}
 	note := ""
-	if len(review.Findings) > size {
-		note = fmt.Sprintf("%d of %d", a.findings.cursor+1, len(review.Findings))
+	if len(shown) > size {
+		note = fmt.Sprintf("%d of %d", a.findings.cursor+1, len(shown))
 	}
 	return a.box("Findings by rank", note, lines, width, height, true)
 }
@@ -226,6 +279,9 @@ func (a *app) reviewNotes(width int) []string {
 	}
 	if review.Omitted > 0 {
 		lines = append(lines, a.paragraph(fmt.Sprintf("! %d more findings are not listed.", review.Omitted), a.theme.warn, width)...)
+	}
+	if hidden := len(review.Findings) - len(a.findings.shown); hidden > 0 {
+		lines = append(lines, a.paragraph(fmt.Sprintf("! %d lower-severity finding%s not listed. Press v to list more.", hidden, map[bool]string{true: " is", false: "s are"}[hidden == 1]), a.theme.warn, width)...)
 	}
 	if len(review.Regressions) > 0 {
 		section("Tests that passed on base and fail on head")
@@ -276,7 +332,7 @@ func (a *app) detailBox(width, height int, more []string) string {
 	}
 	title := "This review"
 	if _, ok := a.selected(); ok {
-		title = fmt.Sprintf("Finding %d of %d", a.findings.cursor+1, len(a.findings.review.Findings))
+		title = fmt.Sprintf("Finding %d of %d", a.findings.cursor+1, len(a.findings.shown))
 	}
 	shown, note := scrolled(lines, max(height-2, 1), &a.findings.offset)
 	if note != "" {

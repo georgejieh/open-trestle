@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/georgejieh/open-trestle/diagnostics"
 	"github.com/georgejieh/open-trestle/internal/review"
 	"github.com/georgejieh/open-trestle/localreview"
 )
@@ -209,8 +210,11 @@ type latestReviewOptions struct {
 	// branch and lastCommit pick the kind of review; with neither and no
 	// base it is chosen automatically.
 	branch, lastCommit bool
-	// all lists every confirmed finding in text and Markdown output.
+	// all is --all, the short form of --strictness all.
 	all bool
+	// strictness selects the confirmed findings text and Markdown output
+	// list; parseLatestReviewFlags sets it from --strictness and --all.
+	strictness diagnostics.Strictness
 	// verbose adds the internal tokens to text output.
 	verbose bool
 	// checks and noChecks allow or skip the repository's checks for this
@@ -274,8 +278,8 @@ func latestReviewCommand(template []string, base, head string, options latestRev
 			args = append(args, extra[0], extra[1])
 		}
 	}
-	if options.all {
-		args = append(args, "--all")
+	if options.strictness != diagnostics.StrictnessStandard {
+		args = append(args, "--strictness", options.strictness.String())
 	}
 	if options.verbose {
 		args = append(args, "--verbose")
@@ -320,7 +324,7 @@ func readReviewNote(text, path string) (string, error) {
 }
 
 func writeLatestReviewUsage(w io.Writer) {
-	fmt.Fprintln(w, "usage: trestle review [--format text|json|sarif|markdown] [--all] [--verbose] [--timeout DURATION] [--profile ID | --specialists auto|none|ID[,ID...] [--max-specialists N]] [--exit-code-policy default|findings|strict|always-zero] [--branch [--head REF] | --last-commit | --base REF [--head REF]] [--checks|--no-checks] [--model-checks] [--note TEXT | --note-file PATH] [--directory PATH] [--stop-on-stdin-close]")
+	fmt.Fprintln(w, "usage: trestle review [--format text|json|sarif|markdown] [--strictness serious|standard|all | --all] [--verbose] [--timeout DURATION] [--profile ID | --specialists auto|none|ID[,ID...] [--max-specialists N]] [--exit-code-policy default|findings|strict|always-zero] [--branch [--head REF] | --last-commit | --base REF [--head REF]] [--checks|--no-checks] [--model-checks] [--note TEXT | --note-file PATH] [--directory PATH] [--stop-on-stdin-close]")
 	fmt.Fprintln(w, "       review the latest change with the setup trestle init made; see docs/getting-started.md")
 	fmt.Fprintln(w, "       --branch: HEAD against its merge base with the default branch")
 	fmt.Fprintln(w, "       --last-commit: HEAD against its first parent")
@@ -332,9 +336,10 @@ func writeLatestReviewUsage(w io.Writer) {
 // parseLatestReviewFlags reads `trestle review` flags; each is allowed once.
 func parseLatestReviewFlags(args []string, stdout, stderr io.Writer) (latestReviewOptions, int, bool) {
 	var options latestReviewOptions
+	var strictness string
 	flags := flag.NewFlagSet("trestle review", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
-	for name, target := range map[string]*string{"directory": &options.directory, "base": &options.base, "head": &options.head, "format": &options.format, "timeout": &options.timeout, "profile": &options.profile, "specialists": &options.specialists, "max-specialists": &options.maxSpecialists, "exit-code-policy": &options.exitPolicy, "note": &options.note, "note-file": &options.noteFile} {
+	for name, target := range map[string]*string{"directory": &options.directory, "base": &options.base, "head": &options.head, "format": &options.format, "timeout": &options.timeout, "profile": &options.profile, "specialists": &options.specialists, "max-specialists": &options.maxSpecialists, "exit-code-policy": &options.exitPolicy, "note": &options.note, "note-file": &options.noteFile, "strictness": &strictness} {
 		flags.StringVar(target, name, "", name)
 	}
 	flags.BoolVar(&options.branch, "branch", false, "branch")
@@ -394,6 +399,21 @@ func parseLatestReviewFlags(args []string, stdout, stderr io.Writer) (latestRevi
 	if options.format != "" && options.format != "text" && options.format != "json" && options.format != "sarif" && options.format != "markdown" {
 		fmt.Fprintln(stderr, "trestle review: --format must be text, json, sarif or markdown.")
 		return options, 2, true
+	}
+	if seen["strictness"] {
+		level, ok := diagnostics.ParseStrictness(strictness)
+		if !ok {
+			fmt.Fprintln(stderr, "trestle review: --strictness must be serious, standard or all.")
+			return options, 2, true
+		}
+		options.strictness = level
+	}
+	if options.all {
+		if seen["strictness"] && options.strictness != diagnostics.StrictnessAll {
+			fmt.Fprintln(stderr, "trestle review: --all is the same as --strictness all, so it cannot be combined with --strictness "+options.strictness.String()+".")
+			return options, 2, true
+		}
+		options.strictness = diagnostics.StrictnessAll
 	}
 	if seen["note"] && seen["note-file"] {
 		fmt.Fprintln(stderr, "trestle review: give --note or --note-file, not both.")
@@ -739,7 +759,7 @@ func runLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, o
 		if outcome.view == nil {
 			_, _ = stdout.Write(document.Bytes())
 		} else {
-			outcome.view.render(newOutPrinter(ctx, stdout), code, localreview.RenderOptions{All: options.all})
+			outcome.view.render(newOutPrinter(ctx, stdout), code, localreview.RenderOptions{Strictness: options.strictness})
 		}
 	}
 	if outcome.status != "" {

@@ -46,8 +46,8 @@ func TestFindingSectionsNeverHideEverything(t *testing.T) {
 		if strings.Contains(markdown, "None listed.") || strings.Count(markdown, "**Low: ") != test.shown {
 			t.Fatalf("Markdown did not list the low findings:\n%s", markdown)
 		}
-		if _, _, hidden := FindingSections(ranked, RenderOptions{All: true}); hidden != 0 {
-			t.Fatalf("--all hid %d findings", hidden)
+		if _, _, hidden := FindingSections(ranked, RenderOptions{Strictness: diagnostics.StrictnessAll}); hidden != 0 {
+			t.Fatalf("strictness all hid %d findings", hidden)
 		}
 	}
 	// Pre-existing lower-severity findings count toward the cap too.
@@ -76,6 +76,49 @@ func TestFindingSectionsHideLowerSeverityBehindAShownFinding(t *testing.T) {
 	ranked[0].Contributors[0].PreExisting = true
 	if confirmed, preExisting, hidden := FindingSections(ranked, RenderOptions{}); len(confirmed) != 0 || len(preExisting) != 1 || hidden != 2 {
 		t.Fatalf("pre-existing medium with low findings: confirmed=%d pre-existing=%d hidden=%d", len(confirmed), len(preExisting), hidden)
+	}
+}
+
+// Each strictness level lists its findings in text and in Markdown, and counts
+// the rest. Serious has no fallback to lower severities.
+func TestFindingSectionsByStrictness(t *testing.T) {
+	mixed := RankFindings(DeduplicateFindings([]FindingOrigin{{Label: "general", Findings: []ReportFinding{
+		mergeFixture("h", "High one", "A high finding statement.", diagnostics.SeverityError, "a.go", 10, 10, "security"),
+		mergeFixture("m", "Medium one", "A medium finding statement.", diagnostics.SeverityWarning, "a.go", 30, 30, "reliability"),
+		mergeFixture("l", "Low one", "A low finding statement.", diagnostics.SeverityInformation, "a.go", 50, 50, "style"),
+		mergeFixture("n", "Hint one", "A hint finding statement.", diagnostics.SeverityHint, "a.go", 70, 70, "documentation"),
+	}}}))
+	for _, test := range []struct {
+		name          string
+		ranked        []MergedFinding
+		level         diagnostics.Strictness
+		shown, hidden int
+	}{
+		{"mixed standard", mixed, diagnostics.StrictnessStandard, 2, 2},
+		{"mixed serious", mixed, diagnostics.StrictnessSerious, 2, 2},
+		{"mixed all", mixed, diagnostics.StrictnessAll, 4, 0},
+		{"low only standard", rankedLow(3), diagnostics.StrictnessStandard, 3, 0},
+		{"low only serious", rankedLow(3), diagnostics.StrictnessSerious, 0, 3},
+		{"low only all", rankedLow(3), diagnostics.StrictnessAll, 3, 0},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			options := RenderOptions{Strictness: test.level}
+			confirmed, preExisting, hidden := FindingSections(test.ranked, options)
+			if len(confirmed)+len(preExisting) != test.shown || hidden != test.hidden {
+				t.Fatalf("shown=%d hidden=%d, want %d and %d", len(confirmed)+len(preExisting), hidden, test.shown, test.hidden)
+			}
+			text := FindingsText(test.ranked, options, nil)
+			if strings.Count(text, "finding: ") != test.shown {
+				t.Fatalf("text lists the wrong findings:\n%s", text)
+			}
+			if note := HiddenNote(test.hidden); test.hidden > 0 && !strings.Contains(text, "hidden: "+note+"\n") || test.hidden == 0 && strings.Contains(text, "hidden:") {
+				t.Fatalf("text hidden count is wrong:\n%s", text)
+			}
+			markdown := FindingsMarkdown(test.ranked, options, nil)
+			if (test.shown == 0) != strings.Contains(markdown, "None listed.") || test.hidden > 0 && !strings.Contains(markdown, "not shown") {
+				t.Fatalf("Markdown lists the wrong findings:\n%s", markdown)
+			}
+		})
 	}
 }
 

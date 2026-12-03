@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os/exec"
 	"strings"
 	"testing"
@@ -84,7 +85,7 @@ func review() reviewapp.Review {
 		Status: "findings", CI: "blocked", Finished: true, Base: baseCommit, Head: headCommit, CostMicroUSD: 410_000, CostKnown: true,
 		Findings: []reviewapp.Finding{
 			{Rank: 1, Identity: "f1", Severity: "high", Title: "Division by zero", Claim: "Divide no longer checks b.", Fix: "Return an error when b is zero.", Path: "calc/calc.go", Side: "head", StartLine: 4, EndLine: 4, Blocking: true, Reviewers: []string{"general"}},
-			{Rank: 2, Identity: "f2", Severity: "low", Title: "Old guard removed", Claim: "The removed guard was documented.", Path: "calc/old.go", Side: "base", StartLine: 9, EndLine: 9},
+			{Rank: 2, Identity: "f2", Severity: "medium", Title: "Old guard removed", Claim: "The removed guard was documented.", Path: "calc/old.go", Side: "base", StartLine: 9, EndLine: 9},
 		},
 		Regressions: []reviewapp.Regression{{Check: "go test ./...", Test: "calc.TestDivide"}},
 		ModelChecks: []reviewapp.ModelCheck{{Finding: "f1", Status: "regression", Path: "calc/trestle_check_1_test.go", Content: "package calc\n\nfunc TestTrestleDivide(t *testing.T) {}\n", Tests: []string{"TestTrestleDivide"}}},
@@ -302,5 +303,63 @@ func TestTheNoteGoesWithTheReview(t *testing.T) {
 	a.Update(press("enter"))
 	if len(backend.requests) != 1 || backend.requests[0].Note != "Totals\nrefunds are negative[31m" {
 		t.Fatalf("requests %+v", backend.requests)
+	}
+}
+
+// The v key cycles the findings screen through standard, serious and all, and
+// the list shows the findings at or above the level. Standard falls back to
+// the first lower-severity findings when no finding is high or medium.
+func TestVCyclesTheStrictnessLevel(t *testing.T) {
+	finding := func(rank int, severity string) reviewapp.Finding {
+		return reviewapp.Finding{Rank: rank, Identity: fmt.Sprintf("f%d", rank), Severity: severity, Title: fmt.Sprintf("Finding number %d", rank), Claim: "A claim.", Path: "a.go", Side: "head", StartLine: 1, EndLine: 1}
+	}
+	mixed := reviewapp.Review{Status: "findings", Findings: []reviewapp.Finding{finding(1, "high"), finding(2, "medium"), finding(3, "low"), finding(4, "hint")}}
+	lowOnly := reviewapp.Review{Status: "findings"}
+	for rank := 1; rank <= maxLowerShown+2; rank++ {
+		lowOnly.Findings = append(lowOnly.Findings, finding(rank, "low"))
+	}
+	for _, test := range []struct {
+		name   string
+		review reviewapp.Review
+		// listed is how many findings each level lists, in the order the key
+		// moves through them: standard, serious, all, standard.
+		listed [4]int
+	}{
+		{"mixed", mixed, [4]int{2, 2, 4, 2}},
+		{"low only", lowOnly, [4]int{maxLowerShown, 0, maxLowerShown + 2, maxLowerShown}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			a := newTestApp(t, &fakeBackend{home: readyHome()})
+			a.openFindings(savedReview(test.review))
+			for step, want := range test.listed {
+				if step > 0 {
+					a.Update(press("v"))
+				}
+				if got := len(a.findings.shown); got != want {
+					t.Fatalf("step %d (%s): %d findings listed, want %d", step, a.findings.level, got, want)
+				}
+				screen := view(a)
+				if got := strings.Count(screen, "Finding number"); (want > 0) != (got > 0) {
+					t.Fatalf("step %d (%s): the screen lists %d findings, want %d:\n%s", step, a.findings.level, got, want, screen)
+				}
+				if !strings.Contains(screen, "v level") {
+					t.Fatalf("the footer does not name the v key:\n%s", screen)
+				}
+			}
+		})
+	}
+	a := newTestApp(t, &fakeBackend{home: readyHome()})
+	a.openFindings(savedReview(lowOnly))
+	a.Update(press("v"))
+	if screen := view(a); !strings.Contains(screen, "No finding reaches the serious level.") || a.status != "serious: 0 of 12 findings listed" {
+		t.Fatalf("an empty serious list says nothing about the level (status %q):\n%s", a.status, screen)
+	}
+	// The selected finding stays selected when the next level lists it.
+	a = newTestApp(t, &fakeBackend{home: readyHome()})
+	a.openFindings(savedReview(mixed))
+	a.Update(press("down"))
+	a.Update(press("v"))
+	if selected, ok := a.selected(); !ok || selected.Identity != "f2" {
+		t.Fatalf("the selection moved to %+v", selected)
 	}
 }

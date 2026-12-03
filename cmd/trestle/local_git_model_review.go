@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"github.com/georgejieh/open-trestle/agentprofile"
 	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/open-trestle/diagnostics"
 	"github.com/georgejieh/open-trestle/internal/evidence"
 	"github.com/georgejieh/open-trestle/internal/gateway"
 	"github.com/georgejieh/open-trestle/internal/memory"
@@ -37,9 +38,9 @@ type localModelReviewOptions struct {
 	// specialists is the multi-specialist request; its zero value (mode none)
 	// keeps the single-run path and output unchanged.
 	specialists specialistRequest
-	// all lists every confirmed finding in text and Markdown output (--all);
-	// by default only high, critical and medium findings are listed.
-	all bool
+	// strictness selects the confirmed findings text and Markdown output list
+	// (--strictness, or --all for every finding).
+	strictness diagnostics.Strictness
 	// verbose adds the internal tokens to text output (--verbose).
 	verbose bool
 	// repositoryChecks runs the repository's own checks in the sandbox
@@ -56,7 +57,7 @@ type localModelReviewOptions struct {
 
 // renderOptions are the text and Markdown options the flags select.
 func (o localModelReviewOptions) renderOptions() localreview.RenderOptions {
-	return localreview.RenderOptions{All: o.all, Verbose: o.verbose}
+	return localreview.RenderOptions{Strictness: o.strictness, Verbose: o.verbose}
 }
 
 // errUnknownModelReviewProfile is a usage error for a --profile (or --specialists)
@@ -141,12 +142,12 @@ func parseLocalModelReview(args []string) (localModelReviewOptions, evidence.Rep
 	}
 	args = pairs
 	sourceFlags := []string{"--objects-root", "--repository-authority", "--repository-namespace", "--repository-name", "--revision-algorithm", "--base-revision-digest", "--head-revision-digest"}
-	allowed := map[string]bool{"--tenant": true, "--repository": true, "--route-inventory": true, "--runtime-policy": true, "--investigation-policy": true, "--retained-memory-input": true, "--egress": true, "--timeout": true, "--format": true, "--object-store": true, "--profile": true, "--exit-code-policy": true, "--specialists": true, "--max-specialists": true, "--note": true}
+	allowed := map[string]bool{"--tenant": true, "--repository": true, "--route-inventory": true, "--runtime-policy": true, "--investigation-policy": true, "--retained-memory-input": true, "--egress": true, "--timeout": true, "--format": true, "--object-store": true, "--profile": true, "--exit-code-policy": true, "--specialists": true, "--max-specialists": true, "--note": true, "--strictness": true}
 	for _, flag := range sourceFlags {
 		allowed[flag] = true
 	}
 	allowed["--checkout"], allowed["--base"], allowed["--head"] = true, true, true
-	if len(args) < 24 || len(args) > 42 || len(args)%2 != 0 {
+	if len(args) < 24 || len(args) > 44 || len(args)%2 != 0 {
 		return fail()
 	}
 	values := map[string]string{}
@@ -174,7 +175,7 @@ func parseLocalModelReview(args []string) (localModelReviewOptions, evidence.Rep
 		if checkout && (flag == "--objects-root" || flag == "--revision-algorithm" || flag == "--base-revision-digest" || flag == "--head-revision-digest") || !checkout && (flag == "--checkout" || flag == "--base" || flag == "--head") {
 			continue
 		}
-		if flag != "--format" && flag != "--investigation-policy" && flag != "--retained-memory-input" && flag != "--object-store" && flag != "--profile" && flag != "--exit-code-policy" && flag != "--specialists" && flag != "--max-specialists" && flag != "--note" && values[flag] == "" {
+		if flag != "--format" && flag != "--investigation-policy" && flag != "--retained-memory-input" && flag != "--object-store" && flag != "--profile" && flag != "--exit-code-policy" && flag != "--specialists" && flag != "--max-specialists" && flag != "--note" && flag != "--strictness" && values[flag] == "" {
 			return fail()
 		}
 	}
@@ -230,6 +231,20 @@ func parseLocalModelReview(args []string) (localModelReviewOptions, evidence.Rep
 			return fail()
 		}
 	}
+	strictness := diagnostics.StrictnessStandard
+	if value := values["--strictness"]; value != "" {
+		var ok bool
+		if strictness, ok = diagnostics.ParseStrictness(value); !ok {
+			return fail()
+		}
+	}
+	if all {
+		// --all is --strictness all, so another level contradicts it.
+		if values["--strictness"] != "" && strictness != diagnostics.StrictnessAll {
+			return fail()
+		}
+		strictness = diagnostics.StrictnessAll
+	}
 	objectStoreProfile := scm.LocalGitObjectStoreProfile(values["--object-store"])
 	if objectStoreProfile != "" && objectStoreProfile != scm.LocalGitObjectStoreProfileLooseOnly && objectStoreProfile != scm.LocalGitObjectStoreProfileLooseAndPackIndexV1 {
 		return fail()
@@ -270,7 +285,7 @@ func parseLocalModelReview(args []string) (localModelReviewOptions, evidence.Rep
 	}
 	o = localModelReviewOptions{objects: source.objectsRoot, inventory: values["--route-inventory"], policy: values["--runtime-policy"], tenant: values["--tenant"], repository: values["--repository"], format: format, investigation: values["--investigation-policy"], retainedMemory: values["--retained-memory-input"], egress: egress, objectStoreProfile: objectStoreProfile, timeout: timeout, specialist: specialist, exitPolicy: exitPolicy, specialists: specialists, note: note}
 	o.checkout, o.baseSelection, o.headSelection = values["--checkout"], values["--base"], values["--head"]
-	o.all, o.verbose, o.repositoryChecks, o.modelChecks = all, verbose, checks, modelChecks
+	o.strictness, o.verbose, o.repositoryChecks, o.modelChecks = strictness, verbose, checks, modelChecks
 	if modelChecks && !checks {
 		return o, evidence.RepositoryIdentity{}, evidence.RevisionIdentity{}, evidence.RevisionIdentity{}, errModelChecksNeedChecks
 	}
@@ -825,7 +840,7 @@ func writeLocalModelResultWithOptions(format string, policy localreview.ExitPoli
 	return result.ExitCodeFor(policy)
 }
 func writeLocalGitModelReviewUsage(stderr io.Writer) {
-	fmt.Fprintln(stderr, "usage: trestle local-git model-review --objects-root PATH --repository-authority AUTHORITY --repository-namespace SEGMENT[/SEGMENT...] --repository-name NAME --revision-algorithm sha1|sha256 --base-revision-digest HEX --head-revision-digest HEX --tenant ID --repository ID --route-inventory PATH --runtime-policy PATH --egress local-only|policy-approved --timeout DURATION [--object-store loose-only|loose-and-pack-index-v1] [--format json|text|sarif|markdown] [--all] [--verbose] [--repository-checks [--model-checks]] [--exit-code-policy default|findings|strict|always-zero] [--investigation-policy PATH | --retained-memory-input PATH] [--profile PROFILE_ID | --specialists auto|none|ID[,ID...] [--max-specialists N]] [--note TEXT]")
+	fmt.Fprintln(stderr, "usage: trestle local-git model-review --objects-root PATH --repository-authority AUTHORITY --repository-namespace SEGMENT[/SEGMENT...] --repository-name NAME --revision-algorithm sha1|sha256 --base-revision-digest HEX --head-revision-digest HEX --tenant ID --repository ID --route-inventory PATH --runtime-policy PATH --egress local-only|policy-approved --timeout DURATION [--object-store loose-only|loose-and-pack-index-v1] [--format json|text|sarif|markdown] [--strictness serious|standard|all | --all] [--verbose] [--repository-checks [--model-checks]] [--exit-code-policy default|findings|strict|always-zero] [--investigation-policy PATH | --retained-memory-input PATH] [--profile PROFILE_ID | --specialists auto|none|ID[,ID...] [--max-specialists N]] [--note TEXT]")
 	fmt.Fprintln(stderr, "       checkout source alternative: --checkout PATH --base FULL_REF_OR_COMMIT --head FULL_REF_OR_COMMIT (replaces --objects-root and revision flags)")
 	fmt.Fprintln(stderr, "       --repository-checks runs the repository's own tests for the change in a sandbox first and gives the outcomes to the models; a test regression is reported and blocks even without them; see docs/repository-checks.md")
 	fmt.Fprintln(stderr, "       --model-checks also asks the checker to write a test for each of up to 3 verified findings and keeps those that pass on base and fail on head; they never change the status")

@@ -121,7 +121,8 @@ It shows [progress](local-model-review.md#progress) on standard error and ends a
 | `--base REF`, `--head REF` | Review exactly these two commits. `--head` defaults to `HEAD`. With `--head` alone, that head against its merge base with the default branch. |
 | `--directory PATH` | The setup folder, when it is not the one `trestle init` proposes. |
 | `--format text\|json\|sarif\|markdown` | The result format. Default: the setup's. |
-| `--all` | List every finding, not only confirmed high and medium ones. |
+| `--strictness serious\|standard\|all` | Which findings text and Markdown list. `standard` (the default) lists high and medium findings, and the first lower-severity ones when there are none of those. `serious` lists only high and medium findings. `all` lists every finding. JSON, SARIF, the review history and the exit status do not change. |
+| `--all` | The short form of `--strictness all`. It cannot be combined with another level. |
 | `--verbose` | Add internal fields to the text output. On a terminal, print the full text document instead of the [short view](local-model-review.md#the-result-on-a-terminal). |
 | `--timeout DURATION` | The time limit for the review. |
 | `--profile ID` | Run one [specialist profile](agent-profiles.md). |
@@ -364,7 +365,7 @@ flags.
 The other flags are `--tenant`, `--repository`, `--route-inventory PATH`,
 `--runtime-policy PATH`, `--egress local-only|policy-approved`,
 `--timeout DURATION`, `--format json|text|sarif|markdown`, `--all`,
-`--verbose`, `--repository-checks` (with `--model-checks`),
+`--strictness serious|standard|all`, `--verbose`, `--repository-checks` (with `--model-checks`),
 `--exit-code-policy`, `--investigation-policy PATH` or
 `--retained-memory-input PATH`, `--profile` or `--specialists` with
 `--max-specialists`, and `--note TEXT`, which `trestle review --note` and

@@ -6,6 +6,12 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Added
 
+- `trestle review --strictness serious|standard|all` chooses which findings text and Markdown list:
+  `serious` lists only the high and medium ones, `standard` (the default) is what it listed before,
+  and `all` lists every finding, as `--all` does. In the terminal app, `v` on the findings screen
+  changes the level, and the list starts at standard, which now leaves out low-severity findings
+  when a higher one exists. JSON, SARIF, the review history and the exit status do not change.
+  See [commands](docs/commands.md).
 - `trestle review` gives each confirmed finding a key, such as `F-3f9a2c71b0d4`, that later reviews
   of the repository keep for the same defect, and tracks each finding as open, gone or not
   reported in a private folder that all setups and clones of the repository share. Text and
