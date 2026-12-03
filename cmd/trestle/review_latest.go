@@ -320,7 +320,7 @@ func readReviewNote(text, path string) (string, error) {
 }
 
 func writeLatestReviewUsage(w io.Writer) {
-	fmt.Fprintln(w, "usage: trestle review [--format text|json|sarif|markdown] [--all] [--verbose] [--timeout DURATION] [--profile ID | --specialists auto|none|ID[,ID...] [--max-specialists N]] [--exit-code-policy default|findings|strict|always-zero] [--branch [--head REF] | --last-commit | --base REF [--head REF]] [--checks|--no-checks] [--model-checks] [--note TEXT | --note-file PATH] [--directory PATH] [--stop-on-stdin-close]")
+	fmt.Fprintln(w, "usage: trestle review [--format text|json|sarif|markdown|brief] [--all] [--verbose] [--timeout DURATION] [--profile ID | --specialists auto|none|ID[,ID...] [--max-specialists N]] [--exit-code-policy default|findings|strict|always-zero] [--branch [--head REF] | --last-commit | --base REF [--head REF]] [--checks|--no-checks] [--model-checks] [--note TEXT | --note-file PATH] [--directory PATH] [--stop-on-stdin-close]")
 	fmt.Fprintln(w, "       review the latest change with the setup trestle init made; see docs/getting-started.md")
 	fmt.Fprintln(w, "       --branch: HEAD against its merge base with the default branch")
 	fmt.Fprintln(w, "       --last-commit: HEAD against its first parent")
@@ -391,8 +391,8 @@ func parseLatestReviewFlags(args []string, stdout, stderr io.Writer) (latestRevi
 		fmt.Fprintln(stderr, "trestle review: --model-checks needs the repository checks, so it cannot be combined with --no-checks.")
 		return options, 2, true
 	}
-	if options.format != "" && options.format != "text" && options.format != "json" && options.format != "sarif" && options.format != "markdown" {
-		fmt.Fprintln(stderr, "trestle review: --format must be text, json, sarif or markdown.")
+	if options.format != "" && options.format != "text" && options.format != "json" && options.format != "sarif" && options.format != "markdown" && options.format != "brief" {
+		fmt.Fprintln(stderr, "trestle review: --format must be text, json, sarif, markdown or brief.")
 		return options, 2, true
 	}
 	if seen["note"] && seen["note-file"] {
@@ -628,9 +628,23 @@ func runLatestReview(ctx context.Context, args []string, stdout, stderr io.Write
 		return commandFail(stderr, problem.code, "review", problem.text, problem.next...)
 	}
 	printer := latestReviewPrinter(ctx, stderr, checkout)
-	code, ran := reviewLatestChange(ctx, printer, repo, options, stdout, stderr)
+	// A brief is written from the review that the JSON result describes, in
+	// place of that result.
+	out, briefed := stdout, options.format == "brief"
+	if briefed {
+		options.format, out = "json", io.Discard
+	}
+	run := runLatestChange(ctx, printer, repo, options, out, stderr)
+	code = run.code
+	if briefed && run.outcome.view != nil {
+		kept := appReview(run.outcome.view, run.base, run.head)
+		kept.Note, kept.Branch, kept.Kind = options.note, run.branch, run.kind
+		if err := writeBrief(ctx, checkout, repo, *kept, options.all, false, stdout, stderr); err != nil {
+			code = commandFail(stderr, 1, "review", "the brief could not be written.")
+		}
+	}
 	// The update notice follows a review only on a terminal, never in CI logs.
-	if ran && initTerminal(stderr) {
+	if run.ran && initTerminal(stderr) {
 		if line := updateNotice(ctx); line != "" {
 			printer.hint("  " + line)
 		}
@@ -638,16 +652,7 @@ func runLatestReview(ctx context.Context, args []string, stdout, stderr io.Write
 	return code
 }
 
-// reviewLatestChange picks the latest change, says what will be reviewed and
-// where it is sent, then runs the review. Its lines go to the printer
-// (standard error for `trestle review`), so the result on stdout stays one
-// document in every format. ran reports whether a review was started.
-func reviewLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, options latestReviewOptions, stdout, stderr io.Writer) (code int, ran bool) {
-	run := runLatestChange(ctx, w, repo, options, stdout, stderr)
-	return run.code, run.ran
-}
-
-// latestChangeRun is how reviewLatestChange ended: the exit code, whether a
+// latestChangeRun is how runLatestChange ended: the exit code, whether a
 // review started, its outcome, and the two commits it compared.
 type latestChangeRun struct {
 	code       int
@@ -662,6 +667,10 @@ type latestChangeRun struct {
 	recordID string
 }
 
+// runLatestChange picks the latest change, says what will be reviewed and
+// where it is sent, then runs the review. Its lines go to the printer
+// (standard error for `trestle review`), so the result on stdout stays one
+// document in every format.
 func runLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, options latestReviewOptions, stdout, stderr io.Writer) (run latestChangeRun) {
 	code, ran := 0, false
 	defer func() { run.code, run.ran = code, ran }()

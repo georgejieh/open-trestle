@@ -55,6 +55,18 @@ nothing about whether the review ran, so read the SARIF or the JSON `status`.
 | `2` | Invalid usage: no `--finding` or no message, a `--format` other than `text` or `json`, an unknown review or finding, or a message that is over 2 KiB or not text. |
 | `1` | The request failed or was stopped, for example when the checker's reply could not be accepted, or the checker answered but the turn could not be kept. The answer is then printed all the same. |
 
+### `trestle brief`
+
+| Code | Meaning |
+| --- | --- |
+| `0` | The brief was printed. |
+| `4` | The setup cannot be used. |
+| `3` | There is no setup or no saved review yet. |
+| `2` | Invalid usage: an unknown review or key, more than one review, an unknown flag, or a folder outside a Git checkout. |
+| `1` | The brief could not be written. |
+
+`trestle review --format brief` returns the code of `trestle review`.
+
 ## `trestle init`
 
 | Code | Meaning |

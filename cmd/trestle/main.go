@@ -37,7 +37,7 @@ func main() {
 		stop()
 		os.Exit(code)
 	}
-	if len(os.Args) >= 2 && (os.Args[1] == "review" || os.Args[1] == "discuss") {
+	if len(os.Args) >= 2 && (os.Args[1] == "review" || os.Args[1] == "discuss" || os.Args[1] == "brief") {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		code := runWithContext(ctx, os.Args[1:], os.Stdout, os.Stderr)
 		stop()
@@ -174,6 +174,9 @@ func runWithContext(ctx context.Context, args []string, stdout, stderr io.Writer
 	if len(args) >= 1 && args[0] == "discuss" {
 		return runDiscuss(ctx, args[1:], stdout, stderr)
 	}
+	if len(args) >= 1 && args[0] == "brief" {
+		return runBrief(ctx, args[1:], stdout, stderr)
+	}
 	// `trestle review <path>` reviews a fixture file, as before; any other
 	// form reviews the latest change with the repository's setup.
 	if len(args) >= 1 && args[0] == "review" && !(len(args) == 2 && !strings.HasPrefix(args[1], "-")) {
@@ -305,6 +308,7 @@ var trestleCommandGroups = []struct {
 	{"Everyday", []trestleCommand{
 		{"review", "Review the latest change or a fixture", writeLatestReviewUsage},
 		{"discuss", "Ask the checker about a finding", writeDiscussUsage},
+		{"brief", "A review as a brief for a coding agent", writeBriefUsage},
 		{"status", "Setup, key, spending and last review", writeStatusUsage},
 		{"state", "Tracked findings by state", writeStateUsage},
 		{"ui", "The local web UI in your browser", writeUIUsage},
