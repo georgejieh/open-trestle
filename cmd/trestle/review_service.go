@@ -66,7 +66,7 @@ func appReview(view *reviewView, base, head string) *reviewapp.Review {
 	for _, group := range view.ranked {
 		finding := group.Finding
 		item := reviewapp.Finding{
-			Rank: group.Rank, Identity: finding.Identity, Severity: appSeverity(finding.Severity),
+			Rank: group.Rank, Identity: finding.Identity, Key: view.keys[finding.Identity], Severity: appSeverity(finding.Severity),
 			Title: reviewViewText(finding.Title), Claim: appText(finding.Claim), Category: finding.Category, Fix: appText(finding.Fix),
 			Path: reviewViewText(finding.Path), Side: finding.Side.String(), StartLine: finding.StartLine, EndLine: finding.EndLine, HeadLine: finding.HeadLine,
 			PreExisting: group.PreExisting(), UnprovenOrigin: group.UnprovenOrigin(), Blocking: group.Blocking(), Reviewers: group.OriginLabels(),

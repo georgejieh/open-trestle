@@ -29,13 +29,15 @@ const (
 // fixes[] entry: the SARIF schema requires every fix to hold artifactChanges, and
 // this guidance is unverified prose that proposes no machine-applicable change.
 func buildModelReviewSARIF(report localreview.Report) (sarifLog, error) {
-	return buildModelReviewSARIFWithContributors(report, nil)
+	return buildModelReviewSARIFWithContributors(report, nil, nil)
 }
 
 // buildModelReviewSARIFWithContributors is buildModelReviewSARIF for a merged
 // review set: contributors maps a finding identity to the members whose
 // duplicate verified findings it represents (the trestleContributors property).
-func buildModelReviewSARIFWithContributors(report localreview.Report, contributors map[string][]string) (sarifLog, error) {
+// keys maps a finding identity to its tracked finding key, which its result
+// carries as a partial fingerprint.
+func buildModelReviewSARIFWithContributors(report localreview.Report, contributors map[string][]string, keys map[string]string) (sarifLog, error) {
 	rules := map[string]sarifRule{}
 	results := make([]sarifResult, 0, len(report.Findings))
 	// order keeps each placed result's rank, for the rank ordering below.
@@ -79,18 +81,24 @@ func buildModelReviewSARIFWithContributors(report localreview.Report, contributo
 			properties.Contributors = append([]string(nil), labels...)
 		}
 		properties.Rank, properties.PreExisting, properties.UnprovenOrigin = finding.Rank, finding.PreExisting, finding.UnprovenOrigin
+		partial := map[string]string{
+			// Bound to the reviewed snapshot: identifies this finding in this run.
+			"openTrestleFindingFingerprint/v1": finding.Fingerprint,
+			// Independent of the snapshot and line numbers, so an unchanged claim at
+			// an unchanged path keeps one identity across pushes. Model wording can
+			// vary between runs, so cross-run deduplication is best effort.
+			"openTrestleContentHash/v1": modelReviewContentHash(finding),
+		}
+		// The tracked key, which `trestle review` assigns, survives rewording
+		// and moved lines.
+		if key := keys[finding.Identity]; key != "" {
+			partial["openTrestleFindingKey/v1"] = key
+		}
 		result, notification := placeVerifiedFinding(finding.Path, finding.Side, finding.StartLine, finding.EndLine, finding.HeadLine, finding.Title+": "+finding.Claim, sarifResult{
 			RuleID: ruleID, Level: level,
-			Fingerprints: map[string]string{"openTrestleVerifiedFindingId/v1": finding.Identity},
-			PartialFingerprints: map[string]string{
-				// Bound to the reviewed snapshot: identifies this finding in this run.
-				"openTrestleFindingFingerprint/v1": finding.Fingerprint,
-				// Independent of the snapshot and line numbers, so an unchanged claim at
-				// an unchanged path keeps one identity across pushes. Model wording can
-				// vary between runs, so cross-run deduplication is best effort.
-				"openTrestleContentHash/v1": modelReviewContentHash(finding),
-			},
-			Properties: properties,
+			Fingerprints:        map[string]string{"openTrestleVerifiedFindingId/v1": finding.Identity},
+			PartialFingerprints: partial,
+			Properties:          properties,
 		})
 		if notification != nil {
 			unplaced = append(unplaced, *notification)
@@ -316,13 +324,14 @@ func modelReviewNotRunMessage(report localreview.Report) string {
 	return "The model review " + meaning + "; no findings were evaluated and this is not a clean result (" + detail + "). Limitations: " + strings.Join(report.Limitations, ", ") + "."
 }
 
-// encodeModelReviewSARIF returns canonical, newline-terminated SARIF bytes.
-func encodeModelReviewSARIF(result localreview.Result) ([]byte, error) {
+// encodeModelReviewSARIF returns canonical, newline-terminated SARIF bytes;
+// keys are the tracked finding keys by finding identity, or nil.
+func encodeModelReviewSARIF(result localreview.Result, keys map[string]string) ([]byte, error) {
 	report, err := result.Report()
 	if err != nil {
 		return nil, err
 	}
-	log, err := buildModelReviewSARIF(report)
+	log, err := buildModelReviewSARIFWithContributors(report, nil, keys)
 	if err != nil {
 		return nil, err
 	}

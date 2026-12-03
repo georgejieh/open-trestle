@@ -19,7 +19,7 @@ Other variables that change behavior:
 | Variable | Effect |
 | --- | --- |
 | `XDG_CONFIG_HOME` | Where the credential folder lives, if absolute. The ChatGPT sign-in folder is beside it. |
-| `XDG_STATE_HOME` | Where the usage folder and the update-check cache live, if absolute. The setup folder does not follow it. |
+| `XDG_STATE_HOME` | Where the usage folder, the review state folders and the update-check cache live, if absolute. The setup folder does not follow it. |
 | `XDG_DATA_HOME` | Where the local update folder lives, if absolute. |
 | `HOME` | The base for the defaults below when an XDG variable is unset or not absolute. |
 | `USERPROFILE` | On Windows, the base for the scan cache when `XDG_CACHE_HOME` is unset or not absolute. |
@@ -50,6 +50,7 @@ absolute path.
 | `$XDG_CONFIG_HOME/open-trestle/chatgpt/`, default `~/.config/open-trestle/chatgpt/` | The ChatGPT sign-in: `account-<32 hex>.json`, one per account, with its email, the client ID OpenAI issued and its tokens; `pause-<32 hex>.json`, set when OpenAI answered that the account's plan usage limit is reached: until when no review, setup or program sends a plan request of the account (after the seconds the answer's `Retry-After` header names, at most 31 days, or, without one, ten minutes, a wait Open Trestle chose; this is when Open Trestle tries again, not when the limit resets, which ChatGPT's usage settings show), with no token in it, removed once that time has passed or when the account signs in again; `host-id`, this machine's ID for OpenAI; and `lock`, which keeps two programs from renewing a token or writing a file at once. Signing out deletes an account's tokens and keeps its client ID. | folder `0700`, files `0600`, owned by you |
 | `~/.local/state/open-trestle/NAME-XXXXXXXX/` | The setup folder for one repository. Its name is the repository folder's name plus the first eight hex characters of the SHA-256 of the checkout path. | `0700` |
 | `$XDG_STATE_HOME/open-trestle/usage/`, default `~/.local/state/open-trestle/usage/` | The spending limits and the usage ledger. | folder `0700`, files `0600` |
+| `$XDG_STATE_HOME/open-trestle/repositories/NAME-XXXXXXXXXXXXXXXX/`, default `~/.local/state/open-trestle/repositories/NAME-XXXXXXXXXXXXXXXX/` | The [review state](review-state.md) of one repository, which all its setups and clones share: the tracked findings and their keys. | folder `0700`, files `0600` |
 | `$XDG_STATE_HOME/open-trestle/update-check.json`, default `~/.local/state/open-trestle/update-check.json` | The update notice's cache: when it last asked and the newest versions it saw. | `0600` |
 | `$XDG_DATA_HOME/open-trestle/updates/`, default `~/.local/share/open-trestle/updates/` | A development build handed over for `trestle update`. | folder `0700`, files `0600` or stricter, regular files owned by you |
 | `$XDG_CACHE_HOME/open-trestle/scan-cache/`, default `~/.cache/open-trestle/scan-cache/` (Windows: `%USERPROFILE%\.cache\open-trestle\scan-cache`) | The compiled secret scanner (about 110 MB). The first review fills it. The folder is safe to delete, and the next review refills it. | `0700`, owned by you, every folder above it changeable only by you or root |

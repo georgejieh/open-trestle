@@ -139,6 +139,10 @@ The review history keeps the kind of each review as `review_kind`: `branch`,
 `last_commit` or `commits`. `trestle review PATH` reviews a local fixture file
 instead.
 
+Each confirmed finding gets a key, such as `F-3f9a2c71b0d4`, that later
+reviews keep for the same defect. Text and Markdown print it after the
+location. See [review state](review-state.md).
+
 ### `trestle discuss`
 
 ```text
@@ -194,6 +198,24 @@ Last run:    none recorded yet
 (`ok`, `optional`, `attention` or `fail`) and, when there is one, `next` (the
 commands that fix it). The command exits `0` with a usable setup, and `1`
 outside a Git checkout or without a usable setup.
+
+### `trestle state`
+
+```text
+trestle state
+```
+
+Prints where this repository's [review state](review-state.md) is kept and how
+many findings it tracks in each state. It reads local files only and sends
+nothing.
+
+```text
+Review state: /home/you/.local/state/open-trestle/repositories/app-0123456789abcdef
+Tracked findings: 3 open, 1 gone, 2 not reported (6 in all)
+```
+
+It exits `0`, or `1` when `findings.json` cannot be read, `2` outside a Git
+checkout, `3` without a setup and `4` with a setup that cannot be used.
 
 ### `trestle update`
 

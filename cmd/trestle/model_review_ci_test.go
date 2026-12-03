@@ -266,11 +266,11 @@ func TestModelReviewSARIFFromCompletedResultIsByteStable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	first, err := encodeModelReviewSARIF(result)
+	first, err := encodeModelReviewSARIF(result, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := encodeModelReviewSARIF(result)
+	second, err := encodeModelReviewSARIF(result, nil)
 	if err != nil || !bytes.Equal(first, second) {
 		t.Fatalf("encoding is not deterministic: %v", err)
 	}

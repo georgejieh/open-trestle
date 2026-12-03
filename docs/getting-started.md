@@ -500,6 +500,7 @@ confirmed findings (ranked): 1
 finding: error Zero-valued caller now panics
 rank: 1
 source: a.go:2-2
+key: F-3f9a2c71b0d4
 message: Consume passes zero to Changed after removal of the division guard.
 evidence: 8d0ff8ec..., f84bfca8...
 category: correctness

@@ -963,7 +963,7 @@ func RenderResultWithOptions(writer io.Writer, r Result, options RenderOptions) 
 	if nilValue(writer) || !r.valid {
 		return ErrInvalidResult
 	}
-	if r.sealedText != nil && options == (RenderOptions{}) {
+	if r.sealedText != nil && !options.All && !options.Verbose && len(options.Keys) == 0 {
 		n, err := writer.Write(append([]byte(nil), r.sealedText...))
 		if err == nil && n != len(r.sealedText) {
 			err = io.ErrShortWrite

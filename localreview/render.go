@@ -30,6 +30,10 @@ type RenderOptions struct {
 	// per-member key-value lines. It changes text only; JSON, SARIF and
 	// Markdown carry the same fields either way.
 	Verbose bool
+	// Keys maps a finding identity to its tracked finding key, which text
+	// and Markdown show after the location and SARIF carries. A finding
+	// without one shows none.
+	Keys map[string]string
 }
 
 // maximalText is the largest text rendering, which output bounds are checked
@@ -341,11 +345,15 @@ const unprovenOriginNote = "unproven (on unchanged lines that the change may aff
 
 // FindingText renders one ranked finding as its text block. contributors,
 // when not nil, adds the review set's "confirmed by" line: the members whose
-// verifier confirmed the defect.
-func FindingText(group MergedFinding, contributors []string) string {
+// verifier confirmed the defect. key, when set, follows the location.
+func FindingText(group MergedFinding, contributors []string, key string) string {
 	finding := group.Finding
 	var buffer bytes.Buffer
-	fmt.Fprintf(&buffer, "finding: %s %s\nrank: %d\nsource: %s\nmessage: %s\nevidence: %s\n", finding.Severity.String(), finding.Title, group.Rank, SourceText(finding.Path, finding.Side, finding.StartLine, finding.EndLine, finding.HeadLine), finding.Claim, strings.Join(finding.EvidenceIDs, ", "))
+	fmt.Fprintf(&buffer, "finding: %s %s\nrank: %d\nsource: %s\n", finding.Severity.String(), finding.Title, group.Rank, SourceText(finding.Path, finding.Side, finding.StartLine, finding.EndLine, finding.HeadLine))
+	if key != "" {
+		fmt.Fprintf(&buffer, "key: %s\n", key)
+	}
+	fmt.Fprintf(&buffer, "message: %s\nevidence: %s\n", finding.Claim, strings.Join(finding.EvidenceIDs, ", "))
 	if finding.Category != "" {
 		fmt.Fprintf(&buffer, "category: %s\n", finding.Category)
 	}
@@ -398,13 +406,13 @@ func FindingsText(ranked []MergedFinding, options RenderOptions, contributorsOf 
 	if len(confirmed) > 0 {
 		fmt.Fprintf(&buffer, "confirmed findings (ranked): %d\n", len(confirmed))
 		for _, group := range confirmed {
-			buffer.WriteString(FindingText(group, labels(group)))
+			buffer.WriteString(FindingText(group, labels(group), options.Keys[group.Finding.Identity]))
 		}
 	}
 	if len(preExisting) > 0 {
 		fmt.Fprintf(&buffer, "pre-existing findings (on unchanged lines; they never block CI): %d\n", len(preExisting))
 		for _, group := range preExisting {
-			buffer.WriteString(FindingText(group, labels(group)))
+			buffer.WriteString(FindingText(group, labels(group), options.Keys[group.Finding.Identity]))
 		}
 	}
 	if note := HiddenNote(hidden); note != "" {
@@ -550,8 +558,9 @@ func walkthroughMarkdown(w *Walkthrough, set *setScanCounts) string {
 	return buffer.String()
 }
 
-// findingMarkdown renders one ranked finding as a Markdown list item.
-func findingMarkdown(group MergedFinding, contributors []string) string {
+// findingMarkdown renders one ranked finding as a Markdown list item; key,
+// when set, follows the location.
+func findingMarkdown(group MergedFinding, contributors []string, key string) string {
 	finding := group.Finding
 	location := MarkdownCode(fmt.Sprintf("%s:%d-%d", finding.Path, finding.StartLine, finding.EndLine))
 	if finding.Side == diagnostics.LineSideBase {
@@ -559,6 +568,9 @@ func findingMarkdown(group MergedFinding, contributors []string) string {
 	}
 	var buffer bytes.Buffer
 	fmt.Fprintf(&buffer, "%d. **%s: %s** (%s", group.Rank, markdownSeverity(finding.Severity), MarkdownText(finding.Title), location)
+	if key != "" {
+		buffer.WriteString(", " + MarkdownCode(key))
+	}
 	if finding.Category != "" {
 		buffer.WriteString(", " + MarkdownText(finding.Category))
 	}
@@ -600,12 +612,12 @@ func FindingsMarkdown(ranked []MergedFinding, options RenderOptions, contributor
 		buffer.WriteString("None listed.\n")
 	}
 	for _, group := range confirmed {
-		buffer.WriteString(findingMarkdown(group, labels(group)))
+		buffer.WriteString(findingMarkdown(group, labels(group), options.Keys[group.Finding.Identity]))
 	}
 	if len(preExisting) > 0 {
 		buffer.WriteString("\n### Pre-existing findings\n\nOn unchanged lines the change did not touch; they never block CI.\n\n")
 		for _, group := range preExisting {
-			buffer.WriteString(findingMarkdown(group, labels(group)))
+			buffer.WriteString(findingMarkdown(group, labels(group), options.Keys[group.Finding.Identity]))
 		}
 	}
 	if note := HiddenNote(hidden); note != "" {
