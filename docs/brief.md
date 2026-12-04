@@ -78,8 +78,8 @@ and fails on the head commit. It names each check and test in a code span. A
 saved review keeps up to 16 of them.
 
 The brief lists the same findings as the text output: at the `standard` level,
-the high and medium ones, or up to 10 lower-severity ones when there are none
-of those. A last line counts the rest; `--all` lists them.
+the critical, high and medium ones, or up to 10 lower-severity ones when there
+are none of those. A last line counts the rest; `--all` lists them.
 
 Each finding has:
 

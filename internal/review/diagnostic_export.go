@@ -8,7 +8,7 @@ import (
 	"github.com/georgejieh/open-trestle/diagnostics"
 )
 
-// MaterializeDiagnosticSetWithDeterministicChecks exports and idempotently persists version 5 or 8 diagnostics.
+// MaterializeDiagnosticSetWithDeterministicChecks exports and idempotently persists version 5 or 9 diagnostics.
 func MaterializeDiagnosticSetWithDeterministicChecks(
 	ctx context.Context,
 	store diagnostics.Store,
@@ -37,8 +37,8 @@ func MaterializeDiagnosticSetWithDeterministicChecks(
 }
 
 // ExportDiagnosticSetWithDeterministicChecks adds exact content-free checks to
-// version 5 diagnostics, or version 8 when a verified finding is on removed
-// base lines.
+// the verified diagnostics: version 9, whose findings record the review's own
+// severity, or version 5 when there is no verified finding.
 func ExportDiagnosticSetWithDeterministicChecks(scope audit.ReviewScope, headRevision string, receipt IndependentVerificationReceipt, set VerifiedFindingSet, coverage ContextSourceCoverage, checks []diagnostics.DeterministicCheck) (diagnostics.Set, error) {
 	findings, summaries, err := exportDiagnosticFindingsWithOmissions(scope, receipt, set, coverage)
 	if err != nil {
@@ -105,6 +105,9 @@ func exportDiagnosticFindings(scope audit.ReviewScope, receipt IndependentVerifi
 		value, err := diagnostics.NewFinding(finding.Identity(), finding.Fingerprint(), finding.Title(), finding.Claim(), diagnosticSeverity(finding.Severity()), sourceRange.Path(), uint32(sourceRange.StartLine()), uint32(sourceRange.EndLine()), finding.EvidenceIDs())
 		if finding.Side() == LineSideBase {
 			value, err = diagnostics.NewBaseSideFinding(finding.Identity(), finding.Fingerprint(), finding.Title(), finding.Claim(), diagnosticSeverity(finding.Severity()), sourceRange.Path(), uint32(sourceRange.StartLine()), uint32(sourceRange.EndLine()), uint32(finding.HeadLine()), finding.EvidenceIDs())
+		}
+		if err == nil {
+			value, err = value.WithReviewSeverity(diagnostics.ReviewSeverity(finding.Severity()))
 		}
 		if err != nil {
 			return nil, err

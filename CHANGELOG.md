@@ -154,6 +154,15 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Changed
 
+- Findings keep the review's own severity, critical, high, medium or low, in every output. Text,
+  Markdown, the terminal view, the terminal app, the web UI, the web console, the brief, the review
+  history and the finding store name critical apart from high, and critical ranks above high and
+  wins a merge. The review writes diagnostic set version 9, which adds `review_severity` to each
+  finding; versions 5 and 8 are still read and show `error` as high, `warning` as medium and the
+  others as low. SARIF adds `trestleReviewSeverity` beside `trestleSeverity`, and the set JSON adds
+  `review_severity` and `summary.by_review_severity`. Blocking, exit codes, strictness and the SARIF
+  `level` do not change, and editor diagnostics still send `Error` for critical. See
+  [severity levels](docs/local-model-review.md#severity-levels).
 - A review whose base is a commit on the reviewed branch, such as `trestle review --base A` on a
   feature branch, reads the repository instruction files, the project intent documents, the checks
   the repository's CI enforces and the style configuration from the merge base of the head with the

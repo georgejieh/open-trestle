@@ -347,10 +347,13 @@ type setMemberWire struct {
 	ModelOutputProblem string `json:"model_output_problem,omitempty"`
 }
 
+// Severity is the diagnostic severity (error, warning, information or hint)
+// and ReviewSeverity the review's own level (low, medium, high or critical).
 type setContributorWire struct {
 	Member          string `json:"member"`
 	FindingIdentity string `json:"finding_identity"`
 	Severity        string `json:"severity"`
+	ReviewSeverity  string `json:"review_severity"`
 	StartLine       uint32 `json:"start_line"`
 	EndLine         uint32 `json:"end_line"`
 	// Side is "base" when the lines are removed lines of the base revision.
@@ -362,6 +365,7 @@ type setFindingWire struct {
 	Title           string `json:"title"`
 	Claim           string `json:"claim"`
 	Severity        string `json:"severity"`
+	ReviewSeverity  string `json:"review_severity"`
 	Path            string `json:"path"`
 	StartLine       uint32 `json:"start_line"`
 	EndLine         uint32 `json:"end_line"`
@@ -402,11 +406,14 @@ type setMergedWire struct {
 	Rule            string `json:"rule"`
 }
 
+// BySeverity counts the merged findings by diagnostic severity and
+// ByReviewSeverity by the review's own level.
 type setSummaryWire struct {
 	MembersRun       int            `json:"members_run"`
 	MembersSelected  int            `json:"members_selected"`
 	Findings         int            `json:"findings"`
 	BySeverity       map[string]int `json:"by_severity"`
+	ByReviewSeverity map[string]int `json:"by_review_severity"`
 	ByCategory       map[string]int `json:"by_category"`
 	DuplicatesMerged int            `json:"duplicates_merged"`
 	SourceCoverage   *struct {
@@ -716,7 +723,7 @@ func buildModelReviewSet(selection specialistSelectionWire, members []localModel
 	waves := (specialists + concurrency - 1) / concurrency
 	set := modelReviewSetWire{
 		Contract: modelReviewSetContract, Version: modelReviewSetVersion, Selection: selection, Members: []setMemberWire{}, Findings: []setFindingWire{},
-		Summary: setSummaryWire{BySeverity: map[string]int{}, ByCategory: map[string]int{}, MembersSelected: len(members)},
+		Summary: setSummaryWire{BySeverity: map[string]int{}, ByReviewSeverity: map[string]int{}, ByCategory: map[string]int{}, MembersSelected: len(members)},
 		Limitations: []string{
 			"per_profile_route_assignment_not_applied", parallelism, "deduplication_is_heuristic",
 			"merged_findings_only_from_completed_members", "no_publication",
@@ -828,6 +835,7 @@ func buildModelReviewSet(selection specialistSelectionWire, members []localModel
 	set.Summary.Findings, set.Summary.DuplicatesMerged = len(merged), duplicates
 	for _, finding := range merged {
 		set.Summary.BySeverity[finding.Severity]++
+		set.Summary.ByReviewSeverity[finding.ReviewSeverity]++
 		category := finding.Category
 		if category == "" {
 			category = "uncategorized"
@@ -932,7 +940,7 @@ func mergeVerifiedFindingsWithIndependence(labels, independence []string, findin
 		value.Rank, value.PreExisting, value.UnprovenOrigin, value.merged = group.Rank, group.PreExisting(), group.UnprovenOrigin(), group
 		value.Contributors = make([]setContributorWire, 0, len(group.Contributors))
 		for _, contributor := range group.Contributors {
-			value.Contributors = append(value.Contributors, setContributorWire{Member: contributor.Origin, FindingIdentity: contributor.Identity, Severity: contributor.Severity.String(), StartLine: contributor.StartLine, EndLine: contributor.EndLine, Side: recordedSetSide(contributor.Side)})
+			value.Contributors = append(value.Contributors, setContributorWire{Member: contributor.Origin, FindingIdentity: contributor.Identity, Severity: contributor.Severity.String(), ReviewSeverity: string(contributor.Level()), StartLine: contributor.StartLine, EndLine: contributor.EndLine, Side: recordedSetSide(contributor.Side)})
 			if contributor.Identity != group.Finding.Identity {
 				value.Merged = append(value.Merged, setMergedWire{Member: contributor.Origin, FindingIdentity: contributor.Identity, Title: contributor.Title, Claim: contributor.Claim, Rule: contributor.MergedBy})
 			}
@@ -952,7 +960,7 @@ func recordedSetSide(side diagnostics.LineSide) string {
 
 func setFindingFromReport(finding localreview.ReportFinding) setFindingWire {
 	value := setFindingWire{
-		FindingIdentity: finding.Identity, Title: finding.Title, Claim: finding.Claim, Severity: finding.Severity.String(), Path: finding.Path,
+		FindingIdentity: finding.Identity, Title: finding.Title, Claim: finding.Claim, Severity: finding.Severity.String(), ReviewSeverity: string(finding.Level()), Path: finding.Path,
 		StartLine: finding.StartLine, EndLine: finding.EndLine, Side: recordedSetSide(finding.Side), HeadLine: finding.HeadLine,
 		Category: finding.Category, Fix: finding.Fix,
 		EvidenceIDs: append([]string{}, finding.EvidenceIDs...), report: finding,
@@ -1212,7 +1220,7 @@ func writeModelReviewSetDetails(buffer *bytes.Buffer, set modelReviewSetWire) {
 		}
 		fmt.Fprintf(buffer, "member: %s status=%s run=%s verified_findings=%d\n", member.Member, member.Status, member.RunStatus, member.VerifiedFindings)
 	}
-	severities := sortedCounts(set.Summary.BySeverity)
+	severities := sortedCounts(set.Summary.ByReviewSeverity)
 	categories := sortedCounts(set.Summary.ByCategory)
 	fmt.Fprintf(buffer, "findings: %d (merged duplicates: %d) severity: %s category: %s\n", set.Summary.Findings, set.Summary.DuplicatesMerged, joinOrNone(severities), joinOrNone(categories))
 	if coverage := set.Summary.SourceCoverage; coverage != nil {

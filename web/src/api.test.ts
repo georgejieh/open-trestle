@@ -726,6 +726,42 @@ describe("API client", () => {
         parseDiagnosticEnvelope({ ...envelope, diagnostics: forged }, scope),
       ).toThrow(ApiError);
     }
+
+    // Version 9 carries the review severity on every finding, on either
+    // side, and binds it to the diagnostic severity.
+    const critical = { ...finding, review_severity: "critical" };
+    const leveled = {
+      ...diagnostics,
+      schema_version: 9,
+      findings: [critical],
+    };
+    const v9 = parseDiagnosticEnvelope(
+      { ...envelope, diagnostics: leveled },
+      scope,
+    );
+    if (v9.schema_version !== 9) throw new Error("expected v9");
+    expect(v9.findings[0]?.review_severity).toBe("critical");
+    const headHigh = { ...head, review_severity: "high" };
+    delete headHigh.head_line;
+    expect(
+      parseDiagnosticEnvelope(
+        { ...envelope, diagnostics: { ...leveled, findings: [headHigh] } },
+        scope,
+      ).schema_version,
+    ).toBe(9);
+    const none = { ...diagnostics.coverage, candidate_count: 0 };
+    for (const forged of [
+      { ...leveled, findings: [finding] },
+      { ...leveled, findings: [], coverage: { ...none, verified_count: 0 } },
+      { ...leveled, findings: [{ ...critical, review_severity: "severe" }] },
+      { ...leveled, findings: [{ ...critical, severity: "warning" }] },
+      { ...leveled, findings: [{ ...critical, review_severity: "medium" }] },
+      { ...diagnostics, findings: [critical] },
+    ]) {
+      expect(() =>
+        parseDiagnosticEnvelope({ ...envelope, diagnostics: forged }, scope),
+      ).toThrow(ApiError);
+    }
   });
 
   it("uses a bounded, no-store, no-redirect authenticated request", async () => {

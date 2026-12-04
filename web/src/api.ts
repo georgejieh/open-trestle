@@ -540,12 +540,22 @@ export function parseRunProgressEnvelope(
     invalidResponse();
   return { run, progress };
 }
+// reviewSeverities are the version 9 review severities and the diagnostic
+// severity each must carry.
+const reviewSeverities: Record<string, string> = {
+  critical: "error",
+  high: "error",
+  medium: "warning",
+  low: "information",
+};
 // sided admits the version 8 "side" field: present only as "base", for
-// removed lines of the base revision; absent means head lines.
+// removed lines of the base revision; absent means head lines. leveled
+// requires the version 9 "review_severity" field.
 function parseDiagnostic(
   value: unknown,
   observation = false,
   sided = false,
+  leveled = false,
 ): Diagnostic {
   const keys = [
     "identity",
@@ -555,6 +565,7 @@ function parseDiagnostic(
     "title",
     "message",
     "severity",
+    ...(leveled ? ["review_severity"] : []),
     "path",
     "start_line",
     "end_line",
@@ -580,6 +591,10 @@ function parseDiagnostic(
     !nonemptyString(value.message, 4096) ||
     typeof value.severity !== "string" ||
     !["error", "warning", "information", "hint"].includes(value.severity) ||
+    (leveled &&
+      (typeof value.review_severity !== "string" ||
+        !Object.hasOwn(reviewSeverities, value.review_severity) ||
+        reviewSeverities[value.review_severity] !== value.severity)) ||
     !nonemptyString(value.path, 1024) ||
     !integer(value.start_line, 1, 10000000) ||
     !integer(value.end_line, value.start_line as number, 10000000) ||
@@ -772,9 +787,9 @@ export function parseDiagnosticEnvelope(
         >)
       : undefined;
     const verified = Object.hasOwn(d, "verified")
-      ? (parsePart(d.verified, 5, 8) as Extract<
+      ? (parsePart(d.verified, 5, 8, 9) as Extract<
           DiagnosticSet,
-          { schema_version: 5 | 8 }
+          { schema_version: 5 | 8 | 9 }
         >)
       : undefined;
     if (
@@ -844,7 +859,9 @@ export function parseDiagnosticEnvelope(
       ? [...baseKeys, "findings"]
       : d.schema_version === 2
         ? [...baseKeys, "coverage", "findings"]
-        : d.schema_version === 5 || d.schema_version === 8
+        : d.schema_version === 5 ||
+            d.schema_version === 8 ||
+            d.schema_version === 9
           ? [...baseKeys, "coverage", "source_coverage", "checks", "findings"]
           : [...baseKeys, "coverage", "source_coverage", "findings"];
   if (
@@ -855,7 +872,8 @@ export function parseDiagnosticEnvelope(
       d.schema_version !== 3 &&
       d.schema_version !== 4 &&
       d.schema_version !== 5 &&
-      d.schema_version !== 8) ||
+      d.schema_version !== 8 &&
+      d.schema_version !== 9) ||
     !validDigest(d.identity) ||
     d.tenant_id !== scope.tenant ||
     d.repository_id !== scope.repository ||
@@ -868,15 +886,20 @@ export function parseDiagnosticEnvelope(
     d.findings.length > 100
   )
     invalidResponse();
+  const leveled = d.schema_version === 9;
   const findings = d.findings.map((finding) =>
-    parseDiagnostic(finding, false, d.schema_version === 8),
+    parseDiagnostic(finding, false, d.schema_version === 8 || leveled, leveled),
   );
   if (
     new Set(findings.map((finding) => finding.identity)).size !==
       findings.length ||
-    // Version 8 is used exactly when a finding is on removed base lines.
-    (d.schema_version === 8) !==
-      findings.some((finding) => finding.side === "base")
+    // Version 9 is used exactly when the findings carry review severities;
+    // otherwise version 8 is used exactly when a finding is on removed base
+    // lines.
+    (leveled
+      ? findings.length === 0
+      : (d.schema_version === 8) !==
+        findings.some((finding) => finding.side === "base"))
   ) {
     invalidResponse();
   }
@@ -910,7 +933,10 @@ export function parseDiagnosticEnvelope(
     !record(d.source_coverage) ||
     !exact(
       d.source_coverage,
-      d.schema_version === 4 || d.schema_version === 5 || d.schema_version === 8
+      d.schema_version === 4 ||
+        d.schema_version === 5 ||
+        d.schema_version === 8 ||
+        d.schema_version === 9
         ? [
             "verification_context_identity",
             "analyzed_count",

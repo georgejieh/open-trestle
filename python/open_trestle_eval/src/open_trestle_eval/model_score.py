@@ -54,10 +54,14 @@ RESULT_VERSIONS = (1, 3, 4, 5, 6)
 # Result schema version 6 is the first to report token_usage.
 TOKEN_RESULT_VERSION = 6
 TOKEN_COUNTS = ("input_tokens", "output_tokens", "cached_input_tokens")
-DIAGNOSTIC_VERSIONS = (5, 8)
+DIAGNOSTIC_VERSIONS = (5, 8, 9)
+# Diagnostic set version 9 is the first to carry each finding's review severity.
+REVIEW_SEVERITY_VERSION = 9
 COMPLETED_STATUSES = ("findings", "no_candidates", "incomplete")
 STATUSES = (*COMPLETED_STATUSES, "refused", "canceled", "failed")
 SEVERITIES = ("error", "warning", "information", "hint")
+# The diagnostic severity each review severity carries.
+REVIEW_SEVERITIES = {"critical": "error", "high": "error", "medium": "warning", "low": "information"}
 LIMITATIONS = (
     "labels_pending_human_review",
     "location_and_category_matching_not_claim_semantics",
@@ -159,24 +163,30 @@ def read_review(stdout: bytes) -> Review:
             if not isinstance(entry, dict) or entry.get("category") not in CATEGORIES or not isinstance(entry.get("finding_identity"), str):
                 raise ScoreError("invalid finding guidance")
             categories[entry["finding_identity"]] = entry["category"]
+        leveled = diagnostics["schema_version"] == REVIEW_SEVERITY_VERSION
         findings = []
         for raw in diagnostics["findings"]:
             side = raw.get("side", "head")
             path = raw["path"]
             start, end = _int(raw["start_line"], 1), _int(raw["end_line"], 1)
+            level = raw.get("review_severity")
             if (
                 side not in ("head", "base")
                 or not isinstance(path, str)
                 or not path
                 or end < start
                 or raw.get("severity") not in SEVERITIES
+                or leveled != ("review_severity" in raw)
+                or (leveled and (not isinstance(level, str) or REVIEW_SEVERITIES.get(level) != raw["severity"]))
                 or not isinstance(raw.get("identity"), str)
                 or not _DIGEST.match(raw["identity"])
                 or not isinstance(raw.get("source_identity"), str)
             ):
                 raise ScoreError("invalid diagnostic finding")
+            # The review severity when the set carries one, else the
+            # diagnostic severity as earlier sets give it.
             findings.append(
-                ObservedFinding(raw["identity"], path, side, start, end, categories.get(raw["source_identity"]), raw["severity"])
+                ObservedFinding(raw["identity"], path, side, start, end, categories.get(raw["source_identity"]), level if leveled else raw["severity"])
             )
         if coverage["verified_count"] != len(findings) or (status == "findings") != bool(findings):
             raise ScoreError("result status and findings disagree")

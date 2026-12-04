@@ -86,8 +86,9 @@ When standard output is a terminal and the format is `text`, `trestle review`
 prints a short view instead of the text document. The view starts with the
 verdict and the exit status. Then come the reviewers that ran, any reviewer that
 did not finish with its hint, the check regressions, and the findings. Each
-finding is numbered by rank and shows its severity in color (`error` red,
-`warning` amber, the others dim), its location and category, the reviewers that
+finding is numbered by rank and shows its [severity](#severity-levels) in color
+(`critical` bold red, `high` red, `medium` amber, `low` dim), its location and
+category, the reviewers that
 confirmed it, the claim and the fix text. A short "Checked" line and the
 reminder that the review is not a complete audit close the view. The verdict
 appears once, at the top, and is not repeated on standard error.
@@ -97,7 +98,7 @@ appears once, at the top, and is not repeated on standard error.
     4 of 4 reviewers ran: general, bug_hunter, backend,
     drift_auditor
 
-  1. error  Zero-valued caller now panics
+  1. high  Zero-valued caller now panics
      a.go:2-2 · correctness · confirmed by general,
      bug_hunter, backend, drift_auditor
      Consume passes zero to Changed after removal of the
@@ -196,7 +197,7 @@ For a pull request, pin the commits with `github.event.pull_request.base.sha` an
 | `locations[0].physicalLocation` | repository-relative path and start and end line |
 | `fingerprints` | `openTrestleVerifiedFindingId/v1`, the run-specific finding identity |
 | `partialFingerprints` | `openTrestleFindingFingerprint/v1` and `openTrestleContentHash/v1` (path, category, title and claim, plus `side=base` for a finding on a removed base line); from `trestle review`, also `openTrestleFindingKey/v1`, the finding's [key](review-state.md#the-key) |
-| `properties` | category, severity, verification independence, evidence IDs, `trestleRank`, `trestlePreExisting` and `trestleUnprovenOrigin` (the last two only when true), and `trestleFixGuidance` with `trestleFixAuthority: unverified_model_guidance` |
+| `properties` | category, severity (`trestleSeverity`, on the `level` scale), `trestleReviewSeverity` (`critical`, `high`, `medium` or `low`), verification independence, evidence IDs, `trestleRank`, `trestlePreExisting` and `trestleUnprovenOrigin` (the last two only when true), and `trestleFixGuidance` with `trestleFixAuthority: unverified_model_guidance` |
 | run `properties` | status, CI disposition, run status, failure, sorted limitations, counts, source coverage and omissions, `trestleComprehensiveClearance: false`, and the [style advice](#style-recommendations) |
 
 A group of findings that the review merged into one defect is one result, under the group's category and severity (a group with a security finding reports `open-trestle/security`), the same as in the other formats. The other members' regions are `relatedLocations`, and the rule IDs that any member was reported under, when they differ from the result's own, are in `trestleMergedRuleIds`. The result keeps the representative's identity and `openTrestleFindingFingerprint/v1`. When the group's category differs from the representative's own, `openTrestleContentHash/v1` and the rule change with it, so code scanning treats that result as a new alert. Findings that are not merged keep their results and identities unchanged.
@@ -385,7 +386,7 @@ The JSON output is `open-trestle/local-git-model-review-set` schema version 1. I
 - `check_regressions`: the [check regressions](#check-regressions) of the change, once for the set.
 - `model_written_checks`: the [model-written checks](#model-written-checks) of all members, once for the set.
 - `review_config`: how the review used `.trestle/config.yaml`, when `trestle review` ran with `--ignore-config` or the change edits that file; see [the review config](config.md).
-- `findings`: the merged verified findings in [rank order](#rank). Each has its `rank`, the location of the representative, and every contributor with its own finding identity, severity and range. Only members whose run succeeded contribute. Merging uses the [duplicate rule](#duplicates), so findings that a person would merge can stay apart (`deduplication_is_heuristic`).
+- `findings`: the merged verified findings in [rank order](#rank). Each has its `rank`, the location of the representative, `severity` on the diagnostic scale (`error`, `warning`, `information` or `hint`), `review_severity` (see [Severity levels](#severity-levels)), and every contributor with its own finding identity, `severity`, `review_severity` and range. `summary.by_severity` counts findings on the diagnostic scale and `summary.by_review_severity` on the review scale, so a critical finding counts under `critical` there. Only members whose run succeeded contribute. Merging uses the [duplicate rule](#duplicates), so findings that a person would merge can stay apart (`deduplication_is_heuristic`).
 - `summary`, `bounds`, `limitations` and `comprehensive_clearance: false`.
 - `style_recommendations` and related fields: the [style advice](#style-recommendations) of the general review, once for the set.
 
@@ -473,9 +474,22 @@ A second pass merges paraphrases of one defect at one place. Both findings must 
 
 The representative of a merged finding is the most severe one, and then the one that cites the most distinct evidence. When a security finding merges with a finding of another category, the merged finding keeps the `security` category and the higher severity. A merge never hides another wording. Text and Markdown list the other titles on an `also reported as:` line, and the JSON of a set finding has a `merged[]` list with each contributor and the rule that merged it (`near_identical`, `same_declaration` or `same_lines`). A merge never relaxes a CI disposition or an exit code.
 
+### Severity levels
+
+Each verified finding has one of four review severities. This is what Open Trestle does with each:
+
+| Severity | Listed by default and by `--strictness serious` | Blocks CI when introduced | Fails `--exit-code-policy findings` | SARIF `level` |
+| --- | --- | --- | --- | --- |
+| `critical` | yes | yes | yes | `error` |
+| `high` | yes | yes | yes | `error` |
+| `medium` | yes | yes | no | `warning` |
+| `low` | no, only as a count or when nothing higher is listed | no | no | `note` |
+
+Critical ranks above high, both in the [rank](#rank) and when a merge picks the representative. Text, Markdown, the terminal view, the [terminal app](terminal-app.md), the [web UI](web-ui.md), the [web console](web-console.md), the [brief](brief.md), the review history and the [finding store](review-state.md) name the four levels. The JSON of a single review carries the diagnostic set, whose findings record `review_severity` from diagnostic set version 9 on. A set of an earlier version shows the level its diagnostic severity gives: `error` as high, `warning` as medium, and `information` and `hint` as low. The diagnostic `severity` and SARIF `level` keep their scale, and the editor (LSP) diagnostics send `Error` for both critical and high.
+
 ### Rank
 
-Findings are ordered by final severity, then by verification confidence (how many origins confirmed the defect, and the strongest verification independence), then by the strength of the evidence (distinct evidence items, then a narrower range), and finally by location, category and identity. Text and Markdown show hidden lower-severity findings as a count, for example `hidden: 1 lower-severity finding not shown; add --all to list every finding (the JSON output lists all)`.
+Findings are ordered by final severity (critical, high, medium, low), then by verification confidence (how many origins confirmed the defect, and the strongest verification independence), then by the strength of the evidence (distinct evidence items, then a narrower range), and finally by location, category and identity. Text and Markdown show hidden lower-severity findings as a count, for example `hidden: 1 lower-severity finding not shown; add --all to list every finding (the JSON output lists all)`.
 
 ### Pre-existing findings
 
@@ -581,7 +595,7 @@ verified: independent verifier (distinct_provider): 1 of 1 candidate confirmed, 
 file: a.go modified +1 -1; changed function Changed
 missing verification: no test file references the changed function Changed (a.go)
 confirmed findings (ranked): 1
-finding: error Zero-valued caller now panics
+finding: high Zero-valued caller now panics
 rank: 1
 source: a.go:2-2
 message: Consume passes zero to Changed after removal of the division guard.

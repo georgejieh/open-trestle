@@ -30,13 +30,16 @@ type FindingOrigin struct {
 
 // FindingContributor is one verified finding that a merged finding represents.
 type FindingContributor struct {
-	Origin      string
-	Identity    string
-	Severity    diagnostics.Severity
-	StartLine   uint32
-	EndLine     uint32
-	Side        diagnostics.LineSide
-	PreExisting bool
+	Origin   string
+	Identity string
+	// Severity is the diagnostic severity and ReviewSeverity the review's own
+	// level (ReportFinding.Level).
+	Severity       diagnostics.Severity
+	ReviewSeverity diagnostics.ReviewSeverity
+	StartLine      uint32
+	EndLine        uint32
+	Side           diagnostics.LineSide
+	PreExisting    bool
 	// UnprovenOrigin marks a contributor on unchanged lines that the change
 	// may still have caused (ReportFinding.UnprovenOrigin).
 	UnprovenOrigin bool
@@ -53,6 +56,12 @@ type FindingContributor struct {
 	// first, and order its position among all findings, which keeps
 	// contributors in origin and finding order across both passes.
 	stage, order int
+}
+
+// Level is the contributor's review severity, or the level its diagnostic
+// severity derives when none is recorded.
+func (c FindingContributor) Level() diagnostics.ReviewSeverity {
+	return reviewLevel(c.ReviewSeverity, c.Severity)
 }
 
 // Merge rules, in the order DeduplicateFindings applies them.
@@ -177,11 +186,11 @@ func (m MergedFinding) UnprovenOrigin() bool {
 	return unproven
 }
 
-// ShownByDefault reports a confirmed finding of the two highest severities:
-// text and Markdown output list these at every strictness level (see
+// ShownByDefault reports a confirmed critical, high or medium finding: text
+// and Markdown output list these at every strictness level (see
 // FindingSections).
 func (m MergedFinding) ShownByDefault() bool {
-	return severityRank(m.Finding.Severity) >= severityRank(diagnostics.SeverityWarning)
+	return m.Finding.Level().Rank() >= diagnostics.ReviewSeverityMedium.Rank()
 }
 
 // MergedDuplicates counts the findings merged into another finding.
@@ -262,7 +271,7 @@ func deduplicateFindings(origins []FindingOrigin, rule mergeRule) []MergedFindin
 		sort.SliceStable(ordered, func(i, j int) bool { return locationLess(ordered[i], ordered[j]) })
 		for _, finding := range ordered {
 			tokens := DefectStatementTokens(finding.Title, finding.Claim)
-			contributor := FindingContributor{Origin: origin.Label, Identity: finding.Identity, Severity: finding.Severity, StartLine: finding.StartLine, EndLine: finding.EndLine, Side: finding.Side, PreExisting: finding.PreExisting, UnprovenOrigin: finding.UnprovenOrigin, Title: finding.Title, Claim: finding.Claim, order: order}
+			contributor := FindingContributor{Origin: origin.Label, Identity: finding.Identity, Severity: finding.Severity, ReviewSeverity: finding.Level(), StartLine: finding.StartLine, EndLine: finding.EndLine, Side: finding.Side, PreExisting: finding.PreExisting, UnprovenOrigin: finding.UnprovenOrigin, Title: finding.Title, Claim: finding.Claim, order: order}
 			order++
 			var group *MergedFinding
 			for _, candidate := range groups {
@@ -401,7 +410,8 @@ func sameDefectLocation(a, b ReportFinding) (string, bool) {
 
 // RankFindings orders merged findings and numbers them from 1:
 //
-//  1. final severity (the representative's verified severity);
+//  1. final severity (the representative's verified review severity, so
+//     critical ranks above high);
 //  2. verification confidence: the number of distinct origins whose verifier
 //     confirmed the defect, then the strongest verification independence;
 //  3. evidence strength: the representative's distinct evidence items, then a
@@ -412,7 +422,7 @@ func RankFindings(findings []MergedFinding) []MergedFinding {
 	out := append([]MergedFinding(nil), findings...)
 	sort.SliceStable(out, func(i, j int) bool {
 		a, b := out[i], out[j]
-		if x, y := severityRank(a.Finding.Severity), severityRank(b.Finding.Severity); x != y {
+		if x, y := a.Finding.Level().Rank(), b.Finding.Level().Rank(); x != y {
 			return x > y
 		}
 		if a.Origins != b.Origins {
@@ -442,12 +452,13 @@ func RankFindings(findings []MergedFinding) []MergedFinding {
 }
 
 // strongerFinding reports whether a (from origin ai) has stronger verified
-// evidence than b (from origin bi): the more severe verified finding; then the
-// one citing more distinct evidence; then one located on changed lines over a
-// pre-existing one; then the narrower range; then the earlier origin and
-// location. Equal findings keep the earlier one.
+// evidence than b (from origin bi): the more severe verified finding, so a
+// critical one over a high one; then the one citing more distinct evidence;
+// then one located on changed lines over a pre-existing one; then the
+// narrower range; then the earlier origin and location. Equal findings keep
+// the earlier one.
 func strongerFinding(a ReportFinding, ai int, b ReportFinding, bi int) bool {
-	if x, y := severityRank(a.Severity), severityRank(b.Severity); x != y {
+	if x, y := a.Level().Rank(), b.Level().Rank(); x != y {
 		return x > y
 	}
 	if x, y := distinctEvidence(a), distinctEvidence(b); x != y {
@@ -494,20 +505,13 @@ func distinctEvidence(finding ReportFinding) int {
 	return len(seen)
 }
 
-// severityRank orders diagnostic severities; higher is more severe. Verified
-// high and critical findings are both diagnostics.SeverityError.
-func severityRank(severity diagnostics.Severity) int {
-	switch severity {
-	case diagnostics.SeverityError:
-		return 4
-	case diagnostics.SeverityWarning:
-		return 3
-	case diagnostics.SeverityInformation:
-		return 2
-	case diagnostics.SeverityHint:
-		return 1
+// reviewLevel returns level, or the level severity derives when level is
+// empty, as for a finding of a diagnostic set that records none.
+func reviewLevel(level diagnostics.ReviewSeverity, severity diagnostics.Severity) diagnostics.ReviewSeverity {
+	if level != "" {
+		return level
 	}
-	return 0
+	return diagnostics.ReviewSeverityOf(severity)
 }
 
 // independenceRank orders verification independence levels.

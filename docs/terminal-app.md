@@ -127,9 +127,11 @@ level the review config set, without those a discussion withdrew.
 
 The list starts at the level that `review.strictness` in the
 [review config](config.md) set for the review, else at the standard level,
-which shows the high and medium findings, or the first 10 findings when there
-are none of those. Serious shows
-only the high and medium findings, and all shows every finding. A line beside
+which shows the critical, high and medium findings, or the first 10 findings
+when there are none of those. Serious shows
+only the critical, high and medium findings, and all shows every finding.
+Critical shows in reversed color, so it stands apart from high also without
+color. A line beside
 the findings counts those the level leaves out.
 
 `o` uses `VISUAL`, then `EDITOR`, and otherwise the first of `nano`, `vi` and

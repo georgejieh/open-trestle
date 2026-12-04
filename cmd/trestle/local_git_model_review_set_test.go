@@ -510,7 +510,7 @@ func TestRunLocalGitModelReviewMaxSpecialistsAndExplicitList(t *testing.T) {
 		}
 		// --verbose keeps every internal line.
 		_, verbose := runLocalModelSet(t, f, []string{"--specialists", "backend", "--format", "text", "--verbose"}, 4)
-		for _, want := range []string{"status: findings\nci: blocked\nreviewers: general, backend (2 of 2 ran)\ncomplete: true\n", "members run: 2 of 2\n", "selected: backend\n", "route assignment: not_applied: ", "member: general status=findings run=succeeded verified_findings=1\n", "findings: 1 (merged duplicates: 1) severity: error=1 category: correctness=1\n", "files covered: analyzed=2 selected=2 omitted=0\n", "confirmed by: general, backend\n", "limitations: per_profile_route_assignment_not_applied, ", "token budget (general): finder ", "token budget (backend): specialist backend ", "; cited evidence sent for 1 of 1 confirmed finding\n", "comprehensive clearance: false\n"} {
+		for _, want := range []string{"status: findings\nci: blocked\nreviewers: general, backend (2 of 2 ran)\ncomplete: true\n", "members run: 2 of 2\n", "selected: backend\n", "route assignment: not_applied: ", "member: general status=findings run=succeeded verified_findings=1\n", "findings: 1 (merged duplicates: 1) severity: high=1 category: correctness=1\n", "files covered: analyzed=2 selected=2 omitted=0\n", "confirmed by: general, backend\n", "limitations: per_profile_route_assignment_not_applied, ", "token budget (general): finder ", "token budget (backend): specialist backend ", "; cited evidence sent for 1 of 1 confirmed finding\n", "comprehensive clearance: false\n"} {
 			if !strings.Contains(verbose, want) {
 				t.Fatalf("verbose text output missing %q: %q", want, verbose)
 			}
