@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/georgejieh/open-trestle/internal/evidence"
 	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/open-trestle/repoarch"
 	"github.com/georgejieh/open-trestle/repoindex"
 	"github.com/georgejieh/open-trestle/syntaxanalysis"
 )
@@ -241,6 +243,65 @@ func TestReviewContextChecksComeFromTheBase(t *testing.T) {
 	}
 	if !slices.Contains(plan.Checks, "lint") || slices.Contains(plan.Checks, "formatting") {
 		t.Fatalf("checks = %v", plan.Checks)
+	}
+}
+
+// The plan carries the codebase facts of the change: the modules of the base
+// and the boundary evidence of the import the head adds on line 3.
+func TestReviewContextPlanCarriesTheCodebaseFacts(t *testing.T) {
+	repo := newReviewContextRepo(t,
+		map[string]string{
+			"app/go.mod": "module example.com/app\n", "app/main.go": "package main\n\nfunc main() {}\n",
+			"lib/go.mod": "module example.com/lib\n", "lib/internal/secret/secret.go": "package secret\n\nfunc Run() {}\n",
+		},
+		map[string]string{"app/main.go": "package main\n\nimport \"example.com/lib/internal/secret\"\n\nfunc main() { secret.Run() }\n"})
+	session := repo.open(t)
+	c, _ := repo.prepare(t, session, time.Minute)
+	plan, err := repo.plan(c)
+	if err != nil || plan.Codebase == nil {
+		t.Fatalf("plan = %+v, %v", plan, err)
+	}
+	facts := plan.Codebase
+	roots := []string{}
+	for _, m := range facts.Modules {
+		roots = append(roots, m.Root)
+	}
+	if !reflect.DeepEqual(roots, []string{"app", "lib"}) || facts.BaseCommit != repo.base.Digest() || !facts.Complete || !slices.Contains(facts.Rules, "go_internal") {
+		t.Fatalf("overview = %+v", facts)
+	}
+	want := review.CodebaseBoundary{Path: "app/main.go", Line: 3, Import: "example.com/lib/internal/secret", From: 0, To: 1, Kind: review.CodebaseViolatesRule, Rule: "go_internal"}
+	if len(facts.Change.Files) != 1 || facts.Change.Files[0].Path != "app/main.go" || facts.Change.Files[0].Module != 0 || !slices.Contains(facts.Change.Boundaries, want) {
+		t.Fatalf("change = %+v", facts.Change)
+	}
+	if codebase := review.NewContextCodebase(facts, review.DefaultContextBudget().CodebaseBytes()); !codebase.Account().Included {
+		t.Fatalf("the facts do not fit the default budget: %+v", codebase.Account())
+	}
+}
+
+// When a map cannot be built, or building the maps outlasts the facts' own
+// share of the time, the plan goes on as it is without the facts, which the
+// review then records as unavailable.
+func TestReviewContextPlanGoesOnWithoutTheCodebaseFacts(t *testing.T) {
+	repo := newReviewContextRepo(t, manyGoFiles(2, ""), manyGoFiles(2, "+1"))
+	session := repo.open(t)
+	defer func() { reviewCommitMap = commitMap }()
+	for name, build := range map[string]func(context.Context, *indexSession, *repoindex.Graph) (repoarch.Map, error){
+		"unreadable": func(context.Context, *indexSession, *repoindex.Graph) (repoarch.Map, error) {
+			return repoarch.Map{}, errors.New("a file could not be read")
+		},
+		"too slow": func(ctx context.Context, _ *indexSession, _ *repoindex.Graph) (repoarch.Map, error) {
+			<-ctx.Done()
+			return repoarch.Map{}, nil
+		},
+	} {
+		reviewCommitMap = build
+		c, _ := repo.prepare(t, session, time.Minute)
+		ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+		plan, err := c.ContextPlan(ctx, evidence.RepositoryIdentity{}, repo.base, repo.head)
+		cancel()
+		if err != nil || plan.Codebase != nil || plan.State != review.ContextIndexUsed {
+			t.Fatalf("%s: plan = %+v, %v", name, plan, err)
+		}
 	}
 }
 

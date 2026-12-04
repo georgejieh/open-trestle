@@ -36,6 +36,8 @@ var screenKeys = map[screenID][]key{
 		{"a", "discuss the finding with the checker"},
 		{"o", "open the file in your editor"},
 		{"c", "copy the suggested fix"},
+		{"b", "copy the finding as a brief for a coding agent"},
+		{"B", "copy the whole review as a brief"},
 		{"t", "show or hide the model-written test"},
 		{"v", "list standard, serious or all findings"},
 		{"esc", "go back"},

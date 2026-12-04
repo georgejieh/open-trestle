@@ -151,6 +151,8 @@ func (a *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case sourceMsg:
 		a.findings.source[msg.key] = sourceLines{lines: msg.lines, err: msg.err}
 		return a, nil
+	case briefMsg:
+		return a, a.briefCopied(msg)
 	case tea.PasteMsg:
 		if a.current == screenStart && a.editing != nil {
 			a.addText(msg.Content)

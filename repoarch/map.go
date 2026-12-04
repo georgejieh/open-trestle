@@ -30,6 +30,10 @@ type Map struct {
 	Cycles [][]string `json:"cycles"`
 	Areas  []Area     `json:"areas"`
 	Owners Owners     `json:"owners"`
+	// Rules are the boundary rules the map checked: go_internal when the
+	// commit has Go files, java_module_exports when it read a Java module
+	// declaration.
+	Rules []string `json:"rules"`
 	// Breaches are the imports that cross a boundary their language
 	// defines, in tree order.
 	Breaches []Breach `json:"breaches"`
@@ -247,7 +251,7 @@ func (b *builder) cut(reason string) { b.reasons[reason] = true }
 // Build describes the commit of an input.
 func Build(in Input, limits Limits) Map {
 	b := &builder{in: in, limits: limits.withDefaults(), reasons: map[string]bool{},
-		m: Map{Commit: in.Commit, Modules: []Module{}, Edges: []Edge{}, Cycles: [][]string{}, Areas: []Area{}, Owners: Owners{Rules: []OwnerRule{}}, Breaches: []Breach{}}}
+		m: Map{Commit: in.Commit, Modules: []Module{}, Edges: []Edge{}, Cycles: [][]string{}, Areas: []Area{}, Owners: Owners{Rules: []OwnerRule{}}, Rules: []string{}, Breaches: []Breach{}}}
 	b.work = &work{left: b.limits.MaxPatternWork}
 	if !in.IndexComplete {
 		b.cut(ReasonIndex)
@@ -495,6 +499,12 @@ func (b *builder) modules(kinds []string) {
 		members[f.Path] = entry
 	}
 	java := b.javaModules(members, regular)
+	if slices.ContainsFunc(b.in.Files, func(f repoindex.FileEntry) bool { return f.Language == syntaxanalysis.LanguageGo }) {
+		b.m.Rules = append(b.m.Rules, RuleGoInternal)
+	}
+	if len(java) > 0 {
+		b.m.Rules = append(b.m.Rules, RuleJavaModuleExports)
+	}
 	moduleEdges := b.addImports(states, members, java)
 	b.finish(states, moduleEdges)
 }

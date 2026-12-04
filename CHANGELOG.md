@@ -22,7 +22,22 @@ All notable changes to released versions of Open Trestle will be documented in t
   `review_config` field of the JSON result, which also says which version was used when the change
   edits the file. `trestle config check [--file PATH | --ref REF]` checks a config and prints what it
   sets, with the changed files of the branch each glob matches. See [the review config](docs/config.md).
+- Repository checks lint the non-code files a change touches: actionlint for GitHub Actions
+  workflows, hadolint for Dockerfiles, shellcheck for `*.sh` files and scripts with a `sh`, `bash`,
+  `dash` or `ksh` shebang, sqlfluff for `*.sql` files when the sqlfluff configuration sets a dialect,
+  and tflint for each folder with a changed `*.tf` file. They run from the host's PATH like the other
+  checks, and a missing tool is reported with how to install it. See
+  [repository checks](docs/repository-checks.md).
 - `trestle brief --strictness serious|standard|all` chooses which findings the brief lists.
+- A review with a repository index sends both models the codebase facts first in each request:
+  the base commit's modules with their levels, languages, file counts and owners, the imports
+  between them, each changed file's module and owners, and the imports the change adds that break
+  a Go `internal` or Java module boundary, reverse an import direction, close a cycle or add an
+  import between modules. The facts take what the changed code leaves, at most a tenth of the
+  budget and 24 KiB, and drop the modules farthest from the change first; the context manifest
+  says what was left out and why, and the walkthrough has a `codebase facts:` line. Roots, paths, owner names and imports are secret-scanned
+  and sent as data. Generation contexts move to version 13 and verification contexts to version 14.
+  See [codebase](docs/codebase.md#in-reviews).
 - `trestle review --strictness serious|standard|all` chooses which findings text and Markdown list:
   `serious` lists only the high and medium ones, `standard` (the default) is what it listed before,
   and `all` lists every finding, as `--all` does. In the terminal app, `v` on the findings screen
@@ -35,6 +50,11 @@ All notable changes to released versions of Open Trestle will be documented in t
   reviewed commit with secrets masked by the secret scanner, and the repository checks that cover
   its file. It is only printed: nothing is sent and nothing is run. See
   [brief for a coding agent](docs/brief.md).
+- The terminal app copies a brief to the clipboard: `b` on the findings screen for the selected
+  finding and `B` for the whole review. The web UI has Copy for coding agent on each finding, and
+  Copy brief and Download .md on the review. Both build the brief as `trestle brief` does. The
+  brief now lists the tests that passed on the base commit and fail on the head commit when the
+  review ran the repository's checks, after its rules.
 - `trestle review` gives each confirmed finding a key, such as `F-3f9a2c71b0d4`, that later reviews
   of the repository keep for the same defect, and tracks each finding as open, gone or not
   reported in a private folder that all setups and clones of the repository share. Text and

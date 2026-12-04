@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"flag"
@@ -106,23 +107,9 @@ func runBrief(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 		}
 		record = history[0]
 	}
-	review := record.Review
-	if key != "" {
-		index := slices.IndexFunc(review.Findings, func(finding reviewapp.Finding) bool { return finding.Key == key })
-		if index < 0 {
-			return commandFail(stderr, 2, "brief", fmt.Sprintf("review %s has no finding with the key %q.", record.ID, key))
-		}
-		review.Findings, all = review.Findings[index:index+1], true
-	} else {
-		review.Findings = standingFindings(record)
-	}
-	// Without a flag, the level is the one the repository's config set for
-	// the review.
-	if !strictnessSet {
-		level, _ = diagnostics.ParseStrictness(record.Review.Strictness)
-	}
-	if all {
-		level = diagnostics.StrictnessAll
+	review, level, ok := briefReview(record, key, level, strictnessSet, all)
+	if !ok {
+		return commandFail(stderr, 2, "brief", fmt.Sprintf("review %s has no finding with the key %q.", record.ID, key))
 	}
 	// The head of a review of uncommitted changes is built again; while the
 	// files are as they were, the excerpts are read from it.
@@ -132,6 +119,59 @@ func runBrief(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 		return commandFail(stderr, 1, "brief", "the brief could not be written.")
 	}
 	return 0
+}
+
+// briefReview is the part of a saved review that a brief covers, and the
+// level it lists at. A key selects the one finding with that key or identity,
+// listed at every level and without the review's check regressions, and ok is
+// false when there is none. Without a key the brief covers the findings no
+// discussion withdrew, at level when levelSet and otherwise at the level the
+// repository's config set for the review; all lists every finding.
+func briefReview(record reviewapp.Record, key string, level diagnostics.Strictness, levelSet, all bool) (review reviewapp.Review, listed diagnostics.Strictness, ok bool) {
+	review = record.Review
+	if key != "" {
+		index := slices.IndexFunc(review.Findings, func(finding reviewapp.Finding) bool { return finding.Key == key || finding.Identity == key })
+		if index < 0 {
+			return review, level, false
+		}
+		review.Findings, review.Regressions, all = review.Findings[index:index+1], nil, true
+	} else {
+		review.Findings = standingFindings(record)
+	}
+	if !levelSet {
+		level, _ = diagnostics.ParseStrictness(record.Review.Strictness)
+	}
+	if all {
+		level = diagnostics.StrictnessAll
+	}
+	return review, level, true
+}
+
+// serviceBrief is the brief of the saved review recordID for the terminal app
+// and the web UI: of the finding with that key or identity, or of the whole
+// review when finding is empty. It is built as `trestle brief` builds it.
+func serviceBrief(ctx context.Context, checkout, recordID, finding string) (string, error) {
+	if checkout == "" {
+		return "", errors.New("this folder is not inside a Git checkout")
+	}
+	dir := discoverSetupDirectory(ctx, checkout)
+	repo, problem := reviewSetup(ctx, checkout, dir)
+	if problem != nil {
+		return "", errors.New(problem.text)
+	}
+	record, ok := findReviewRecord(dir, recordID)
+	if !ok {
+		return "", fmt.Errorf("no saved review %q is in this repository's review history", recordID)
+	}
+	review, level, ok := briefReview(record, finding, diagnostics.StrictnessStandard, false, false)
+	if !ok {
+		return "", fmt.Errorf("review %s has no finding %q", record.ID, finding)
+	}
+	var out bytes.Buffer
+	if err := writeBrief(ctx, checkout, repo, review, level, false, &out, io.Discard); err != nil {
+		return "", errors.New("the brief could not be written")
+	}
+	return out.String(), nil
 }
 
 // standingFindings are the findings of a saved review that no discussion
