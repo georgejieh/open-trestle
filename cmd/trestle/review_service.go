@@ -9,8 +9,8 @@ import (
 	"sync"
 	"unicode"
 
-	"github.com/georgejieh/open-trestle/diagnostics"
 	"github.com/georgejieh/open-trestle/internal/reviewapp"
+	"github.com/georgejieh/open-trestle/localreview"
 )
 
 // Reviews for the terminal app and the local web UI run the same path as
@@ -97,7 +97,7 @@ func appReview(view *reviewView, base, head string) *reviewapp.Review {
 	for _, group := range view.ranked {
 		finding := group.Finding
 		item := reviewapp.Finding{
-			Rank: group.Rank, Identity: finding.Identity, Key: view.keys[finding.Identity], Severity: appSeverity(finding.Severity),
+			Rank: group.Rank, Identity: finding.Identity, Key: view.keys[finding.Identity], Severity: appSeverity(finding),
 			Title: reviewViewText(finding.Title), Claim: appText(finding.Claim), Category: finding.Category, Fix: appText(finding.Fix),
 			Path: reviewViewText(finding.Path), Side: finding.Side.String(), StartLine: finding.StartLine, EndLine: finding.EndLine, HeadLine: finding.HeadLine,
 			PreExisting: group.PreExisting(), UnprovenOrigin: group.UnprovenOrigin(), Blocking: group.Blocking(), Reviewers: group.OriginLabels(),
@@ -135,18 +135,11 @@ func appText(text string) string {
 	return out.String()
 }
 
-// appSeverity names a finding's severity. Diagnostics keep high and
-// critical as one level, so "high" covers both.
-func appSeverity(severity diagnostics.Severity) string {
-	switch severity {
-	case diagnostics.SeverityError:
-		return "high"
-	case diagnostics.SeverityWarning:
-		return "medium"
-	case diagnostics.SeverityInformation:
-		return "low"
-	}
-	return "hint"
+// appSeverity names a finding's review severity: critical, high, medium or
+// low. A finding of a diagnostic set that records none shows the level its
+// diagnostic severity derives (localreview.ReportFinding.Level).
+func appSeverity(finding localreview.ReportFinding) string {
+	return string(finding.Level())
 }
 
 // noticeWriter turns the lines a review prints into notice events.

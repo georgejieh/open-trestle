@@ -169,11 +169,13 @@ func discussionOutcome(verdict string) review.VerificationOutcome {
 	return review.VerificationInconclusive
 }
 
-// recordedFinding is a saved finding as the checker receives it again.
-// Diagnostics keep high and critical as one level, so "high" stays high.
+// recordedFinding is a saved finding as the checker receives it again. Any
+// severity other than critical, high or medium, such as "hint", gives low.
 func recordedFinding(finding reviewapp.Finding) review.RecordedFinding {
 	severity := review.SeverityLow
 	switch finding.Severity {
+	case "critical":
+		severity = review.SeverityCritical
 	case "high":
 		severity = review.SeverityHigh
 	case "medium":

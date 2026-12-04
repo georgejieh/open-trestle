@@ -29,7 +29,7 @@ const (
 		"stated intent (author-stated, unverified): \"change\"\n" +
 		"file: a.go modified +1 -1; changed function Changed\n" +
 		"missing verification: no test file references the changed function Changed (a.go)\n" +
-		"confirmed findings (ranked): 1\nfinding: error Zero-valued caller now panics\nrank: 1\nsource: a.go:2-2\nkey: F-xxxxxxxxxxxx\n" +
+		"confirmed findings (ranked): 1\nfinding: high Zero-valued caller now panics\nrank: 1\nsource: a.go:2-2\nkey: F-xxxxxxxxxxxx\n" +
 		"message: Consume passes zero to Changed after removal of the division guard.\n" + reviewPlainEvidence +
 		"category: correctness\n" +
 		"coverage: candidates=1 verified=1 rejected=0 inconclusive=0\n" +
@@ -49,7 +49,7 @@ const (
 		"stated intent (author-stated, unverified): \"change\"\n" +
 		"file: a.go modified +1 -1; changed function Changed\n" +
 		"missing verification: no test file references the changed function Changed (a.go)\n" +
-		"confirmed findings (ranked): 1\nfinding: error Zero-valued caller now panics\nrank: 1\nsource: a.go:2-2\nkey: F-xxxxxxxxxxxx\n" +
+		"confirmed findings (ranked): 1\nfinding: high Zero-valued caller now panics\nrank: 1\nsource: a.go:2-2\nkey: F-xxxxxxxxxxxx\n" +
 		"message: Consume passes zero to Changed after removal of the division guard.\n" + reviewPlainEvidence +
 		"category: correctness\nconfirmed by: general, bug_hunter, backend, drift_auditor\n" +
 		"tokens: input=960 output=640 cached_input=0 over 8 route attempts (4 reviewers)\n" +
@@ -108,7 +108,7 @@ func TestReviewOnATerminalStartsWithTheVerdict(t *testing.T) {
 		"    4 of 4 reviewers ran: general, bug_hunter, backend,\n" +
 		"    drift_auditor\n" +
 		"\n" +
-		"  1. error  Zero-valued caller now panics\n" +
+		"  1. high  Zero-valued caller now panics\n" +
 		"     a.go:2-2 · F-xxxxxxxxxxxx · correctness · confirmed by\n" +
 		"     general, bug_hunter, backend, drift_auditor\n" +
 		"     Consume passes zero to Changed after removal of the\n" +
@@ -143,7 +143,7 @@ func TestReviewViewColorsTheSeverity(t *testing.T) {
 	latestFixtureTransport(t)
 	initColorEnv(t, "xterm-256color", "")
 	code, stdout, _ := runReviewOnTerminal(t, checkout)
-	if code != 4 || !strings.Contains(stdout, "  1. \x1b[38;5;160merror\x1b[0m  Zero-valued caller now panics\n") || !strings.Contains(stdout, "\x1b[38;5;160m✗\x1b[0m 1 confirmed finding") {
+	if code != 4 || !strings.Contains(stdout, "  1. \x1b[38;5;160mhigh\x1b[0m  Zero-valued caller now panics\n") || !strings.Contains(stdout, "\x1b[38;5;160m✗\x1b[0m 1 confirmed finding") {
 		t.Fatalf("exit=%d\n%q", code, stdout)
 	}
 }

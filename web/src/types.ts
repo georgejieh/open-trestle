@@ -131,6 +131,7 @@ export interface RunProgress {
   };
 }
 export type DiagnosticSeverity = "error" | "warning" | "information" | "hint";
+export type ReviewSeverity = "critical" | "high" | "medium" | "low";
 export interface Diagnostic {
   identity: string;
   source_identity: string;
@@ -138,6 +139,8 @@ export interface Diagnostic {
   title: string;
   message: string;
   severity: DiagnosticSeverity;
+  /** Present only in verified set v9: the review's own severity. */
+  review_severity?: ReviewSeverity;
   path: string;
   start_line: number;
   end_line: number;
@@ -238,6 +241,13 @@ export type DiagnosticSet =
             source_coverage: DiagnosticSourceCoverageWithOmissions;
             checks: [DiagnosticDeterministicCheck];
           }
+        | {
+            /** Version 8 plus review_severity on every finding. */
+            schema_version: 9;
+            coverage: DiagnosticCoverage;
+            source_coverage: DiagnosticSourceCoverageWithOmissions;
+            checks: [DiagnosticDeterministicCheck];
+          }
       ))
   | (DiagnosticSetCommon & {
       schema_version: 6;
@@ -261,7 +271,7 @@ export type DiagnosticSet =
       outcome:
         "completed" | "failed" | "canceled" | "abstained" | "inconclusive";
       deterministic?: Extract<DiagnosticSet, { schema_version: 6 }>;
-      verified?: Extract<DiagnosticSet, { schema_version: 5 | 8 }>;
+      verified?: Extract<DiagnosticSet, { schema_version: 5 | 8 | 9 }>;
       context_refusal?: ContextRefusal;
       /** Recorded after the evidence expired: no evidence part, journal outcome only. */
       evidence_expired?: true;

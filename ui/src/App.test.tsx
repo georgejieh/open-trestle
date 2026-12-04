@@ -1025,6 +1025,46 @@ describe("findings", () => {
     ).toBeInTheDocument();
   });
 
+  it("names critical apart from high and filters by it", async () => {
+    const three = review();
+    three.findings.unshift({
+      ...three.findings[0]!,
+      identity: "f0",
+      severity: "critical",
+      title: "Ledger drops a payment",
+    });
+    three.findings[1]!.rank = 2;
+    mockServer({
+      ...defaults(),
+      "GET /api/home": () => ({
+        ...home(),
+        history: [
+          { id: "r1", recorded_at: new Date().toISOString(), review: three },
+        ],
+      }),
+    });
+    render(<App hasToken />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Blocked/ }));
+    const list = await screen.findByRole("list", { name: "Findings, by rank" });
+    const critical = within(list).getByText("Critical");
+    expect(critical).toHaveClass("badge", "badge-critical");
+    expect(within(list).getByText("High")).toHaveClass("badge-high");
+
+    const filters = screen.getByRole("group", { name: "Severity" });
+    expect(
+      within(filters)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["All", "Critical", "High"]);
+    fireEvent.click(within(filters).getByRole("button", { name: "Critical" }));
+    expect(
+      within(list).getByText("Ledger drops a payment"),
+    ).toBeInTheDocument();
+    expect(
+      within(list).queryByText("Rounding <script>alert(1)</script> truncates"),
+    ).toBeNull();
+  });
+
   it("copies a fix and never applies it", async () => {
     const writeText = vi.fn(async () => undefined);
     Object.defineProperty(navigator, "clipboard", {

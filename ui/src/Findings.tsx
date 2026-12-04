@@ -40,7 +40,7 @@ const drillQuery = "(max-width: 1023px)";
 // Below this width the discussion takes the place of the finding.
 const chatQuery = "(max-width: 1199px)";
 
-const severities = ["high", "medium", "low", "hint"] as const;
+const severities = ["critical", "high", "medium", "low", "hint"] as const;
 type Filter = "all" | (typeof severities)[number];
 
 interface SourceEntry {

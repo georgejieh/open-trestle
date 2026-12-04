@@ -238,7 +238,9 @@ type Finding struct {
 	// Key is the tracked finding key, which later reviews of the repository
 	// keep for the same defect. It is empty in records kept before keys, and
 	// when the review assigned none.
-	Key      string `json:"key,omitempty"`
+	Key string `json:"key,omitempty"`
+	// Severity is the review severity: critical, high, medium or low. A
+	// saved record may also hold hint.
 	Severity string `json:"severity"`
 	Title    string `json:"title"`
 	Claim    string `json:"claim"`

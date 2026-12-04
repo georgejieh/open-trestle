@@ -36,7 +36,7 @@ func TestFindingSectionsNeverHideEverything(t *testing.T) {
 			}
 		}
 		text := FindingsText(ranked, RenderOptions{}, nil)
-		if !strings.Contains(text, fmt.Sprintf("confirmed findings (ranked): %d\n", test.shown)) || strings.Count(text, "finding: information ") != test.shown {
+		if !strings.Contains(text, fmt.Sprintf("confirmed findings (ranked): %d\n", test.shown)) || strings.Count(text, "finding: low ") != test.shown {
 			t.Fatalf("text did not list the low findings:\n%s", text)
 		}
 		if note := HiddenNote(test.hidden); test.hidden > 0 && !strings.Contains(text, "hidden: "+note+"\n") || test.hidden == 0 && strings.Contains(text, "hidden:") {

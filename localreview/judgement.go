@@ -70,7 +70,7 @@ func singleRunOrigin(wire resultWire) string {
 // low-severity finding (diagnostic information, or a hint) and a pre-existing
 // finding are advisory and never block CI.
 func BlocksCI(severity diagnostics.Severity, preExisting bool) bool {
-	return !preExisting && severityRank(severity) >= severityRank(diagnostics.SeverityWarning)
+	return !preExisting && diagnostics.ReviewSeverityOf(severity).Rank() >= diagnostics.ReviewSeverityMedium.Rank()
 }
 
 // Blocking reports whether the merged finding blocks CI (see BlocksCI): its
@@ -252,7 +252,7 @@ func (report *Report) applyJudgement(wire resultWire, trusted bool) error {
 }
 
 func contributorOf(finding ReportFinding, origin string) FindingContributor {
-	return FindingContributor{Origin: origin, Identity: finding.Identity, Severity: finding.Severity, StartLine: finding.StartLine, EndLine: finding.EndLine, Side: finding.Side, PreExisting: finding.PreExisting, UnprovenOrigin: finding.UnprovenOrigin, Title: finding.Title, Claim: finding.Claim}
+	return FindingContributor{Origin: origin, Identity: finding.Identity, Severity: finding.Severity, ReviewSeverity: finding.Level(), StartLine: finding.StartLine, EndLine: finding.EndLine, Side: finding.Side, PreExisting: finding.PreExisting, UnprovenOrigin: finding.UnprovenOrigin, Title: finding.Title, Claim: finding.Claim}
 }
 
 // validRecordedJudgement checks a parsed version 6 result's rank,

@@ -313,10 +313,10 @@ const MaxLowerSeverityShown = 10
 
 // FindingSections splits ranked findings into the shown confirmed findings,
 // the shown pre-existing ones and the hidden count. The standard level shows
-// the findings of the two highest severities and counts the rest; when there
-// is none of those, it shows the first MaxLowerSeverityShown lower-severity
-// findings in rank order and counts the rest. The serious level shows only the
-// two highest severities, and the all level shows every finding.
+// the critical, high and medium findings and counts the rest; when there is
+// none of those, it shows the first MaxLowerSeverityShown lower-severity
+// findings in rank order and counts the rest. The serious level shows only
+// critical, high and medium findings, and the all level shows every finding.
 func FindingSections(ranked []MergedFinding, options RenderOptions) (confirmed, preExisting []MergedFinding, hidden int) {
 	lowerOnly := options.Strictness == diagnostics.StrictnessStandard && !slices.ContainsFunc(ranked, MergedFinding.ShownByDefault)
 	lowerShown := 0
@@ -348,7 +348,7 @@ const unprovenOriginNote = "unproven (on unchanged lines that the change may aff
 func FindingText(group MergedFinding, contributors []string, key string) string {
 	finding := group.Finding
 	var buffer bytes.Buffer
-	fmt.Fprintf(&buffer, "finding: %s %s\nrank: %d\nsource: %s\n", finding.Severity.String(), finding.Title, group.Rank, SourceText(finding.Path, finding.Side, finding.StartLine, finding.EndLine, finding.HeadLine))
+	fmt.Fprintf(&buffer, "finding: %s %s\nrank: %d\nsource: %s\n", finding.Level(), finding.Title, group.Rank, SourceText(finding.Path, finding.Side, finding.StartLine, finding.EndLine, finding.HeadLine))
 	if key != "" {
 		fmt.Fprintf(&buffer, "key: %s\n", key)
 	}
@@ -469,17 +469,17 @@ func MarkdownCode(value string) string {
 	return "`" + strings.ReplaceAll(value, "|", "\\|") + "`"
 }
 
-// markdownSeverity names a diagnostic severity for people.
-func markdownSeverity(severity diagnostics.Severity) string {
-	switch severity {
-	case diagnostics.SeverityError:
-		return "High or critical"
-	case diagnostics.SeverityWarning:
+// markdownSeverity names a review severity for people.
+func markdownSeverity(level diagnostics.ReviewSeverity) string {
+	switch level {
+	case diagnostics.ReviewSeverityCritical:
+		return "Critical"
+	case diagnostics.ReviewSeverityHigh:
+		return "High"
+	case diagnostics.ReviewSeverityMedium:
 		return "Medium"
-	case diagnostics.SeverityInformation:
-		return "Low"
 	}
-	return "Hint"
+	return "Low"
 }
 
 // WalkthroughMarkdown renders the walkthrough's Markdown sections.
@@ -566,7 +566,7 @@ func findingMarkdown(group MergedFinding, contributors []string, key string) str
 		location = MarkdownCode(finding.Path) + fmt.Sprintf(" removed base lines %d-%d", finding.StartLine, finding.EndLine)
 	}
 	var buffer bytes.Buffer
-	fmt.Fprintf(&buffer, "%d. **%s: %s** (%s", group.Rank, markdownSeverity(finding.Severity), MarkdownText(finding.Title), location)
+	fmt.Fprintf(&buffer, "%d. **%s: %s** (%s", group.Rank, markdownSeverity(finding.Level()), MarkdownText(finding.Title), location)
 	if key != "" {
 		buffer.WriteString(", " + MarkdownCode(key))
 	}

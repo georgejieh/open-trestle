@@ -2070,10 +2070,17 @@ kbd {
   line-height: var(--leading-caption);
 }
 
-/* Severities differ in fill as well as colour: solid, tinted, outlined. */
+/* Severities differ in fill as well as colour: solid and ringed, solid,
+   tinted, outlined. */
+.badge-critical,
 .badge-high {
   background-color: var(--high);
   color: var(--on-high);
+}
+
+.badge-critical {
+  outline: 1px solid var(--high);
+  outline-offset: 1px;
 }
 
 .badge-medium {

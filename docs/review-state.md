@@ -34,7 +34,9 @@ Tracked findings: 3 open, 1 gone, 2 not reported (6 in all)
 
 The folder is private (`0700`) and holds `findings.json` (`0600`) and `.lock`,
 which lets one review update the file at a time. For each finding the file
-keeps its key, state, severity, category, title, claim, path, lines, the
+keeps its key, state, severity (`critical`, `high`, `medium` or `low`; a file
+written before critical existed can also hold `hint`), category, title, claim,
+path, lines, the
 innermost declaration that holds it, and the first and last review that
 reported it (the time, the head commit and the review's ID in the setup's
 [review history](environment-and-files.md)). Title and claim are the text the

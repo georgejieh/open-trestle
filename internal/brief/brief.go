@@ -151,9 +151,9 @@ func regressionSection(regressions []reviewapp.Regression) string {
 }
 
 // Listed are the findings a brief lists, in rank order, and the number it
-// leaves out, by level as text output does: every finding at all, the high
-// and medium ones at serious, and at standard those or, when there is none,
-// the first localreview.MaxLowerSeverityShown.
+// leaves out, by level as text output does: every finding at all, the
+// critical, high and medium ones at serious, and at standard those or, when
+// there is none, the first localreview.MaxLowerSeverityShown.
 func Listed(findings []reviewapp.Finding, level diagnostics.Strictness) ([]reviewapp.Finding, int) {
 	lowerOnly := level == diagnostics.StrictnessStandard
 	for _, finding := range findings {
@@ -174,7 +174,7 @@ func Listed(findings []reviewapp.Finding, level diagnostics.Strictness) ([]revie
 }
 
 func shownByDefault(finding reviewapp.Finding) bool {
-	return finding.Severity == "high" || finding.Severity == "medium"
+	return finding.Severity == "critical" || finding.Severity == "high" || finding.Severity == "medium"
 }
 
 // commitLine names the repository, the branch and the two commits.

@@ -46,15 +46,20 @@ type sourceMsg struct {
 const sourceContext = 3
 
 // maxLowerShown is how many lower-severity findings the standard level lists
-// when no finding is high or medium, as in text output.
+// when no finding is critical, high or medium, as in text output.
 const maxLowerShown = 10
 
+// severityColumn is the width of the severity column: the longest label and
+// two spaces.
+const severityColumn = len("CRITICAL") + 2
+
 // shownFindings is the positions of the findings the level lists. Standard
-// lists the high and medium ones, or the first maxLowerShown findings when
-// there are none of those; serious lists only the high and medium ones.
+// lists the critical, high and medium ones, or the first maxLowerShown
+// findings when there are none of those; serious lists only the critical,
+// high and medium ones.
 func shownFindings(findings []reviewapp.Finding, level diagnostics.Strictness) []int {
 	serious := func(finding reviewapp.Finding) bool {
-		return finding.Severity == "high" || finding.Severity == "medium"
+		return finding.Severity == "critical" || finding.Severity == "high" || finding.Severity == "medium"
 	}
 	lowerOnly := level == diagnostics.StrictnessStandard && !slices.ContainsFunc(findings, serious)
 	var shown []int
@@ -281,15 +286,17 @@ func (a *app) listBox(width, height, each int) string {
 	for index := start; index < min(start+size, len(shown)); index++ {
 		finding := review.Findings[shown[index]]
 		selected := index == a.findings.cursor
-		severity := span{pad(strings.ToUpper(finding.Severity), 8), a.theme.severity(finding.Severity), true}
+		label := strings.ToUpper(finding.Severity)
+		severity := span{label, a.theme.severity(finding.Severity), true}
+		gap := span{strings.Repeat(" ", max(severityColumn-lipgloss.Width(label), 1)), a.theme.text, false}
 		if each == 2 {
-			lines = append(lines, a.row(selected, room, severity, span{finding.Title, a.theme.text, false}),
-				a.row(selected, room, span{strings.Repeat(" ", 8), a.theme.muted, false}, span{a.findingPlace(finding, room-10), a.theme.muted, false}))
+			lines = append(lines, a.row(selected, room, severity, gap, span{finding.Title, a.theme.text, false}),
+				a.row(selected, room, span{strings.Repeat(" ", severityColumn), a.theme.muted, false}, span{a.findingPlace(finding, room-2-severityColumn), a.theme.muted, false}))
 			continue
 		}
-		title := room - 2 - 8
+		title := room - 2 - severityColumn
 		place := a.findingPlace(finding, title/2-2)
-		lines = append(lines, a.row(selected, room, severity, span{fit(finding.Title, title-lipgloss.Width(place)-2) + "  ", a.theme.text, false}, span{place, a.theme.muted, false}))
+		lines = append(lines, a.row(selected, room, severity, gap, span{fit(finding.Title, title-lipgloss.Width(place)-2) + "  ", a.theme.text, false}, span{place, a.theme.muted, false}))
 	}
 	note := ""
 	if len(shown) > size {
