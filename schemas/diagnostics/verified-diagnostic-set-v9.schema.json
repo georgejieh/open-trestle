@@ -324,7 +324,7 @@
               "high",
               "critical"
             ],
-            "description": "The review's own level. severity is derived from it: error for high and critical, warning for medium, information for low."
+            "description": "The review's own level. severity is derived from it: error for high and critical, warning for medium, information or hint for low."
           },
           "path": {
             "type": "string",
@@ -415,7 +415,10 @@
             "then": {
               "properties": {
                 "severity": {
-                  "const": "information"
+                  "enum": [
+                    "information",
+                    "hint"
+                  ]
                 }
               }
             }

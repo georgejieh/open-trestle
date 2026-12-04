@@ -18,9 +18,9 @@ func ParseReviewSeverity(value string) (ReviewSeverity, bool) {
 	return level, level.Severity() != 0
 }
 
-// Severity is the diagnostic severity of a level: error for high and
-// critical, warning for medium and information for low. It is 0 for any
-// other value.
+// Severity is the diagnostic severity a producer gives a level: error for
+// high and critical, warning for medium and information for low. It is 0 for
+// any other value.
 func (s ReviewSeverity) Severity() Severity {
 	switch s {
 	case ReviewSeverityCritical, ReviewSeverityHigh:
@@ -31,6 +31,12 @@ func (s ReviewSeverity) Severity() Severity {
 		return SeverityInformation
 	}
 	return 0
+}
+
+// Allows reports whether a finding at this level may carry the diagnostic
+// severity: the level's own severity, or hint for low.
+func (s ReviewSeverity) Allows(severity Severity) bool {
+	return severity != 0 && (s.Severity() == severity || s == ReviewSeverityLow && severity == SeverityHint)
 }
 
 // Rank orders the levels from 1 for low to 4 for critical, and is 0 for any
@@ -64,8 +70,9 @@ func ReviewSeverityOf(severity Severity) ReviewSeverity {
 }
 
 // WithReviewSeverity returns the finding with the review's own level
-// recorded, under a new identity. The level's diagnostic severity must be the
-// finding's severity. A verified set of such findings is version 9.
+// recorded, under a new identity. The level must allow the finding's
+// diagnostic severity (Allows), so a hint stays a hint at low. A verified set
+// of such findings is version 9.
 func (f Finding) WithReviewSeverity(level ReviewSeverity) (Finding, error) {
 	if f.Validate() != nil || f.reviewSeverity != "" || level == "" {
 		return Finding{}, ErrInvalidFinding

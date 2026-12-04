@@ -54,19 +54,22 @@ func TestVerifiedDiagnosticSetV9SchemaAddsReviewSeverity(t *testing.T) {
 	if !ok || len(mapping) != 3 {
 		t.Fatal("v9 does not bind severity to review_severity")
 	}
-	want := map[string]string{"critical": "error", "high": "error", "medium": "warning", "low": "information"}
+	// A low finding may be a hint; no other level allows one.
+	want := map[string][]any{"critical": {"error"}, "high": {"error"}, "medium": {"warning"}, "low": {"information", "hint"}}
+	values := func(schema map[string]any) []any {
+		if schema["enum"] != nil {
+			return schema["enum"].([]any)
+		}
+		return []any{schema["const"]}
+	}
 	for _, rule := range mapping {
 		branch := schemaFixtureMap(t, rule)
-		condition := schemaFixtureMap(t, schemaFixtureMap(t, schemaFixtureMap(t, branch["if"])["properties"])["review_severity"])
-		severity := schemaFixtureMap(t, schemaFixtureMap(t, schemaFixtureMap(t, branch["then"])["properties"])["severity"])["const"]
-		levels := []any{condition["const"]}
-		if condition["enum"] != nil {
-			levels = condition["enum"].([]any)
-		}
+		levels := values(schemaFixtureMap(t, schemaFixtureMap(t, schemaFixtureMap(t, branch["if"])["properties"])["review_severity"]))
+		severities := values(schemaFixtureMap(t, schemaFixtureMap(t, schemaFixtureMap(t, branch["then"])["properties"])["severity"]))
 		for _, value := range levels {
 			name, _ := value.(string)
-			if want[name] != severity {
-				t.Fatalf("%s maps to %v", name, severity)
+			if !reflect.DeepEqual(want[name], severities) {
+				t.Fatalf("%s allows %v", name, severities)
 			}
 			delete(want, name)
 		}

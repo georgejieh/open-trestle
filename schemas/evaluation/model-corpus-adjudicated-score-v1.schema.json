@@ -925,16 +925,12 @@
                 ]
               },
               "observed_severity": {
-                "description": "The review severity of a diagnostic set version 9, or the diagnostic severity of an earlier set.",
+                "description": "The review severity a diagnostic set version 9 records, or the one an earlier set's diagnostic severity derives: high for error, medium for warning, low for information and hint.",
                 "enum": [
                   "critical",
                   "high",
                   "medium",
-                  "low",
-                  "error",
-                  "warning",
-                  "information",
-                  "hint"
+                  "low"
                 ]
               }
             }
@@ -1004,16 +1000,12 @@
                 ]
               },
               "severity": {
-                "description": "The review severity of a diagnostic set version 9, or the diagnostic severity of an earlier set.",
+                "description": "The review severity a diagnostic set version 9 records, or the one an earlier set's diagnostic severity derives: high for error, medium for warning, low for information and hint.",
                 "enum": [
                   "critical",
                   "high",
                   "medium",
-                  "low",
-                  "error",
-                  "warning",
-                  "information",
-                  "hint"
+                  "low"
                 ]
               },
               "class": {

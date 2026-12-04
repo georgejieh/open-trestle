@@ -411,7 +411,8 @@ func sameDefectLocation(a, b ReportFinding) (string, bool) {
 // RankFindings orders merged findings and numbers them from 1:
 //
 //  1. final severity (the representative's verified review severity, so
-//     critical ranks above high);
+//     critical ranks above high), then its diagnostic severity, so an
+//     information finding ranks above a hint;
 //  2. verification confidence: the number of distinct origins whose verifier
 //     confirmed the defect, then the strongest verification independence;
 //  3. evidence strength: the representative's distinct evidence items, then a
@@ -424,6 +425,9 @@ func RankFindings(findings []MergedFinding) []MergedFinding {
 		a, b := out[i], out[j]
 		if x, y := a.Finding.Level().Rank(), b.Finding.Level().Rank(); x != y {
 			return x > y
+		}
+		if a.Finding.Severity != b.Finding.Severity {
+			return a.Finding.Severity < b.Finding.Severity
 		}
 		if a.Origins != b.Origins {
 			return a.Origins > b.Origins
@@ -453,13 +457,17 @@ func RankFindings(findings []MergedFinding) []MergedFinding {
 
 // strongerFinding reports whether a (from origin ai) has stronger verified
 // evidence than b (from origin bi): the more severe verified finding, so a
-// critical one over a high one; then the one citing more distinct evidence;
+// critical one over a high one, then by diagnostic severity, so information
+// over hint; then the one citing more distinct evidence;
 // then one located on changed lines over a pre-existing one; then the
 // narrower range; then the earlier origin and location. Equal findings keep
 // the earlier one.
 func strongerFinding(a ReportFinding, ai int, b ReportFinding, bi int) bool {
 	if x, y := a.Level().Rank(), b.Level().Rank(); x != y {
 		return x > y
+	}
+	if a.Severity != b.Severity {
+		return a.Severity < b.Severity
 	}
 	if x, y := distinctEvidence(a), distinctEvidence(b); x != y {
 		return x > y

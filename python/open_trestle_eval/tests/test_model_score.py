@@ -165,17 +165,32 @@ class ReadReviewTest(unittest.TestCase):
         medium = {**finding("page.go", 40, 40, severity="warning", salt="2"), "review_severity": "medium"}
         review = read_review(result(critical, medium))
         self.assertEqual([item.severity for item in review.findings], ["critical", "medium"])
-        self.assertEqual([item.severity for item in read_review(result(finding("a.go", 1, 1))).findings], ["error"])
+        # An earlier set shows the level its diagnostic severity derives.
+        earlier = [finding("a.go", 1, 1), finding("a.go", 3, 3, severity="warning"), finding("a.go", 5, 5, severity="information"), finding("a.go", 7, 7, severity="hint")]
+        self.assertEqual([item.severity for item in read_review(result(*earlier)).findings], ["high", "medium", "low", "low"])
+        self.assertEqual([item.severity for item in read_review(result(finding("a.go", 1, 1, side="base"))).findings], ["high"])
+        # A low finding may be a hint; no other level takes one.
+        low_hint = {**finding("a.go", 9, 9, severity="hint"), "review_severity": "low"}
+        self.assertEqual([item.severity for item in read_review(result(low_hint)).findings], ["low"])
         for forged in (
             [{**critical, "review_severity": "severe"}],
             [{**critical, "review_severity": "medium"}],
             [critical, finding("a.go", 1, 1)],
+            *([{**low_hint, "review_severity": level}] for level in ("medium", "high", "critical")),
         ):
             with self.subTest(forged=forged):
                 self.assertEqual(read_review(result(*forged)).completion, "unreadable")
         document = json.loads(result(finding("a.go", 1, 1)))
         document["diagnostics"]["findings"][0]["review_severity"] = "high"
         self.assertEqual(read_review(json.dumps(document).encode() + b"\n").completion, "unreadable")
+
+    def test_a_version_9_set_without_findings_is_unreadable(self) -> None:
+        for capture in (result(), result(rejected=2), result(inconclusive=1)):
+            self.assertEqual(read_review(capture).completion, "completed")
+            document = json.loads(capture)
+            self.assertEqual(document["diagnostics"]["schema_version"], 5)
+            document["diagnostics"]["schema_version"] = 9
+            self.assertEqual(read_review(json.dumps(document).encode() + b"\n").completion, "unreadable")
 
     def test_unreadable_results_are_not_scored(self) -> None:
         good = result(finding("a.go", 1, 1))
@@ -266,7 +281,7 @@ class ScoreBundleTest(unittest.TestCase):
         runs = report["cases"][0]["runs"]
         self.assertEqual(runs[0]["matches"][0]["observed_severity"], "critical")
         self.assertEqual(runs[1]["false_positives"][0]["severity"], "high")
-        self.assertEqual(runs[2]["matches"][0]["observed_severity"], "error")
+        self.assertEqual(runs[2]["matches"][0]["observed_severity"], "high")
 
     def test_classifies_false_positives(self) -> None:
         report = self.score({

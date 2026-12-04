@@ -197,7 +197,7 @@ For a pull request, pin the commits with `github.event.pull_request.base.sha` an
 | `locations[0].physicalLocation` | repository-relative path and start and end line |
 | `fingerprints` | `openTrestleVerifiedFindingId/v1`, the run-specific finding identity |
 | `partialFingerprints` | `openTrestleFindingFingerprint/v1` and `openTrestleContentHash/v1` (path, category, title and claim, plus `side=base` for a finding on a removed base line); from `trestle review`, also `openTrestleFindingKey/v1`, the finding's [key](review-state.md#the-key) |
-| `properties` | category, severity (`trestleSeverity`, on the `level` scale), `trestleReviewSeverity` (`critical`, `high`, `medium` or `low`), verification independence, evidence IDs, `trestleRank`, `trestlePreExisting` and `trestleUnprovenOrigin` (the last two only when true), and `trestleFixGuidance` with `trestleFixAuthority: unverified_model_guidance` |
+| `properties` | category, severity (`trestleSeverity`, on the `level` scale), `trestleReviewSeverity` (`critical`, `high`, `medium` or `low`; for a diagnostic set before version 9, the level the severity derives), verification independence, evidence IDs, `trestleRank`, `trestlePreExisting` and `trestleUnprovenOrigin` (the last two only when true), and `trestleFixGuidance` with `trestleFixAuthority: unverified_model_guidance` |
 | run `properties` | status, CI disposition, run status, failure, sorted limitations, counts, source coverage and omissions, `trestleComprehensiveClearance: false`, and the [style advice](#style-recommendations) |
 
 A group of findings that the review merged into one defect is one result, under the group's category and severity (a group with a security finding reports `open-trestle/security`), the same as in the other formats. The other members' regions are `relatedLocations`, and the rule IDs that any member was reported under, when they differ from the result's own, are in `trestleMergedRuleIds`. The result keeps the representative's identity and `openTrestleFindingFingerprint/v1`. When the group's category differs from the representative's own, `openTrestleContentHash/v1` and the rule change with it, so code scanning treats that result as a new alert. Findings that are not merged keep their results and identities unchanged.
@@ -489,7 +489,7 @@ Critical ranks above high, both in the [rank](#rank) and when a merge picks the 
 
 ### Rank
 
-Findings are ordered by final severity (critical, high, medium, low), then by verification confidence (how many origins confirmed the defect, and the strongest verification independence), then by the strength of the evidence (distinct evidence items, then a narrower range), and finally by location, category and identity. Text and Markdown show hidden lower-severity findings as a count, for example `hidden: 1 lower-severity finding not shown; add --all to list every finding (the JSON output lists all)`.
+Findings are ordered by final severity (critical, high, medium, low), with an information finding above a hint among the low ones, then by verification confidence (how many origins confirmed the defect, and the strongest verification independence), then by the strength of the evidence (distinct evidence items, then a narrower range), and finally by location, category and identity. Text and Markdown show hidden lower-severity findings as a count, for example `hidden: 1 lower-severity finding not shown; add --all to list every finding (the JSON output lists all)`.
 
 ### Pre-existing findings
 

@@ -69,6 +69,79 @@ func TestFindingRecordsReviewSeverityUnderNewIdentity(t *testing.T) {
 	}
 }
 
+// A hint finding records low and stays a hint; no other level takes a hint.
+func TestLowAllowsAHint(t *testing.T) {
+	for _, test := range []struct {
+		level    ReviewSeverity
+		severity Severity
+		allows   bool
+	}{
+		{ReviewSeverityLow, SeverityInformation, true},
+		{ReviewSeverityLow, SeverityHint, true},
+		{ReviewSeverityLow, SeverityWarning, false},
+		{ReviewSeverityMedium, SeverityHint, false},
+		{ReviewSeverityHigh, SeverityHint, false},
+		{ReviewSeverityCritical, SeverityHint, false},
+		{ReviewSeverityCritical, SeverityError, true},
+		{"severe", SeverityHint, false},
+		{ReviewSeverityLow, 0, false},
+	} {
+		if test.level.Allows(test.severity) != test.allows {
+			t.Fatalf("%s allows %d: %t", test.level, test.severity, !test.allows)
+		}
+	}
+	hint, err := NewFinding(strings.Repeat("a", 64), hashValue("hint"), "Naming", "Verified by an independent route.", SeverityHint, "calc.go", 4, 4, []string{strings.Repeat("c", 64)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	low, err := hint.WithReviewSeverity(ReviewSeverityLow)
+	if err != nil || low.Severity() != SeverityHint || low.ReviewSeverity() != ReviewSeverityLow {
+		t.Fatalf("hint at low: %v", err)
+	}
+	for _, level := range []ReviewSeverity{ReviewSeverityMedium, ReviewSeverityHigh, ReviewSeverityCritical} {
+		if _, err := hint.WithReviewSeverity(level); err == nil {
+			t.Fatalf("hint at %s accepted", level)
+		}
+	}
+	set, err := verifiedSetWith(t, low)
+	if err != nil || set.SchemaVersion() != 9 {
+		t.Fatalf("set=%v", err)
+	}
+	encoded := mustEncodeSet(t, set)
+	if !bytes.Contains(encoded, []byte(`"severity":"hint","review_severity":"low"`)) {
+		t.Fatalf("encoded=%s", encoded)
+	}
+	if parsed, err := ParseSet(encoded); err != nil || parsed.Identity() != set.Identity() || parsed.Findings()[0].Severity() != SeverityHint {
+		t.Fatalf("hint at low does not read back: %v", err)
+	}
+	for _, level := range []string{"medium", "high", "critical"} {
+		tampered := bytes.Replace(encoded, []byte(`"review_severity":"low"`), []byte(`"review_severity":"`+level+`"`), 1)
+		if _, err := ParseSet(tampered); err == nil {
+			t.Fatalf("hint at %s read back", level)
+		}
+	}
+}
+
+// Findings that differ only by their recorded level share no identity, and a
+// set holding one identity twice is refused wherever the copies sort.
+func TestSetRefusesARepeatedIdentityAnywhere(t *testing.T) {
+	plain := sidedFinding(t, LineSideHead, "calc.go", 4, "Head issue")
+	high, err := plain.WithReviewSeverity(ReviewSeverityHigh)
+	if err != nil {
+		t.Fatal(err)
+	}
+	critical, err := plain.WithReviewSeverity(ReviewSeverityCritical)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := verifiedSetWith(t, high, critical); err != nil {
+		t.Fatalf("distinct levels refused: %v", err)
+	}
+	if _, err := verifiedSetWith(t, high, critical, high); err == nil {
+		t.Fatal("a set holding one identity twice apart was accepted")
+	}
+}
+
 func TestReviewSeverityUsesVersion9(t *testing.T) {
 	critical := leveledFinding(t, LineSideHead, "calc.go", 4, "Unchecked divisor", ReviewSeverityCritical)
 	high := leveledFinding(t, LineSideHead, "calc.go", 9, "Lost error", ReviewSeverityHigh)

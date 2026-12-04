@@ -6,7 +6,7 @@ The daemon and the surfaces that depend on it are frozen: no new work is planned
 
 The server returns only verified findings, and it handles each diagnostic-set version as follows:
 
-- Versions 5 and 8 return their verified findings.
+- Versions 5, 8 and 9 return their verified findings.
 - Version 6 holds deterministic observations, which are not verified findings, so it produces an empty item list with the result identity of the diagnostic set.
 - Final version 7 returns the verified portion of its findings. If it has no verified findings, the list is empty, which is not a clean bill of health for the repository.
 

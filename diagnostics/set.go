@@ -155,7 +155,7 @@ func newFinding(sourceIdentity, fingerprint, title, message string, severity Sev
 	sort.Strings(evidence)
 	validIdentity := validDigest(sourceIdentity) && validDigest(fingerprint)
 	validContent := validText(title, 256) && validText(message, maxDiagnosticTextBytes)
-	validSeverity := severity.String() != "" && (reviewSeverity == "" || reviewSeverity.Severity() == severity)
+	validSeverity := severity.String() != "" && (reviewSeverity == "" || reviewSeverity.Allows(severity))
 	validLocation := validSeverity && side.String() != "" && validPath(sourcePath) && startLine > 0 && endLine >= startLine && endLine <= maxDiagnosticLine &&
 		headLine <= maxDiagnosticLine && (headLine == 0 || side == LineSideBase)
 	validEvidence := len(evidence) > 0 && len(evidence) <= 16
@@ -333,10 +333,12 @@ func NewSetWithDeterministicChecks(scope audit.ReviewScope, snapshotIdentity, he
 	}
 	canonical := append([]Finding(nil), findings...)
 	sort.SliceStable(canonical, func(i, j int) bool { return findingLess(canonical[i], canonical[j]) })
-	for index, finding := range canonical {
-		if finding.Validate() != nil || index > 0 && canonical[index-1].Identity() == finding.Identity() {
+	identities := make(map[string]bool, len(canonical))
+	for _, finding := range canonical {
+		if finding.Validate() != nil || identities[finding.Identity()] {
 			return Set{}, ErrInvalidSet
 		}
+		identities[finding.Identity()] = true
 	}
 	set := Set{scope: scope, snapshotIdentity: snapshotIdentity, headRevision: headRevision, verifiedSetIdentity: verifiedSetIdentity, findings: canonical, schemaVersion: schemaVersion, candidateCount: candidateCount, rejectedCount: rejectedCount, inconclusiveCount: inconclusiveCount, sourceAnalyzedCount: sourceAnalyzedCount, sourceSelectedCount: sourceSelectedCount, sourceContextIdentity: sourceContextIdentity, sourceOmittedCount: sourceOmittedCount, omissionSummaries: canonicalOmissions, deterministicChecks: canonicalChecks}
 	set.identity = deriveSetIdentity(set)

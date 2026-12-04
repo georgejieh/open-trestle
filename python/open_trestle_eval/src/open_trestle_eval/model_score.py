@@ -60,8 +60,10 @@ REVIEW_SEVERITY_VERSION = 9
 COMPLETED_STATUSES = ("findings", "no_candidates", "incomplete")
 STATUSES = (*COMPLETED_STATUSES, "refused", "canceled", "failed")
 SEVERITIES = ("error", "warning", "information", "hint")
-# The diagnostic severity each review severity carries.
-REVIEW_SEVERITIES = {"critical": "error", "high": "error", "medium": "warning", "low": "information"}
+# The diagnostic severities each review severity may carry.
+REVIEW_SEVERITIES = {"critical": ("error",), "high": ("error",), "medium": ("warning",), "low": ("information", "hint")}
+# The review severity an earlier set's diagnostic severity shows.
+DERIVED_REVIEW_SEVERITIES = {"error": "high", "warning": "medium", "information": "low", "hint": "low"}
 LIMITATIONS = (
     "labels_pending_human_review",
     "location_and_category_matching_not_claim_semantics",
@@ -177,17 +179,20 @@ def read_review(stdout: bytes) -> Review:
                 or end < start
                 or raw.get("severity") not in SEVERITIES
                 or leveled != ("review_severity" in raw)
-                or (leveled and (not isinstance(level, str) or REVIEW_SEVERITIES.get(level) != raw["severity"]))
+                or (leveled and (not isinstance(level, str) or raw["severity"] not in REVIEW_SEVERITIES.get(level, ())))
                 or not isinstance(raw.get("identity"), str)
                 or not _DIGEST.match(raw["identity"])
                 or not isinstance(raw.get("source_identity"), str)
             ):
                 raise ScoreError("invalid diagnostic finding")
-            # The review severity when the set carries one, else the
-            # diagnostic severity as earlier sets give it.
+            # The review severity the set records, else the one its
+            # diagnostic severity derives.
             findings.append(
-                ObservedFinding(raw["identity"], path, side, start, end, categories.get(raw["source_identity"]), level if leveled else raw["severity"])
+                ObservedFinding(raw["identity"], path, side, start, end, categories.get(raw["source_identity"]), level if leveled else DERIVED_REVIEW_SEVERITIES[raw["severity"]])
             )
+        # Version 9 is written only for a set with findings.
+        if leveled and not findings:
+            raise ScoreError("version 9 set without findings")
         if coverage["verified_count"] != len(findings) or (status == "findings") != bool(findings):
             raise ScoreError("result status and findings disagree")
         if coverage["verified_count"] + coverage["rejected_count"] + coverage["inconclusive_count"] != coverage["candidate_count"]:

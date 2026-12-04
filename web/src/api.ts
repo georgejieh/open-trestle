@@ -541,12 +541,12 @@ export function parseRunProgressEnvelope(
   return { run, progress };
 }
 // reviewSeverities are the version 9 review severities and the diagnostic
-// severity each must carry.
-const reviewSeverities: Record<string, string> = {
-  critical: "error",
-  high: "error",
-  medium: "warning",
-  low: "information",
+// severities each may carry: a low finding is information or a hint.
+const reviewSeverities: Record<string, string[]> = {
+  critical: ["error"],
+  high: ["error"],
+  medium: ["warning"],
+  low: ["information", "hint"],
 };
 // sided admits the version 8 "side" field: present only as "base", for
 // removed lines of the base revision; absent means head lines. leveled
@@ -594,7 +594,9 @@ function parseDiagnostic(
     (leveled &&
       (typeof value.review_severity !== "string" ||
         !Object.hasOwn(reviewSeverities, value.review_severity) ||
-        reviewSeverities[value.review_severity] !== value.severity)) ||
+        !(reviewSeverities[value.review_severity] ?? []).includes(
+          value.severity,
+        ))) ||
     !nonemptyString(value.path, 1024) ||
     !integer(value.start_line, 1, 10000000) ||
     !integer(value.end_line, value.start_line as number, 10000000) ||

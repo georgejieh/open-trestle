@@ -149,6 +149,41 @@ func TestMaterializeDiagnosticSetRejectsUnavailableOrConflictingStore(t *testing
 	}
 }
 
+// A retry of a run whose first attempt stored its findings as version 5,
+// before levels were recorded, keeps that set; a set of other evidence in the
+// slot still conflicts.
+func TestMaterializeDiagnosticSetKeepsTheSetAnEarlierAttemptStored(t *testing.T) {
+	receipt, verified := verifiedSetFixture(t, "verified", gateway.RouteIndependenceDistinctProvider)
+	scope, _ := audit.NewReviewScope("tenant", "repository", "review-run")
+	coverage := exportTestCoverage(t, scope, receipt)
+	checks := []diagnostics.DeterministicCheck{exportTestCheck(t)}
+	earlier, err := exportDiagnosticSet(scope, strings.Repeat("1", 40), receipt, verified, coverage, checks, false)
+	if err != nil || earlier.SchemaVersion() != 5 || earlier.Findings()[0].RecordsReviewSeverity() {
+		t.Fatalf("earlier=(%d,%v)", earlier.SchemaVersion(), err)
+	}
+	store := diagnostics.NewMemoryStore()
+	if _, err := store.PutDiagnosticSet(context.Background(), earlier); err != nil {
+		t.Fatal(err)
+	}
+	kept, created, err := materializeTestSet(context.Background(), t, store, scope, receipt, verified)
+	if err != nil || created || kept.Identity() != earlier.Identity() || kept.SchemaVersion() != 5 {
+		t.Fatalf("retry=(%d,%t,%v)", kept.SchemaVersion(), created, err)
+	}
+
+	otherReceipt, otherVerified := verifiedSetFixture(t, "rejected", gateway.RouteIndependenceDistinctProvider)
+	other, err := exportDiagnosticSet(scope, strings.Repeat("1", 40), otherReceipt, otherVerified, exportTestCoverage(t, scope, otherReceipt), checks, false)
+	if err != nil || other.Identity() == earlier.Identity() {
+		t.Fatalf("other=%v", err)
+	}
+	conflicting := diagnostics.NewMemoryStore()
+	if _, err := conflicting.PutDiagnosticSet(context.Background(), other); err != nil {
+		t.Fatal(err)
+	}
+	if _, created, err := materializeTestSet(context.Background(), t, conflicting, scope, receipt, verified); !errors.Is(err, diagnostics.ErrSetConflict) || created {
+		t.Fatalf("set of other evidence=(%t,%v)", created, err)
+	}
+}
+
 func TestExportDiagnosticSetPreservesSourceCoverage(t *testing.T) {
 	receipt, verified := verifiedSetFixture(t, "verified", gateway.RouteIndependenceDistinctProvider)
 	scope, _ := audit.NewReviewScope("tenant", "repository", "review-run")

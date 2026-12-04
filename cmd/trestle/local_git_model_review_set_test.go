@@ -67,6 +67,7 @@ type localModelSetReceipt struct {
 		Findings         int            `json:"findings"`
 		DuplicatesMerged int            `json:"duplicates_merged"`
 		BySeverity       map[string]int `json:"by_severity"`
+		ByReviewSeverity map[string]int `json:"by_review_severity"`
 		ByCategory       map[string]int `json:"by_category"`
 	} `json:"summary"`
 	Findings []struct {
@@ -380,7 +381,7 @@ func TestRunLocalGitModelReviewAutoSpecialistsRunsAndMerges(t *testing.T) {
 		}
 		runs[member.ReviewRunID] = true
 	}
-	if len(receipt.Findings) != 1 || receipt.Summary.DuplicatesMerged != 3 || receipt.Summary.BySeverity["error"] != 1 || receipt.Summary.ByCategory["correctness"] != 1 {
+	if len(receipt.Findings) != 1 || receipt.Summary.DuplicatesMerged != 3 || receipt.Summary.BySeverity["error"] != 1 || len(receipt.Summary.ByReviewSeverity) != 1 || receipt.Summary.ByReviewSeverity["high"] != 1 || receipt.Summary.ByCategory["correctness"] != 1 {
 		t.Fatalf("merged findings=%+v summary=%+v", receipt.Findings, receipt.Summary)
 	}
 	merged := receipt.Findings[0]

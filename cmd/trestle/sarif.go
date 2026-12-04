@@ -251,12 +251,8 @@ func verifiedDiagnosticSARIFResults(findings []diagnostics.Finding) ([]sarifResu
 		if err != nil {
 			return nil, nil, err
 		}
-		properties := sarifResultProperties{EvidenceIDs: finding.EvidenceIDs()}
-		// Only a set that records review severities names them, so the
-		// SARIF of an earlier set keeps its bytes.
-		if finding.RecordsReviewSeverity() {
-			properties.ReviewSeverity = string(finding.ReviewSeverity())
-		}
+		// The recorded level, or for an earlier set the derived one.
+		properties := sarifResultProperties{EvidenceIDs: finding.EvidenceIDs(), ReviewSeverity: string(finding.ReviewSeverity())}
 		result, notification := placeVerifiedFinding(finding.Path(), finding.Side(), finding.StartLine(), finding.EndLine(), finding.HeadLine(), finding.Title()+": "+finding.Message(), sarifResult{
 			RuleID: verifiedFindingSARIFRule, Level: level,
 			Fingerprints: map[string]string{

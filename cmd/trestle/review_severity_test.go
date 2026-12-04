@@ -85,9 +85,9 @@ func TestModelReviewSARIFAddsTheReviewSeverity(t *testing.T) {
 	}
 }
 
-// Diagnostic-set SARIF names the review severity only for a set that
-// records it, so an earlier set's SARIF keeps its bytes.
-func TestDiagnosticSetSARIFNamesARecordedReviewSeverity(t *testing.T) {
+// Diagnostic-set SARIF names the recorded review severity, or for an earlier
+// set the one its diagnostic severity derives, as model-review SARIF does.
+func TestDiagnosticSetSARIFNamesTheReviewSeverity(t *testing.T) {
 	plain, err := diagnostics.NewFinding(strings.Repeat("a", 64), strings.Repeat("b", 64), "Unchecked divisor", "Divide panics on zero.", diagnostics.SeverityError, "calc.go", 4, 6, []string{strings.Repeat("c", 64)})
 	if err != nil {
 		t.Fatal(err)
@@ -99,7 +99,7 @@ func TestDiagnosticSetSARIFNamesARecordedReviewSeverity(t *testing.T) {
 	for _, test := range []struct {
 		finding diagnostics.Finding
 		want    string
-	}{{plain, ""}, {critical, "critical"}} {
+	}{{plain, "high"}, {critical, "critical"}} {
 		results, _, err := verifiedDiagnosticSARIFResults([]diagnostics.Finding{test.finding})
 		if err != nil || len(results) != 1 || results[0].Level != "error" || results[0].Properties.ReviewSeverity != test.want {
 			t.Fatalf("results=%+v err=%v, want %q", results, err, test.want)

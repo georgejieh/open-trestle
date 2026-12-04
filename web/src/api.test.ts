@@ -749,6 +749,28 @@ describe("API client", () => {
         scope,
       ).schema_version,
     ).toBe(9);
+    // A low finding may be a hint; no other level takes one.
+    const lowHint = { ...critical, severity: "hint", review_severity: "low" };
+    expect(
+      parseDiagnosticEnvelope(
+        { ...envelope, diagnostics: { ...leveled, findings: [lowHint] } },
+        scope,
+      ).schema_version,
+    ).toBe(9);
+    for (const level of ["medium", "high", "critical"]) {
+      expect(() =>
+        parseDiagnosticEnvelope(
+          {
+            ...envelope,
+            diagnostics: {
+              ...leveled,
+              findings: [{ ...lowHint, review_severity: level }],
+            },
+          },
+          scope,
+        ),
+      ).toThrow(ApiError);
+    }
     const none = { ...diagnostics.coverage, candidate_count: 0 };
     for (const forged of [
       { ...leveled, findings: [finding] },
@@ -1380,6 +1402,32 @@ describe("API client", () => {
     if (parsed.schema_version !== 7) throw new Error("unexpected schema");
     expect(parsed.deterministic?.observations).toHaveLength(1);
     expect(parsed.verified?.findings).toHaveLength(1);
+    // The final set embeds a version 9 verified part with its levels.
+    const leveled = {
+      ...verified,
+      schema_version: 9,
+      findings: verified.findings.map((finding) => ({
+        ...finding,
+        review_severity: "critical",
+      })),
+    };
+    const withV9 = parseDiagnosticEnvelope(
+      envelope({ ...root, deterministic, verified: leveled }),
+      scope,
+    );
+    if (withV9.schema_version !== 7) throw new Error("unexpected schema");
+    expect(withV9.verified?.schema_version).toBe(9);
+    expect(withV9.verified?.findings[0]?.review_severity).toBe("critical");
+    expect(() =>
+      parseDiagnosticEnvelope(
+        envelope({
+          ...root,
+          deterministic,
+          verified: { ...leveled, findings: verified.findings },
+        }),
+        scope,
+      ),
+    ).toThrow(ApiError);
     const selectedSnapshot = hex("f");
     const withDistinctV5Snapshot = parseDiagnosticEnvelope(
       envelope({
