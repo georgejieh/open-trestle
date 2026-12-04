@@ -107,8 +107,10 @@ lines shows the base commit's lines.
 | `v` | Change which findings the list shows: standard, serious or all. |
 | `Esc` | Go back to the home screen. |
 
-The list starts at the standard level, which shows the high and medium
-findings, or the first 10 findings when there are none of those. Serious shows
+The list starts at the level that `review.strictness` in the
+[review config](config.md) set for the review, else at the standard level,
+which shows the high and medium findings, or the first 10 findings when there
+are none of those. Serious shows
 only the high and medium findings, and all shows every finding. A line beside
 the findings counts those the level leaves out.
 

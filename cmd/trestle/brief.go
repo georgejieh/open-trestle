@@ -27,19 +27,21 @@ import (
 // detected from that commit, never run.
 
 func writeBriefUsage(w io.Writer) {
-	fmt.Fprintln(w, "usage: trestle brief [RECORD_ID] [--finding KEY] [--all] [--no-mask] [--directory PATH]")
+	fmt.Fprintln(w, "usage: trestle brief [RECORD_ID] [--finding KEY] [--strictness serious|standard|all | --all] [--no-mask] [--directory PATH]")
 	fmt.Fprintln(w, "       print a saved review (default: the newest) as a Markdown brief for a coding agent; it sends nothing; see docs/brief.md")
 	fmt.Fprintln(w, "       --finding KEY: only the finding with that key; --no-mask: print source excerpts without the secret scan")
+	fmt.Fprintln(w, "       --strictness: which findings to list; the default is the level the repository's config set for the review, else standard")
 }
 
 // runBrief is `trestle brief`.
 func runBrief(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	var key, directory string
+	var key, directory, strictness string
 	var all, noMask bool
 	flags := flag.NewFlagSet("trestle brief", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	flags.StringVar(&key, "finding", "", "finding")
 	flags.StringVar(&directory, "directory", "", "directory")
+	flags.StringVar(&strictness, "strictness", "", "strictness")
 	flags.BoolVar(&all, "all", false, "all")
 	flags.BoolVar(&noMask, "no-mask", false, "no-mask")
 	var records []string
@@ -62,6 +64,17 @@ func runBrief(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 	if len(records) > 1 {
 		fmt.Fprintln(stderr, "trestle brief: give at most one record ID.")
 		writeBriefUsage(stderr)
+		return 2
+	}
+	strictnessSet := false
+	flags.Visit(func(f *flag.Flag) { strictnessSet = strictnessSet || f.Name == "strictness" })
+	level, ok := diagnostics.ParseStrictness(strictness)
+	switch {
+	case strictnessSet && !ok:
+		fmt.Fprintln(stderr, "trestle brief: --strictness must be serious, standard or all.")
+		return 2
+	case strictnessSet && all && level != diagnostics.StrictnessAll:
+		fmt.Fprintln(stderr, "trestle brief: --all is the same as --strictness all, so it cannot be combined with --strictness "+level.String()+".")
 		return 2
 	}
 	checkout, err := findRepositoryCheckout(ctx)
@@ -103,7 +116,11 @@ func runBrief(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 	} else {
 		review.Findings = standingFindings(record)
 	}
-	level := diagnostics.StrictnessStandard
+	// Without a flag, the level is the one the repository's config set for
+	// the review.
+	if !strictnessSet {
+		level, _ = diagnostics.ParseStrictness(record.Review.Strictness)
+	}
 	if all {
 		level = diagnostics.StrictnessAll
 	}

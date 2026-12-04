@@ -9,7 +9,6 @@ import (
 	"github.com/georgejieh/open-trestle/internal/evidence"
 	memorycore "github.com/georgejieh/open-trestle/internal/memory"
 	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/internal/sourceoutput"
 )
 
 const (
@@ -19,7 +18,7 @@ const (
 	maximumIntentTotalBytes      = 16 << 10
 )
 
-// baseContextFiles is one fixed list of base-tree files supplied as
+// baseContextFiles is one fixed list of policy-tree files supplied as
 // repository_context, with its own bounds. Intent documents have a budget
 // separate from instruction files so neither crowds out the other.
 type baseContextFiles struct {
@@ -33,22 +32,23 @@ type baseContextFiles struct {
 // changed-source coverage.
 func repositoryInstructionReason(reason string) string { return "repository_instruction_" + reason }
 
-// appendRepositoryInstructionCandidates adds the base tree's instruction files,
-// then its first project intent documents (up to
-// review.MaxDeclaredIntentDocuments), as bounded repository_context sources.
-// Both follow the same rules and omission reasons. A pull request author
-// controls the head tree, so a head edit to either must never steer review: the
-// edit is already a changed_hunk source and is reviewed as code. A base file is
-// used only when the head holds byte-identical content (equal digest and size),
-// so the source binds identically to the immutable head snapshot that every
-// later readback checks. A base file that the head changed or deleted is
-// recorded as repository_instruction_changed, and an intent document past the
-// count bound as repository_instruction_candidate_limit. A file absent from the
-// base, including every file against an empty base, contributes nothing.
-// Sources are repository-controlled data and advisory only: the model contract
-// still treats all source content as untrusted data that cannot override
+// appendRepositoryInstructionCandidates adds the instruction files of the tree
+// they are read from (the policy tree, else the base tree), then its first
+// project intent documents (up to review.MaxDeclaredIntentDocuments), as
+// bounded repository_context sources. Both follow the same rules and omission
+// reasons. A pull request author controls the head tree, so a head edit to
+// either must never steer review: the edit is already a changed_hunk source
+// and is reviewed as code. A tree file is used only when the head holds
+// byte-identical content (equal digest and size), so the source binds
+// identically to the immutable head snapshot that every later readback
+// checks. A tree file that the head changed or deleted is recorded as
+// repository_instruction_changed, and an intent document past the count bound
+// as repository_instruction_candidate_limit. A file absent from the tree,
+// including every file against an empty tree, contributes nothing. Sources
+// are repository-controlled data and advisory only: the model contract still
+// treats all source content as untrusted data that cannot override
 // instructions.
-func appendRepositoryInstructionCandidates(base []sourceoutput.FileReference, contents map[string][]byte, scope memorycore.Scope, candidates []review.ContextSource, omissions []review.ContextSourceOmission) ([]review.ContextSource, []review.ContextSourceOmission, controlplane.RunFailure) {
+func appendRepositoryInstructionCandidates(tree []treeFile, contents map[string][]byte, scope memorycore.Scope, candidates []review.ContextSource, omissions []review.ContextSourceOmission) ([]review.ContextSource, []review.ContextSourceOmission, controlplane.RunFailure) {
 	omit := func(filePath string, start, end int, reason string) controlplane.RunFailure {
 		omission, err := review.NewContextSourceOmission(filePath, start, end, repositoryInstructionReason(reason))
 		if err != nil {
@@ -57,9 +57,9 @@ func appendRepositoryInstructionCandidates(base []sourceoutput.FileReference, co
 		omissions = append(omissions, omission)
 		return 0
 	}
-	baseFiles := make(map[string]sourceoutput.FileReference, len(base))
-	for _, reference := range base {
-		baseFiles[reference.Path()] = reference
+	treeFiles := make(map[string]treeFile, len(tree))
+	for _, file := range tree {
+		treeFiles[file.path] = file
 	}
 	instructionPaths := review.RepositoryInstructionPaths()
 	for _, set := range []baseContextFiles{
@@ -68,8 +68,8 @@ func appendRepositoryInstructionCandidates(base []sourceoutput.FileReference, co
 	} {
 		used, files := 0, 0
 		for _, filePath := range set.paths {
-			baseFile, inBase := baseFiles[filePath]
-			if !inBase || baseFile.SizeBytes() == 0 {
+			policyFile, inTree := treeFiles[filePath]
+			if !inTree || policyFile.size == 0 {
 				continue
 			}
 			content, inHead := contents[filePath]
@@ -77,7 +77,7 @@ func appendRepositoryInstructionCandidates(base []sourceoutput.FileReference, co
 			switch {
 			case !scope.AllowsPath(filePath):
 				failure = omit(filePath, 0, 0, "path_not_authorized")
-			case !inHead || !sameBaseContent(baseFile, filePath, content):
+			case !inHead || !sameTreeContent(policyFile, content):
 				failure = omit(filePath, 0, 0, "changed")
 			case !isFallbackText(content):
 				failure = omit(filePath, 0, 0, "unsupported_content")
@@ -101,14 +101,14 @@ func appendRepositoryInstructionCandidates(base []sourceoutput.FileReference, co
 	return candidates, omissions, 0
 }
 
-// sameBaseContent reports whether head content is byte-identical to the base
-// file reference, by the same digest the source snapshot recorded.
-func sameBaseContent(base sourceoutput.FileReference, filePath string, content []byte) bool {
-	if len(content) != base.SizeBytes() {
+// sameTreeContent reports whether head content is byte-identical to the tree
+// file, by the digest the source snapshot records.
+func sameTreeContent(tree treeFile, content []byte) bool {
+	if len(content) != tree.size {
 		return false
 	}
-	file, err := evidence.NewRepositoryFile(filePath, content)
-	return err == nil && file.Digest() == base.Digest()
+	file, err := evidence.NewRepositoryFile(tree.path, content)
+	return err == nil && file.Digest() == tree.digest
 }
 
 // fitRepositoryInstructionCandidates keeps only the instruction sources that the

@@ -374,7 +374,7 @@ func TestLocalModelSessionCapacityAndTimingRemainBounded(t *testing.T) {
 }
 
 func TestLocalModelSessionCannotReceiveForgeOrCustomHandlerCapabilities(t *testing.T) {
-	allowed := map[string]bool{"TenantID": true, "RepositoryID": true, "Repository": true, "ObjectsRoot": true, "ObjectStoreProfile": true, "ObjectAlgorithm": true, "Inventory": true, "Policy": true, "Egress": true, "Credentials": true, "Clock": true, "Timeout": true, "ArtifactCapacity": true, "RenewalInterval": true, "Retention": true, "RetainedMemoryInput": true, "GenerationSanitizer": true, "VerificationSanitizer": true, "ModelHTTPClient": true, "ModelHTTPClientIdentity": true, "IndexContext": true, "Scanner": true, "CheckRuns": true, "AnswerRetry": true, "Progress": true, "ReviewerNote": true, "Tokens": true, "BudgetTokens": true, "ModelCheckFrameworks": true}
+	allowed := map[string]bool{"TenantID": true, "RepositoryID": true, "Repository": true, "ObjectsRoot": true, "ObjectStoreProfile": true, "ObjectAlgorithm": true, "Inventory": true, "Policy": true, "Egress": true, "Credentials": true, "Clock": true, "Timeout": true, "ArtifactCapacity": true, "RenewalInterval": true, "Retention": true, "RetainedMemoryInput": true, "GenerationSanitizer": true, "VerificationSanitizer": true, "ModelHTTPClient": true, "ModelHTTPClientIdentity": true, "IndexContext": true, "Scanner": true, "CheckRuns": true, "AnswerRetry": true, "Progress": true, "ReviewerNote": true, "Tokens": true, "BudgetTokens": true, "ModelCheckFrameworks": true, "PolicyTree": true}
 	options := reflect.TypeOf(localreview.SessionOptions{})
 	// The policy-approved transport is a plain identity-bound HTTP client, not a handler.
 	if field, ok := options.FieldByName("ModelHTTPClient"); !ok || field.Type != reflect.TypeOf((*http.Client)(nil)) {
@@ -425,6 +425,10 @@ func TestLocalModelSessionCannotReceiveForgeOrCustomHandlerCapabilities(t *testi
 	// The check frameworks only name the test frameworks a check may be written for.
 	if frameworks, ok := options.FieldByName("ModelCheckFrameworks"); !ok || frameworks.Type != reflect.TypeOf([]string(nil)) {
 		t.Fatal("model check frameworks option must remain a list of names")
+	}
+	// The policy tree only names a commit of the session's repository.
+	if tree, ok := options.FieldByName("PolicyTree"); !ok || tree.Type != reflect.TypeOf(evidence.RevisionIdentity{}) {
+		t.Fatal("policy tree option must remain a commit identity")
 	}
 	for i := 0; i < options.NumField(); i++ {
 		field := options.Field(i)

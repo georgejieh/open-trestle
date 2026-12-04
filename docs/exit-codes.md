@@ -19,7 +19,7 @@ the saved setup, and returns its code.
 | `0` | Never by default, even when the review finds nothing, because a completed review is not a clearance. Only an [exit-code policy](#exit-code-policy) returns `0`. |
 | `4` | The result is blocked: a confirmed medium, high or critical finding, a test regression the [repository checks](repository-checks.md) proved (also when the model review failed), or a policy or resource refusal (a provider refused the request, a limit was reached, or a spending limit stopped the review). |
 | `3` | The result is inconclusive: only low-severity or pre-existing findings (advisory), no candidates, incomplete coverage, an unsupported source, or a canceled review. For `trestle review` alone, also when nothing was sent because there is no setup (run `trestle init`), no earlier commit to compare with, or no API key (run `trestle keys set NAME`). |
-| `2` | Invalid usage, for example an unknown `--format` or a `--base` that is not a commit. |
+| `2` | Invalid usage, for example an unknown `--format` or a `--base` that is not a commit. For `trestle review`, also an invalid [review config](config.md), or one that lists `checks`; nothing is sent. |
 | `1` | The run failed (for example, a model reply could not be accepted or a provider failed temporarily), or the result could not be written. |
 
 A review set (`--specialists`) merges the results of its members. Its exit code
@@ -62,7 +62,7 @@ nothing about whether the review ran, so read the SARIF or the JSON `status`.
 | `0` | The brief was printed. |
 | `4` | The setup cannot be used. |
 | `3` | There is no setup or no saved review yet. |
-| `2` | Invalid usage: an unknown review or key, more than one review, an unknown flag, or a folder outside a Git checkout. |
+| `2` | Invalid usage: an unknown review or key, more than one review, an unknown flag or `--strictness` level, or a folder outside a Git checkout. |
 | `1` | The brief could not be written. |
 
 `trestle review --format brief` returns the code of `trestle review`.
@@ -72,7 +72,7 @@ nothing about whether the review ran, so read the SARIF or the JSON `status`.
 | Code | Meaning |
 | --- | --- |
 | `0` | Setup is ready and the review was declined, the first review finished with `findings` or `no_candidates`, or `HEAD` is the only commit, so there was no change to review yet. |
-| `3` | Something must be fixed before a review can run, or the review was incomplete or canceled. |
+| `3` | Something must be fixed before a review can run, such as an invalid [review config](config.md), or the review was incomplete or canceled. |
 | `4` | A declaration was declined, setup or a setup check refused (for example, the scanner check of a build that pins no secret scan helper, which keeps the setup), or the review was refused. |
 | `2` | A missing or invalid answer, `--base` or `--head` (setup takes no commits), a repository with no commits yet, end of input, or three unusable answers in a row. With `--no-input`, every missing flag is listed. |
 | `1` | An internal error, or the first review failed. |
@@ -111,6 +111,7 @@ The first review inside `trestle init` uses these codes, not the table for
 
 | Command | Codes |
 | --- | --- |
+| `trestle config check` | `0` for a valid config or none; `2` for an invalid config, one that lists `checks`, or a bad usage; `1` when the file cannot be read. See [the review config](config.md#trestle-config-check). |
 | `trestle checks on`, `off`, `status` | `0`; `2` for a bad usage or when the folder is not inside a Git checkout; `3` when the repository has no setup yet; `4` when the answer could not be saved. |
 | `trestle index build`, `status`, `query` | `0`; `1` for a failure; `2` for a bad usage or a `--commit` that does not resolve. |
 | `trestle profile`, `trestle codebase` | The same as `trestle index`. |

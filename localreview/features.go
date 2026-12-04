@@ -3,6 +3,8 @@ package localreview
 import (
 	"context"
 	"errors"
+	"maps"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -36,7 +38,7 @@ var ErrChangeFeaturesUnavailable = errors.New("local review change features unav
 // The change model records changed head-line ranges, not deleted-line counts,
 // so AddedLines is the number of changed head lines and DeletedLines is zero.
 // Declared style comes from the base tree's root-level style configuration
-// files (see baseStyleConfigFiles). Files are added in path order while the
+// files (see styleConfigFiles). Files are added in path order while the
 // change-features document stays within agentprofile.MaxChangeFeaturesBytes; a
 // file that does not fit is skipped whole. unreadStyleConfig lists, in path
 // order, every recognized base style configuration file that was not supplied:
@@ -88,7 +90,7 @@ func (s *Session) ChangeFeatures(ctx context.Context, prepared runtimecatalog.Pr
 			}
 		}
 	}
-	configFiles, unread, err := s.baseStyleConfigFiles(ctx, scope, recorded.base, now)
+	configFiles, unread, err := s.styleConfigFiles(ctx, scope, recorded.base, now)
 	if err != nil {
 		return agentprofile.ChangeFeatures{}, nil, ErrChangeFeaturesUnavailable
 	}
@@ -237,7 +239,7 @@ func (s *Session) readRecordedChange(ctx context.Context, scope audit.ReviewScop
 }
 
 // styleAdvice derives a direct review's style advice from its recorded change
-// model and the style its base tree declares (see baseStyleConfigFiles).
+// model and the style its base tree declares (see styleConfigFiles).
 // Removed files are not counted. A language that an unread base style
 // configuration file could govern is withheld, because its declared style is
 // unknown; every other language is still recommended. changeID is the change
@@ -255,7 +257,7 @@ func (s *Session) styleAdvice(ctx context.Context, scope audit.ReviewScope, chan
 	if err != nil {
 		return unavailable
 	}
-	configFiles, unread, err := s.baseStyleConfigFiles(ctx, scope, recorded.base, now)
+	configFiles, unread, err := s.styleConfigFiles(ctx, scope, recorded.base, now)
 	if err != nil {
 		return unavailable
 	}
@@ -281,20 +283,24 @@ func (s *Session) styleAdvice(ctx context.Context, scope audit.ReviewScope, chan
 	return advice.Record(len(unread))
 }
 
-// baseStyleConfigFiles reads the style configuration files that declare the
-// style a change is reviewed against. They come from the base tree (the
-// default-branch side), never the head: a change's author controls the head, so
-// a head edit to a style configuration must not decide which style that same
-// change is reviewed against; the edit is reviewed as code. As for repository
-// instruction files, only root-level files are read, and only names that
-// declared-style detection recognizes. Content comes from the base file
-// artifacts the source task already recorded, so there is no new Git read.
+// styleConfigFiles reads the style configuration files that declare the
+// style a change is reviewed against. They come from the policy tree when the
+// session has one, else from the base tree (the default-branch side), never
+// the head: a change's author controls the head, so a head edit to a style
+// configuration must not decide which style that same change is reviewed
+// against; the edit is reviewed as code. As for repository instruction files,
+// only root-level files are read, and only names that declared-style detection
+// recognizes. Base content comes from the base file artifacts the source task
+// already recorded, so there is no new Git read.
 //
 // A file larger than agentprofile.MaxConfigFileBytes, not valid UTF-8, or
 // beyond the first agentprofile.MaxConfigFiles readable files (in path order) is
 // skipped whole, never truncated, and its path is returned as unread, in path
 // order.
-func (s *Session) baseStyleConfigFiles(ctx context.Context, scope audit.ReviewScope, baseArtifact artifact.Artifact, at time.Time) (files []agentprofile.ConfigFile, unread []string, err error) {
+func (s *Session) styleConfigFiles(ctx context.Context, scope audit.ReviewScope, baseArtifact artifact.Artifact, at time.Time) (files []agentprofile.ConfigFile, unread []string, err error) {
+	if s.options.PolicyTree != (evidence.RevisionIdentity{}) {
+		return s.policyStyleConfigFiles(ctx)
+	}
 	base, err := sourcehandler.ParseSnapshotArtifact(baseArtifact)
 	if err != nil {
 		return nil, nil, err
@@ -317,6 +323,26 @@ func (s *Session) baseStyleConfigFiles(ctx context.Context, scope audit.ReviewSc
 			files = append(files, agentprofile.ConfigFile{Path: reference.Path(), Content: string(content)})
 		} else {
 			unread = append(unread, reference.Path())
+		}
+		clear(content)
+	}
+	return files, unread, nil
+}
+
+// policyStyleConfigFiles is styleConfigFiles for the policy tree, read from
+// the session's verified Git object store.
+func (s *Session) policyStyleConfigFiles(ctx context.Context) (files []agentprofile.ConfigFile, unread []string, err error) {
+	contents, err := s.objectStore.ReadTreeFiles(ctx, s.options.PolicyTree, []string{""}, agentprofile.IsStyleConfigFile)
+	if err != nil {
+		return nil, nil, err
+	}
+	paths := slices.Sorted(maps.Keys(contents))
+	for _, filePath := range paths {
+		content := contents[filePath]
+		if len(files) == agentprofile.MaxConfigFiles || len(content) > agentprofile.MaxConfigFileBytes || !utf8.Valid(content) {
+			unread = append(unread, filePath)
+		} else {
+			files = append(files, agentprofile.ConfigFile{Path: filePath, Content: string(content)})
 		}
 		clear(content)
 	}

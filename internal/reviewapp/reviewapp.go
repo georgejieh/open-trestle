@@ -158,6 +158,9 @@ type Review struct {
 	CostKnown    bool   `json:"cost_known"`
 	// Note is the reviewer's note the review sent, if any.
 	Note string `json:"note,omitempty"`
+	// Strictness is the level the repository's config set as the default
+	// for listing the findings: serious or all, or empty for standard.
+	Strictness string `json:"strictness,omitempty"`
 }
 
 // Record is a review kept in the repository's review history, with the
