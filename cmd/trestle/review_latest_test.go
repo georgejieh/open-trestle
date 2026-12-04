@@ -309,11 +309,6 @@ func TestDefaultBaseFollowsTheSelectedHead(t *testing.T) {
 	if code != 0 || choice.base != fork || choice.label != "merge base with main" || choice.head != "refs/heads/feature" || choice.kind != reviewKindBranch || choice.reason != "" {
 		t.Fatalf("review --head feature: %+v (exit %d, %s), want base %s, not main %s", choice, code, problem, fork, main)
 	}
-	// The wizard proposes the same base for --head.
-	result := runInitScript(t, repo, []string{"--no-input", "--directory", filepath.Join(t.TempDir(), "setup"), "--head", "refs/heads/feature"})
-	if !strings.Contains(result.stdout, "Base:       "+initShort(fork)+"  (merge base with main)") {
-		t.Fatalf("init --head feature proposed another base than %s:\n%s\n%s", initShort(fork), result.stdout, result.stderr)
-	}
 	// On the default branch with unpushed commits, origin's copy is the base
 	// when that branch is selected by name too.
 	checkoutGit(t, repo, "update-ref", "refs/remotes/origin/main", fork)
@@ -718,6 +713,55 @@ func TestLatestReviewCommandSetsTheCommits(t *testing.T) {
 		if strings.Contains(command, "old-") || strings.Count(command, "--base new-base") != 1 || strings.Count(command, "--head new-head") != 1 || strings.Count(command, "--base") != 1 || strings.Count(command, "--head") != 1 {
 			t.Fatalf("%s: %s", name, command)
 		}
+	}
+}
+
+// trestle init saves the review command without commits. It loads as the
+// setup's template, which `local-git model-review` alone does not run, and
+// trestle review reviews the latest change with it.
+func TestInitSavesTheReviewCommandWithoutCommits(t *testing.T) {
+	checkout := latestChangeCheckout(t)
+	dir := latestChangeSetup(t, checkout)
+	command := savedReviewCommand(t, dir)
+	if len(command) < 4 || slices.Contains(command, "--base") || slices.Contains(command, "--head") {
+		t.Fatalf("saved review command %v", command)
+	}
+	if _, _, _, _, err := parseLocalModelReview(command[3:]); err == nil {
+		t.Fatal("local-git model-review accepted a command without commits")
+	}
+	if _, _, err := parseModelReviewTemplate(command[3:]); err != nil {
+		t.Fatalf("the saved template does not load: %v", err)
+	}
+	transport := latestFixtureTransport(t)
+	code, stdout, stderr := runReviewCommand(t, checkout)
+	if code != 4 || len(transport.requests) != 2 || !strings.HasPrefix(stdout, "status: findings\n") {
+		t.Fatalf("trestle review: exit=%d requests=%v\nstdout:\n%s\nstderr:\n%s", code, transport.requests, stdout, stderr)
+	}
+}
+
+// A setup saved with --base and --head, as earlier versions saved every
+// setup, still loads, and trestle review replaces its commits.
+func TestReviewUsesASetupSavedWithCommits(t *testing.T) {
+	keyStoreForTest(t)
+	clearSessionKeys(t)
+	spendingTestStore(t)
+	remoteScannerInstalled(t)
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("OPEN_TRESTLE_PROVIDER_REMOTE_TEST", remoteTestKey)
+	args, dir := remoteBootstrapArgs(t, "ollama-cloud")
+	checkout := args[slices.Index(args, "--checkout")+1]
+	remoteBootstrapInvoke(t, args, 0)
+	repo, err := loadRepositorySetup(t.Context(), checkout, dir)
+	if err != nil || !slices.Contains(repo.template, "--base") || !slices.Contains(repo.template, "--head") {
+		t.Fatalf("setup with commits: %v %v", repo.template, err)
+	}
+	transport := latestFixtureTransport(t)
+	code, stdout, stderr := runReviewCommand(t, checkout, "--directory", dir, "--no-checks")
+	if code != 4 || len(transport.requests) != 2 || !strings.HasPrefix(stdout, "status: findings\n") {
+		t.Fatalf("trestle review: exit=%d requests=%v\nstdout:\n%s\nstderr:\n%s", code, transport.requests, stdout, stderr)
+	}
+	if review, ok := readLastReview(dir); !ok || review.Head != checkoutGit(t, checkout, "rev-parse", "HEAD") {
+		t.Fatalf("last review %+v", review)
 	}
 }
 

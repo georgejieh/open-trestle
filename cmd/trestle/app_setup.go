@@ -52,13 +52,13 @@ type setupAnswer struct {
 }
 
 // A new provider ends every answer but these.
-var setupGeneralAnswers = []string{"base", "head", "anyway", "checks"}
+var setupGeneralAnswers = []string{"anyway", "checks"}
 
 var setupAnswers = func() map[string]setupAnswer {
 	local, openRouter, openCode := []string{"local"}, []string{"openrouter"}, []string{"opencode-go"}
 	limits := []string{"context-tokens", "output-tokens", "without-zdr", "input-micro-usd-per-million-tokens", "output-micro-usd-per-million-tokens"}
 	answers := map[string]setupAnswer{
-		"provider": {}, "base": {}, "head": {}, "anyway": {}, "checks": {}, "spending-limit": {}, "per-token": {},
+		"provider": {}, "anyway": {}, "checks": {}, "spending-limit": {}, "per-token": {},
 		"endpoint":              {providers: local, ends: append([]string{"generation-model", "verification-endpoint", "verification-model", "local-key"}, limits...)},
 		"verification-endpoint": {providers: local, ends: append([]string{"verification-model", "local-key"}, limits...)},
 		"local-key":             {providers: local},
@@ -236,7 +236,7 @@ func (s *setupSession) runProvider(w *initWizard) error {
 	// The servers on this machine are looked for before a pick, so that the
 	// first step shows them. No request leaves the machine before one.
 	s.form.servers(w.ctx)
-	if err := w.stepSelection(); err != nil {
+	if err := w.sourcePreflight(); err != nil {
 		return err
 	}
 	if s.answers["provider"] == "" {
@@ -623,13 +623,6 @@ func (s *setupSession) Save(probe bool) error {
 	ctx, cancel := s.saving()
 	defer cancel()
 	w.ctx = ctx
-	if source, problem := w.resolvePair(w.a.base, w.a.head); problem != "" || source != w.a.source {
-		s.run(5)
-		if s.problem == nil {
-			s.problem = &reviewapp.SetupProblem{Text: "The commits to compare changed while this setup was open. Nothing was saved. Check them again, then save."}
-		}
-		return nil
-	}
 	// A setup made meanwhile, such as by trestle init in a terminal, stays.
 	found, err := w.existingSetup()
 	if err == nil && found {

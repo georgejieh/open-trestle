@@ -119,6 +119,14 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Changed
 
+- Setup no longer chooses what to review. `trestle init` and the setup in the web UI ask for no
+  commits and save the review command without them, and `trestle review` picks the change on each
+  run. Setup works in a repository whose only commit is `HEAD`, on a branch with no remote, and on a
+  detached `HEAD`; there, the first review says there is no change yet and to run `trestle review`
+  later. `trestle init` refuses `--base` and `--head` with a usage error. `trestle setup bootstrap
+  init` makes them optional in the direct-review scope and for remote providers, and then checks
+  that `HEAD`'s commit can be read. Setups saved with commits keep working. See
+  [getting started](docs/getting-started.md#what-the-wizard-asks).
 - `trestle review` chooses what to review and says why: the branch when `HEAD` has commits since
   its merge base with the default branch, otherwise the last commit. On the tip of the default
   branch, or with no `main` or `master`, it reviews the last commit instead of stopping. `--branch`,

@@ -340,7 +340,7 @@ func TestInitMenusGoBackToEarlierAnswers(t *testing.T) {
 		"n" + // no per-token charge
 		"y" + // confirm the summary
 		"n" // no first review
-	result := runInitScript(t, checkout, []string{"--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review", "--credential-env", "OPEN_TRESTLE_PROVIDER_REMOTE_TEST"}, keys)
+	result := runInitScript(t, checkout, []string{"--directory", dir, "--credential-env", "OPEN_TRESTLE_PROVIDER_REMOTE_TEST"}, keys)
 	if result.code != initExitDone {
 		t.Fatalf("exit=%d\n%s\n%s", result.code, result.stdout, result.stderr)
 	}

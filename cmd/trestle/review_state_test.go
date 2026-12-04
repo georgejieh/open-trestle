@@ -40,7 +40,7 @@ func reviewStateFolderFor(t *testing.T, checkout string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, repository, _, _, err := parseLocalModelReview(repo.template)
+	_, repository, err := parseModelReviewTemplate(repo.template)
 	if err != nil {
 		t.Fatal(err)
 	}

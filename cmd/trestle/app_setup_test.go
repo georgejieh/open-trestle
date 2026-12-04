@@ -219,13 +219,14 @@ func (p *setupPage) begin() {
 	p.read(p.send(http.MethodPost, "/api/setup", nil, http.StatusOK))
 }
 
-// setupCommits answers the fixture's commits: it has no default branch.
-func (p *setupPage) setupCommits(provider string) {
+// pickProvider answers the provider on the first step, which asks for no
+// commits.
+func (p *setupPage) pickProvider(provider string) {
 	p.t.Helper()
-	if base := p.question("base"); !base.Missing || p.state.Step != 1 {
-		p.t.Fatalf("no commits are asked for: %+v", p.state.Questions)
+	if base := p.question("base"); base.Name != "" || p.state.Step != 1 {
+		p.t.Fatalf("commits are asked for: %+v", p.state.Questions)
 	}
-	p.answer(1, map[string]string{"base": "base", "head": "review", "provider": provider})
+	p.answer(1, map[string]string{"provider": provider})
 	p.at(1)
 }
 
@@ -252,7 +253,7 @@ func TestWebSetupSavesWhatTheWizardSaves(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	var stdout, stderr bytes.Buffer
 	script := strings.NewReader("1\nvendor/generator\nother/verifier\n20\n\nn\n")
-	if code := runInitWithClock(t.Context(), []string{"--base", "refs/heads/base", "--head", "refs/heads/review"}, script, &stdout, &stderr, clock); code != initExitDone {
+	if code := runInitWithClock(t.Context(), nil, script, &stdout, &stderr, clock); code != initExitDone {
 		t.Fatalf("init exit=%d\n%s\n%s", code, stdout.String(), stderr.String())
 	}
 	wizard := setupFiles(t, defaultSetupDirectory(page.checkout))
@@ -264,7 +265,7 @@ func TestWebSetupSavesWhatTheWizardSaves(t *testing.T) {
 	if len(fake.requests) != requests {
 		t.Fatal("setup sent a request before a provider was picked")
 	}
-	page.setupCommits("openrouter")
+	page.pickProvider("openrouter")
 	if len(fake.requests) != requests || page.state.Destination != "Each review scans the selected source for secrets, then sends it to OpenRouter." || page.state.Key.Set != "from the environment" {
 		t.Fatalf("step 1: %d requests, %+v", len(fake.requests), page.state)
 	}
@@ -340,7 +341,7 @@ func TestWebSetupKeepsTheKeyToItself(t *testing.T) {
 
 	page.begin()
 	page.send(http.MethodPost, "/api/setup/key", page.form(map[string]any{"key": remoteTestKey}), http.StatusBadRequest)
-	page.setupCommits("openrouter")
+	page.pickProvider("openrouter")
 	if page.state.Key == nil || page.state.Key.Set != "" || page.state.Key.Entered != 0 {
 		t.Fatalf("key %+v", page.state.Key)
 	}
@@ -376,7 +377,7 @@ func TestWebSetupKeepsTheKeyToItself(t *testing.T) {
 	page.do("key", map[string]any{"key": remoteTestKey})
 	page.cancel()
 	page.begin()
-	page.setupCommits("openrouter")
+	page.pickProvider("openrouter")
 	if page.state.Key.Entered != 0 {
 		t.Fatal("the key outlived its session")
 	}
@@ -411,7 +412,7 @@ func TestWebSetupWithAKeyInTheEnvironment(t *testing.T) {
 	t.Setenv("OPEN_TRESTLE_PROVIDER_OPENROUTER", remoteTestKey)
 	page := setupPageFor(t, remoteBootstrapCheckout(t), systemSetupClock{})
 	page.begin()
-	page.setupCommits("openrouter")
+	page.pickProvider("openrouter")
 	page.send(http.MethodPost, "/api/setup/key", page.form(map[string]any{"key": remoteTestKey}), http.StatusBadRequest)
 	store, _ := providerCredentialDirectory()
 	initAssertAbsent(t, store)
@@ -431,7 +432,7 @@ func TestWebSetupReportsWhatCouldNotBeSaved(t *testing.T) {
 	providerCredentialDirectory = func() (string, error) { return blocked, nil }
 	t.Cleanup(func() { providerCredentialDirectory = previous })
 	page.begin()
-	page.setupCommits("ollama-cloud")
+	page.pickProvider("ollama-cloud")
 	if page.state.Hint == nil || !slices.Equal(page.state.Hint.Commands, []string{"ollama signin"}) || len(page.state.Routes) != 0 {
 		t.Fatalf("hint %+v", page.state.Hint)
 	}
@@ -465,7 +466,7 @@ func TestWebSetupAsksWhatTheModelListDoesNotSay(t *testing.T) {
 	calls := initFakeModelList(t, "gemma4:31b", "qwen3.5:397b", "qwen3-coder:7b")
 	page := setupPageFor(t, remoteBootstrapCheckout(t), systemSetupClock{})
 	page.begin()
-	page.setupCommits("ollama-cloud")
+	page.pickProvider("ollama-cloud")
 	if len(*calls) != 0 {
 		t.Fatalf("read %v before the models step", *calls)
 	}
@@ -536,7 +537,7 @@ func TestWebSetupWithoutZeroDataRetentionNeedsConsent(t *testing.T) {
 	fakeOpenRouter(t, initOpenRouterModels()...)
 	page := setupPageFor(t, remoteBootstrapCheckout(t), systemSetupClock{})
 	page.begin()
-	page.setupCommits("openrouter")
+	page.pickProvider("openrouter")
 	page.answer(5, map[string]string{"generation-model": "vendor/generator", "verification-model": fakeORNoZDR.id})
 	consent := page.question("without-zdr")
 	if page.state.Step != 2 || !consent.Missing || consent.Kind != "yesno" || !page.says(fakeORNoZDR.id+" has no zero-data-retention endpoint on OpenRouter.") {
@@ -562,7 +563,7 @@ func TestWebSetupReadsAFailedModelListAgainOnRequest(t *testing.T) {
 	fake.models = ""
 	page := setupPageFor(t, remoteBootstrapCheckout(t), systemSetupClock{})
 	page.begin()
-	page.setupCommits("openrouter")
+	page.pickProvider("openrouter")
 	page.answer(2, nil)
 	page.at(2)
 	if len(page.state.Finder) != 0 || !page.says("Could not read OpenRouter's API") {
@@ -598,7 +599,7 @@ func TestWebSetupOfLocalServers(t *testing.T) {
 	checkout, generation, verification, f := initLocalModelServers(t, false)
 	page := setupPageFor(t, checkout, systemSetupClock{})
 	page.begin()
-	page.setupCommits("local")
+	page.pickProvider("local")
 	if len(page.state.Servers) != len(initLocalServers) || page.state.Servers[0].Models != 0 || !page.question("endpoint").Missing {
 		t.Fatalf("servers %+v", page.state.Servers)
 	}
@@ -656,7 +657,7 @@ func TestWebSetupThroughASignedInOllama(t *testing.T) {
 	}
 	page := setupPageFor(t, remoteBootstrapCheckout(t), systemSetupClock{})
 	page.begin()
-	page.setupCommits("ollama-cloud")
+	page.pickProvider("ollama-cloud")
 	if len(page.state.Routes) != 2 || page.state.Hint != nil {
 		t.Fatalf("routes %+v", page.state.Routes)
 	}
@@ -700,7 +701,7 @@ func TestWebSetupOfOpenCodeGoNeedsEvidence(t *testing.T) {
 	pages := initFakeEvidence(t, map[string]string{"https://evidence.fixture.invalid/broker": "redirect:https://evidence.fixture.invalid/moved", "https://evidence.fixture.invalid/moved": "broker terms"})
 	page := setupPageFor(t, remoteBootstrapCheckout(t), systemSetupClock{})
 	page.begin()
-	page.setupCommits("opencode-go")
+	page.pickProvider("opencode-go")
 	page.answer(5, map[string]string{"generation-model": "vendor/generator", "verification-model": "other/verifier", "context-tokens": "128000", "output-tokens": "8192"})
 	page.at(5)
 	if len(page.state.Declarations) != 0 || !page.question("broker-evidence-url").Missing || page.question("broker-evidence-url").Kind != "evidence" || page.question("account-evidence-url").Kind != "text" {
@@ -758,7 +759,7 @@ func TestWebSetupOfOpenCodeGoNeedsEvidence(t *testing.T) {
 // savedSetup makes a setup in a terminal and returns its folder.
 func savedSetup(t *testing.T, page *setupPage) string {
 	t.Helper()
-	result := runInitScriptAsIs(t, page.checkout, []string{"--no-input", "--base", "refs/heads/base", "--head", "refs/heads/review", "--provider", "ollama-cloud", "--generation-model", "gemma4:31b", "--verification-model", "qwen3.5:397b", "--context-tokens", "128000", "--output-tokens", "8192", "--input-micro-usd-per-million-tokens", "0", "--output-micro-usd-per-million-tokens", "0", "--max-cost-micro-usd", "0", "--declare-remote-route"})
+	result := runInitScriptAsIs(t, page.checkout, []string{"--no-input", "--provider", "ollama-cloud", "--generation-model", "gemma4:31b", "--verification-model", "qwen3.5:397b", "--context-tokens", "128000", "--output-tokens", "8192", "--input-micro-usd-per-million-tokens", "0", "--output-micro-usd-per-million-tokens", "0", "--max-cost-micro-usd", "0", "--declare-remote-route"})
 	dir := defaultSetupDirectory(page.checkout)
 	if !setupExists(dir) {
 		t.Fatalf("exit=%d\n%s\n%s", result.code, result.stdout, result.stderr)
@@ -818,7 +819,7 @@ func TestWebSetupChangesASavedSetup(t *testing.T) {
 	if page.state.Provider != "" || page.state.Current != "ollama-cloud" || page.state.Phase != "steps" {
 		t.Fatalf("state %+v", page.state)
 	}
-	page.answer(1, map[string]string{"base": "base", "head": "review", "provider": "ollama-cloud"})
+	page.answer(1, map[string]string{"provider": "ollama-cloud"})
 	page.answer(2, nil)
 	if page.question("generation-model").Value != "gemma4:31b" || page.question("verification-model").Value != "qwen3.5:397b" {
 		t.Fatalf("questions %+v", page.state.Questions)
@@ -833,7 +834,7 @@ func TestWebSetupChangesASavedSetup(t *testing.T) {
 		t.Fatalf("summary %+v", page.state.Summary)
 	}
 	// trestle init in a terminal took the folder meanwhile.
-	taken := runInitScriptAsIs(t, page.checkout, []string{"--directory", dir + "-2", "--no-input", "--base", "refs/heads/base", "--head", "refs/heads/review", "--provider", "ollama-cloud", "--generation-model", "gemma4:31b", "--verification-model", "qwen3.5:397b", "--context-tokens", "128000", "--output-tokens", "8192", "--input-micro-usd-per-million-tokens", "0", "--output-micro-usd-per-million-tokens", "0", "--max-cost-micro-usd", "0", "--declare-remote-route"})
+	taken := runInitScriptAsIs(t, page.checkout, []string{"--directory", dir + "-2", "--no-input", "--provider", "ollama-cloud", "--generation-model", "gemma4:31b", "--verification-model", "qwen3.5:397b", "--context-tokens", "128000", "--output-tokens", "8192", "--input-micro-usd-per-million-tokens", "0", "--output-micro-usd-per-million-tokens", "0", "--max-cost-micro-usd", "0", "--declare-remote-route"})
 	if !setupExists(dir + "-2") {
 		t.Fatalf("exit=%d %s", taken.code, taken.stderr)
 	}
@@ -861,7 +862,7 @@ func TestWebSetupDoesNotOverwriteASetupMadeMeanwhile(t *testing.T) {
 	initFakeModelList(t, "gemma4:31b", "kimi-k3:1t")
 	page := setupPageFor(t, remoteBootstrapCheckout(t), systemSetupClock{})
 	page.begin()
-	page.setupCommits("ollama-cloud")
+	page.pickProvider("ollama-cloud")
 	page.answer(5, map[string]string{"generation-model": "gemma4:31b", "verification-model": "kimi-k3:1t", "context-tokens": "128000", "output-tokens": "8192", "checks": "yes"})
 	page.at(5)
 	dir := savedSetup(t, page)
@@ -886,7 +887,7 @@ func TestWebSetupSaveRefused(t *testing.T) {
 	initFakeModelList(t, "gemma4:31b", "kimi-k3:1t")
 	page := setupPageFor(t, remoteBootstrapCheckout(t), systemSetupClock{})
 	page.begin()
-	page.setupCommits("ollama-cloud")
+	page.pickProvider("ollama-cloud")
 	page.answer(5, map[string]string{"generation-model": "gemma4:31b", "verification-model": "kimi-k3:1t", "context-tokens": "128000", "output-tokens": "8192"})
 	page.at(5)
 	blocked := filepath.Join(page.home, ".local")
@@ -918,24 +919,23 @@ func TestWebSetupStopsWhereThereIsNothingToSetUp(t *testing.T) {
 	page.send(http.MethodPost, "/api/setup/answers", page.form(map[string]any{"step": 1}), http.StatusBadRequest)
 	page.cancel()
 
+	// HEAD at the tip of main has no change to compare, which setup does not need.
 	checkout := remoteBootstrapCheckout(t)
-	review, _, err := initGit(t.Context(), checkout, "rev-parse", "refs/heads/review")
-	if err != nil {
-		t.Fatal(err)
-	}
-	checkoutGit(t, checkout, "update-ref", "refs/heads/main", review)
+	checkoutGit(t, checkout, "update-ref", "refs/heads/main", "refs/heads/review")
 	same := setupPageFor(t, checkout, systemSetupClock{})
 	same.begin()
-	if base := same.question("base"); same.state.Step != 1 || !strings.Contains(base.Problem, "are the same commit") {
-		t.Fatalf("base %+v", base)
+	if same.state.Phase != "steps" || same.state.Step != 1 || same.state.Problem != nil || same.question("base").Name != "" {
+		t.Fatalf("state %+v", same.state)
 	}
-	same.answer(1, map[string]string{"base": "nowhere", "provider": "openrouter"})
-	if base := same.question("base"); !strings.Contains(base.Problem, "Git does not know that branch") {
-		t.Fatalf("base %+v", base)
-	}
-	same.answer(1, map[string]string{"base": "base"})
-	if base := same.question("base"); base.Problem != "" || base.Missing {
-		t.Fatalf("base %+v", base)
+	same.send(http.MethodPost, "/api/setup/answers", same.form(map[string]any{"step": 1, "answers": map[string]string{"base": "main"}}), http.StatusBadRequest)
+
+	// A repository without commits is stopped with what to do.
+	empty := t.TempDir()
+	checkoutGit(t, empty, "init")
+	blank := setupPageFor(t, empty, systemSetupClock{})
+	blank.begin()
+	if blank.state.Problem == nil || !strings.Contains(blank.state.Problem.Text, "no commits yet") {
+		t.Fatalf("state %+v", blank.state)
 	}
 }
 
@@ -948,7 +948,7 @@ func TestWebSetupOfABuildWithoutAScanner(t *testing.T) {
 	if page.state.Scanner == nil || !slices.Equal(page.state.Scanner.Commands, []string{"python3 tools/package_secret_scanner.py --development DIR"}) {
 		t.Fatalf("scanner %+v", page.state.Scanner)
 	}
-	page.setupCommits("openrouter")
+	page.pickProvider("openrouter")
 	page.answer(2, nil)
 	if page.state.Step != 1 || !page.question("anyway").Missing {
 		t.Fatalf("step %d %+v", page.state.Step, page.state.Questions)
@@ -963,7 +963,7 @@ func TestWebSetupSessionEnds(t *testing.T) {
 	t.Setenv("OPEN_TRESTLE_PROVIDER_OPENROUTER", "")
 	page := setupPageFor(t, remoteBootstrapCheckout(t), systemSetupClock{})
 	page.begin()
-	page.setupCommits("openrouter")
+	page.pickProvider("openrouter")
 	page.send(http.MethodPost, "/api/setup", nil, http.StatusConflict)
 	page.send(http.MethodPost, "/api/setup/answers", map[string]any{"session": page.state.Session, "revision": page.state.Revision - 1, "step": 1}, http.StatusConflict)
 	page.send(http.MethodPost, "/api/setup/answers", page.form(map[string]any{"step": 1, "answers": map[string]string{"owner": "x"}}), http.StatusBadRequest)
@@ -1014,7 +1014,7 @@ func TestWebSetupIgnoresAnswersOfAnotherProvider(t *testing.T) {
 	}
 	page := setupPageFor(t, remoteBootstrapCheckout(t), systemSetupClock{})
 	page.begin()
-	page.setupCommits("local")
+	page.pickProvider("local")
 	page.answer(1, map[string]string{"provider": "ollama-cloud", "endpoint": "http://127.0.0.1:9/v1", "spending-limit": "1"})
 	page.answer(1, map[string]string{"endpoint": "http://127.0.0.1:9/v1", "valid-days": "3"})
 	page.answer(2, map[string]string{"provider": ollamaSigninProvider, "endpoint": "http://127.0.0.1:9/v1"})
@@ -1058,7 +1058,7 @@ func TestWebSetupSaveOutlivesTheServer(t *testing.T) {
 	clock := &setupClockHook{at: time.Now().UTC().Truncate(time.Second)}
 	page := setupPageFor(t, remoteBootstrapCheckout(t), clock)
 	page.begin()
-	page.setupCommits("ollama-cloud")
+	page.pickProvider("ollama-cloud")
 	page.do("key", map[string]any{"key": remoteTestKey})
 	page.answer(5, map[string]string{"generation-model": "gemma4:31b", "verification-model": "kimi-k3:1t", "context-tokens": "128000", "output-tokens": "8192", "per-token": "yes", "input-micro-usd-per-million-tokens": "1", "output-micro-usd-per-million-tokens": "2", "spending-limit": "9", "checks": "yes"})
 	page.at(5)
@@ -1100,7 +1100,7 @@ func signinPage(t *testing.T, saving func(page *setupPage)) *setupPage {
 	}
 	page = setupPageFor(t, remoteBootstrapCheckout(t), systemSetupClock{})
 	page.begin()
-	page.setupCommits("ollama-cloud")
+	page.pickProvider("ollama-cloud")
 	page.answer(1, map[string]string{"provider": ollamaSigninProvider})
 	page.answer(5, map[string]string{"generation-model": "gpt-oss:120b-cloud", "verification-model": "qwen3-coder:480b-cloud", "context-tokens": "131072", "output-tokens": "8192", "checks": "yes"})
 	page.at(5)
@@ -1194,7 +1194,7 @@ func TestWebSetupDropsTypedLimitsOnceTheListIsRead(t *testing.T) {
 	fake.models = ""
 	page := setupPageFor(t, remoteBootstrapCheckout(t), systemSetupClock{})
 	page.begin()
-	page.setupCommits("openrouter")
+	page.pickProvider("openrouter")
 	page.answer(3, map[string]string{"generation-model": "vendor/generator", "verification-model": "other/verifier", "context-tokens": "9000", "output-tokens": "5000", "input-micro-usd-per-million-tokens": "90", "output-micro-usd-per-million-tokens": "91"})
 	page.at(3)
 	page.answer(2, nil)
@@ -1218,7 +1218,7 @@ func TestWebSetupStateIsASnapshot(t *testing.T) {
 	initFakeModelList(t, "gemma4:31b", "kimi-k3:1t")
 	page := setupPageFor(t, remoteBootstrapCheckout(t), systemSetupClock{})
 	page.begin()
-	page.setupCommits("ollama-cloud")
+	page.pickProvider("ollama-cloud")
 	page.answer(5, map[string]string{"generation-model": "gemma4:31b", "verification-model": "kimi-k3:1t", "context-tokens": "128000", "output-tokens": "8192"})
 	page.do("save", nil)
 	if page.state.Saved == nil || page.state.Saved.Ready {
@@ -1262,7 +1262,7 @@ func TestWebSetupReplacesAnUnusableKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	page.begin()
-	page.setupCommits("ollama-cloud")
+	page.pickProvider("ollama-cloud")
 	if page.state.Key.Unusable == "" || page.state.Key.Problem != "" || page.state.Key.Set != "" {
 		t.Skipf("a key with broader permissions is usable here: %+v", page.state.Key)
 	}
@@ -1274,101 +1274,39 @@ func TestWebSetupReplacesAnUnusableKey(t *testing.T) {
 	page.at(2)
 }
 
-// What is saved is the pair of commits that was confirmed.
-func TestWebSetupSavesTheCommitsItShowed(t *testing.T) {
-	t.Setenv("OPEN_TRESTLE_PROVIDER_OLLAMA_CLOUD", remoteTestKey)
-	initFakeModelList(t, "gemma4:31b", "kimi-k3:1t")
-	checkout := remoteBootstrapCheckout(t)
-	checkoutGit(t, checkout, "update-ref", "refs/heads/main", "refs/heads/base")
-	page := setupPageFor(t, checkout, systemSetupClock{})
-	page.begin()
-	page.answer(5, map[string]string{"provider": "ollama-cloud"})
-	page.answer(5, map[string]string{"generation-model": "gemma4:31b", "verification-model": "kimi-k3:1t", "context-tokens": "128000", "output-tokens": "8192"})
-	page.at(5)
-	shown := page.row(page.state.Summary, "Review").Value
-	addCommit(t, checkout)
-	page.do("save", nil)
-	if page.state.Phase != "steps" || page.state.Problem == nil || !strings.HasPrefix(page.state.Problem.Text, "The commits to compare changed") || setupExists(defaultSetupDirectory(page.checkout)) {
-		t.Fatalf("phase %s problem %+v", page.state.Phase, page.state.Problem)
-	}
-	if now := page.row(page.state.Summary, "Review").Value; now == shown {
-		t.Fatalf("the summary still shows %s", now)
-	}
-	if saved := page.do("save", nil).Saved; saved == nil || !saved.Ready {
-		t.Fatalf("saved %+v problem %+v", saved, page.state.Problem)
-	}
-}
-
-// addCommit adds a commit to the checked out branch.
-func addCommit(t *testing.T, checkout string) {
-	t.Helper()
-	identity := []string{"-c", "user.name=fixture", "-c", "user.email=fixture@invalid", "-c", "commit.gpgsign=false"}
-	checkoutGit(t, checkout, append(identity, "read-tree", "refs/heads/base^{tree}")...)
-	checkoutGit(t, checkout, append(identity, "commit", "--quiet", "--no-verify", "-m", "another change")...)
-}
-
-// A commit that lands after the summary, while the local models are looked at
-// again before the setup is written, is not in it, from the page or from the
-// terminal.
-func TestSetupWritesTheCommitsThatWereConfirmed(t *testing.T) {
-	// moving adds a commit at the first model check of bootstrap init.
-	moving := func(t *testing.T, checkout string, armed *bool) {
-		previous := ollamaReadTags
-		t.Cleanup(func() { ollamaReadTags = previous })
-		ollamaReadTags = func(context.Context, string) ([]ollamaTag, bool, error) {
-			if *armed {
-				*armed = false
-				addCommit(t, checkout)
-			}
-			return nil, false, errOllamaTagsUnavailable
-		}
-	}
-	check := func(t *testing.T, checkout, dir, confirmed string) {
+// The page and the terminal save a review command that names no commits:
+// each review picks its own.
+func TestSetupSavesNoCommits(t *testing.T) {
+	check := func(t *testing.T, checkout, dir string) {
 		t.Helper()
 		repo, err := loadRepositorySetup(t.Context(), checkout, dir)
 		if err != nil {
 			t.Fatal(err)
 		}
-		now, _, _ := initGit(t.Context(), checkout, "rev-parse", "HEAD")
-		if index := slices.Index(repo.template, "--head"); now == confirmed || index < 0 || repo.template[index+1] != confirmed {
-			t.Fatalf("confirmed %s, now %s, saved %v", confirmed, now, repo.template)
+		if slices.Contains(repo.template, "--base") || slices.Contains(repo.template, "--head") {
+			t.Fatalf("saved %v", repo.template)
 		}
 	}
 	t.Run("page", func(t *testing.T) {
 		checkout, generation, verification, f := initLocalModelServers(t, false)
 		page := setupPageFor(t, checkout, systemSetupClock{})
-		armed := false
-		moving(t, page.checkout, &armed)
-		confirmed, _, _ := initGit(t.Context(), page.checkout, "rev-parse", "HEAD")
 		page.begin()
-		page.setupCommits("local")
+		page.pickProvider("local")
 		page.answer(2, map[string]string{"endpoint": generation})
 		page.answer(2, map[string]string{"generation-model": f.generation.model})
 		page.answer(2, map[string]string{"verification-endpoint": verification})
 		page.answer(5, map[string]string{"verification-model": f.verification.model})
 		page.at(5)
-		armed = true
 		if saved := page.do("save", nil).Saved; saved == nil || !saved.Ready {
 			t.Fatalf("saved %+v problem %+v", saved, page.state.Problem)
 		}
-		check(t, page.checkout, defaultSetupDirectory(page.checkout), confirmed)
+		check(t, page.checkout, defaultSetupDirectory(page.checkout))
 	})
 	t.Run("terminal", func(t *testing.T) {
 		checkout, generation, verification, f := initLocalModelServers(t, false)
 		page := setupPageFor(t, checkout, systemSetupClock{})
-		armed := false
-		moving(t, page.checkout, &armed)
-		confirmed, _, _ := initGit(t.Context(), page.checkout, "rev-parse", "HEAD")
-		// Without input the models are looked at once for each flag; the
-		// summary comes after that.
-		calls, read := 0, ollamaReadTags
-		ollamaReadTags = func(ctx context.Context, endpoint string) ([]ollamaTag, bool, error) {
-			calls++
-			armed = calls == 3
-			return read(ctx, endpoint)
-		}
-		runInitScriptAsIs(t, page.checkout, []string{"--no-input", "--base", "refs/heads/base", "--head", "HEAD", "--provider", "local", "--endpoint", generation, "--verification-endpoint", verification, "--generation-model", f.generation.model, "--verification-model", f.verification.model, "--context-tokens", "32768", "--output-tokens", "4096", "--declare-local-capabilities"})
-		check(t, page.checkout, defaultSetupDirectory(page.checkout), confirmed)
+		runInitScriptAsIs(t, page.checkout, []string{"--no-input", "--provider", "local", "--endpoint", generation, "--verification-endpoint", verification, "--generation-model", f.generation.model, "--verification-model", f.verification.model, "--context-tokens", "32768", "--output-tokens", "4096", "--declare-local-capabilities"})
+		check(t, page.checkout, defaultSetupDirectory(page.checkout))
 	})
 }
 
@@ -1396,7 +1334,7 @@ func TestWebSetupChangeLooksOnlyOnThisMachineBeforeAPick(t *testing.T) {
 	if tags != 0 || servers != 1 || page.state.Current != "ollama-cloud" || page.state.Provider != "" {
 		t.Fatalf("%d tag reads, %d server looks, state %+v", tags, servers, page.state)
 	}
-	page.answer(1, map[string]string{"base": "base", "head": "review", "provider": ollamaSigninProvider})
+	page.answer(1, map[string]string{"provider": ollamaSigninProvider})
 	if tags == 0 {
 		t.Fatal("the pick looked for no server")
 	}
@@ -1420,7 +1358,7 @@ func TestWebSetupShowsTheServersOfThisMachineFirst(t *testing.T) {
 	if !slices.Equal(keys, []string{"openrouter", "ollama-cloud", "opencode-go", "local", chatGPTPlanProvider}) {
 		t.Fatalf("providers %v", keys)
 	}
-	page.setupCommits("openrouter")
+	page.pickProvider("openrouter")
 	if page.state.Servers[0].Models != 2 || len(fake.requests) != 0 {
 		t.Fatalf("servers %+v, %d requests", page.state.Servers, len(fake.requests))
 	}
@@ -1432,7 +1370,7 @@ func TestWebSetupHashesASavedCopyOnce(t *testing.T) {
 	initFakeModelList(t, "vendor/generator", "other/verifier")
 	page := setupPageFor(t, remoteBootstrapCheckout(t), systemSetupClock{})
 	page.begin()
-	page.setupCommits("opencode-go")
+	page.pickProvider("opencode-go")
 	page.answer(5, map[string]string{"generation-model": "vendor/generator", "verification-model": "other/verifier", "context-tokens": "128000", "output-tokens": "8192"})
 	copied := filepath.Join(t.TempDir(), "account.pdf")
 	if err := os.WriteFile(copied, []byte("account"), 0o600); err != nil {
@@ -1464,7 +1402,7 @@ func TestWebSetupHashesAgainForANewAnswer(t *testing.T) {
 	initFakeModelList(t, "vendor/generator", "other/verifier", "third/model")
 	page := setupPageFor(t, remoteBootstrapCheckout(t), systemSetupClock{})
 	page.begin()
-	page.setupCommits("opencode-go")
+	page.pickProvider("opencode-go")
 	copied := filepath.Join(t.TempDir(), "terms.html")
 	limits := map[string]string{"context-tokens": "128000", "output-tokens": "8192"}
 	evidence := map[string]string{"verification-model-evidence-url": "https://evidence.fixture.invalid/terms", "verification-model-evidence-digest": copied, "account-evidence-url": "https://evidence.fixture.invalid/account", "account-evidence-digest": copied}
@@ -1530,7 +1468,7 @@ func TestWebSetupKeepsAnEmptyCheckerList(t *testing.T) {
 		return previous(ctx, source, allowRemote, resolver)
 	}
 	page.begin()
-	page.setupCommits("local")
+	page.pickProvider("local")
 	page.answer(2, map[string]string{"endpoint": generation})
 	page.answer(2, map[string]string{"generation-model": f.generation.model})
 	page.answer(2, map[string]string{"verification-endpoint": verification})
@@ -1568,7 +1506,7 @@ func TestWebSetupDropsTypedLimitsFromAnEarlierStep(t *testing.T) {
 	fake.models = ""
 	page := setupPageFor(t, remoteBootstrapCheckout(t), systemSetupClock{})
 	page.begin()
-	page.setupCommits("openrouter")
+	page.pickProvider("openrouter")
 	page.answer(3, map[string]string{"generation-model": "vendor/generator", "verification-model": "other/verifier", "context-tokens": "9000", "output-tokens": "5000", "input-micro-usd-per-million-tokens": "90", "output-micro-usd-per-million-tokens": "91"})
 	page.at(3)
 	page.answer(1, nil)
@@ -1663,7 +1601,7 @@ func TestWebSetupFoldersAreTheWizards(t *testing.T) {
 			}
 			now := time.Now().UTC().Truncate(time.Second)
 			page := setupPageFor(t, remoteBootstrapCheckout(t), setupClockAt{now})
-			flags := append([]string{"--no-input", "--base", "refs/heads/base", "--head", "refs/heads/review", "--provider", provider}, test.flags...)
+			flags := append([]string{"--no-input", "--provider", provider}, test.flags...)
 			if provider == "opencode-go" {
 				at := now.Format(time.RFC3339)
 				flags = append(flags, "--evidence-retrieved-at", at, "--reviewed-at", at, "--valid-from", at, "--valid-until", now.AddDate(0, 0, 30).Format(time.RFC3339))
@@ -1673,7 +1611,7 @@ func TestWebSetupFoldersAreTheWizards(t *testing.T) {
 			}
 			wizard := terminalFolder(t, page, flags, setupClockAt{now})
 			page.begin()
-			page.setupCommits("ollama-cloud")
+			page.pickProvider("ollama-cloud")
 			page.answer(1, map[string]string{"provider": provider})
 			test.steps(page, now)
 			page.at(5)
@@ -1688,9 +1626,9 @@ func TestWebSetupFoldersAreTheWizards(t *testing.T) {
 		checkout, generation, verification, f := initLocalModelServers(t, false)
 		now := time.Now().UTC().Truncate(time.Second)
 		page := setupPageFor(t, checkout, setupClockAt{now})
-		wizard := terminalFolder(t, page, []string{"--no-input", "--base", "refs/heads/base", "--head", "refs/heads/review", "--provider", "local", "--endpoint", generation, "--verification-endpoint", verification, "--generation-model", f.generation.model, "--verification-model", f.verification.model, "--context-tokens", "32768", "--output-tokens", "4096", "--declare-local-capabilities"}, setupClockAt{now})
+		wizard := terminalFolder(t, page, []string{"--no-input", "--provider", "local", "--endpoint", generation, "--verification-endpoint", verification, "--generation-model", f.generation.model, "--verification-model", f.verification.model, "--context-tokens", "32768", "--output-tokens", "4096", "--declare-local-capabilities"}, setupClockAt{now})
 		page.begin()
-		page.setupCommits("local")
+		page.pickProvider("local")
 		page.answer(2, map[string]string{"endpoint": generation})
 		page.answer(2, map[string]string{"generation-model": f.generation.model})
 		page.answer(2, map[string]string{"verification-endpoint": verification})

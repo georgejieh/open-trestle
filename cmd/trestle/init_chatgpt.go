@@ -11,7 +11,7 @@ import (
 	"github.com/georgejieh/open-trestle/modelcatalog"
 )
 
-// chatGPTModels runs step 3 for "Continue with ChatGPT": it uses a ChatGPT
+// chatGPTModels runs step 2 for "Continue with ChatGPT": it uses a ChatGPT
 // account already signed in on this machine, or signs in in the browser, and
 // then offers the models of that account's plan.
 func (w *initWizard) chatGPTModels() error {

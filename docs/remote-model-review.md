@@ -152,12 +152,15 @@ printed. The command has this form:
 
 `trestle local-git model-review --checkout ... --egress policy-approved --timeout 10m --format text --specialists auto`
 
-It carries the base and head commit digests from the time of setup, and this
-directory's `routes.json` and `policy.json`. It includes `--specialists auto`
-unless you passed `--specialists none` to `init`. Because those commits describe
-the change as it was at setup, run `trestle review` inside the repository to
-review a later change with the same configuration and fresh commits (see
-[getting started](getting-started.md#running-it-again)).
+It carries this directory's `routes.json` and `policy.json`, and the base and
+head commit digests when you gave `--base` and `--head`. It includes
+`--specialists auto` unless you passed `--specialists none` to `init`. The
+commits are optional: without them, `init` reads `HEAD`'s commit with the
+review's reader and refuses a `HEAD` that names no commit or that it cannot
+read, and the command names no commits, so add `--base` and `--head` to run it
+by hand. `trestle init` saves it that way. Run `trestle review` inside the
+repository to review the latest change with the same configuration and fresh
+commits (see [getting started](getting-started.md#running-it-again)).
 
 The saved `--timeout` depends on the output allowance (see
 [Output allowance and request deadline](#output-allowance-and-request-deadline)).
@@ -218,7 +221,7 @@ Each review reserves the output allowance plus the actual size of the request
 against `--max-cost-micro-usd`, and `init` refuses a cap that cannot cover the
 output reservation. The cap bounds each request, and `trestle init` derives it
 from the cost of a request that fills the whole context (see
-[getting started](getting-started.md#step-3-the-two-models)). To limit spending
+[getting started](getting-started.md#step-2-the-two-models)). To limit spending
 over a week, a month or a year, set a per-key
 [spending limit](spending-limits.md).
 

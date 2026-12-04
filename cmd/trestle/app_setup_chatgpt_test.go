@@ -186,7 +186,7 @@ func TestWebSetupOnAChatGPTPlanSavesWhatTheWizardSaves(t *testing.T) {
 	if !slices.Equal(keys, []string{"openrouter", "ollama-cloud", "opencode-go", "local", chatGPTPlanProvider}) {
 		t.Fatalf("cards %v", keys)
 	}
-	page.setupCommits(chatGPTPlanProvider)
+	page.pickProvider(chatGPTPlanProvider)
 	chat := page.state.ChatGPT
 	if chat == nil || chat.Status != "signed-out" || chat.Account != "" || chat.Usage != chatgpt.UsageURL || !page.question("chatgpt").Missing || page.state.Key != nil {
 		t.Fatalf("before a sign-in: %+v %+v", chat, page.state.Questions)
@@ -201,7 +201,7 @@ func TestWebSetupOnAChatGPTPlanSavesWhatTheWizardSaves(t *testing.T) {
 		t.Fatalf("signed in: %+v", signed)
 	}
 
-	wizard := terminalFolder(t, page, []string{"--no-input", "--base", "refs/heads/base", "--head", "refs/heads/review", "--provider", chatGPTPlanProvider, "--chatgpt-account", chatGPTFixtureClientID, "--generation-model", chatGPTFixtureFinder, "--verification-model", chatGPTFixtureChecker, "--context-tokens", "128000", "--output-tokens", "8192", "--declare-remote-route", "--declare-chatgpt-plan"}, clock)
+	wizard := terminalFolder(t, page, []string{"--no-input", "--provider", chatGPTPlanProvider, "--chatgpt-account", chatGPTFixtureClientID, "--generation-model", chatGPTFixtureFinder, "--verification-model", chatGPTFixtureChecker, "--context-tokens", "128000", "--output-tokens", "8192", "--declare-remote-route", "--declare-chatgpt-plan"}, clock)
 
 	page.answer(2, nil)
 	page.at(2)
@@ -243,7 +243,7 @@ func TestWebSetupOnAChatGPTPlanSavesWhatTheWizardSaves(t *testing.T) {
 func TestWebSetupChatGPTSignInEnds(t *testing.T) {
 	page, fake := chatGPTSetupPage(t, systemSetupClock{})
 	page.begin()
-	page.setupCommits(chatGPTPlanProvider)
+	page.pickProvider(chatGPTPlanProvider)
 
 	first := startChatGPT(t, page, fake, "")
 	callback := chatGPTCallbackOf(t, first)
@@ -280,7 +280,7 @@ func TestWebSetupChatGPTSignInEnds(t *testing.T) {
 
 	// So does the end of trestle ui.
 	page.begin()
-	page.setupCommits(chatGPTPlanProvider)
+	page.pickProvider(chatGPTPlanProvider)
 	callback = chatGPTCallbackOf(t, startChatGPT(t, page, fake, ""))
 	page.stopServer()
 	<-page.serverStopped
@@ -311,7 +311,7 @@ func waitClosed(t *testing.T, address string) {
 func TestWebSetupEndsASignInWhoseAddressWasOpenedTwice(t *testing.T) {
 	page, fake := chatGPTSetupPage(t, systemSetupClock{})
 	page.begin()
-	page.setupCommits(chatGPTPlanProvider)
+	page.pickProvider(chatGPTPlanProvider)
 	address := startChatGPT(t, page, fake, "")
 	callback := chatGPTCallbackOf(t, address)
 	again, err := http.Get(address)
@@ -331,7 +331,7 @@ func TestWebSetupEndsASignInWhoseAddressWasOpenedTwice(t *testing.T) {
 func TestWebSetupSaysWhyChatGPTFailed(t *testing.T) {
 	page, fake := chatGPTSetupPage(t, systemSetupClock{})
 	page.begin()
-	page.setupCommits(chatGPTPlanProvider)
+	page.pickProvider(chatGPTPlanProvider)
 
 	// OpenAI does not answer.
 	fake.refusing(func(*http.Request) (*http.Response, error) { return nil, errors.New("offline") })
@@ -403,7 +403,7 @@ func TestWebSetupSaysWhyChatGPTFailed(t *testing.T) {
 func TestWebSetupSignsOutOfChatGPT(t *testing.T) {
 	page, fake := chatGPTSetupPage(t, systemSetupClock{})
 	page.begin()
-	page.setupCommits(chatGPTPlanProvider)
+	page.pickProvider(chatGPTPlanProvider)
 	signInOnPage(t, page, fake)
 	tag := chatGPTAccountTag(chatgpt.Account{ClientID: chatGPTFixtureClientID})
 	out := page.do("chatgpt/sign-out", nil).ChatGPT

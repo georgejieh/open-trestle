@@ -242,8 +242,42 @@ func remoteBootstrapCheckout(t *testing.T) string {
 		t.Fatal(err)
 	}
 	checkoutGit(t, checkout, "update-ref", "refs/heads/base", baseCommit)
-	checkoutGit(t, checkout, "update-ref", "refs/heads/review", headCommit)
+	checkoutGit(t, checkout, "update-ref", "refs/heads/review", reviewOnBase(t, checkout, baseCommit, headCommit))
+	checkoutGit(t, checkout, "symbolic-ref", "HEAD", "refs/heads/review")
 	return checkout
+}
+
+// reviewOnBase writes a commit with head's tree whose parent is base, so that
+// review is a branch with one change on base, and returns it.
+func reviewOnBase(t *testing.T, checkout, base, head string) string {
+	t.Helper()
+	return checkoutGit(t, checkout, "commit-tree", head+"^{tree}", "-p", base, "-m", "head")
+}
+
+// Without --base and --head the remote bootstrap reads HEAD's commit with the
+// review's reader and saves a review command without commits; a HEAD that
+// names no commit is refused.
+func TestSetupBootstrapRemoteWithoutCommits(t *testing.T) {
+	remoteScannerInstalled(t)
+	t.Setenv("OPEN_TRESTLE_PROVIDER_REMOTE_TEST", remoteTestKey)
+	withoutCommits := func() ([]string, string) {
+		args, _ := remoteBootstrapArgs(t, "ollama-cloud")
+		for _, name := range []string{"--base", "--head"} {
+			index := slices.Index(args, name)
+			args = slices.Delete(args, index, index+2)
+		}
+		return args, args[slices.Index(args, "--checkout")+1]
+	}
+	args, _ := withoutCommits()
+	ready, _ := remoteBootstrapInvoke(t, args, 0)
+	if !ready.Ready || len(ready.ReviewCommand) < 4 || slices.Contains(ready.ReviewCommand, "--base") || slices.Contains(ready.ReviewCommand, "--head") {
+		t.Fatalf("setup without commits: %+v", ready)
+	}
+	unborn, checkout := withoutCommits()
+	checkoutGit(t, checkout, "symbolic-ref", "HEAD", "refs/heads/missing")
+	if _, stderr := remoteBootstrapInvoke(t, unborn, 4); !strings.Contains(stderr, "whose HEAD names a commit") {
+		t.Fatalf("a HEAD without a commit: %s", stderr)
+	}
 }
 
 func remoteBootstrapArgs(t *testing.T, providerName string) ([]string, string) {

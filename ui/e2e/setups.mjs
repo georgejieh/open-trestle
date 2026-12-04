@@ -342,17 +342,6 @@ export const setups = {
     servers: [{ ...servers[0], models: 4 }, ...servers.slice(1)],
   }),
   "setup-busy": steps({ busy: true }),
-  "setup-commits": steps({
-    ...openrouter,
-    questions: [
-      text(1, "base", "Base: the starting point to compare against", "main", {
-        missing: true,
-        problem:
-          "base main and head HEAD are the same commit (1a2b3c4d1a2b), so there is nothing to compare. Check out the branch with your changes, or pick a different base.",
-      }),
-      text(1, "head", "Head: the commit with your changes", "HEAD"),
-    ],
-  }),
   "setup-key": steps(openrouter),
   "setup-key-set": steps({
     ...openrouter,

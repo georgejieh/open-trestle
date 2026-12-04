@@ -86,7 +86,7 @@ func TestInitFirstReviewRunsSpecialistsAndShowsTheWalkthrough(t *testing.T) {
 	remoteModelClient(t, transport)
 	checkout := latestChangeCheckout(t)
 	dir := filepath.Join(t.TempDir(), "setup")
-	args := []string{"--no-input", "--run-review", "--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review", "--provider", "ollama-cloud", "--generation-model", "gemma4:31b", "--verification-model", "qwen3.5:397b", "--context-tokens", "128000", "--output-tokens", "8192", "--input-micro-usd-per-million-tokens", "0", "--output-micro-usd-per-million-tokens", "0", "--max-cost-micro-usd", "0", "--credential-env", "OPEN_TRESTLE_PROVIDER_REMOTE_TEST", "--declare-remote-route"}
+	args := []string{"--no-input", "--run-review", "--directory", dir, "--provider", "ollama-cloud", "--generation-model", "gemma4:31b", "--verification-model", "qwen3.5:397b", "--context-tokens", "128000", "--output-tokens", "8192", "--input-micro-usd-per-million-tokens", "0", "--output-micro-usd-per-million-tokens", "0", "--max-cost-micro-usd", "0", "--credential-env", "OPEN_TRESTLE_PROVIDER_REMOTE_TEST", "--declare-remote-route"}
 	setup := runInitScriptAsIs(t, checkout, args)
 	output := setup.stdout + setup.stderr
 	if setup.code != initExitDone || len(transport.requests) <= 2 || !initHas(output, "Specialists") || !initHas(output, "Review finished") {
@@ -252,7 +252,7 @@ func TestInitFirstReviewListsLowSeverityFindings(t *testing.T) {
 	remoteModelClient(t, transport)
 	checkout := latestChangeCheckout(t)
 	dir := filepath.Join(t.TempDir(), "setup")
-	args := []string{"--no-input", "--run-review", "--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review", "--provider", "ollama-cloud", "--generation-model", "gemma4:31b", "--verification-model", "qwen3.5:397b", "--context-tokens", "128000", "--output-tokens", "8192", "--input-micro-usd-per-million-tokens", "0", "--output-micro-usd-per-million-tokens", "0", "--max-cost-micro-usd", "0", "--credential-env", "OPEN_TRESTLE_PROVIDER_REMOTE_TEST", "--declare-remote-route"}
+	args := []string{"--no-input", "--run-review", "--directory", dir, "--provider", "ollama-cloud", "--generation-model", "gemma4:31b", "--verification-model", "qwen3.5:397b", "--context-tokens", "128000", "--output-tokens", "8192", "--input-micro-usd-per-million-tokens", "0", "--output-micro-usd-per-million-tokens", "0", "--max-cost-micro-usd", "0", "--credential-env", "OPEN_TRESTLE_PROVIDER_REMOTE_TEST", "--declare-remote-route"}
 	setup := runInitScriptAsIs(t, checkout, args)
 	output := setup.stdout + setup.stderr
 	if setup.code != initExitDone || !initHas(output, "Review finished: 1 confirmed finding") {

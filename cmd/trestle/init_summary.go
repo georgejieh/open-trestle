@@ -137,7 +137,6 @@ func (w *initWizard) flagHint(text string) string {
 // summaryRows lists every setting, asked or filled in, in plain words.
 func (w *initWizard) summaryRows() [][2]string {
 	a := w.a
-	commits := initShort(a.source.base) + " → " + initShort(a.source.head)
 	runsOn := a.provider.short
 	switch {
 	case a.provider.key == "local":
@@ -156,7 +155,7 @@ func (w *initWizard) summaryRows() [][2]string {
 	if family := initSameFamily(a.generationModel, a.verificationModel); family != "" {
 		checker += " (same " + family + " family as the finder; a different family is recommended)"
 	}
-	rows := [][2]string{{"Review", commits}, {"Runs on", runsOn}, {"Finder", a.generationModel}, {"Checker", checker}}
+	rows := [][2]string{{"Runs on", runsOn}, {"Finder", a.generationModel}, {"Checker", checker}}
 	if w.specialists() == specialistModeNone {
 		rows = append(rows, [2]string{"Specialists", "off: the general review only" + w.flagHint(" (--specialists auto turns them on)")})
 	} else {
@@ -252,11 +251,11 @@ func (w *initWizard) stopUnconfirmed() error {
 }
 
 func (w *initWizard) changeSettings() error {
-	options := []string{"The commits to review", "The names", "Nothing; stop without saving"}
-	actions := []func() error{w.changeCommits, w.askNames, w.stopUnconfirmed}
+	options := []string{"The names", "Nothing; stop without saving"}
+	actions := []func() error{w.askNames, w.stopUnconfirmed}
 	if w.a.credentialEnv != "" {
-		options = append(options[:2:2], "The API key variable", options[2])
-		actions = append(actions[:2:2], w.changeCredential, w.stopUnconfirmed)
+		options = append(options[:1:1], "The API key variable", options[1])
+		actions = append(actions[:1:1], w.changeCredential, w.stopUnconfirmed)
 	}
 	if w.a.contextTokens != "" {
 		last := len(options) - 1
@@ -268,29 +267,6 @@ func (w *initWizard) changeSettings() error {
 		return err
 	}
 	return actions[index]()
-}
-
-func (w *initWizard) changeCommits() error {
-	normalize := func(value string) (string, error) { return initNormalizeSelection(w.ctx, w.checkout, value) }
-	for range initMaxTries {
-		base, err := w.prompt.ask(initBaseQuestion, w.a.base, normalize)
-		if err != nil {
-			return err
-		}
-		head, err := w.prompt.ask(initHeadQuestion, w.a.head, normalize)
-		if err != nil {
-			return err
-		}
-		source, problem := w.resolvePair(base, head)
-		if problem != "" {
-			w.say("  %s %s", w.bad, problem)
-			continue
-		}
-		w.printSelection(base, "", head, source, initSummarizeChange(w.ctx, w.checkout, source.base, source.head))
-		w.a.base, w.a.head, w.a.source = base, head, source
-		return w.sourcePreflight()
-	}
-	return errInitTooManyTries
 }
 
 func (w *initWizard) changeCredential() error {

@@ -32,7 +32,7 @@ func TestInitAsksTheSpendingLimitWithADefaultAndSavesItAfterTheSetup(t *testing.
 	report := useFakeKeyReport(t, http.StatusOK, fakeKeyReportBody)
 	checkout := remoteBootstrapCheckout(t)
 	dir := filepath.Join(t.TempDir(), "setup")
-	result := runInitScript(t, checkout, []string{"--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review"},
+	result := runInitScript(t, checkout, []string{"--directory", dir},
 		"1", "generator", "1", "other/verifier",
 		"ten", // not an amount: asked again
 		"",    // the proposed $20.00 monthly limit
@@ -84,7 +84,7 @@ func TestInitKeepsAnExistingLimitAndTakesTheLimitAsFlags(t *testing.T) {
 	if err := store.SetLimit(t.Context(), existing); err != nil {
 		t.Fatal(err)
 	}
-	result := runInitScript(t, checkout, []string{"--directory", filepath.Join(t.TempDir(), "setup"), "--base", "refs/heads/base", "--head", "refs/heads/review"},
+	result := runInitScript(t, checkout, []string{"--directory", filepath.Join(t.TempDir(), "setup")},
 		"1", "generator", "1", "other/verifier", "", "n")
 	if result.code != initExitDone || initHas(result.stdout, "Spending limit for this key") {
 		t.Fatalf("an existing limit was asked again: exit=%d\n%s", result.code, result.stdout)
@@ -98,7 +98,7 @@ func TestInitKeepsAnExistingLimitAndTakesTheLimitAsFlags(t *testing.T) {
 	if _, err := store.ClearLimit(t.Context(), openRouterSpendingScope(t)); err != nil {
 		t.Fatal(err)
 	}
-	flags := []string{"--no-input", "--provider", "openrouter", "--base", "refs/heads/base", "--head", "refs/heads/review", "--generation-model", "vendor/generator", "--verification-model", "other/verifier", "--declare-remote-route"}
+	flags := []string{"--no-input", "--provider", "openrouter", "--generation-model", "vendor/generator", "--verification-model", "other/verifier", "--declare-remote-route"}
 	result = runInitScript(t, checkout, append([]string{"--directory", filepath.Join(t.TempDir(), "setup"), "--spending-limit", "5", "--spending-alert", "90"}, flags...))
 	if result.code != initExitDone {
 		t.Fatalf("--no-input with a limit: exit=%d\n%s\n%s", result.code, result.stdout, result.stderr)
@@ -132,7 +132,7 @@ func TestInitAsksNoSpendingLimitWithoutPerTokenPrices(t *testing.T) {
 	t.Setenv("OPEN_TRESTLE_PROVIDER_OLLAMA_CLOUD", remoteTestKey)
 	initFakeModelList(t, "gemma4:31b", "qwen3.5:397b")
 	checkout := remoteBootstrapCheckout(t)
-	flags := []string{"--no-input", "--provider", "ollama-cloud", "--base", "refs/heads/base", "--head", "refs/heads/review", "--generation-model", "gemma4:31b", "--verification-model", "qwen3.5:397b", "--context-tokens", "128000", "--output-tokens", "8192", "--input-micro-usd-per-million-tokens", "0", "--output-micro-usd-per-million-tokens", "0", "--declare-remote-route"}
+	flags := []string{"--no-input", "--provider", "ollama-cloud", "--generation-model", "gemma4:31b", "--verification-model", "qwen3.5:397b", "--context-tokens", "128000", "--output-tokens", "8192", "--input-micro-usd-per-million-tokens", "0", "--output-micro-usd-per-million-tokens", "0", "--declare-remote-route"}
 	result := runInitScript(t, checkout, append([]string{"--directory", filepath.Join(t.TempDir(), "setup")}, flags...))
 	if result.code != initExitDone || initHas(result.stdout, "Spending limit") || initHas(result.stdout, "trestle usage set") || initHas(result.stdout, "│ Spending ") {
 		t.Fatalf("exit=%d\n%s\n%s", result.code, result.stdout, result.stderr)
@@ -161,7 +161,7 @@ func TestInitFirstReviewRefusedAtTheSpendingLimit(t *testing.T) {
 	if err := store.Append(t.Context(), seed); err != nil {
 		t.Fatal(err)
 	}
-	result := runInitScript(t, remoteBootstrapCheckout(t), []string{"--directory", filepath.Join(t.TempDir(), "setup"), "--base", "refs/heads/base", "--head", "refs/heads/review"},
+	result := runInitScript(t, remoteBootstrapCheckout(t), []string{"--directory", filepath.Join(t.TempDir(), "setup")},
 		"1", "generator", "1", "other/verifier", "", "y")
 	if result.code != initExitRefused || len(transport.requests) != 0 {
 		t.Fatalf("exit=%d requests=%v\n%s", result.code, transport.requests, result.stdout)

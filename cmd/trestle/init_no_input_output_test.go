@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -14,20 +13,10 @@ func TestInitNoInputPrintsNoPromptHintsOrEmptySteps(t *testing.T) {
 	remoteScannerInstalled(t)
 	checkout := remoteBootstrapCheckout(t)
 	dir := filepath.Join(t.TempDir(), "setup")
-	result := runInitScript(t, checkout, []string{"--no-input", "--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review", "--provider", "local"})
+	result := runInitScript(t, checkout, []string{"--no-input", "--directory", dir, "--provider", "local"})
 	if result.code != initExitUsage {
 		t.Fatalf("exit=%d\n%s\n%s", result.code, result.stdout, result.stderr)
 	}
-	top, _, err := initGit(context.Background(), checkout, "rev-parse", "--show-toplevel")
-	if err != nil {
-		t.Fatal(err)
-	}
-	branch, _, err := initGit(context.Background(), checkout, "symbolic-ref", "-q", "--short", "HEAD")
-	if err != nil {
-		t.Fatal(err)
-	}
-	base := checkoutGit(t, checkout, "rev-parse", "refs/heads/base")[:12]
-	head := checkoutGit(t, checkout, "rev-parse", "refs/heads/review")[:12]
 	want := strings.Join([]string{
 		"▄██████████▄",
 		" ▀▀      ▀▀   Open Trestle · setup",
@@ -39,23 +28,13 @@ func TestInitNoInputPrintsNoPromptHintsOrEmptySteps(t *testing.T) {
 		"  confirmed findings are reported. Setup sends no source.",
 		"  --no-input: every answer comes from a flag.",
 		"",
-		"●○○○○  Step 1 of 5 · What will be reviewed",
-		"──────────────────────────────────────────",
-		"  Repository: " + initDisplayPath(top) + "  (on branch " + branch + ")",
-		"  Base:       refs/heads/base  (" + base + ")",
-		"  Head:       refs/heads/review  (" + head + ")",
-		"  Changes:    1 commit · 1 file changed, 1 insertion(+), 1",
-		"              deletion(-)",
-		"  Open Trestle compares exactly these two commits; it does",
-		"  not fetch.",
-		"",
-		"●●○○○  Step 2 of 5 · Where the models run",
-		"─────────────────────────────────────────",
+		"●○○○  Step 1 of 4 · Where the models run",
+		"────────────────────────────────────────",
 		"  Using: A model server on this machine (Ollama, llama.cpp,",
 		"  vLLM, LM Studio)",
 		"",
-		"●●●○○  Step 3 of 5 · The two models",
-		"───────────────────────────────────",
+		"●●○○  Step 2 of 4 · The two models",
+		"──────────────────────────────────",
 		"",
 		"  Limits: context 32768 and output 4096 tokens; start both",
 		"  servers with this context length (llama.cpp --ctx-size,",
@@ -87,11 +66,11 @@ func TestInitNoInputCompleteSetupHasNoEmptySteps(t *testing.T) {
 	t.Setenv("OPEN_TRESTLE_PROVIDER_REMOTE_TEST", remoteTestKey)
 	checkout := remoteBootstrapCheckout(t)
 	dir := filepath.Join(t.TempDir(), "setup")
-	result := runInitScript(t, checkout, []string{"--no-input", "--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review", "--provider", "ollama-cloud", "--generation-model", "gemma4:31b", "--verification-model", "qwen3.5:397b", "--context-tokens", "128000", "--output-tokens", "8192", "--input-micro-usd-per-million-tokens", "0", "--output-micro-usd-per-million-tokens", "0", "--max-cost-micro-usd", "0", "--credential-env", "OPEN_TRESTLE_PROVIDER_REMOTE_TEST", "--declare-remote-route"})
+	result := runInitScript(t, checkout, []string{"--no-input", "--directory", dir, "--provider", "ollama-cloud", "--generation-model", "gemma4:31b", "--verification-model", "qwen3.5:397b", "--context-tokens", "128000", "--output-tokens", "8192", "--input-micro-usd-per-million-tokens", "0", "--output-micro-usd-per-million-tokens", "0", "--max-cost-micro-usd", "0", "--credential-env", "OPEN_TRESTLE_PROVIDER_REMOTE_TEST", "--declare-remote-route"})
 	if result.code != initExitDone {
 		t.Fatalf("exit=%d\n%s\n%s", result.code, result.stdout, result.stderr)
 	}
-	for _, unwanted := range []string{"Enter accepts", "Ctrl-D", "[brackets]", "Step 3 of 5"} {
+	for _, unwanted := range []string{"Enter accepts", "Ctrl-D", "[brackets]", "Step 2 of 4"} {
 		if initHas(result.stdout, unwanted) {
 			t.Fatalf("--no-input output contains %q:\n%s", unwanted, result.stdout)
 		}
@@ -106,7 +85,7 @@ func TestInitNoInputCompleteSetupHasNoEmptySteps(t *testing.T) {
 			t.Fatalf("a step header has nothing under it:\n%s", result.stdout)
 		}
 	}
-	if got := len(headers); got != 4 {
-		t.Fatalf("shown steps = %d, want 1, 2, 4 and 5:\n%s", got, result.stdout)
+	if got := len(headers); got != 3 {
+		t.Fatalf("shown steps = %d, want 1, 3 and 4:\n%s", got, result.stdout)
 	}
 }

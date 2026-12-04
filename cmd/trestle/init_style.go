@@ -24,7 +24,7 @@ import (
 // supports. Copyable commands keep their full paths and are the one exception.
 const initWidth = 60
 
-const initSteps = 5
+const initSteps = 4
 
 type initPalette int
 
@@ -188,7 +188,7 @@ func (s initStyle) mark() []string {
 }
 
 // stepHeader is the step indicator, title and rule, for example
-// "●●●○○  Step 3 of 5 · The two models".
+// "●●○○  Step 2 of 4 · The two models".
 func (s initStyle) stepHeader(step int, title string) []string {
 	done, todo := "●", "○"
 	if s.ascii {

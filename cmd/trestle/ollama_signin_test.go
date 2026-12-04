@@ -470,7 +470,7 @@ func TestInitOllamaSigninNotSignedInThenConsentedSigninRechecks(t *testing.T) {
 	t.Cleanup(func() { ollamaLookPath, ollamaRunSigninChild = previousLook, previousRun })
 	checkout := remoteBootstrapCheckout(t)
 	dir := filepath.Join(t.TempDir(), "setup")
-	result := runInitScript(t, checkout, []string{"--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review", "--endpoint", daemon.endpoint()},
+	result := runInitScript(t, checkout, []string{"--directory", dir, "--endpoint", daemon.endpoint()},
 		"2",           // Ollama Cloud
 		"2",           // through the Ollama app on this machine
 		"1",           // finder: the first listed cloud model
@@ -557,7 +557,7 @@ func TestInitOllamaSigninReportsProviderRefusals(t *testing.T) {
 			daemon.setRefusal(test.status)
 			checkout := remoteBootstrapCheckout(t)
 			dir := filepath.Join(t.TempDir(), "setup")
-			result := runInitScript(t, checkout, []string{"--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review", "--endpoint", daemon.endpoint()}, test.script...)
+			result := runInitScript(t, checkout, []string{"--directory", dir, "--endpoint", daemon.endpoint()}, test.script...)
 			output := result.stdout + result.stderr
 			if result.code != initExitPending {
 				t.Fatalf("init exit=%d\nstdout:\n%s\nstderr:\n%s", result.code, result.stdout, result.stderr)
@@ -588,7 +588,7 @@ func TestInitOllamaSigninSendsNothingWithoutConsent(t *testing.T) {
 	daemon.setSignedIn(false)
 	checkout := remoteBootstrapCheckout(t)
 	dir := filepath.Join(t.TempDir(), "setup")
-	result := runInitScript(t, checkout, []string{"--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review", "--endpoint", daemon.endpoint()},
+	result := runInitScript(t, checkout, []string{"--directory", dir, "--endpoint", daemon.endpoint()},
 		"2", "2", "1", "2",
 		"n", // do not send the test message
 	)
@@ -604,7 +604,7 @@ func TestInitOllamaSigninSendsNothingWithoutConsent(t *testing.T) {
 func TestInitLocalRefusesOllamaCloudModel(t *testing.T) {
 	checkout := remoteBootstrapCheckout(t)
 	dir := filepath.Join(t.TempDir(), "setup")
-	result := runInitScript(t, checkout, []string{"--no-input", "--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review", "--provider", "local", "--endpoint", "http://127.0.0.1:9/v1", "--verification-endpoint", "http://127.0.0.1:9/v1", "--generation-model", "gpt-oss:20b-cloud", "--verification-model", "llama3.2:3b"})
+	result := runInitScript(t, checkout, []string{"--no-input", "--directory", dir, "--provider", "local", "--endpoint", "http://127.0.0.1:9/v1", "--verification-endpoint", "http://127.0.0.1:9/v1", "--generation-model", "gpt-oss:20b-cloud", "--verification-model", "llama3.2:3b"})
 	if result.code != initExitUsage || !initHas(result.stderr, "gpt-oss:20b-cloud: "+ollamaCloudLocalRefusal) {
 		t.Fatalf("init exit=%d\nstdout:\n%s\nstderr:\n%s", result.code, result.stdout, result.stderr)
 	}

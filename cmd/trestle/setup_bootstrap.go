@@ -188,11 +188,20 @@ func runSetupBootstrapWithContext(ctx context.Context, args []string, stdout, st
 		}
 	}
 	if args[0] == "init" {
+		// A direct-review setup may leave out the commits: each review picks its
+		// own. The daemon's source rules need both.
+		commitsOptional := *scope == setupBootstrapDirectReviewScope
 		for name, value := range values {
-			if allowed[name] && (len(*value) > 4096 || !strings.HasSuffix(name, "-credential-environment") && *value == "") {
+			optional := strings.HasSuffix(name, "-credential-environment") || commitsOptional && (name == "base" || name == "head")
+			if allowed[name] && (len(*value) > 4096 || !optional && *value == "") {
 				writeSetupBootstrapUsage(stderr)
 				return 2
 			}
+		}
+		if (*values["base"] == "") != (*values["head"] == "") {
+			fmt.Fprintln(stderr, "trestle setup bootstrap: give --base and --head together, or neither")
+			writeSetupBootstrapUsage(stderr)
+			return 2
 		}
 		if !*declare || *contextTokens < 8192 || *outputTokens < 4096 || *outputTokens > *contextTokens || *reviewOutputTokens < 4096 || *reviewOutputTokens > *outputTokens || *values["generation-model"] == *values["verification-model"] || (*values["transport"] != "openai_responses" && *values["transport"] != "openai_chat_completions") {
 			writeSetupBootstrapUsage(stderr)
@@ -376,7 +385,7 @@ func initializeSetupBootstrap(ctx context.Context, dir string, values map[string
 	if err != nil {
 		return err
 	}
-	source, err := resolveLocalCheckout(ctx, checkout, value("base"), value("head"))
+	source, err := setupCheckoutSource(ctx, checkout, value("base"), value("head"))
 	if err != nil {
 		return err
 	}
@@ -388,9 +397,9 @@ func initializeSetupBootstrap(ctx context.Context, dir string, values map[string
 		return err
 	}
 	// Validate scope and repository labels before writing any configuration.
-	reviewArgs := []string{"--checkout", checkout, "--base", source.base, "--head", source.head, "--repository-authority", value("repository-authority"), "--repository-namespace", value("repository-namespace"), "--repository-name", value("repository-name"), "--tenant", value("tenant"), "--repository", value("repository"), "--route-inventory", filepath.Join(dir, "routes.json"), "--runtime-policy", filepath.Join(dir, "policy.json"), "--egress", "local-only", "--timeout", "5m", "--format", "text"}
+	reviewArgs := append(setupReviewSourceArgs(checkout, source), "--repository-authority", value("repository-authority"), "--repository-namespace", value("repository-namespace"), "--repository-name", value("repository-name"), "--tenant", value("tenant"), "--repository", value("repository"), "--route-inventory", filepath.Join(dir, "routes.json"), "--runtime-policy", filepath.Join(dir, "policy.json"), "--egress", "local-only", "--timeout", "5m", "--format", "text")
 	reviewArgs = append(reviewArgs, setupSpecialistsArgs(specialists)...)
-	if _, _, _, _, err := parseLocalModelReview(reviewArgs); err != nil {
+	if _, _, err := parseModelReviewTemplate(reviewArgs); err != nil {
 		return err
 	}
 	plan, err := setupcore.NewPlan(setupcore.ProfileLocalSingleNode, value("tenant"), value("repository"), value("recovery-owner"), clock.Now())
@@ -465,6 +474,25 @@ func initializeSetupBootstrap(ctx context.Context, dir string, values map[string
 	return ensureSetupBootstrapFile(ctx, filepath.Join(dir, "bootstrap.json"), encoded)
 }
 
+// setupCheckoutSource resolves the checkout of a new setup: the two commits
+// when they are given, otherwise HEAD alone.
+func setupCheckoutSource(ctx context.Context, checkout, base, head string) (localCheckoutSource, error) {
+	if base == "" && head == "" {
+		return resolveLocalCheckoutHead(ctx, checkout)
+	}
+	return resolveLocalCheckout(ctx, checkout, base, head)
+}
+
+// setupReviewSourceArgs starts the review command a setup saves: the checkout,
+// and the commits only when the setup was given them.
+func setupReviewSourceArgs(checkout string, source localCheckoutSource) []string {
+	args := []string{"--checkout", checkout}
+	if source.base != "" {
+		args = append(args, "--base", source.base, "--head", source.head)
+	}
+	return args
+}
+
 // setupCheckDurableSource keeps the daemon's source rules: the objects folder is
 // an owner-only 0700 root it can pin for its whole lifetime, and both commits
 // are complete loose objects.
@@ -497,10 +525,11 @@ func setupCheckDurableSource(source localCheckoutSource, value func(string) stri
 }
 
 // setupCheckDirectReviewSource confirms that the foreground checkout review can
-// read both selected commits with the reader it uses: a pinned objects root, the
+// read the selected commits with the reader it uses: a pinned objects root, the
 // packed-layout rules (no alternates, multi-pack-index or promisor packs) and
 // the loose-and-pack-index-v1 store, which verifies each object's digest. It
-// reads two commit objects and nothing else.
+// reads the base and head commit objects, or the head alone when there is no
+// base, and nothing else.
 func setupCheckDirectReviewSource(ctx context.Context, source localCheckoutSource) error {
 	root, err := os.OpenRoot(source.objects)
 	if err != nil {
@@ -522,6 +551,9 @@ func setupCheckDirectReviewSource(ctx context.Context, source localCheckoutSourc
 	}
 	var readErr error
 	for _, commit := range []string{source.base, source.head} {
+		if commit == "" {
+			continue
+		}
 		revision, err := evidence.NewRevisionIdentity(evidence.RevisionKindGitCommit, algorithm, commit)
 		if err == nil {
 			_, err = store.ReadCommit(ctx, revision)
@@ -634,7 +666,7 @@ func loadSetupBootstrap(ctx context.Context, dir string) (setupBootstrapManifest
 	if len(manifest.EphemeralReviewCommand) < 3 || strings.Join(manifest.EphemeralReviewCommand[:3], " ") != "trestle local-git model-review" {
 		return fail()
 	}
-	options, _, _, _, err := parseLocalModelReview(manifest.EphemeralReviewCommand[3:])
+	options, _, err := parseModelReviewTemplate(manifest.EphemeralReviewCommand[3:])
 	if err != nil || options.tenant != plan.TenantID() || options.repository != plan.RepositoryID() || options.inventory != filepath.Join(dir, "routes.json") || options.policy != filepath.Join(dir, "policy.json") || options.egress != "local-only" {
 		return fail()
 	}
@@ -807,7 +839,8 @@ func checkSetupBootstrap(ctx context.Context, dir, backupDir, owner string, allo
 }
 
 func writeSetupBootstrapUsage(w io.Writer) {
-	fmt.Fprintln(w, "usage: trestle setup bootstrap init --directory PATH --tenant ID --repository ID --recovery-owner NAME --checkout PATH --base FULL_REF_OR_COMMIT --head FULL_REF_OR_COMMIT --repository-authority LABEL --repository-namespace NAME --repository-name NAME --generation-endpoint URL --generation-model ID --verification-endpoint URL --verification-model ID --transport openai_responses|openai_chat_completions --context-tokens N --output-tokens N [--max-output-tokens N] --declare-local-capabilities [--scope direct-review]")
+	fmt.Fprintln(w, "usage: trestle setup bootstrap init --directory PATH --tenant ID --repository ID --recovery-owner NAME --checkout PATH [--base FULL_REF_OR_COMMIT --head FULL_REF_OR_COMMIT] --repository-authority LABEL --repository-namespace NAME --repository-name NAME --generation-endpoint URL --generation-model ID --verification-endpoint URL --verification-model ID --transport openai_responses|openai_chat_completions --context-tokens N --output-tokens N [--max-output-tokens N] --declare-local-capabilities [--scope direct-review]")
+	fmt.Fprintln(w, "       --base and --head are required without --scope direct-review; without them, setup checks HEAD and each review picks its commits")
 	fmt.Fprintln(w, "       trestle setup bootstrap check --directory PATH --approved-by NAME [--scope direct-review] [--allow-local-probe] [--backup-directory PATH]")
 	fmt.Fprintln(w, "       trestle setup bootstrap inspect --directory PATH")
 	fmt.Fprintln(w, "       trestle setup bootstrap prepare-review --directory PATH")

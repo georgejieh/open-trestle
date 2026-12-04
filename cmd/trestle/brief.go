@@ -149,7 +149,7 @@ func writeBrief(ctx context.Context, checkout string, repo repositorySetup, revi
 // briefRepositoryName is the repository name the setup's review command
 // gives, or empty.
 func briefRepositoryName(repo repositorySetup) string {
-	_, repository, _, _, err := parseLocalModelReview(repo.template)
+	_, repository, err := parseModelReviewTemplate(repo.template)
 	if err != nil {
 		return ""
 	}

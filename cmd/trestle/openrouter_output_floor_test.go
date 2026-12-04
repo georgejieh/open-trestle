@@ -198,7 +198,7 @@ func TestInitOpenRouterSaysWhichEndpointsTheOutputFloorLeavesOut(t *testing.T) {
 	checkout := remoteBootstrapCheckout(t)
 	run := func(verifier string, extra ...string) (initRun, string) {
 		dir := filepath.Join(t.TempDir(), "setup")
-		args := []string{"--directory", dir, "--no-input", "--provider", "openrouter", "--base", "refs/heads/base", "--head", "refs/heads/review", "--generation-model", "fixture/oss", "--verification-model", verifier, "--credential-env", "OPEN_TRESTLE_PROVIDER_OPENROUTER", "--max-cost-micro-usd", "1000000", "--declare-remote-route"}
+		args := []string{"--directory", dir, "--no-input", "--provider", "openrouter", "--generation-model", "fixture/oss", "--verification-model", verifier, "--credential-env", "OPEN_TRESTLE_PROVIDER_OPENROUTER", "--max-cost-micro-usd", "1000000", "--declare-remote-route"}
 		return runInitScript(t, checkout, append(args, extra...)), dir
 	}
 	result, dir := run("fixture/glm")

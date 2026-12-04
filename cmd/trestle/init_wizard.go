@@ -135,7 +135,7 @@ var initEarlierLocalServers = []struct{ name, endpoint string }{
 	{"llama.cpp", "http://127.0.0.1:8080/v1"},
 }
 
-var initStringFlags = []string{"directory", "base", "head", "provider", "endpoint", "verification-endpoint", "transport", "generation-model", "verification-model", "credential-env", "owner", "tenant", "repository", "repository-authority", "repository-namespace", "repository-name", "context-tokens", "output-tokens", "max-output-tokens", "input-micro-usd-per-million-tokens", "output-micro-usd-per-million-tokens", "max-cost-micro-usd", "spending-limit", "spending-alert", "specialists", "generation-provider-slug", "verification-provider-slug", "generation-model-evidence", "verification-model-evidence", "broker-evidence", "account-evidence", "evidence-retrieved-at", "reviewed-at", "valid-from", "valid-until", "chatgpt-account"}
+var initStringFlags = []string{"directory", "provider", "endpoint", "verification-endpoint", "transport", "generation-model", "verification-model", "credential-env", "owner", "tenant", "repository", "repository-authority", "repository-namespace", "repository-name", "context-tokens", "output-tokens", "max-output-tokens", "input-micro-usd-per-million-tokens", "output-micro-usd-per-million-tokens", "max-cost-micro-usd", "spending-limit", "spending-alert", "specialists", "generation-provider-slug", "verification-provider-slug", "generation-model-evidence", "verification-model-evidence", "broker-evidence", "account-evidence", "evidence-retrieved-at", "reviewed-at", "valid-from", "valid-until", "chatgpt-account"}
 var initBoolFlags = []string{"no-input", "run-review", "checks", "allow-local-probe", "declare-local-capabilities", "declare-remote-route", "without-zdr", "declare-opencode-go-account", "declare-ollama-cloud-signin", "declare-chatgpt-plan"}
 
 // initStop ends the wizard with a plain-language reason and exit code. A form
@@ -155,8 +155,6 @@ func initStopf(code int, format string, args ...any) error {
 }
 
 type initAnswers struct {
-	base, head                               string
-	source                                   localCheckoutSource
 	directory                                string
 	provider                                 initProviderInfo
 	generationEndpoint, verificationEndpoint string
@@ -304,9 +302,9 @@ func (w *initWizard) writtenNote() string {
 // initFlagValues names the value of each string flag in the help; any other
 // string flag takes VALUE.
 var initFlagValues = map[string]string{
-	"directory": "PATH", "base": "REF", "head": "REF",
-	"provider": "openrouter|openrouter-zdr|ollama-cloud|opencode-go|local|ollama-signin|chatgpt-plan",
-	"endpoint": "URL", "verification-endpoint": "URL",
+	"directory": "PATH",
+	"provider":  "openrouter|openrouter-zdr|ollama-cloud|opencode-go|local|ollama-signin|chatgpt-plan",
+	"endpoint":  "URL", "verification-endpoint": "URL",
 	"transport":        "openai_chat_completions|openai_responses",
 	"generation-model": "ID", "verification-model": "ID",
 	"credential-env": "OPEN_TRESTLE_PROVIDER_NAME",
@@ -369,6 +367,10 @@ func (w *initWizard) parseFlags(args []string) (int, bool) {
 	seen := map[string]bool{}
 	for _, argument := range args {
 		if name := strings.TrimLeft(strings.SplitN(argument, "=", 2)[0], "-"); strings.HasPrefix(argument, "-") && name != "" {
+			if name == "base" || name == "head" {
+				fmt.Fprintf(w.errOut, "trestle init: --%s: setup no longer takes the commits to review; pass them to trestle review.\n", name)
+				return initExitUsage, true
+			}
 			if seen[name] {
 				fmt.Fprintf(w.errOut, "trestle init: --%s was given twice; give each answer once.\n", name)
 				return initExitUsage, true
@@ -459,7 +461,7 @@ func (w *initWizard) header(step int, title string) {
 
 type initQuestion struct {
 	flag, question, proposed string
-	// acceptProposal lets --no-input use a derived proposal (labels, refs,
+	// acceptProposal lets --no-input use a derived proposal (labels,
 	// directory). Facts the operator must declare never set it.
 	acceptProposal bool
 	validate       func(string) (string, error)
@@ -589,7 +591,7 @@ func (w *initWizard) run() (int, error) {
 		}
 		return w.resume()
 	}
-	return w.firstRun([]func() error{w.stepSelection, w.stepProvider, w.stepModels, w.stepCredentials, w.autoNames, w.stepDeclarations, w.stepSummary}, false)
+	return w.firstRun([]func() error{w.sourcePreflight, w.stepProvider, w.stepModels, w.stepCredentials, w.autoNames, w.stepDeclarations, w.stepSummary}, false)
 }
 
 // firstRun asks the steps in order and saves the setup. Back at a step's
@@ -662,76 +664,6 @@ func initValidateDirectory(value string) (string, error) {
 	return absolute, nil
 }
 
-const (
-	initBaseQuestion = "Base: the starting point to compare against"
-	initHeadQuestion = "Head: the commit with your changes"
-)
-
-func (w *initWizard) stepSelection() error {
-	if w.form != nil {
-		return w.formSelection()
-	}
-	w.header(1, "What will be reviewed")
-	normalize := func(value string) (string, error) { return initNormalizeSelection(w.ctx, w.checkout, value) }
-	_, baseGiven := w.flags["base"]
-	_, headGiven := w.flags["head"]
-	head := "HEAD"
-	if headGiven {
-		value, err := normalize(w.flags["head"])
-		if err != nil {
-			return initStopf(initExitUsage, "--head: %v", err)
-		}
-		head = value
-	}
-	base, proposedLabel := initDefaultMergeBase(w.ctx, w.checkout, head)
-	proposedBase := base
-	if baseGiven {
-		value, err := normalize(w.flags["base"])
-		if err != nil {
-			return initStopf(initExitUsage, "--base: %v", err)
-		}
-		base = value
-	}
-	askBoth := false
-	for range initMaxTries {
-		if base == "" || askBoth {
-			if base == "" && !askBoth {
-				w.say("  No main or master branch was found. Which branch, tag or commit is the starting point?")
-			}
-			var err error
-			if !askBoth {
-				if base, err = w.answer(initQuestion{flag: "base", question: initBaseQuestion, validate: normalize}); err != nil || base == "" {
-					return err
-				}
-			} else {
-				if base, err = w.prompt.ask(initBaseQuestion, base, normalize); err != nil {
-					return err
-				}
-				if head, err = w.prompt.ask(initHeadQuestion, head, normalize); err != nil {
-					return err
-				}
-			}
-		}
-		source, problem := w.resolvePair(base, head)
-		if problem != "" {
-			if w.prompt == nil || baseGiven && headGiven {
-				return initStopf(initExitUsage, "%s", problem)
-			}
-			w.say("  %s %s", w.bad, problem)
-			askBoth = true
-			continue
-		}
-		label := ""
-		if base == proposedBase {
-			label = proposedLabel
-		}
-		w.printSelection(base, label, head, source, initSummarizeChange(w.ctx, w.checkout, source.base, source.head))
-		w.a.base, w.a.head, w.a.source = base, head, source
-		return w.sourcePreflight()
-	}
-	return errInitTooManyTries
-}
-
 func (w *initWizard) resolvePair(base, head string) (localCheckoutSource, string) {
 	source, err := resolveLocalCheckout(w.ctx, w.checkout, base, head)
 	if err == nil {
@@ -778,16 +710,31 @@ func (w *initWizard) printSelection(base, baseLabel, head string, source localCh
 	}
 }
 
-// sourcePreflight reads the two selected commits with the reader every review
-// uses (local or remote), before any further question. It needs no private
-// objects folder and no loose objects; it changes nothing.
+// sourcePreflight reads HEAD's commit with the reader every review uses (local
+// or remote), before any question. It needs no private objects folder and no
+// loose objects; it changes nothing. A form reads each commit once.
 func (w *initWizard) sourcePreflight() error {
-	err := setupCheckDirectReviewSource(w.ctx, w.a.source)
+	source, err := resolveLocalCheckoutHead(w.ctx, w.checkout)
+	if errors.Is(err, errCheckoutNoHead) {
+		return &initStop{code: initExitUsage, message: "this repository has no commits yet. Commit your work, then run trestle init again.", reason: "This repository has no commits yet. Commit your work, then check again."}
+	}
+	if err == nil && w.form != nil && w.form.readable[source.head] {
+		return nil
+	}
 	if err == nil {
+		err = setupCheckDirectReviewSource(w.ctx, source)
+	}
+	if err == nil {
+		if w.form != nil {
+			if w.form.readable == nil {
+				w.form.readable = map[string]bool{}
+			}
+			w.form.readable[source.head] = true
+		}
 		return nil
 	}
 	clone := "git clone --no-local --no-hardlinks " + initShellQuote(w.checkout) + " " + initShellQuote(w.checkout+"-review")
-	const problem = "Open Trestle cannot read the selected commits from this repository's Git storage."
+	const problem = "Open Trestle cannot read HEAD's commit from this repository's Git storage."
 	return &initStop{
 		code: initExitRefused,
 		message: fmt.Sprintf("%s\n"+
@@ -868,7 +815,7 @@ func (w *initWizard) sayPackagingSteps() {
 }
 
 func (w *initWizard) stepProvider() error {
-	w.header(2, "Where the models run")
+	w.header(1, "Where the models run")
 	block := initScannerBlock()
 	if block != "" {
 		w.explainScannerBlock(block)
@@ -940,7 +887,7 @@ func (w *initWizard) stepProvider() error {
 }
 
 func (w *initWizard) stepModels() error {
-	w.header(3, "The two models")
+	w.header(2, "The two models")
 	// Provider-specific bootstrap arguments follow the provider chosen now.
 	w.a.extra = nil
 	if w.a.provider.key == "openrouter" {
@@ -1092,7 +1039,7 @@ func initValidSelector(value string) error {
 		return errors.New("A model ID has no spaces; copy it exactly from the provider's list.")
 	}
 	if lower := strings.ToLower(value); strings.HasPrefix(lower, "sk-") || strings.HasPrefix(lower, "sk_") || strings.HasPrefix(value, "OPEN_TRESTLE_PROVIDER_") {
-		return errors.New("That looks like an API key or its variable name, not a model ID. Never type a key here; the key variable is asked for in step 5.")
+		return errors.New("That looks like an API key or its variable name, not a model ID. Never type a key here; the key is asked for after the models.")
 	}
 	return nil
 }
@@ -1774,7 +1721,7 @@ func initKeyVariable(provider initProviderInfo) string {
 // stepDeclarations collects the declarations the summary confirms, after any
 // evidence they need.
 func (w *initWizard) stepDeclarations() error {
-	w.header(4, "Your settings and consent")
+	w.header(3, "Your settings and consent")
 	w.pending = nil
 	a := &w.a
 	if a.provider.key == "openrouter" {

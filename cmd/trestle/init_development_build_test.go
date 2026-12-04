@@ -46,7 +46,7 @@ func TestInitDevelopmentBuildReportsSavedRemoteSetup(t *testing.T) {
 			t.Setenv("OPEN_TRESTLE_PROVIDER_OLLAMA_CLOUD", remoteTestKey)
 			checkout := remoteBootstrapCheckout(t)
 			dir := filepath.Join(t.TempDir(), "setup")
-			args := append([]string{"--directory", dir, "--base", "refs/heads/base", "--head", "refs/heads/review"}, tc.args...)
+			args := append([]string{"--directory", dir}, tc.args...)
 			first := runInitScript(t, checkout, args, tc.script...)
 			for _, unwanted := range []string{"setup was refused", "new --directory", "Some files were written"} {
 				if initHas(first.stdout+first.stderr, unwanted) {

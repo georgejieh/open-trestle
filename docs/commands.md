@@ -291,11 +291,13 @@ with "Manage usage" and OpenAI's usage page.
 
 Guided setup and first review for the Git repository in the current directory.
 Every answer has a flag, and `--no-input` never prompts. See
-[getting started](getting-started.md#non-interactive-use).
+[getting started](getting-started.md#non-interactive-use). Setup takes no
+commits: `--base` and `--head` are a usage error here, and belong to
+[`trestle review`](#trestle-review).
 
 | Group | Flags |
 | --- | --- |
-| Where | `--directory`, `--base`, `--head` |
+| Where | `--directory` |
 | Provider | `--provider openrouter\|openrouter-zdr\|ollama-cloud\|opencode-go\|local\|ollama-signin\|chatgpt-plan`, `--chatgpt-account`, `--endpoint`, `--verification-endpoint`, `--transport openai_chat_completions\|openai_responses` |
 | Models | `--generation-model`, `--verification-model`, `--generation-provider-slug`, `--verification-provider-slug` |
 | Key | `--credential-env OPEN_TRESTLE_PROVIDER_NAME` |
@@ -458,8 +460,8 @@ Writes the protected configuration for a local or remote first review.
 
 | Command | Flags |
 | --- | --- |
-| `init` (local model server) | `--directory`, `--tenant`, `--repository`, `--recovery-owner`, `--checkout`, `--base`, `--head`, `--repository-authority`, `--repository-namespace`, `--repository-name`, `--generation-endpoint`, `--generation-model`, `--generation-credential-environment`, `--verification-endpoint`, `--verification-model`, `--verification-credential-environment`, `--transport`, `--context-tokens`, `--output-tokens`, `--max-output-tokens`, `--declare-local-capabilities`, `--specialists auto\|none`, `--scope direct-review` |
-| `init --provider openrouter-zdr\|openrouter\|opencode-go\|ollama-cloud\|ollama-signin` | `--directory`, `--provider`, `--specialists`, `--tenant`, `--repository`, `--checkout`, `--base`, `--head`, the repository name flags, `--generation-model`, `--verification-model`, `--generation-credential-environment`, `--verification-credential-environment`, `--endpoint`, `--declared-by`, `--context-tokens`, `--output-tokens`, `--max-output-tokens`, `--input-micro-usd-per-million-tokens`, `--output-micro-usd-per-million-tokens`, `--max-cost-micro-usd`, and the provider declarations in [remote model review](remote-model-review.md) |
+| `init` (local model server) | `--directory`, `--tenant`, `--repository`, `--recovery-owner`, `--checkout`, `--base` and `--head` (optional with `--scope direct-review`), `--repository-authority`, `--repository-namespace`, `--repository-name`, `--generation-endpoint`, `--generation-model`, `--generation-credential-environment`, `--verification-endpoint`, `--verification-model`, `--verification-credential-environment`, `--transport`, `--context-tokens`, `--output-tokens`, `--max-output-tokens`, `--declare-local-capabilities`, `--specialists auto\|none`, `--scope direct-review` |
+| `init --provider openrouter-zdr\|openrouter\|opencode-go\|ollama-cloud\|ollama-signin` | `--directory`, `--provider`, `--specialists`, `--tenant`, `--repository`, `--checkout`, optional `--base` and `--head`, the repository name flags, `--generation-model`, `--verification-model`, `--generation-credential-environment`, `--verification-credential-environment`, `--endpoint`, `--declared-by`, `--context-tokens`, `--output-tokens`, `--max-output-tokens`, `--input-micro-usd-per-million-tokens`, `--output-micro-usd-per-million-tokens`, `--max-cost-micro-usd`, and the provider declarations in [remote model review](remote-model-review.md) |
 | `check` | Local: `--directory`, `--approved-by`, `--scope`, `--allow-local-probe`, `--backup-directory`. Remote: `--directory` only. |
 | `inspect` | `--directory` |
 | `prepare-review` | `--directory` (local only) |

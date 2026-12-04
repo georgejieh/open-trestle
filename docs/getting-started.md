@@ -75,8 +75,8 @@ the setup anyway, its scanner check refuses.
 
 An ordinary clone works. Every mode, including local, reviews the checkout
 directly: it reads loose objects and ordinary pack files and verifies each
-object against its hash. The wizard reads both commits this way as soon as you
-pick them. It stops early only for storage that the review cannot read:
+object against its hash. The wizard reads `HEAD`'s commit this way before its
+first question. It stops early only for storage that the review cannot read:
 alternates (clones made with `--shared` or `--reference`), a multi-pack-index,
 or partial-clone packs. In that case it prints a
 `git clone --no-local --no-hardlinks` command that makes a separate full copy.
@@ -114,7 +114,12 @@ repository's tests in a sandbox (see [repository checks](#repository-checks)).
 Everything else the wizard fills in itself and shows in a settings panel above
 the confirmation. Enter accepts each recommended default.
 
-The wizard runs in five steps:
+Setup does not ask what to review. Each review picks the change itself (see
+[running it again](#running-it-again)), so setup also works in a repository
+whose only commit is `HEAD`, on a branch with no remote, or on a detached
+`HEAD`.
+
+The wizard runs in four steps:
 
 ```text
    |X|\            /|X|
@@ -126,17 +131,8 @@ The wizard runs in five steps:
   confirmed findings are reported. Setup sends no source.
   Enter accepts the highlighted answer; Esc goes back.
 
-●○○○○  Step 1 of 5 · What will be reviewed
-──────────────────────────────────────────
-  Repository: ~/src/project  (on branch feature)
-  Base:       1a2b3c4d5e6f  (merge base with main)
-  Head:       HEAD  (7f8e9d0c1b2a)
-  Changes:    3 commits · 4 files changed, 52 insertions(+)
-  Open Trestle compares exactly these two commits; it does
-  not fetch.
-
-●●○○○  Step 2 of 5 · Where the models run
-─────────────────────────────────────────
+●○○○  Step 1 of 4 · Where the models run
+────────────────────────────────────────
   Choose
   ↑↓ move · Enter select · Esc back · q quit
   › 1) OpenRouter (remote, needs an API key)
@@ -169,22 +165,14 @@ Going back from a step's first question returns you to the previous step that
 asked something. Going back from a later question asks that step again from the
 start, with each earlier answer selected.
 
-### Step 1: what will be reviewed
-
-The wizard picks the merge base of your default branch and `HEAD`, using only
-read-only Git queries (see [which commits](#running-it-again)). The commit
-count and change summary come from the same two commits. It asks a question
-here only when it cannot find a default branch. To review other commits, pass
-`--base` and `--head`, or change them at the summary in step 4.
-
-### Step 2: where the models run
+### Step 1: where the models run
 
 Choose OpenRouter, Ollama Cloud, OpenCode Go, "Continue with ChatGPT" or a
 model server on this machine. For Ollama Cloud, when the Ollama app answers on this machine, the
 wizard asks whether to use an Ollama Cloud API key or the app, signed in with
 `ollama signin`. Otherwise it uses an API key.
 
-### Step 3: the two models
+### Step 2: the two models
 
 Pick each model from the provider's list. The checker must differ from the
 finder, and a checker from a different model family is recommended (see
@@ -273,7 +261,7 @@ estimate, not a bill, so set a limit with your provider as well.
 [Spending limits](spending-limits.md#setting-a-limit) covers the question, the
 flags and what a review does at the limit.
 
-### Step 4: your settings and consent
+### Step 3: your settings and consent
 
 One panel shows every setting, whether you answered it or the wizard filled it
 in. Below the panel are the facts you confirm and the spending limit, followed
@@ -281,7 +269,6 @@ by one question:
 
 ```text
 ┌─ Setup summary ──────────────────────────────────────────┐
-│ Review       1a2b3c4d5e6f → 7f8e9d0c1b2a                 │
 │ Runs on      OpenRouter, zero data retention required on │
 │              every request                               │
 │ Finder       vendor/finder-model                         │
@@ -335,8 +322,8 @@ name, ignoring any credential in the URL) or from the folder name, and the
 owner comes from `$USER`.
 
 Enter (or `y`) confirms every declaration shown and saves the setup. If you
-answer `n`, the wizard offers to change the commits, the names, the key
-variable, or the limits and prices, and then shows the panel and the
+answer `n`, the wizard offers to change the names, the key variable, or the
+limits and prices, and then shows the panel and the
 declarations again. Its last option stops without writing anything. Every value
 also has a flag (see [non-interactive use](#non-interactive-use)). The spending
 limit is saved after the setup, in the usage folder that all setups share, and
@@ -370,7 +357,7 @@ What you confirm depends on the provider:
 - For a local server, you confirm the
   [local capability declaration](local-first-bootstrap.md#choose-the-repository-and-model-pair).
 
-### Step 5: save and check
+### Step 4: save and check
 
 The wizard writes the configuration into a new private folder, by default
 `~/.local/state/open-trestle/<repository>-<8 hex characters>` (mode `0700`,
@@ -437,17 +424,19 @@ fails, you must fix the problem before the wizard offers a review.
 
 ## The first review
 
-The first review compares the two commits from step 1. The wizard shows the one
-command you use from now on to review your latest change, `trestle review` (see
-[running it again](#running-it-again)), and saves it with the check command in
-`NEXT-STEPS.txt` in the setup folder. Then it asks:
+The first review picks the change as `trestle review` does (see
+[running it again](#running-it-again)). The wizard shows that command, which you
+use from now on to review your latest change, and saves it with the check
+command in `NEXT-STEPS.txt` in the setup folder. Then it asks:
 
 ```text
   A review sends the selected source to OpenRouter (https://openrouter.ai/api/v1), zero data retention required on every request.
   Run the first review now? (y/N):
 ```
 
-Only `y` runs it. The review runs in the foreground, keeps nothing for resume,
+Only `y` runs it. When `HEAD` is the only commit, there is nothing to compare
+yet: setup ends successfully and says to run `trestle review` after your next
+commit. The review runs in the foreground, keeps nothing for resume,
 and can take several minutes, so a line on the terminal shows the current stage
 and how long it has taken (see [progress](local-model-review.md#progress)). The
 review first builds an index of the repository on this machine, without using
@@ -565,9 +554,10 @@ trestle review
 
 The command finds the setup the same way `trestle init` does, and runs the same
 review with the setup's routes, policy, names and egress. It picks the two
-commits again on every run, so a setup keeps working after the commits saved at
-setup time are rewritten or garbage-collected. It says what it compares and
-where the source goes before it sends anything.
+commits on every run, since the setup saves none. A setup saved by an earlier
+version keeps working after the commits it saved are rewritten or
+garbage-collected. It says what it compares and where the source goes before
+it sends anything.
 
 - When `HEAD`, the commit checked out now, has commits since its merge base
   with the default branch, it reviews the branch: `HEAD` against the newest
@@ -653,7 +643,7 @@ only about the one you pick, proposing its current value:
 - **Provider and models.** A setup folder is written once and never changed, so
   the wizard makes a new setup in the next free folder beside it
   (`<repository>-<8 hex characters>-2`, then `-3`). It goes through steps 1 to
-  5 and the same consent as a first setup, proposing the current provider and
+  4 and the same consent as a first setup, proposing the current provider and
   models. The earlier folder stays as it was, and from then on `trestle review`,
   the terminal app and `trestle init` use the newest setup.
 - **API key.** It asks for the new key (one `*` per character), checks it as a
@@ -702,14 +692,13 @@ anything. If `--provider` is missing, it lists only that flag, because the
 provider decides which other answers are needed.
 
 With `--no-input`, the wizard still fills in everything it can work out for
-itself: the commits, names, owner, folder, key variable, and any limits and
-prices that a provider or model list states. A flag overrides anything it fills
+itself: the names, owner, folder, key variable, and any limits and prices that
+a provider or model list states. A flag overrides anything it fills
 in, but facts that you must declare are never filled in. A complete
 `--no-input` run prints the settings panel without color.
 
 | Answer | Flag |
 | --- | --- |
-| Commits | `--base REF`, `--head REF` |
 | Setup folder | `--directory PATH` |
 | Provider | `--provider openrouter\|openrouter-zdr\|ollama-cloud\|opencode-go\|local\|ollama-signin` (`openrouter-zdr` requires zero data retention) |
 | Local server | `--endpoint URL`, optional `--verification-endpoint URL`, `--transport openai_chat_completions\|openai_responses` (for `ollama-signin`, `--endpoint http://127.0.0.1:PORT/v1` names the local Ollama) |
@@ -729,6 +718,9 @@ in, but facts that you must declare are never filled in. A complete
 | Local test requests | `--allow-local-probe` |
 | Repository checks (optional) | `--checks` (run the repository's tests in a sandbox; without it, the answer is no) |
 | Consent to review | `--run-review` |
+
+Setup takes no commits: `--base` and `--head` belong to `trestle review`, and
+`trestle init` refuses them with a usage error.
 
 There is no blanket "yes to everything" flag. Each declaration is its own
 bootstrap flag, and the review runs only with `--run-review`. Evidence values
