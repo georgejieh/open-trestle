@@ -263,7 +263,7 @@ func openReviewIndexSession(ctx context.Context, options localModelReviewOptions
 	if options.checkout != "" {
 		session, err = openIndexSessionAt(ctx, options.checkout, "")
 	} else {
-		session, err = openIndexSessionForObjects(options.objects, string(base.Algorithm()), defaultSetupDirectory(options.objects))
+		session, err = openIndexSessionForObjects(ctx, options.objects, string(base.Algorithm()), defaultSetupDirectory(options.objects))
 	}
 	if err != nil {
 		return nil

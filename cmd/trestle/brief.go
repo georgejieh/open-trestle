@@ -124,7 +124,11 @@ func runBrief(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 	if all {
 		level = diagnostics.StrictnessAll
 	}
-	if err := writeBrief(ctx, checkout, repo, review, level, noMask, stdout, stderr); err != nil {
+	// The head of a review of uncommitted changes is built again; while the
+	// files are as they were, the excerpts are read from it.
+	change, _ := reopenUncommittedReview(ctx, checkout, dir, record.Review)
+	defer change.remove()
+	if err := writeBrief(change.context(ctx), checkout, repo, review, level, noMask, stdout, stderr); err != nil {
 		return commandFail(stderr, 1, "brief", "the brief could not be written.")
 	}
 	return 0
@@ -260,7 +264,7 @@ func writeHeadTree(ctx context.Context, checkout, head string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	objects, store, err := openCheckoutObjectStore(objectsPath, commit.Algorithm())
+	objects, store, err := openCheckoutObjectStore(ctx, objectsPath, commit.Algorithm())
 	if err != nil {
 		return "", err
 	}

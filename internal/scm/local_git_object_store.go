@@ -42,6 +42,11 @@ type LocalGitObjectStoreOptions struct {
 	Repository      evidence.RepositoryIdentity
 	Profile         LocalGitObjectStoreProfile
 	ObjectAlgorithm evidence.RevisionAlgorithm
+	// OverlayRoot, when set, is a folder of loose objects read before
+	// ObjectsRoot, such as the objects of a commit built outside the
+	// repository. Every object is verified as one from ObjectsRoot is. The
+	// caller owns its lifetime.
+	OverlayRoot *os.Root
 }
 
 // LocalGitObjectStoreProfileIdentity returns the reviewed identity for supported store profiles.
@@ -59,6 +64,7 @@ func LocalGitObjectStoreProfileIdentity(profile LocalGitObjectStoreProfile) (str
 // LocalGitObjectStore reads verified Git objects beneath one supplied object root.
 type LocalGitObjectStore struct {
 	objectsRoot        *os.Root
+	overlayRoot        *os.Root
 	repositoryIdentity string
 	profile            LocalGitObjectStoreProfile
 	profileIdentity    string
@@ -109,6 +115,7 @@ func NewLocalGitObjectStoreWithOptions(options LocalGitObjectStoreOptions) (*Loc
 	}
 	store := &LocalGitObjectStore{
 		objectsRoot:        options.ObjectsRoot,
+		overlayRoot:        options.OverlayRoot,
 		repositoryIdentity: canonicalRepository.Identity(),
 		profile:            profile,
 		profileIdentity:    profileIdentity,
@@ -246,7 +253,7 @@ func (s *LocalGitObjectStore) readLooseObject(ctx context.Context, algorithm evi
 		return nil, err
 	}
 	objectPath := digest[:2] + "/" + digest[2:]
-	objectFile, err := s.objectsRoot.OpenFile(objectPath, regularFileOpenFlags(), 0)
+	objectFile, err := s.openLooseObject(objectPath)
 	if err != nil {
 		return nil, fmt.Errorf("open loose Git object %q: %w", objectPath, err)
 	}
@@ -262,6 +269,18 @@ func (s *LocalGitObjectStore) readLooseObject(ctx context.Context, algorithm evi
 		return nil, err
 	}
 	return payload, nil
+}
+
+// openLooseObject opens a loose object from the overlay when it holds it, and
+// otherwise from the objects root.
+func (s *LocalGitObjectStore) openLooseObject(objectPath string) (*os.File, error) {
+	if s.overlayRoot != nil {
+		file, err := s.overlayRoot.OpenFile(objectPath, regularFileOpenFlags(), 0)
+		if !errors.Is(err, os.ErrNotExist) {
+			return file, err
+		}
+	}
+	return s.objectsRoot.OpenFile(objectPath, regularFileOpenFlags(), 0)
 }
 
 func (s *LocalGitObjectStore) readLooseThenPackObject(ctx context.Context, catalog *localGitPackIndexCatalog, scope *localGitPackScope, algorithm evidence.RevisionAlgorithm, digest, expectedType string, maxPayloadBytes int64) ([]byte, error) {

@@ -713,6 +713,60 @@ describe("starting a review", () => {
     });
   });
 
+  it("offers the uncommitted changes when there are some and sends that kind", async () => {
+    const fetchMock = mockServer({
+      ...defaults(),
+      "GET /api/home": () => ({
+        ...home(),
+        review_choice: {
+          auto: "branch",
+          summary: "the commits on fix/rounding since its merge base with main",
+          kinds: [
+            { kind: "branch", available: true },
+            { kind: "last_commit", available: true },
+            {
+              kind: "uncommitted",
+              available: true,
+              summary:
+                "your staged, unstaged and untracked changes against HEAD",
+            },
+            { kind: "commits", available: true },
+          ],
+        },
+      }),
+      "POST /api/reviews": () => ({
+        status: 201,
+        body: { id: "0123456789abcdef" },
+      }),
+      "GET /api/reviews/0123456789abcdef/events": neverEnding,
+    });
+    render(<App hasToken />);
+    const startButton = await openStart();
+    const group = screen.getByRole("group", { name: "What to review" });
+    const radios = within(group).getAllByRole("radio");
+    expect(radios.map((radio) => radio.closest("label")?.textContent)).toEqual([
+      expect.stringMatching(/^Automatic/),
+      expect.stringMatching(/^This branch/),
+      expect.stringMatching(/^Last commit/),
+      expect.stringMatching(/^My uncommitted changes/),
+      expect.stringMatching(/^Two commits/),
+    ]);
+    expect(radios[3]).toHaveAccessibleDescription(
+      "Your staged, unstaged and untracked changes against HEAD",
+    );
+    expect(
+      screen.queryByText(/^Only committed changes are reviewed/),
+    ).not.toBeInTheDocument();
+    fireEvent.click(radios[3]!);
+    fireEvent.click(startButton);
+    await screen.findByText(/^Reviewing/);
+    expect(bodyOf(fetchMock, "POST /api/reviews")).toEqual({
+      kind: "uncommitted",
+      checks: "run",
+      model_checks: false,
+    });
+  });
+
   it("offers to watch the review that is already running", async () => {
     mockServer({
       ...defaults(),

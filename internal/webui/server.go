@@ -252,7 +252,7 @@ func readBody(r *http.Request, limit int, value any) bool {
 
 func (s *Server) start(w http.ResponseWriter, r *http.Request) {
 	var request reviewapp.ReviewRequest
-	kinds := []string{"", reviewapp.KindBranch, reviewapp.KindLastCommit, reviewapp.KindCommits}
+	kinds := []string{"", reviewapp.KindBranch, reviewapp.KindLastCommit, reviewapp.KindCommits, reviewapp.KindUncommitted, reviewapp.KindStaged}
 	if !readRequest(r, &request) || request.Checks != "" && request.Checks != "run" && request.Checks != "skip" || !slices.Contains(kinds, request.Kind) {
 		writeError(w, http.StatusBadRequest, "the review request is not valid")
 		return
