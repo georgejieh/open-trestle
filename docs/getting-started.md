@@ -529,7 +529,8 @@ each review's status, and the list of limitations.
   says what ran when [repository checks](#repository-checks) were on.
 - `confirmed findings (ranked)`: High, critical and medium findings, most
   important first. `trestle review --all` lists the lower-severity findings
-  that a `hidden:` line counts.
+  that a `hidden:` line counts, and `trestle review --strictness serious`
+  lists only the high, critical and medium ones.
 - `pre-existing findings`: Confirmed problems on unchanged lines that the
   change provably cannot reach. They never make the review blocking.
 - `ci: inconclusive` with `status: findings`: An advisory review, in which every

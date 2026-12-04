@@ -6,6 +6,12 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Added
 
+- `trestle review --strictness serious|standard|all` chooses which findings text and Markdown list:
+  `serious` lists only the high and medium ones, `standard` (the default) is what it listed before,
+  and `all` lists every finding, as `--all` does. In the terminal app, `v` on the findings screen
+  changes the level, and the list starts at standard, which now leaves out low-severity findings
+  when a higher one exists. JSON, SARIF, the review history and the exit status do not change.
+  See [commands](docs/commands.md).
 - `trestle brief` prints a saved review as Markdown to hand to a coding agent, and
   `trestle review --format brief` prints the review it ran that way. The brief gives the agent
   its rules, then each finding with its claim and suggested fix quoted, the code around it at the

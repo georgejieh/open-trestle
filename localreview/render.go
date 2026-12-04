@@ -21,10 +21,9 @@ import (
 
 // RenderOptions selects what text and Markdown output show.
 type RenderOptions struct {
-	// All lists every confirmed finding. By default only high, critical and
-	// medium findings are listed and the rest are counted, unless there are
-	// none of those (see FindingSections).
-	All bool
+	// Strictness selects which confirmed findings are listed; the rest are
+	// counted. The zero value is the standard level (see FindingSections).
+	Strictness diagnostics.Strictness
 	// Verbose adds the internal tokens text output leaves out by default,
 	// such as the limitations list and a review set's selection trace and
 	// per-member key-value lines. It changes text only; JSON, SARIF and
@@ -38,13 +37,13 @@ type RenderOptions struct {
 
 // maximalText is the largest text rendering, which output bounds are checked
 // against so that every option fits.
-var maximalText = RenderOptions{All: true, Verbose: true}
+var maximalText = RenderOptions{Strictness: diagnostics.StrictnessAll, Verbose: true}
 
 // maxWalkthroughTextFiles bounds the files the text and Markdown walkthroughs
 // list; the JSON result lists up to its own bound.
 const maxWalkthroughTextFiles = 32
 
-// HiddenNote is the line that counts findings not shown by default.
+// HiddenNote is the line that counts findings the strictness level leaves out.
 func HiddenNote(hidden int) string {
 	if hidden == 0 {
 		return ""
@@ -313,17 +312,17 @@ func walkthroughText(w *Walkthrough, set *setScanCounts) []string {
 const MaxLowerSeverityShown = 10
 
 // FindingSections splits ranked findings into the shown confirmed findings,
-// the shown pre-existing ones and the hidden count. By default it shows the
-// high, critical and medium findings and counts the rest; when there is none
-// of those, it never hides everything: it shows the first
-// MaxLowerSeverityShown lower-severity findings in rank order and counts the
-// rest. options.All shows every finding.
+// the shown pre-existing ones and the hidden count. The standard level shows
+// the findings of the two highest severities and counts the rest; when there
+// is none of those, it shows the first MaxLowerSeverityShown lower-severity
+// findings in rank order and counts the rest. The serious level shows only the
+// two highest severities, and the all level shows every finding.
 func FindingSections(ranked []MergedFinding, options RenderOptions) (confirmed, preExisting []MergedFinding, hidden int) {
-	lowerOnly := !slices.ContainsFunc(ranked, MergedFinding.ShownByDefault)
+	lowerOnly := options.Strictness == diagnostics.StrictnessStandard && !slices.ContainsFunc(ranked, MergedFinding.ShownByDefault)
 	lowerShown := 0
 	for _, group := range ranked {
 		switch {
-		case options.All || group.ShownByDefault():
+		case options.Strictness == diagnostics.StrictnessAll || group.ShownByDefault():
 		case lowerOnly && lowerShown < MaxLowerSeverityShown:
 			lowerShown++
 		default:

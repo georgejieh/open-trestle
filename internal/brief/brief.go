@@ -15,6 +15,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/georgejieh/open-trestle/diagnostics"
 	"github.com/georgejieh/open-trestle/internal/reviewapp"
 	"github.com/georgejieh/open-trestle/localreview"
 )
@@ -54,9 +55,8 @@ type Checks interface {
 type Options struct {
 	// Repository names the repository in the commit line, or is empty.
 	Repository string
-	// All lists every finding; otherwise the brief lists the findings that
-	// text output lists.
-	All bool
+	// Strictness is which findings the brief lists, as in text output.
+	Strictness diagnostics.Strictness
 	// Source reads the excerpts; without one the brief has none.
 	Source Source
 	// Masker masks the excerpts. Without one, unless Unmasked is set, the
@@ -86,7 +86,7 @@ func Render(ctx context.Context, review reviewapp.Review, options Options) []byt
 		out.WriteString(commitLine(review, options.Repository))
 		return out.Bytes()
 	}
-	listed, hidden := Listed(review.Findings, options.All)
+	listed, hidden := Listed(review.Findings, options.Strictness)
 	excerpts, note := readExcerpts(ctx, review.Head, listed, options)
 	fmt.Fprintf(&out, "# Open Trestle review: %d finding%s to address\n", len(listed), plural(len(listed)))
 	out.WriteString(commitLine(review, options.Repository))
@@ -134,11 +134,11 @@ func Render(ctx context.Context, review reviewapp.Review, options Options) []byt
 }
 
 // Listed are the findings a brief lists, in rank order, and the number it
-// leaves out. With all it lists every finding; otherwise the high and medium
-// ones, or, when there is none of those, the first
-// localreview.MaxLowerSeverityShown, as text output does.
-func Listed(findings []reviewapp.Finding, all bool) ([]reviewapp.Finding, int) {
-	lowerOnly := true
+// leaves out, by level as text output does: every finding at all, the high
+// and medium ones at serious, and at standard those or, when there is none,
+// the first localreview.MaxLowerSeverityShown.
+func Listed(findings []reviewapp.Finding, level diagnostics.Strictness) ([]reviewapp.Finding, int) {
+	lowerOnly := level == diagnostics.StrictnessStandard
 	for _, finding := range findings {
 		if shownByDefault(finding) {
 			lowerOnly = false
@@ -147,7 +147,7 @@ func Listed(findings []reviewapp.Finding, all bool) ([]reviewapp.Finding, int) {
 	var listed []reviewapp.Finding
 	hidden := 0
 	for _, finding := range findings {
-		if all || shownByDefault(finding) || lowerOnly && len(listed) < localreview.MaxLowerSeverityShown {
+		if level == diagnostics.StrictnessAll || shownByDefault(finding) || lowerOnly && len(listed) < localreview.MaxLowerSeverityShown {
 			listed = append(listed, finding)
 			continue
 		}

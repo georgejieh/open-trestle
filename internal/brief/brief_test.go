@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/georgejieh/open-trestle/diagnostics"
 	"github.com/georgejieh/open-trestle/internal/reviewapp"
 )
 
@@ -171,7 +172,7 @@ func TestRenderWritesTheBrief(t *testing.T) {
 				"- No repository check was detected for this file.\n"},
 		{"no findings", testReview(), testOptions(),
 			"# Open Trestle review: no findings to address\n" + wantCommit},
-		{"all", testReview(lowFinding()), Options{All: true},
+		{"all", testReview(lowFinding()), Options{Strictness: diagnostics.StrictnessAll},
 			"# Open Trestle review: 1 finding to address\n" + "Branch feature/login, commit 3f2a9c1 reviewed against 8f39c8f.\n" + wantRules +
 				"\n## 3. Low: Name is unclear\n" +
 				"Where: `internal/api/user.go` line 4\n" +
@@ -323,14 +324,15 @@ func TestListedMatchesTheTextOutput(t *testing.T) {
 	for _, test := range []struct {
 		name           string
 		findings       []reviewapp.Finding
-		all            bool
+		level          diagnostics.Strictness
 		listed, hidden int
 	}{
-		{"high and low", []reviewapp.Finding{tokenFinding(), lowFinding()}, false, 1, 1},
-		{"all", []reviewapp.Finding{tokenFinding(), lowFinding()}, true, 2, 0},
-		{"only low", lows, false, 10, 2},
+		{"high and low", []reviewapp.Finding{tokenFinding(), lowFinding()}, diagnostics.StrictnessStandard, 1, 1},
+		{"all", []reviewapp.Finding{tokenFinding(), lowFinding()}, diagnostics.StrictnessAll, 2, 0},
+		{"only low", lows, diagnostics.StrictnessStandard, 10, 2},
+		{"only low at serious", lows, diagnostics.StrictnessSerious, 0, 12},
 	} {
-		listed, hidden := Listed(test.findings, test.all)
+		listed, hidden := Listed(test.findings, test.level)
 		if len(listed) != test.listed || hidden != test.hidden {
 			t.Fatalf("%s: %d listed, %d hidden", test.name, len(listed), hidden)
 		}

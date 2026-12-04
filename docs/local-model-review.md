@@ -35,6 +35,7 @@ Write each flag and its value as two separate words. The command refuses repeate
 | `--timeout` | From one second to 15 minutes. |
 | `--object-store` | `loose-only` (the default) or `loose-and-pack-index-v1` (see [Object store profile](#object-store-profile)). |
 | `--format` | `json` (the default), `text`, `sarif` or `markdown`. |
+| `--strictness serious\|standard\|all` | Which findings text and Markdown list. `--all` is the same as `--strictness all`, and another level beside it is a usage error. |
 | `--all`, `--verbose` | Flags without a value. `--all` lists every finding in text and Markdown. `--verbose` adds the limitations and, for a review set, the selection trace to the text output. |
 | `--exit-code-policy` | `default`, `findings`, `strict` or `always-zero` (see [Exit-code policy](#exit-code-policy)). |
 | `--profile`, `--specialists`, `--max-specialists` | Specialist reviewers (see [Specialist profile](#specialist-profile-opt-in) and [Specialist review set](#specialist-review-set-opt-in)). |
@@ -60,7 +61,7 @@ The result is a single document on standard output. Read its `status`, `ci_dispo
 - Refusal and failure are separate terminal statuses.
 - An empty finding list is not an approval, and the result carries `comprehensive_clearance: false`.
 
-The JSON output is one receipt of type `open-trestle/local-git-model-review-result`. Text and Markdown list the confirmed critical, high and medium findings and count the rest. When there are none of those, they list up to 10 lower-severity findings. `--all` lists every finding, and JSON and SARIF always carry all of them. The JSON is at most 256 KiB and the text at most 64 KiB (1 MiB and 256 KiB for a review set). If the output does not fit, the command fails instead of truncating findings.
+The JSON output is one receipt of type `open-trestle/local-git-model-review-result`. Text and Markdown list the confirmed critical, high and medium findings and count the rest. When there are none of those, they list up to 10 lower-severity findings. `--strictness serious` lists only the critical, high and medium findings, with no fallback to lower ones. `--strictness all`, or `--all`, lists every finding. `--strictness standard` is the default. JSON and SARIF always carry all of them. The JSON is at most 256 KiB and the text at most 64 KiB (1 MiB and 256 KiB for a review set). If the output does not fit, the command fails instead of truncating findings.
 
 ### Exit codes
 
@@ -75,7 +76,7 @@ After `trestle init` (see [getting started](getting-started.md)), `trestle revie
 
 `--base REF` and `--head REF` pick the commits exactly. With `--head REF` alone, the base is the newest commit that REF shares with the default branch. A new setup saves `--format text` and, unless you set it up with `--specialists none`, `--specialists auto`.
 
-The result goes to standard output in the saved format, or in the one you pass with `--format`. Everything else goes to standard error, including the commits, where the source is sent, and the spending and scanning messages. These flags pass through: `--directory`, `--timeout`, `--profile`, `--specialists`, `--max-specialists`, `--exit-code-policy`, `--all`, `--verbose`, `--checks` and `--no-checks`.
+The result goes to standard output in the saved format, or in the one you pass with `--format`. Everything else goes to standard error, including the commits, where the source is sent, and the spending and scanning messages. These flags pass through: `--directory`, `--timeout`, `--profile`, `--specialists`, `--max-specialists`, `--exit-code-policy`, `--all`, `--strictness`, `--verbose`, `--checks` and `--no-checks`.
 
 The command sends nothing and exits with 3 when the repository has no setup, when there is no committed change to review, or when the setup's API key is missing (set it with `trestle keys set NAME`). It exits with 4 when the saved setup cannot be loaded, and with 2 outside a Git checkout, with flags that the saved setup cannot combine, or when the setup belongs to another repository. `trestle review PATH` reviews a local fixture file instead.
 

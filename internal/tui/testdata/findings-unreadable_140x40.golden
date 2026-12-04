@@ -1,8 +1,8 @@
  ◆ Open Trestle  Findings                                                                             2 confirmed  1111111 → 2222222  $0.41
  ╭─ Findings by rank ─────────────────────────╮ ╭─ Finding 2 of 2 ────────────────────────────────────────────────────────────────────────╮
- │   HIGH    Division by zero                 │ │ LOW  Old guard removed                                                                  │
+ │   HIGH    Division by zero                 │ │ MEDIUM  Old guard removed                                                               │
  │           calc/calc.go:4                   │ │ calc/old.go:9 (removed lines) · introduced by this change · advisory                    │
- │ ▌ LOW     Old guard removed                │ │                                                                                         │
+ │ ▌ MEDIUM  Old guard removed                │ │                                                                                         │
  │ ▌         calc/old.go:9 · advisory         │ │ The removed guard was documented.                                                       │
  │                                            │ │                                                                                         │
  │                                            │ │ ! The code cannot be shown: not in that commit                                          │
@@ -37,4 +37,4 @@
  │ Tests that passed on base and fail on head │ │                                                                                         │
  │ ✗ calc.TestDivide                          │ │                                                                                         │
  ╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────────────────────────────────╯
- ↑↓ finding  a discuss  o open  c copy fix  t test  pgdn scroll  ? help  esc back
+ ↑↓ finding  a discuss  o open  c copy fix  t test  v level  pgdn scroll  ? help  esc back

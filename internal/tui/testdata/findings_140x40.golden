@@ -2,7 +2,7 @@
  ╭─ Findings by rank ─────────────────────────╮ ╭─ Finding 1 of 2 ────────────────────────────────────────────────────────────────────────╮
  │ ▌ HIGH    Division by zero                 │ │ HIGH  Division by zero                                                                  │
  │ ▌         calc/calc.go:4                   │ │ calc/calc.go:4 · introduced by this change · found by general                           │
- │   LOW     Old guard removed                │ │                                                                                         │
+ │   MEDIUM  Old guard removed                │ │                                                                                         │
  │           calc/old.go:9 · advisory         │ │ Divide no longer checks b.                                                              │
  │                                            │ │                                                                                         │
  │                                            │ │      1  package calc                                                                    │
@@ -37,4 +37,4 @@
  │ Tests that passed on base and fail on head │ │                                                                                         │
  │ ✗ calc.TestDivide                          │ │                                                                                         │
  ╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────────────────────────────────╯
- ↑↓ finding  a discuss  o open  c copy fix  t test  pgdn scroll  ? help  esc back
+ ↑↓ finding  a discuss  o open  c copy fix  t test  v level  pgdn scroll  ? help  esc back

@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/georgejieh/open-trestle/diagnostics"
 	"github.com/georgejieh/open-trestle/internal/brief"
 	"github.com/georgejieh/open-trestle/internal/checksandbox"
 	"github.com/georgejieh/open-trestle/internal/evidence"
@@ -102,7 +103,11 @@ func runBrief(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 	} else {
 		review.Findings = standingFindings(record)
 	}
-	if err := writeBrief(ctx, checkout, repo, review, all, noMask, stdout, stderr); err != nil {
+	level := diagnostics.StrictnessStandard
+	if all {
+		level = diagnostics.StrictnessAll
+	}
+	if err := writeBrief(ctx, checkout, repo, review, level, noMask, stdout, stderr); err != nil {
 		return commandFail(stderr, 1, "brief", "the brief could not be written.")
 	}
 	return 0
@@ -126,10 +131,10 @@ func standingFindings(record reviewapp.Record) []reviewapp.Finding {
 
 // writeBrief prints review as a brief, with excerpts read from the checkout's
 // objects and the checks of its head commit.
-func writeBrief(ctx context.Context, checkout string, repo repositorySetup, review reviewapp.Review, all, unmasked bool, stdout, stderr io.Writer) error {
+func writeBrief(ctx context.Context, checkout string, repo repositorySetup, review reviewapp.Review, level diagnostics.Strictness, unmasked bool, stdout, stderr io.Writer) error {
 	checks := &briefChecks{checkout: checkout, head: review.Head, covering: map[string][]brief.Check{}}
 	defer checks.close()
-	options := brief.Options{Repository: briefRepositoryName(repo), All: all, Source: briefSource{checkout}, Unmasked: unmasked, Checks: checks}
+	options := brief.Options{Repository: briefRepositoryName(repo), Strictness: level, Source: briefSource{checkout}, Unmasked: unmasked, Checks: checks}
 	if !unmasked {
 		options.Masker = briefMasker(stderr)
 	}

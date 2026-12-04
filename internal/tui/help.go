@@ -35,6 +35,7 @@ var screenKeys = map[screenID][]key{
 		{"o", "open the file in your editor"},
 		{"c", "copy the suggested fix"},
 		{"t", "show or hide the model-written test"},
+		{"v", "list standard, serious or all findings"},
 		{"esc", "go back"},
 	},
 	screenDoctor: {

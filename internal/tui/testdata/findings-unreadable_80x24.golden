@@ -1,10 +1,10 @@
  ◆ Open Trestle  Findings                 2 confirmed  1111111 → 2222222  $0.41
  ╭─ Findings by rank ─────────────────────────────────────────────────────────╮
  │   HIGH    Division by zero                                  calc/calc.go:4 │
- │ ▌ LOW     Old guard removed                       calc/old.go:9 · advisory │
+ │ ▌ MEDIUM  Old guard removed                       calc/old.go:9 · advisory │
  ╰────────────────────────────────────────────────────────────────────────────╯
  ╭─ Finding 2 of 2 ───────────────────────────────────────────────────────────╮
- │ LOW  Old guard removed                                                     │
+ │ MEDIUM  Old guard removed                                                  │
  │ calc/old.go:9 (removed lines) · introduced by this change · advisory       │
  │                                                                            │
  │ The removed guard was documented.                                          │
@@ -21,4 +21,4 @@
  │                                                                            │
  │                                                                            │
  ╰────────────────────────────────────────────────────────────────────────────╯
- ↑↓ finding  a discuss  o open  c copy fix  t test  ? help  esc back
+ ↑↓ finding  a discuss  o open  c copy fix  t test  v level  ? help  esc back
