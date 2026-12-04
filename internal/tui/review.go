@@ -14,9 +14,22 @@ import (
 var spinner = []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
 
 func (a *app) startKey(pressed string) tea.Cmd {
+	rows := a.kindRows()
 	switch pressed {
 	case "esc", "q":
 		a.current = screenHome
+	case "up":
+		a.kindCursor = max(min(a.kindCursor, len(rows)-1)-1, 0)
+	case "down":
+		a.kindCursor = min(a.kindCursor+1, max(len(rows)-1, 0))
+	case "b":
+		if a.commitsSelected(rows) {
+			a.editing = &a.base
+		}
+	case "h":
+		if a.commitsSelected(rows) {
+			a.editing = &a.head
+		}
 	case "c":
 		if a.checks == "run" {
 			a.checks, a.modelChecks = "skip", false
@@ -30,58 +43,125 @@ func (a *app) startKey(pressed string) tea.Cmd {
 			a.status = "model-written checks need the repository checks: press c"
 		}
 	case "n":
-		a.editingNote = true
+		a.editing = &a.note
 	case "enter":
-		a.problem, a.hint, a.events = "", "", nil
-		a.run = a.backend.StartReview(a.ctx, reviewapp.ReviewRequest{Checks: a.checks, ModelChecks: a.modelChecks, Note: strings.TrimSpace(a.note.text)})
-		a.started, a.current = a.now(), screenReview
-		return tea.Batch(a.watch(a.run, 0), a.tick())
+		return a.startReview(rows)
 	}
 	return nil
 }
 
-// maxNoteBytes is the longest note a review accepts.
-const maxNoteBytes = 4096
+// startReview starts the selected kind of review with the checks and the
+// note, or says why it cannot start. A review of two commits without a base
+// asks for one first.
+func (a *app) startReview(rows []kindRow) tea.Cmd {
+	request := reviewapp.ReviewRequest{Checks: a.checks, ModelChecks: a.modelChecks, Note: strings.TrimSpace(a.note.text)}
+	if a.kindCursor < len(rows) {
+		row := rows[a.kindCursor]
+		if !row.available {
+			a.status = "this review cannot run now: choose another"
+			return nil
+		}
+		request.Kind = row.kind
+		if row.kind == reviewapp.KindCommits {
+			if a.base.text == "" {
+				a.editing, a.status = &a.base, "type the base commit"
+				return nil
+			}
+			request.Base, request.Head = a.base.text, a.head.text
+		}
+	}
+	a.problem, a.hint, a.events = "", "", nil
+	a.run = a.backend.StartReview(a.ctx, request)
+	a.started, a.current = a.now(), screenReview
+	return tea.Batch(a.watch(a.run, 0), a.tick())
+}
 
-// noteKey types into the note: Enter starts a new line, Esc or Tab ends it.
-func (a *app) noteKey(msg tea.KeyPressMsg) tea.Cmd {
+// The longest note a review accepts, and the longest commit name the app
+// takes.
+const (
+	maxNoteBytes   = 4096
+	maxCommitBytes = 256
+)
+
+// editKey types into the note, the base or the head. In the note Enter
+// starts a new line, and Esc or Tab ends it. In a commit Tab moves from the
+// base to the head, and Enter, Esc or Tab ends it.
+func (a *app) editKey(msg tea.KeyPressMsg) tea.Cmd {
 	a.status = ""
-	switch msg.String() {
-	case "ctrl+c":
+	note := a.editing == &a.note
+	switch pressed := msg.String(); {
+	case pressed == "ctrl+c":
 		return a.quit()
-	case "esc", "tab":
-		a.editingNote = false
-	case "enter", "shift+enter", "alt+enter", "ctrl+j":
-		a.addToNote("\n")
+	case pressed == "tab" && a.editing == &a.base:
+		a.editing = &a.head
+	case pressed == "esc" || pressed == "tab" || pressed == "enter" && !note:
+		a.editing = nil
+	case note && (pressed == "enter" || pressed == "shift+enter" || pressed == "alt+enter" || pressed == "ctrl+j"):
+		a.addText("\n")
 	default:
-		if !a.note.key(msg, a.inner()-4) {
-			a.addToNote(msg.Key().Text)
+		if !a.editing.key(msg, a.inner()-4) {
+			a.addText(msg.Key().Text)
 		}
 	}
 	return nil
 }
 
-// addToNote adds typed or pasted text, up to the note's limit.
-func (a *app) addToNote(text string) {
-	if !a.note.insert(text) {
-		a.status = "the note is at its 4 KiB limit"
+// addText adds typed or pasted text to the box being edited, up to its
+// limit. A commit name keeps no spaces or line breaks.
+func (a *app) addText(text string) {
+	if a.editing != &a.note {
+		text = strings.Join(strings.Fields(text), "")
+	}
+	if a.editing.insert(text) {
+		return
+	}
+	a.status = "the note is at its 4 KiB limit"
+	if a.editing != &a.note {
+		a.status = fmt.Sprintf("a commit name is at most %d bytes", maxCommitBytes)
 	}
 }
 
 func (a *app) startView() string {
-	options := a.startOptions(a.inner() - 4)
-	top := min(len(options)+2, a.rows()-5)
-	first := 0
-	shown, more := scrolled(options, top-2, &first)
-	body := a.box("What this review does", more, shown, a.inner(), top, false) + "\n" + a.noteBox(top)
-	keys := []key{{"enter", "start"}, {"n", "note"}, {"c", "repository checks"}, {"m", "model-written checks"}, {"?", "help"}, {"esc", "back"}}
-	if a.editingNote {
-		keys = []key{{"enter", "new line"}, {"ctrl+u", "clear"}, {"esc", "done"}}
+	var boxes []string
+	top := 0
+	if lines, selected, caret := a.kindLines(a.inner() - 4); len(lines) > 0 {
+		top = min(len(lines)+2, max(a.rows()/2, 6))
+		if caret != nil {
+			selected = caret.Y
+		}
+		offset := window(len(lines), top-2, selected)
+		shown, more := scrolled(lines, top-2, &offset)
+		if caret != nil && caret.Y >= offset && caret.Y < offset+top-2 {
+			a.caret = &tea.Position{X: 3 + caret.X, Y: 2 + caret.Y - offset}
+		}
+		boxes = append(boxes, a.box("What to review", more, shown, a.inner(), top, a.editing != &a.note))
 	}
-	return a.screen(a.header("Review", a.home.Change), body, a.footer(keys, a.status))
+	options := a.startOptions(a.inner()-4, top == 0)
+	height := min(len(options)+2, a.rows()-5-top)
+	first := 0
+	shown, more := scrolled(options, height-2, &first)
+	boxes = append(boxes, a.box("What this review does", more, shown, a.inner(), height, false), a.noteBox(top+height))
+	keys := []key{{"enter", "start"}, {"n", "note"}, {"c", "repository checks"}, {"m", "model-written checks"}, {"?", "help"}, {"esc", "back"}}
+	if top > 0 {
+		keys = slices.Insert(keys, 1, key{"↑ ↓", "choose"})
+	}
+	if a.commitsSelected(a.kindRows()) {
+		keys = slices.Insert(keys, 2, key{"b", "base"}, key{"h", "head"})
+	}
+	switch {
+	case a.editing == &a.note:
+		keys = []key{{"enter", "new line"}, {"ctrl+u", "clear"}, {"esc", "done"}}
+	case a.editing == &a.base:
+		keys = []key{{"tab", "head"}, {"enter", "done"}, {"ctrl+u", "clear"}, {"esc", "done"}}
+	case a.editing == &a.head:
+		keys = []key{{"enter", "done"}, {"ctrl+u", "clear"}, {"esc", "done"}}
+	}
+	return a.screen(a.header("Review", a.home.Change), strings.Join(boxes, "\n"), a.footer(keys, a.status))
 }
 
-func (a *app) startOptions(width int) []string {
+// startOptions are the lines of what the review does. Without the kinds of
+// review above them they start by saying what is reviewed.
+func (a *app) startOptions(width int, change bool) []string {
 	option := func(pressed, label string, on bool, detail string) string {
 		state := a.muted(pad("off", 5))
 		if on {
@@ -95,8 +175,11 @@ func (a *app) startOptions(width int) []string {
 			destination = row.Value
 		}
 	}
-	lines := a.paragraph("The committed changes of this branch. Uncommitted changes are not included.", a.theme.text, width)
-	lines = append(lines, "",
+	var lines []string
+	if change {
+		lines = append(a.paragraph("The committed changes of this branch. Uncommitted changes are not included.", a.theme.text, width), "")
+	}
+	lines = append(lines,
 		option("c", "Repository checks", a.checks == "run", "run its tests in the sandbox"),
 		option("m", "Model-written checks", a.modelChecks, "write a test for each finding"),
 		"")
@@ -121,7 +204,7 @@ func (a *app) noteBox(top int) string {
 	note := fmt.Sprintf("%d of %d bytes", len(a.note.text), a.note.limit)
 	start := 0
 	switch {
-	case a.editingNote:
+	case a.editing == &a.note:
 		start = max(row-room+1, 0)
 		// The header and the box's border come first.
 		a.caret = &tea.Position{X: 3 + column, Y: 1 + top + 1 + row - start}
@@ -132,7 +215,7 @@ func (a *app) noteBox(top int) string {
 	for len(help) > 0 && len(lines) < room+1 {
 		lines = append(lines, "")
 	}
-	return a.box("Note for the reviewers (optional)", note, append(lines, help...), width, height, a.editingNote)
+	return a.box("Note for the reviewers (optional)", note, append(lines, help...), width, height, a.editing == &a.note)
 }
 
 func (a *app) reviewKey(pressed string) tea.Cmd {

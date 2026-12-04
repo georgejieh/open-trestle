@@ -1,7 +1,50 @@
 import { useId, useState } from "react";
-import { modifierName, splitChange } from "./format";
+import { modifierName, sentence, splitChange } from "./format";
 import { ArrowLeftIcon } from "./Icons";
-import type { Home, ReviewRequest } from "./types";
+import type { Home, ReviewChoice, ReviewKind, ReviewRequest } from "./types";
+
+// KindRow is one choice of what to review; kind is empty for the automatic
+// choice.
+interface KindRow {
+  kind: ReviewKind | "";
+  name: string;
+  available: boolean;
+  detail: string;
+}
+
+const kindNames: Record<ReviewKind, string> = {
+  branch: "This branch",
+  last_commit: "Last commit",
+  commits: "Two commits",
+};
+
+// kindRows are the automatic choice and then each kind the home offers.
+function kindRows(choice: ReviewChoice): KindRow[] {
+  const rows: KindRow[] = [
+    {
+      kind: "",
+      name: "Automatic",
+      available: Boolean(choice.auto),
+      detail: sentence((choice.auto ? choice.summary : choice.problem) ?? ""),
+    },
+  ];
+  for (const option of choice.kinds) {
+    if (!(option.kind in kindNames)) {
+      continue;
+    }
+    let detail = option.available ? option.summary : option.reason;
+    if (option.kind === "commits" && option.available) {
+      detail = "the base and head you type";
+    }
+    rows.push({
+      kind: option.kind,
+      name: kindNames[option.kind],
+      available: option.available,
+      detail: sentence(detail ?? ""),
+    });
+  }
+  return rows;
+}
 
 interface Props {
   home: Home;
@@ -28,22 +71,40 @@ export function StartReview({
   const [checks, setChecks] = useState(home.checks === "allowed");
   const [modelChecks, setModelChecks] = useState(false);
   const [note, setNote] = useState("");
+  const [kind, setKind] = useState<ReviewKind | "">("");
+  const [base, setBase] = useState("");
+  const [head, setHead] = useState("");
   const noteId = useId();
   const noteHelp = useId();
+  const kindId = useId();
   const destination =
     home.rows.find((row) => row.label === "Runs on")?.value ?? "";
   const branch = splitChange(home.change ?? "")[0];
   const modifier = modifierName();
+  const choice = home.review_choice;
+  const rows = choice ? kindRows(choice) : [];
+  const selected = rows.find((row) => row.kind === kind);
+  const ready =
+    (selected === undefined || selected.available) &&
+    (kind !== "commits" || base.trim() !== "");
 
   const start = () => {
-    if (busy) {
+    if (busy || !ready) {
       return;
     }
-    onStart({
+    const request: ReviewRequest = {
       checks: checks ? "run" : "skip",
       model_checks: checks && modelChecks,
       note,
-    });
+    };
+    if (kind !== "") {
+      request.kind = kind;
+    }
+    if (kind === "commits") {
+      request.base = base;
+      request.head = head;
+    }
+    onStart(request);
   };
 
   return (
@@ -63,10 +124,76 @@ export function StartReview({
           Review {branch || "this branch"}
         </h1>
         <p className="muted" data-align="page">
-          Only committed changes on this branch are reviewed. Commit any work
-          you want included.
+          Only committed changes are reviewed. Commit any work you want
+          included.
         </p>
       </div>
+
+      {choice && (
+        <fieldset className="card kind-group" data-align="page">
+          <legend className="label">What to review</legend>
+          <div className="options">
+            {rows.map((row) => (
+              <label key={row.kind || "auto"} className="option">
+                <input
+                  type="radio"
+                  name={kindId}
+                  checked={kind === row.kind}
+                  disabled={!row.available}
+                  aria-describedby={`${kindId}-${row.kind || "auto"}`}
+                  onChange={() => setKind(row.kind)}
+                />
+                <span className="option-text">
+                  <span className="strong">{row.name}</span>
+                  <span
+                    className="caption"
+                    id={`${kindId}-${row.kind || "auto"}`}
+                  >
+                    {row.detail}
+                  </span>
+                  {row.kind === "" && row.available && choice.reason && (
+                    <span className="caption muted">{choice.reason}</span>
+                  )}
+                </span>
+              </label>
+            ))}
+          </div>
+          {kind === "commits" && (
+            <div className="field-row">
+              <div className="field">
+                <label className="label" htmlFor={`${kindId}-base`}>
+                  Base
+                </label>
+                <input
+                  id={`${kindId}-base`}
+                  className="input"
+                  type="text"
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="main"
+                  value={base}
+                  onChange={(event) => setBase(event.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label className="label" htmlFor={`${kindId}-head`}>
+                  Head
+                </label>
+                <input
+                  id={`${kindId}-head`}
+                  className="input"
+                  type="text"
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="HEAD"
+                  value={head}
+                  onChange={(event) => setHead(event.target.value)}
+                />
+              </div>
+            </div>
+          )}
+        </fieldset>
+      )}
 
       <section
         className="card group"
@@ -187,7 +314,7 @@ export function StartReview({
           <button
             type="submit"
             className="button button-primary"
-            disabled={busy}
+            disabled={busy || !ready}
           >
             {busy ? "Starting…" : "Start the review"}
           </button>

@@ -17,6 +17,7 @@ import (
 
 	"github.com/georgejieh/open-trestle/diagnostics"
 	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/open-trestle/internal/reviewapp"
 	"github.com/georgejieh/open-trestle/localreview"
 )
 
@@ -45,9 +46,9 @@ import (
 
 // The kinds of review `trestle review` runs, as the review history names them.
 const (
-	reviewKindBranch     = "branch"
-	reviewKindLastCommit = "last_commit"
-	reviewKindCommits    = "commits"
+	reviewKindBranch     = reviewapp.KindBranch
+	reviewKindLastCommit = reviewapp.KindLastCommit
+	reviewKindCommits    = reviewapp.KindCommits
 )
 
 // defaultSetupDirectory is the setup folder `trestle init` proposes for a
@@ -529,23 +530,31 @@ func lastCommitChange(ctx context.Context, w *initWizard, choice latestSelection
 // sayReviewKind says what kind of review runs and, when it was chosen
 // automatically, why and which flags pick another.
 func (w *initWizard) sayReviewKind(choice latestSelection) {
-	subject := choice.head
-	if branch := reviewedBranch(w.ctx, w.checkout, choice.head); branch != "" {
-		subject = branch
+	w.say("  Reviewing:  %s", reviewKindSummary(w.ctx, w.checkout, choice))
+	if choice.reason == "" {
+		return
 	}
 	others := "--branch, --base A --head B"
+	if choice.kind == reviewKindBranch {
+		others = "--last-commit, --base A --head B"
+	}
+	w.say("  %s Others: %s", choice.reason, others)
+}
+
+// reviewKindSummary says in a few words what a selection of latestChange
+// reviews.
+func reviewKindSummary(ctx context.Context, checkout string, choice latestSelection) string {
 	switch choice.kind {
 	case reviewKindBranch:
-		w.say("  Reviewing:  the commits on %s since %s", subject, mergeBaseText(choice))
-		others = "--last-commit, --base A --head B"
+		subject := choice.head
+		if branch := reviewedBranch(ctx, checkout, choice.head); branch != "" {
+			subject = branch
+		}
+		return fmt.Sprintf("the commits on %s since %s", subject, mergeBaseText(choice))
 	case reviewKindLastCommit:
-		w.say("  Reviewing:  the last commit, HEAD against its first parent")
-	default:
-		w.say("  Reviewing:  exactly the two commits below")
+		return "the last commit, HEAD against its first parent"
 	}
-	if choice.reason != "" {
-		w.say("  %s Others: %s", choice.reason, others)
-	}
+	return "exactly the two commits below"
 }
 
 // reviewedBranch names the branch that head, a selection of latestChange, is

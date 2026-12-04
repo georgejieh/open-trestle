@@ -166,6 +166,24 @@ function home(list, spending = [key()]) {
     checks: "allowed",
     change:
       "fix/rounding → main · 3 commits · 4 files changed, 61 insertions(+), 18 deletions(-)",
+    review_choice: {
+      auto: "branch",
+      summary: "the commits on fix/rounding since its merge base with main",
+      reason: "Chosen because HEAD has commits since its merge base with main.",
+      kinds: [
+        {
+          kind: "branch",
+          available: true,
+          summary: "the commits on fix/rounding since its merge base with main",
+        },
+        {
+          kind: "last_commit",
+          available: true,
+          summary: "the last commit, HEAD against its first parent",
+        },
+        { kind: "commits", available: true },
+      ],
+    },
     rows,
     spending,
     history: list,

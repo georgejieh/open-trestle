@@ -135,11 +135,33 @@ export interface KeySpending {
   next: string;
 }
 
+export type ReviewKind = "branch" | "last_commit" | "commits";
+
+// KindChoice is one kind of review; reason says why it cannot run now.
+export interface KindChoice {
+  kind: ReviewKind;
+  available: boolean;
+  summary?: string;
+  reason?: string;
+}
+
+// ReviewChoice is what a review would cover: auto is the kind chosen when
+// none is asked for, with its summary and reason, or absent with problem
+// saying why no review can run.
+export interface ReviewChoice {
+  auto?: ReviewKind;
+  summary?: string;
+  reason?: string;
+  problem?: string;
+  kinds: KindChoice[];
+}
+
 export interface Home {
   title: string;
   ready: boolean;
   checks?: "allowed" | "denied" | "";
   change?: string;
+  review_choice?: ReviewChoice;
   rows: Row[];
   spending?: KeySpending[];
   history: HistoryRecord[];
@@ -181,7 +203,12 @@ export interface EventsPage {
   result?: Result;
 }
 
+// ReviewRequest leaves out kind for the automatic choice; base and head are
+// only for a review of two commits.
 export interface ReviewRequest {
+  kind?: ReviewKind;
+  base?: string;
+  head?: string;
   checks: "run" | "skip";
   model_checks: boolean;
   note?: string;

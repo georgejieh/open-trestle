@@ -18,7 +18,9 @@ var screenKeys = map[screenID][]key{
 		{"q", "quit"},
 	},
 	screenStart: {
+		{"↑ ↓", "choose what to review"},
 		{"enter", "start the review"},
+		{"b, h", "type the base or the head of a review of two commits"},
 		{"n", "write a note for the reviewers"},
 		{"c", "turn the repository checks on or off"},
 		{"m", "turn the model-written checks on or off"},

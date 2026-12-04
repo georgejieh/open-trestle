@@ -116,6 +116,11 @@ All notable changes to released versions of Open Trestle will be documented in t
 - `trestle review` keeps each finished review in the repository's review history, the 50 newest
   in the setup folder's `reviews` folder, with the name of the reviewed branch, which titles the
   review in the web UI and the terminal app. See [environment and files](docs/environment-and-files.md).
+- The terminal app and the web UI let you choose what to review before a review starts: the
+  automatic choice with its reason, this branch, the last commit, or two commits you type. A kind
+  that cannot run now is shown with the reason and does not start. `GET /api/home` returns the
+  choices as `review_choice`, and `POST /api/reviews` takes `kind`, `base` and `head`. See the
+  [terminal app](docs/terminal-app.md#starting-a-review) and the [web UI](docs/web-ui.md#screens).
 
 ### Changed
 

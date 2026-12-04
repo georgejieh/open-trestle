@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -45,6 +46,7 @@ func appHome(ctx context.Context) reviewapp.Home {
 			}
 		}
 	}
+	home.Choice = appReviewChoice(ctx, checkout)
 	head := "HEAD"
 	base, label := initDefaultMergeBase(ctx, checkout, head)
 	if base == "" {
@@ -63,6 +65,47 @@ func appHome(ctx context.Context) reviewapp.Home {
 	}
 	home.Change = change
 	return home
+}
+
+// appReviewChoice is what `trestle review` would review in checkout without a
+// kind flag, and whether each kind can run now, as latestChange picks them.
+func appReviewChoice(ctx context.Context, checkout string) *reviewapp.ReviewChoice {
+	quiet := latestReviewPrinter(ctx, io.Discard, checkout)
+	pick := func(options latestReviewOptions) (latestSelection, string) {
+		choice, _, problem := latestChange(ctx, quiet, options)
+		return choice, firstSentence(problem)
+	}
+	out := &reviewapp.ReviewChoice{}
+	if choice, problem := pick(latestReviewOptions{}); problem == "" {
+		out.Auto, out.Summary, out.Reason = choice.kind, reviewKindSummary(ctx, checkout, choice), choice.reason
+	} else {
+		out.Problem = problem
+	}
+	for _, options := range []latestReviewOptions{{branch: true}, {lastCommit: true}} {
+		choice, problem := pick(options)
+		kind := reviewapp.KindChoice{Kind: reviewKindLastCommit, Available: problem == "", Reason: problem}
+		if options.branch {
+			kind.Kind = reviewKindBranch
+		}
+		if kind.Available {
+			kind.Summary = reviewKindSummary(ctx, checkout, choice)
+		}
+		out.Kinds = append(out.Kinds, kind)
+	}
+	out.Kinds = append(out.Kinds, reviewapp.KindChoice{Kind: reviewKindCommits, Available: true})
+	return out
+}
+
+// firstSentence is the first sentence of a problem of latestChange, which
+// starts in lower case, as a sentence of its own.
+func firstSentence(problem string) string {
+	if problem == "" {
+		return ""
+	}
+	if end := strings.Index(problem, ". "); end >= 0 {
+		problem = problem[:end+1]
+	}
+	return appText(strings.ToUpper(problem[:1]) + problem[1:])
 }
 
 // appSpending is the spending of the setup's keys as `trestle usage` works it
