@@ -1014,6 +1014,56 @@ describe("findings", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows the risk and the reading order, and neither for an older review", async () => {
+    mockServer({
+      ...defaults(),
+      "GET /api/home": () => ({
+        ...home(),
+        history: [
+          {
+            id: "r1",
+            recorded_at: new Date().toISOString(),
+            review: review({
+              risk: {
+                level: "high",
+                summary:
+                  "Risk: high, because 1 blocking finding is high and it touches authentication",
+              },
+              reading_order: ["ledger/round.go", "ledger/round_test.go"],
+              reading_order_more: 2,
+            }),
+          },
+          home().history[1],
+        ],
+      }),
+    });
+    render(<App hasToken />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Blocked/ }));
+    const risk = await screen.findByRole("region", { name: "Risk" });
+    expect(risk).toHaveTextContent(
+      "Risk: high, because 1 blocking finding is high and it touches authentication",
+    );
+    const order = screen.getByRole("region", {
+      name: "Read the files in this order",
+    });
+    expect(
+      within(order)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["1. ledger/round.go", "2. ledger/round_test.go"]);
+    expect(order).toHaveTextContent("Then 2 more files.");
+
+    fireEvent.click(screen.getByRole("button", { name: "Home" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /^Nothing confirmed/ }),
+    );
+    await screen.findByRole("heading", { level: 1, name: /^Review from/ });
+    expect(screen.queryByRole("region", { name: "Risk" })).toBeNull();
+    expect(
+      screen.queryByRole("region", { name: "Read the files in this order" }),
+    ).toBeNull();
+  });
+
   it("reads removed lines from the base commit", async () => {
     const removed = review();
     removed.findings[0]!.side = "base";

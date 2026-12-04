@@ -118,7 +118,17 @@ func wideReview() reviewapp.Review {
 	out.Unfinished = []string{"security_probe: " + long}
 	out.Failure, out.FailureHint, out.Omitted = long, "trestle "+long, 3
 	out.Note = strings.Repeat("メモ ", 100)
+	out.Risk = &reviewapp.Risk{Level: "medium", Summary: "Risk: medium, because " + long}
+	out.ReadingOrder, out.ReadingOrderMore = []string{long + ".go", strings.Repeat("深い/", 40) + "a.go"}, 70
 	out.ModelChecks[0].Content = "\t\t" + long + "\n"
+	return out
+}
+
+// ratedReview is review with a risk rating and a reading order.
+func ratedReview() reviewapp.Review {
+	out := review()
+	out.Risk = &reviewapp.Risk{Level: "high", Summary: "Risk: high, because 1 blocking finding is high and it touches authentication; also source changed with no test changed"}
+	out.ReadingOrder, out.ReadingOrderMore = []string{"calc/calc.go", "calc/old.go", "README.md"}, 2
 	return out
 }
 
@@ -245,6 +255,7 @@ func testScreens() map[string]func(t *testing.T) *app {
 			out.Findings[0].Severity = "critical"
 			return atFindings(t, savedReview(out))
 		},
+		"findings-risk": func(t *testing.T) *app { return atFindings(t, savedReview(ratedReview())) },
 		"findings-none": func(t *testing.T) *app {
 			out := review()
 			out.Status, out.CI, out.Findings = "no_candidates", "neutral", nil
@@ -441,6 +452,19 @@ func TestLongAndWideTextFits(t *testing.T) {
 				frameOf(t, a, size[0], size[1])
 			})
 		}
+	}
+}
+
+// The findings screen shows the risk rating and the reading order, and a
+// record kept before them shows neither.
+func TestFindingsShowRiskAndReadingOrder(t *testing.T) {
+	a := atFindings(t, savedReview(ratedReview()))
+	a.Update(tea.WindowSizeMsg{Width: 200, Height: 60})
+	wantAll(t, view(a), "Risk: high, because 1 blocking finding", "Read the files in this order", "1. calc/calc.go", "3. README.md", "then 2 more files")
+	old := atFindings(t, savedReview(review()))
+	old.Update(tea.WindowSizeMsg{Width: 200, Height: 60})
+	if screen := view(old); strings.Contains(screen, "Risk:") || strings.Contains(screen, "Read the files") {
+		t.Fatalf("an older record shows a rating:\n%s", screen)
 	}
 }
 

@@ -78,6 +78,16 @@ export interface Review {
   cost_micro_usd: number;
   cost_known: boolean;
   note?: string;
+  // risk and reading_order are absent in reviews kept before them.
+  risk?: Risk;
+  reading_order?: string[];
+  reading_order_more?: number;
+}
+
+// Risk says how carefully to read a change; summary gives every reason.
+export interface Risk {
+  level: "low" | "medium" | "high" | "critical";
+  summary: string;
 }
 
 export interface ExcludedFile {

@@ -264,6 +264,25 @@ func (c *reviewIndexContext) codebase(ctx context.Context, loaded loadedIndex, p
 	return facts
 }
 
+// ChangedFileImports lists the files each of paths imports, for the paths
+// the indexed head knows; the walkthrough's reading order follows them.
+func (c *reviewIndexContext) ChangedFileImports(ctx context.Context, paths []string) map[string][]string {
+	if c == nil {
+		return nil
+	}
+	headGraph, err := c.session.index.Load(ctx, c.session.algorithm, c.head.Digest())
+	if err != nil {
+		return nil
+	}
+	imports := map[string][]string{}
+	for _, filePath := range paths {
+		if files, _, ok := headGraph.Imports(filePath); ok {
+			imports[filePath] = files
+		}
+	}
+	return imports
+}
+
 // dependents lists the files that depend on the change, from the indexed
 // base and head, with the check runs scope they give: all dependents, only
 // some when a build was cut or the closure was approximated, cut by a limit

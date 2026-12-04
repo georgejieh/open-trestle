@@ -103,9 +103,11 @@ The top line names the reviewed branch, when the review kept it. The findings
 are listed by rank, with their severity, title and place. The selected finding
 shows its claim, where it comes from, the reviewers that found it, its code, the
 suggested fix and any model-written test that proves it. What else the review
-says follows: why it did not finish, reviewers that stopped, the test
-regressions that the repository's own checks found, the changed files that the
-[review config](config.md#excluded-files) left out, and your note. An advisory
+says follows: the [risk rating](local-model-review.md#risk-rating) and the
+order to read the changed files in, why it did not finish, reviewers that
+stopped, the test regressions that the repository's own checks found, the
+changed files that the [review config](config.md#excluded-files) left out, and
+your note. An advisory
 finding and one withdrawn by its discussion are marked in the list.
 
 The code comes from the reviewed commit in the repository's objects, not from

@@ -268,6 +268,26 @@ func missingVerificationText(note MissingVerification, code func(string) string)
 	return fmt.Sprintf("no test file references the %s %s %s (%s)", change, note.Kind, code(note.Name), code(note.Path))
 }
 
+// readingOrderText lists the reading order on one line, up to the text
+// bound, or is empty without one.
+func readingOrderText(w *Walkthrough, code func(string) string) string {
+	if len(w.ReadingOrder) == 0 {
+		return ""
+	}
+	parts := []string{}
+	for index, filePath := range w.ReadingOrder {
+		if index == maxWalkthroughTextFiles {
+			break
+		}
+		parts = append(parts, code(filePath))
+	}
+	text := strings.Join(parts, ", ")
+	if more := len(w.ReadingOrder) - len(parts) + w.FilesNotListed; more > 0 {
+		text += fmt.Sprintf(", then %d more file%s", more, plural(more))
+	}
+	return text
+}
+
 func missingIncompleteText() string {
 	return "the repository index did not cover every changed function, so a test it did not see may cover these"
 }
@@ -293,6 +313,12 @@ func SetWalkthroughText(w *SetWalkthrough) []string {
 func walkthroughText(w *Walkthrough, set *setScanCounts) []string {
 	plain := func(value string) string { return value }
 	lines := []string{"walkthrough:\n"}
+	if text := RiskText(w.Risk); text != "" {
+		lines = append(lines, "risk: "+strings.TrimPrefix(text, "Risk: ")+"\n")
+	}
+	if text := readingOrderText(w, plain); text != "" {
+		lines = append(lines, "reading order: "+text+"\n")
+	}
 	for _, text := range walkthroughVerifiedTexts(w, plain, set) {
 		lines = append(lines, "verified: "+text+"\n")
 	}
@@ -540,6 +566,22 @@ func SetWalkthroughMarkdown(w *SetWalkthrough) string {
 
 func walkthroughMarkdown(w *Walkthrough, set *setScanCounts) string {
 	var buffer bytes.Buffer
+	if text := RiskText(w.Risk); text != "" {
+		buffer.WriteString("**Risk:** " + strings.TrimPrefix(text, "Risk: ") + ".\n\n")
+	}
+	if len(w.ReadingOrder) > 0 {
+		buffer.WriteString("### Reading order\n\n")
+		for index, filePath := range w.ReadingOrder {
+			if index == maxWalkthroughTextFiles {
+				break
+			}
+			fmt.Fprintf(&buffer, "%d. %s\n", index+1, MarkdownCode(filePath))
+		}
+		if more := len(w.ReadingOrder) - min(len(w.ReadingOrder), maxWalkthroughTextFiles) + w.FilesNotListed; more > 0 {
+			fmt.Fprintf(&buffer, "\nThen %d more file%s.\n", more, plural(more))
+		}
+		buffer.WriteString("\n")
+	}
 	buffer.WriteString("### What was verified\n\n")
 	for _, text := range walkthroughVerifiedTexts(w, MarkdownCode, set) {
 		buffer.WriteString("- " + strings.ToUpper(text[:1]) + text[1:] + ".\n")
