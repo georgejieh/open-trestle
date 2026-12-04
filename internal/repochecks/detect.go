@@ -42,6 +42,9 @@ type Check struct {
 	ExtraReports []string
 	// Missing, when set, says why the check cannot run before it is tried.
 	Missing string
+	// Install, when set, says how to install Tool, for the reason given when
+	// the host does not have it.
+	Install string
 }
 
 // Scope restricts checks to the changed area.
@@ -72,7 +75,11 @@ func Detect(root string, scope Scope) ([]Check, error) {
 		return data
 	}
 	exists := func(name string) bool { return isFile(filepath.Join(root, filepath.FromSlash(name))) }
-	tree := repo{files: files, read: read, exists: exists, used: usedTools(root, files)}
+	readStart := func(name string, limit int64) []byte {
+		data, _ := readBounded(filepath.Join(root, filepath.FromSlash(name)), limit)
+		return data
+	}
+	tree := repo{files: files, read: read, exists: exists, used: usedTools(root, files), readStart: readStart}
 	var checks []Check
 	for _, stack := range stacks {
 		checks = append(checks, stack.detect(tree, scope)...)

@@ -125,6 +125,9 @@ func sandboxSpec(ctx context.Context, machine host, limits checksandbox.Limits, 
 	}
 	program, chain, err := machine.resolve(check)
 	if err != nil {
+		if check.Install != "" {
+			return checksandbox.Spec{}, check.Tool + " is not installed on this machine; " + check.Install
+		}
 		return checksandbox.Spec{}, check.Tool + " is not installed on this machine"
 	}
 	spec := checksandbox.Spec{
