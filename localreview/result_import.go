@@ -128,7 +128,8 @@ func parseCompletedResult(encoded []byte, observe bool) (Result, error) {
 	})) {
 		return Result{}, ErrInvalidResult
 	}
-	if wire.TokenUsage != nil && !validCompletedTokenUsage(*wire.TokenUsage, wire.UsageKnown) || !wire.ReviewConfig.valid() {
+	if wire.TokenUsage != nil && !validCompletedTokenUsage(*wire.TokenUsage, wire.UsageKnown) || !wire.ReviewConfig.valid() ||
+		wire.DependencyAdvisories != nil && (wire.Version != tokenUsageResultVersion || !wire.DependencyAdvisories.valid()) {
 		return Result{}, ErrInvalidResult
 	}
 	ids := make(map[string]bool, len(wire.CandidateIDs))

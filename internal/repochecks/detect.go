@@ -31,6 +31,9 @@ type Check struct {
 	// to, which follow Args. Each tree runs only those it has, so a package
 	// or file added on head is new there.
 	Packages []string
+	// FileFlag, when set, goes before each file of Packages in the same
+	// argument, so no file name is read as an option of its own.
+	FileFlag string
 	// Vendored is set for a Go module with a vendor/modules.txt file, whose
 	// dependencies come from its vendor folder.
 	Vendored bool

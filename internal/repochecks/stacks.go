@@ -365,6 +365,7 @@ var stacks = []stack{
 	{name: "terraform", linters: []linter{{name: "tflint", program: "tflint", args: []string{"--format=compact", "--no-color"},
 		configured: always, selects: func(_ repo, file string) bool { return strings.HasSuffix(file, ".tf") }, inFolders: true,
 		install: "install it from https://github.com/terraform-linters/tflint/releases"}}},
+	{name: AdvisoryStack, custom: detectAdvisories},
 }
 
 func always(repo) bool { return true }

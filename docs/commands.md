@@ -340,8 +340,9 @@ review. See [repository checks](repository-checks.md).
 | `trestle checks on` | Run the checks before every review of this repository. |
 | `trestle checks off` | Never run them, and stop asking. |
 | `trestle checks status` | Show the saved answer and whether this machine has what the sandbox needs. |
+| `trestle checks advisories update [--yes]` | Download the advisory databases for the ecosystems of this repository's lock files, which the [dependency advisory check](repository-checks.md#dependency-advisories) reads offline. It lists the ecosystems and asks first; `--yes` skips the question. |
 
-Each takes `--directory PATH` for a setup in another folder.
+`on`, `off` and `status` take `--directory PATH` for a setup in another folder.
 
 ### `trestle doctor`
 

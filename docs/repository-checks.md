@@ -43,6 +43,7 @@ The checks are detected from the files of the head commit:
 | Shell scripts (`*.sh`, or a first line `#!` for `sh`, `bash`, `dash` or `ksh`, directly or through `env`) | `shellcheck --format=gcc --severity=warning` | the diagnostics |
 | SQL (`*.sql`, when `.sqlfluff`, or the sqlfluff section of `pyproject.toml`, `setup.cfg` or `tox.ini`, at the root sets a `dialect`) | `sqlfluff lint --format github-annotation-native --nocolor --disable-progress-bar` | the diagnostics |
 | Terraform (`*.tf`) | `tflint --format=compact --no-color`, in each folder that has a changed `.tf` file | the diagnostics |
+| Dependencies (a changed lock file or manifest, see [dependency advisories](#dependency-advisories)) | `osv-scanner scan source --offline --no-call-analysis=go --format=json` with the check's empty configuration and `--lockfile=:FILE` for each changed lock file | osv-scanner's JSON report; each known advisory of a package version is a failure |
 
 Linters that take files (ESLint, Biome, clang-tidy, cppcheck, `dotnet format`, PHPStan, Psalm, PHP_CodeSniffer, RuboCop, SwiftLint, HTMLHint and html-validate) check only the changed and dependent files of their language (for RuboCop, also `Gemfile`, `Rakefile`, `*.gemspec` and `*.rake` files), and each commit checks only those it has. When none of those files is in the change, as when only a linter's configuration changed, ESLint, Biome and html-validate check the whole tree, clang-tidy, cppcheck and `dotnet format` do not run, and the others check what their configuration or defaults name. RSpec likewise runs only the changed and dependent spec files when there are any, and the whole suite otherwise. The other test runners and linters run for the whole project.
 
@@ -91,13 +92,48 @@ trestle local-git model-review ... --repository-checks --model-checks
 
 The result lists the kept tests in `model_written_checks` (see [local model review](local-model-review.md#model-written-checks)). They never change the status, the CI disposition or the exit code, because the model wrote each test and so controls what it reports. Nothing is saved to your working tree.
 
+## Dependency advisories
+
+When a change touches a lock file or manifest, the review reports the package versions with a known advisory that the change brings in: versions that have one on head and not on base.
+
+| Ecosystem | Files |
+| --- | --- |
+| Go | `go.mod` |
+| npm | `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `bun.lock` |
+| PyPI | `requirements.txt`, `Pipfile.lock`, `poetry.lock`, `pdm.lock`, `uv.lock`, `pylock.toml` |
+| Maven | `pom.xml`, `gradle.lockfile`, `buildscript-gradle.lockfile`, `gradle/verification-metadata.xml` |
+| NuGet | `packages.lock.json`, `packages.config`, `*.deps.json` |
+| Packagist | `composer.lock` |
+| RubyGems | `Gemfile.lock`, `gems.locked` |
+| crates.io | `Cargo.lock` |
+| SwiftURL | `Package.resolved` |
+
+C and C++ have no ecosystem data, so they get no advisory check. `go.mod`, `pom.xml` and `requirements.txt` are manifests, not lock files: offline, osv-scanner reads the versions they state and does not resolve the dependencies they pull in.
+
+The check runs [osv-scanner](https://google.github.io/osv-scanner/) from your `PATH`. Open Trestle never installs it; if it is missing, the check could not run and the reason says where to get it. It runs once on base and once on head, in the sandbox, offline, on the changed lock files of each side. Each file is passed as `--lockfile=:FILE`, so no file name is read as an option. osv-scanner reads `osv-scanner.toml` from the folder of each lock file, which would let a change ignore the advisories it brings in, so the check gives it an empty configuration instead (`empty-config.toml` in the database folder).
+
+The advisory databases are kept in `~/.local/state/open-trestle/advisories` (under `XDG_STATE_HOME` when that is set), shared by all your repositories. The sandbox reads that folder and cannot write to it. Only one command fills it:
+
+```sh
+trestle checks advisories update
+```
+
+It lists the ecosystems of the lock files in the current checkout, prints them with the folder they go to, and asks before downloading. `--yes` skips the question; without a terminal and without `--yes`, it downloads nothing. For each ecosystem it fetches the whole ecosystem's database, `https://osv-vulnerabilities.storage.googleapis.com/ECOSYSTEM/all.zip`. Each request names only the ecosystem; nothing about the repository is sent. A download larger than 1 GiB, or one that is not a zip archive of JSON records, is refused, and the earlier copy stays. This command is the only part of the checks that uses the network.
+
+The outcomes are read as follows:
+
+- An advisory is named by the lock file, the package, its version and the IDs that alias each other. One found only on head is new; one found on both sides is still failing; one found only on base was fixed by the change and is not reported. A package moved to another vulnerable version is new, because its version differs.
+- The new advisories are listed in the result's [`dependency_advisories`](local-model-review.md#dependency-advisories), with the versions that fix each one, and both models receive them as new failures of the `osv-scanner` check in `check_runs`. They never change the status, the CI disposition or the exit code.
+- When a database the check read is more than 7 days old, the result and the terminal say so and ask you to run the update.
+- A run that exits with anything but 0 (no advisory), 1 (advisories found) or 128 (no packages), or whose report is not valid, is listed as could not run. The report is read strictly: it may be at most 8 MiB and hold at most 50,000 advisories, every file it names must be one the check gave, and every ID, name and version must be short and printable, or the whole report is refused.
+
 ## What the sandbox allows
 
 | | Linux | Windows |
 | --- | --- | --- |
 | Mechanism | unprivileged user, mount, PID, network, IPC, UTS and cgroup namespaces, a seccomp filter, `no_new_privs` | an AppContainer with no capabilities, under a restricted token, in a job object (see the note below) |
 | Network | none; only the sandbox's own loopback | none, including DNS and the host's loopback |
-| Reads | `/usr`, `/etc`, `/bin`, `/lib*`, the toolchain folders and the Go module cache, read-only (the whole cache, which can hold modules of your other repositories) | Windows' own folders, and the toolchain folders and Go module cache |
+| Reads | `/usr`, `/etc`, `/bin`, `/lib*`, the toolchain folders, the Go module cache and, for the dependency advisory check, the advisory database folder, read-only (the whole cache, which can hold modules of your other repositories) | Windows' own folders, and the toolchain folders, Go module cache and advisory database folder |
 | Writes | its scratch only (a size-bounded tmpfs holding the tree copy, a private home and `/tmp`) | its scratch and its AppContainer profile folder (see Limits for what it can leave there) |
 | Home folder, keys, other repositories | not mounted | not readable |
 | Environment | a short allowlist; no key or token variable | the same; your registry hive (`HKCU`), including the variables `setx` saves in `HKCU\Environment`, cannot be read through your account's rights |
@@ -125,7 +161,8 @@ On Windows, the sandbox cannot change the permissions of what it has written, bu
 A check that could not run is a gap in coverage, never a pass and never a finding. The possible reasons are:
 
 - The sandbox is not available. On Linux, unprivileged user namespaces may be turned off (`kernel.unprivileged_userns_clone=0` or `user.max_user_namespaces=0`) or restricted by AppArmor (`kernel.apparmor_restrict_unprivileged_userns=1`, the default since Ubuntu 24.04), and a container may not allow them. Open Trestle never runs a check without the sandbox.
-- The toolchain is not installed, or the sandbox cannot see it. For actionlint, hadolint, shellcheck, sqlfluff and tflint, the reason also says how to install the tool. Nothing is ever downloaded or installed for a check.
+- The toolchain is not installed, or the sandbox cannot see it. For actionlint, hadolint, shellcheck, sqlfluff, tflint and osv-scanner, the reason also says how to install the tool. Nothing is ever downloaded or installed for a check.
+- The advisory database of an ecosystem the changed lock files use is missing. The reason names the ecosystems and says to run `trestle checks advisories update`.
 - A dependency is missing. Checks run offline and never install packages, so a check cannot run when it needs a Go module missing from the module cache, a Python package that is not installed, a Node package that the tests import and that is not installed (`node_modules` is not in the commit), or a Rust crate with dependencies (the crate registry is not shown to the sandbox). A Node package's declared dependencies alone do not stop its tests: they run, and only a package that a run fails to find counts. The same holds for the other stacks, whose package caches the sandbox does not show: Maven plugins and artifacts, Gradle's distribution and dependencies, NuGet packages, Composer's `vendor` folder, Ruby gems that are not installed with the toolchain, and CMake packages. The Gradle wrapper downloads the Gradle distribution its properties name before `--offline` applies, and the sandbox has no network, so a wrapper run without that distribution reports it as missing. In practice, Maven, Gradle and `dotnet test` cannot run offline from an empty cache, so their checks report the plugins, distribution or packages they could not find.
 - On Windows, the program needs the `NUL` device, but on some systems that device grants nothing to sandboxed (AppContainer) processes. Granting that access needs an administrator, which Open Trestle does not ask for. Because the Go command opens `NUL` for every tool it starts, Go checks cannot run on such a system.
 - The run passed its time, output or scratch limit on base, or the review's time for checks ran out. The same failure on head after a clean base is a regression, not a gap.

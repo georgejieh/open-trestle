@@ -126,6 +126,10 @@ type resultWire struct {
 	// ReviewConfig says how the review used the repository's config file
 	// (see WithReviewConfig); it never changes the status or disposition.
 	ReviewConfig *ReviewConfig `json:"review_config,omitempty"`
+	// DependencyAdvisories are the known advisories of the package versions
+	// the change brings in (see WithDependencyAdvisories); they never change
+	// the status or disposition.
+	DependencyAdvisories *DependencyAdvisories `json:"dependency_advisories,omitempty"`
 	// StyleAdvice is the optional style advice of schema version 5, encoded
 	// inline as the last members.
 	StyleAdvice
@@ -993,6 +997,9 @@ func RenderResultWithOptions(writer io.Writer, r Result, options RenderOptions) 
 		buffer.WriteString(line)
 	}
 	for _, line := range WalkthroughText(report.Walkthrough) {
+		buffer.WriteString(line)
+	}
+	for _, line := range DependencyAdvisoriesText(report.DependencyAdvisories) {
 		buffer.WriteString(line)
 	}
 	buffer.WriteString(FindingsText(report.Ranked, options, nil))

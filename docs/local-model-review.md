@@ -384,6 +384,7 @@ The JSON output is `open-trestle/local-git-model-review-set` schema version 1. I
 - `walkthrough`: the [walkthrough](#walkthrough) of the general member.
 - `check_regressions`: the [check regressions](#check-regressions) of the change, once for the set.
 - `model_written_checks`: the [model-written checks](#model-written-checks) of all members, once for the set.
+- `dependency_advisories`: the [dependency advisories](#dependency-advisories) of the change, once for the set.
 - `review_config`: how the review used `.trestle/config.yaml`, when `trestle review` ran with `--ignore-config` or the change edits that file; see [the review config](config.md).
 - `findings`: the merged verified findings in [rank order](#rank). Each has its `rank`, the location of the representative, and every contributor with its own finding identity, severity and range. Only members whose run succeeded contribute. Merging uses the [duplicate rule](#duplicates), so findings that a person would merge can stay apart (`deduplication_is_heuristic`).
 - `summary`, `bounds`, `limitations` and `comprehensive_clearance: false`.
@@ -534,6 +535,25 @@ With `--model-checks`, the result lists the tests that the checker wrote and the
 ```
 
 `finding_identity` is the diagnostic finding that the test demonstrates. In a review set, it is the member's finding, as `contributors` name it. `status` is `regression` or `fails_on_head`, `tests` are the names, as the test file declares them, of the tests that failed on head, and `discarded` counts every other check the checker wrote, and every check whose request failed, was refused or got an answer that was not a valid test. Standard error names each finding whose test was not written and why. The block never changes `status`, `ci_disposition` or the exit code. Text and Markdown name the finding and the test's path and point to the JSON for the test's content, and the terminal view shows one line per kept test under its finding. SARIF does not carry the block.
+
+### Dependency advisories
+
+When the review ran the [repository checks](repository-checks.md) and the change touches a lock file, the result reports the package versions with a known advisory that the change brings in (see [dependency advisories](repository-checks.md#dependency-advisories)):
+
+```json
+"dependency_advisories": {"source": "osv_scanner", "state": "ran", "database_age_days": 2, "count": 1, "introduced": [{"file": "package-lock.json", "ecosystem": "npm", "package": "lodash", "version": "4.17.20", "ids": ["GHSA-35jh-r3h4-6jhm"], "fixed_versions": ["4.17.21"]}]}
+```
+
+`state` is `ran` or `could_not_run`, with `reason` saying why. `database_age_days` is the age in whole days of the oldest database the check read, and `database_stale` is `true` when that database is more than 7 days old. `introduced` lists at most 16 advisories, and `not_listed` counts the rest. `ids` are the IDs that alias each other, and `fixed_versions` up to 3 versions that fix the package, empty when the advisory lists none. File, package and version names are repository text, so they are cut and their control characters replaced, as in the walkthrough. The block never changes `status`, `ci_disposition` or the exit code. A review set reports it once for the set. SARIF does not carry it.
+
+Text and Markdown put it after the walkthrough:
+
+```text
+dependency advisories: 1 known advisory in the package versions this change brings in (osv-scanner, offline, database 2 days old)
+dependency advisory: package-lock.json: lodash 4.17.20 (npm): GHSA-35jh-r3h4-6jhm; fixed in 4.17.21
+```
+
+When the database is more than 7 days old, a last line says so and asks you to run `trestle checks advisories update`.
 
 ### Review context
 
