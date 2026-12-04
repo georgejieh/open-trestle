@@ -650,6 +650,7 @@ func RenderResultMarkdown(writer io.Writer, r Result, options RenderOptions) err
 	if report.SpecialistProfileID != "" {
 		fmt.Fprintf(&buffer, "\nSpecialist profile: %s\n", MarkdownCode(report.SpecialistProfileID))
 	}
+	buffer.WriteString(ReviewConfigMarkdown(r.wire.ReviewConfig))
 	if report.CheckRegressions != nil {
 		buffer.WriteString("\n" + CheckRegressionsMarkdown(report.CheckRegressions, report.RunStatus == "succeeded"))
 	}

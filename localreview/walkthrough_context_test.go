@@ -122,13 +122,13 @@ func TestContextTextWordsTheCodebaseFacts(t *testing.T) {
 		t.Fatalf("lines = %q", lines)
 	}
 	for account, want := range map[review.ContextCodebaseAccount]string{
-		{Included: true, Complete: true, Modules: 1, Files: 1}:                    "codebase facts: 1 module, 1 changed file, 0 added imports crossing a module boundary",
-		{Included: true, Complete: true, Modules: 1, Files: 1, Inconsistent: true}: "codebase facts: 1 module, 1 changed file, 0 added imports crossing a module boundary; left out: inconsistent entries",
+		{Included: true, Complete: true, Modules: 1, Files: 1}:                          "codebase facts: 1 module, 1 changed file, 0 added imports crossing a module boundary",
+		{Included: true, Complete: true, Modules: 1, Files: 1, Inconsistent: true}:      "codebase facts: 1 module, 1 changed file, 0 added imports crossing a module boundary; left out: inconsistent entries",
 		{Included: true, Complete: true, Modules: 2, FilesOmitted: 9, FieldBound: true}: "codebase facts: 2 modules, 0 changed files, 0 added imports crossing a module boundary; left out: 9 changed files (secret scan's field bound)",
-		{Reason: review.ContextCodebaseUnavailable}:  "codebase facts: left out (no codebase map from the repository index)",
-		{Reason: review.ContextCodebaseInconsistent}: "codebase facts: left out (the facts were not consistent)",
-		{Reason: review.ContextCodebaseBudget}:       "codebase facts: left out (nothing of the change fit their byte budget)",
-		{Reason: review.ContextCodebaseFields}:       "codebase facts: left out (nothing of the change fit the secret scan's field bound)",
+		{Reason: review.ContextCodebaseUnavailable}:                                     "codebase facts: left out (no codebase map from the repository index)",
+		{Reason: review.ContextCodebaseInconsistent}:                                    "codebase facts: left out (the facts were not consistent)",
+		{Reason: review.ContextCodebaseBudget}:                                          "codebase facts: left out (nothing of the change fit their byte budget)",
+		{Reason: review.ContextCodebaseFields}:                                          "codebase facts: left out (nothing of the change fit the secret scan's field bound)",
 	} {
 		manifest.Codebase = &account
 		if lines := contextText(contextWalkthrough(manifest)); lines[1] != want {

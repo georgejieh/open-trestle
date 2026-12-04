@@ -8,7 +8,7 @@ only prints it: nothing is sent anywhere, and nothing is run.
 
 ```text
 trestle review --format brief
-trestle brief [RECORD_ID] [--finding KEY] [--all] [--no-mask] [--directory PATH]
+trestle brief [RECORD_ID] [--finding KEY] [--strictness serious|standard|all | --all] [--no-mask] [--directory PATH]
 ```
 
 `trestle review --format brief` runs a review and prints the brief in place of
@@ -22,7 +22,8 @@ only.
 | --- | --- |
 | `RECORD_ID` | The saved review, as the review history names it. Default: the newest. |
 | `--finding KEY` | Only the finding with this key, such as `F-3f9a2c71b0d4`. See [review state](review-state.md). |
-| `--all` | List every finding, not only the ones the text output lists. |
+| `--strictness serious\|standard\|all` | Which findings to list, as for `trestle review`. The default is the level the [review config](config.md) set for that review, else `standard`. |
+| `--all` | The short form of `--strictness all`: list every finding. |
 | `--no-mask` | Print the source excerpts without running the secret scanner over them. |
 | `--directory PATH` | The setup folder, when it is not the one `trestle init` proposes. |
 
@@ -61,9 +62,9 @@ How to verify:
 - Repository check covering this file: `go test ./internal/api`
 ```
 
-The brief lists the same findings as the text output: the high and medium
-ones, or up to 10 lower-severity ones when there are none of those. A last
-line counts the rest; `--all` lists them.
+The brief lists the same findings as the text output: at the `standard` level,
+the high and medium ones, or up to 10 lower-severity ones when there are none
+of those. A last line counts the rest; `--all` lists them.
 
 Each finding has:
 

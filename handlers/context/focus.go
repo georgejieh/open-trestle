@@ -232,7 +232,11 @@ func (h *Handler) focusedSources(ctx context.Context, scope audit.ReviewScope, a
 	if failure != 0 {
 		return out, failure
 	}
-	candidates, omissions, failure = appendRepositoryInstructionCandidates(base.Files(), contents, memoryScope, candidates, omissions)
+	tree, failure := h.instructionTreeFiles(ctx, change.Repository(), base)
+	if failure != 0 {
+		return out, failure
+	}
+	candidates, omissions, failure = appendRepositoryInstructionCandidates(tree, contents, memoryScope, candidates, omissions)
 	if failure != 0 {
 		return out, failure
 	}

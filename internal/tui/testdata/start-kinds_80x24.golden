@@ -1,0 +1,24 @@
+ ◆ Open Trestle  Review                            fix/divide → main · 1 commit
+ ╭─ What to review ───────────────────────────────────────────────────────────╮
+ │                 Chosen because HEAD has commits since its merge base with  │
+ │                 main.                                                      │
+ │   This branch   the commits on fix/divide since its merge base with main   │
+ │   Last commit   HEAD (1111111) is the first commit in this repository, so  │
+ │                 there is no earlier commit to compare it with.             │
+ │ ▌ Two commits   the base and head you type                                 │
+ │   Base          main                                                       │
+ │   Head          HEAD                                                       │
+ │ Uncommitted changes are not included.                                      │
+ ╰───────────────────────────────────────────────────────────────── ↑ 1 more ─╯
+ ╭─ What this review does ────────────────────────────────────────────────────╮
+ │ c Repository checks    ✓ on  run its tests in the sandbox                  │
+ │ m Model-written checks off   write a test for each finding                 │
+ │                                                                            │
+ │   Sends source to  OpenRouter, zero data retention required on every       │
+ ╰───────────────────────────────────────────────────────────────── ↓ 2 more ─╯
+ ╭─ Note for the reviewers (optional) ────────────────────────────────────────╮
+ │ Press n to write what the change is for or what to look at.                │
+ │                                                                            │
+ │                                                                            │
+ ╰────────────────────────────────────────────────────────────────────────────╯
+ tab head  enter done  ctrl+u clear  esc done

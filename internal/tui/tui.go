@@ -21,7 +21,8 @@ import (
 
 // Backend is what the app asks the trestle command for.
 type Backend interface {
-	// Home is the repository's home: setup rows, change and history.
+	// Home is the repository's home: setup rows, change, the kinds of review
+	// and history.
 	Home(ctx context.Context) reviewapp.Home
 	// StartReview starts a review; its events and result follow on the run.
 	StartReview(ctx context.Context, request reviewapp.ReviewRequest) *reviewapp.Run

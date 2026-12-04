@@ -15,6 +15,9 @@ func runConfig(args []string, stdout, stderr io.Writer) int {
 		writeConfigUsage(stderr)
 		return 2
 	}
+	if args[0] == "check" {
+		return runConfigCheck(context.Background(), args[1:], stdout, stderr)
+	}
 	if args[0] == "models" {
 		return runConfigModels(args[1:], stdout, stderr)
 	}
@@ -77,6 +80,7 @@ func runConfig(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 func writeConfigUsage(writer io.Writer) {
+	writeConfigCheckUsage(writer)
 	fmt.Fprintln(writer, "usage: trestle config validate --route-inventory PATH --runtime-policy PATH")
 	writeConfigBindUsage(writer)
 	writeConfigInventoryIdentityUsage(writer)

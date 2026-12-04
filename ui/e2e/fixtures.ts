@@ -191,6 +191,17 @@ export const screens: Record<string, Screen> = {
       ).toBeVisible();
     },
   },
+  "start-two-commits": {
+    scenario: "standard",
+    open: async (page) => {
+      await page.getByRole("button", { name: "Review this branch" }).click();
+      await page.getByRole("radio", { name: /^Two commits/ }).check();
+      await page.getByRole("textbox", { name: "Base" }).fill("main");
+      await expect(
+        page.getByRole("button", { name: "Start the review" }),
+      ).toBeEnabled();
+    },
+  },
   "progress-running": {
     scenario: "running",
     open: async (page) => {

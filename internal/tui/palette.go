@@ -55,7 +55,7 @@ func (a *app) homeReview() tea.Cmd {
 		a.status = "set up this repository first: press s"
 		return nil
 	}
-	a.checks, a.modelChecks = a.defaultChecks(), false
+	a.checks, a.modelChecks, a.kindCursor = a.defaultChecks(), false, 0
 	a.current = screenStart
 	return nil
 }

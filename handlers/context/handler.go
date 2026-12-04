@@ -67,6 +67,9 @@ type Handler struct {
 	checkRuns review.CheckRuns
 	// focus is bound by WithFindingFocus; nil assembles the whole change.
 	focus *findingFocus
+	// policy is bound by WithPolicyTree; nil reads instruction files and
+	// intent documents from the base snapshot.
+	policy PolicyTreeSource
 }
 
 func NewHandler(store artifact.Store, clock artifact.Clock, authorizer GenerationAuthorizer, sanitizer review.GenerationRequestSanitizer) (*Handler, error) {
@@ -134,6 +137,9 @@ func (h *Handler) deriveIdentity() string {
 		index = h.index.Identity()
 	}
 	identity := deriveHandlerIdentity(h.authorizer.Identity(), h.sanitizer.Identity(), h.specialist, intent, index, h.budget, h.checkRuns.Identity())
+	if !nilInterface(h.policy) {
+		identity = bindPolicyTree(identity, h.policy.Identity())
+	}
 	if h.focus != nil {
 		return h.focus.bindIdentity(identity)
 	}
@@ -226,14 +232,14 @@ func (h *Handler) Validate() error {
 	if h.packetOnly {
 		legacy := h.identity == packetOnlyHandlerIdentity() && nilInterface(h.preparer)
 		journaled := h.identity == journaledPacketOnlyHandlerIdentity() && !nilInterface(h.preparer)
-		if (!legacy && !journaled) || !nilInterface(h.authorizer) || !nilInterface(h.sanitizer) || h.pipeline != nil || !h.specialist.IsZero() || !nilInterface(h.intent) || !nilInterface(h.index) || !h.checkRuns.IsZero() || h.focus != nil {
+		if (!legacy && !journaled) || !nilInterface(h.authorizer) || !nilInterface(h.sanitizer) || h.pipeline != nil || !h.specialist.IsZero() || !nilInterface(h.intent) || !nilInterface(h.index) || !h.checkRuns.IsZero() || h.focus != nil || !nilInterface(h.policy) {
 			return ErrInvalidHandler
 		}
 		return nil
 	}
 	if h.pipeline != nil {
 		identity, err := h.pipeline.HandlerIdentity(controlplane.TaskAssembleContext)
-		if h.pipeline.Validate() != nil || err != nil || !validDigest(identity) || h.identity != identity || !nilInterface(h.authorizer) || !nilInterface(h.sanitizer) || !h.specialist.IsZero() || !nilInterface(h.intent) || !nilInterface(h.index) || !h.checkRuns.IsZero() || h.focus != nil {
+		if h.pipeline.Validate() != nil || err != nil || !validDigest(identity) || h.identity != identity || !nilInterface(h.authorizer) || !nilInterface(h.sanitizer) || !h.specialist.IsZero() || !nilInterface(h.intent) || !nilInterface(h.index) || !h.checkRuns.IsZero() || h.focus != nil || !nilInterface(h.policy) {
 			return ErrInvalidHandler
 		}
 		return nil
@@ -241,7 +247,7 @@ func (h *Handler) Validate() error {
 	if nilInterface(h.authorizer) || !validDigest(h.authorizer.Identity()) {
 		return ErrInvalidHandler
 	}
-	if !nilInterface(h.intent) && !validDigest(h.intent.Identity()) || !nilInterface(h.index) && !validDigest(h.index.Identity()) {
+	if !nilInterface(h.intent) && !validDigest(h.intent.Identity()) || !nilInterface(h.index) && !validDigest(h.index.Identity()) || !nilInterface(h.policy) && !validDigest(h.policy.Identity()) {
 		return ErrInvalidHandler
 	}
 	if nilInterface(h.sanitizer) || !validDigest(h.sanitizer.Identity()) || h.identity != h.deriveIdentity() {
@@ -256,13 +262,14 @@ func (h *Handler) Validate() error {
 // contextAssemblyHandlerVersion versions the route-granting context handler.
 // It assembles version 13 generation contexts: the text fallback for non-Go
 // changed text, root repository instruction files and project intent documents
-// from the base snapshot (used only when the head is byte-identical) as
-// repository_context sources, deterministic pattern hygiene, the stated intent
-// when a change intent source is bound, index context and codebase facts from
-// a bound IndexContextSource fitted to a token budget with a context
-// manifest, and check run outcomes when they are bound. A plan that recorded
-// another identity is not executed by this handler, so a run that straddles
-// an upgrade fails closed instead of rebuilding different packet bytes.
+// from the base snapshot or a bound policy tree (used only when the head is
+// byte-identical) as repository_context sources, deterministic pattern
+// hygiene, the stated intent when a change intent source is bound, index
+// context and codebase facts from a bound IndexContextSource fitted to a
+// token budget with a context manifest, and check run outcomes when they are
+// bound. A plan that recorded another identity is not executed by this
+// handler, so a run that straddles an upgrade fails closed instead of
+// rebuilding different packet bytes.
 const contextAssemblyHandlerVersion = 13
 
 // deriveHandlerIdentity omits the specialist, intent-source, index-source,
@@ -769,12 +776,15 @@ func (h *Handler) assembleWithin(ctx context.Context, request controlplane.TaskE
 		}
 		// Instruction files and intent documents are added only after the abstention
 		// decisions so they can never turn an all-omitted or zero-selection change
-		// into a reviewable packet. They come from the base tree and are kept only
-		// when they fit after every changed source, so they never become selection
-		// omissions.
+		// into a reviewable packet. They come from the policy tree, else the base
+		// tree, and are kept only when they fit after every changed source, so
+		// they never become selection omissions.
 		var withInstructions []review.ContextSource
-		var instructionFailure controlplane.RunFailure
-		withInstructions, omissions, instructionFailure = appendRepositoryInstructionCandidates(base.Files(), contents, memoryScope, candidates, omissions)
+		tree, instructionFailure := h.instructionTreeFiles(ctx, change.Repository(), base)
+		if instructionFailure != 0 {
+			return contextAssembly{}, provider.Request{}, nil, instructionFailure
+		}
+		withInstructions, omissions, instructionFailure = appendRepositoryInstructionCandidates(tree, contents, memoryScope, candidates, omissions)
 		if instructionFailure != 0 {
 			return contextAssembly{}, provider.Request{}, nil, instructionFailure
 		}

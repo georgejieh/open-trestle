@@ -325,21 +325,21 @@ func TestCodebaseSkipsAndCountsABadEntry(t *testing.T) {
 		mutate                                 func(*CodebaseFacts)
 		modules, files, boundaries, newModules int
 	}{
-		"root that cleaning changes":  {func(f *CodebaseFacts) { f.Modules[0].Root = "app\x1b[2J" }, 1, 2, 0, 1},
-		"blank root":                  {func(f *CodebaseFacts) { f.Modules[0].Root = " " }, 1, 2, 0, 1},
-		"unknown language":            {func(f *CodebaseFacts) { f.Modules[0].Languages = []string{"Go Lang"} }, 1, 2, 0, 1},
-		"path that cleaning changes":  {func(f *CodebaseFacts) { f.Change.Files[0].Path = "app/main‮.go" }, 2, 1, 1, 1},
+		"root that cleaning changes":     {func(f *CodebaseFacts) { f.Modules[0].Root = "app\x1b[2J" }, 1, 2, 0, 1},
+		"blank root":                     {func(f *CodebaseFacts) { f.Modules[0].Root = " " }, 1, 2, 0, 1},
+		"unknown language":               {func(f *CodebaseFacts) { f.Modules[0].Languages = []string{"Go Lang"} }, 1, 2, 0, 1},
+		"path that cleaning changes":     {func(f *CodebaseFacts) { f.Change.Files[0].Path = "app/main‮.go" }, 2, 1, 1, 1},
 		"new root that cleaning changes": {func(f *CodebaseFacts) { f.Change.NewModules[0] = "tools\n" }, 2, 2, 1, 0},
-		"owner that cleaning changes": {func(f *CodebaseFacts) { f.Owners[0] = "@app\x00" }, 2, 2, 1, 1},
-		"unknown kind":                {func(f *CodebaseFacts) { f.Change.Boundaries[0].Kind = "suspicious" }, 2, 2, 0, 1},
-		"rule on a new edge":          {func(f *CodebaseFacts) { f.Change.Boundaries[0].Kind = CodebaseNewModuleEdge }, 2, 2, 0, 1},
+		"owner that cleaning changes":    {func(f *CodebaseFacts) { f.Owners[0] = "@app\x00" }, 2, 2, 1, 1},
+		"unknown kind":                   {func(f *CodebaseFacts) { f.Change.Boundaries[0].Kind = "suspicious" }, 2, 2, 0, 1},
+		"rule on a new edge":             {func(f *CodebaseFacts) { f.Change.Boundaries[0].Kind = CodebaseNewModuleEdge }, 2, 2, 0, 1},
 		"new edge in a module": {func(f *CodebaseFacts) {
 			f.Change.Boundaries[0].Kind, f.Change.Boundaries[0].Rule, f.Change.Boundaries[0].To = CodebaseNewModuleEdge, "", 0
 		}, 2, 2, 0, 1},
-		"boundary on line zero":           {func(f *CodebaseFacts) { f.Change.Boundaries[0].Line = 0 }, 2, 2, 0, 1},
-		"boundary past the line bound":    {func(f *CodebaseFacts) { f.Change.Boundaries[0].Line = maxCandidateSourceLine + 1 }, 2, 2, 0, 1},
-		"empty import":                    {func(f *CodebaseFacts) { f.Change.Boundaries[0].Import = "" }, 2, 2, 0, 1},
-		"import that cleaning changes":    {func(f *CodebaseFacts) { f.Change.Boundaries[0].Import = " example.com/lib" }, 2, 2, 0, 1},
+		"boundary on line zero":        {func(f *CodebaseFacts) { f.Change.Boundaries[0].Line = 0 }, 2, 2, 0, 1},
+		"boundary past the line bound": {func(f *CodebaseFacts) { f.Change.Boundaries[0].Line = maxCandidateSourceLine + 1 }, 2, 2, 0, 1},
+		"empty import":                 {func(f *CodebaseFacts) { f.Change.Boundaries[0].Import = "" }, 2, 2, 0, 1},
+		"import that cleaning changes": {func(f *CodebaseFacts) { f.Change.Boundaries[0].Import = " example.com/lib" }, 2, 2, 0, 1},
 	} {
 		facts := codebaseFacts()
 		test.mutate(facts)
@@ -403,15 +403,17 @@ func TestRecordedCodebaseIsCheckedOnReadback(t *testing.T) {
 				w.Change.Files = append(w.Change.Files, codebaseFileWire{Path: "x.go"})
 			}
 		},
-		"signed new module ID":         func(w *codebaseWire) { w.Change.NewModules[0].ID = "m+3" },
-		"negative new module ID":       func(w *codebaseWire) { w.Change.NewModules[0].ID = "m-1" },
-		"new module ID with a space":   func(w *codebaseWire) { w.Change.NewModules[0].ID = "m 3" },
-		"unknown language":             func(w *codebaseWire) { w.Overview.Modules[0].Languages = []string{"cobol"} },
-		"repeated language":            func(w *codebaseWire) { w.Overview.Modules[0].Languages = []string{"go", "go"} },
-		"unknown incomplete token":     func(w *codebaseWire) { w.Overview.Complete, w.Overview.Incomplete = false, []string{"guess"} },
-		"unsorted incomplete tokens":   func(w *codebaseWire) { w.Overview.Complete, w.Overview.Incomplete = false, []string{"module_limit", "edge_limit"} },
-		"complete with a reason":       func(w *codebaseWire) { w.Overview.Incomplete = []string{"module_limit"} },
-		"incomplete without a reason":  func(w *codebaseWire) { w.Overview.Complete = false },
+		"signed new module ID":       func(w *codebaseWire) { w.Change.NewModules[0].ID = "m+3" },
+		"negative new module ID":     func(w *codebaseWire) { w.Change.NewModules[0].ID = "m-1" },
+		"new module ID with a space": func(w *codebaseWire) { w.Change.NewModules[0].ID = "m 3" },
+		"unknown language":           func(w *codebaseWire) { w.Overview.Modules[0].Languages = []string{"cobol"} },
+		"repeated language":          func(w *codebaseWire) { w.Overview.Modules[0].Languages = []string{"go", "go"} },
+		"unknown incomplete token":   func(w *codebaseWire) { w.Overview.Complete, w.Overview.Incomplete = false, []string{"guess"} },
+		"unsorted incomplete tokens": func(w *codebaseWire) {
+			w.Overview.Complete, w.Overview.Incomplete = false, []string{"module_limit", "edge_limit"}
+		},
+		"complete with a reason":        func(w *codebaseWire) { w.Overview.Incomplete = []string{"module_limit"} },
+		"incomplete without a reason":   func(w *codebaseWire) { w.Overview.Complete = false },
 		"unexamined files yet complete": func(w *codebaseWire) { w.Change.FilesNotExamined = 1 },
 		"boundaries out of kind order": func(w *codebaseWire) {
 			edge := codebaseBoundaryWire{Path: "app/main.go", Line: 2, Import: "example.com/lib", From: "m1", To: "m2", Kind: CodebaseNewModuleEdge}
@@ -634,7 +636,7 @@ func TestCodebaseManifestAccountMatchesTheObject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if summary, err := withManifest.manifestSummary(); err != nil || summary.Codebase == nil || !reflect.DeepEqual(summary.Codebase.OmittedFor(),[]string{CodebaseOmittedEvidenceCap, CodebaseOmittedInconsistent}) {
+	if summary, err := withManifest.manifestSummary(); err != nil || summary.Codebase == nil || !reflect.DeepEqual(summary.Codebase.OmittedFor(), []string{CodebaseOmittedEvidenceCap, CodebaseOmittedInconsistent}) {
 		t.Fatalf("summary = %+v, %v", summary.Codebase, err)
 	}
 }

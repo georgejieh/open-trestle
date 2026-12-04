@@ -447,11 +447,14 @@ type modelReviewSetWire struct {
 	CheckRegressions *localreview.CheckRegressions `json:"check_regressions,omitempty"`
 	// ModelWrittenChecks are the checker's kept tests, once for the set. Their
 	// finding identities are member findings, as contributors name them.
-	ModelWrittenChecks     *localreview.ModelWrittenChecks `json:"model_written_checks,omitempty"`
-	Findings               []setFindingWire                `json:"findings"`
-	Bounds                 setBoundsWire                   `json:"bounds"`
-	Limitations            []string                        `json:"limitations"`
-	ComprehensiveClearance bool                            `json:"comprehensive_clearance"`
+	ModelWrittenChecks *localreview.ModelWrittenChecks `json:"model_written_checks,omitempty"`
+	// ReviewConfig says how the review used the repository's config file,
+	// when trestle review ignored it or the change edits it.
+	ReviewConfig           *localreview.ReviewConfig `json:"review_config,omitempty"`
+	Findings               []setFindingWire          `json:"findings"`
+	Bounds                 setBoundsWire             `json:"bounds"`
+	Limitations            []string                  `json:"limitations"`
+	ComprehensiveClearance bool                      `json:"comprehensive_clearance"`
 	// StyleAdvice repeats the general member's style advice once for the set,
 	// inline. Its fields are omitted when it has none, so a set without advice
 	// keeps its version 1 bytes.
@@ -602,7 +605,7 @@ func runLocalModelReviewSet(ctx, execution context.Context, options localModelRe
 	}
 	progress.finish()
 	set := buildModelReviewSet(selection, members, notLaunched, options, concurrency, sequentialReason)
-	set.ModelWrittenChecks = modelChecks
+	set.ModelWrittenChecks, set.ReviewConfig = modelChecks, reviewConfigOf(ctx)
 	if regressions := localreview.NewCheckRegressions(inputs.checks); regressions != nil {
 		set.CheckRegressions, set.CI = regressions, "blocked"
 	}
@@ -1099,6 +1102,7 @@ func renderModelReviewSetText(set modelReviewSetWire, options localreview.Render
 			}
 		}
 	}
+	buffer.WriteString(localreview.ReviewConfigText(set.ReviewConfig))
 	for _, line := range localreview.CheckRegressionsText(set.CheckRegressions, set.Complete) {
 		buffer.WriteString(line)
 	}
@@ -1238,6 +1242,7 @@ func renderModelReviewSetMarkdown(set modelReviewSetWire, options localreview.Re
 			fmt.Fprintf(&buffer, "\n- %s did not finish: %s.\n", localreview.MarkdownCode(member.Member), localreview.MarkdownText(localreview.FailureLine(member.Failure, member.FailureTask, member.FailureDetail)))
 		}
 	}
+	buffer.WriteString(localreview.ReviewConfigMarkdown(set.ReviewConfig))
 	if set.CheckRegressions != nil {
 		buffer.WriteString("\n" + localreview.CheckRegressionsMarkdown(set.CheckRegressions, set.Complete))
 	}

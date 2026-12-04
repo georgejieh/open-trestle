@@ -24,7 +24,12 @@ type fakeBackend struct {
 }
 
 func (f *fakeBackend) Home(context.Context) reviewapp.Home {
-	return reviewapp.Home{Title: "calc", Ready: true, Rows: []reviewapp.Row{}, History: []reviewapp.Record{}}
+	choice := &reviewapp.ReviewChoice{Auto: reviewapp.KindBranch, Summary: "the commits on feature since its merge base with main", Reason: "Chosen because HEAD has commits since its merge base with main.", Kinds: []reviewapp.KindChoice{
+		{Kind: reviewapp.KindBranch, Available: true},
+		{Kind: reviewapp.KindLastCommit, Reason: "HEAD is the first commit in this repository."},
+		{Kind: reviewapp.KindCommits, Available: true},
+	}}
+	return reviewapp.Home{Title: "calc", Ready: true, Rows: []reviewapp.Row{}, History: []reviewapp.Record{}, Choice: choice}
 }
 
 func (f *fakeBackend) StartReview(_ context.Context, request reviewapp.ReviewRequest) *reviewapp.Run {
@@ -160,6 +165,37 @@ func TestAReviewStartsFromTheUIsOwnPageOnly(t *testing.T) {
 	backend.runs[0].Finish(reviewapp.Result{Code: 0})
 	if next := do(t, server, http.MethodPost, "/api/reviews", token, `{}`, nil); next.Code != http.StatusCreated {
 		t.Fatalf("a review after the first finished: %d", next.Code)
+	}
+}
+
+func TestAReviewRequestCarriesItsKind(t *testing.T) {
+	server, backend, token := newTestServer(t)
+	if got := do(t, server, http.MethodPost, "/api/reviews", token, `{"kind":"everything"}`, nil); got.Code != http.StatusBadRequest || len(backend.requests) != 0 {
+		t.Fatalf("an unknown kind: %d", got.Code)
+	}
+	bodies := []string{`{"kind":"branch"}`, `{"kind":"last_commit","checks":"skip"}`, `{"kind":"commits","base":"main","head":"feature"}`}
+	want := []reviewapp.ReviewRequest{{Kind: reviewapp.KindBranch}, {Kind: reviewapp.KindLastCommit, Checks: "skip"}, {Kind: reviewapp.KindCommits, Base: "main", Head: "feature"}}
+	for index, body := range bodies {
+		if got := do(t, server, http.MethodPost, "/api/reviews", token, body, nil); got.Code != http.StatusCreated {
+			t.Fatalf("%s: %d %s", body, got.Code, got.Body.String())
+		}
+		backend.runs[index].Finish(reviewapp.Result{})
+	}
+	for index := range want {
+		if backend.requests[index] != want[index] {
+			t.Fatalf("request %d: %+v, want %+v", index, backend.requests[index], want[index])
+		}
+	}
+}
+
+func TestTheHomeSaysWhatAReviewWouldCover(t *testing.T) {
+	server, _, token := newTestServer(t)
+	home := do(t, server, http.MethodGet, "/api/home", token, "", nil)
+	var got struct {
+		Choice reviewapp.ReviewChoice `json:"review_choice"`
+	}
+	if json.Unmarshal(home.Body.Bytes(), &got) != nil || got.Choice.Auto != reviewapp.KindBranch || len(got.Choice.Kinds) != 3 || got.Choice.Kinds[1].Available || got.Choice.Kinds[1].Reason == "" {
+		t.Fatalf("home: %s", home.Body.String())
 	}
 }
 

@@ -524,14 +524,24 @@ func (w *initWizard) reviewLatest(setup initSetup, first bool) (int, error) {
 	source := choice.source
 	w.sayReviewKind(choice)
 	w.printSelection(choice.base, choice.label, choice.head, source, initSummarizeChange(w.ctx, w.checkout, source.base, source.head))
+	// The first review reads the repository's review config as trestle review
+	// does; a config it cannot use is something to fix before a review.
+	config, configCode := loadReviewConfig(w.ctx, w, source.base, source.head, false)
+	switch configCode {
+	case 0:
+	case 2:
+		return initExitPending, nil
+	default:
+		return initExitFailed, nil
+	}
 	if !first {
 		w.say("  A review sends the selected source to %s.", setup.destination())
 	}
-	command := latestReviewCommand(repo.template, source.base, source.head, latestReviewOptions{})
+	command := latestReviewCommand(repo.template, source.base, source.head, latestReviewOptions{strictness: config.strictness})
 	if allowed, _ := readChecksConsent(w.a.directory, checksRepository(w.ctx, w.checkout)); allowed {
 		command = append(command, "--repository-checks")
 	}
-	return w.review(command), nil
+	return w.review(withReviewConfig(w.ctx, config.record), command), nil
 }
 
 // The scanner check's label and advice, shared by the local and remote
@@ -1103,7 +1113,7 @@ func initHangingWrap(line string, width int) []string {
 	return lines
 }
 
-func (w *initWizard) review(command []string) int {
+func (w *initWizard) review(ctx context.Context, command []string) int {
 	if len(command) < 4 || strings.Join(command[:3], " ") != "trestle local-git model-review" {
 		fmt.Fprintln(w.errOut, "trestle init: the setup did not produce a usable review command")
 		return initExitFailed
@@ -1116,7 +1126,7 @@ func (w *initWizard) review(command []string) int {
 	var outcome modelReviewOutcome
 	// The transcript is shown after the review, so progress goes to the terminal.
 	progress := startReviewProgress(w.errOut)
-	code := runLocalGitModelReviewObserved(withReviewProgress(w.ctx, progress), command[3:], io.MultiWriter(&out, transcript), transcript, func(result modelReviewOutcome) map[string]string { outcome = result; return nil })
+	code := runLocalGitModelReviewObserved(withReviewProgress(ctx, progress), command[3:], io.MultiWriter(&out, transcript), transcript, func(result modelReviewOutcome) map[string]string { outcome = result; return nil })
 	progress.stop()
 	if outcome.status != "" {
 		values := map[string]string{}

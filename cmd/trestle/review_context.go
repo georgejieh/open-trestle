@@ -31,6 +31,9 @@ const maxReviewIndexTime = 2 * time.Minute
 type reviewIndexContext struct {
 	session    *indexSession
 	base, head evidence.RevisionIdentity
+	// policy is the commit the enforced checks are read from: the review's
+	// policy tree (see reviewPolicyTree), or zero for the base.
+	policy evidence.RevisionIdentity
 	// state is review.ContextIndexOverBudget when the build of either commit
 	// was cut by its time bound.
 	state string
@@ -57,21 +60,26 @@ func (c *reviewIndexContext) close() {
 var reviewIndexAnalyzer = func(workers syntaxanalysis.Analyzer) syntaxanalysis.Analyzer { return workers }
 
 // prepareReviewIndex builds or refreshes the index of a review's base and
-// head within a share of the time left before ctx's deadline, so that the
-// review keeps the rest of it, and says so once when either commit is new
-// to the index. It returns nil when the objects have no usable index; the
-// review then plans from its own snapshots.
-func prepareReviewIndex(ctx context.Context, session *indexSession, base, head evidence.RevisionIdentity, stderr io.Writer) *reviewIndexContext {
+// head, and of its policy tree when that is another commit (zero is the
+// base), within a share of the time left before ctx's deadline, so that the
+// review keeps the rest of it, and says so once when a commit is new to the
+// index. It returns nil when the objects have no usable index; the review
+// then plans from its own snapshots.
+func prepareReviewIndex(ctx context.Context, session *indexSession, base, head, policy evidence.RevisionIdentity, stderr io.Writer) *reviewIndexContext {
 	if session == nil {
 		return nil
 	}
-	c := &reviewIndexContext{session: session, base: base, head: head, state: review.ContextIndexUsed}
+	c := &reviewIndexContext{session: session, base: base, head: head, policy: policy, state: review.ContextIndexUsed}
 	build, cancel := review.WithContextPlanDeadline(ctx)
 	defer cancel()
 	build, cancelMax := context.WithTimeout(build, maxReviewIndexTime)
 	defer cancelMax()
+	revisions := []evidence.RevisionIdentity{base, head}
+	if policy != (evidence.RevisionIdentity{}) && policy != base && policy != head {
+		revisions = append(revisions, policy)
+	}
 	pending := []evidence.RevisionIdentity{}
-	for _, revision := range slices.Compact([]evidence.RevisionIdentity{base, head}) {
+	for _, revision := range slices.Compact(revisions) {
 		snapshot, err := session.index.Snapshot(build, session.algorithm, revision.Digest())
 		if err != nil || needsBuild(snapshot) {
 			pending = append(pending, revision)
@@ -210,10 +218,18 @@ func (c *reviewIndexContext) load(ctx context.Context, paths []string) (review.C
 		return review.ContextPlan{}, loadedIndex{}, err
 	}
 	plan.Complete = plan.Complete && c.state == review.ContextIndexUsed
-	// The checks come from the base tree: the author of a change controls
-	// the head, and could otherwise claim a check that never ran.
-	if profile, err := repositoryProfile(ctx, c.session, baseGraph); err == nil {
-		plan.Checks = profile.EnforcedClasses()
+	// The checks come from the policy tree, else the base tree: the author of
+	// a change controls the head and the commits of its branch, and could
+	// otherwise claim a check that never ran. Checks that cannot be read are
+	// left out.
+	policyGraph := baseGraph
+	if c.policy != (evidence.RevisionIdentity{}) && c.policy != c.base {
+		policyGraph, err = c.session.index.Load(ctx, c.session.algorithm, c.policy.Digest())
+	}
+	if err == nil {
+		if profile, err := repositoryProfile(ctx, c.session, policyGraph); err == nil {
+			plan.Checks = profile.EnforcedClasses()
+		}
 	}
 	return plan, loadedIndex{base: baseGraph, head: headGraph, changes: changes}, nil
 }

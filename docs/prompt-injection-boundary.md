@@ -112,7 +112,7 @@ Version 10 adds the index context stages (`enclosing_symbol`, `direct_reference`
 - The index sources are unchanged head code that the host selected, a use may belong to another definition with the same name, and `context_manifest` is host accounting, never evidence.
 - `repository_checks` lists classes of issue that the base branch's CI enforces. It can hold only `formatting`, `lint` and `type_check`, and only for a check that a workflow step runs on pushes or pull requests, so repository configuration cannot lower scrutiny of anything else.
 
-Both objects hold only host-issued source IDs, closed tokens and numbers, so they add no scanned field. The checks are read from the base tree, which the author of a change does not control.
+Both objects hold only host-issued source IDs, closed tokens and numbers, so they add no scanned field. The checks are read from the base tree, or from the merge base with the default branch when the base is a commit on the reviewed branch, which the author of a change does not control.
 
 ## Check runs
 

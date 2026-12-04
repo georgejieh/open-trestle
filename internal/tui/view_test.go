@@ -223,6 +223,16 @@ func testScreens() map[string]func(t *testing.T) *app {
 			a.Update(tea.PasteMsg{Content: "Totals must match the bank's export, which rounds half to even.\nNegative amounts are refunds and are common."})
 			return a
 		},
+		"start-kinds": func(t *testing.T) *app {
+			a, _ := goldenApp(t, kindHome())
+			a.Update(press("r"))
+			for range 3 {
+				a.Update(press("down"))
+			}
+			a.Update(press("b"))
+			typeText(a, "main")
+			return a
+		},
 		"review": reviewing,
 		"review-stop": func(t *testing.T) *app {
 			a := reviewing(t)
@@ -383,12 +393,17 @@ func TestLongAndWideTextFits(t *testing.T) {
 		home.Rows[index].Value, home.Rows[index].Next = long, []string{"trestle " + long}
 	}
 	home.Spending = []reviewapp.KeySpending{{Label: long, State: "fail", Problem: long, Next: long}}
+	home.Choice = &reviewapp.ReviewChoice{Auto: reviewapp.KindBranch, Summary: long, Reason: long, Kinds: []reviewapp.KindChoice{
+		{Kind: reviewapp.KindBranch, Available: true, Summary: long},
+		{Kind: reviewapp.KindLastCommit, Reason: long},
+		{Kind: reviewapp.KindCommits, Available: true},
+	}}
 	turn := answered(long, true, "unclear")
 	turn.Answer = strings.Repeat("回答👩‍💻 ", 300)
 	record := savedReview(wideReview())
 	record.Discussions = []reviewapp.Discussion{{Finding: "w0", Turns: []reviewapp.DiscussionTurn{turn, turn, turn}}}
 	for name, keys := range map[string][]string{
-		"home": {}, "start": {"r"}, "note": {"r", "n", "日", "本", "👩", "e"}, "review": {"r", "enter"}, "findings": {"F"}, "finding": {"F", "down", "down", "t"}, "chat": {"F", "down", "down", "a", "日", "本"}, "doctor": {"d"},
+		"home": {}, "start": {"r"}, "note": {"r", "n", "日", "本", "👩", "e"}, "commits": {"r", "down", "down", "down", "b", "日", "本"}, "review": {"r", "enter"}, "findings": {"F"}, "finding": {"F", "down", "down", "t"}, "chat": {"F", "down", "down", "a", "日", "本"}, "doctor": {"d"},
 	} {
 		a, _ := goldenApp(t, home)
 		a.problem, a.hint = long, long
@@ -405,7 +420,7 @@ func TestLongAndWideTextFits(t *testing.T) {
 			a.Update(tea.PasteMsg{Content: long})
 			a.chat.problem, a.chat.hint, a.chat.notices = long, long, []string{long}
 		}
-		if a.editingNote {
+		if a.editing != nil {
 			a.Update(tea.PasteMsg{Content: long})
 		}
 		if a.run != nil {

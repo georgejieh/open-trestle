@@ -6,6 +6,16 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Added
 
+- `trestle review` reads a committed review config, `.trestle/config.yaml`, from the merge base of
+  the head with the default branch. `review.strictness` sets the default level of the output, the
+  terminal app and `trestle brief`; `--strictness` still wins. An invalid file stops the review with
+  exit 2 and the file, line and reason, and so does a file that lists `checks`, which this version
+  does not run yet. `paths.exclude`, `instructions` and `intent.linked_issues` are checked but not
+  applied yet. `--ignore-config` runs with the defaults, and the result says so in text and in a
+  `review_config` field of the JSON result, which also says which version was used when the change
+  edits the file. `trestle config check [--file PATH | --ref REF]` checks a config and prints what it
+  sets, with the changed files of the branch each glob matches. See [the review config](docs/config.md).
+- `trestle brief --strictness serious|standard|all` chooses which findings the brief lists.
 - A review with a repository index sends both models the codebase facts first in each request:
   the base commit's modules with their levels, languages, file counts and owners, the imports
   between them, each changed file's module and owners, and the imports the change adds that break
@@ -125,9 +135,19 @@ All notable changes to released versions of Open Trestle will be documented in t
 - `trestle review` keeps each finished review in the repository's review history, the 50 newest
   in the setup folder's `reviews` folder, with the name of the reviewed branch, which titles the
   review in the web UI and the terminal app. See [environment and files](docs/environment-and-files.md).
+- The terminal app and the web UI let you choose what to review before a review starts: the
+  automatic choice with its reason, this branch, the last commit, or two commits you type. A kind
+  that cannot run now is shown with the reason and does not start. `GET /api/home` returns the
+  choices as `review_choice`, and `POST /api/reviews` takes `kind`, `base` and `head`. See the
+  [terminal app](docs/terminal-app.md#starting-a-review) and the [web UI](docs/web-ui.md#screens).
 
 ### Changed
 
+- A review whose base is a commit on the reviewed branch, such as `trestle review --base A` on a
+  feature branch, reads the repository instruction files, the project intent documents, the checks
+  the repository's CI enforces and the style configuration from the merge base of the head with the
+  default branch instead of from that base. So an earlier commit of a branch cannot plant guidance
+  that steers the review of later commits. A branch review reads them from its base as before.
 - Setup no longer chooses what to review. `trestle init` and the setup in the web UI ask for no
   commits and save the review command without them, and `trestle review` picks the change on each
   run. Setup works in a repository whose only commit is `HEAD`, on a branch with no remote, and on a

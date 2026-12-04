@@ -121,7 +121,7 @@ It shows [progress](local-model-review.md#progress) on standard error and ends a
 | `--base REF`, `--head REF` | Review exactly these two commits. `--head` defaults to `HEAD`. With `--head` alone, that head against its merge base with the default branch. |
 | `--directory PATH` | The setup folder, when it is not the one `trestle init` proposes. |
 | `--format text\|json\|sarif\|markdown\|brief` | The result format. Default: the setup's. `brief` prints the [brief for a coding agent](brief.md) in place of the result. |
-| `--strictness serious\|standard\|all` | Which findings text and Markdown list. `standard` (the default) lists high and medium findings, and the first lower-severity ones when there are none of those. `serious` lists only high and medium findings. `all` lists every finding. JSON, SARIF, the review history and the exit status do not change. |
+| `--strictness serious\|standard\|all` | Which findings text and Markdown list. `standard` lists high and medium findings, and the first lower-severity ones when there are none of those. `serious` lists only high and medium findings. `all` lists every finding. The default is `review.strictness` in the [review config](config.md), else `standard`. JSON, SARIF, the review history and the exit status do not change. |
 | `--all` | The short form of `--strictness all`. It cannot be combined with another level. |
 | `--verbose` | Add internal fields to the text output. On a terminal, print the full text document instead of the [short view](local-model-review.md#the-result-on-a-terminal). |
 | `--timeout DURATION` | The time limit for the review. |
@@ -133,6 +133,11 @@ It shows [progress](local-model-review.md#progress) on standard error and ends a
 | `--model-checks` | Ask the checker, in one more request per finding, to write a test for each of the 3 highest-ranked confirmed findings that a test framework can check (at most 3 for a whole review set), and keep the tests that fail on head and pass, or cannot be built, on base. Needs the repository checks and never changes the status. See [model-written checks](repository-checks.md#model-written-checks). |
 | `--stop-on-stdin-close` | Stop the review, as Ctrl-C does, when standard input reaches end of file, so a program can cancel it by closing its input. The checks question is not asked. |
 | `--note TEXT`, `--note-file PATH` | Give both models a short note: what the change must do, or what to focus on. At most 4 KiB of UTF-8 text after trimming, with no control characters other than newline and tab. See [the reviewer note](local-model-review.md#the-reviewer-note). |
+| `--ignore-config` | Use the defaults and do not read `.trestle/config.yaml`. The result says so. See [the review config](config.md). |
+
+A review reads `.trestle/config.yaml` from the merge base of the head with the
+default branch. An invalid file, or one that lists `checks`, stops the review
+with exit `2` before anything is sent. See [the review config](config.md).
 
 You cannot combine `--branch`, `--last-commit` and `--base`, `--last-commit`
 and `--head`, `--profile` and `--specialists`, or `--note` and `--note-file`.
@@ -172,7 +177,7 @@ and `1` when the request fails or the turn cannot be kept. See
 ### `trestle brief`
 
 ```text
-trestle brief [RECORD_ID] [--finding KEY] [--all] [--no-mask] [--directory PATH]
+trestle brief [RECORD_ID] [--finding KEY] [--strictness serious|standard|all | --all] [--no-mask] [--directory PATH]
 ```
 
 Prints a saved review as Markdown to hand to a coding agent: rules for the
@@ -185,11 +190,12 @@ reads local files only and sends nothing. See
 | --- | --- |
 | `RECORD_ID` | The saved review. Default: the newest one in this repository's review history. |
 | `--finding KEY` | Only the finding with this key. |
-| `--all` | List every finding, not only the ones the text output lists. |
+| `--strictness serious\|standard\|all` | Which findings to list, as for `trestle review`. The default is the level the [review config](config.md) set for that review, else `standard`. |
+| `--all` | The short form of `--strictness all`: list every finding. |
 | `--no-mask` | Print the code without running the secret scanner over it. |
 | `--directory PATH` | The setup folder, when it is not the one `trestle init` proposes. |
 
-It exits `0` with the brief, `2` for an unknown record or key, `3` without a
+It exits `0` with the brief, `2` for an unknown record or key or a wrong level, `3` without a
 setup or a saved review, and `1` when the brief cannot be written. See
 [exit codes](exit-codes.md#trestle-brief).
 
@@ -470,6 +476,7 @@ Writes the protected configuration for a local or remote first review.
 
 | Command | Flags |
 | --- | --- |
+| `config check` | `--file PATH` or `--ref REF`. Checks the [review config](config.md), `.trestle/config.yaml`, and prints what it sets. |
 | `config validate` | `--route-inventory`, `--runtime-policy` |
 | `config bind` | `--route-inventory`, `--runtime-policy-template`, `--generation-adapter`, `--verification-adapter` |
 | `config inventory-identity` | `--route-inventory` |
@@ -514,7 +521,7 @@ Builds and queries the [repository index](repository-index.md) of the checkout i
 
 ### `trestle profile`
 
-Prints the repository profile of a commit (default `HEAD`) of the checkout in the current directory: its languages and their shares, its test frameworks and layout, the checks its CI enforces (grouped by class), and the checks that are only configured. A check counts as enforced when a GitHub Actions step runs it, on pushes or pull requests, and the step is not disabled or allowed to fail. Checks in other CI systems, or only in a linter configuration, are listed as configured. Configuration files are read as data from the verified Git object store and never run. A review reads the checks of its base commit. Flags: `--commit REF`, `--directory PATH`, `--json`.
+Prints the repository profile of a commit (default `HEAD`) of the checkout in the current directory: its languages and their shares, its test frameworks and layout, the checks its CI enforces (grouped by class), and the checks that are only configured. A check counts as enforced when a GitHub Actions step runs it, on pushes or pull requests, and the step is not disabled or allowed to fail. Checks in other CI systems, or only in a linter configuration, are listed as configured. Configuration files are read as data from the verified Git object store and never run. A review reads the checks of the commit it reads its [review config](config.md#which-version-a-review-reads) from: its base, or the merge base of the head with the default branch. Flags: `--commit REF`, `--directory PATH`, `--json`.
 
 ### `trestle codebase`
 

@@ -12,6 +12,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/georgejieh/open-trestle/diagnostics"
 	"github.com/georgejieh/open-trestle/internal/reviewapp"
 )
 
@@ -361,5 +362,13 @@ func TestVCyclesTheStrictnessLevel(t *testing.T) {
 	a.Update(press("v"))
 	if selected, ok := a.selected(); !ok || selected.Identity != "f2" {
 		t.Fatalf("the selection moved to %+v", selected)
+	}
+	// A review whose repository config set a level opens at that level.
+	configured := mixed
+	configured.Strictness = "all"
+	a = newTestApp(t, &fakeBackend{home: readyHome()})
+	a.openFindings(savedReview(configured))
+	if a.findings.level != diagnostics.StrictnessAll || len(a.findings.shown) != 4 {
+		t.Fatalf("level %s lists %d findings, want all 4", a.findings.level, len(a.findings.shown))
 	}
 }

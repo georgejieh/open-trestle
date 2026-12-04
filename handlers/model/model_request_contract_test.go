@@ -118,9 +118,9 @@ func TestGenerationDispatchAndOutputReadbackBindReadableContract(t *testing.T) {
 // verification.
 func expectedDispatchedContractVersion(schemaIdentity string) int {
 	if schemaIdentity == review.ModelCandidateBatchSchemaIdentity {
-		return 12
+		return 13
 	}
-	return 13
+	return 14
 }
 
 // trustedSystemBytes is the length of the trusted system-channel text that a

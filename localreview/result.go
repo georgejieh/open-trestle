@@ -123,6 +123,9 @@ type resultWire struct {
 	// ModelWrittenChecks are the checker's tests the sandbox kept (see
 	// WithModelWrittenChecks); they never change the status or disposition.
 	ModelWrittenChecks *ModelWrittenChecks `json:"model_written_checks,omitempty"`
+	// ReviewConfig says how the review used the repository's config file
+	// (see WithReviewConfig); it never changes the status or disposition.
+	ReviewConfig *ReviewConfig `json:"review_config,omitempty"`
 	// StyleAdvice is the optional style advice of schema version 5, encoded
 	// inline as the last members.
 	StyleAdvice
@@ -981,6 +984,7 @@ func RenderResultWithOptions(writer io.Writer, r Result, options RenderOptions) 
 	if r.wire.Specialist != nil {
 		fmt.Fprintf(&buffer, "specialist profile: %s\n", r.wire.Specialist.ProfileID)
 	}
+	buffer.WriteString(ReviewConfigText(r.wire.ReviewConfig))
 	report, err := r.Report()
 	if err != nil {
 		return ErrInvalidResult

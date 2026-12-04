@@ -68,7 +68,9 @@ func shownFindings(findings []reviewapp.Finding, level diagnostics.Strictness) [
 
 func (a *app) openFindings(record reviewapp.Record) {
 	a.findings.review, a.findings.recordID, a.findings.discussions = &record.Review, record.ID, record.Discussions
-	a.findings.level = diagnostics.StrictnessStandard
+	// The list opens at the level the repository's config set for the
+	// review, standard when it set none.
+	a.findings.level, _ = diagnostics.ParseStrictness(record.Review.Strictness)
 	a.findings.shown = shownFindings(record.Review.Findings, a.findings.level)
 	a.findings.cursor, a.findings.offset, a.findings.showTest = 0, 0, false
 	a.current = screenFindings

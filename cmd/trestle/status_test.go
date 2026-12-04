@@ -150,6 +150,9 @@ func TestHomeRowsMarkWhatNeedsActionAndTheUpdate(t *testing.T) {
 	if !home.Ready || home.Change != "review → main · 1 commit · 1 file changed, 1 insertion(+), 1 deletion(-)" {
 		t.Fatalf("home %+v", home)
 	}
+	if home.Choice == nil || home.Choice.Auto != reviewKindBranch || home.Choice.Summary != "the commits on review since its merge base with main" {
+		t.Fatalf("review choice %+v", home.Choice)
+	}
 	// The page reads the history as a list, so a setup without reviews has an
 	// empty one.
 	if home.History == nil || len(home.History) != 0 {

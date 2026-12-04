@@ -34,11 +34,17 @@ setup may be missing.
   that sets the limit. It is read from the usage folder only, so it leaves out
   OpenRouter's own figures. A setup without an API key has no Spending. A
   repository without a setup opens on the [setup](#setup) instead.
-- **Start a review:** turn the [repository checks](repository-checks.md) and
-  the [model-written checks](repository-checks.md#model-written-checks) on or
-  off for this review, see where the source is sent, and add a note for the
-  reviewers. A review compares the committed changes of this branch with its
-  merge base on the default branch, as `trestle review` does.
+- **Start a review:** choose what to review, turn the
+  [repository checks](repository-checks.md) and the
+  [model-written checks](repository-checks.md#model-written-checks) on or off
+  for this review, see where the source is sent, and add a note for the
+  reviewers. What to review offers the same
+  [kinds of review](commands.md#trestle-review) as `trestle review`:
+  Automatic, which is what `trestle review` chooses without a flag, with the
+  reason; This branch, against its merge base with the default branch; Last
+  commit, HEAD against its first parent; and Two commits, with a base and a
+  head you type (the head is HEAD when left empty). A kind that cannot run now
+  is disabled, with the reason. Uncommitted changes are never included.
 - **Review in progress:** every step of the review from the start, with the
   time of each finished step and a bar of the steps done, each reviewer of a
   [specialist review](agent-profiles.md) with what it is doing, and the

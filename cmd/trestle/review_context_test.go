@@ -27,6 +27,8 @@ const indexingLine = "Indexing the repository for review context"
 type reviewContextRepo struct {
 	checkout   string
 	base, head evidence.RevisionIdentity
+	// policy is the policy tree prepare passes, or zero for the base.
+	policy evidence.RevisionIdentity
 }
 
 func writeRepoFiles(t *testing.T, checkout string, files map[string]string) {
@@ -91,7 +93,7 @@ func (r reviewContextRepo) prepare(t *testing.T, session *indexSession, timeout 
 	var stderr bytes.Buffer
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	c := prepareReviewIndex(ctx, session, r.base, r.head, &stderr)
+	c := prepareReviewIndex(ctx, session, r.base, r.head, r.policy, &stderr)
 	if c == nil {
 		t.Fatal("prepareReviewIndex returned no context")
 	}
@@ -300,6 +302,49 @@ func TestReviewContextPlanGoesOnWithoutTheCodebaseFacts(t *testing.T) {
 		if err != nil || plan.Codebase != nil || plan.State != review.ContextIndexUsed {
 			t.Fatalf("%s: plan = %+v, %v", name, plan, err)
 		}
+	}
+}
+
+// With --base A on a feature branch the checks come from the policy tree,
+// the merge base with main, not from A: a workflow that A adds claims no
+// check.
+func TestReviewContextChecksComeFromThePolicyTree(t *testing.T) {
+	workflow := func(step string) string {
+		return "on: pull_request\njobs:\n  ci:\n    runs-on: ubuntu-latest\n    steps:\n      - run: " + step + "\n"
+	}
+	t.Setenv("HOME", t.TempDir())
+	checkout := t.TempDir()
+	commit := func(files map[string]string, message string) {
+		writeRepoFiles(t, checkout, files)
+		checkoutGit(t, checkout, "add", ".")
+		checkoutGit(t, checkout, "commit", "-q", "-m", message)
+	}
+	checkoutGit(t, checkout, "init", "-q", "-b", "main")
+	commit(map[string]string{"a.go": "package p\n", ".github/workflows/ci.yml": workflow("golangci-lint run")}, "main")
+	checkoutGit(t, checkout, "checkout", "-q", "-b", "feature")
+	commit(map[string]string{".github/workflows/format.yml": workflow("prettier --check .")}, "A")
+	commit(map[string]string{"b.go": "package p\n"}, "B")
+	repo := reviewContextRepo{checkout: checkout, base: revisionOf(t, checkout, "HEAD~1"), head: revisionOf(t, checkout, "HEAD")}
+	mainTip := revisionOf(t, checkout, "main")
+	if policy, label := reviewPolicyTree(t.Context(), checkout, repo.base.Digest(), repo.head.Digest()); policy != mainTip.Digest() || label != "merge base with main" {
+		t.Fatalf("policy tree %s (%s), want the merge base %s", policy, label, mainTip.Digest())
+	}
+	session := repo.open(t)
+	checks := func(policy evidence.RevisionIdentity) []string {
+		t.Helper()
+		repo.policy = policy
+		c, _ := repo.prepare(t, session, time.Minute)
+		plan, err := repo.plan(c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return plan.Checks
+	}
+	if got := checks(mainTip); !slices.Contains(got, "lint") || slices.Contains(got, "formatting") {
+		t.Fatalf("checks from the policy tree = %v", got)
+	}
+	if got := checks(evidence.RevisionIdentity{}); !slices.Contains(got, "formatting") {
+		t.Fatalf("checks from the base A = %v", got)
 	}
 }
 

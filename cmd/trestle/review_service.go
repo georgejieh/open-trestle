@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"strconv"
 	"strings"
 	"sync"
 	"unicode"
@@ -34,14 +35,18 @@ func serviceReview(ctx context.Context, checkout string, request reviewapp.Revie
 	if err != nil {
 		return reviewapp.Result{Code: 2, Problem: err.Error() + ". Nothing was sent."}
 	}
-	repo, problem := reviewSetup(ctx, checkout, discoverSetupDirectory(ctx, checkout))
-	if problem != nil {
-		return reviewapp.Result{Code: problem.code, Problem: problem.text, Hint: strings.Join(problem.next, "\n")}
+	options, problem := reviewKindOptions(request)
+	if problem != "" {
+		return reviewapp.Result{Code: 2, Problem: problem}
+	}
+	repo, unusable := reviewSetup(ctx, checkout, discoverSetupDirectory(ctx, checkout))
+	if unusable != nil {
+		return reviewapp.Result{Code: unusable.code, Problem: unusable.text, Hint: strings.Join(unusable.next, "\n")}
 	}
 	notices := &noticeWriter{emit: run.Emit}
 	defer notices.flush()
 	ctx = withReviewProgress(ctx, eventReviewProgress(run.Emit))
-	options := latestReviewOptions{base: request.Base, head: request.Head, format: "json", checks: request.Checks == "run", noChecks: request.Checks == "skip", modelChecks: request.ModelChecks, note: note}
+	options.format, options.checks, options.noChecks, options.modelChecks, options.note = "json", request.Checks == "run", request.Checks == "skip", request.ModelChecks, note
 	var document bytes.Buffer
 	latest := runLatestChange(ctx, latestReviewPrinter(ctx, notices, checkout), repo, options, &document, notices)
 	result := reviewapp.Result{Code: latest.code, RecordID: latest.recordID}
@@ -52,7 +57,33 @@ func serviceReview(ctx context.Context, checkout string, request reviewapp.Revie
 	}
 	result.Review = appReview(latest.outcome.view, latest.base, latest.head)
 	result.Review.Note, result.Review.Branch, result.Review.Kind = note, latest.branch, latest.kind
+	result.Review.Strictness = keptStrictness(latest.configStrictness)
 	return result
+}
+
+// reviewKindOptions are the flags of `trestle review` that pick the request's
+// kind of review, or why the request cannot run.
+func reviewKindOptions(request reviewapp.ReviewRequest) (latestReviewOptions, string) {
+	var options latestReviewOptions
+	switch request.Kind {
+	case "":
+	case reviewKindBranch:
+		options.branch = true
+	case reviewKindLastCommit:
+		options.lastCommit = true
+	case reviewKindCommits:
+		options.base, options.head = strings.TrimSpace(request.Base), strings.TrimSpace(request.Head)
+		if options.base == "" {
+			return options, "A review of two commits needs a base commit. Nothing was sent."
+		}
+		return options, ""
+	default:
+		return options, "There is no kind of review named " + strconv.Quote(appText(request.Kind)) + ". Nothing was sent."
+	}
+	if request.Base != "" || request.Head != "" {
+		return options, "Base and head are only for a review of two commits. Nothing was sent."
+	}
+	return options, ""
 }
 
 // appReview is the view of a finished review in the shared model. Text from

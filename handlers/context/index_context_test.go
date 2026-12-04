@@ -19,7 +19,7 @@ import (
 	"github.com/georgejieh/open-trestle/internal/review"
 )
 
-var updateIndexGolden = flag.Bool("update-index-golden", false, "rewrite the index context golden files")
+var updateIndexGolden = flag.Bool("update-index-golden", false, "rewrite the context golden files from the code under test")
 
 // configureTestHandler, when set, adjusts the handler the text fallback
 // helper assembles with.
@@ -201,7 +201,7 @@ func TestIndexContextCarriesTheCodebaseFacts(t *testing.T) {
 func TestCodebaseFactsGiveWayToTheChangedCode(t *testing.T) {
 	plan := indexPlan()
 	plan.Items = nil
-	budget := review.ContextBudget{Basis: review.ContextBudgetRouteWindow, RouteContextTokens: 1_000_000, OutputTokens: 1, CeilingTokens: 200_000}
+	budget := review.ContextBudget{Basis: review.ContextBudgetRouteWindow, RouteContextTokens: 1_000_000, OutputTokens: 1, CeilingTokens: gateway.ContextCeilingTokens}
 	bare := assembleWithIndex(t, fakeIndexSource{plan: plan}, budget)
 	if bare.failure != 0 {
 		t.Fatalf("assembly failed: %s", bare.failure)

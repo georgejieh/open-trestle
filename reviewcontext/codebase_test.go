@@ -42,7 +42,8 @@ func written(at string, line int, source string, files ...string) repoindex.Reso
 	return repoindex.ResolvedImport{Path: at, Line: line, Source: syntaxanalysis.NewText(source), Files: files}
 }
 
-// codebaseMaps are the base and head of four Go modules. In the base lib
+// codebaseMaps are the base and head of four Go modules and the directory
+// group .github, which holds CODEOWNERS and comes first. In the base lib
 // imports app and tools imports lib. The head's app/main.go adds imports of
 // lib's internal package, of tools and of cli on lines 3 to 5, and on line 6
 // an import of cli whose text is empty; its test adds the internal import.
@@ -96,7 +97,7 @@ func TestCodebaseFactsOfAChange(t *testing.T) {
 	for _, m := range facts.Modules {
 		roots = append(roots, m.Root)
 	}
-	if !reflect.DeepEqual(roots, []string{"app", "cli", "lib", "tools"}) || !facts.Complete || !facts.Change.Complete || facts.BaseCommit != base.Commit {
+	if !reflect.DeepEqual(roots, []string{".github", "app", "cli", "lib", "tools"}) || !facts.Complete || !facts.Change.Complete || facts.BaseCommit != base.Commit {
 		t.Fatalf("overview = %+v", facts)
 	}
 	// The owners are those of the base rules: a head CODEOWNERS edit adds
@@ -107,22 +108,22 @@ func TestCodebaseFactsOfAChange(t *testing.T) {
 	// A deleted file is placed in its base module, a moved one in its head
 	// module, and a file of a module the base lacks after the base modules.
 	want := []review.CodebaseFile{
-		{Path: "app/main.go", Module: 0, Owners: []int{0}},
-		{Path: "app/main_test.go", Module: 0, Owners: []int{0}},
-		{Path: "lib/old.go", Module: 2, Owners: []int{1}},
-		{Path: "cli/moved.go", Module: 1, Owners: []int{0}},
-		{Path: "web/app.js", Module: 4, Owners: []int{0}},
+		{Path: "app/main.go", Module: 1, Owners: []int{0}},
+		{Path: "app/main_test.go", Module: 1, Owners: []int{0}},
+		{Path: "lib/old.go", Module: 3, Owners: []int{1}},
+		{Path: "cli/moved.go", Module: 2, Owners: []int{0}},
+		{Path: "web/app.js", Module: 5, Owners: []int{0}},
 	}
 	if !reflect.DeepEqual(facts.Change.Files, want) || !reflect.DeepEqual(facts.Change.NewModules, []string{"web"}) || facts.Change.FilesNotListed != 0 {
 		t.Fatalf("files = %+v, new modules %v", facts.Change.Files, facts.Change.NewModules)
 	}
 	if got, want := boundaryLines(facts), []string{
-		`violates_rule app/main.go:3 "example.com/lib/internal/secret" 0->2 go_internal`,
-		`violates_rule app/main_test.go:3 "example.com/lib/internal/secret" 0->2 go_internal`,
-		`creates_cycle app/main.go:4 "example.com/tools" 0->3 `,
-		`reverses_direction app/main.go:3 "example.com/lib/internal/secret" 0->2 `,
-		`new_module_edge app/main.go:5 "example.com/cli" 0->1 `,
-		`new_module_edge app/main.go:6 "" 0->1 `,
+		`violates_rule app/main.go:3 "example.com/lib/internal/secret" 1->3 go_internal`,
+		`violates_rule app/main_test.go:3 "example.com/lib/internal/secret" 1->3 go_internal`,
+		`creates_cycle app/main.go:4 "example.com/tools" 1->4 `,
+		`reverses_direction app/main.go:3 "example.com/lib/internal/secret" 1->3 `,
+		`new_module_edge app/main.go:5 "example.com/cli" 1->2 `,
+		`new_module_edge app/main.go:6 "" 1->2 `,
 	}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("boundaries:\n%s", strings.Join(got, "\n"))
 	}
@@ -130,7 +131,7 @@ func TestCodebaseFactsOfAChange(t *testing.T) {
 	// skipped there and counted.
 	codebase := review.NewContextCodebase(facts, review.DefaultContextBudget().CodebaseBytes())
 	a := codebase.Account()
-	if !a.Included || a.Boundaries != 5 || a.BoundariesOmitted != 1 || !a.Inconsistent || a.Files != 5 || a.Modules != 4 {
+	if !a.Included || a.Boundaries != 5 || a.BoundariesOmitted != 1 || !a.Inconsistent || a.Files != 5 || a.Modules != 5 {
 		t.Fatalf("account = %+v", a)
 	}
 }
@@ -159,7 +160,7 @@ func TestCodebaseDoesNotExamineAnApproximateDiff(t *testing.T) {
 	if facts.Change.Complete || facts.Change.FilesNotExamined != 1 || len(facts.Change.Files) != 5 {
 		t.Fatalf("change = %+v", facts.Change)
 	}
-	if got := boundaryLines(facts); !reflect.DeepEqual(got, []string{`violates_rule app/main_test.go:3 "example.com/lib/internal/secret" 0->2 go_internal`}) {
+	if got := boundaryLines(facts); !reflect.DeepEqual(got, []string{`violates_rule app/main_test.go:3 "example.com/lib/internal/secret" 1->3 go_internal`}) {
 		t.Fatalf("boundaries: %v", got)
 	}
 	if a := review.NewContextCodebase(facts, review.DefaultContextBudget().CodebaseBytes()).Account(); !a.Included || a.Complete {
@@ -185,7 +186,7 @@ func TestCodebaseNamesAreThoseTheReviewAccepts(t *testing.T) {
 		}
 	}
 	for _, language := range append(syntaxanalysis.LaunchLanguages(), syntaxanalysis.LanguageTSX) {
-		accepted(string(language), func(f *review.CodebaseFacts) { f.Modules[0].Languages = []string{string(language)} })
+		accepted(string(language), func(f *review.CodebaseFacts) { f.Modules[1].Languages = []string{string(language)} })
 	}
 	for _, rule := range []string{repoarch.RuleGoInternal, repoarch.RuleJavaModuleExports} {
 		accepted(rule, func(f *review.CodebaseFacts) { f.Rules, f.Change.Boundaries[0].Rule = []string{rule}, rule })
