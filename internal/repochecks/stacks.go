@@ -1,11 +1,14 @@
 package repochecks
 
 import (
+	"bytes"
 	"encoding/json"
 	"path"
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/georgejieh/open-trestle/repoprofile"
 )
 
 // repo is the head tree that detection reads: its files, slash-separated
@@ -16,6 +19,8 @@ type repo struct {
 	read   func(string) []byte
 	exists func(string) bool
 	used   map[string]bool
+	// readStart reads at most limit bytes and one more of a file.
+	readStart func(name string, limit int64) []byte
 }
 
 // has reports whether the tree has one of the files.
@@ -106,6 +111,15 @@ type linter struct {
 	files      []string
 	whole      []string
 	needsFiles bool
+	// selects, when set, picks the scope's files the linter is limited to in
+	// place of files and the stack's changes; the linter runs only when it
+	// picks one.
+	selects func(repo, string) bool
+	// inFolders runs the linter once in each folder of its files, without
+	// naming the files.
+	inFolders bool
+	// install says how to install the tool when the host does not have it.
+	install string
 }
 
 func (l linter) uses(r repo) bool {
@@ -136,12 +150,10 @@ func (s stack) detect(r repo, scope Scope) []Check {
 	}
 	touched := touches(scope, s.changes...)
 	for _, linter := range s.linters {
-		if !linter.uses(r) || !touched && !slices.ContainsFunc(scope.paths(), func(file string) bool { return slices.Contains(linter.configs, file) }) {
+		if !linter.uses(r) || linter.selects == nil && !touched && !slices.ContainsFunc(scope.paths(), func(file string) bool { return slices.Contains(linter.configs, file) }) {
 			continue
 		}
-		if check, ok := linter.check(s.name, r, scope); ok {
-			checks = append(checks, check)
-		}
+		checks = append(checks, linter.checks(s.name, r, scope)...)
 	}
 	return checks
 }
@@ -170,23 +182,49 @@ func (t testRunner) checks(stackName string, r repo, scope Scope) []Check {
 	return checks
 }
 
-func (l linter) check(stackName string, r repo, scope Scope) (Check, bool) {
+func (l linter) checks(stackName string, r repo, scope Scope) []Check {
 	program, args := l.program, l.args
 	if l.command != nil {
 		program, args = l.command(r)
 	}
-	check := Check{Name: l.name, Stack: stackName, Tool: program, Dir: ".", Args: args, Format: FormatDiagnostics}
-	if l.files == nil {
-		return check, true
+	check := Check{Name: l.name, Stack: stackName, Tool: program, Dir: ".", Args: args, Format: FormatDiagnostics, Install: l.install}
+	keep := func(file string) bool { return endsWith(file, l.files) }
+	switch {
+	case l.selects != nil:
+		keep = func(file string) bool { return l.selects(r, file) }
+	case l.files == nil:
+		return []Check{check}
 	}
-	check.Packages = selectFiles(scope, func(file string) bool { return endsWith(file, l.files) })
-	if len(check.Packages) == 0 {
-		if l.needsFiles {
-			return Check{}, false
-		}
+	check.Packages = selectFiles(scope, keep)
+	switch {
+	case len(check.Packages) == 0 && (l.needsFiles || l.selects != nil):
+		return nil
+	case len(check.Packages) == 0:
 		check.Args = append(slices.Clip(args), l.whole...)
+	case l.inFolders:
+		return folderChecks(check)
 	}
-	return check, true
+	return []Check{check}
+}
+
+// folderChecks runs check once in each folder of its files, on the whole
+// folder.
+func folderChecks(check Check) []Check {
+	var dirs []string
+	for _, file := range check.Packages {
+		dirs = append(dirs, path.Dir(file))
+	}
+	slices.Sort(dirs)
+	var checks []Check
+	for _, dir := range slices.Compact(dirs) {
+		folder := check
+		folder.Dir, folder.Packages = dir, nil
+		if dir != "." {
+			folder.Name += " (in " + dir + ")"
+		}
+		checks = append(checks, folder)
+	}
+	return checks
 }
 
 // selectFiles returns the changed and dependent files that keep accepts,
@@ -313,6 +351,107 @@ var stacks = []stack{
 			configs: []string{".htmlvalidate.json", ".htmlvalidate.js", ".htmlvalidate.mjs", ".htmlvalidate.cjs",
 				"html-validate.config.js", "html-validate.config.mjs", "html-validate.config.cjs"}},
 	}},
+	// The linters of file kinds run when the change has a file of their kind,
+	// sqlfluff only with a dialect. "--" ends their options, so a file name
+	// is never read as one.
+	{name: "github-actions", linters: []linter{{name: "actionlint", program: "actionlint", args: []string{"-oneline", "-no-color", "--"},
+		configured: always, selects: isWorkflow, install: "install it with go install github.com/rhysd/actionlint/cmd/actionlint@latest"}}},
+	{name: "docker", linters: []linter{{name: "hadolint", program: "hadolint", args: []string{"--no-color", "--format", "gnu", "--"},
+		configured: always, selects: isDockerfile, install: "install it from https://github.com/hadolint/hadolint/releases"}}},
+	{name: "shell", linters: []linter{{name: "shellcheck", program: "shellcheck", args: []string{"--format=gcc", "--severity=warning", "--"},
+		configured: always, selects: isShellScript, install: "install it with your package manager, for example apt install shellcheck or brew install shellcheck"}}},
+	{name: "sql", linters: []linter{{name: "sqlfluff lint", program: "sqlfluff", args: []string{"lint", "--format", "github-annotation-native", "--nocolor", "--disable-progress-bar", "--"},
+		configured: sqlfluffDialect, selects: func(_ repo, file string) bool { return strings.HasSuffix(file, ".sql") }, install: "install it with pip install sqlfluff"}}},
+	{name: "terraform", linters: []linter{{name: "tflint", program: "tflint", args: []string{"--format=compact", "--no-color"},
+		configured: always, selects: func(_ repo, file string) bool { return strings.HasSuffix(file, ".tf") }, inFolders: true,
+		install: "install it from https://github.com/terraform-linters/tflint/releases"}}},
+}
+
+func always(repo) bool { return true }
+
+// isWorkflow reports whether file is a GitHub Actions workflow.
+func isWorkflow(_ repo, file string) bool {
+	return path.Dir(file) == ".github/workflows" && endsWith(file, []string{".yml", ".yaml"})
+}
+
+// isDockerfile reports whether file is a Dockerfile, leaving out the
+// .dockerignore file that may sit beside one.
+func isDockerfile(_ repo, file string) bool {
+	base := path.Base(file)
+	return base == "Dockerfile" || strings.HasSuffix(base, ".Dockerfile") || strings.HasPrefix(base, "Dockerfile.") && !strings.HasSuffix(base, ".dockerignore")
+}
+
+// maxShebang is the longest first line read for a shebang, the length
+// Linux reads.
+const maxShebang = 256
+
+var shells = map[string]bool{"sh": true, "bash": true, "dash": true, "ksh": true}
+
+// isShellScript reports whether file ends with .sh or its first line is a
+// shebang for one of shells, directly or through env. Only the first
+// maxShebang bytes are read, and a longer first line is not a shebang.
+func isShellScript(r repo, file string) bool {
+	if strings.HasSuffix(file, ".sh") {
+		return true
+	}
+	if !r.has(file) {
+		return false
+	}
+	return shellShebang(r.readStart(file, maxShebang))
+}
+
+func shellShebang(start []byte) bool {
+	line, _, found := bytes.Cut(start, []byte("\n"))
+	if !found && len(start) > maxShebang {
+		return false
+	}
+	interpreter, ok := bytes.CutPrefix(line, []byte("#!"))
+	if !ok {
+		return false
+	}
+	fields := strings.Fields(string(interpreter))
+	if len(fields) == 0 || !strings.HasPrefix(fields[0], "/") {
+		return false
+	}
+	if path.Base(fields[0]) != "env" {
+		return shells[path.Base(fields[0])]
+	}
+	for _, field := range fields[1:] {
+		if !strings.HasPrefix(field, "-") && !strings.Contains(field, "=") {
+			return shells[field]
+		}
+	}
+	return false
+}
+
+// sqlfluffConfigs are the files and sections where sqlfluff reads its
+// settings.
+var sqlfluffConfigs = [][2]string{{".sqlfluff", "sqlfluff"}, {"pyproject.toml", "tool.sqlfluff.core"}, {"setup.cfg", "sqlfluff"}, {"tox.ini", "sqlfluff"}}
+
+var dialectSetting = regexp.MustCompile(`^\s*dialect\s*[=:]\s*["']?\w`)
+
+// sqlfluffDialect reports whether a root sqlfluff configuration sets a
+// dialect, which sqlfluff lint needs. A file larger than
+// repoprofile.MaxFileBytes is ignored.
+func sqlfluffDialect(r repo) bool {
+	for _, config := range sqlfluffConfigs {
+		if !r.has(config[0]) {
+			continue
+		}
+		text := r.readStart(config[0], repoprofile.MaxFileBytes)
+		if len(text) > repoprofile.MaxFileBytes {
+			continue
+		}
+		section := false
+		for _, line := range strings.Split(string(text), "\n") {
+			if trimmed := strings.TrimSpace(line); strings.HasPrefix(trimmed, "[") {
+				section = strings.HasPrefix(trimmed, "["+config[1]+"]")
+			} else if section && dialectSetting.MatchString(line) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 var pythonTestChanges = []string{".py", "pyproject.toml", "setup.cfg", "pytest.ini", "tox.ini"}

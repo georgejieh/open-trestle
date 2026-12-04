@@ -15,6 +15,12 @@ All notable changes to released versions of Open Trestle will be documented in t
   `review_config` field of the JSON result, which also says which version was used when the change
   edits the file. `trestle config check [--file PATH | --ref REF]` checks a config and prints what it
   sets, with the changed files of the branch each glob matches. See [the review config](docs/config.md).
+- Repository checks lint the non-code files a change touches: actionlint for GitHub Actions
+  workflows, hadolint for Dockerfiles, shellcheck for `*.sh` files and scripts with a `sh`, `bash`,
+  `dash` or `ksh` shebang, sqlfluff for `*.sql` files when the sqlfluff configuration sets a dialect,
+  and tflint for each folder with a changed `*.tf` file. They run from the host's PATH like the other
+  checks, and a missing tool is reported with how to install it. See
+  [repository checks](docs/repository-checks.md).
 - `trestle brief --strictness serious|standard|all` chooses which findings the brief lists.
 - A review with a repository index sends both models the codebase facts first in each request:
   the base commit's modules with their levels, languages, file counts and owners, the imports
