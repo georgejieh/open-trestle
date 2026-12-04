@@ -71,17 +71,18 @@ func runIndexQuery(ctx context.Context, args []string, stdout, stderr io.Writer)
 		return 2
 	}
 	kind := args[0]
-	f, positional, err := parseIndexFlags("query "+kind, args[1:], kind == "dependents")
+	compares := kind == "dependents" || kind == "boundaries"
+	f, positional, err := parseIndexFlags("query "+kind, args[1:], compares)
 	wantArgs := 1
-	if kind == "dependents" {
+	if compares {
 		wantArgs = 0
 	}
-	if err != nil || len(positional) != wantArgs || kind == "dependents" && f.base == "" {
+	if err != nil || len(positional) != wantArgs || compares && f.base == "" {
 		writeIndexUsage(stderr)
 		return 2
 	}
 	switch kind {
-	case "definitions", "references", "tests", "imports", "dependents":
+	case "definitions", "references", "tests", "imports", "dependents", "boundaries":
 	default:
 		fmt.Fprintf(stderr, "trestle index: unknown query %q\n", kind)
 		writeIndexUsage(stderr)
@@ -100,8 +101,11 @@ func runIndexQuery(ctx context.Context, args []string, stdout, stderr io.Writer)
 	if err != nil {
 		return indexFail(stderr, 1, "%v", err)
 	}
-	if kind == "dependents" {
+	switch kind {
+	case "dependents":
 		return runIndexDependents(ctx, s, f, graph, stdout, stderr)
+	case "boundaries":
+		return runIndexBoundaries(ctx, s, f, graph, stdout, stderr)
 	}
 	return writeIndexJSON(stdout, stderr, indexQueryResult(graph, kind, positional[0]))
 }

@@ -1,6 +1,6 @@
 # Codebase
 
-`trestle codebase` shows the structure of a commit: its modules and their packages, the imports between them, the generated, vendored and ignored parts of the tree, and who owns what. It computes everything from the [repository index](repository-index.md) and two files of the commit, `CODEOWNERS` and `.trestle/ignore`. It reads them from the Git object store, never from the working tree, and runs nothing.
+`trestle codebase` shows the structure of a commit: its modules and their packages, the imports between them, the imports that cross a boundary their language defines, the generated, vendored and ignored parts of the tree, and who owns what. It computes everything from the [repository index](repository-index.md) and a few files of the commit: `CODEOWNERS`, `.trestle/ignore` and each `module-info.java`. It reads them from the Git object store, never from the working tree, and runs nothing.
 
 ## The command
 
@@ -25,6 +25,13 @@ Packages. A package is a directory of a module that holds code files (source, te
 Imports. Edges come from the imports the index resolves (see [repository index](repository-index.md#reference-candidates)). An edge between modules, or between packages of one module, counts the imports that reach it and names the first one found. An import counts once for each module or package it reaches. Only source and generated files count: a test may import a package that imports its own, which is no cycle in the program. An import that resolves to no file of the repository, such as one of an external package, is counted on its module as an import from outside the repository. Imports of vendored or ignored files are left out.
 
 Levels and cycles. A module that imports no other module of the repository has level 0; any other module has one more than the highest level of a module it imports. Modules that import each other, directly or through each other, form a cycle and share one level. Packages get levels and cycles the same way within their module.
+
+Boundary breaches. An import breaches a boundary when its language forbids it, whatever the build does. Each breach names its rule, the import's file and line, the importing and imported modules, the imported package, and a reason. There are two rules:
+
+- `go_internal`: a Go package whose import path has an element `internal` may be imported only from the tree rooted at the parent of the last such element. Import paths come from the `go.mod` files the index read, so this holds across the modules of a repository. A directory under no `go.mod` stands for its own import path. Every import of a Go file counts, tests included.
+- `java_module_exports`: when a module has a `module-info.java` among its source files (the one nearest its root if there are several), the directory of that file is its source root, and another module may import only the packages it exports: with `exports pkg;`, or with `exports pkg to name;` naming the importing module's own declared name. A module without a `module-info.java` has no such rule, and imports from Java tests are left out. Only `module` and `exports` are read; comments are skipped and nothing is evaluated.
+
+C# `internal`, Rust `pub(crate)` and Swift `internal` are not checked: the index records whether a definition is public but does not resolve a reference in another module to its definition.
 
 Areas. Each generated, vendored or ignored file belongs to one area: the highest directory all of whose files are of that kind, written with a trailing `/`, or the file itself when its directory holds other files too. Generated and vendored come from the roles of the index.
 
@@ -62,8 +69,13 @@ A line with more than 64 segments, more than two `**` segments or a malformed cl
 | `cycles` | Lists of modules that import each other, each in path order. |
 | `areas` | Each with `kind` (`generated`, `vendored` or `ignored`), `path` and `files`. |
 | `owners` | `file`, the CODEOWNERS file read, and `rules`, each with `line`, `pattern` and `owners`. |
+| `breaches` | Each with `rule` (`go_internal` or `java_module_exports`), `at` with `path` and `line`, `from` and `to` (modules), `package` and `reason`. |
 
-Every path, pattern and owner name comes from the repository and is untrusted text.
+Every path, pattern, owner name and module or package name comes from the repository and is untrusted text. A reason quotes each name up to 200 bytes.
+
+## Changes of direction
+
+`trestle index query boundaries --base REF` prints, as JSON, the breaches of `--commit` and each edge between modules that `--commit` has and `--base` lacks when it either reverses an edge of the base (`reversed`) or puts its modules in a cycle they did not share in the base (`closes_cycle`, with the cycle). Each change carries the edge with its first import. `complete` and `incomplete` cover both maps.
 
 ## Limits
 
@@ -78,5 +90,7 @@ Every path, pattern and owner name comes from the repository and is untrusted te
 | Ignore file rules | 1,000 | `ignore_rule_limit` |
 | Checks of a path against a rule | 20,000,000 | `pattern_work_limit` |
 | Size of `CODEOWNERS` and of `.trestle/ignore` | 256 KiB | `owners_file_not_read`, `ignore_file_not_read` |
+| Breaches | 1,000 | `breach_limit` |
+| `module-info.java` files read, and the size of each | 1,000 and 256 KiB | `module_info_not_read` |
 
-A file that could not be read gives the same reason as one that is too large. A skipped line gives `owners_pattern_skipped` or `ignore_pattern_skipped`, and an incomplete index gives `index_incomplete`. The search for cycles visits each module, package and edge once, so the limits on those bound it too.
+A file that could not be read gives the same reason as one that is too large. A `module-info.java` that declares no module, has no closing brace or holds a name longer than 1,024 bytes is not used and gives `module_info_not_read`. A skipped line gives `owners_pattern_skipped` or `ignore_pattern_skipped`, and an incomplete index gives `index_incomplete`. The search for cycles visits each module, package and edge once, so the limits on those bound it too.

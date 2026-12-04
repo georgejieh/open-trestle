@@ -136,6 +136,9 @@ func newGraph(s Snapshot) *Graph {
 	return &Graph{coverage: newCoverage(s), byPath: map[string]int32{}, nameIDs: map[string]int32{}, names: []syntaxanalysis.Text{{}}, goModules: s.Modules}
 }
 
+// GoModules returns the Go modules of the snapshot, the longest path first.
+func (g *Graph) GoModules() []GoModule { return slices.Clone(g.goModules) }
+
 func (g *Graph) intern(t syntaxanalysis.Text) int32 {
 	v := t.Untrusted()
 	if v == "" {

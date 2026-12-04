@@ -508,7 +508,7 @@ Builds and queries the [repository index](repository-index.md) of the checkout i
 | --- | --- |
 | `index build`, `index status` | `--commit REF`, `--directory PATH` |
 | `index query definitions\|references\|tests NAME`, `index query imports PATH` | `--commit REF`, `--directory PATH` |
-| `index query dependents` | `--base REF` (required), `--commit REF`, `--directory PATH` |
+| `index query dependents`, `index query boundaries` | `--base REF` (required), `--commit REF`, `--directory PATH` |
 
 ### `trestle profile`
 
