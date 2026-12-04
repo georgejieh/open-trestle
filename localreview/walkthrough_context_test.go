@@ -104,6 +104,44 @@ func TestContextTextWordsTheIndexStateBudgetAndChecks(t *testing.T) {
 	}
 }
 
+func TestContextTextWordsTheCodebaseFacts(t *testing.T) {
+	manifest := contextFixtureManifest()
+	manifest.Codebase = &review.ContextCodebaseAccount{Included: true, Reason: review.ContextCodebaseBudget, Modules: 4, ModulesOmitted: 3, Files: 2, Boundaries: 1}
+	w := contextWalkthrough(manifest)
+	if !w.valid() || *w.Codebase != (WalkthroughCodebase{Included: true, Reason: "codebase_budget", Modules: 4, ModulesOmitted: 3, Files: 2, Boundaries: 1}) {
+		t.Fatalf("codebase = %+v", w.Codebase)
+	}
+	copied := w.clone()
+	copied.Codebase.Modules = 9
+	if w.Codebase.Modules != 4 {
+		t.Fatal("a clone shares its codebase account")
+	}
+	if lines := contextText(w); len(lines) != 3 || lines[1] != "codebase facts: 4 modules, 2 changed files, 1 added import crossing a module boundary; left out for their share of the token budget: 3 modules (the map does not cover the whole repository)" {
+		t.Fatalf("lines = %q", lines)
+	}
+	for account, want := range map[review.ContextCodebaseAccount]string{
+		{Included: true, Complete: true, Modules: 1, Files: 1}: "codebase facts: 1 module, 1 changed file, 0 added imports crossing a module boundary",
+		{Reason: review.ContextCodebaseUnavailable}:            "codebase facts: left out (no codebase map from the repository index)",
+		{Reason: review.ContextCodebaseBudget}:                 "codebase facts: left out (over their share of the token budget)",
+	} {
+		manifest.Codebase = &account
+		if lines := contextText(contextWalkthrough(manifest)); lines[1] != want {
+			t.Errorf("%+v: %q", account, lines[1])
+		}
+	}
+	for name, mutate := range map[string]func(*WalkthroughCodebase){
+		"left out without a reason": func(c *WalkthroughCodebase) { c.Included, c.Reason = false, "" },
+		"unknown reason":            func(c *WalkthroughCodebase) { c.Reason = "guess" },
+		"negative count":            func(c *WalkthroughCodebase) { c.Files = -1 },
+	} {
+		value := w.clone()
+		mutate(value.Codebase)
+		if value.valid() {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}
+
 const twoFunctionBase = "package p\n\nfunc Avg(xs []int) int {\n\treturn 0\n}\n\nfunc Max(xs []int) int {\n\treturn 0\n}\n"
 const twoFunctionHead = "package p\n\nfunc Avg(xs []int) int {\n\treturn 1\n}\n\nfunc Max(xs []int) int {\n\treturn 1\n}\n"
 

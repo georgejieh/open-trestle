@@ -240,8 +240,8 @@ func TestOldCodePacketCandidateGoldenWithZeroHitMemory(t *testing.T) {
 	if err := json.Unmarshal(value.Payload(), &packet); err != nil {
 		t.Fatal(err)
 	}
-	if packet.SchemaVersion != 12 || len(packet.Memory.Items) != 0 || bytes.Contains(value.Payload(), []byte("<redacted>")) {
-		t.Fatal("wrong v12 or memory/redaction branch")
+	if packet.SchemaVersion != 13 || len(packet.Memory.Items) != 0 || bytes.Contains(value.Payload(), []byte("<redacted>")) {
+		t.Fatal("wrong v13 or memory/redaction branch")
 	}
 	for _, retrieval := range packet.AdditionalMemory {
 		if len(retrieval.Items) != 0 {

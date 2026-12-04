@@ -591,6 +591,7 @@ type ContextPacket struct {
 	patternHygiene       ContextPatternHygiene
 	manifest             ContextManifest
 	checkRuns            CheckRuns
+	codebase             *codebaseWire
 }
 
 // NewContextPacket assembles a deterministic provider-neutral packet after hard scope filtering.
@@ -857,7 +858,8 @@ func (p ContextPacket) validateFields() error {
 		return ErrContextSourceBudgetExceeded
 	}
 	sourceWires := contextSourceWireValues(p.sources)
-	if !validStatedIntentWire(p.statedIntent.wire()) || !validPatternHygieneWire(p.patternHygiene.wire(), sourceWires) || !validContextManifestWire(p.manifest.manifestWire(), sourceWires) || !validRepositoryChecks(p.manifest.checksWire()) || !validCheckRunsWire(p.checkRuns.wire()) {
+	if !validStatedIntentWire(p.statedIntent.wire()) || !validPatternHygieneWire(p.patternHygiene.wire(), sourceWires) || !validContextManifestWire(p.manifest.manifestWire(), sourceWires) || !validRepositoryChecks(p.manifest.checksWire()) || !validCheckRunsWire(p.checkRuns.wire()) ||
+		!validCodebaseWire(p.codebase) || !validCodebaseManifest(p.manifest.manifestWire(), p.codebase) {
 		return ErrInvalidContextSource
 	}
 	previousOmission := ContextSourceOmission{}
@@ -900,8 +902,12 @@ func (p ContextPacket) validateFields() error {
 }
 
 type contextPacketWire struct {
-	Contract                string                      `json:"contract"`
-	SchemaVersion           int                         `json:"schema_version"`
+	Contract      string `json:"contract"`
+	SchemaVersion int    `json:"schema_version"`
+	// Codebase exists only from version 13. It comes before every identity
+	// of the run, so that the requests of reviews on one base share it as a
+	// prefix.
+	Codebase                *codebaseWire               `json:"codebase,omitempty"`
 	ReviewScopeIdentity     string                      `json:"review_scope_identity"`
 	MemoryScopeIdentity     string                      `json:"memory_scope_identity"`
 	SnapshotIdentity        string                      `json:"snapshot_identity"`
@@ -1000,7 +1006,7 @@ type contextMemoryItemWire struct {
 }
 
 func encodeContextPacket(packet ContextPacket) ([]byte, error) {
-	// Every new generation context is version 12. The specialist block is present
+	// Every new generation context is version 13. The specialist block is present
 	// only when a packaged profile is bound. Instruction prose never enters the
 	// payload: the model receives it only through the trusted system channel,
 	// and the payload binds it by instructions_identity.
@@ -1014,7 +1020,7 @@ func encodeContextPacket(packet ContextPacket) ([]byte, error) {
 		return nil, err
 	}
 	wire := contextPacketWire{
-		Contract: "open-trestle/review-context-packet", SchemaVersion: version,
+		Contract: "open-trestle/review-context-packet", SchemaVersion: version, Codebase: packet.codebase,
 		InstructionsIdentity: modelInstructionsIdentity(instructions), OutputSchema: schema, Specialist: specialist,
 		ReviewScopeIdentity: packet.reviewScopeIdentity, MemoryScopeIdentity: packet.memoryScopeIdentity,
 		SnapshotIdentity: packet.snapshotIdentity, Task: packet.task.String(),
@@ -1099,7 +1105,8 @@ func ValidateContextPacketRequest(
 		return ErrInvalidContextPacketRequest
 	}
 	if !validStatedIntentWire(wire.StatedIntent) || !validPatternHygieneWire(wire.PatternHygiene, wire.Sources) ||
-		!validContextManifestWire(wire.ContextManifest, wire.Sources) || !validRepositoryChecks(wire.RepositoryChecks) || !validCheckRunsWire(wire.CheckRuns) {
+		!validContextManifestWire(wire.ContextManifest, wire.Sources) || !validRepositoryChecks(wire.RepositoryChecks) || !validCheckRunsWire(wire.CheckRuns) ||
+		!validCodebaseWire(wire.Codebase) || !validCodebaseManifest(wire.ContextManifest, wire.Codebase) {
 		return ErrInvalidContextPacketRequest
 	}
 	var sourceBytes uint32

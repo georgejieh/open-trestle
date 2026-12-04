@@ -6,6 +6,15 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Added
 
+- A review with a repository index sends both models the codebase facts first in each request:
+  the base commit's modules with their levels, languages, file counts and owners, the imports
+  between them, each changed file's module and owners, and the imports the change adds that break
+  a Go `internal` or Java module boundary, reverse an import direction, close a cycle or add an
+  import between modules. The facts take at most a tenth of the budget and 24 KiB, and drop the
+  modules farthest from the change first; the context manifest says what was left out, and the
+  walkthrough has a `codebase facts:` line. Roots, paths, owner names and imports are secret-scanned
+  and sent as data. Generation contexts move to version 13 and verification contexts to version 14.
+  See [codebase](docs/codebase.md#in-reviews).
 - `trestle review --strictness serious|standard|all` chooses which findings text and Markdown list:
   `serious` lists only the high and medium ones, `standard` (the default) is what it listed before,
   and `all` lists every finding, as `--all` does. In the terminal app, `v` on the findings screen

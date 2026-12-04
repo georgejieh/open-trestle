@@ -240,15 +240,15 @@ func (m *localModelEndpoint) serve(t *testing.T, w http.ResponseWriter, r *http.
 	}
 	var packet localModelPacket
 	request, requestErr := provider.NewRequest(provider.CapabilityReviewV1, "application/json", payload)
-	// Generation, with or without a specialist block, uses context version 12
-	// and verification version 13.
+	// Generation, with or without a specialist block, uses context version 13
+	// and verification version 14.
 	decodeErr := json.Unmarshal(payload, &packet)
-	contextVersion := 13
+	contextVersion := 14
 	if packet.Task == "candidate_generation" {
-		contextVersion = 12
+		contextVersion = 13
 	}
 	if decodeErr != nil || requestErr != nil || packet.Version != contextVersion {
-		t.Error("model did not receive the v12 generation or v13 verification context")
+		t.Error("model did not receive the v13 generation or v14 verification context")
 		http.Error(w, "invalid context", http.StatusBadRequest)
 		return
 	}

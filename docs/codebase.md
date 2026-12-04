@@ -69,6 +69,7 @@ A line with more than 64 segments, more than two `**` segments or a malformed cl
 | `cycles` | Lists of modules that import each other, each in path order. |
 | `areas` | Each with `kind` (`generated`, `vendored` or `ignored`), `path` and `files`. |
 | `owners` | `file`, the CODEOWNERS file read, and `rules`, each with `line`, `pattern` and `owners`. |
+| `rules` | The boundary rules checked: `go_internal` when the commit has Go files, `java_module_exports` when a `module-info.java` was read. |
 | `breaches` | Each with `rule` (`go_internal` or `java_module_exports`), `at` with `path` and `line`, `from` and `to` (modules), `package` and `reason`. |
 
 Every path, pattern, owner name and module or package name comes from the repository and is untrusted text. A reason quotes each name up to 200 bytes.
@@ -76,6 +77,17 @@ Every path, pattern, owner name and module or package name comes from the reposi
 ## Changes of direction
 
 `trestle index query boundaries --base REF` prints, as JSON, the breaches of `--commit` and each edge between modules that `--commit` has and `--base` lacks when it either reverses an edge of the base (`reversed`) or puts its modules in a cycle they did not share in the base (`closes_cycle`, with the cycle). Each change carries the edge with its first import. `complete` and `incomplete` cover both maps.
+
+## In reviews
+
+A [review](local-model-review.md#review-context) with a usable repository index sends both models the facts of the map as the `codebase` object, the first field of the finder's and the checker's request. The checker gets the same object as the finder.
+
+- `overview` describes the base commit: `modules`, each with an `id` (`m1`, `m2` and so on), `root`, `level`, `languages`, `files` and `owners`; `edges` between modules with their `imports`; `rules`, the boundary rules checked; and `owners`, each CODEOWNERS owner with an `id` (`o1` and so on) and its `name`. `complete` and `incomplete` are those of the base map. It depends only on the base commit, so every member of a review set, and every later review on the same base, sends the same bytes until the overview is cut.
+- `change` gives `files`, each changed file with its `module` and its `owners` under the base CODEOWNERS rules; `new_modules`, modules of the head the base lacks, with `id` and `root`; and `boundaries`, the imports on changed lines that cross a module boundary. Each boundary has `path`, `line`, `import` as written, `from` and `to` module IDs, and a `kind`: `violates_rule` with the `rule` it breaks, `reverses_direction` when the base has the opposite import, `creates_cycle` when the two modules end up in a cycle, or `new_module_edge` for any other import between modules the base did not have. `complete` is `false` when the head map is incomplete.
+
+The object takes at most a tenth of the request's budget and 24 KiB. The change lists at most 8 files and 6 boundaries and counts the rest in `files_not_listed` and `boundaries_not_listed`. The overview lists at most 32 module roots and owner names together. Over either bound it drops modules by their distance over import edges from the modules the change names, the farthest first, counts them in `modules_omitted`, and keeps only the owners still named. When even the change's own modules do not fit, the object is left out. The context manifest records the counts, with the reason `codebase_budget` when anything was left out, or `codebase_unavailable` when the review had no facts: no index, a commit the index did not reach, or a file of the map that could not be read. The review runs either way. The walkthrough's `codebase facts:` line says what was sent.
+
+IDs, levels, counts, rules and kinds are host facts. Roots, paths, owner names and imports are repository text: each is a separate field of the [secret scan](privacy.md) (`codebase_text`), control characters are replaced, and the [contract](prompt-injection-boundary.md#codebase-facts) tells both models they are data. A boundary is a fact, not a finding; a finding about one is located on the import's line in the changed hunk.
 
 ## Limits
 

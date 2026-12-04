@@ -70,6 +70,28 @@ func cleanSanitizedRequest(raw provider.Request, scopeIdentity string, expected 
 				StoppedRunning []string `json:"stopped_running"`
 			} `json:"runs"`
 		} `json:"check_runs"`
+		Codebase *struct {
+			Overview struct {
+				Modules []struct {
+					Root string `json:"root"`
+				} `json:"modules"`
+				Owners []struct {
+					Name string `json:"name"`
+				} `json:"owners"`
+			} `json:"overview"`
+			Change struct {
+				Files []struct {
+					Path string `json:"path"`
+				} `json:"files"`
+				NewModules []struct {
+					Root string `json:"root"`
+				} `json:"new_modules"`
+				Boundaries []struct {
+					Path   string `json:"path"`
+					Import string `json:"import"`
+				} `json:"boundaries"`
+			} `json:"change"`
+		} `json:"codebase"`
 		Candidates []struct {
 			Title string `json:"title"`
 			Claim string `json:"claim"`
@@ -134,6 +156,24 @@ func cleanSanitizedRequest(raw provider.Request, scopeIdentity string, expected 
 			for _, id := range slices.Concat(run.Regressions, run.NewFailures, run.StoppedRunning) {
 				appendField(review.FieldRoleCheckRunText, id)
 			}
+		}
+	}
+	if codebase := wire.Codebase; codebase != nil {
+		for _, module := range codebase.Overview.Modules {
+			appendField(review.FieldRoleCodebaseText, module.Root)
+		}
+		for _, owner := range codebase.Overview.Owners {
+			appendField(review.FieldRoleCodebaseText, owner.Name)
+		}
+		for _, file := range codebase.Change.Files {
+			appendField(review.FieldRoleCodebaseText, file.Path)
+		}
+		for _, module := range codebase.Change.NewModules {
+			appendField(review.FieldRoleCodebaseText, module.Root)
+		}
+		for _, boundary := range codebase.Change.Boundaries {
+			appendField(review.FieldRoleCodebaseText, boundary.Path)
+			appendField(review.FieldRoleCodebaseText, boundary.Import)
 		}
 	}
 	for _, candidate := range wire.Candidates {

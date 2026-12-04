@@ -176,6 +176,9 @@ type ContextPlan struct {
 	Dependents int
 	// Checks are the repository check classes read from the base tree.
 	Checks []string
+	// Codebase are the codebase facts of the change, nil when the index
+	// could not give them.
+	Codebase *CodebaseFacts
 }
 
 // UnavailableContextPlan is the plan of a review without an index.
@@ -232,6 +235,9 @@ type ContextManifestSpec struct {
 	Omitted          []ContextManifestOmission
 	Changed          []ContextManifestDefinition
 	ChangedNotListed int
+	// Codebase is the account of the packet's codebase object; the zero
+	// value records none.
+	Codebase ContextCodebaseAccount
 }
 
 // ContextManifest records how a packet's token budget was chosen, what the
@@ -254,6 +260,21 @@ type contextManifestWire struct {
 	Dependents       int                             `json:"dependents"`
 	// Checks are the classes the repository's CI enforces, as information.
 	Checks []string `json:"checks"`
+	// Codebase exists only from version 13: what the codebase object
+	// carries and leaves out.
+	Codebase *contextManifestCodebaseWire `json:"codebase,omitempty"`
+}
+
+type contextManifestCodebaseWire struct {
+	Included          bool   `json:"included"`
+	Reason            string `json:"reason,omitempty"`
+	Complete          bool   `json:"complete"`
+	Modules           int    `json:"modules"`
+	ModulesOmitted    int    `json:"modules_omitted"`
+	Files             int    `json:"changed_files"`
+	FilesOmitted      int    `json:"changed_files_omitted"`
+	Boundaries        int    `json:"boundaries"`
+	BoundariesOmitted int    `json:"boundaries_omitted"`
 }
 
 type contextBudgetWire struct {
@@ -381,6 +402,10 @@ func (p ContextPacket) WithContextManifest(spec ContextManifestSpec) (ContextPac
 		if slices.Contains(ModelCheckClasses, check) {
 			checks = append(checks, check)
 		}
+	}
+	if spec.Codebase != (ContextCodebaseAccount{}) {
+		account := codebaseAccountWire(spec.Codebase)
+		wire.Codebase = &account
 	}
 	value := p
 	value.manifest = ContextManifest{manifest: wire, checks: checks}
@@ -522,7 +547,43 @@ func validContextManifestWire(wire *contextManifestWire, sources []contextSource
 		}
 		previous, previousLine = at, value.Line
 	}
-	return true
+	return validCodebaseAccountWire(wire.Codebase)
+}
+
+func codebaseAccountWire(a ContextCodebaseAccount) contextManifestCodebaseWire {
+	return contextManifestCodebaseWire{Included: a.Included, Reason: a.Reason, Complete: a.Complete, Modules: a.Modules, ModulesOmitted: a.ModulesOmitted,
+		Files: a.Files, FilesOmitted: a.FilesOmitted, Boundaries: a.Boundaries, BoundariesOmitted: a.BoundariesOmitted}
+}
+
+// validCodebaseAccountWire checks a manifest's codebase account: an object
+// left out names its reason and counts nothing, and an included one names
+// ContextCodebaseBudget exactly when it left part of the facts out.
+func validCodebaseAccountWire(a *contextManifestCodebaseWire) bool {
+	if a == nil {
+		return true
+	}
+	for _, n := range []int{a.Modules, a.ModulesOmitted, a.Files, a.FilesOmitted, a.Boundaries, a.BoundariesOmitted} {
+		if !validCodebaseCount(n) {
+			return false
+		}
+	}
+	omitted := a.ModulesOmitted + a.FilesOmitted + a.BoundariesOmitted
+	if !a.Included {
+		return (a.Reason == ContextCodebaseBudget || a.Reason == ContextCodebaseUnavailable) && !a.Complete && a.Modules+a.Files+a.Boundaries+omitted == 0
+	}
+	return a.Reason == "" && omitted == 0 || a.Reason == ContextCodebaseBudget && omitted > 0
+}
+
+// validCodebaseManifest checks that a manifest's codebase account, when it
+// has one, describes the packet's codebase object.
+func validCodebaseManifest(manifest *contextManifestWire, codebase *codebaseWire) bool {
+	if manifest == nil || manifest.Codebase == nil {
+		return true
+	}
+	if codebase == nil {
+		return !manifest.Codebase.Included
+	}
+	return *manifest.Codebase == codebaseAccountWire(codebaseAccount(codebase))
 }
 
 func validRepositoryChecks(checks []string) bool {
@@ -558,6 +619,8 @@ type ContextManifestSummary struct {
 	// Checks are the classes the repository's CI enforces, as information.
 	Checks                     []string
 	ValueUses, RankingComplete bool
+	// Codebase is the account of the codebase object, nil before version 13.
+	Codebase *ContextCodebaseAccount
 }
 
 // ContextManifestSummarySource is an included index source.
@@ -583,14 +646,19 @@ func ContextManifestOf(payload []byte) (ContextManifestSummary, error) {
 		return ContextManifestSummary{}, ErrInvalidContextPacketRequest
 	}
 	wire, err := decodeGenerationContextWire(payload)
-	if err != nil || wire.Contract != "open-trestle/review-context-packet" || !validContextManifestWire(wire.ContextManifest, wire.Sources) || !validRepositoryChecks(wire.RepositoryChecks) {
+	if err != nil || wire.Contract != "open-trestle/review-context-packet" || !validContextManifestWire(wire.ContextManifest, wire.Sources) || !validRepositoryChecks(wire.RepositoryChecks) || !validCodebaseManifest(wire.ContextManifest, wire.Codebase) {
 		return ContextManifestSummary{}, ErrInvalidContextPacketRequest
 	}
 	manifest := wire.ContextManifest
 	if manifest == nil {
 		return ContextManifestSummary{}, nil
 	}
-	summary := ContextManifestSummary{Present: true, EstimatedTokens: manifest.Budget.EstimatedTokens, State: manifest.Index.State, Complete: manifest.Index.Complete, ChangedNotListed: manifest.ChangedNotListed, Dependents: manifest.Dependents, Checks: slices.Clone(manifest.Checks), ValueUses: manifest.Index.ValueUses, RankingComplete: manifest.Index.RankingComplete,
+	var codebase *ContextCodebaseAccount
+	if a := manifest.Codebase; a != nil {
+		codebase = &ContextCodebaseAccount{Included: a.Included, Reason: a.Reason, Complete: a.Complete, Modules: a.Modules, ModulesOmitted: a.ModulesOmitted,
+			Files: a.Files, FilesOmitted: a.FilesOmitted, Boundaries: a.Boundaries, BoundariesOmitted: a.BoundariesOmitted}
+	}
+	summary := ContextManifestSummary{Present: true, EstimatedTokens: manifest.Budget.EstimatedTokens, State: manifest.Index.State, Complete: manifest.Index.Complete, ChangedNotListed: manifest.ChangedNotListed, Dependents: manifest.Dependents, Checks: slices.Clone(manifest.Checks), ValueUses: manifest.Index.ValueUses, RankingComplete: manifest.Index.RankingComplete, Codebase: codebase,
 		Budget:   ContextBudget{Basis: manifest.Budget.Basis, RouteContextTokens: manifest.Budget.RouteContextTokens, OutputTokens: manifest.Budget.OutputTokens, CeilingTokens: manifest.Budget.CeilingTokens},
 		Coverage: ContextIndexCoverage{Files: manifest.Index.Files, Indexed: manifest.Index.Indexed, LeftOut: manifest.Index.LeftOut, AnalysisGaps: manifest.Index.AnalysisGaps, ChangeGaps: manifest.Index.ChangeGaps, ClosureCut: manifest.Index.ClosureCut}}
 	byID := map[string]contextSourceWire{}

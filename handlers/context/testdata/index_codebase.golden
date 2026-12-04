@@ -1,0 +1,19 @@
+source changed_hunk calc/div.go:4-4
+source enclosing_symbol calc/div.go:3-6
+source direct_reference calc/half.go:4-6
+source related_test calc/div_test.go:5-9
+source repository_map tools/scale.py:1-1
+source repository_map calc/div.go:8-8
+budget route_window 92000 tokens
+index used complete true dependents 2
+included enclosing_symbol rank 1 depth 0 calc/div.go:3-6
+included direct_reference rank 1 depth 1 calc/half.go:4-6
+included related_test rank 1 depth 1 calc/div_test.go:5-9
+included repository_map rank 2 depth 0 tools/scale.py:1-1
+included repository_map rank 1 depth 0 calc/div.go:8-8
+omitted direct_reference stage_limit 3
+changed calc/div.go:4 dependents 2 tests 1
+changed not listed 0
+checks [lint unit_tests]
+codebase modules 2 omitted 0 files 1 omitted 0 boundaries 1 omitted 0 complete true
+{"source":"repository_index","authority":"host_derived_facts","text_taint":"repository_controlled","base_commit_id":"cccccccccccccccccccccccccccccccccccccccc","overview":{"complete":true,"modules":[{"id":"m1","root":"calc","level":0,"languages":["go"],"files":3,"owners":["o1"]},{"id":"m2","root":"tools","level":1,"languages":["python"],"files":1,"owners":["o2"]}],"edges":[{"from":"m2","to":"m1","imports":1}],"rules":["go_internal"],"owners":[{"id":"o1","name":"@calc"},{"id":"o2","name":"@tools"}]},"change":{"complete":true,"files":[{"path":"calc/div.go","module":"m1","owners":["o1"]}],"boundaries":[{"path":"calc/div.go","line":4,"import":"example.com/tools/internal/scale","from":"m1","to":"m2","kind":"violates_rule","rule":"go_internal"}]}}

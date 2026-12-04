@@ -36,6 +36,25 @@ type WalkthroughContext struct {
 	Omitted     []WalkthroughContextOmitted `json:"omitted"`
 	// Checks are the classes of issue the repository's own checks enforce.
 	Checks []string `json:"checks"`
+	// Codebase is what the codebase facts carried and left out; absent for
+	// a context that did not record it.
+	Codebase *WalkthroughCodebase `json:"codebase,omitempty"`
+}
+
+// WalkthroughCodebase is what a run's codebase facts carried. Included is
+// false when they were left out, for Reason: codebase_unavailable without a
+// map, codebase_budget when they did not fit. An included object names
+// codebase_budget when its bounds left part of the facts out.
+type WalkthroughCodebase struct {
+	Included          bool   `json:"included"`
+	Reason            string `json:"reason,omitempty"`
+	Complete          bool   `json:"complete"`
+	Modules           int    `json:"modules"`
+	ModulesOmitted    int    `json:"modules_omitted"`
+	Files             int    `json:"changed_files"`
+	FilesOmitted      int    `json:"changed_files_omitted"`
+	Boundaries        int    `json:"boundaries"`
+	BoundariesOmitted int    `json:"boundaries_omitted"`
 }
 
 // WalkthroughContextSource is one included index source.
@@ -78,6 +97,10 @@ func contextWalkthrough(m review.ContextManifestSummary) *WalkthroughContext {
 	for _, omitted := range m.Omitted {
 		w.Omitted = append(w.Omitted, WalkthroughContextOmitted{Stage: omitted.Stage.String(), Reason: omitted.Reason, Count: omitted.Count})
 	}
+	if c := m.Codebase; c != nil {
+		w.Codebase = &WalkthroughCodebase{Included: c.Included, Reason: c.Reason, Complete: c.Complete, Modules: c.Modules, ModulesOmitted: c.ModulesOmitted,
+			Files: c.Files, FilesOmitted: c.FilesOmitted, Boundaries: c.Boundaries, BoundariesOmitted: c.BoundariesOmitted}
+	}
 	return w
 }
 
@@ -89,14 +112,33 @@ func (w *WalkthroughContext) clone() *WalkthroughContext {
 	value.Included = slices.Clone(w.Included)
 	value.Omitted = slices.Clone(w.Omitted)
 	value.Checks = slices.Clone(w.Checks)
+	if w.Codebase != nil {
+		codebase := *w.Codebase
+		value.Codebase = &codebase
+	}
 	return &value
+}
+
+func (c *WalkthroughCodebase) valid() bool {
+	if c == nil {
+		return true
+	}
+	for _, n := range []int{c.Modules, c.ModulesOmitted, c.Files, c.FilesOmitted, c.Boundaries, c.BoundariesOmitted} {
+		if n < 0 {
+			return false
+		}
+	}
+	if !c.Included {
+		return c.Reason == review.ContextCodebaseBudget || c.Reason == review.ContextCodebaseUnavailable
+	}
+	return c.Reason == "" || c.Reason == review.ContextCodebaseBudget
 }
 
 func (w *WalkthroughContext) valid() bool {
 	if w == nil {
 		return true
 	}
-	if w.Included == nil || w.Omitted == nil || w.Checks == nil || len(w.Included) > 64 || len(w.Omitted) > 64 || len(w.Checks) > len(review.RepositoryCheckClasses) {
+	if w.Included == nil || w.Omitted == nil || w.Checks == nil || len(w.Included) > 64 || len(w.Omitted) > 64 || len(w.Checks) > len(review.RepositoryCheckClasses) || !w.Codebase.valid() {
 		return false
 	}
 	switch w.Index {
@@ -301,8 +343,38 @@ func contextText(w *WalkthroughContext) []string {
 		line += "; left out: " + strings.Join(parts, ", ")
 	}
 	lines := []string{line + fmt.Sprintf("; budget %d tokens (%s), %d used", w.CeilingTokens, strings.ReplaceAll(w.Budget, "_", " "), w.EstimatedTokens)}
+	if w.Codebase != nil {
+		lines = append(lines, codebaseText(w.Codebase))
+	}
 	if len(w.Checks) > 0 {
 		lines = append(lines, "checks the repository's CI enforces: "+strings.Join(w.Checks, ", "))
 	}
 	return lines
+}
+
+// codebaseText words what the codebase facts carried and left out.
+func codebaseText(c *WalkthroughCodebase) string {
+	if !c.Included {
+		if c.Reason == review.ContextCodebaseBudget {
+			return "codebase facts: left out (over their share of the token budget)"
+		}
+		return "codebase facts: left out (no codebase map from the repository index)"
+	}
+	line := fmt.Sprintf("codebase facts: %d module%s, %d changed file%s, %d added import%s crossing a module boundary", c.Modules, plural(c.Modules), c.Files, plural(c.Files), c.Boundaries, plural(c.Boundaries))
+	left := []string{}
+	for _, part := range []struct {
+		count int
+		noun  string
+	}{{c.ModulesOmitted, "module"}, {c.FilesOmitted, "changed file"}, {c.BoundariesOmitted, "import"}} {
+		if part.count > 0 {
+			left = append(left, fmt.Sprintf("%d %s%s", part.count, part.noun, plural(part.count)))
+		}
+	}
+	if len(left) > 0 {
+		line += "; left out for their share of the token budget: " + strings.Join(left, ", ")
+	}
+	if !c.Complete {
+		line += " (the map does not cover the whole repository)"
+	}
+	return line
 }

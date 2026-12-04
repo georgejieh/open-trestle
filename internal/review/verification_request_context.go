@@ -88,10 +88,11 @@ func newVerificationRequestContext(
 	// them. The contract travels only in the
 	// trusted system channel. The verifier receives every generation source,
 	// so removed_lines sources and the index stages reach it unchanged, as do
-	// a stated_intent and the check_runs; pattern_hygiene, context_manifest
-	// and repository_checks are finder evidence and are not forwarded.
+	// a stated_intent, the check_runs and the codebase facts; pattern_hygiene,
+	// context_manifest and repository_checks are finder evidence and are not
+	// forwarded.
 	wire := verificationContextWire{
-		Contract: "open-trestle/verification-context-packet", SchemaVersion: modelVerificationContextVersion,
+		Contract: "open-trestle/verification-context-packet", SchemaVersion: modelVerificationContextVersion, Codebase: generationWire.Codebase,
 		GenerationContextIdentity: generationContextIdentity, ReviewScopeIdentity: reviewScopeIdentity,
 		MemoryScopeIdentity: generationWire.MemoryScopeIdentity, SnapshotIdentity: snapshot.Identity(),
 		Task: "candidate_verification", OutputSchemaIdentity: ModelVerificationBatchSchemaIdentity,
@@ -299,7 +300,7 @@ func (c VerificationRequestContext) Validate() error {
 	if !verificationCandidateWiresEqual(wire.Candidates, verificationCandidateWireValues(c.candidates)) {
 		return ErrInvalidVerificationRequestContext
 	}
-	if !verificationSourcesMatch(wire, c.evidenceItems, c.snapshot) || !validStatedIntentWire(wire.StatedIntent) || !validCheckRunsWire(wire.CheckRuns) || !validDiscussionWire(wire.Discussion) {
+	if !verificationSourcesMatch(wire, c.evidenceItems, c.snapshot) || !validStatedIntentWire(wire.StatedIntent) || !validCheckRunsWire(wire.CheckRuns) || !validCodebaseWire(wire.Codebase) || !validDiscussionWire(wire.Discussion) {
 		return ErrInvalidVerificationRequestContext
 	}
 	return nil

@@ -13,6 +13,7 @@ import (
 
 	"github.com/georgejieh/open-trestle/internal/evidence"
 	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/open-trestle/repoarch"
 	"github.com/georgejieh/open-trestle/repoindex"
 	"github.com/georgejieh/open-trestle/reviewcontext"
 	"github.com/georgejieh/open-trestle/syntaxanalysis"
@@ -202,7 +203,28 @@ func (c *reviewIndexContext) load(ctx context.Context, paths []string) (review.C
 	if profile, err := repositoryProfile(ctx, c.session, baseGraph); err == nil {
 		plan.Checks = profile.EnforcedClasses()
 	}
+	plan.Codebase = c.codebase(ctx, baseGraph, headGraph, changes, paths)
 	return plan, nil
+}
+
+// codebase builds the codebase facts of the change, or of the changes to
+// paths alone when there are any. It returns nil when a file the maps read
+// could not be read; the review then goes on without them.
+func (c *reviewIndexContext) codebase(ctx context.Context, base, head *repoindex.Graph, changes []repoindex.Change, paths []string) *review.CodebaseFacts {
+	baseMap, err := commitMap(ctx, c.session, base)
+	if err != nil {
+		return nil
+	}
+	headMap, err := commitMap(ctx, c.session, head)
+	if err != nil {
+		return nil
+	}
+	if len(paths) > 0 {
+		changes = slices.DeleteFunc(slices.Clone(changes), func(change repoindex.Change) bool {
+			return !slices.Contains(paths, change.Path) && !slices.Contains(paths, change.BasePath)
+		})
+	}
+	return reviewcontext.Codebase(baseMap, headMap, repoarch.GraphInput(head, nil), changes)
 }
 
 // dependents lists the files that depend on the change, from the indexed

@@ -254,16 +254,16 @@ func (h *Handler) Validate() error {
 }
 
 // contextAssemblyHandlerVersion versions the route-granting context handler.
-// It assembles version 12 generation contexts: the text fallback for non-Go
+// It assembles version 13 generation contexts: the text fallback for non-Go
 // changed text, root repository instruction files and project intent documents
 // from the base snapshot (used only when the head is byte-identical) as
 // repository_context sources, deterministic pattern hygiene, the stated intent
-// when a change intent source is bound, index context from a bound
-// IndexContextSource fitted to a token budget with a context manifest, and
-// check run outcomes when they are bound. A plan that recorded another
-// identity is not executed by this handler, so a run that straddles an
-// upgrade fails closed instead of rebuilding different packet bytes.
-const contextAssemblyHandlerVersion = 12
+// when a change intent source is bound, index context and codebase facts from
+// a bound IndexContextSource fitted to a token budget with a context
+// manifest, and check run outcomes when they are bound. A plan that recorded
+// another identity is not executed by this handler, so a run that straddles
+// an upgrade fails closed instead of rebuilding different packet bytes.
+const contextAssemblyHandlerVersion = 13
 
 // deriveHandlerIdentity omits the specialist, intent-source, index-source,
 // budget and check-runs fields when none is bound.
@@ -827,9 +827,16 @@ func (h *Handler) assembleWithin(ctx context.Context, request controlplane.TaskE
 	if h.pipeline != nil {
 		plan = investigationPlan(plan)
 	}
+	// The codebase facts take their own share of the budget, so index
+	// context fills only what is left after them. An investigation gets
+	// none.
+	var codebase review.ContextCodebase
+	if h.pipeline == nil {
+		codebase = review.NewContextCodebase(plan.Codebase, budget.CodebaseBytes())
+	}
 	var fit indexContextFit
 	{
-		free := int(limits.MaxSourceBytes()) - int(selection.SelectedBytes()) - intent.TextBytes()
+		free := int(limits.MaxSourceBytes()) - int(selection.SelectedBytes()) - intent.TextBytes() - codebase.Bytes()
 		fit, planFailure = fitIndexContext(plan, contents, memoryScope, selection.SelectedSources(), free, review.MaxSelectedContextSources-selection.SelectedCount(), maximumContextCandidates-len(candidates))
 		if planFailure != 0 {
 			return contextAssembly{}, provider.Request{}, nil, planFailure
@@ -889,9 +896,14 @@ func (h *Handler) assembleWithin(ctx context.Context, request controlplane.TaskE
 			return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureInvalidInput
 		}
 	}
+	if codebase.Account().Included {
+		if packet, err = packet.WithCodebase(codebase); err != nil {
+			return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureInvalidInput
+		}
+	}
 	if h.pipeline == nil {
 		changed, notListed := manifestDefinitions(plan, packet.Sources())
-		packet, err = packet.WithContextManifest(review.ContextManifestSpec{Budget: budget, Plan: plan, Included: fit.included, Omitted: fit.omitted, Changed: changed, ChangedNotListed: notListed})
+		packet, err = packet.WithContextManifest(review.ContextManifestSpec{Budget: budget, Plan: plan, Included: fit.included, Omitted: fit.omitted, Changed: changed, ChangedNotListed: notListed, Codebase: codebase.Account()})
 		if err != nil {
 			return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureInvalidInput
 		}

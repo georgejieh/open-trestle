@@ -242,6 +242,38 @@ func TestReviewContextChecksComeFromTheBase(t *testing.T) {
 	}
 }
 
+// The plan carries the codebase facts of the change: the modules of the base
+// and the boundary evidence of the import the head adds on line 3.
+func TestReviewContextPlanCarriesTheCodebaseFacts(t *testing.T) {
+	repo := newReviewContextRepo(t,
+		map[string]string{
+			"app/go.mod": "module example.com/app\n", "app/main.go": "package main\n\nfunc main() {}\n",
+			"lib/go.mod": "module example.com/lib\n", "lib/internal/secret/secret.go": "package secret\n\nfunc Run() {}\n",
+		},
+		map[string]string{"app/main.go": "package main\n\nimport \"example.com/lib/internal/secret\"\n\nfunc main() { secret.Run() }\n"})
+	session := repo.open(t)
+	c, _ := repo.prepare(t, session, time.Minute)
+	plan, err := repo.plan(c)
+	if err != nil || plan.Codebase == nil {
+		t.Fatalf("plan = %+v, %v", plan, err)
+	}
+	facts := plan.Codebase
+	roots := []string{}
+	for _, m := range facts.Modules {
+		roots = append(roots, m.Root)
+	}
+	if !reflect.DeepEqual(roots, []string{"app", "lib"}) || facts.BaseCommit != repo.base.Digest() || !facts.Complete || !slices.Contains(facts.Rules, "go_internal") {
+		t.Fatalf("overview = %+v", facts)
+	}
+	want := review.CodebaseBoundary{Path: "app/main.go", Line: 3, Import: "example.com/lib/internal/secret", From: 0, To: 1, Kind: review.CodebaseViolatesRule, Rule: "go_internal"}
+	if len(facts.Change.Files) != 1 || facts.Change.Files[0].Path != "app/main.go" || facts.Change.Files[0].Module != 0 || !slices.Contains(facts.Change.Boundaries, want) {
+		t.Fatalf("change = %+v", facts.Change)
+	}
+	if codebase := review.NewContextCodebase(facts, review.DefaultContextBudget().CodebaseBytes()); !codebase.Account().Included {
+		t.Fatalf("the facts do not fit the default budget: %+v", codebase.Account())
+	}
+}
+
 // An objects root has no checkout; its index is kept for the object store.
 func TestReviewIndexSessionOpensOnAnObjectsRoot(t *testing.T) {
 	repo := newReviewContextRepo(t, manyGoFiles(2, ""), manyGoFiles(2, "+1"))

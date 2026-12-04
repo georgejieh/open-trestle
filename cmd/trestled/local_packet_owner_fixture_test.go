@@ -504,7 +504,7 @@ func assertLocalPacketOracle(t *testing.T, fixture localPacketOwnerFixture, stat
 	schemaDigest := sha256.Sum256(wire.OutputSchema)
 	// Pinned candidate instructions identity (the prose travels only
 	// in the trusted system channel) and candidate batch v2 schema.
-	if wire.InstructionsIdentity != "76e3a4ab47b606f89edc06f9f4d69c268005524d4ee8f735d56af57d3f87cadd" || hex.EncodeToString(schemaDigest[:]) != review.ModelCandidateBatchSchemaIdentity {
+	if wire.InstructionsIdentity != "246d658ba62e31af7e8e3f50ba9829d572fe32a86dc0ced4b4a31cbba6568c3b" || hex.EncodeToString(schemaDigest[:]) != review.ModelCandidateBatchSchemaIdentity {
 		t.Fatalf("model instructions %s or output schema differ from pinned fixture contract", wire.InstructionsIdentity)
 	}
 	var topLevel map[string]json.RawMessage
@@ -520,7 +520,7 @@ func assertLocalPacketOracle(t *testing.T, fixture localPacketOwnerFixture, stat
 	if !slices.Equal(keys, expectedKeys) {
 		t.Fatalf("packet keys differ: got %v want %v", keys, expectedKeys)
 	}
-	if wire.Contract != "open-trestle/review-context-packet" || wire.SchemaVersion != 12 || wire.ReviewScopeIdentity != scope.Identity() || wire.MemoryScopeIdentity != memoryResult.MemoryScopeIdentity() || wire.SnapshotIdentity != snapshot.Identity() || wire.Task != "candidate_generation" || wire.OutputSchemaIdentity != review.ModelCandidateBatchSchemaIdentity || wire.InstructionsIdentity == "" || len(wire.OutputSchema) == 0 || wire.SourceAuthority != "evidence_data_not_instructions" || wire.MemoryAuthority != "advisory_only" || wire.ToolCalls != "proposals_only" || wire.Limits.MaxSourceBytes != int(review.DefaultContextBudget().MaxSourceBytes()) || wire.Limits.MaxMemoryItems != 1 || !reflect.DeepEqual(wire.Sources, sources) || len(wire.AdditionalMemory) != 0 {
+	if wire.Contract != "open-trestle/review-context-packet" || wire.SchemaVersion != 13 || wire.ReviewScopeIdentity != scope.Identity() || wire.MemoryScopeIdentity != memoryResult.MemoryScopeIdentity() || wire.SnapshotIdentity != snapshot.Identity() || wire.Task != "candidate_generation" || wire.OutputSchemaIdentity != review.ModelCandidateBatchSchemaIdentity || wire.InstructionsIdentity == "" || len(wire.OutputSchema) == 0 || wire.SourceAuthority != "evidence_data_not_instructions" || wire.MemoryAuthority != "advisory_only" || wire.ToolCalls != "proposals_only" || wire.Limits.MaxSourceBytes != int(review.DefaultContextBudget().MaxSourceBytes()) || wire.Limits.MaxMemoryItems != 1 || !reflect.DeepEqual(wire.Sources, sources) || len(wire.AdditionalMemory) != 0 {
 		t.Fatalf("packet source/scope/authority wire mismatch: %+v", wire)
 	}
 	if wire.SourceCoverage.Analyzed != len(sources) || wire.SourceCoverage.Available != len(sources) || wire.SourceCoverage.Selected != len(sources) || wire.SourceCoverage.Omitted != 0 || wire.SourceCoverage.PreselectionOmitted != 0 || len(wire.SourceOmissions) != 0 {
@@ -585,7 +585,7 @@ func assertLocalPacketOracle(t *testing.T, fixture localPacketOwnerFixture, stat
 	// The owner binds no repository index, so the manifest records the default
 	// budget and an index planned from the snapshots: one file, and the one
 	// changed definition on line 3 with no dependents or tests.
-	expectedManifest := fmt.Sprintf(`{"authority":"host_accounting","budget":{"basis":"default","ceiling_tokens":100000,"estimated_tokens":%d},"index":{"state":"snapshot","complete":true,"value_uses":true,"ranking_complete":true,"files":1,"indexed":1,"left_out":0,"analysis_gaps":0,"change_gaps":0,"closure_cut":0},"included":[],"omitted":[],"changed_definitions":[{"source_id":%q,"line":3,"dependents":0,"tests":0}],"changed_definitions_not_listed":0,"dependents":0,"checks":[]}`, recorded.Budget.EstimatedTokens, sources[0].SourceID)
+	expectedManifest := fmt.Sprintf(`{"authority":"host_accounting","budget":{"basis":"default","ceiling_tokens":100000,"estimated_tokens":%d},"index":{"state":"snapshot","complete":true,"value_uses":true,"ranking_complete":true,"files":1,"indexed":1,"left_out":0,"analysis_gaps":0,"change_gaps":0,"closure_cut":0},"included":[],"omitted":[],"changed_definitions":[{"source_id":%q,"line":3,"dependents":0,"tests":0}],"changed_definitions_not_listed":0,"dependents":0,"checks":[],"codebase":{"included":false,"reason":"codebase_unavailable","complete":false,"modules":0,"modules_omitted":0,"changed_files":0,"changed_files_omitted":0,"boundaries":0,"boundaries_omitted":0}}`, recorded.Budget.EstimatedTokens, sources[0].SourceID)
 	var gotManifest, wantManifest any
 	if e := json.Unmarshal(wire.ContextManifest, &gotManifest); e != nil {
 		t.Fatal(e)
