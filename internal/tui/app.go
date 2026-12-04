@@ -49,10 +49,14 @@ type app struct {
 	// ("run" or "skip") and the model-written checks.
 	checks      string
 	modelChecks bool
-	// note is the reviewer's note for both models; editingNote is set
-	// while keys type into it.
-	note        textBox
-	editingNote bool
+	// kindCursor is the selected row of the kinds of review, and base and
+	// head are the commits of a review of two commits.
+	kindCursor int
+	base, head textBox
+	// note is the reviewer's note for both models.
+	note textBox
+	// editing is the note, base or head while keys type into it.
+	editing *textBox
 
 	run         *reviewapp.Run
 	events      []reviewapp.Event
@@ -97,7 +101,7 @@ type (
 )
 
 func newApp(ctx context.Context, backend Backend) *app {
-	return &app{ctx: ctx, backend: backend, dark: true, theme: newTheme(true, false), now: time.Now, width: 100, height: 30, note: textBox{limit: maxNoteBytes}, findings: findingsView{source: map[string]sourceLines{}}, chats: map[chatKey]*chat{}}
+	return &app{ctx: ctx, backend: backend, dark: true, theme: newTheme(true, false), now: time.Now, width: 100, height: 30, note: textBox{limit: maxNoteBytes}, base: textBox{limit: maxCommitBytes}, head: textBox{limit: maxCommitBytes}, findings: findingsView{source: map[string]sourceLines{}}, chats: map[chatKey]*chat{}}
 }
 
 func (a *app) Init() tea.Cmd {
@@ -148,8 +152,8 @@ func (a *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.findings.source[msg.key] = sourceLines{lines: msg.lines, err: msg.err}
 		return a, nil
 	case tea.PasteMsg:
-		if a.current == screenStart && a.editingNote {
-			a.addToNote(msg.Content)
+		if a.current == screenStart && a.editing != nil {
+			a.addText(msg.Content)
 		}
 		if a.current == screenChat && (a.turn == nil || a.turn.chat != a.chat) {
 			a.addToMessage(msg.Content)
@@ -165,8 +169,8 @@ func (a *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if a.current == screenChat {
 			return a, a.chatKey(msg)
 		}
-		if a.current == screenStart && a.editingNote {
-			return a, a.noteKey(msg)
+		if a.current == screenStart && a.editing != nil {
+			return a, a.editKey(msg)
 		}
 		return a, a.key(msg.String())
 	}

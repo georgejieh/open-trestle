@@ -2821,17 +2821,20 @@ input[type="radio"] {
   accent-color: var(--accent);
 }
 
-.setup-group {
+.setup-group,
+.kind-group {
   margin: 0;
   border: 0;
 }
 
-.setup-group > legend {
+.setup-group > legend,
+.kind-group > legend {
   padding: 0;
   float: left;
 }
 
-.setup-group > legend + * {
+.setup-group > legend + *,
+.kind-group > legend + * {
   clear: both;
 }
 
@@ -2869,6 +2872,15 @@ input[type="radio"] {
   color: var(--accent-soft-text);
 }
 
+.option:has(:disabled) {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.option:has(:disabled):hover {
+  background-color: transparent;
+}
+
 .option-text {
   display: flex;
   flex: 1;
@@ -2890,7 +2902,8 @@ input[type="radio"] {
   gap: var(--space-2);
 }
 
-.field-row > .input {
+.field-row > .input,
+.field-row > .field {
   flex: 1 1 200px;
 }
 

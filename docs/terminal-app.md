@@ -46,17 +46,29 @@ finish. Press Enter afterwards to return to the app.
 
 ## Starting a review
 
-Before a review starts, a screen shows what it will do. A review always
-compares the committed changes of this branch with its merge base on the
-default branch, as `trestle review` does, and uncommitted changes are not
+Before a review starts, a screen shows what it will do. At the top you choose
+what to review, the same
+[kinds of review](commands.md#trestle-review) as `trestle review`:
+
+- **Automatic** is what `trestle review` chooses without a flag, with the
+  reason under it.
+- **This branch** is the branch against its merge base with the default branch.
+- **Last commit** is HEAD against its first parent.
+- **Two commits** is a base and a head you type. The head is HEAD when you leave
+  it empty.
+
+A kind that cannot run now is dimmed with the reason, such as a branch with no
+commits since its merge base, and does not start. Uncommitted changes are never
 included.
 
 | Key | Action |
 | --- | --- |
+| `↑` `↓` | Choose what to review. |
+| `b`, `h` | Type the base or the head of a review of two commits. `Tab` moves from the base to the head, and `Enter` or `Esc` ends typing. |
 | `c` | Turn the [repository checks](repository-checks.md) on or off for this review. They start on when you have allowed them with `trestle checks on`, and off otherwise. |
 | `m` | Turn the [model-written checks](repository-checks.md#model-written-checks) on or off. They need the repository checks. |
 | `n` | Write a [note for the reviewers](local-model-review.md#the-reviewer-note): Enter starts a new line, the arrow keys move, Ctrl-U clears it and Esc ends it. Pasting works too. |
-| `Enter` | Start the review. |
+| `Enter` | Start the review. For two commits without a base, type the base first. |
 | `Esc` | Go back without starting. |
 
 The screen also says where the source is sent. A choice made here applies to

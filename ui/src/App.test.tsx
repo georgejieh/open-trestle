@@ -608,6 +608,111 @@ describe("starting a review", () => {
     });
   });
 
+  it("offers each kind of review, automatic first, and sends the chosen one", async () => {
+    const fetchMock = mockServer({
+      ...defaults(),
+      "GET /api/home": () => ({
+        ...home(),
+        review_choice: {
+          auto: "branch",
+          summary: "the commits on fix/rounding since its merge base with main",
+          reason:
+            "Chosen because HEAD has commits since its merge base with main.",
+          kinds: [
+            {
+              kind: "branch",
+              available: true,
+              summary:
+                "the commits on fix/rounding since its merge base with main",
+            },
+            {
+              kind: "last_commit",
+              available: false,
+              reason: "HEAD (1111111) is the first commit in this repository.",
+            },
+            { kind: "commits", available: true },
+          ],
+        },
+      }),
+      "POST /api/reviews": () => ({
+        status: 201,
+        body: { id: "0123456789abcdef" },
+      }),
+      "GET /api/reviews/0123456789abcdef/events": neverEnding,
+    });
+    render(<App hasToken />);
+    const startButton = await openStart();
+    const group = screen.getByRole("group", { name: "What to review" });
+    const radios = within(group).getAllByRole("radio");
+    expect(radios.map((radio) => radio.closest("label")?.textContent)).toEqual([
+      expect.stringMatching(/^Automatic/),
+      expect.stringMatching(/^This branch/),
+      expect.stringMatching(/^Last commit/),
+      expect.stringMatching(/^Two commits/),
+    ]);
+    expect(radios[0]).toBeChecked();
+    expect(
+      within(group).getByText(
+        "Chosen because HEAD has commits since its merge base with main.",
+      ),
+    ).toBeInTheDocument();
+    expect(radios[2]).toBeDisabled();
+    expect(radios[2]).toHaveAccessibleDescription(
+      "HEAD (1111111) is the first commit in this repository.",
+    );
+
+    fireEvent.click(radios[3]!);
+    expect(startButton).toBeDisabled();
+    fireEvent.change(screen.getByRole("textbox", { name: "Base" }), {
+      target: { value: " main " },
+    });
+    expect(screen.getByRole("textbox", { name: "Head" })).toHaveAttribute(
+      "placeholder",
+      "HEAD",
+    );
+    fireEvent.click(startButton);
+    await screen.findByText(/^Reviewing/);
+    expect(bodyOf(fetchMock, "POST /api/reviews")).toEqual({
+      kind: "commits",
+      base: "main",
+      checks: "run",
+      model_checks: false,
+    });
+  });
+
+  it("sends the branch kind when it is chosen", async () => {
+    const fetchMock = mockServer({
+      ...defaults(),
+      "GET /api/home": () => ({
+        ...home(),
+        review_choice: {
+          auto: "last_commit",
+          summary: "the last commit, HEAD against its first parent",
+          kinds: [
+            { kind: "branch", available: true, summary: "the commits on main" },
+            { kind: "last_commit", available: true },
+            { kind: "commits", available: true },
+          ],
+        },
+      }),
+      "POST /api/reviews": () => ({
+        status: 201,
+        body: { id: "0123456789abcdef" },
+      }),
+      "GET /api/reviews/0123456789abcdef/events": neverEnding,
+    });
+    render(<App hasToken />);
+    const startButton = await openStart();
+    fireEvent.click(screen.getByRole("radio", { name: /^This branch/ }));
+    fireEvent.click(startButton);
+    await screen.findByText(/^Reviewing/);
+    expect(bodyOf(fetchMock, "POST /api/reviews")).toEqual({
+      kind: "branch",
+      checks: "run",
+      model_checks: false,
+    });
+  });
+
   it("offers to watch the review that is already running", async () => {
     mockServer({
       ...defaults(),

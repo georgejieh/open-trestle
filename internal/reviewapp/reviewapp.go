@@ -287,12 +287,24 @@ type ModelCheck struct {
 	Tests   []string `json:"tests"`
 }
 
-// ReviewRequest is what a front end asks for. Base and Head are empty for
-// the latest change: HEAD against its merge base with the default branch.
+// The kinds of review, as ReviewRequest and Review name them.
+const (
+	// KindBranch is HEAD against its merge base with the default branch.
+	KindBranch = "branch"
+	// KindLastCommit is HEAD against its first parent.
+	KindLastCommit = "last_commit"
+	// KindCommits is Base against Head.
+	KindCommits = "commits"
+)
+
+// ReviewRequest is what a front end asks for. Kind is the kind of review,
+// or empty to choose it as `trestle review` does without a kind flag. Base
+// and Head are set only for KindCommits, where Head defaults to HEAD.
 // Checks is "run" or "skip", or empty for the answer saved with `trestle
 // checks`. Note is the reviewer's note for both models: at most 4 KiB of
 // text after trimming, or empty for none.
 type ReviewRequest struct {
+	Kind        string `json:"kind,omitempty"`
 	Base        string `json:"base,omitempty"`
 	Head        string `json:"head,omitempty"`
 	Checks      string `json:"checks,omitempty"`
@@ -341,10 +353,33 @@ type KeySpending struct {
 	Next string `json:"next"`
 }
 
+// KindChoice is one kind of review a front end offers. Summary says what it
+// reviews, when that is known before the review; Reason says why it cannot
+// run now, when Available is false.
+type KindChoice struct {
+	Kind      string `json:"kind"`
+	Available bool   `json:"available"`
+	Summary   string `json:"summary,omitempty"`
+	Reason    string `json:"reason,omitempty"`
+}
+
+// ReviewChoice is what a review would cover. Auto is the kind `trestle
+// review` chooses without a kind flag, with the Summary and Reason it
+// prints, or empty when no review can run, with Problem saying why. Kinds
+// are the kinds a front end offers, in order.
+type ReviewChoice struct {
+	Auto    string       `json:"auto,omitempty"`
+	Summary string       `json:"summary,omitempty"`
+	Reason  string       `json:"reason,omitempty"`
+	Problem string       `json:"problem,omitempty"`
+	Kinds   []KindChoice `json:"kinds"`
+}
+
 // Home is what a front end shows first for a repository: its name, whether
 // it has a usable setup, the change a review would cover, the status rows
 // of `trestle status`, the spending of the setup's keys, and the review
-// history. Spending is empty for a setup without keys that cost money.
+// history. Spending is empty for a setup without keys that cost money, and
+// Choice is nil outside a Git checkout.
 type Home struct {
 	Title string `json:"title"`
 	Ready bool   `json:"ready"`
@@ -352,6 +387,7 @@ type Home struct {
 	// "denied", or empty when it was never given.
 	Checks   string        `json:"checks,omitempty"`
 	Change   string        `json:"change,omitempty"`
+	Choice   *ReviewChoice `json:"review_choice,omitempty"`
 	Rows     []Row         `json:"rows"`
 	Spending []KeySpending `json:"spending,omitempty"`
 	History  []Record      `json:"history"`

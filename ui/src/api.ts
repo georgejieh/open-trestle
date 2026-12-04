@@ -149,6 +149,16 @@ export async function startReview(body: ReviewRequest): Promise<string> {
     checks: body.checks,
     model_checks: body.model_checks,
   };
+  if (body.kind !== undefined) {
+    sent.kind = body.kind;
+  }
+  if (body.kind === "commits") {
+    sent.base = (body.base ?? "").trim();
+    const head = (body.head ?? "").trim();
+    if (head !== "") {
+      sent.head = head;
+    }
+  }
   if (body.note !== undefined && body.note.trim() !== "") {
     sent.note = body.note;
   }
