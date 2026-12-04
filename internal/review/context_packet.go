@@ -905,8 +905,10 @@ type contextPacketWire struct {
 	Contract      string `json:"contract"`
 	SchemaVersion int    `json:"schema_version"`
 	// Codebase exists only from version 13. It comes before every identity
-	// of the run, so that the requests of reviews on one base share it as a
-	// prefix.
+	// of the run, so that the members of a review set send it as the same
+	// opening bytes. Reviews of other changes on one base share its overview
+	// only while the overview is not cut: a cut overview keeps the modules
+	// nearest the change.
 	Codebase                *codebaseWire               `json:"codebase,omitempty"`
 	ReviewScopeIdentity     string                      `json:"review_scope_identity"`
 	MemoryScopeIdentity     string                      `json:"memory_scope_identity"`

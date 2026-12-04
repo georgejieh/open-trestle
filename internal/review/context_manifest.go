@@ -266,15 +266,16 @@ type contextManifestWire struct {
 }
 
 type contextManifestCodebaseWire struct {
-	Included          bool   `json:"included"`
-	Reason            string `json:"reason,omitempty"`
-	Complete          bool   `json:"complete"`
-	Modules           int    `json:"modules"`
-	ModulesOmitted    int    `json:"modules_omitted"`
-	Files             int    `json:"changed_files"`
-	FilesOmitted      int    `json:"changed_files_omitted"`
-	Boundaries        int    `json:"boundaries"`
-	BoundariesOmitted int    `json:"boundaries_omitted"`
+	Included          bool     `json:"included"`
+	Reason            string   `json:"reason,omitempty"`
+	Complete          bool     `json:"complete"`
+	Modules           int      `json:"modules"`
+	ModulesOmitted    int      `json:"modules_omitted"`
+	Files             int      `json:"changed_files"`
+	FilesOmitted      int      `json:"changed_files_omitted"`
+	Boundaries        int      `json:"boundaries"`
+	BoundariesOmitted int      `json:"boundaries_omitted"`
+	OmittedFor        []string `json:"omitted_for,omitempty"`
 }
 
 type contextBudgetWire struct {
@@ -552,12 +553,20 @@ func validContextManifestWire(wire *contextManifestWire, sources []contextSource
 
 func codebaseAccountWire(a ContextCodebaseAccount) contextManifestCodebaseWire {
 	return contextManifestCodebaseWire{Included: a.Included, Reason: a.Reason, Complete: a.Complete, Modules: a.Modules, ModulesOmitted: a.ModulesOmitted,
-		Files: a.Files, FilesOmitted: a.FilesOmitted, Boundaries: a.Boundaries, BoundariesOmitted: a.BoundariesOmitted}
+		Files: a.Files, FilesOmitted: a.FilesOmitted, Boundaries: a.Boundaries, BoundariesOmitted: a.BoundariesOmitted, OmittedFor: a.OmittedFor()}
+}
+
+func codebaseAccountOf(a contextManifestCodebaseWire) ContextCodebaseAccount {
+	return ContextCodebaseAccount{Included: a.Included, Reason: a.Reason, Complete: a.Complete, Modules: a.Modules, ModulesOmitted: a.ModulesOmitted,
+		Files: a.Files, FilesOmitted: a.FilesOmitted, Boundaries: a.Boundaries, BoundariesOmitted: a.BoundariesOmitted,
+		ByteBudget: slices.Contains(a.OmittedFor, CodebaseOmittedByteBudget), FieldBound: slices.Contains(a.OmittedFor, CodebaseOmittedFieldBound),
+		EvidenceCap: slices.Contains(a.OmittedFor, CodebaseOmittedEvidenceCap), Inconsistent: slices.Contains(a.OmittedFor, CodebaseOmittedInconsistent)}
 }
 
 // validCodebaseAccountWire checks a manifest's codebase account: an object
-// left out names its reason and counts nothing, and an included one names
-// ContextCodebaseBudget exactly when it left part of the facts out.
+// left out names its reason and counts nothing; an included one names no
+// reason, and names a cause for what it left out: a bound or the evidence
+// cap only for a count it left out.
 func validCodebaseAccountWire(a *contextManifestCodebaseWire) bool {
 	if a == nil {
 		return true
@@ -569,13 +578,18 @@ func validCodebaseAccountWire(a *contextManifestCodebaseWire) bool {
 	}
 	omitted := a.ModulesOmitted + a.FilesOmitted + a.BoundariesOmitted
 	if !a.Included {
-		return (a.Reason == ContextCodebaseBudget || a.Reason == ContextCodebaseUnavailable) && !a.Complete && a.Modules+a.Files+a.Boundaries+omitted == 0
+		return slices.Contains(codebaseLeftOutReasons, a.Reason) && !a.Complete && a.Modules+a.Files+a.Boundaries+omitted == 0 && a.OmittedFor == nil
 	}
-	return a.Reason == "" && omitted == 0 || a.Reason == ContextCodebaseBudget && omitted > 0
+	if a.Reason != "" || !validCodebaseSorted(a.OmittedFor, codebaseOmissionCauses) || omitted > 0 && len(a.OmittedFor) == 0 {
+		return false
+	}
+	account := codebaseAccountOf(*a)
+	return (!account.ByteBudget && !account.FieldBound || omitted > 0) && (!account.EvidenceCap || a.BoundariesOmitted > 0)
 }
 
 // validCodebaseManifest checks that a manifest's codebase account, when it
-// has one, describes the packet's codebase object.
+// has one, describes the packet's codebase object. The causes it names are
+// not in the object; validCodebaseAccountWire checks them.
 func validCodebaseManifest(manifest *contextManifestWire, codebase *codebaseWire) bool {
 	if manifest == nil || manifest.Codebase == nil {
 		return true
@@ -583,7 +597,9 @@ func validCodebaseManifest(manifest *contextManifestWire, codebase *codebaseWire
 	if codebase == nil {
 		return !manifest.Codebase.Included
 	}
-	return *manifest.Codebase == codebaseAccountWire(codebaseAccount(codebase))
+	recorded, derived := codebaseAccountOf(*manifest.Codebase), codebaseAccount(codebase)
+	derived.ByteBudget, derived.FieldBound, derived.EvidenceCap, derived.Inconsistent = recorded.ByteBudget, recorded.FieldBound, recorded.EvidenceCap, recorded.Inconsistent
+	return recorded == derived
 }
 
 func validRepositoryChecks(checks []string) bool {
@@ -655,8 +671,8 @@ func ContextManifestOf(payload []byte) (ContextManifestSummary, error) {
 	}
 	var codebase *ContextCodebaseAccount
 	if a := manifest.Codebase; a != nil {
-		codebase = &ContextCodebaseAccount{Included: a.Included, Reason: a.Reason, Complete: a.Complete, Modules: a.Modules, ModulesOmitted: a.ModulesOmitted,
-			Files: a.Files, FilesOmitted: a.FilesOmitted, Boundaries: a.Boundaries, BoundariesOmitted: a.BoundariesOmitted}
+		account := codebaseAccountOf(*a)
+		codebase = &account
 	}
 	summary := ContextManifestSummary{Present: true, EstimatedTokens: manifest.Budget.EstimatedTokens, State: manifest.Index.State, Complete: manifest.Index.Complete, ChangedNotListed: manifest.ChangedNotListed, Dependents: manifest.Dependents, Checks: slices.Clone(manifest.Checks), ValueUses: manifest.Index.ValueUses, RankingComplete: manifest.Index.RankingComplete, Codebase: codebase,
 		Budget:   ContextBudget{Basis: manifest.Budget.Basis, RouteContextTokens: manifest.Budget.RouteContextTokens, OutputTokens: manifest.Budget.OutputTokens, CeilingTokens: manifest.Budget.CeilingTokens},

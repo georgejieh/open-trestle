@@ -15,11 +15,13 @@ const maxBoundaryEvidence = 64
 
 // Codebase returns the codebase facts of a change from the maps of its base
 // and head, headInput being the input of the head map. The overview comes
-// from the base map alone; each changed file is placed in its head module,
-// or its base module when the change deletes it, with its owners under the
-// base CODEOWNERS rules; the boundary evidence is that of the imports on
-// the changed head lines. Repository text leaves its Text wrapper here, as
-// data for the packet.
+// from the base map alone. The first review.MaxCodebaseFiles changed files
+// are placed in their head module, or their base module when the change
+// deletes them, with their owners under the base CODEOWNERS rules; the rest
+// are counted. The boundary evidence is that of the imports on the changed
+// head lines; a file whose changed lines are approximate is counted as not
+// examined, and makes the change incomplete. Repository text leaves its
+// Text wrapper here, as data for the packet.
 func Codebase(base, head repoarch.Map, headInput repoarch.Input, changes []repoindex.Change) *review.CodebaseFacts {
 	facts := &review.CodebaseFacts{BaseCommit: base.Commit, Complete: base.Complete, Incomplete: slices.Clone(base.Incomplete), Rules: slices.Clone(base.Rules),
 		Change: review.CodebaseChange{Complete: head.Complete}}
@@ -64,6 +66,16 @@ func Codebase(base, head repoarch.Map, headInput repoarch.Input, changes []repoi
 	}
 	added := map[string][]repoindex.LineRange{}
 	for _, c := range changes {
+		if c.Approximation != "" {
+			facts.Change.FilesNotExamined++
+			facts.Change.Complete = false
+		} else if c.Path != "" {
+			added[c.Path] = append(added[c.Path], c.HeadLines...)
+		}
+		if len(facts.Change.Files) == review.MaxCodebaseFiles {
+			facts.Change.FilesNotListed++
+			continue
+		}
 		path, m := c.Path, head
 		if path == "" {
 			path, m = c.BasePath, base
@@ -73,18 +85,11 @@ func Codebase(base, head repoarch.Map, headInput repoarch.Input, changes []repoi
 			file.Module = moduleIndex(root)
 		}
 		facts.Change.Files = append(facts.Change.Files, file)
-		if c.Path != "" {
-			added[c.Path] = append(added[c.Path], c.HeadLines...)
-		}
 	}
 	evidence, omitted := repoarch.AddedBoundaries(base, head, headInput, func(path string, line int) bool {
 		return slices.ContainsFunc(added[path], func(r repoindex.LineRange) bool { return r.Start <= line && line <= r.End })
 	}, maxBoundaryEvidence)
 	for _, e := range evidence {
-		if e.Import.Empty() {
-			omitted++
-			continue
-		}
 		facts.Change.Boundaries = append(facts.Change.Boundaries, review.CodebaseBoundary{Path: e.At.Path, Line: e.At.Line, Import: e.Import.Untrusted(),
 			From: moduleIndex(e.From), To: moduleIndex(e.To), Kind: e.Kind, Rule: e.Rule})
 	}

@@ -60,16 +60,17 @@ func TestAddedBoundariesClassifiesTheImportsAChangeAdds(t *testing.T) {
 	evidence, omitted := AddedBoundaries(base, head, headInput, addedLines, 10)
 	assertLines(t, evidenceLines(evidence), []string{
 		"violates_rule app/main.go:3 example.com/lib/internal/secret app->lib go_internal",
-		"reverses_direction app/main.go:3 example.com/lib/internal/secret app->lib ",
-		"creates_cycle app/main.go:4 example.com/tools app->tools ",
-		"new_module_edge app/main.go:5 example.com/cli app->cli ",
 		"violates_rule app/main_test.go:3 example.com/lib/internal/secret app->lib go_internal",
+		"creates_cycle app/main.go:4 example.com/tools app->tools ",
+		"reverses_direction app/main.go:3 example.com/lib/internal/secret app->lib ",
+		"new_module_edge app/main.go:5 example.com/cli app->cli ",
 	})
 	if omitted != 0 {
 		t.Fatalf("omitted %d", omitted)
 	}
-	if evidence, omitted := AddedBoundaries(base, head, headInput, addedLines, 2); len(evidence) != 2 || omitted != 3 {
-		t.Fatalf("limit 2: %d listed, %d omitted", len(evidence), omitted)
+	// The cap keeps the rule violations, which come first.
+	if evidence, omitted := AddedBoundaries(base, head, headInput, addedLines, 2); omitted != 3 || evidence[0].Kind != EvidenceViolatesRule || evidence[1].Kind != EvidenceViolatesRule {
+		t.Fatalf("limit 2: %v, %d omitted", evidenceLines(evidence), omitted)
 	}
 	// The base against itself adds nothing.
 	if evidence, _ := AddedBoundaries(base, base, baseInput, func(string, int) bool { return true }, 10); len(evidence) != 0 {
@@ -77,6 +78,35 @@ func TestAddedBoundariesClassifiesTheImportsAChangeAdds(t *testing.T) {
 	}
 	if !slices.Equal(head.Rules, []string{RuleGoInternal}) {
 		t.Fatalf("rules = %v", head.Rules)
+	}
+}
+
+// A one-line import group holds a public and an internal import of lib: the
+// breach goes to the internal import, wherever it stands on the line.
+func TestAddedBoundariesGivesEachImportOnALineItsOwnBreach(t *testing.T) {
+	baseInput, headInput := changeInputs()
+	public := written("app/main.go", 6, "example.com/lib", "lib/lib.go")
+	internal := written("app/main.go", 6, "example.com/lib/internal/secret", "lib/internal/secret/secret.go")
+	for _, order := range [][]repoindex.ResolvedImport{{public, internal}, {internal, public}} {
+		in := headInput
+		in.Imports = func(visit func(repoindex.ResolvedImport) bool) {
+			for _, i := range order {
+				if !visit(i) {
+					return
+				}
+			}
+		}
+		base, head := Build(baseInput, Limits{}), Build(in, Limits{})
+		evidence, _ := AddedBoundaries(base, head, in, func(path string, line int) bool { return path == "app/main.go" && line == 6 }, 10)
+		var rules []string
+		for _, e := range evidence {
+			if e.Kind == EvidenceViolatesRule {
+				rules = append(rules, e.Import.Untrusted())
+			}
+		}
+		if !slices.Equal(rules, []string{"example.com/lib/internal/secret"}) {
+			t.Fatalf("rule evidence on the line = %v, from %v", rules, evidenceLines(evidence))
+		}
 	}
 }
 

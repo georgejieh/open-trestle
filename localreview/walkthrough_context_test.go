@@ -106,23 +106,29 @@ func TestContextTextWordsTheIndexStateBudgetAndChecks(t *testing.T) {
 
 func TestContextTextWordsTheCodebaseFacts(t *testing.T) {
 	manifest := contextFixtureManifest()
-	manifest.Codebase = &review.ContextCodebaseAccount{Included: true, Reason: review.ContextCodebaseBudget, Modules: 4, ModulesOmitted: 3, Files: 2, Boundaries: 1}
+	manifest.Codebase = &review.ContextCodebaseAccount{Included: true, Modules: 4, ModulesOmitted: 3, Files: 2, Boundaries: 1, BoundariesOmitted: 2, ByteBudget: true, EvidenceCap: true}
 	w := contextWalkthrough(manifest)
-	if !w.valid() || *w.Codebase != (WalkthroughCodebase{Included: true, Reason: "codebase_budget", Modules: 4, ModulesOmitted: 3, Files: 2, Boundaries: 1}) {
+	want := WalkthroughCodebase{Included: true, Modules: 4, ModulesOmitted: 3, Files: 2, Boundaries: 1, BoundariesOmitted: 2, OmittedFor: []string{"byte_budget", "evidence_cap"}}
+	if !w.valid() || !reflect.DeepEqual(*w.Codebase, want) {
 		t.Fatalf("codebase = %+v", w.Codebase)
 	}
 	copied := w.clone()
 	copied.Codebase.Modules = 9
-	if w.Codebase.Modules != 4 {
+	copied.Codebase.OmittedFor[0] = "field_bound"
+	if w.Codebase.Modules != 4 || w.Codebase.OmittedFor[0] != "byte_budget" {
 		t.Fatal("a clone shares its codebase account")
 	}
-	if lines := contextText(w); len(lines) != 3 || lines[1] != "codebase facts: 4 modules, 2 changed files, 1 added import crossing a module boundary; left out for their share of the token budget: 3 modules (the map does not cover the whole repository)" {
+	if lines := contextText(w); len(lines) != 3 || lines[1] != "codebase facts: 4 modules, 2 changed files, 1 added import crossing a module boundary; left out: 3 modules, 2 imports (byte budget, evidence cap) (the map does not cover the whole repository)" {
 		t.Fatalf("lines = %q", lines)
 	}
 	for account, want := range map[review.ContextCodebaseAccount]string{
-		{Included: true, Complete: true, Modules: 1, Files: 1}: "codebase facts: 1 module, 1 changed file, 0 added imports crossing a module boundary",
-		{Reason: review.ContextCodebaseUnavailable}:            "codebase facts: left out (no codebase map from the repository index)",
-		{Reason: review.ContextCodebaseBudget}:                 "codebase facts: left out (over their share of the token budget)",
+		{Included: true, Complete: true, Modules: 1, Files: 1}:                    "codebase facts: 1 module, 1 changed file, 0 added imports crossing a module boundary",
+		{Included: true, Complete: true, Modules: 1, Files: 1, Inconsistent: true}: "codebase facts: 1 module, 1 changed file, 0 added imports crossing a module boundary; left out: inconsistent entries",
+		{Included: true, Complete: true, Modules: 2, FilesOmitted: 9, FieldBound: true}: "codebase facts: 2 modules, 0 changed files, 0 added imports crossing a module boundary; left out: 9 changed files (secret scan's field bound)",
+		{Reason: review.ContextCodebaseUnavailable}:  "codebase facts: left out (no codebase map from the repository index)",
+		{Reason: review.ContextCodebaseInconsistent}: "codebase facts: left out (the facts were not consistent)",
+		{Reason: review.ContextCodebaseBudget}:       "codebase facts: left out (nothing of the change fit their byte budget)",
+		{Reason: review.ContextCodebaseFields}:       "codebase facts: left out (nothing of the change fit the secret scan's field bound)",
 	} {
 		manifest.Codebase = &account
 		if lines := contextText(contextWalkthrough(manifest)); lines[1] != want {
@@ -132,6 +138,10 @@ func TestContextTextWordsTheCodebaseFacts(t *testing.T) {
 	for name, mutate := range map[string]func(*WalkthroughCodebase){
 		"left out without a reason": func(c *WalkthroughCodebase) { c.Included, c.Reason = false, "" },
 		"unknown reason":            func(c *WalkthroughCodebase) { c.Reason = "guess" },
+		"included with a reason":    func(c *WalkthroughCodebase) { c.Reason = review.ContextCodebaseBudget },
+		"unknown cause":             func(c *WalkthroughCodebase) { c.OmittedFor = []string{"guess"} },
+		"causes out of order":       func(c *WalkthroughCodebase) { c.OmittedFor = []string{"evidence_cap", "byte_budget"} },
+		"left out with a cause":     func(c *WalkthroughCodebase) { c.Included, c.Reason = false, review.ContextCodebaseBudget },
 		"negative count":            func(c *WalkthroughCodebase) { c.Files = -1 },
 	} {
 		value := w.clone()

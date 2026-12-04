@@ -3,12 +3,16 @@ package review
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"reflect"
 	"strings"
 	"testing"
 
+	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/open-trestle/internal/memory"
 	"github.com/georgejieh/open-trestle/internal/provider"
 )
 
@@ -104,9 +108,30 @@ func TestCodebaseOpensTheContextAndReachesTheVerifierUnchanged(t *testing.T) {
 	}
 }
 
-// The overview depends on the base alone: two changes on one base carry the
-// same overview bytes, and so share the opening of their requests.
+// While the overview is not cut it depends on the base alone: two changes on
+// one base carry the same overview bytes, and so share the opening of their
+// requests. A cut overview keeps the modules nearest the change, so it can
+// differ between changes, but the same facts at the same budget, as every
+// member of one review set has, give the same bytes.
 func TestCodebaseOverviewIsTheSameForEveryChangeOnOneBase(t *testing.T) {
+	cut := func(facts *CodebaseFacts) []byte {
+		encoded, err := json.Marshal(mustCodebase(t, facts, 600).wire)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return encoded
+	}
+	near, far := chainFacts(), chainFacts()
+	far.Change.Files = []CodebaseFile{{Path: "a9/x.go", Module: 9}}
+	if a := mustCodebase(t, near, 600).Account(); a.ModulesOmitted == 0 {
+		t.Fatalf("the overview at 600 bytes is not cut: %+v", a)
+	}
+	if !bytes.Equal(cut(near), cut(chainFacts())) {
+		t.Fatal("the same facts at the same budget gave different bytes")
+	}
+	if bytes.Equal(cut(near), cut(far)) {
+		t.Fatal("a cut overview does not follow the change")
+	}
 	other := codebaseFacts()
 	other.Change = CodebaseChange{Complete: true, Files: []CodebaseFile{{Path: "lib/lib.go", Module: 1, Owners: []int{1}}}}
 	overview := func(facts *CodebaseFacts) []byte {
@@ -154,16 +179,16 @@ func codebaseRoots(c ContextCodebase) []string {
 // Over its budget the overview drops modules by their distance from the
 // change, the farthest first, and the manifest account says how many.
 func TestCodebaseBudgetDropsTheFarthestModulesFirst(t *testing.T) {
-	f, ok := chainFacts().cleaned()
-	if !ok {
+	f, skipped, ok := chainFacts().cleaned()
+	if !ok || skipped.any() {
 		t.Fatal("chain facts are not valid")
 	}
-	change, named, owners := f.changeWire()
+	change, named, owners := f.changeWire(skipped, MaxCodebaseFiles, maxCodebaseBoundaries)
 	order := f.nearestFirst(named)
 	if want := []int{3, 2, 4, 1, 5, 0, 6, 7, 8, 9, 10}; !reflect.DeepEqual(order, want) {
 		t.Fatalf("order = %v, want %v", order, want)
 	}
-	size := func(n int) int { return codebaseWireBytes(f.wire(order[:n], true, change, owners)) }
+	size := func(n int) int { return codebaseWireBytes(f.wire(skipped, order[:n], true, change, owners)) }
 	for _, test := range []struct {
 		keep  int
 		roots []string
@@ -174,7 +199,8 @@ func TestCodebaseBudgetDropsTheFarthestModulesFirst(t *testing.T) {
 	} {
 		codebase := NewContextCodebase(chainFacts(), size(test.keep))
 		account := codebase.Account()
-		if !reflect.DeepEqual(codebaseRoots(codebase), test.roots) || account.ModulesOmitted != 11-test.keep || account.Reason != ContextCodebaseBudget || codebase.wire.Overview.ModulesOmitted != 11-test.keep {
+		if !reflect.DeepEqual(codebaseRoots(codebase), test.roots) || account.ModulesOmitted != 11-test.keep || account.Reason != "" ||
+			!reflect.DeepEqual(account.OmittedFor(), []string{CodebaseOmittedByteBudget}) || codebase.wire.Overview.ModulesOmitted != 11-test.keep {
 			t.Fatalf("keep %d: roots %v, account %+v", test.keep, codebaseRoots(codebase), account)
 		}
 		if len(codebase.wire.Overview.Edges) != test.keep-1 {
@@ -182,7 +208,7 @@ func TestCodebaseBudgetDropsTheFarthestModulesFirst(t *testing.T) {
 		}
 	}
 	whole := NewContextCodebase(chainFacts(), maxCodebaseBytes)
-	if a := whole.Account(); len(codebaseRoots(whole)) != 11 || a.ModulesOmitted != 0 || a.Reason != "" || !a.Complete {
+	if a := whole.Account(); len(codebaseRoots(whole)) != 11 || a.ModulesOmitted != 0 || a.Reason != "" || a.OmittedFor() != nil || !a.Complete {
 		t.Fatalf("whole account %+v", a)
 	}
 	// Below what the change's own module needs, the object is left out.
@@ -201,8 +227,18 @@ func TestCodebaseOverviewKeepsWithinItsScannedFields(t *testing.T) {
 	facts.Change.Files = []CodebaseFile{{Path: "m39/x.go", Module: 39}}
 	codebase := NewContextCodebase(facts, maxCodebaseBytes)
 	roots := codebaseRoots(codebase)
-	if len(roots) != maxCodebaseOverviewFields || roots[len(roots)-1] != "m39" || roots[0] != "m00" || codebase.Account().ModulesOmitted != 8 {
-		t.Fatalf("roots %v account %+v", roots, codebase.Account())
+	if a := codebase.Account(); len(roots) != maxCodebaseOverviewFields || roots[len(roots)-1] != "m39" || roots[0] != "m00" || a.ModulesOmitted != 8 ||
+		!reflect.DeepEqual(a.OmittedFor(), []string{CodebaseOmittedFieldBound}) {
+		t.Fatalf("roots %v account %+v", roots, a)
+	}
+	// The packet's own fields come first: with less room the object is cut
+	// further, and with none it is left out.
+	cut := codebase.Within(20)
+	if a := cut.Account(); !a.Included || codebaseFields(cut.wire) > 20 || a.ModulesOmitted != 21 || !a.FieldBound || a.ByteBudget {
+		t.Fatalf("within 20 fields: %+v", a)
+	}
+	if a := codebase.Within(0).Account(); a.Included || a.Reason != ContextCodebaseFields {
+		t.Fatalf("within no fields: %+v", a)
 	}
 }
 
@@ -211,7 +247,7 @@ func TestCodebaseOverviewKeepsWithinItsScannedFields(t *testing.T) {
 func TestCodebaseChangeCountsWhatItDoesNotList(t *testing.T) {
 	facts := codebaseFacts()
 	facts.Change.Files, facts.Change.Boundaries = nil, nil
-	for i := 0; i < maxCodebaseFiles+3; i++ {
+	for i := 0; i < MaxCodebaseFiles+3; i++ {
 		facts.Change.Files = append(facts.Change.Files, CodebaseFile{Path: fmt.Sprintf("app/f%d.go", i), Module: 0})
 	}
 	for i := 0; i < maxCodebaseBoundaries+2; i++ {
@@ -219,47 +255,110 @@ func TestCodebaseChangeCountsWhatItDoesNotList(t *testing.T) {
 	}
 	facts.Change.BoundariesNotListed = 5
 	a := NewContextCodebase(facts, maxCodebaseBytes).Account()
-	if a.Files != maxCodebaseFiles || a.FilesOmitted != 3 || a.Boundaries != maxCodebaseBoundaries || a.BoundariesOmitted != 7 || a.Reason != ContextCodebaseBudget {
+	if a.Files != MaxCodebaseFiles || a.FilesOmitted != 3 || a.Boundaries != maxCodebaseBoundaries || a.BoundariesOmitted != 7 || a.Reason != "" ||
+		!reflect.DeepEqual(a.OmittedFor(), []string{CodebaseOmittedEvidenceCap, CodebaseOmittedFieldBound}) {
 		t.Fatalf("account %+v", a)
 	}
 }
 
+// Boundaries are listed rule violations first, then cycles, reversed
+// directions and new edges, whatever order the facts give them in, both
+// when all are listed and when the bound keeps the first ones.
+func TestCodebaseListsBoundariesInKindOrder(t *testing.T) {
+	facts := codebaseFacts()
+	edge := func(kind string, line int) CodebaseBoundary {
+		return CodebaseBoundary{Path: "app/main.go", Line: line, Import: "example.com/lib", From: 0, To: 1, Kind: kind}
+	}
+	violation := facts.Change.Boundaries[0]
+	facts.Change.Boundaries = []CodebaseBoundary{edge(CodebaseNewModuleEdge, 9), edge(CodebaseReversesDirection, 8), edge(CodebaseCreatesCycle, 7), violation}
+	kinds := func(c ContextCodebase) []string {
+		out := []string{}
+		for _, b := range c.wire.Change.Boundaries {
+			out = append(out, b.Kind)
+		}
+		return out
+	}
+	if got := kinds(mustCodebase(t, facts, maxCodebaseBytes)); !reflect.DeepEqual(got, codebaseKinds) {
+		t.Fatalf("kinds = %v", got)
+	}
+	for len(facts.Change.Boundaries) <= maxCodebaseBoundaries {
+		facts.Change.Boundaries = append([]CodebaseBoundary{edge(CodebaseNewModuleEdge, 20+len(facts.Change.Boundaries))}, facts.Change.Boundaries...)
+	}
+	listed := mustCodebase(t, facts, maxCodebaseBytes)
+	if got := kinds(listed); got[0] != CodebaseViolatesRule || got[1] != CodebaseCreatesCycle || got[2] != CodebaseReversesDirection || listed.Account().BoundariesOmitted != 1 {
+		t.Fatalf("first %d kinds = %v, %+v", maxCodebaseBoundaries, got, listed.Account())
+	}
+}
+
+// Facts whose commit, indexes, counts or closed sets are not valid are left
+// out with their own reason, apart from a review without facts.
 func TestCodebaseFactsThatAreNotConsistentAreLeftOut(t *testing.T) {
 	if a := NewContextCodebase(nil, maxCodebaseBytes).Account(); a.Included || a.Reason != ContextCodebaseUnavailable {
 		t.Fatalf("no facts: %+v", a)
 	}
 	for name, mutate := range map[string]func(*CodebaseFacts){
-		"short commit":         func(f *CodebaseFacts) { f.BaseCommit = "abc" },
-		"edge to no module":    func(f *CodebaseFacts) { f.Edges[0].To = 5 },
-		"edge to itself":       func(f *CodebaseFacts) { f.Edges[0].To = 0 },
-		"owner past the table": func(f *CodebaseFacts) { f.Modules[0].Owners = []int{2} },
-		"unsorted owners":      func(f *CodebaseFacts) { f.Modules[0].Owners = []int{1, 0} },
-		"empty root":           func(f *CodebaseFacts) { f.Modules[0].Root = " " },
-		"unknown rule":         func(f *CodebaseFacts) { f.Rules = []string{"layering"} },
-		"unknown kind":         func(f *CodebaseFacts) { f.Change.Boundaries[0].Kind = "suspicious" },
-		"rule on a new edge":   func(f *CodebaseFacts) { f.Change.Boundaries[0].Kind = CodebaseNewModuleEdge },
-		"new edge in a module": func(f *CodebaseFacts) {
-			f.Change.Boundaries[0].Kind, f.Change.Boundaries[0].Rule, f.Change.Boundaries[0].To = CodebaseNewModuleEdge, "", 0
-		},
-		"file in no module":     func(f *CodebaseFacts) { f.Change.Files[0].Module = 9 },
-		"language not a token":  func(f *CodebaseFacts) { f.Modules[0].Languages = []string{"Go Lang"} },
-		"boundary on line zero": func(f *CodebaseFacts) { f.Change.Boundaries[0].Line = 0 },
-		"empty import":          func(f *CodebaseFacts) { f.Change.Boundaries[0].Import = "" },
+		"short commit":             func(f *CodebaseFacts) { f.BaseCommit = "abc" },
+		"edge to no module":        func(f *CodebaseFacts) { f.Edges[0].To = 5 },
+		"edge to itself":           func(f *CodebaseFacts) { f.Edges[0].To = 0 },
+		"owner past the table":     func(f *CodebaseFacts) { f.Modules[0].Owners = []int{2} },
+		"unsorted owners":          func(f *CodebaseFacts) { f.Modules[0].Owners = []int{1, 0} },
+		"unknown rule":             func(f *CodebaseFacts) { f.Rules = []string{"layering"} },
+		"unknown incomplete token": func(f *CodebaseFacts) { f.Complete, f.Incomplete = false, []string{"guess"} },
+		"complete yet incomplete":  func(f *CodebaseFacts) { f.Incomplete = []string{"module_limit"} },
+		"file in no module":        func(f *CodebaseFacts) { f.Change.Files[0].Module = 9 },
+		"boundary to no module":    func(f *CodebaseFacts) { f.Change.Boundaries[0].To = 9 },
+		"negative count":           func(f *CodebaseFacts) { f.Change.FilesNotListed = -1 },
 	} {
 		facts := codebaseFacts()
 		mutate(facts)
-		if a := NewContextCodebase(facts, maxCodebaseBytes).Account(); a.Included || a.Reason != ContextCodebaseUnavailable {
+		if a := NewContextCodebase(facts, maxCodebaseBytes).Account(); a.Included || a.Reason != ContextCodebaseInconsistent {
 			t.Errorf("%s: %+v", name, a)
 		}
 	}
-	// Repository text is bounded and printable; a rule may stay within one
-	// module.
+}
+
+// One bad entry does not drop the facts: it is skipped and counted, and the
+// account names inconsistent facts. A module skipped takes its edges and
+// boundaries with it and leaves its files without a module.
+func TestCodebaseSkipsAndCountsABadEntry(t *testing.T) {
+	for name, test := range map[string]struct {
+		mutate                                 func(*CodebaseFacts)
+		modules, files, boundaries, newModules int
+	}{
+		"root that cleaning changes":  {func(f *CodebaseFacts) { f.Modules[0].Root = "app\x1b[2J" }, 1, 2, 0, 1},
+		"blank root":                  {func(f *CodebaseFacts) { f.Modules[0].Root = " " }, 1, 2, 0, 1},
+		"unknown language":            {func(f *CodebaseFacts) { f.Modules[0].Languages = []string{"Go Lang"} }, 1, 2, 0, 1},
+		"path that cleaning changes":  {func(f *CodebaseFacts) { f.Change.Files[0].Path = "app/main‮.go" }, 2, 1, 1, 1},
+		"new root that cleaning changes": {func(f *CodebaseFacts) { f.Change.NewModules[0] = "tools\n" }, 2, 2, 1, 0},
+		"owner that cleaning changes": {func(f *CodebaseFacts) { f.Owners[0] = "@app\x00" }, 2, 2, 1, 1},
+		"unknown kind":                {func(f *CodebaseFacts) { f.Change.Boundaries[0].Kind = "suspicious" }, 2, 2, 0, 1},
+		"rule on a new edge":          {func(f *CodebaseFacts) { f.Change.Boundaries[0].Kind = CodebaseNewModuleEdge }, 2, 2, 0, 1},
+		"new edge in a module": {func(f *CodebaseFacts) {
+			f.Change.Boundaries[0].Kind, f.Change.Boundaries[0].Rule, f.Change.Boundaries[0].To = CodebaseNewModuleEdge, "", 0
+		}, 2, 2, 0, 1},
+		"boundary on line zero":           {func(f *CodebaseFacts) { f.Change.Boundaries[0].Line = 0 }, 2, 2, 0, 1},
+		"boundary past the line bound":    {func(f *CodebaseFacts) { f.Change.Boundaries[0].Line = maxCandidateSourceLine + 1 }, 2, 2, 0, 1},
+		"empty import":                    {func(f *CodebaseFacts) { f.Change.Boundaries[0].Import = "" }, 2, 2, 0, 1},
+		"import that cleaning changes":    {func(f *CodebaseFacts) { f.Change.Boundaries[0].Import = " example.com/lib" }, 2, 2, 0, 1},
+	} {
+		facts := codebaseFacts()
+		test.mutate(facts)
+		codebase := NewContextCodebase(facts, maxCodebaseBytes)
+		a, w := codebase.Account(), codebase.wire
+		if !a.Included || !a.Inconsistent || a.Reason != "" || a.Modules != test.modules || a.Files != test.files || a.Boundaries != test.boundaries || len(w.Change.NewModules) != test.newModules ||
+			a.ModulesOmitted != 2-test.modules || a.FilesOmitted != 2-test.files || a.BoundariesOmitted != 1-test.boundaries || !validCodebaseWire(w) {
+			t.Errorf("%s: %+v", name, a)
+		}
+		encoded, _ := json.Marshal(w)
+		if bytes.ContainsAny(encoded, "\x1b‮") || bytes.Contains(encoded, []byte(`\u001b`)) || bytes.Contains(encoded, []byte(`\u0000`)) {
+			t.Errorf("%s: a skipped text reached the object: %s", name, encoded)
+		}
+	}
+	// A rule may stay within one module.
 	facts := codebaseFacts()
-	facts.Modules[0].Root = "app\x1b[2J"
 	facts.Change.Boundaries[0].To = 0
-	codebase := mustCodebase(t, facts, maxCodebaseBytes)
-	if root := codebase.wire.Overview.Modules[0].Root; strings.ContainsRune(root, 0x1b) || !strings.HasPrefix(root, "app") {
-		t.Fatalf("root = %q", root)
+	if a := mustCodebase(t, facts, maxCodebaseBytes).Account(); a.Boundaries != 1 || a.Inconsistent {
+		t.Fatalf("a rule within one module: %+v", a)
 	}
 }
 
@@ -300,9 +399,23 @@ func TestRecordedCodebaseIsCheckedOnReadback(t *testing.T) {
 		"missing module list":       func(w *codebaseWire) { w.Overview.Modules = nil },
 		"negative omitted count":    func(w *codebaseWire) { w.Overview.ModulesOmitted = -1 },
 		"too many files": func(w *codebaseWire) {
-			for len(w.Change.Files) <= maxCodebaseFiles {
+			for len(w.Change.Files) <= MaxCodebaseFiles {
 				w.Change.Files = append(w.Change.Files, codebaseFileWire{Path: "x.go"})
 			}
+		},
+		"signed new module ID":         func(w *codebaseWire) { w.Change.NewModules[0].ID = "m+3" },
+		"negative new module ID":       func(w *codebaseWire) { w.Change.NewModules[0].ID = "m-1" },
+		"new module ID with a space":   func(w *codebaseWire) { w.Change.NewModules[0].ID = "m 3" },
+		"unknown language":             func(w *codebaseWire) { w.Overview.Modules[0].Languages = []string{"cobol"} },
+		"repeated language":            func(w *codebaseWire) { w.Overview.Modules[0].Languages = []string{"go", "go"} },
+		"unknown incomplete token":     func(w *codebaseWire) { w.Overview.Complete, w.Overview.Incomplete = false, []string{"guess"} },
+		"unsorted incomplete tokens":   func(w *codebaseWire) { w.Overview.Complete, w.Overview.Incomplete = false, []string{"module_limit", "edge_limit"} },
+		"complete with a reason":       func(w *codebaseWire) { w.Overview.Incomplete = []string{"module_limit"} },
+		"incomplete without a reason":  func(w *codebaseWire) { w.Overview.Complete = false },
+		"unexamined files yet complete": func(w *codebaseWire) { w.Change.FilesNotExamined = 1 },
+		"boundaries out of kind order": func(w *codebaseWire) {
+			edge := codebaseBoundaryWire{Path: "app/main.go", Line: 2, Import: "example.com/lib", From: "m1", To: "m2", Kind: CodebaseNewModuleEdge}
+			w.Change.Boundaries = append([]codebaseBoundaryWire{edge}, w.Change.Boundaries...)
 		},
 	} {
 		value := wire
@@ -314,6 +427,150 @@ func TestRecordedCodebaseIsCheckedOnReadback(t *testing.T) {
 	}
 	if readback(wire) != nil {
 		t.Fatal("the untouched context does not read back")
+	}
+	// An incomplete change with files not examined reads back.
+	value := wire
+	value.Codebase = clone()
+	value.Codebase.Change.Complete, value.Codebase.Change.FilesNotExamined = false, 2
+	if err := readback(value); err != nil {
+		t.Fatalf("files not examined: %v", err)
+	}
+}
+
+// Each kind of boundary evidence passes review validation on its own, the
+// kinds the index names being these four.
+func TestEachCodebaseKindReadsBack(t *testing.T) {
+	for _, kind := range codebaseKinds {
+		facts := codebaseFacts()
+		if kind != CodebaseViolatesRule {
+			facts.Change.Boundaries[0].Kind, facts.Change.Boundaries[0].Rule = kind, ""
+		}
+		generation, payload := codebasePacket(t, facts)
+		_, _, snapshot, _, _ := contextPacketFixture(t, "line ten\n")
+		if err := ValidateContextPacketRequest(payload, generation.Identity(), generation.ReviewScopeIdentity(), generation.MemoryScopeIdentity(), generation.MemoryIdentity(), snapshot, generation.EvidenceItems()); err != nil {
+			t.Errorf("%s: %v", kind, err)
+		}
+		if !bytes.Contains(payload, []byte(`"kind":"`+kind+`"`)) {
+			t.Errorf("%s: the boundary is not in the request", kind)
+		}
+	}
+}
+
+// The codebase object takes only the fields the packet and the candidates
+// of its verification request leave: with every source the selection allows,
+// sixteen stated intent commits and check runs at their field bound, the
+// object is cut to the room left, the generation request keeps room for the
+// candidates, and the verification request with sixteen candidates stays
+// within the secret scan's bound.
+func TestCodebaseYieldsToTheFieldsOfBothRequests(t *testing.T) {
+	reviewScope, memoryScope, _, _, retrieval := contextPacketFixture(t, "line ten\n")
+	var ranges []evidence.SourceRange
+	var sources []ContextSource
+	for i := 1; i <= maxSelectedContextSources; i++ {
+		content := fmt.Sprintf("line %d\n", i)
+		sourceRange, _ := evidence.NewSourceRange(fmt.Sprintf("internal/f%02d.go", i), 10, 10)
+		digest := sha256.Sum256([]byte(content))
+		item, err := evidence.NewEvidenceItem(fmt.Sprintf("source-%d", i), evidence.EvidenceKindSource, hex.EncodeToString(digest[:]), sourceRange)
+		if err != nil {
+			t.Fatal(err)
+		}
+		source, err := NewContextSource(ContextStageChangedHunk, memory.TaintRepositoryControlled, item, []byte(content))
+		if err != nil {
+			t.Fatal(err)
+		}
+		ranges, sources = append(ranges, sourceRange), append(sources, source)
+	}
+	snapshot, err := NewReviewSnapshot("workspace", strings.Repeat("b", 64), ranges)
+	if err != nil {
+		t.Fatal(err)
+	}
+	limits, _ := NewContextLimits(1<<20, 5)
+	packet, err := NewContextPacket(reviewScope, memoryScope, snapshot, ContextTaskCandidateGeneration, sources, retrieval, limits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	messages := make([]string, maxStatedIntentCommits)
+	for i := range messages {
+		messages[i] = fmt.Sprintf("fix: change %d\n", i)
+	}
+	if packet, err = packet.WithStatedIntent(mustStatedIntent(t, messages...)); err != nil {
+		t.Fatal(err)
+	}
+	runs := []CheckRun{{Name: "unit", State: CheckRunRan, Tests: 100, Regressions: checkRunTestIDs("r.", maxCheckRunListIDs), NewFailures: checkRunTestIDs("n.", maxCheckRunListIDs)}}
+	for len(runs) < maxCheckRuns {
+		runs = append(runs, CheckRun{Name: fmt.Sprintf("check %d", len(runs)), State: CheckRunCouldNotRun, Reason: "missing tool"})
+	}
+	if packet, err = packet.WithCheckRuns(mustCheckRuns(t, runs...)); err != nil {
+		t.Fatal(err)
+	}
+	fields := func(request provider.Request) int {
+		t.Helper()
+		document, err := parseSanitizableRequest(request, packet.ReviewScopeIdentity())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(document.fields)
+	}
+	plain, err := packet.ProviderRequest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	room := packet.CodebaseFieldRoom()
+	if room != maximumSanitizedFields-fields(plain)-maxVerificationCandidateFields || room >= maxCodebaseFields {
+		t.Fatalf("room %d beside %d fields", room, fields(plain))
+	}
+
+	facts := &CodebaseFacts{BaseCommit: strings.Repeat("d", 40), Complete: true, Change: CodebaseChange{Complete: true}}
+	for i := 0; i < 40; i++ {
+		facts.Modules = append(facts.Modules, CodebaseModule{Root: fmt.Sprintf("m%02d", i), Files: 1})
+	}
+	for i := 0; i < MaxCodebaseFiles; i++ {
+		facts.Change.Files = append(facts.Change.Files, CodebaseFile{Path: fmt.Sprintf("m%02d/x.go", i), Module: i})
+	}
+	for i := 0; i < maxCodebaseBoundaries; i++ {
+		facts.Change.Boundaries = append(facts.Change.Boundaries, CodebaseBoundary{Path: fmt.Sprintf("m%02d/x.go", i), Line: 1, Import: "example.com/next", From: i, To: i + 1, Kind: CodebaseNewModuleEdge})
+	}
+	whole := mustCodebase(t, facts, maxCodebaseBytes)
+	codebase := whole.Within(room)
+	if a := codebase.Account(); !a.Included || !a.FieldBound || codebaseFields(codebase.wire) > room || codebaseFields(whole.wire) <= room {
+		t.Fatalf("account %+v with %d fields in room for %d", a, codebaseFields(codebase.wire), room)
+	}
+	bound, err := packet.WithCodebase(codebase)
+	if err != nil {
+		t.Fatal(err)
+	}
+	generation, err := bound.ProviderRequest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := fields(generation); got > maximumSanitizedFields-maxVerificationCandidateFields {
+		t.Fatalf("the generation request has %d fields", got)
+	}
+
+	var candidates []string
+	for i := 1; i <= maxCandidateFindings; i++ {
+		candidates = append(candidates, fmt.Sprintf(`{"title":"Candidate %d","claim":"Line %d may be wrong.","severity_hint":"medium","source_range":{"source_id":"source-%d","start_line":10,"end_line":10},"evidence_ids":["source-%d"]}`, i, i, i, i))
+	}
+	document := `{"schema_version":1,"candidates":[` + strings.Join(candidates, ",") + `]}`
+	part, _ := provider.NewResponsePart(provider.ResponsePartStructuredData, "application/json", []byte(document))
+	response, _ := provider.NewResponse(provider.CapabilityReviewV1, provider.ResponseFinishStop, []provider.ResponsePart{part}, provider.NewUnknownRouteTokenUsage())
+	batch, err := ParseCandidateBatch(response, snapshot, bound.EvidenceItems())
+	if err != nil {
+		t.Fatal(err)
+	}
+	verification, err := NewVerificationContextPacket(bound, batch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request, err := verification.ProviderRequest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := fields(request); got > maximumSanitizedFields {
+		t.Fatalf("the verification request has %d fields", got)
+	}
+	if err := ValidateVerificationModelRequest(request, bound.ReviewScopeIdentity()); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -349,6 +606,36 @@ func TestCodebaseManifestAccountMatchesTheObject(t *testing.T) {
 	other.Modules++
 	if _, err := bound.WithContextManifest(spec(other)); err == nil {
 		t.Fatal("an account that does not match the object was recorded")
+	}
+	for name, account := range map[string]ContextCodebaseAccount{
+		"a cause without an omission":       func() ContextCodebaseAccount { a := codebase.Account(); a.ByteBudget = true; return a }(),
+		"an evidence cap without omissions": func() ContextCodebaseAccount { a := codebase.Account(); a.EvidenceCap = true; return a }(),
+		"a reason on an included object":    func() ContextCodebaseAccount { a := codebase.Account(); a.Reason = ContextCodebaseBudget; return a }(),
+	} {
+		if _, err := bound.WithContextManifest(spec(account)); err == nil {
+			t.Errorf("%s was recorded", name)
+		}
+	}
+	for _, reason := range []string{ContextCodebaseInconsistent, ContextCodebaseBudget, ContextCodebaseFields} {
+		if _, err := generation.WithContextManifest(spec(ContextCodebaseAccount{Reason: reason})); err != nil {
+			t.Errorf("facts left out for %s: %v", reason, err)
+		}
+	}
+	// The causes of an included object's omissions read back.
+	facts := codebaseFacts()
+	facts.Change.BoundariesNotListed = 3
+	facts.Owners[0] = "@app\x1b"
+	capped := mustCodebase(t, facts, maxCodebaseBytes)
+	generation, _ = verificationContextFixture(t)
+	if bound, err = generation.WithCodebase(capped); err != nil {
+		t.Fatal(err)
+	}
+	withManifest, err = bound.WithContextManifest(spec(capped.Account()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summary, err := withManifest.manifestSummary(); err != nil || summary.Codebase == nil || !reflect.DeepEqual(summary.Codebase.OmittedFor(),[]string{CodebaseOmittedEvidenceCap, CodebaseOmittedInconsistent}) {
+		t.Fatalf("summary = %+v, %v", summary.Codebase, err)
 	}
 }
 

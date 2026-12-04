@@ -191,8 +191,43 @@ func TestIndexContextCarriesTheCodebaseFacts(t *testing.T) {
 	// goes on.
 	plan.Codebase = indexCodebase()
 	plan.Codebase.Edges[0].To = 7
-	if got := renderIndexContext(t, assembleWithIndex(t, fakeIndexSource{plan: plan}, review.DefaultContextBudget())); !strings.HasSuffix(got, "codebase left out codebase_unavailable\n") {
+	if got := renderIndexContext(t, assembleWithIndex(t, fakeIndexSource{plan: plan}, review.DefaultContextBudget())); !strings.HasSuffix(got, "codebase left out codebase_inconsistent\n") {
 		t.Fatalf("inconsistent facts:\n%s", got)
+	}
+}
+
+// A change that fills the budget keeps its changed hunk: when the request
+// is over the ceiling, the codebase facts give way first.
+func TestCodebaseFactsGiveWayToTheChangedCode(t *testing.T) {
+	plan := indexPlan()
+	plan.Items = nil
+	budget := review.ContextBudget{Basis: review.ContextBudgetRouteWindow, RouteContextTokens: 1_000_000, OutputTokens: 1, CeilingTokens: 200_000}
+	bare := assembleWithIndex(t, fakeIndexSource{plan: plan}, budget)
+	if bare.failure != 0 {
+		t.Fatalf("assembly failed: %s", bare.failure)
+	}
+	// Room for the request without the facts and a hundred tokens more,
+	// fewer than the smallest codebase object takes.
+	budget.CeilingTokens = uint32(budget.Estimate(bare.request) + 100)
+	plan.Codebase = indexCodebase()
+	filled := assembleWithIndex(t, fakeIndexSource{plan: plan}, budget)
+	if filled.failure != 0 {
+		t.Fatalf("assembly failed: %s", filled.failure)
+	}
+	if got := budget.Estimate(filled.request); got > uint64(budget.CeilingTokens) {
+		t.Fatalf("request estimated at %d tokens over the %d ceiling", got, budget.CeilingTokens)
+	}
+	summary, err := review.ContextManifestOf(filled.request.Payload())
+	if err != nil || summary.Codebase == nil || summary.Codebase.Included || summary.Codebase.Reason != review.ContextCodebaseBudget {
+		t.Fatalf("codebase account = %+v, %v", summary.Codebase, err)
+	}
+	for _, omitted := range summary.Omitted {
+		if omitted.Reason == review.ContextOmittedPacketBudget {
+			t.Fatalf("a source gave way to the codebase facts: %+v", summary.Omitted)
+		}
+	}
+	if sources, want := filled.assembly.Packet.Sources(), bare.assembly.Packet.Sources(); len(sources) != len(want) || sources[0].Stage() != review.ContextStageChangedHunk {
+		t.Fatalf("%d sources kept of %d", len(sources), len(want))
 	}
 }
 

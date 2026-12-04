@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/georgejieh/open-trestle/internal/evidence"
 	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/open-trestle/repoarch"
 	"github.com/georgejieh/open-trestle/repoindex"
 	"github.com/georgejieh/open-trestle/syntaxanalysis"
 )
@@ -271,6 +273,33 @@ func TestReviewContextPlanCarriesTheCodebaseFacts(t *testing.T) {
 	}
 	if codebase := review.NewContextCodebase(facts, review.DefaultContextBudget().CodebaseBytes()); !codebase.Account().Included {
 		t.Fatalf("the facts do not fit the default budget: %+v", codebase.Account())
+	}
+}
+
+// When a map cannot be built, or building the maps outlasts the facts' own
+// share of the time, the plan goes on as it is without the facts, which the
+// review then records as unavailable.
+func TestReviewContextPlanGoesOnWithoutTheCodebaseFacts(t *testing.T) {
+	repo := newReviewContextRepo(t, manyGoFiles(2, ""), manyGoFiles(2, "+1"))
+	session := repo.open(t)
+	defer func() { reviewCommitMap = commitMap }()
+	for name, build := range map[string]func(context.Context, *indexSession, *repoindex.Graph) (repoarch.Map, error){
+		"unreadable": func(context.Context, *indexSession, *repoindex.Graph) (repoarch.Map, error) {
+			return repoarch.Map{}, errors.New("a file could not be read")
+		},
+		"too slow": func(ctx context.Context, _ *indexSession, _ *repoindex.Graph) (repoarch.Map, error) {
+			<-ctx.Done()
+			return repoarch.Map{}, nil
+		},
+	} {
+		reviewCommitMap = build
+		c, _ := repo.prepare(t, session, time.Minute)
+		ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+		plan, err := c.ContextPlan(ctx, evidence.RepositoryIdentity{}, repo.base, repo.head)
+		cancel()
+		if err != nil || plan.Codebase != nil || plan.State != review.ContextIndexUsed {
+			t.Fatalf("%s: plan = %+v, %v", name, plan, err)
+		}
 	}
 }
 

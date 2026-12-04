@@ -2,6 +2,7 @@ package review
 
 import (
 	"encoding/json"
+	"math"
 	"slices"
 	"strconv"
 )
@@ -22,44 +23,73 @@ const (
 
 	// maxCodebaseBytes bounds the encoded object.
 	maxCodebaseBytes = 24 << 10
-	// maxCodebaseOverviewFields bounds the module roots and owner names of
-	// the overview together; the change lists at most maxCodebaseFiles
-	// files, maxCodebaseBoundaries boundaries and maxCodebaseNewModules
-	// modules the base lacks. Each is a field the secret scan reads, and a
-	// request carries at most 256.
+	// Each module root, owner name, file path, and boundary path and import
+	// is a field the secret scan reads. The overview lists at most
+	// maxCodebaseOverviewFields roots and owner names together; the change
+	// lists at most MaxCodebaseFiles files, maxCodebaseBoundaries boundaries
+	// and maxCodebaseNewModules modules the base lacks.
 	maxCodebaseOverviewFields = 32
-	maxCodebaseFiles          = 8
+	MaxCodebaseFiles          = 8
 	maxCodebaseBoundaries     = 6
 	maxCodebaseNewModules     = 8
+	maxCodebaseFields         = maxCodebaseOverviewFields + MaxCodebaseFiles + maxCodebaseNewModules + 2*maxCodebaseBoundaries
 	maxCodebasePathBytes      = 512
 	maxCodebaseOwnerBytes     = 200
 	maxCodebaseImportBytes    = 300
 	maxCodebaseTokens         = 16
-	maxCodebaseTokenBytes     = 64
 	maxCodebaseCount          = 1 << 24
+	// maxVerificationCandidateFields are the fields the candidates of a
+	// verification request add to those of its generation context; a finding
+	// discussion adds fewer.
+	maxVerificationCandidateFields = 3 * maxCandidateFindings
 )
 
-// Kinds of codebase boundary evidence.
+// Kinds of codebase boundary evidence, in the order the change lists them.
 const (
 	CodebaseViolatesRule      = "violates_rule"
-	CodebaseReversesDirection = "reverses_direction"
 	CodebaseCreatesCycle      = "creates_cycle"
+	CodebaseReversesDirection = "reverses_direction"
 	CodebaseNewModuleEdge     = "new_module_edge"
 )
 
+// The closed sets the facts name: boundary kinds in listing order, and the
+// boundary rules, languages and reasons a map is incomplete as the
+// repository map names them.
 var (
-	codebaseKinds = []string{CodebaseCreatesCycle, CodebaseNewModuleEdge, CodebaseReversesDirection, CodebaseViolatesRule}
-	// CodebaseRules are the boundary rules the facts may name.
-	CodebaseRules = []string{"go_internal", "java_module_exports"}
+	codebaseKinds      = []string{CodebaseViolatesRule, CodebaseCreatesCycle, CodebaseReversesDirection, CodebaseNewModuleEdge}
+	codebaseRules      = []string{"go_internal", "java_module_exports"}
+	codebaseLanguages  = []string{"c", "cpp", "csharp", "go", "html", "java", "javascript", "php", "python", "ruby", "rust", "swift", "tsx", "typescript"}
+	codebaseIncomplete = []string{"area_limit", "breach_limit", "cycle_limit", "edge_limit", "ignore_file_not_read", "ignore_pattern_skipped", "ignore_rule_limit", "index_incomplete",
+		"module_info_not_read", "module_limit", "owner_rule_limit", "owners_file_not_read", "owners_pattern_skipped", "package_limit", "pattern_work_limit"}
 )
 
 // Reasons a context manifest records for codebase facts left out:
-// ContextCodebaseBudget for facts the object's byte or field bound left out,
-// ContextCodebaseUnavailable for a review without facts.
+// ContextCodebaseUnavailable for a review without facts,
+// ContextCodebaseInconsistent for facts whose commit, indexes, counts or
+// closed tokens are not valid, and ContextCodebaseBudget or
+// ContextCodebaseFields when no file or boundary of the change fits the
+// object's byte bound or the fields the secret scan has room for.
 const (
-	ContextCodebaseBudget      = "codebase_budget"
-	ContextCodebaseUnavailable = "codebase_unavailable"
+	ContextCodebaseUnavailable  = "codebase_unavailable"
+	ContextCodebaseInconsistent = "codebase_inconsistent"
+	ContextCodebaseBudget       = "codebase_budget"
+	ContextCodebaseFields       = "codebase_fields"
 )
+
+var codebaseLeftOutReasons = []string{ContextCodebaseBudget, ContextCodebaseFields, ContextCodebaseInconsistent, ContextCodebaseUnavailable}
+
+// Causes an account names for what an included object left out: its byte
+// bound, its bound on the fields the secret scan reads, the cap on the
+// boundary evidence the index lists, and entries skipped because their
+// repository text would change under cleaning or their module was skipped.
+const (
+	CodebaseOmittedByteBudget   = "byte_budget"
+	CodebaseOmittedEvidenceCap  = "evidence_cap"
+	CodebaseOmittedFieldBound   = "field_bound"
+	CodebaseOmittedInconsistent = "inconsistent_facts"
+)
+
+var codebaseOmissionCauses = []string{CodebaseOmittedByteBudget, CodebaseOmittedEvidenceCap, CodebaseOmittedFieldBound, CodebaseOmittedInconsistent}
 
 // CodebaseFacts are the codebase facts of one change. Modules are those of
 // the base commit in root order; a module index past them names
@@ -95,13 +125,19 @@ type CodebaseEdge struct {
 }
 
 // CodebaseChange is the part of the facts the change decides. Complete is
-// false when the head map left something out or boundary evidence was cut.
+// false when the head map left something out or a changed file's diff was
+// approximate, so that the imports it adds were not examined;
+// FilesNotExamined counts those files.
 type CodebaseChange struct {
-	Complete   bool
-	Files      []CodebaseFile
-	NewModules []string
-	Boundaries []CodebaseBoundary
-	// BoundariesNotListed counts the evidence the facts left out.
+	Complete bool
+	Files    []CodebaseFile
+	// FilesNotListed counts the changed files past the first
+	// MaxCodebaseFiles, which the facts do not place.
+	FilesNotListed   int
+	FilesNotExamined int
+	NewModules       []string
+	Boundaries       []CodebaseBoundary
+	// BoundariesNotListed counts the evidence past the cap of the index.
 	BoundariesNotListed int
 }
 
@@ -125,24 +161,49 @@ type CodebaseBoundary struct {
 }
 
 // ContextCodebase is a packet's codebase object fitted to its bounds, with
-// the account of what it carries and leaves out.
+// the account of what it carries and leaves out, and the facts it was
+// fitted from.
 type ContextCodebase struct {
-	wire    *codebaseWire
-	account ContextCodebaseAccount
+	wire     *codebaseWire
+	account  ContextCodebaseAccount
+	facts    CodebaseFacts
+	skipped  codebaseSkipped
+	maxBytes int
 }
 
 // ContextCodebaseAccount is what a context manifest records of the codebase
-// object. Included is false when the object was left out, for Reason.
-// Otherwise Reason is ContextCodebaseBudget when the bounds left part of the
-// facts out, as the omitted counts say.
+// object. Included is false when the object was left out, for Reason. An
+// included object has no Reason; ByteBudget, FieldBound, EvidenceCap and
+// Inconsistent name the causes of what it left out.
 type ContextCodebaseAccount struct {
-	Included                      bool
-	Reason                        string
-	Complete                      bool
-	Modules, ModulesOmitted       int
-	Files, FilesOmitted           int
-	Boundaries, BoundariesOmitted int
+	Included                                          bool
+	Reason                                            string
+	Complete                                          bool
+	Modules, ModulesOmitted                           int
+	Files, FilesOmitted                               int
+	Boundaries, BoundariesOmitted                     int
+	ByteBudget, FieldBound, EvidenceCap, Inconsistent bool
 }
+
+// OmittedFor returns the causes the account names, in token order.
+func (a ContextCodebaseAccount) OmittedFor() []string {
+	var out []string
+	for i, named := range []bool{a.ByteBudget, a.EvidenceCap, a.FieldBound, a.Inconsistent} {
+		if named {
+			out = append(out, codebaseOmissionCauses[i])
+		}
+	}
+	return out
+}
+
+// codebaseSkipped counts the entries cleaning skipped: base modules, changed
+// files and boundaries, and other entries, owners and modules the base
+// lacks.
+type codebaseSkipped struct {
+	modules, files, boundaries, other int
+}
+
+func (s codebaseSkipped) any() bool { return s.modules+s.files+s.boundaries+s.other > 0 }
 
 // Account returns what the object carries and leaves out.
 func (c ContextCodebase) Account() ContextCodebaseAccount { return c.account }
@@ -161,133 +222,263 @@ func (b ContextBudget) CodebaseBytes() int {
 	return min(int(b.MaxSourceBytes()/10), maxCodebaseBytes)
 }
 
-// NewContextCodebase fits facts to maxBytes and the field bounds. The change
-// lists its first files and boundaries up to their bounds and counts the
-// rest. The overview keeps every module when it fits; otherwise it drops
-// modules by their distance over import edges from the modules the change
-// names, the farthest first, and lists only the owners the kept modules and
-// files name. Without facts, with facts that are not valid, or when the
-// modules the change names do not fit, the object is left out.
+// NewContextCodebase fits facts to maxBytes and the object's field bounds.
+// The change lists its files and boundaries up to their bounds, rule
+// violations first, and counts the rest. The overview keeps every module
+// when they fit; otherwise it drops modules by their distance over import
+// edges from the modules the change names, the farthest first, and lists
+// only the owners the kept modules and files name. When even the change's
+// own modules do not fit, the change lists fewer files, then fewer
+// boundaries. An entry whose repository text would change under cleaning
+// is skipped and counted. Without facts, with facts that are not
+// consistent, or when no file or boundary of the change fits, the object is
+// left out.
 func NewContextCodebase(facts *CodebaseFacts, maxBytes int) ContextCodebase {
-	leftOut := func(reason string) ContextCodebase {
-		return ContextCodebase{account: ContextCodebaseAccount{Reason: reason}}
-	}
 	if facts == nil {
-		return leftOut(ContextCodebaseUnavailable)
+		return ContextCodebase{account: ContextCodebaseAccount{Reason: ContextCodebaseUnavailable}}
 	}
-	f, ok := facts.cleaned()
+	f, skipped, ok := facts.cleaned()
 	if !ok {
-		return leftOut(ContextCodebaseUnavailable)
+		return ContextCodebase{account: ContextCodebaseAccount{Reason: ContextCodebaseInconsistent}}
 	}
-	maxBytes = min(maxBytes, maxCodebaseBytes)
-	change, named, owners := f.changeWire()
-	order := f.nearestFirst(named)
-	build := func(n int) *codebaseWire { return f.wire(order[:n], n < len(order), change, owners) }
-	fits := func(w *codebaseWire) bool {
-		return codebaseWireBytes(w) <= maxBytes && len(w.Overview.Modules)+len(w.Overview.Owners) <= maxCodebaseOverviewFields
+	c := ContextCodebase{facts: f, skipped: skipped, maxBytes: max(0, min(maxBytes, maxCodebaseBytes))}
+	return c.fitted(c.maxBytes, maxCodebaseFields)
+}
+
+// Within returns the object fitted to at most maxFields scanned fields and
+// no more bytes than it has: it is cut further, or left out with
+// ContextCodebaseFields.
+func (c ContextCodebase) Within(maxFields int) ContextCodebase {
+	if c.wire == nil || codebaseFields(c.wire) <= maxFields {
+		return c
 	}
-	wire := build(len(order))
-	if !fits(wire) {
-		low, high := len(named), len(order)-1
-		if low > high || !fits(build(low)) {
-			return leftOut(ContextCodebaseBudget)
+	return c.fitted(c.Bytes(), maxFields)
+}
+
+// fitted fits the facts to maxBytes and maxFields. A cause the account names
+// is a bound the whole facts exceed: c.maxBytes for the byte bound, the
+// field bounds otherwise.
+func (c ContextCodebase) fitted(maxBytes, maxFields int) ContextCodebase {
+	f, skipped := c.facts, c.skipped
+	value := ContextCodebase{facts: f, skipped: skipped, maxBytes: c.maxBytes}
+	w := f.fit(skipped, maxBytes, maxFields)
+	if w == nil {
+		value.account.Reason = ContextCodebaseBudget
+		if f.fit(skipped, maxBytes, maxCodebaseFields) != nil {
+			value.account.Reason = ContextCodebaseFields
 		}
-		for low < high {
-			mid := (low + high + 1) / 2
-			if fits(build(mid)) {
-				low = mid
-			} else {
-				high = mid - 1
-			}
-		}
-		wire = build(low)
+		return value
 	}
-	if !validCodebaseWire(wire) {
-		return leftOut(ContextCodebaseUnavailable)
+	if !validCodebaseWire(w) {
+		return ContextCodebase{account: ContextCodebaseAccount{Reason: ContextCodebaseInconsistent}}
 	}
-	return ContextCodebase{wire: wire, account: codebaseAccount(wire)}
+	a := codebaseAccount(w)
+	a.EvidenceCap, a.Inconsistent = f.Change.BoundariesNotListed > 0, skipped.any()
+	// What the facts count as not listed before any bound.
+	counted := skipped.modules + skipped.files + skipped.boundaries + f.Change.FilesNotListed + f.Change.BoundariesNotListed
+	if codebaseOmitted(w) > counted || f.Change.FilesNotListed > 0 {
+		whole := codebaseOmitted(f.fit(skipped, math.MaxInt, math.MaxInt))
+		a.ByteBudget = codebaseOmitted(f.fit(skipped, c.maxBytes, math.MaxInt)) > whole
+		a.FieldBound = whole > counted || f.Change.FilesNotListed > 0 || codebaseOmitted(f.fit(skipped, math.MaxInt, maxFields)) > whole
+	}
+	value.wire, value.account = w, a
+	return value
+}
+
+// CodebaseFieldRoom is the most scanned fields a codebase object may add to
+// the packet: what the secret scan's bound leaves after the packet's own
+// fields and the candidate fields of its verification request.
+func (p ContextPacket) CodebaseFieldRoom() int {
+	sources, omissions, memory := contextSourceWireValues(p.sources), contextSourceOmissionWireValues(p.sourceOmissions), contextMemoryWireValue(p.retrieval)
+	fields := appendContextFieldReferences(nil, &sources, &omissions, &memory, contextMemoryWireValues(p.additionalRetrievals))
+	fields = appendStatedIntentFieldReferences(fields, p.statedIntent.wire())
+	fields = appendCheckRunsFieldReferences(fields, p.checkRuns.wire())
+	return maximumSanitizedFields - len(fields) - maxVerificationCandidateFields
 }
 
 func codebaseAccount(w *codebaseWire) ContextCodebaseAccount {
-	a := ContextCodebaseAccount{Included: true, Complete: w.Overview.Complete && w.Change.Complete,
+	return ContextCodebaseAccount{Included: true, Complete: w.Overview.Complete && w.Change.Complete,
 		Modules: len(w.Overview.Modules), ModulesOmitted: w.Overview.ModulesOmitted,
 		Files: len(w.Change.Files), FilesOmitted: w.Change.FilesNotListed,
 		Boundaries: len(w.Change.Boundaries), BoundariesOmitted: w.Change.BoundariesNotListed}
-	if a.ModulesOmitted+a.FilesOmitted+a.BoundariesOmitted > 0 {
-		a.Reason = ContextCodebaseBudget
-	}
-	return a
 }
 
-// cleaned returns a copy whose repository text is bounded and printable, or
-// false when the facts are not consistent.
-func (f *CodebaseFacts) cleaned() (CodebaseFacts, bool) {
-	modules := len(f.Modules) + len(f.Change.NewModules)
-	text := func(value string, limit int) (string, bool) {
-		cleaned := checkRunText(value, limit)
-		return cleaned, cleaned != ""
+// codebaseOmitted counts what an object leaves out; nil leaves out all.
+func codebaseOmitted(w *codebaseWire) int {
+	if w == nil {
+		return math.MaxInt
 	}
-	owners := func(values []int) bool {
-		for i, o := range values {
-			if o < 0 || o >= len(f.Owners) || i > 0 && values[i-1] >= o {
+	return w.Overview.ModulesOmitted + w.Change.FilesNotListed + w.Change.BoundariesNotListed
+}
+
+// codebaseFields counts the fields of an object the secret scan reads.
+func codebaseFields(w *codebaseWire) int {
+	return len(w.Overview.Modules) + len(w.Overview.Owners) + len(w.Change.Files) + len(w.Change.NewModules) + 2*len(w.Change.Boundaries)
+}
+
+// cleaned returns a copy without the entries whose repository text would
+// change under cleaning, with indexes renumbered and boundaries in listing
+// order, and what it skipped; it returns false when the commit, an index, a
+// count or a closed token is not valid. A module left out leaves its edges
+// and boundaries out, and its files without a module.
+func (f *CodebaseFacts) cleaned() (CodebaseFacts, codebaseSkipped, bool) {
+	modules := len(f.Modules) + len(f.Change.NewModules)
+	indexes := func(values []int, n int) bool {
+		for i, v := range values {
+			if v < 0 || v >= n || i > 0 && values[i-1] >= v {
 				return false
 			}
 		}
 		return true
 	}
-	if !validIntentCommitID(f.BaseCommit) || !validCodebaseTokens(f.Incomplete) || !validCodebaseRules(f.Rules) || f.Change.BoundariesNotListed < 0 || f.Change.BoundariesNotListed > maxCodebaseCount {
-		return CodebaseFacts{}, false
-	}
-	value := CodebaseFacts{BaseCommit: f.BaseCommit, Complete: f.Complete, Incomplete: slices.Clone(f.Incomplete), Rules: slices.Clone(f.Rules), Edges: slices.Clone(f.Edges),
-		Change: CodebaseChange{Complete: f.Change.Complete, BoundariesNotListed: f.Change.BoundariesNotListed}}
-	var ok bool
-	for _, owner := range f.Owners {
-		if owner, ok = text(owner, maxCodebaseOwnerBytes); !ok {
-			return CodebaseFacts{}, false
-		}
-		value.Owners = append(value.Owners, owner)
+	if !validIntentCommitID(f.BaseCommit) || !validCodebaseIncomplete(f.Incomplete) || !validCodebaseRules(f.Rules) ||
+		!validCodebaseCount(f.Change.FilesNotListed) || !validCodebaseCount(f.Change.FilesNotExamined) || !validCodebaseCount(f.Change.BoundariesNotListed) {
+		return CodebaseFacts{}, codebaseSkipped{}, false
 	}
 	for _, m := range f.Modules {
-		if m.Root, ok = text(m.Root, maxCodebasePathBytes); !ok || !validCodebaseCount(m.Level) || !validCodebaseCount(m.Files) || len(m.Languages) > maxCodebaseTokens || !validCodebaseTokens(m.Languages) || !owners(m.Owners) {
-			return CodebaseFacts{}, false
+		if !validCodebaseCount(m.Level) || !validCodebaseCount(m.Files) || !indexes(m.Owners, len(f.Owners)) {
+			return CodebaseFacts{}, codebaseSkipped{}, false
 		}
-		m.Languages, m.Owners = slices.Clone(m.Languages), slices.Clone(m.Owners)
-		value.Modules = append(value.Modules, m)
 	}
 	for _, e := range f.Edges {
 		if e.From < 0 || e.From >= len(f.Modules) || e.To < 0 || e.To >= len(f.Modules) || e.From == e.To || e.Imports < 1 || e.Imports > maxCodebaseCount {
-			return CodebaseFacts{}, false
+			return CodebaseFacts{}, codebaseSkipped{}, false
 		}
-	}
-	for _, root := range f.Change.NewModules {
-		if root, ok = text(root, maxCodebasePathBytes); !ok {
-			return CodebaseFacts{}, false
-		}
-		value.Change.NewModules = append(value.Change.NewModules, root)
 	}
 	for _, file := range f.Change.Files {
-		if file.Path, ok = text(file.Path, maxCodebasePathBytes); !ok || file.Module < -1 || file.Module >= modules || !owners(file.Owners) {
-			return CodebaseFacts{}, false
+		if file.Module < -1 || file.Module >= modules || !indexes(file.Owners, len(f.Owners)) {
+			return CodebaseFacts{}, codebaseSkipped{}, false
 		}
-		file.Owners = slices.Clone(file.Owners)
-		value.Change.Files = append(value.Change.Files, file)
 	}
 	for _, b := range f.Change.Boundaries {
-		b.Path, ok = text(b.Path, maxCodebasePathBytes)
-		valid := ok
-		b.Import, ok = text(b.Import, maxCodebaseImportBytes)
-		if !valid || !ok || b.Line < 1 || b.Line > maxCandidateSourceLine || b.From < 0 || b.From >= modules || b.To < 0 || b.To >= modules || !validCodebaseBoundary(b.Kind, b.Rule, b.From == b.To) {
-			return CodebaseFacts{}, false
+		if b.From < 0 || b.From >= modules || b.To < 0 || b.To >= modules {
+			return CodebaseFacts{}, codebaseSkipped{}, false
 		}
+	}
+
+	var skipped codebaseSkipped
+	value := CodebaseFacts{BaseCommit: f.BaseCommit, Complete: f.Complete, Incomplete: slices.Clone(f.Incomplete), Rules: slices.Clone(f.Rules),
+		Change: CodebaseChange{Complete: f.Change.Complete, FilesNotListed: f.Change.FilesNotListed, FilesNotExamined: f.Change.FilesNotExamined, BoundariesNotListed: f.Change.BoundariesNotListed}}
+	owner := make([]int, len(f.Owners))
+	for i, name := range f.Owners {
+		owner[i] = -1
+		if !validCheckRunText(name, maxCodebaseOwnerBytes) {
+			skipped.other++
+			continue
+		}
+		owner[i] = len(value.Owners)
+		value.Owners = append(value.Owners, name)
+	}
+	owners := func(values []int) []int {
+		var out []int
+		for _, o := range values {
+			if owner[o] >= 0 {
+				out = append(out, owner[o])
+			}
+		}
+		return out
+	}
+	module := make([]int, modules)
+	for i, m := range f.Modules {
+		module[i] = -1
+		if !validCheckRunText(m.Root, maxCodebasePathBytes) || !validCodebaseLanguages(m.Languages) {
+			skipped.modules++
+			continue
+		}
+		module[i] = len(value.Modules)
+		value.Modules = append(value.Modules, CodebaseModule{Root: m.Root, Level: m.Level, Languages: slices.Clone(m.Languages), Files: m.Files, Owners: owners(m.Owners)})
+	}
+	for i, root := range f.Change.NewModules {
+		module[len(f.Modules)+i] = -1
+		if !validCheckRunText(root, maxCodebasePathBytes) {
+			skipped.other++
+			continue
+		}
+		module[len(f.Modules)+i] = len(value.Modules) + len(value.Change.NewModules)
+		value.Change.NewModules = append(value.Change.NewModules, root)
+	}
+	for _, e := range f.Edges {
+		if module[e.From] >= 0 && module[e.To] >= 0 {
+			value.Edges = append(value.Edges, CodebaseEdge{From: module[e.From], To: module[e.To], Imports: e.Imports})
+		}
+	}
+	for _, file := range f.Change.Files {
+		if !validCheckRunText(file.Path, maxCodebasePathBytes) {
+			skipped.files++
+			continue
+		}
+		m := -1
+		if file.Module >= 0 {
+			m = module[file.Module]
+		}
+		value.Change.Files = append(value.Change.Files, CodebaseFile{Path: file.Path, Module: m, Owners: owners(file.Owners)})
+	}
+	for _, b := range f.Change.Boundaries {
+		from, to := module[b.From], module[b.To]
+		if !validCheckRunText(b.Path, maxCodebasePathBytes) || !validCheckRunText(b.Import, maxCodebaseImportBytes) || b.Line < 1 || b.Line > maxCandidateSourceLine ||
+			from < 0 || to < 0 || !validCodebaseBoundary(b.Kind, b.Rule, from == to) {
+			skipped.boundaries++
+			continue
+		}
+		b.From, b.To = from, to
 		value.Change.Boundaries = append(value.Change.Boundaries, b)
 	}
-	return value, true
+	slices.SortStableFunc(value.Change.Boundaries, func(a, b CodebaseBoundary) int {
+		return slices.Index(codebaseKinds, a.Kind) - slices.Index(codebaseKinds, b.Kind)
+	})
+	return value, skipped, true
 }
 
-// changeWire lists the change within its bounds. It returns the base module
-// indexes and the owner indexes the listed files and boundaries name.
-func (f CodebaseFacts) changeWire() (codebaseChangeWire, []int, []int) {
-	w := codebaseChangeWire{Complete: f.Change.Complete, Files: []codebaseFileWire{}, Boundaries: []codebaseBoundaryWire{}, BoundariesNotListed: f.Change.BoundariesNotListed}
+// fit returns the most of the facts within maxBytes and maxFields: every
+// module when they fit, otherwise the modules nearest the change; when even
+// the change's own modules do not fit, fewer files, then fewer boundaries.
+// It returns nil when no file or boundary of the change fits.
+func (f CodebaseFacts) fit(skipped codebaseSkipped, maxBytes, maxFields int) *codebaseWire {
+	fits := func(w *codebaseWire) bool {
+		return len(w.Overview.Modules)+len(w.Overview.Owners) <= maxCodebaseOverviewFields && codebaseFields(w) <= maxFields &&
+			(maxBytes == math.MaxInt || codebaseWireBytes(w) <= maxBytes)
+	}
+	files, boundaries := min(len(f.Change.Files), MaxCodebaseFiles), min(len(f.Change.Boundaries), maxCodebaseBoundaries)
+	empty := files+boundaries == 0
+	for {
+		change, named, owners := f.changeWire(skipped, files, boundaries)
+		order := f.nearestFirst(named)
+		build := func(n int) *codebaseWire { return f.wire(skipped, order[:n], n < len(order), change, owners) }
+		// Every module lists every owner, so it is only tried when they fit.
+		if len(order)+len(f.Owners) <= maxCodebaseOverviewFields {
+			if w := build(len(order)); fits(w) {
+				return w
+			}
+		}
+		low, high := len(named), min(len(order)-1, maxCodebaseOverviewFields)
+		if low <= high && fits(build(low)) {
+			for low < high {
+				mid := (low + high + 1) / 2
+				if fits(build(mid)) {
+					low = mid
+				} else {
+					high = mid - 1
+				}
+			}
+			return build(low)
+		}
+		if files > 0 {
+			files--
+		} else {
+			boundaries--
+		}
+		if empty || files+boundaries == 0 {
+			return nil
+		}
+	}
+}
+
+// changeWire lists the change with at most maxFiles files and maxBoundaries
+// boundaries. It returns the base module indexes and the owner indexes the
+// listed files and boundaries name.
+func (f CodebaseFacts) changeWire(skipped codebaseSkipped, maxFiles, maxBoundaries int) (codebaseChangeWire, []int, []int) {
+	w := codebaseChangeWire{Complete: f.Change.Complete, Files: []codebaseFileWire{}, FilesNotListed: f.Change.FilesNotListed + skipped.files, FilesNotExamined: f.Change.FilesNotExamined,
+		Boundaries: []codebaseBoundaryWire{}, BoundariesNotListed: f.Change.BoundariesNotListed + skipped.boundaries}
 	named, owners := map[int]bool{}, map[int]bool{}
 	newModules := map[int]bool{}
 	// place reports whether the modules fit, naming them when they do.
@@ -313,7 +504,7 @@ func (f CodebaseFacts) changeWire() (codebaseChangeWire, []int, []int) {
 		return true
 	}
 	for _, file := range f.Change.Files {
-		if len(w.Files) == maxCodebaseFiles || !place(file.Module) {
+		if len(w.Files) == maxFiles || !place(file.Module) {
 			w.FilesNotListed++
 			continue
 		}
@@ -327,7 +518,7 @@ func (f CodebaseFacts) changeWire() (codebaseChangeWire, []int, []int) {
 		w.Files = append(w.Files, value)
 	}
 	for _, b := range f.Change.Boundaries {
-		if len(w.Boundaries) == maxCodebaseBoundaries || !place(b.From, b.To) {
+		if len(w.Boundaries) == maxBoundaries || !place(b.From, b.To) {
 			w.BoundariesNotListed++
 			continue
 		}
@@ -383,16 +574,17 @@ func (f CodebaseFacts) nearestFirst(named []int) []int {
 	return order
 }
 
-// wire is the object that keeps the base modules keep. A cut overview lists
-// only the owners the kept modules and changeOwners name.
-func (f CodebaseFacts) wire(keep []int, cut bool, change codebaseChangeWire, changeOwners []int) *codebaseWire {
+// wire is the object that lists the base modules in keep, and the change.
+// A cut overview lists only the owners the kept modules and changeOwners
+// name.
+func (f CodebaseFacts) wire(skipped codebaseSkipped, keep []int, cut bool, change codebaseChangeWire, changeOwners []int) *codebaseWire {
 	kept := slices.Sorted(slices.Values(keep))
 	in := make([]bool, len(f.Modules))
 	listed := map[int]bool{}
 	for _, o := range changeOwners {
 		listed[o] = true
 	}
-	overview := codebaseOverviewWire{Complete: f.Complete, Incomplete: f.Incomplete, Modules: []codebaseModuleWire{}, ModulesOmitted: len(f.Modules) - len(kept), Edges: []codebaseEdgeWire{}, Rules: f.Rules, Owners: []codebaseOwnerWire{}}
+	overview := codebaseOverviewWire{Complete: f.Complete, Incomplete: f.Incomplete, Modules: []codebaseModuleWire{}, ModulesOmitted: len(f.Modules) - len(kept) + skipped.modules, Edges: []codebaseEdgeWire{}, Rules: f.Rules, Owners: []codebaseOwnerWire{}}
 	if overview.Rules == nil {
 		overview.Rules = []string{}
 	}
@@ -442,14 +634,18 @@ func codebaseIDs(prefix byte, indexes []int) []string {
 	return out
 }
 
-// codebaseIndex parses an ID codebaseID made, or returns false.
+// codebaseIndex parses an ID codebaseID made: the prefix, then digits
+// without a sign or a leading zero.
 func codebaseIndex(prefix byte, id string) (int, bool) {
 	if len(id) < 2 || len(id) > 9 || id[0] != prefix || id[1] == '0' {
 		return 0, false
 	}
-	n, err := strconv.Atoi(id[1:])
-	if err != nil || strconv.Itoa(n) != id[1:] {
-		return 0, false
+	n := 0
+	for _, c := range []byte(id[1:]) {
+		if c < '0' || c > '9' {
+			return 0, false
+		}
+		n = n*10 + int(c-'0')
 	}
 	return n - 1, true
 }
@@ -505,6 +701,7 @@ type codebaseChangeWire struct {
 	Complete            bool                    `json:"complete"`
 	Files               []codebaseFileWire      `json:"files"`
 	FilesNotListed      int                     `json:"files_not_listed,omitempty"`
+	FilesNotExamined    int                     `json:"files_not_examined,omitempty"`
 	NewModules          []codebaseNewModuleWire `json:"new_modules,omitempty"`
 	Boundaries          []codebaseBoundaryWire  `json:"boundaries"`
 	BoundariesNotListed int                     `json:"boundaries_not_listed,omitempty"`
@@ -542,9 +739,10 @@ func validCodebaseWire(w *codebaseWire) bool {
 	o, c := w.Overview, w.Change
 	if w.Source != codebaseSource || w.Authority != codebaseAuthority || w.TextTaint != codebaseTextTaint || !validIntentCommitID(w.BaseCommitID) ||
 		o.Modules == nil || o.Edges == nil || o.Rules == nil || o.Owners == nil || c.Files == nil || c.Boundaries == nil ||
-		len(o.Modules)+len(o.Owners) > maxCodebaseOverviewFields || len(c.Files) > maxCodebaseFiles || len(c.Boundaries) > maxCodebaseBoundaries || len(c.NewModules) > maxCodebaseNewModules ||
-		len(o.Incomplete) > maxCodebaseTokens || !validCodebaseTokens(o.Incomplete) || !validCodebaseRules(o.Rules) ||
-		!validCodebaseCount(o.ModulesOmitted) || !validCodebaseCount(c.FilesNotListed) || !validCodebaseCount(c.BoundariesNotListed) || codebaseWireBytes(w) > maxCodebaseBytes {
+		len(o.Modules)+len(o.Owners) > maxCodebaseOverviewFields || len(c.Files) > MaxCodebaseFiles || len(c.Boundaries) > maxCodebaseBoundaries || len(c.NewModules) > maxCodebaseNewModules ||
+		!validCodebaseIncomplete(o.Incomplete) || o.Complete == (len(o.Incomplete) > 0) || !validCodebaseRules(o.Rules) ||
+		!validCodebaseCount(o.ModulesOmitted) || !validCodebaseCount(c.FilesNotListed) || !validCodebaseCount(c.FilesNotExamined) || c.FilesNotExamined > 0 && c.Complete ||
+		!validCodebaseCount(c.BoundariesNotListed) || codebaseWireBytes(w) > maxCodebaseBytes {
 		return false
 	}
 	owners := map[string]bool{}
@@ -570,7 +768,7 @@ func validCodebaseWire(w *codebaseWire) bool {
 	for _, m := range o.Modules {
 		index, ok := codebaseIndex('m', m.ID)
 		if !ok || index <= previous || !validCheckRunText(m.Root, maxCodebasePathBytes) || !validCodebaseCount(m.Level) || !validCodebaseCount(m.Files) ||
-			len(m.Languages) > maxCodebaseTokens || !validCodebaseTokens(m.Languages) || !ownedBy(m.Owners) {
+			!validCodebaseLanguages(m.Languages) || !ownedBy(m.Owners) {
 			return false
 		}
 		previous = index
@@ -592,9 +790,10 @@ func validCodebaseWire(w *codebaseWire) bool {
 			return false
 		}
 	}
-	for _, b := range c.Boundaries {
+	for i, b := range c.Boundaries {
 		if !validCheckRunText(b.Path, maxCodebasePathBytes) || !validCheckRunText(b.Import, maxCodebaseImportBytes) || b.Line < 1 || b.Line > maxCandidateSourceLine ||
-			!modules[b.From] || !modules[b.To] || !validCodebaseBoundary(b.Kind, b.Rule, b.From == b.To) {
+			!modules[b.From] || !modules[b.To] || !validCodebaseBoundary(b.Kind, b.Rule, b.From == b.To) ||
+			i > 0 && slices.Index(codebaseKinds, c.Boundaries[i-1].Kind) > slices.Index(codebaseKinds, b.Kind) {
 			return false
 		}
 	}
@@ -606,31 +805,38 @@ func validCodebaseWire(w *codebaseWire) bool {
 // and names none.
 func validCodebaseBoundary(kind, rule string, sameModule bool) bool {
 	if kind == CodebaseViolatesRule {
-		return slices.Contains(CodebaseRules, rule)
+		return slices.Contains(codebaseRules, rule)
 	}
 	return slices.Contains(codebaseKinds, kind) && rule == "" && !sameModule
 }
 
 func validCodebaseRules(rules []string) bool {
-	for i, rule := range rules {
-		if !slices.Contains(CodebaseRules, rule) || i > 0 && rules[i-1] >= rule {
+	return validCodebaseSorted(rules, codebaseRules)
+}
+
+func validCodebaseIncomplete(reasons []string) bool {
+	return validCodebaseSorted(reasons, codebaseIncomplete)
+}
+
+// validCodebaseSorted checks tokens of a closed set in strictly increasing
+// order.
+func validCodebaseSorted(tokens, set []string) bool {
+	for i, token := range tokens {
+		if !slices.Contains(set, token) || i > 0 && tokens[i-1] >= token {
 			return false
 		}
 	}
 	return true
 }
 
-// validCodebaseTokens checks closed tokens from the index, such as
-// languages and the reasons a map is incomplete.
-func validCodebaseTokens(tokens []string) bool {
-	for _, token := range tokens {
-		if token == "" || len(token) > maxCodebaseTokenBytes {
+// validCodebaseLanguages checks a module's languages: known ones, each once.
+func validCodebaseLanguages(languages []string) bool {
+	if len(languages) > maxCodebaseTokens {
+		return false
+	}
+	for i, language := range languages {
+		if !slices.Contains(codebaseLanguages, language) || slices.Contains(languages[:i], language) {
 			return false
-		}
-		for i := 0; i < len(token); i++ {
-			if c := token[i]; !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_') {
-				return false
-			}
 		}
 	}
 	return true
@@ -664,8 +870,9 @@ func appendCodebaseFieldReferences(fields []sanitizedFieldReference, w *codebase
 	return fields
 }
 
-// WithCodebase returns a copy that carries the codebase object. It does not
-// count toward the source byte budget: NewContextCodebase bounds it.
+// WithCodebase returns a copy that carries the codebase object. The packet
+// does not check it against the source byte limit: context assembly fits it
+// into what the sources leave.
 func (p ContextPacket) WithCodebase(codebase ContextCodebase) (ContextPacket, error) {
 	if err := p.Validate(); err != nil {
 		return ContextPacket{}, err

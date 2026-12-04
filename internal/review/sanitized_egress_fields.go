@@ -35,8 +35,8 @@ import (
 // severity, source IDs, line numbers, authorities and identities are
 // host-derived.
 const (
-	generationSanitizableWireShapeIdentity     = "acb3fb376bc5af29b3f442e9af3e1de1e878cce6bed7e15fdf4c843bdca70f20"
-	verificationSanitizableWireShapeIdentity   = "0b24d03a096e1d8954e9e7d30290fc828790d316afcae797e175b983d30f893b"
+	generationSanitizableWireShapeIdentity     = "07ca23b06af007e1d06a10725654277a017fd22cb33ce8e952a88e168cf9e93a"
+	verificationSanitizableWireShapeIdentity   = "d563f7b7ad48e3b21ac45e24a6a64a34d997df1ff0e06c04efc7a44133c91f23"
 	checkAuthoringSanitizableWireShapeIdentity = "d1f85b69e38ccc9ab814de729b088991c44f3f384d30cd492d6c79efcfcb003e"
 )
 

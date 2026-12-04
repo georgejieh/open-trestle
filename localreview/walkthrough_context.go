@@ -43,18 +43,21 @@ type WalkthroughContext struct {
 
 // WalkthroughCodebase is what a run's codebase facts carried. Included is
 // false when they were left out, for Reason: codebase_unavailable without a
-// map, codebase_budget when they did not fit. An included object names
-// codebase_budget when its bounds left part of the facts out.
+// map, codebase_inconsistent for facts that were not consistent, and
+// codebase_budget or codebase_fields when nothing of the change fit the
+// byte budget or the scanned-field bound. OmittedFor names why an included
+// object left part of the facts out.
 type WalkthroughCodebase struct {
-	Included          bool   `json:"included"`
-	Reason            string `json:"reason,omitempty"`
-	Complete          bool   `json:"complete"`
-	Modules           int    `json:"modules"`
-	ModulesOmitted    int    `json:"modules_omitted"`
-	Files             int    `json:"changed_files"`
-	FilesOmitted      int    `json:"changed_files_omitted"`
-	Boundaries        int    `json:"boundaries"`
-	BoundariesOmitted int    `json:"boundaries_omitted"`
+	Included          bool     `json:"included"`
+	Reason            string   `json:"reason,omitempty"`
+	Complete          bool     `json:"complete"`
+	Modules           int      `json:"modules"`
+	ModulesOmitted    int      `json:"modules_omitted"`
+	Files             int      `json:"changed_files"`
+	FilesOmitted      int      `json:"changed_files_omitted"`
+	Boundaries        int      `json:"boundaries"`
+	BoundariesOmitted int      `json:"boundaries_omitted"`
+	OmittedFor        []string `json:"omitted_for,omitempty"`
 }
 
 // WalkthroughContextSource is one included index source.
@@ -99,7 +102,7 @@ func contextWalkthrough(m review.ContextManifestSummary) *WalkthroughContext {
 	}
 	if c := m.Codebase; c != nil {
 		w.Codebase = &WalkthroughCodebase{Included: c.Included, Reason: c.Reason, Complete: c.Complete, Modules: c.Modules, ModulesOmitted: c.ModulesOmitted,
-			Files: c.Files, FilesOmitted: c.FilesOmitted, Boundaries: c.Boundaries, BoundariesOmitted: c.BoundariesOmitted}
+			Files: c.Files, FilesOmitted: c.FilesOmitted, Boundaries: c.Boundaries, BoundariesOmitted: c.BoundariesOmitted, OmittedFor: c.OmittedFor()}
 	}
 	return w
 }
@@ -114,6 +117,7 @@ func (w *WalkthroughContext) clone() *WalkthroughContext {
 	value.Checks = slices.Clone(w.Checks)
 	if w.Codebase != nil {
 		codebase := *w.Codebase
+		codebase.OmittedFor = slices.Clone(w.Codebase.OmittedFor)
 		value.Codebase = &codebase
 	}
 	return &value
@@ -129,9 +133,14 @@ func (c *WalkthroughCodebase) valid() bool {
 		}
 	}
 	if !c.Included {
-		return c.Reason == review.ContextCodebaseBudget || c.Reason == review.ContextCodebaseUnavailable
+		return codebaseLeftOutWords[c.Reason] != "" && c.OmittedFor == nil
 	}
-	return c.Reason == "" || c.Reason == review.ContextCodebaseBudget
+	for i, cause := range c.OmittedFor {
+		if codebaseCauseWords[cause] == "" || i > 0 && c.OmittedFor[i-1] >= cause {
+			return false
+		}
+	}
+	return c.Reason == ""
 }
 
 func (w *WalkthroughContext) valid() bool {
@@ -352,13 +361,27 @@ func contextText(w *WalkthroughContext) []string {
 	return lines
 }
 
+// codebaseLeftOutWords and codebaseCauseWords word why codebase facts were
+// left out, all of them or in part.
+var (
+	codebaseLeftOutWords = map[string]string{
+		review.ContextCodebaseUnavailable:  "no codebase map from the repository index",
+		review.ContextCodebaseInconsistent: "the facts were not consistent",
+		review.ContextCodebaseBudget:       "nothing of the change fit their byte budget",
+		review.ContextCodebaseFields:       "nothing of the change fit the secret scan's field bound",
+	}
+	codebaseCauseWords = map[string]string{
+		review.CodebaseOmittedByteBudget:   "byte budget",
+		review.CodebaseOmittedEvidenceCap:  "evidence cap",
+		review.CodebaseOmittedFieldBound:   "secret scan's field bound",
+		review.CodebaseOmittedInconsistent: "inconsistent entries",
+	}
+)
+
 // codebaseText words what the codebase facts carried and left out.
 func codebaseText(c *WalkthroughCodebase) string {
 	if !c.Included {
-		if c.Reason == review.ContextCodebaseBudget {
-			return "codebase facts: left out (over their share of the token budget)"
-		}
-		return "codebase facts: left out (no codebase map from the repository index)"
+		return "codebase facts: left out (" + codebaseLeftOutWords[c.Reason] + ")"
 	}
 	line := fmt.Sprintf("codebase facts: %d module%s, %d changed file%s, %d added import%s crossing a module boundary", c.Modules, plural(c.Modules), c.Files, plural(c.Files), c.Boundaries, plural(c.Boundaries))
 	left := []string{}
@@ -370,8 +393,15 @@ func codebaseText(c *WalkthroughCodebase) string {
 			left = append(left, fmt.Sprintf("%d %s%s", part.count, part.noun, plural(part.count)))
 		}
 	}
-	if len(left) > 0 {
-		line += "; left out for their share of the token budget: " + strings.Join(left, ", ")
+	causes := []string{}
+	for _, cause := range c.OmittedFor {
+		causes = append(causes, codebaseCauseWords[cause])
+	}
+	switch {
+	case len(left) > 0:
+		line += "; left out: " + strings.Join(left, ", ") + " (" + strings.Join(causes, ", ") + ")"
+	case len(causes) > 0:
+		line += "; left out: " + strings.Join(causes, ", ")
 	}
 	if !c.Complete {
 		line += " (the map does not cover the whole repository)"
