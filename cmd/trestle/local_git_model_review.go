@@ -391,7 +391,7 @@ func runLocalGitModelReviewObserved(ctx context.Context, args []string, stdout, 
 		if err != nil {
 			return 1
 		}
-		result = localreview.WithCheckRegressions(result, checks)
+		result = localreview.WithReviewConfig(localreview.WithCheckRegressions(result, checks), reviewConfigOf(ctx))
 		render := observeModelResult(observe, result, runtimeconfig.RouteInventory{}, options.renderOptions())
 		return writeLocalModelResultWithOptions(options.format, options.exitPolicy, render, result, stdout, stderr)
 	}
@@ -445,7 +445,7 @@ func runLocalGitModelReviewObserved(ctx context.Context, args []string, stdout, 
 		modelChecks = writeModelChecks(execution, options, inputs, members, report.Ranked, stderr)
 		member = members[0]
 	}
-	result := localreview.WithModelWrittenChecks(localreview.WithCheckRegressions(member.result, checks), modelChecks)
+	result := localreview.WithReviewConfig(localreview.WithModelWrittenChecks(localreview.WithCheckRegressions(member.result, checks), modelChecks), reviewConfigOf(ctx))
 	reviewProgressOf(ctx).finish()
 	if member.partialCheckout {
 		fmt.Fprintln(stderr, partialCheckoutHint)
@@ -464,6 +464,10 @@ type localModelReviewInputs struct {
 	retainedInput       *runtimeconfig.RetainedMemoryInput
 	repository          evidence.RepositoryIdentity
 	base, head          evidence.RevisionIdentity
+	// policyTree is the commit the review reads its instruction files,
+	// enforced checks and style configuration from when it is not the base
+	// (see reviewPolicyTree), or zero.
+	policyTree evidence.RevisionIdentity
 	// spending checks and records the spend of each member run; nil when no
 	// route uses an API key.
 	spending *reviewSpending
@@ -541,10 +545,15 @@ func prepareLocalModelReview(execution context.Context, options *localModelRevie
 		if err != nil {
 			return inputs, "incomplete"
 		}
+		if policy, _ := reviewPolicyTree(execution, options.checkout, source.base, source.head); policy != source.base {
+			if inputs.policyTree, err = evidence.NewRevisionIdentity(evidence.RevisionKindGitCommit, evidence.RevisionAlgorithm(source.algorithm), policy); err != nil {
+				return inputs, "incomplete"
+			}
+		}
 	}
 	inputs.base, inputs.head = base, head
 	if options.investigation == "" {
-		inputs.index = prepareReviewIndex(execution, openReviewIndexSession(execution, *options, base), base, head, stderr)
+		inputs.index = prepareReviewIndex(execution, openReviewIndexSession(execution, *options, base), base, head, inputs.policyTree, stderr)
 	}
 	if options.repositoryChecks && options.objects != "" {
 		inputs.checks, inputs.checkFrameworks = runRepositoryChecks(execution, options.objects, base, head, inputs.index, options.modelChecks, stderr)
@@ -772,6 +781,9 @@ func memberSessionOptions(execution context.Context, options localModelReviewOpt
 	}
 	if inputs.index != nil {
 		sessionOptions.IndexContext = inputs.index
+	}
+	if options.investigation == "" {
+		sessionOptions.PolicyTree = inputs.policyTree
 	}
 	if options.objectStoreProfile == scm.LocalGitObjectStoreProfileLooseAndPackIndexV1 {
 		sessionOptions.ObjectAlgorithm = inputs.base.Algorithm()

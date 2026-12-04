@@ -18,7 +18,7 @@ func TestConfigUsageListsSupportedOperations(t *testing.T) {
 	if code := run([]string{"config"}, &stdout, &stderr); code != 2 || stdout.Len() != 0 {
 		t.Fatalf("code=%d stdout=%q", code, stdout.String())
 	}
-	for _, operation := range []string{"config validate", "config bind", "config inventory-identity"} {
+	for _, operation := range []string{"config check", "config validate", "config bind", "config inventory-identity"} {
 		if !strings.Contains(stderr.String(), operation) {
 			t.Errorf("missing %q from help: %s", operation, stderr.String())
 		}

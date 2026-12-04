@@ -6,6 +6,16 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Added
 
+- `trestle review` reads a committed review config, `.trestle/config.yaml`, from the merge base of
+  the head with the default branch. `review.strictness` sets the default level of the output, the
+  terminal app and `trestle brief`; `--strictness` still wins. An invalid file stops the review with
+  exit 2 and the file, line and reason, and so does a file that lists `checks`, which this version
+  does not run yet. `paths.exclude`, `instructions` and `intent.linked_issues` are checked but not
+  applied yet. `--ignore-config` runs with the defaults, and the result says so in text and in a
+  `review_config` field of the JSON result, which also says which version was used when the change
+  edits the file. `trestle config check [--file PATH | --ref REF]` checks a config and prints what it
+  sets, with the changed files of the branch each glob matches. See [the review config](docs/config.md).
+- `trestle brief --strictness serious|standard|all` chooses which findings the brief lists.
 - `trestle review --strictness serious|standard|all` chooses which findings text and Markdown list:
   `serious` lists only the high and medium ones, `standard` (the default) is what it listed before,
   and `all` lists every finding, as `--all` does. In the terminal app, `v` on the findings screen
@@ -124,6 +134,11 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Changed
 
+- A review whose base is a commit on the reviewed branch, such as `trestle review --base A` on a
+  feature branch, reads the repository instruction files, the project intent documents, the checks
+  the repository's CI enforces and the style configuration from the merge base of the head with the
+  default branch instead of from that base. So an earlier commit of a branch cannot plant guidance
+  that steers the review of later commits. A branch review reads them from its base as before.
 - Setup no longer chooses what to review. `trestle init` and the setup in the web UI ask for no
   commits and save the review command without them, and `trestle review` picks the change on each
   run. Setup works in a repository whose only commit is `HEAD`, on a branch with no remote, and on a

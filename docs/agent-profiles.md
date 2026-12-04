@@ -104,7 +104,7 @@ The `style_conformance` skill has guidance for gofmt and Effective Go, PEP 8 wit
 
 ### Declared style in local reviews
 
-`trestle local-git model-review` reads the configuration files for style detection from the review's base tree (the default-branch side), not from the head, and an edit to a style configuration is reviewed as ordinary changed code. A configuration that exists only in the head declares nothing. A configuration that differs between base and head is read as it is in the base, even when the head deletes it.
+`trestle local-git model-review` reads the configuration files for style detection from the review's base tree (the default-branch side), or from the merge base of the head with the default branch when the base is a commit on the reviewed branch (see [which version a review reads](config.md#which-version-a-review-reads)), not from the head, and an edit to a style configuration is reviewed as ordinary changed code. A configuration that exists only in the head declares nothing. A configuration that differs between base and head is read as it is in the base, even when the head deletes it.
 
 - Only root-level files are read, following the repository instruction files (see [context assembly](runtime.md#context-assembly)). A subproject's own configuration, such as `services/api/ruff.toml`, is not read.
 - Only the names that detection recognizes are read (`agentprofile.IsStyleConfigFile`): `go.mod`, `.editorconfig`, `.prettierrc` and `.prettierrc.*`, `prettier.config.*`, `package.json`, `.eslintrc` and `.eslintrc.*`, `eslint.config.*`, `.flake8`, `.pycodestyle`, `ruff.toml`, `.ruff.toml`, `setup.cfg`, `tox.ini`, `pyproject.toml`, `.style.yapf`, `.clang-format`, `_clang-format`, `rustfmt.toml`, `.rustfmt.toml` and `.rubocop.yml`.

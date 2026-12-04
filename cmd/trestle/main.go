@@ -330,7 +330,7 @@ var trestleCommandGroups = []struct {
 	}},
 	{"Operators", []trestleCommand{
 		{"setup", "Protected configuration and backups", writeSetupUsage},
-		{"config", "Validate and bind route configuration", writeConfigUsage},
+		{"config", "Check the review config; bind routes", writeConfigUsage},
 		{"admin", "The daemon's runtime status", writeAdminUsage},
 		{"index", "The repository index", writeIndexUsage},
 		{"profile", "Languages, tests and CI checks", writeProfileUsage},

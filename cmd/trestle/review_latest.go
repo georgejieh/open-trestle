@@ -215,8 +215,14 @@ type latestReviewOptions struct {
 	// all is --all, the short form of --strictness all.
 	all bool
 	// strictness selects the confirmed findings text and Markdown output
-	// list; parseLatestReviewFlags sets it from --strictness and --all.
-	strictness diagnostics.Strictness
+	// list; parseLatestReviewFlags sets it from --strictness and --all, and
+	// strictnessSet says that one of them was given. Without them the
+	// repository's config sets it.
+	strictness    diagnostics.Strictness
+	strictnessSet bool
+	// ignoreConfig runs the review with the defaults, without reading
+	// .trestle/config.yaml (--ignore-config).
+	ignoreConfig bool
 	// verbose adds the internal tokens to text output.
 	verbose bool
 	// checks and noChecks allow or skip the repository's checks for this
@@ -326,8 +332,9 @@ func readReviewNote(text, path string) (string, error) {
 }
 
 func writeLatestReviewUsage(w io.Writer) {
-	fmt.Fprintln(w, "usage: trestle review [--format text|json|sarif|markdown|brief] [--strictness serious|standard|all | --all] [--verbose] [--timeout DURATION] [--profile ID | --specialists auto|none|ID[,ID...] [--max-specialists N]] [--exit-code-policy default|findings|strict|always-zero] [--branch [--head REF] | --last-commit | --base REF [--head REF]] [--checks|--no-checks] [--model-checks] [--note TEXT | --note-file PATH] [--directory PATH] [--stop-on-stdin-close]")
+	fmt.Fprintln(w, "usage: trestle review [--format text|json|sarif|markdown|brief] [--strictness serious|standard|all | --all] [--verbose] [--timeout DURATION] [--profile ID | --specialists auto|none|ID[,ID...] [--max-specialists N]] [--exit-code-policy default|findings|strict|always-zero] [--branch [--head REF] | --last-commit | --base REF [--head REF]] [--checks|--no-checks] [--model-checks] [--note TEXT | --note-file PATH] [--ignore-config] [--directory PATH] [--stop-on-stdin-close]")
 	fmt.Fprintln(w, "       review the latest change with the setup trestle init made; see docs/getting-started.md")
+	fmt.Fprintln(w, "       --ignore-config: use the defaults, without reading .trestle/config.yaml; see docs/config.md")
 	fmt.Fprintln(w, "       --branch: HEAD against its merge base with the default branch")
 	fmt.Fprintln(w, "       --last-commit: HEAD against its first parent")
 	fmt.Fprintln(w, "       --base REF [--head REF]: exactly these two commits")
@@ -352,6 +359,7 @@ func parseLatestReviewFlags(args []string, stdout, stderr io.Writer) (latestRevi
 	flags.BoolVar(&options.noChecks, "no-checks", false, "no-checks")
 	flags.BoolVar(&options.modelChecks, "model-checks", false, "model-checks")
 	flags.BoolVar(&options.stopOnStdinClose, "stop-on-stdin-close", false, "stop-on-stdin-close")
+	flags.BoolVar(&options.ignoreConfig, "ignore-config", false, "ignore-config")
 	seen := map[string]bool{}
 	for _, argument := range args {
 		if name := strings.TrimLeft(strings.SplitN(argument, "=", 2)[0], "-"); strings.HasPrefix(argument, "-") && name != "" {
@@ -417,6 +425,7 @@ func parseLatestReviewFlags(args []string, stdout, stderr io.Writer) (latestRevi
 		}
 		options.strictness = diagnostics.StrictnessAll
 	}
+	options.strictnessSet = seen["strictness"] || options.all
 	if seen["note"] && seen["note-file"] {
 		fmt.Fprintln(stderr, "trestle review: give --note or --note-file, not both.")
 		return options, 2, true
@@ -669,7 +678,7 @@ func runLatestReview(ctx context.Context, args []string, stdout, stderr io.Write
 	if briefed && run.outcome.view != nil {
 		kept := appReview(run.outcome.view, run.base, run.head)
 		kept.Note, kept.Branch, kept.Kind = options.note, run.branch, run.kind
-		if err := writeBrief(ctx, checkout, repo, *kept, options.strictness, false, stdout, stderr); err != nil {
+		if err := writeBrief(ctx, checkout, repo, *kept, run.strictness, false, stdout, stderr); err != nil {
 			code = commandFail(stderr, 1, "review", "the brief could not be written.")
 		}
 	}
@@ -695,6 +704,10 @@ type latestChangeRun struct {
 	kind string
 	// recordID names the review in the history, when it was kept.
 	recordID string
+	// strictness is the level of the review's output: the flag's, else the
+	// config's. configStrictness is the config's alone, the default level
+	// of the kept review.
+	strictness, configStrictness diagnostics.Strictness
 }
 
 // runLatestChange picks the latest change, says what will be reviewed and
@@ -714,6 +727,16 @@ func runLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, o
 	run.branch, run.kind = reviewedBranch(ctx, w.checkout, choice.head), choice.kind
 	w.sayReviewKind(choice)
 	w.printSelection(choice.base, choice.label, choice.head, source, initSummarizeChange(ctx, w.checkout, source.base, source.head))
+	config, configCode := loadReviewConfig(ctx, w, source.base, source.head, options.ignoreConfig)
+	if configCode != 0 {
+		code = configCode
+		return
+	}
+	if !options.strictnessSet {
+		options.strictness = config.strictness
+	}
+	run.strictness, run.configStrictness = options.strictness, config.strictness
+	ctx = withReviewConfig(ctx, config.record)
 	if missing := missingReviewKeys(repo.setup); len(missing) != 0 {
 		for _, name := range missing {
 			w.say("  %s No API key for %s: it is not set in this shell and no key is saved for it. Nothing was sent. Save it once (the input is hidden), or export it without showing it:", w.bad, name)
@@ -786,6 +809,7 @@ func runLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, o
 		if outcome.view != nil {
 			kept := appReview(outcome.view, source.base, source.head)
 			kept.Note, kept.Branch, kept.Kind = options.note, run.branch, run.kind
+			kept.Strictness = keptStrictness(config.strictness)
 			id, err := recordReviewHistory(ctx, repo.directory, kept)
 			if err != nil {
 				w.say("  %s The review could not be kept in this repository's review history (%v).", w.wait, err)

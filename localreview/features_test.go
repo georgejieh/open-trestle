@@ -11,6 +11,7 @@ import (
 
 	"github.com/georgejieh/open-trestle/agentprofile"
 	sourcehandler "github.com/georgejieh/open-trestle/handlers/source"
+	"github.com/georgejieh/open-trestle/internal/evidence"
 	"github.com/georgejieh/open-trestle/internal/sourceoutput"
 	"github.com/georgejieh/open-trestle/runtimecatalog"
 )
@@ -140,7 +141,7 @@ func TestBaseStyleConfigFilesSkipOverBoundFilesWhole(t *testing.T) {
 		t.Fatalf("style intents = %v, want only gofmt_effective_go", got)
 	}
 	at := s.options.Clock.Now()
-	read, unread, err := s.baseStyleConfigFiles(context.Background(), p.Plan().Scope(), rmTaskArtifact(t, s, p, "source-base", at), at)
+	read, unread, err := s.styleConfigFiles(context.Background(), p.Plan().Scope(), rmTaskArtifact(t, s, p, "source-base", at), at)
 	if err != nil || !reflect.DeepEqual(unread, []string{"pyproject.toml", "setup.cfg"}) || len(read) != 1 || read[0].Path != "go.mod" || read[0].Content != "module example.test/p\n" {
 		t.Fatalf("read=%v unread=%v err=%v", read, unread, err)
 	}
@@ -157,9 +158,40 @@ func TestBaseStyleConfigFilesStopAtTheFileCountBound(t *testing.T) {
 		t.Fatalf("style intents = %v", got)
 	}
 	at := s.options.Clock.Now()
-	read, unread, err := s.baseStyleConfigFiles(context.Background(), p.Plan().Scope(), rmTaskArtifact(t, s, p, "source-base", at), at)
+	read, unread, err := s.styleConfigFiles(context.Background(), p.Plan().Scope(), rmTaskArtifact(t, s, p, "source-base", at), at)
 	if err != nil || len(read) != agentprofile.MaxConfigFiles || !reflect.DeepEqual(unread, []string{fmt.Sprintf(".prettierrc.%03d", agentprofile.MaxConfigFiles)}) || read[len(read)-1].Path != fmt.Sprintf(".prettierrc.%03d", agentprofile.MaxConfigFiles-1) {
 		t.Fatalf("read=%d unread=%v err=%v", len(read), unread, err)
+	}
+}
+
+// With a policy tree, the declared style comes from it and not from the base:
+// a ruff.toml the base and head share declares nothing when the policy tree
+// lacks it, and the policy tree's pyproject.toml declares black.
+func TestStyleConfigComesFromThePolicyTree(t *testing.T) {
+	ruff := []byte("line-length = 100\n")
+	f := newRmModelFixture(t, rmModelFixtureOptions{
+		extraBase: map[string][]byte{"ruff.toml": ruff, "tool.py": []byte("x = 1\n")},
+		extraHead: map[string][]byte{"ruff.toml": ruff, "tool.py": []byte("x = 2\n")},
+	})
+	tree := rmWriteTree(t, f.objects, evidence.RevisionAlgorithmSHA1, map[string][]byte{"go.mod": []byte("module example.test/p\n"), "pyproject.toml": []byte("[tool.black]\n")})
+	commit := rmWriteObject(t, f.objects, evidence.RevisionAlgorithmSHA1, "commit", []byte("tree "+tree+"\nauthor A <a@example.com> 0 +0000\ncommitter A <a@example.com> 0 +0000\n\npolicy\n"))
+	policy, err := evidence.NewRevisionIdentity(evidence.RevisionKindGitCommit, evidence.RevisionAlgorithmSHA1, commit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	options := rmOptions(t, f, rmNewClock())
+	options.ArtifactCapacity, options.PolicyTree = 1024, policy
+	s := rmSession(t, options)
+	p := rmPrepare(t, s, f, "style-policy-tree")
+	if result, err := s.Run(context.Background(), p); err != nil || result.wire.RunStatus != "succeeded" {
+		t.Fatalf("review run: %v", err)
+	}
+	features, unread, err := s.ChangeFeatures(context.Background(), p)
+	if err != nil || len(unread) != 0 {
+		t.Fatalf("unread=%v err=%v", unread, err)
+	}
+	if got, want := features.StyleIntents(), []agentprofile.StyleIntent{agentprofile.StyleBlack, agentprofile.StyleGofmt}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("style intents = %v, want %v", got, want)
 	}
 }
 

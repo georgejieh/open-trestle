@@ -116,6 +116,12 @@ type SessionOptions struct {
 	// sized with, so that the sessions of one review set, which share it, get
 	// the same budget while Tokens keeps learning. Nil sizes it with Tokens.
 	BudgetTokens *gateway.TokenEstimator
+	// PolicyTree, when set, is the commit the review reads its repository
+	// instruction files, intent documents and style configuration from in
+	// place of the base: the merge base of the head with the default branch
+	// when the base is a commit on the author's branch. The zero value reads
+	// them from the base. An investigation session refuses it.
+	PolicyTree evidence.RevisionIdentity
 }
 type Session struct {
 	mu                               sync.Mutex
@@ -223,6 +229,11 @@ func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolic
 			return nil, ErrInvalidSession
 		}
 		o.ModelCheckFrameworks = frameworks
+	}
+	if o.PolicyTree != (evidence.RevisionIdentity{}) {
+		if canonical, err := evidence.NewRevisionIdentity(o.PolicyTree.Kind(), o.PolicyTree.Algorithm(), o.PolicyTree.Digest()); err != nil || canonical != o.PolicyTree || canonical.Kind() != evidence.RevisionKindGitCommit || investigationPolicy != nil {
+			return nil, ErrInvalidSession
+		}
 	}
 	if _, err := audit.NewReviewScope(o.TenantID, o.RepositoryID, "session-validation"); err != nil {
 		return nil, ErrInvalidSession
@@ -427,6 +438,14 @@ func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolic
 		assembly, err = assembly.WithChangeIntent(commitIntentSource{objects: objects, repository: o.Repository, note: o.ReviewerNote})
 		if err != nil {
 			return nil, ErrInvalidSession
+		}
+		// Instruction files and intent documents come from the policy tree
+		// when there is one, so commits on the reviewed branch never steer
+		// their own review.
+		if o.PolicyTree != (evidence.RevisionIdentity{}) {
+			if assembly, err = assembly.WithPolicyTree(policyTreeSource{objects: objects, repository: o.Repository, tree: o.PolicyTree}); err != nil {
+				return nil, ErrInvalidSession
+			}
 		}
 		budgetTokens := o.BudgetTokens
 		if budgetTokens == nil {
