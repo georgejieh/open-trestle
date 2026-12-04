@@ -252,6 +252,38 @@ func TestABuildLeavesGitUntouched(t *testing.T) {
 // The same files give the same commit, whatever their times; other content
 // gives another. The commit has a fixed author, committer and message and
 // HEAD's commit time.
+// A sparse index holds the folders outside the sparse checkout as trees. The
+// build still holds the change alone and leaves .git as it was.
+func TestABuildReadsASparseIndex(t *testing.T) {
+	repo := uncommittedRepository(t)
+	for _, folder := range []string{"in", "out"} {
+		if err := os.Mkdir(filepath.Join(repo, folder), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeRepositoryFiles(t, repo, map[string]string{"in/a.txt": "a\n", "out/b.txt": "b\n"})
+	checkoutGit(t, repo, "add", "-A")
+	checkoutGit(t, repo, "commit", "-q", "-m", "folders")
+	checkoutGit(t, repo, "sparse-checkout", "init", "--cone", "--sparse-index")
+	checkoutGit(t, repo, "sparse-checkout", "set", "in")
+	writeRepositoryFiles(t, repo, map[string]string{"in/a.txt": "changed\n"})
+	before := gitFolderState(t, repo)
+	time.Sleep(20 * time.Millisecond)
+	for _, staged := range []bool{false, true} {
+		if staged {
+			checkoutGit(t, repo, "add", "in/a.txt")
+			before = gitFolderState(t, repo)
+		}
+		change := buildChange(t, repo, staged)
+		if got := changeGit(t, repo, change, "diff", "--name-status", "--no-renames", change.base, change.head); got != "M\tin/a.txt" {
+			t.Fatalf("staged=%v: the built commit changes %q", staged, got)
+		}
+		if after := gitFolderState(t, repo); !slices.Equal(before, after) {
+			t.Fatalf("staged=%v: .git changed:\nbefore %q\nafter  %q", staged, before, after)
+		}
+	}
+}
+
 func TestTheBuiltCommitIsDeterministic(t *testing.T) {
 	repo := uncommittedRepository(t)
 	writeRepositoryFiles(t, repo, map[string]string{"edit.txt": "two\n", "new.txt": "new\n"})
