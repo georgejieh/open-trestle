@@ -115,9 +115,15 @@ lines shows the base commit's lines.
 | `a` | Open the [discussion](#discussing-a-finding) of the finding. |
 | `o` | Open the file at the finding's line in your editor. |
 | `c` | Copy the suggested fix to the clipboard. |
+| `b` | Copy the finding as a [brief for a coding agent](brief.md) to the clipboard. |
+| `B` | Copy the whole review as a brief. |
 | `t` | Show or hide the model-written test. |
 | `v` | Change which findings the list shows: standard, serious or all. |
 | `Esc` | Go back to the home screen. |
+
+`b` and `B` build the brief as `trestle brief` does, from the saved review, and
+copy it when it is ready. `B` lists the findings of the standard level, or the
+level the review config set, without those a discussion withdrew.
 
 The list starts at the level that `review.strictness` in the
 [review config](config.md) set for the review, else at the standard level,

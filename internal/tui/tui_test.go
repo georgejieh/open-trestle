@@ -29,6 +29,13 @@ type fakeBackend struct {
 	commands [][]string
 	asked    []reviewapp.DiscussionRequest
 	discuss  func(context.Context, reviewapp.DiscussionRequest) reviewapp.DiscussionResult
+	briefs   [][2]string
+	briefErr error
+}
+
+func (f *fakeBackend) Brief(_ context.Context, recordID, finding string) (string, error) {
+	f.briefs = append(f.briefs, [2]string{recordID, finding})
+	return "# brief of " + finding, f.briefErr
 }
 
 func (f *fakeBackend) Home(context.Context) reviewapp.Home { return f.home }
@@ -263,6 +270,45 @@ func TestFindingsOpenTheEditorOnlyForLinesOfTheChange(t *testing.T) {
 	}
 	if !strings.Contains(view(a), "calc/old.go:9 (removed lines)") {
 		t.Fatalf("the removed lines are not named:\n%s", view(a))
+	}
+}
+
+// b copies the selected finding's brief and B the whole review's, both from
+// the saved review.
+func TestFindingsCopyTheirBrief(t *testing.T) {
+	backend := &fakeBackend{home: readyHome()}
+	a := newTestApp(t, backend)
+	a.Update(press("f"))
+	cmd := a.key("b")
+	if a.status != "preparing the brief" {
+		t.Fatalf("status %q", a.status)
+	}
+	msg := cmd()
+	if want := (briefMsg{text: "# brief of f1"}); msg != want {
+		t.Fatalf("message %+v, want %+v", msg, want)
+	}
+	if cmd := a.briefCopied(msg.(briefMsg)); cmd == nil || a.status != "finding brief copied" {
+		t.Fatalf("copy: %q", a.status)
+	}
+	msg = a.key("B")()
+	if want := (briefMsg{text: "# brief of ", whole: true}); msg != want {
+		t.Fatalf("message %+v, want %+v", msg, want)
+	}
+	if cmd := a.briefCopied(msg.(briefMsg)); cmd == nil || a.status != "review brief copied" {
+		t.Fatalf("copy: %q", a.status)
+	}
+	if id := readyHome().History[0].ID; backend.briefs[0] != [2]string{id, "f1"} || backend.briefs[1] != [2]string{id, ""} {
+		t.Fatalf("asked %v", backend.briefs)
+	}
+}
+
+func TestABriefThatCannotBeMadeSaysWhy(t *testing.T) {
+	backend := &fakeBackend{home: readyHome(), briefErr: errors.New("the setup cannot be used")}
+	a := newTestApp(t, backend)
+	a.Update(press("f"))
+	run(a, a.key("b"))
+	if !strings.Contains(a.status, "no brief: the setup cannot be used") {
+		t.Fatalf("status %q", a.status)
 	}
 }
 

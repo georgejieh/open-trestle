@@ -50,6 +50,13 @@ func (f *fakeBackend) Discuss(ctx context.Context, request reviewapp.DiscussionR
 	return f.discuss(ctx, request)
 }
 
+func (f *fakeBackend) Brief(_ context.Context, recordID, finding string) (string, error) {
+	if recordID != testRecord {
+		return "", errors.New("no saved review " + recordID)
+	}
+	return "# brief of " + finding, nil
+}
+
 func (f *fakeBackend) OpenSetup(ctx context.Context) reviewapp.SetupSession {
 	return f.setups(ctx)
 }
@@ -185,6 +192,34 @@ func TestAReviewRequestCarriesItsKind(t *testing.T) {
 		if backend.requests[index] != want[index] {
 			t.Fatalf("request %d: %+v, want %+v", index, backend.requests[index], want[index])
 		}
+	}
+}
+
+const testRecord = "20261127T091200Z-222222222222"
+
+func TestABriefIsServedAsMarkdownForSavedReviewsOnly(t *testing.T) {
+	server, _, token := newTestServer(t)
+	path := "/api/brief?record=" + testRecord
+	if got := do(t, server, http.MethodGet, path, "", "", nil); got.Code != http.StatusUnauthorized {
+		t.Fatalf("without a token: %d", got.Code)
+	}
+	whole := do(t, server, http.MethodGet, path, token, "", nil)
+	if whole.Code != http.StatusOK || whole.Body.String() != "# brief of " || whole.Header().Get("Content-Type") != "text/markdown; charset=utf-8" || whole.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("whole review: %d %q %v", whole.Code, whole.Body.String(), whole.Header())
+	}
+	if one := do(t, server, http.MethodGet, path+"&finding=F-3f9a2c71b0d4", token, "", nil); one.Code != http.StatusOK || one.Body.String() != "# brief of F-3f9a2c71b0d4" {
+		t.Fatalf("one finding: %d %q", one.Code, one.Body.String())
+	}
+	for _, bad := range []string{"/api/brief", "/api/brief?record=../x", "/api/brief?record=r1", path + "&finding=" + strings.Repeat("a", maxFindingBytes+1)} {
+		if got := do(t, server, http.MethodGet, bad, token, "", nil); got.Code != http.StatusBadRequest {
+			t.Fatalf("%s: %d", bad, got.Code)
+		}
+	}
+	if got := do(t, server, http.MethodGet, "/api/brief?record=20261127T091200Z-aaaaaaaaaaaa", token, "", nil); got.Code != http.StatusNotFound || !strings.Contains(got.Body.String(), "no saved review") {
+		t.Fatalf("an unknown review: %d %s", got.Code, got.Body.String())
+	}
+	if got := do(t, server, http.MethodPost, path, token, "", nil); got.Code != http.StatusNotFound {
+		t.Fatalf("a POST: %d", got.Code)
 	}
 }
 

@@ -5,7 +5,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { getSource, isUnauthorized } from "./api";
+import { getBrief, getSource, isUnauthorized } from "./api";
 import { Chat } from "./Chat";
 import {
   commitOf,
@@ -21,6 +21,7 @@ import {
 } from "./format";
 import { ArrowLeftIcon, CheckIcon, MarkOutline, RunningIcon } from "./Icons";
 import {
+  BriefButtons,
   Commands,
   CopyButton,
   SeverityBadge,
@@ -171,6 +172,18 @@ export function Findings({
         .find((item) => item.dataset.identity === identity)
         ?.focus(),
     );
+  };
+
+  // brief reads the brief of a finding, or of the whole review.
+  const brief = async (identity = "") => {
+    try {
+      return await getBrief(recordId, identity);
+    } catch (error) {
+      if (isUnauthorized(error)) {
+        onUnauthorized();
+      }
+      throw error;
+    }
   };
 
   const select = (item: Finding) => {
@@ -348,6 +361,15 @@ export function Findings({
           </p>
         </div>
         <VerdictBanner review={review} align="findings" />
+        {recordId !== "" && (
+          <div className="pills" data-align="findings">
+            <BriefButtons
+              label="Copy brief"
+              onBrief={() => brief()}
+              download={`open-trestle-brief-${recordId}.md`}
+            />
+          </div>
+        )}
         {!review.finished && (
           <section
             className="callout tone-box-medium"
@@ -447,6 +469,9 @@ export function Findings({
               }
               source={sources[sourceKey]}
               heading={heading}
+              onBrief={
+                recordId !== "" ? () => brief(finding.identity) : undefined
+              }
               onBack={back}
             />
           )}
@@ -521,6 +546,9 @@ interface DetailProps {
   discuss: ReactNode;
   source: SourceEntry | undefined;
   heading: RefObject<HTMLHeadingElement | null>;
+  // onBrief reads the finding's brief, and is unset for a review that was
+  // not saved.
+  onBrief: (() => Promise<string>) | undefined;
   onBack: () => void;
 }
 
@@ -531,6 +559,7 @@ function Detail({
   discuss,
   source,
   heading,
+  onBrief,
   onBack,
 }: DetailProps) {
   const [showTest, setShowTest] = useState("");
@@ -557,6 +586,11 @@ function Detail({
           <span> · {where.join(", ")}</span>
         </p>
         {discuss}
+        {onBrief && (
+          <div className="pills">
+            <BriefButtons label="Copy for coding agent" onBrief={onBrief} />
+          </div>
+        )}
       </div>
       <p className="claim prewrap" data-align="detail">
         {finding.claim}

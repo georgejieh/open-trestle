@@ -204,6 +204,10 @@ func appTurns(turns []reviewapp.DiscussionTurn) {
 	}
 }
 
+func (b terminalBackend) Brief(ctx context.Context, recordID, finding string) (string, error) {
+	return serviceBrief(ctx, b.checkout, recordID, finding)
+}
+
 func (b terminalBackend) Doctor(ctx context.Context) []reviewapp.Section {
 	return appDoctor(ctx, false)
 }

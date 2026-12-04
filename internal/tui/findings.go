@@ -124,6 +124,37 @@ func (a *app) loadSource() tea.Cmd {
 	}
 }
 
+// briefMsg is the brief of a finding, or of the whole review when whole is
+// set, or why it could not be made.
+type briefMsg struct {
+	text  string
+	whole bool
+	err   error
+}
+
+// copyBrief asks for the brief of the finding with identity, or of the whole
+// review when identity is empty, and copies it when it arrives.
+func (a *app) copyBrief(recordID, identity string) tea.Cmd {
+	a.status = "preparing the brief"
+	return func() tea.Msg {
+		text, err := a.backend.Brief(a.ctx, recordID, identity)
+		return briefMsg{text: text, whole: identity == "", err: err}
+	}
+}
+
+// briefCopied copies a brief that arrived, or says why there is none.
+func (a *app) briefCopied(msg briefMsg) tea.Cmd {
+	if msg.err != nil {
+		a.status = "no brief: " + msg.err.Error()
+		return nil
+	}
+	a.status = "finding brief copied"
+	if msg.whole {
+		a.status = "review brief copied"
+	}
+	return tea.SetClipboard(msg.text)
+}
+
 // selectFinding selects the finding at index, or the nearest one.
 func (a *app) selectFinding(index int) {
 	index = min(index, len(a.findings.shown)-1)
@@ -160,6 +191,15 @@ func (a *app) findingsKey(pressed string) tea.Cmd {
 			return tea.SetClipboard(finding.Fix)
 		}
 		a.status = "this finding has no suggested fix"
+	case "b", "B":
+		finding, ok := a.selected()
+		if pressed == "B" {
+			finding, ok = reviewapp.Finding{}, a.findings.review != nil
+		}
+		if !ok {
+			return nil
+		}
+		return a.copyBrief(a.findings.recordID, finding.Identity)
 	case "o":
 		finding, ok := a.selected()
 		if !ok {
@@ -190,7 +230,7 @@ func (a *app) findingsView() string {
 		title += " · " + review.Branch
 	}
 	header := a.header(title, a.theme.fg(color).Render(verdict)+a.muted(strings.TrimRight("  "+short(review.Base)+" → "+short(review.Head)+"  "+cost(*review), " ")))
-	keys := []key{{"↑↓", "finding"}, {"a", "discuss"}, {"o", "open"}, {"c", "copy fix"}, {"t", "test"}, {"v", "level"}, {"pgdn", "scroll"}, {"?", "help"}, {"esc", "back"}}
+	keys := []key{{"↑↓", "finding"}, {"a", "discuss"}, {"o", "open"}, {"c", "copy fix"}, {"t", "test"}, {"v", "level"}, {"b/B", "brief"}, {"pgdn", "scroll"}, {"?", "help"}, {"esc", "back"}}
 	if len(review.Findings) == 0 {
 		keys = []key{{"pgdn", "scroll"}, {"?", "help"}, {"esc", "back"}}
 	}
