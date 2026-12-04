@@ -3,6 +3,7 @@ package context
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -18,7 +19,7 @@ import (
 	"github.com/georgejieh/open-trestle/internal/review"
 )
 
-var updateIndexGolden = flag.Bool("update-index-golden", false, "rewrite the index context golden files")
+var updateIndexGolden = flag.Bool("update-index-golden", false, "rewrite the context golden files from the code under test")
 
 // configureTestHandler, when set, adjusts the handler the text fallback
 // helper assembles with.
@@ -107,6 +108,18 @@ func renderIndexContext(t *testing.T, result textFallbackResult) string {
 		fmt.Fprintf(&b, "changed %s:%d dependents %d tests %d\n", changed.Path, changed.Line, changed.Dependents, changed.Tests)
 	}
 	fmt.Fprintf(&b, "changed not listed %d\nchecks %v\n", summary.ChangedNotListed, summary.Checks)
+	switch c := summary.Codebase; {
+	case c == nil:
+		t.Fatal("the manifest has no codebase account")
+	case !c.Included:
+		fmt.Fprintf(&b, "codebase left out %s\n", c.Reason)
+	default:
+		var fields map[string]json.RawMessage
+		if err := json.Unmarshal(payload, &fields); err != nil {
+			t.Fatal(err)
+		}
+		fmt.Fprintf(&b, "codebase modules %d omitted %d files %d omitted %d boundaries %d omitted %d complete %t\n%s\n", c.Modules, c.ModulesOmitted, c.Files, c.FilesOmitted, c.Boundaries, c.BoundariesOmitted, c.Complete, fields["codebase"])
+	}
 	return b.String()
 }
 
@@ -144,6 +157,77 @@ func TestIndexContextFollowsThePlanInPriorityOrder(t *testing.T) {
 	ranges, err := review.ContextIndexSourceRanges(result.request.Payload())
 	if err != nil || len(ranges) != 5 {
 		t.Fatalf("index source ranges = %v, %v", ranges, err)
+	}
+}
+
+// indexCodebase are codebase facts of the index fixture: the change to
+// calc/div.go adds an import of an internal package of tools.
+func indexCodebase() *review.CodebaseFacts {
+	return &review.CodebaseFacts{
+		BaseCommit: strings.Repeat("c", 40), Complete: true, Rules: []string{"go_internal"}, Owners: []string{"@calc", "@tools"},
+		Modules: []review.CodebaseModule{
+			{Root: "calc", Languages: []string{"go"}, Files: 3, Owners: []int{0}},
+			{Root: "tools", Level: 1, Languages: []string{"python"}, Files: 1, Owners: []int{1}},
+		},
+		Edges: []review.CodebaseEdge{{From: 1, To: 0, Imports: 1}},
+		Change: review.CodebaseChange{Complete: true,
+			Files:      []review.CodebaseFile{{Path: "calc/div.go", Module: 0, Owners: []int{0}}},
+			Boundaries: []review.CodebaseBoundary{{Path: "calc/div.go", Line: 4, Import: "example.com/tools/internal/scale", From: 0, To: 1, Kind: review.CodebaseViolatesRule, Rule: "go_internal"}},
+		},
+	}
+}
+
+// The plan's codebase facts open the packet, before every identity of the
+// run, and the manifest accounts for them.
+func TestIndexContextCarriesTheCodebaseFacts(t *testing.T) {
+	plan := indexPlan()
+	plan.Codebase = indexCodebase()
+	result := assembleWithIndex(t, fakeIndexSource{plan: plan}, review.RouteContextBudget(200_000, 8_000, gateway.DefaultTokenRatio()))
+	checkIndexGolden(t, "codebase", renderIndexContext(t, result))
+	if payload := result.request.Payload(); !bytes.HasPrefix(payload, []byte(`{"contract":"open-trestle/review-context-packet","schema_version":13,"codebase":{"source":"repository_index",`)) {
+		t.Fatalf("the codebase object does not open the packet: %.160s", payload)
+	}
+	// A plan whose facts are not consistent leaves them out and the review
+	// goes on.
+	plan.Codebase = indexCodebase()
+	plan.Codebase.Edges[0].To = 7
+	if got := renderIndexContext(t, assembleWithIndex(t, fakeIndexSource{plan: plan}, review.DefaultContextBudget())); !strings.HasSuffix(got, "codebase left out codebase_inconsistent\n") {
+		t.Fatalf("inconsistent facts:\n%s", got)
+	}
+}
+
+// A change that fills the budget keeps its changed hunk: when the request
+// is over the ceiling, the codebase facts give way first.
+func TestCodebaseFactsGiveWayToTheChangedCode(t *testing.T) {
+	plan := indexPlan()
+	plan.Items = nil
+	budget := review.ContextBudget{Basis: review.ContextBudgetRouteWindow, RouteContextTokens: 1_000_000, OutputTokens: 1, CeilingTokens: gateway.ContextCeilingTokens}
+	bare := assembleWithIndex(t, fakeIndexSource{plan: plan}, budget)
+	if bare.failure != 0 {
+		t.Fatalf("assembly failed: %s", bare.failure)
+	}
+	// Room for the request without the facts and a hundred tokens more,
+	// fewer than the smallest codebase object takes.
+	budget.CeilingTokens = uint32(budget.Estimate(bare.request) + 100)
+	plan.Codebase = indexCodebase()
+	filled := assembleWithIndex(t, fakeIndexSource{plan: plan}, budget)
+	if filled.failure != 0 {
+		t.Fatalf("assembly failed: %s", filled.failure)
+	}
+	if got := budget.Estimate(filled.request); got > uint64(budget.CeilingTokens) {
+		t.Fatalf("request estimated at %d tokens over the %d ceiling", got, budget.CeilingTokens)
+	}
+	summary, err := review.ContextManifestOf(filled.request.Payload())
+	if err != nil || summary.Codebase == nil || summary.Codebase.Included || summary.Codebase.Reason != review.ContextCodebaseBudget {
+		t.Fatalf("codebase account = %+v, %v", summary.Codebase, err)
+	}
+	for _, omitted := range summary.Omitted {
+		if omitted.Reason == review.ContextOmittedPacketBudget {
+			t.Fatalf("a source gave way to the codebase facts: %+v", summary.Omitted)
+		}
+	}
+	if sources, want := filled.assembly.Packet.Sources(), bare.assembly.Packet.Sources(); len(sources) != len(want) || sources[0].Stage() != review.ContextStageChangedHunk {
+		t.Fatalf("%d sources kept of %d", len(sources), len(want))
 	}
 }
 

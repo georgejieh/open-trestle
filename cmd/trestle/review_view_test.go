@@ -18,12 +18,13 @@ import (
 const (
 	reviewPlainEvidence = "evidence: 8d0ff8ec7334f5ca6ce109719eb841cfdf1d435ccd4cb4e5fee4717000ccfe69, f84bfca8f400a5604197baaa59ed97fe16cd0fd11d90cec3a5eb683334594e75\n"
 	reviewPlainSingle   = "status: findings\nci: blocked\nrun: succeeded\nwalkthrough:\n" +
-		"verified: secret scan: 2 model requests scanned before sending (306 bytes, 0 secret matches)\n" +
+		"verified: secret scan: 2 model requests scanned before sending (316 bytes, 0 secret matches)\n" +
 		"verified: static check static_debug_output: passed (1 file checked, 0 matches)\n" +
 		"verified: pattern hygiene: 0 added suppressions, 0 added workaround comments, 0 spreading anti-patterns\n" +
 		"verified: style detection: ran (1 recommendation, 0 withheld)\n" +
 		"verified: semantic impact: 1 changed declaration, 0 public API changes, 1 reference (0 from tests), 0 gaps\n" +
-		"verified: context used: 0 enclosing definitions, 1 caller, 0 tests, 0 map entries; budget 59904 tokens (route window), 6886 used\n" +
+		"verified: context used: 0 enclosing definitions, 1 caller, 0 tests, 0 map entries; budget 59904 tokens (route window), 7792 used\n" +
+		"verified: codebase facts: 1 module, 1 changed file, 0 added imports crossing a module boundary\n" +
 		"verified: independent verifier (distinct_model): 1 of 1 candidate confirmed, 0 rejected, 0 inconclusive\n" +
 		"stated intent (author-stated, unverified): \"change\"\n" +
 		"file: a.go modified +1 -1; changed function Changed\n" +
@@ -37,12 +38,13 @@ const (
 		"style: no declared Go style for 1 changed file; consider gofmt and Effective Go, and commit its configuration\n" +
 		"comprehensive clearance: false\n"
 	reviewPlainSet = "status: findings\nci: blocked\nreviewers: general, bug_hunter, backend, drift_auditor (4 of 4 ran)\nwalkthrough:\n" +
-		"verified: secret scan: 8 model requests from 4 reviewers scanned before sending (1224 bytes, 0 secret matches)\n" +
+		"verified: secret scan: 8 model requests from 4 reviewers scanned before sending (1264 bytes, 0 secret matches)\n" +
 		"verified: static check static_debug_output: passed (1 file checked, 0 matches)\n" +
 		"verified: pattern hygiene: 0 added suppressions, 0 added workaround comments, 0 spreading anti-patterns\n" +
 		"verified: style detection: ran (1 recommendation, 0 withheld)\n" +
 		"verified: semantic impact: 1 changed declaration, 0 public API changes, 1 reference (0 from tests), 0 gaps\n" +
-		"verified: context used: 0 enclosing definitions, 1 caller, 0 tests, 0 map entries; budget 59904 tokens (route window), 6886 used\n" +
+		"verified: context used: 0 enclosing definitions, 1 caller, 0 tests, 0 map entries; budget 59904 tokens (route window), 7792 used\n" +
+		"verified: codebase facts: 1 module, 1 changed file, 0 added imports crossing a module boundary\n" +
 		"verified: independent verifier (distinct_model): 4 of 4 candidates from 4 reviewers confirmed, 0 rejected, 0 inconclusive\n" +
 		"stated intent (author-stated, unverified): \"change\"\n" +
 		"file: a.go modified +1 -1; changed function Changed\n" +

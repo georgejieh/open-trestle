@@ -107,7 +107,7 @@ func TestVerificationRequestOnlyJudges(t *testing.T) {
 	verification, _ := checkAuthoringFixture(t)
 	fields := modelContractFields(t, verification.Payload())
 	system, err := TrustedModelRequestInstructions(verification.Payload())
-	if err != nil || system != verificationOutputInstructions || string(fields["schema_version"]) != "13" || string(fields["output_schema_identity"]) != `"`+ModelVerificationBatchSchemaIdentity+`"` {
+	if err != nil || system != verificationOutputInstructions || string(fields["schema_version"]) != "14" || string(fields["output_schema_identity"]) != `"`+ModelVerificationBatchSchemaIdentity+`"` {
 		t.Fatalf("verification contract: %v", err)
 	}
 	for _, absent := range []string{"test_authoring", "check object", checkAuthoringTestSentence, "schema_version 2"} {
