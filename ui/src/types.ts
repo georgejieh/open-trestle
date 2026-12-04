@@ -19,6 +19,8 @@ export interface Section {
 export interface Finding {
   rank: number;
   identity: string;
+  // key is the tracked finding key, which survives later reviews.
+  key?: string;
   severity: "high" | "medium" | "low" | "hint";
   title: string;
   claim: string;
@@ -32,6 +34,13 @@ export interface Finding {
   pre_existing?: boolean;
   unproven_origin?: boolean;
   blocking: boolean;
+  // ignored is set for a finding you ignored, with your reason, which shows
+  // as plain text. An ignored finding never blocks.
+  ignored?: boolean;
+  ignore_reason?: string;
+  // resembles_ignored is the key of a finding you ignored that this one is
+  // close to, but not close enough for the ignore to hold.
+  resembles_ignored?: string;
   reviewers?: string[];
   also_reported_as?: string[];
 }
@@ -165,6 +174,24 @@ export interface Home {
   rows: Row[];
   spending?: KeySpending[];
   history: HistoryRecord[];
+  // ignores are the findings you ignore now, newest first; ignores_not_listed
+  // counts those past the bound.
+  ignores?: TrackedIgnore[];
+  ignores_not_listed?: number;
+}
+
+// TrackedIgnore is a finding you ignored, where a review last reported it,
+// and your reason, which shows as plain text.
+export interface TrackedIgnore {
+  key: string;
+  severity: Finding["severity"];
+  title: string;
+  path: string;
+  start_line: number;
+  end_line: number;
+  ignored_at: string;
+  ignored_severity: Finding["severity"];
+  reason: string;
 }
 
 export type EventKind =

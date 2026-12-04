@@ -39,6 +39,14 @@ type Backend interface {
 	// recordID: of the finding with that key or identity, or of the whole
 	// review when finding is empty.
 	Brief(ctx context.Context, recordID, finding string) (string, error)
+	// Ignore ignores the tracked finding with the request's key in later
+	// reviews, and Reopen lifts the ignore. Both fail with
+	// reviewapp.ErrUnknownFinding for a key no tracked finding has; Ignore
+	// with reviewapp.ErrBaseSideFinding for a finding on removed lines and
+	// reviewapp.ErrLinesUnknown for one whose lines were not recorded, and
+	// Reopen with reviewapp.ErrNotIgnored for one that is not ignored.
+	Ignore(ctx context.Context, request reviewapp.IgnoreRequest) error
+	Reopen(ctx context.Context, key string) error
 	Doctor(ctx context.Context) []reviewapp.Section
 	// OpenSetup starts a setup session, which ends with ctx.
 	OpenSetup(ctx context.Context) reviewapp.SetupSession
@@ -188,6 +196,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.brief(w, r)
 	case r.URL.Path == "/api/reviews" && r.Method == http.MethodPost:
 		s.start(w, r)
+	case r.URL.Path == "/api/findings/ignore" || r.URL.Path == "/api/findings/reopen":
+		s.changeFinding(w, r)
 	case r.URL.Path == "/api/reviews/current" && r.Method == http.MethodGet:
 		s.mu.Lock()
 		id := s.current
@@ -385,6 +395,48 @@ func (s *Server) brief(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
 	_, _ = io.WriteString(w, text)
+}
+
+// maxIgnoreRequestBytes bounds an ignore or reopen request: a key and a
+// reason of at most reviewapp.MaxIgnoreReasonBytes, which JSON escapes can
+// make six times longer.
+const maxIgnoreRequestBytes = 4 << 10
+
+// changeFinding ignores or reopens the tracked finding the request names.
+func (s *Server) changeFinding(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var request reviewapp.IgnoreRequest
+	ignore := r.URL.Path == "/api/findings/ignore"
+	valid := readBody(r, maxIgnoreRequestBytes, &request) && reviewapp.ValidFindingKey(request.Key)
+	if ignore {
+		_, err := reviewapp.IgnoreReason(request.Reason)
+		valid = valid && err == nil
+	} else {
+		valid = valid && request.Reason == ""
+	}
+	if !valid {
+		writeError(w, http.StatusBadRequest, "the request needs a finding key, and to ignore one a one-line reason of at most "+strconv.Itoa(reviewapp.MaxIgnoreReasonBytes)+" bytes")
+		return
+	}
+	var err error
+	if ignore {
+		err = s.backend.Ignore(r.Context(), request)
+	} else {
+		err = s.backend.Reopen(r.Context(), request.Key)
+	}
+	switch {
+	case errors.Is(err, reviewapp.ErrUnknownFinding):
+		writeError(w, http.StatusNotFound, err.Error())
+	case errors.Is(err, reviewapp.ErrNotIgnored), errors.Is(err, reviewapp.ErrBaseSideFinding), errors.Is(err, reviewapp.ErrLinesUnknown):
+		writeError(w, http.StatusConflict, err.Error())
+	case err != nil:
+		writeError(w, http.StatusInternalServerError, err.Error())
+	default:
+		writeJSON(w, http.StatusOK, map[string]bool{"ignored": ignore})
+	}
 }
 
 // serveFile serves the page and its hashed assets, which hold no data.

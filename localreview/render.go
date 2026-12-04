@@ -33,6 +33,14 @@ type RenderOptions struct {
 	// and Markdown show after the location and SARIF carries. A finding
 	// without one shows none.
 	Keys map[string]string
+	// Ignored maps the identity of each distinct finding that matches a
+	// finding you ignored to your reason. Such findings are counted apart
+	// and listed only at the all level.
+	Ignored map[string]string
+	// Resembles maps the identity of each finding that is close to a finding
+	// you ignored, but not close enough for the ignore to hold, to that
+	// finding's key. Such findings are reported with a note.
+	Resembles map[string]string
 }
 
 // maximalText is the largest text rendering, which output bounds are checked
@@ -316,11 +324,19 @@ const MaxLowerSeverityShown = 10
 // the findings of the two highest severities and counts the rest; when there
 // is none of those, it shows the first MaxLowerSeverityShown lower-severity
 // findings in rank order and counts the rest. The serious level shows only the
-// two highest severities, and the all level shows every finding.
+// two highest severities, and the all level shows every finding. Findings
+// options.Ignored names are in none of these (see IgnoredSection).
 func FindingSections(ranked []MergedFinding, options RenderOptions) (confirmed, preExisting []MergedFinding, hidden int) {
-	lowerOnly := options.Strictness == diagnostics.StrictnessStandard && !slices.ContainsFunc(ranked, MergedFinding.ShownByDefault)
+	ignored := func(group MergedFinding) bool {
+		_, ok := options.Ignored[group.Finding.Identity]
+		return ok
+	}
+	lowerOnly := options.Strictness == diagnostics.StrictnessStandard && !slices.ContainsFunc(ranked, func(group MergedFinding) bool { return group.ShownByDefault() && !ignored(group) })
 	lowerShown := 0
 	for _, group := range ranked {
+		if ignored(group) {
+			continue
+		}
 		switch {
 		case options.Strictness == diagnostics.StrictnessAll || group.ShownByDefault():
 		case lowerOnly && lowerShown < MaxLowerSeverityShown:
@@ -391,8 +407,9 @@ func alsoReportedAs(group MergedFinding, withOrigins bool, text, code func(strin
 }
 
 // FindingsText renders the ranked sections: confirmed findings, then
-// pre-existing ones, then the hidden count. contributorsOf, when not nil,
-// supplies a review set's contributor labels for a finding.
+// pre-existing ones, then the hidden count, then the ignored ones.
+// contributorsOf, when not nil, supplies a review set's contributor labels
+// for a finding.
 func FindingsText(ranked []MergedFinding, options RenderOptions, contributorsOf func(MergedFinding) []string) string {
 	confirmed, preExisting, hidden := FindingSections(ranked, options)
 	var buffer bytes.Buffer
@@ -406,17 +423,20 @@ func FindingsText(ranked []MergedFinding, options RenderOptions, contributorsOf 
 		fmt.Fprintf(&buffer, "confirmed findings (ranked): %d\n", len(confirmed))
 		for _, group := range confirmed {
 			buffer.WriteString(FindingText(group, labels(group), options.Keys[group.Finding.Identity]))
+			buffer.WriteString(resemblesText(group, options))
 		}
 	}
 	if len(preExisting) > 0 {
 		fmt.Fprintf(&buffer, "pre-existing findings (on unchanged lines; they never block CI): %d\n", len(preExisting))
 		for _, group := range preExisting {
 			buffer.WriteString(FindingText(group, labels(group), options.Keys[group.Finding.Identity]))
+			buffer.WriteString(resemblesText(group, options))
 		}
 	}
 	if note := HiddenNote(hidden); note != "" {
 		buffer.WriteString("hidden: " + note + "\n")
 	}
+	buffer.WriteString(ignoredText(ranked, options, labels))
 	return buffer.String()
 }
 
@@ -612,17 +632,36 @@ func FindingsMarkdown(ranked []MergedFinding, options RenderOptions, contributor
 	}
 	for _, group := range confirmed {
 		buffer.WriteString(findingMarkdown(group, labels(group), options.Keys[group.Finding.Identity]))
+		buffer.WriteString(resemblesMarkdown(group, options))
 	}
 	if len(preExisting) > 0 {
 		buffer.WriteString("\n### Pre-existing findings\n\nOn unchanged lines the change did not touch; they never block CI.\n\n")
 		for _, group := range preExisting {
 			buffer.WriteString(findingMarkdown(group, labels(group), options.Keys[group.Finding.Identity]))
+			buffer.WriteString(resemblesMarkdown(group, options))
 		}
 	}
 	if note := HiddenNote(hidden); note != "" {
 		buffer.WriteString("\n_" + strings.ToUpper(note[:1]) + MarkdownText(note[1:]) + "._\n")
 	}
+	buffer.WriteString(ignoredMarkdown(ranked, options, labels))
 	return buffer.String()
+}
+
+// resemblesText and resemblesMarkdown are the line of a finding that is
+// close to a finding you ignored, or empty.
+func resemblesText(group MergedFinding, options RenderOptions) string {
+	if key := options.Resembles[group.Finding.Identity]; key != "" {
+		return "note: " + ResemblesNote(key) + "\n"
+	}
+	return ""
+}
+
+func resemblesMarkdown(group MergedFinding, options RenderOptions) string {
+	if key := options.Resembles[group.Finding.Identity]; key != "" {
+		return "   Note: " + MarkdownText(ResemblesNote(key)) + ".\n"
+	}
+	return ""
 }
 
 // MarkdownFooter is the closing note of every Markdown summary.
@@ -658,6 +697,7 @@ func RenderResultMarkdown(writer io.Writer, r Result, options RenderOptions) err
 		buffer.WriteString("\n" + WalkthroughMarkdown(report.Walkthrough))
 	}
 	if len(report.Ranked) > 0 || report.Status == "findings" {
+		options.Ignored = report.IgnoredReasons()
 		buffer.WriteString(FindingsMarkdown(report.Ranked, options, nil))
 	}
 	if report.ModelWrittenChecks != nil {

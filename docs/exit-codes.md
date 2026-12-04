@@ -18,7 +18,7 @@ the saved setup, and returns its code.
 | --- | --- |
 | `0` | Never by default, even when the review finds nothing, because a completed review is not a clearance. Only an [exit-code policy](#exit-code-policy) returns `0`. |
 | `4` | The result is blocked: a confirmed medium, high or critical finding, a test regression the [repository checks](repository-checks.md) proved (also when the model review failed), or a policy or resource refusal (a provider refused the request, a limit was reached, or a spending limit stopped the review). |
-| `3` | The result is inconclusive: only low-severity or pre-existing findings (advisory), no candidates, incomplete coverage, an unsupported source, or a canceled review. For `trestle review` alone, also when nothing was sent because there is no setup (run `trestle init`), no earlier commit to compare with, or no API key (run `trestle keys set NAME`). |
+| `3` | The result is inconclusive: only low-severity or pre-existing findings, or findings you [ignored](review-state.md#ignoring-a-finding) (advisory), no candidates, incomplete coverage, an unsupported source, or a canceled review. For `trestle review` alone, also when nothing was sent because there is no setup (run `trestle init`), no earlier commit to compare with, or no API key (run `trestle keys set NAME`). |
 | `2` | Invalid usage, for example an unknown `--format` or a `--base` that is not a commit. For `trestle review`, also an invalid [review config](config.md), or one that lists `checks`; nothing is sent. |
 | `1` | The run failed (for example, a model reply could not be accepted or a provider failed temporarily), or the result could not be written. |
 
@@ -38,8 +38,8 @@ under every policy, so exit `0` is only a pipeline decision.
 | Policy | Exit `0` when | Otherwise |
 | --- | --- | --- |
 | `default` (when the flag is absent) | never | `4`, `3`, `2` or `1` as above |
-| `findings` | the run succeeded, no verified finding that is not pre-existing has high or critical severity, and there is no check regression | the default code |
-| `strict` | the run succeeded with status `no_candidates` (nothing proposed, or every proposal rejected) and no check regression | the default code, so any verified finding or check regression fails the step |
+| `findings` | the run succeeded, no verified finding that is not pre-existing or ignored has high or critical severity, and there is no check regression | the default code |
+| `strict` | the run succeeded with status `no_candidates` (nothing proposed, or every proposal rejected), or with findings you all ignored, and no check regression | the default code, so any other verified finding or check regression fails the step |
 | `always-zero` | a valid result was written, including a refused or failed run (for a review set, the general review must have succeeded) | `1` if the result could not be written, `2` for invalid usage |
 
 Under `findings`, a run with no candidates, with only medium or low findings, or
@@ -100,6 +100,7 @@ The first review inside `trestle init` uses these codes, not the table for
 | `trestle doctor` | `0` when nothing needs fixing (rows marked `…` or `–` do not count); `1` when a row is marked `✗`; `2` for a bad flag. |
 | `trestle status` | `0` with a usable setup, also when a row needs action; `1` outside a Git checkout or without a usable setup; `2` for a bad flag. |
 | `trestle state` | `0`; `1` when `findings.json` cannot be read or the state folder cannot be found; `2` outside a Git checkout or for an argument; `3` without a setup; `4` with a setup that cannot be used. |
+| `trestle findings` | `0`; `1` when `findings.json` cannot be read or written, or the secret scanner is not installed; `2` for a usage error, outside a Git checkout, a key no tracked finding has, a finding on removed lines, a finding whose last review did not record its lines, or reopening a finding that is not ignored; `3` without a setup; `4` with a setup that cannot be used. |
 | `trestle` | In a terminal, `0` after you quit the terminal app, and `1` when it cannot run. Without a terminal, `2`, with the usage on standard error. |
 | `--help`, `-h`, `help` | `0`, usage on standard output. |
 | `trestle COMMAND --help` | `0`, that command's usage on standard output. |

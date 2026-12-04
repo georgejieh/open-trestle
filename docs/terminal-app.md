@@ -117,8 +117,10 @@ lines shows the base commit's lines.
 | `c` | Copy the suggested fix to the clipboard. |
 | `b` | Copy the finding as a [brief for a coding agent](brief.md) to the clipboard. |
 | `B` | Copy the whole review as a brief. |
+| `i` | [Ignore](review-state.md#ignoring-a-finding) the finding in later reviews, or reopen a finding you ignored. |
 | `t` | Show or hide the model-written test. |
 | `v` | Change which findings the list shows: standard, serious or all. |
+| `/` | List every action of this screen; type to filter, and `Enter` runs one. |
 | `Esc` | Go back to the home screen. |
 
 `b` and `B` build the brief as `trestle brief` does, from the saved review, and
@@ -137,6 +139,13 @@ the findings counts those the level leaves out.
 and opens only a file inside this repository. For `vi`, `vim`, `nvim`, `nano`,
 `emacs`, `micro`, `hx`, `kak`, `code`, `codium`, `subl` and `zed` it opens the
 finding's line. A finding on removed lines has nothing to open.
+
+`i` asks for a one-line reason, of at most 500 bytes, kept on this computer
+only. `Enter` ignores the finding and `Esc` cancels. A finding you ignored is
+listed only at the all level, marked as ignored, with your reason, and never
+blocks. A finding on removed lines, or without a key, cannot be ignored, and
+the status line says why. A finding that resembles one you ignored, but not
+closely enough for the ignore to hold, is reported with a line that names it.
 
 `c` copies through the terminal (OSC 52). Some terminals do not allow it, or
 ask first.
