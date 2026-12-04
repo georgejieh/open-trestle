@@ -7,6 +7,7 @@ import (
 	"sort"
 
 	"github.com/georgejieh/open-trestle/internal/gateway"
+	"github.com/georgejieh/open-trestle/internal/pathglob"
 	"github.com/georgejieh/open-trestle/internal/provider"
 )
 
@@ -398,7 +399,7 @@ func activate(profile Profile, features ChangeFeatures) ([]changedFile, []string
 	activation := profile.activation
 	for index, file := range files {
 		for _, glob := range activation.PathGlobs {
-			if matchGlob(glob, file.path) {
+			if pathglob.Match(glob, file.path) {
 				mark(index, "path_glob:"+glob)
 			}
 		}

@@ -11,6 +11,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/georgejieh/open-trestle/internal/pathglob"
 	"github.com/georgejieh/open-trestle/internal/provider"
 )
 
@@ -221,7 +222,7 @@ func validateActivation(activation Activation) error {
 		return nil
 	}
 	for _, glob := range activation.PathGlobs {
-		if err := check("glob", glob, validateGlob(glob) == nil); err != nil {
+		if err := check("glob", glob, pathglob.Valid(glob) == nil); err != nil {
 			return err
 		}
 	}

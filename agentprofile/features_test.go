@@ -78,41 +78,6 @@ func TestProfilePathClassification(t *testing.T) {
 	}
 }
 
-func TestProfileGlobMatching(t *testing.T) {
-	for _, test := range []struct {
-		pattern, path string
-		want          bool
-	}{
-		{"**/.env", ".env", true},
-		{"**/.env", "deploy/prod/.env", true},
-		{"**/.env.*", "deploy/.env.local", true},
-		{"**/*.pem", "certs/server.pem", true},
-		{"web/**", "web/src/app.ts", true},
-		{"web/**", "website/x", false},
-		{"src/*.go", "src/a/b.go", false},
-		{"src/**/b.go", "src/b.go", true},
-	} {
-		if err := validateGlob(test.pattern); err != nil {
-			t.Fatalf("validateGlob(%q) = %v", test.pattern, err)
-		}
-		if got := matchGlob(test.pattern, test.path); got != test.want {
-			t.Fatalf("matchGlob(%q, %q) = %t", test.pattern, test.path, got)
-		}
-	}
-}
-
-func TestProfileGlobValidationBoundsRecursiveSegments(t *testing.T) {
-	for _, pattern := range []string{
-		"**/**/secret",
-		"src/**/**",
-		"**/src/**/secret",
-	} {
-		if !errors.Is(validateGlob(pattern), ErrInvalidGlob) {
-			t.Errorf("validateGlob(%q) accepted multiple recursive segments", pattern)
-		}
-	}
-}
-
 func TestProfileStyleIntentDetection(t *testing.T) {
 	for _, test := range []struct {
 		name  string
