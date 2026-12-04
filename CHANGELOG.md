@@ -6,6 +6,11 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Added
 
+- The syntax analysis of each file records its entry points: HTTP routes, CLI commands, UI entries
+  and program mains, with the framework, the HTTP method and the route or command name as written.
+  A name built at run time is recorded as dynamic, with no name. Each language declares the
+  frameworks it recognises for each kind, or why it has none, and a fixture checks every one. See
+  [syntax analysis](docs/syntax-analysis.md).
 - `trestle review` reads a committed review config, `.trestle/config.yaml`, from the merge base of
   the head with the default branch. `review.strictness` sets the default level of the output, the
   terminal app and `trestle brief`; `--strictness` still wins. An invalid file stops the review with

@@ -108,3 +108,14 @@
 (use_declaration argument: (scoped_use_list path: [(identifier) (scoped_identifier) (crate) (self) (super)] @import.source list: (use_list (use_as_clause path: [(identifier) (self) (scoped_identifier)] @import.name alias: (identifier) @import.alias)))) @import
 (extern_crate_declaration name: (identifier) @import.source) @import
 (extern_crate_declaration name: (identifier) @import.source alias: (identifier) @import.alias) @import
+
+; Entry points, kept when the file uses their crate. An axum route is
+; recorded at its argument list, as its call is one link of a chain. An
+; actix route is the attribute before its handler, and a clap command the
+; top-level attribute before its type.
+(call_expression function: (field_expression field: (field_identifier) @match.route) arguments: (arguments . (_) @entry.name . (call_expression function: (identifier) @entry.method)) @entry.http_route.axum)
+(call_expression function: (field_expression field: (field_identifier) @match.route) arguments: (arguments . (_) @entry.name) @entry.http_route.axum)
+(attribute_item (attribute (identifier) @entry.method arguments: (token_tree . (string_literal) @entry.name))) @entry.http_route.actix
+(source_file (attribute_item (attribute (identifier) @match.command arguments: (token_tree (identifier) @match.name . (string_literal) @entry.name))) @entry.cli_command.clap)
+(source_file (attribute_item (attribute (identifier) @match.command)) @entry.cli_command.clap)
+(source_file (function_item name: (identifier) @match.main) @entry.program_main.language)

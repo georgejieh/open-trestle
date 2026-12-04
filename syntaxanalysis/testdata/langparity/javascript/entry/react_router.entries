@@ -1,0 +1,5 @@
+4 ui_entry react_router "/" in "router"
+5 ui_entry react_router dynamic in "router"
+11 ui_entry react_router "/about" in "App"
+12 ui_entry react_router "/contact" in "App"
+13 ui_entry react_router dynamic in "App"

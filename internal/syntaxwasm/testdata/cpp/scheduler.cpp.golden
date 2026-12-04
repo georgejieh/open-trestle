@@ -311,4 +311,6 @@
 21:1-21:38 source="std::chrono_literals"
 22:1-22:19 source="std::string"
 301:5-301:32 source="Scheduler::Scheduler" in "sched.tools.LoggingScheduler"
+# entry points
+325:1-335:2 program_main language in "main"
 # gaps

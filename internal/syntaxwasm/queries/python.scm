@@ -43,3 +43,17 @@
 (import_from_statement module_name: (_) @import.source (wildcard_import) @import.name) @import
 (future_import_statement "__future__" @import.source name: (dotted_name) @import.name) @import
 (future_import_statement "__future__" @import.source name: (aliased_import name: (dotted_name) @import.name alias: (identifier) @import.alias)) @import
+
+; Entry points. The host keeps a route or command only when the file
+; imports its framework, and a route only for a method word that names one.
+(decorator (call function: (attribute attribute: (identifier) @entry.method) arguments: (argument_list . [(string) (identifier) (attribute) (concatenated_string) (binary_operator) (call)] @entry.name))) @entry.http_route.fastapi
+(call function: (identifier) @match.path arguments: (argument_list . [(string) (identifier) (attribute) (concatenated_string) (binary_operator) (call)] @entry.name)) @entry.http_route.django
+(call function: (identifier) @match.re_path arguments: (argument_list . [(string) (identifier) (attribute) (concatenated_string) (binary_operator) (call)] @entry.name)) @entry.http_route.django
+(decorator (call function: (attribute attribute: (identifier) @match.command) arguments: (argument_list))) @entry.cli_command.click
+(decorator (call function: (attribute attribute: (identifier) @match.command) arguments: (argument_list . [(string) (identifier) (attribute) (concatenated_string) (binary_operator) (call)] @entry.name))) @entry.cli_command.click
+(decorator (call function: (attribute attribute: (identifier) @match.command) arguments: (argument_list (keyword_argument name: (identifier) @match.name value: (_) @entry.name)))) @entry.cli_command.click
+(decorator (call function: (attribute attribute: (identifier) @match.group) arguments: (argument_list))) @entry.cli_command.click
+(decorator (call function: (attribute attribute: (identifier) @match.group) arguments: (argument_list . [(string) (identifier) (attribute) (concatenated_string) (binary_operator) (call)] @entry.name))) @entry.cli_command.click
+(decorator (call function: (attribute attribute: (identifier) @match.group) arguments: (argument_list (keyword_argument name: (identifier) @match.name value: (_) @entry.name)))) @entry.cli_command.click
+(call function: (attribute attribute: (identifier) @match.add_parser) arguments: (argument_list . [(string) (identifier) (attribute) (concatenated_string) (binary_operator) (call)] @entry.name)) @entry.cli_command.argparse
+(module (if_statement condition: (comparison_operator (identifier) @match.__name__ (string (string_content) @match.__main__))) @entry.program_main.language)
