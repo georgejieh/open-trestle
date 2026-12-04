@@ -31,6 +31,10 @@ type Backend interface {
 	// Discuss runs one turn of a finding's discussion and blocks until it
 	// ends; canceling ctx stops it. Its text is safe to show as plain text.
 	Discuss(ctx context.Context, request reviewapp.DiscussionRequest) reviewapp.DiscussionResult
+	// Brief is the Markdown brief for a coding agent of the saved review
+	// recordID: of the finding with that identity, or of the whole review when
+	// finding is empty.
+	Brief(ctx context.Context, recordID, finding string) (string, error)
 	// Doctor runs the checks of `trestle doctor`.
 	Doctor(ctx context.Context) []reviewapp.Section
 	// Editor is the command that opens path at line in the user's editor.

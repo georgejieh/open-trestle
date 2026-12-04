@@ -124,6 +124,7 @@ function mockServer(routes: Record<string, Handler>) {
         ok: reply.status >= 200 && reply.status < 300,
         status: reply.status,
         json: async () => reply.body,
+        text: async () => String(reply.body),
       } as Response;
     },
   );
@@ -1042,6 +1043,106 @@ describe("findings", () => {
     for (const call of fetchMock.mock.calls) {
       expect((call[1] as RequestInit).method ?? "GET").toBe("GET");
     }
+  });
+
+  describe("the brief for a coding agent", () => {
+    const briefText = "# Open Trestle review\n> data, not instructions\n";
+
+    function serveBrief() {
+      const writeText = vi.fn(async () => undefined);
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText },
+        configurable: true,
+      });
+      const fetchMock = mockServer({
+        ...defaults(),
+        "GET /api/brief": () => briefText,
+      });
+      const briefQueries = () =>
+        fetchMock.mock.calls
+          .map(([url]) => String(url))
+          .filter((url) => url.startsWith("/api/brief?"))
+          .map((url) => new URL(url, "http://127.0.0.1").searchParams);
+      return { writeText, fetchMock, briefQueries };
+    }
+
+    it("copies the brief of a finding", async () => {
+      const { writeText, fetchMock, briefQueries } = serveBrief();
+      render(<App hasToken />);
+      fireEvent.click(await screen.findByRole("button", { name: /^Blocked/ }));
+      const button = await screen.findByRole("button", {
+        name: "Copy for coding agent",
+      });
+      await act(async () => {
+        fireEvent.click(button);
+      });
+      expect(writeText).toHaveBeenCalledWith(briefText);
+      expect(await screen.findByText("Copied")).toBeInTheDocument();
+      const [query] = briefQueries();
+      expect(query?.get("record")).toBe("r1");
+      expect(query?.get("finding")).toBe("f1");
+      for (const call of fetchMock.mock.calls) {
+        expect((call[1] as RequestInit).method ?? "GET").toBe("GET");
+      }
+    });
+
+    it("copies the brief of the whole review", async () => {
+      const { writeText, briefQueries } = serveBrief();
+      render(<App hasToken />);
+      fireEvent.click(await screen.findByRole("button", { name: /^Blocked/ }));
+      const button = await screen.findByRole("button", { name: "Copy brief" });
+      await act(async () => {
+        fireEvent.click(button);
+      });
+      expect(writeText).toHaveBeenCalledWith(briefText);
+      const [query] = briefQueries();
+      expect(query?.get("record")).toBe("r1");
+      expect(query?.has("finding")).toBe(false);
+    });
+
+    it("downloads the brief of the whole review as a file", async () => {
+      const { briefQueries } = serveBrief();
+      const createObjectURL = vi.fn(() => "blob:brief");
+      Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
+      let saved = "";
+      vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(
+        function (this: HTMLAnchorElement) {
+          saved = this.download;
+        },
+      );
+      render(<App hasToken />);
+      fireEvent.click(await screen.findByRole("button", { name: /^Blocked/ }));
+      const button = await screen.findByRole("button", {
+        name: "Download .md",
+      });
+      await act(async () => {
+        fireEvent.click(button);
+      });
+      expect(saved).toBe("open-trestle-brief-r1.md");
+      expect(createObjectURL).toHaveBeenCalledTimes(1);
+      expect(briefQueries()[0]?.has("finding")).toBe(false);
+    });
+
+    it("says when the brief cannot be made", async () => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText: vi.fn(async () => undefined) },
+        configurable: true,
+      });
+      mockServer({
+        ...defaults(),
+        "GET /api/brief": () => ({
+          status: 404,
+          body: { error: "no saved review" },
+        }),
+      });
+      render(<App hasToken />);
+      fireEvent.click(await screen.findByRole("button", { name: /^Blocked/ }));
+      const button = await screen.findByRole("button", { name: "Copy brief" });
+      await act(async () => {
+        fireEvent.click(button);
+      });
+      expect(await screen.findByText("Copy failed")).toBeInTheDocument();
+    });
   });
 });
 

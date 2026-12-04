@@ -43,6 +43,11 @@ All notable changes to released versions of Open Trestle will be documented in t
   reviewed commit with secrets masked by the secret scanner, and the repository checks that cover
   its file. It is only printed: nothing is sent and nothing is run. See
   [brief for a coding agent](docs/brief.md).
+- The terminal app copies a brief to the clipboard: `b` on the findings screen for the selected
+  finding and `B` for the whole review. The web UI has Copy for coding agent on each finding, and
+  Copy brief and Download .md on the review. Both build the brief as `trestle brief` does. The
+  brief now lists the tests that passed on the base commit and fail on the head commit when the
+  review ran the repository's checks, after its rules.
 - `trestle review` gives each confirmed finding a key, such as `F-3f9a2c71b0d4`, that later reviews
   of the repository keep for the same defect, and tracks each finding as open, gone or not
   reported in a private folder that all setups and clones of the repository share. Text and

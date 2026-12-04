@@ -3,6 +3,44 @@ import { sentence, severityName, verdict, type Tone } from "./format";
 import { AlertIcon, CheckIcon, CrossIcon, DashIcon, StateIcon } from "./Icons";
 import type { Finding, Review, Row } from "./types";
 
+// ActionButton runs an action and says whether it worked; while it runs it
+// shows working, when given.
+export function ActionButton({
+  label,
+  working,
+  done,
+  failed,
+  run,
+}: {
+  label: string;
+  working?: string;
+  done: string;
+  failed: string;
+  run: () => Promise<void>;
+}) {
+  const [said, setSaid] = useState("");
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const click = async () => {
+    window.clearTimeout(timer.current);
+    if (working) {
+      setSaid(working);
+    }
+    try {
+      await run();
+      setSaid(done);
+    } catch {
+      setSaid(failed);
+    }
+    timer.current = window.setTimeout(() => setSaid(""), 2000);
+  };
+  return (
+    <button type="button" className="button button-small" onClick={click}>
+      <span aria-live="polite">{said || label}</span>
+    </button>
+  );
+}
+
 // CopyButton copies text with the clipboard API and says whether it worked.
 export function CopyButton({
   text,
@@ -11,24 +49,56 @@ export function CopyButton({
   text: string;
   label?: string;
 }) {
-  const [said, setSaid] = useState("");
-  const timer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setSaid("Copied");
-    } catch {
-      setSaid("Copy failed");
-    }
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setSaid(""), 2000);
-  };
   return (
-    <button type="button" className="button button-small" onClick={copy}>
-      <span aria-live="polite">{said || label}</span>
-    </button>
+    <ActionButton
+      label={label}
+      done="Copied"
+      failed="Copy failed"
+      run={() => navigator.clipboard.writeText(text)}
+    />
   );
+}
+
+// BriefButtons copy the brief for a coding agent that onBrief reads, and
+// optionally save it as a file named by download.
+export function BriefButtons({
+  onBrief,
+  label,
+  download,
+}: {
+  onBrief: () => Promise<string>;
+  label: string;
+  download?: string;
+}) {
+  return (
+    <>
+      <ActionButton
+        label={label}
+        working="Preparing…"
+        done="Copied"
+        failed="Copy failed"
+        run={async () => navigator.clipboard.writeText(await onBrief())}
+      />
+      {download !== undefined && (
+        <ActionButton
+          label="Download .md"
+          working="Preparing…"
+          done="Saved"
+          failed="Download failed"
+          run={async () => saveMarkdown(download, await onBrief())}
+        />
+      )}
+    </>
+  );
+}
+
+// saveMarkdown downloads text as a file named name.
+function saveMarkdown(name: string, text: string) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([text], { type: "text/markdown" }));
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(link.href);
 }
 
 // Command shows a command to run in a terminal, with a copy button.
