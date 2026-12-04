@@ -20,7 +20,7 @@ func TestVersionedVerifierClarificationFixedContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	generationFields := modelContractFields(t, request.Payload())
-	if generationFields["instructions"] != nil || string(generationFields["instructions_identity"]) != `"`+modelInstructionsIdentity(candidateOutputInstructions)+`"` || string(generationFields["schema_version"]) != "13" {
+	if generationFields["instructions"] != nil || string(generationFields["instructions_identity"]) != `"`+modelInstructionsIdentity(candidateOutputInstructions)+`"` || string(generationFields["schema_version"]) != "14" {
 		t.Error("generation must bind the pinned candidate instructions by identity")
 	}
 	response, _, _ := candidateFixture(t, `{"schema_version":1,"candidates":[]}`)
@@ -51,7 +51,7 @@ func TestVersionedVerifierClarificationFixedContract(t *testing.T) {
 				t.Fatal("packet and durable constructors disagree")
 			}
 			fields := modelContractFields(t, sent.Payload())
-			if fields["instructions"] != nil || string(fields["instructions_identity"]) != `"`+modelInstructionsIdentity(verificationOutputInstructions)+`"` || string(fields["schema_version"]) != "14" {
+			if fields["instructions"] != nil || string(fields["instructions_identity"]) != `"`+modelInstructionsIdentity(verificationOutputInstructions)+`"` || string(fields["schema_version"]) != "15" {
 				t.Error("verifier must use its contract bound by identity")
 			}
 			if trusted, err := TrustedModelRequestInstructions(sent.Payload()); err != nil || trusted != verificationOutputInstructions || !strings.HasPrefix(trusted, instructionHierarchy) {

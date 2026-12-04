@@ -77,6 +77,8 @@ func (h *Handler) appendRemovedLinesCandidates(ctx context.Context, scope audit.
 		switch {
 		case !memoryScope.AllowsPath(item.Path()):
 			reason = "path_not_authorized"
+		case h.filtered(item.Path()):
+			reason = "path_filter"
 		case !strings.HasSuffix(item.Path(), ".go") && excludedFallbackPath(item.Path()):
 			reason = "excluded_path"
 		case !isFallbackText(slice):

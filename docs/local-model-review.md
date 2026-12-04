@@ -561,7 +561,7 @@ Non-Go hunks that are valid UTF-8 are sent as changed hunks, with semantic analy
 The walkthrough is built from the artifacts that the run recorded. It has four parts:
 
 1. What was verified (`walkthrough.verified`): the secret scan (requests, bytes and matches), the static checks, style detection, the semantic-impact summary, the context the review saw, the codebase facts it sent, the repository check outcomes, [pattern hygiene](#pattern-hygiene), the verifier counts and independence, and the [token summary](#token-usage) (`walkthrough.verified.tokens`).
-2. A summary of the change for each file (`walkthrough.files`): the change kind, the added and removed line counts and, for Go files, the added, removed and changed declarations.
+2. A summary of the change for each file (`walkthrough.files`): the change kind, the added and removed line counts and, for Go files, the added, removed and changed declarations. A file that a `paths.exclude` glob of the [review config](config.md) left out of the review has `excluded_by`, the glob that matched it, and `walkthrough.files_excluded` counts those files. The text output marks such a file `not reviewed: excluded by .trestle/config.yaml`.
 3. Missing verification (`walkthrough.missing_verification`): the added or changed functions outside test files that no test file references, with dependents matched by name. This part is informational and does not change the status, the CI disposition or the exit code.
 4. The stated intent (`walkthrough.stated_intent`): the commit subjects of the range, labeled `author_stated_unverified`, and the [reviewer note](#the-reviewer-note) as `note` when you gave one, on one line. Text output quotes each subject and the note (`your note (unverified): "..."`), and Markdown puts each in a code span.
 
@@ -759,7 +759,7 @@ status: refused
 ci: blocked
 run: failed
 failure: policy (task context)
-hint: usually no changed source could be supplied to the model (every source was omitted, unsupported, or not authorized); see the context task's source omissions
+hint: usually no changed source could be supplied to the model (every source was omitted, unsupported, not authorized, or left out by the paths.exclude globs of .trestle/config.yaml); see the context task's source omissions
 ```
 
 `failure:` gives the failure class of the run, the first plan task that failed and, when one was observed, a detail. `hint:` is a fixed one-line explanation of what the class usually means, not a diagnosis. A successful run prints neither line. [Failure details](failure-details.md) lists every class and detail.

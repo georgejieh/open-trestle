@@ -33,6 +33,7 @@ import (
 	"net/http"
 	"os"
 	"reflect"
+	"slices"
 	"sync"
 	"time"
 )
@@ -122,6 +123,11 @@ type SessionOptions struct {
 	// when the base is a commit on the author's branch. The zero value reads
 	// them from the base. An investigation session refuses it.
 	PolicyTree evidence.RevisionIdentity
+	// PathFilters are the paths.exclude globs of the repository's review
+	// config, read from the policy tree. The changed files they match, other
+	// than protected ones, are left out of the review with the omission
+	// reason path_filter. An investigation session refuses them.
+	PathFilters []string
 }
 type Session struct {
 	mu                               sync.Mutex
@@ -234,6 +240,12 @@ func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolic
 		if canonical, err := evidence.NewRevisionIdentity(o.PolicyTree.Kind(), o.PolicyTree.Algorithm(), o.PolicyTree.Digest()); err != nil || canonical != o.PolicyTree || canonical.Kind() != evidence.RevisionKindGitCommit || investigationPolicy != nil {
 			return nil, ErrInvalidSession
 		}
+	}
+	if o.PathFilters != nil {
+		if investigationPolicy != nil {
+			return nil, ErrInvalidSession
+		}
+		o.PathFilters = slices.Clone(o.PathFilters)
 	}
 	if _, err := audit.NewReviewScope(o.TenantID, o.RepositoryID, "session-validation"); err != nil {
 		return nil, ErrInvalidSession
@@ -444,6 +456,11 @@ func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolic
 		// their own review.
 		if o.PolicyTree != (evidence.RevisionIdentity{}) {
 			if assembly, err = assembly.WithPolicyTree(policyTreeSource{objects: objects, repository: o.Repository, tree: o.PolicyTree}); err != nil {
+				return nil, ErrInvalidSession
+			}
+		}
+		if o.PathFilters != nil {
+			if assembly, err = assembly.WithPathFilters(o.PathFilters); err != nil {
 				return nil, ErrInvalidSession
 			}
 		}

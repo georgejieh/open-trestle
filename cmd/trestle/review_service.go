@@ -94,6 +94,14 @@ func appReview(view *reviewView, base, head string) *reviewapp.Review {
 	for _, member := range view.unfinished {
 		out.Unfinished = append(out.Unfinished, member.member+": "+member.text)
 	}
+	if walk := view.walkthrough; walk != nil {
+		for _, file := range walk.Files {
+			if file.ExcludedBy != "" {
+				out.Excluded = append(out.Excluded, reviewapp.ExcludedFile{Path: reviewViewText(file.Path), Glob: reviewViewText(file.ExcludedBy)})
+			}
+		}
+		out.ExcludedNotListed = walk.FilesExcluded - len(out.Excluded)
+	}
 	for _, group := range view.ranked {
 		finding := group.Finding
 		item := reviewapp.Finding{

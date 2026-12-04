@@ -221,6 +221,9 @@ func walkthroughFileText(file WalkthroughFile, code func(string) string) string 
 		text += " (lines not counted)"
 	}
 	var parts []string
+	if file.ExcludedBy != "" {
+		parts = append(parts, "not reviewed: excluded by "+ReviewConfigPath+" ("+code(file.ExcludedBy)+")")
+	}
 	for _, declaration := range file.Declarations {
 		part := declarationChange(declaration.Change) + " " + declaration.Kind + " " + code(declaration.Name)
 		if declaration.PublicAPIChange {
@@ -238,6 +241,11 @@ func walkthroughFileText(file WalkthroughFile, code func(string) string) string 
 		text += "; " + strings.Join(parts, ", ")
 	}
 	return text
+}
+
+// excludedFilesText says how many changed files the review config left out.
+func excludedFilesText(count int) string {
+	return fmt.Sprintf("%d changed file%s not reviewed: excluded by %s", count, plural(count), ReviewConfigPath)
 }
 
 func missingVerificationText(note MissingVerification, code func(string) string) string {
@@ -294,6 +302,9 @@ func walkthroughText(w *Walkthrough, set *setScanCounts) []string {
 	}
 	if notListed > 0 {
 		lines = append(lines, fmt.Sprintf("file: %d more changed file%s not listed\n", notListed, plural(notListed)))
+	}
+	if w.FilesExcluded > 0 {
+		lines = append(lines, "file: "+excludedFilesText(w.FilesExcluded)+"\n")
 	}
 	for _, note := range w.MissingVerification {
 		lines = append(lines, "missing verification: "+missingVerificationText(note, plain)+"\n")
@@ -539,6 +550,9 @@ func walkthroughMarkdown(w *Walkthrough, set *setScanCounts) string {
 		}
 		if notListed > 0 {
 			fmt.Fprintf(&buffer, "- %d more changed file%s, listed in the JSON output.\n", notListed, plural(notListed))
+		}
+		if w.FilesExcluded > 0 {
+			buffer.WriteString("- " + MarkdownText(excludedFilesText(w.FilesExcluded)) + ".\n")
 		}
 	}
 	if len(w.MissingVerification) > 0 || w.MissingVerificationNotListed > 0 {

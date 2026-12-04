@@ -184,7 +184,7 @@ func TestIndexContextCarriesTheCodebaseFacts(t *testing.T) {
 	plan.Codebase = indexCodebase()
 	result := assembleWithIndex(t, fakeIndexSource{plan: plan}, review.RouteContextBudget(200_000, 8_000, gateway.DefaultTokenRatio()))
 	checkIndexGolden(t, "codebase", renderIndexContext(t, result))
-	if payload := result.request.Payload(); !bytes.HasPrefix(payload, []byte(`{"contract":"open-trestle/review-context-packet","schema_version":13,"codebase":{"source":"repository_index",`)) {
+	if payload := result.request.Payload(); !bytes.HasPrefix(payload, []byte(`{"contract":"open-trestle/review-context-packet","schema_version":14,"codebase":{"source":"repository_index",`)) {
 		t.Fatalf("the codebase object does not open the packet: %.160s", payload)
 	}
 	// A plan whose facts are not consistent leaves them out and the review
@@ -396,7 +396,7 @@ func TestIndexContextListsTheItemsItLeavesOut(t *testing.T) {
 		},
 		StageOmitted: map[review.ContextStage]int{review.ContextStageRelatedTest: 2},
 	}
-	fit, failure := fitIndexContext(plan, contents, scope, nil, len("func A() {}\n"), 8, 8)
+	fit, failure := fitIndexContext(plan, contents, scope, nil, nil, len("func A() {}\n"), 8, 8)
 	if failure != 0 || len(fit.sources) != 1 {
 		t.Fatalf("fit failure=%d sources=%d", failure, len(fit.sources))
 	}

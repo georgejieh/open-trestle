@@ -70,6 +70,8 @@ type Handler struct {
 	// policy is bound by WithPolicyTree; nil reads instruction files and
 	// intent documents from the base snapshot.
 	policy PolicyTreeSource
+	// filters are bound by WithPathFilters.
+	filters []string
 }
 
 func NewHandler(store artifact.Store, clock artifact.Clock, authorizer GenerationAuthorizer, sanitizer review.GenerationRequestSanitizer) (*Handler, error) {
@@ -139,6 +141,9 @@ func (h *Handler) deriveIdentity() string {
 	identity := deriveHandlerIdentity(h.authorizer.Identity(), h.sanitizer.Identity(), h.specialist, intent, index, h.budget, h.checkRuns.Identity())
 	if !nilInterface(h.policy) {
 		identity = bindPolicyTree(identity, h.policy.Identity())
+	}
+	if h.filters != nil {
+		identity = bindPathFilters(identity, h.filters)
 	}
 	if h.focus != nil {
 		return h.focus.bindIdentity(identity)
@@ -232,14 +237,14 @@ func (h *Handler) Validate() error {
 	if h.packetOnly {
 		legacy := h.identity == packetOnlyHandlerIdentity() && nilInterface(h.preparer)
 		journaled := h.identity == journaledPacketOnlyHandlerIdentity() && !nilInterface(h.preparer)
-		if (!legacy && !journaled) || !nilInterface(h.authorizer) || !nilInterface(h.sanitizer) || h.pipeline != nil || !h.specialist.IsZero() || !nilInterface(h.intent) || !nilInterface(h.index) || !h.checkRuns.IsZero() || h.focus != nil || !nilInterface(h.policy) {
+		if (!legacy && !journaled) || !nilInterface(h.authorizer) || !nilInterface(h.sanitizer) || h.pipeline != nil || !h.specialist.IsZero() || !nilInterface(h.intent) || !nilInterface(h.index) || !h.checkRuns.IsZero() || h.focus != nil || !nilInterface(h.policy) || h.filters != nil {
 			return ErrInvalidHandler
 		}
 		return nil
 	}
 	if h.pipeline != nil {
 		identity, err := h.pipeline.HandlerIdentity(controlplane.TaskAssembleContext)
-		if h.pipeline.Validate() != nil || err != nil || !validDigest(identity) || h.identity != identity || !nilInterface(h.authorizer) || !nilInterface(h.sanitizer) || !h.specialist.IsZero() || !nilInterface(h.intent) || !nilInterface(h.index) || !h.checkRuns.IsZero() || h.focus != nil || !nilInterface(h.policy) {
+		if h.pipeline.Validate() != nil || err != nil || !validDigest(identity) || h.identity != identity || !nilInterface(h.authorizer) || !nilInterface(h.sanitizer) || !h.specialist.IsZero() || !nilInterface(h.intent) || !nilInterface(h.index) || !h.checkRuns.IsZero() || h.focus != nil || !nilInterface(h.policy) || h.filters != nil {
 			return ErrInvalidHandler
 		}
 		return nil
@@ -260,17 +265,18 @@ func (h *Handler) Validate() error {
 }
 
 // contextAssemblyHandlerVersion versions the route-granting context handler.
-// It assembles version 13 generation contexts: the text fallback for non-Go
+// It assembles version 14 generation contexts: the text fallback for non-Go
 // changed text, root repository instruction files and project intent documents
 // from the base snapshot or a bound policy tree (used only when the head is
 // byte-identical) as repository_context sources, deterministic pattern
 // hygiene, the stated intent when a change intent source is bound, index
 // context and codebase facts from a bound IndexContextSource fitted to a
-// token budget with a context manifest, and check run outcomes when they are
-// bound. A plan that recorded another identity is not executed by this
-// handler, so a run that straddles an upgrade fails closed instead of
-// rebuilding different packet bytes.
-const contextAssemblyHandlerVersion = 13
+// token budget with a context manifest, check run outcomes when they are
+// bound, and path_filter omissions when path filters are bound. A plan that
+// recorded another identity is not executed by this handler, so a run that
+// straddles an upgrade fails closed instead of rebuilding different packet
+// bytes.
+const contextAssemblyHandlerVersion = 14
 
 // deriveHandlerIdentity omits the specialist, intent-source, index-source,
 // budget and check-runs fields when none is bound.
@@ -652,6 +658,8 @@ func (h *Handler) assembleWithin(ctx context.Context, request controlplane.TaskE
 		switch {
 		case !memoryScope.AllowsPath(item.Path()):
 			reason = "path_not_authorized"
+		case h.filtered(item.Path()):
+			reason = "path_filter"
 		case !strings.HasSuffix(item.Path(), ".go") && excludedFallbackPath(item.Path()):
 			reason = "excluded_path"
 		case !strings.HasSuffix(item.Path(), ".go") && !isFallbackText(slice):
@@ -845,12 +853,12 @@ func (h *Handler) assembleWithin(ctx context.Context, request controlplane.TaskE
 	var codebase review.ContextCodebase
 	if h.pipeline == nil {
 		left := int(limits.MaxSourceBytes()) - int(selection.SelectedBytes()) - intent.TextBytes()
-		codebase = review.NewContextCodebase(plan.Codebase, min(budget.CodebaseBytes(), left))
+		codebase = review.NewContextCodebase(h.filteredCodebase(plan.Codebase), min(budget.CodebaseBytes(), left))
 	}
 	var fit indexContextFit
 	{
 		free := int(limits.MaxSourceBytes()) - int(selection.SelectedBytes()) - intent.TextBytes() - codebase.Bytes()
-		fit, planFailure = fitIndexContext(plan, contents, memoryScope, selection.SelectedSources(), free, review.MaxSelectedContextSources-selection.SelectedCount(), maximumContextCandidates-len(candidates))
+		fit, planFailure = fitIndexContext(plan, contents, memoryScope, h.filtered, selection.SelectedSources(), free, review.MaxSelectedContextSources-selection.SelectedCount(), maximumContextCandidates-len(candidates))
 		if planFailure != 0 {
 			return contextAssembly{}, provider.Request{}, nil, planFailure
 		}

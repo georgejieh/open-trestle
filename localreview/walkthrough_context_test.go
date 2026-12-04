@@ -86,6 +86,11 @@ func TestContextTextWordsTheIndexStateBudgetAndChecks(t *testing.T) {
 	if !reflect.DeepEqual(lines, want) {
 		t.Fatalf("lines = %q", lines)
 	}
+	filtered := contextFixtureManifest()
+	filtered.Omitted = []review.ContextManifestOmission{{Stage: review.ContextStageEnclosingSymbol, Reason: review.ContextOmittedPathFilter, Count: 2}}
+	if lines := contextText(contextWalkthrough(filtered)); !strings.Contains(lines[0], "; left out: 2 definitions (excluded by .trestle/config.yaml);") {
+		t.Fatalf("filtered lines = %q", lines)
+	}
 	incomplete := contextFixtureManifest()
 	incomplete.Complete, incomplete.Omitted, incomplete.Checks = false, nil, nil
 	if lines := contextText(contextWalkthrough(incomplete)); len(lines) != 1 || !strings.Contains(lines[0], "(the analysis does not cover every file)") || strings.Contains(lines[0], "left out") {

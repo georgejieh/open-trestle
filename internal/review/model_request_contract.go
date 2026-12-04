@@ -20,8 +20,9 @@ const (
 	// guidance travel only in the trusted system channel; the payload carries
 	// an instructions_identity digest. Version 12 records the token budget and
 	// the request's estimate in its context manifest. Version 13 may carry
-	// the codebase object, first in the payload.
-	modelGenerationContextVersion = 13
+	// the codebase object, first in the payload. Version 14 may list changed
+	// sources the review config leaves out, with the reason path_filter.
+	modelGenerationContextVersion = 14
 	// modelVerificationContextVersion is the verification context version that
 	// answers a generation context. It copies the generation context's
 	// check_runs object unchanged and requests model-verification-batch-v1,
@@ -30,8 +31,9 @@ const (
 	// Version 13 only judges: a model-written check is asked for in a
 	// check_authoring request of its own, which requests
 	// model-check-authoring-v1. Version 14 copies the generation context's
-	// codebase object unchanged, first in the payload.
-	modelVerificationContextVersion = 14
+	// codebase object unchanged, first in the payload. Version 15 answers a
+	// version 14 generation context, so it may list path_filter omissions.
+	modelVerificationContextVersion = 15
 	// ModelRequestBudgetVersion identifies the byte-based reservation policy.
 	// Version 2 measures every sanitized request by the inner request the model
 	// receives.

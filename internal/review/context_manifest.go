@@ -116,11 +116,14 @@ const (
 	ContextOmittedSizeLimit    = "size_limit"
 	ContextOmittedDuplicate    = "duplicate"
 	ContextOmittedPath         = "path_not_authorized"
-	ContextOmittedContent      = "unsupported_content"
-	ContextOmittedRange        = "invalid_range"
+	// ContextOmittedPathFilter is index context in a file the review
+	// config's paths.exclude globs leave out.
+	ContextOmittedPathFilter = "path_filter"
+	ContextOmittedContent    = "unsupported_content"
+	ContextOmittedRange      = "invalid_range"
 )
 
-var contextManifestOmissionReasons = []string{ContextOmittedDuplicate, ContextOmittedRange, ContextOmittedPacketBudget, ContextOmittedPath, ContextOmittedSizeLimit, ContextOmittedSourceLimit, ContextOmittedStageLimit, ContextOmittedContent}
+var contextManifestOmissionReasons = []string{ContextOmittedDuplicate, ContextOmittedRange, ContextOmittedPacketBudget, ContextOmittedPathFilter, ContextOmittedPath, ContextOmittedSizeLimit, ContextOmittedSourceLimit, ContextOmittedStageLimit, ContextOmittedContent}
 
 // ModelCheckClasses are the classes a review tells its models to spend no
 // effort on when the repository's CI enforces them; every other enforced

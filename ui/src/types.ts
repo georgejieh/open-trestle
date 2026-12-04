@@ -64,9 +64,16 @@ export interface Review {
   regressions?: Regression[];
   model_checks?: ModelCheck[];
   omitted?: number;
+  excluded?: ExcludedFile[];
+  excluded_not_listed?: number;
   cost_micro_usd: number;
   cost_known: boolean;
   note?: string;
+}
+
+export interface ExcludedFile {
+  path: string;
+  glob: string;
 }
 
 export interface HistoryRecord {

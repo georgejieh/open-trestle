@@ -281,6 +281,7 @@ export function Findings({
 
   const regressions = review.regressions ?? [];
   const unfinished = review.unfinished ?? [];
+  const excluded = review.excluded ?? [];
   const present = severities.filter((severity) =>
     review.findings.some((item) => item.severity === severity),
   );
@@ -339,9 +340,29 @@ export function Findings({
       )}
       {(review.omitted ?? 0) > 0 && (
         <p className="caption muted list-section">
-          {plural(review.omitted ?? 0, "more finding is", "more findings are")}{" "}
-          not listed.
+          {plural(review.omitted ?? 0, "source item was", "source items were")}{" "}
+          left out of the review.
         </p>
+      )}
+      {(excluded.length > 0 || (review.excluded_not_listed ?? 0) > 0) && (
+        <section className="list-section" aria-labelledby="excluded-title">
+          <h2 id="excluded-title" className="label muted" data-align="findings">
+            Not reviewed: excluded by .trestle/config.yaml
+          </h2>
+          <ul>
+            {excluded.map((file) => (
+              <li key={file.path} className="caption">
+                <span className="mono-small">{file.path}</span>{" "}
+                <span className="muted">({file.glob})</span>
+              </li>
+            ))}
+            {(review.excluded_not_listed ?? 0) > 0 && (
+              <li className="caption muted">
+                {review.excluded_not_listed} more
+              </li>
+            )}
+          </ul>
+        </section>
       )}
     </>
   );

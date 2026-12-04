@@ -10,11 +10,22 @@ All notable changes to released versions of Open Trestle will be documented in t
   the head with the default branch. `review.strictness` sets the default level of the output, the
   terminal app and `trestle brief`; `--strictness` still wins. An invalid file stops the review with
   exit 2 and the file, line and reason, and so does a file that lists `checks`, which this version
-  does not run yet. `paths.exclude`, `instructions` and `intent.linked_issues` are checked but not
-  applied yet. `--ignore-config` runs with the defaults, and the result says so in text and in a
+  does not run yet. `instructions` and `intent.linked_issues` are checked but not applied yet.
+  `--ignore-config` runs with the defaults, and the result says so in text and in a
   `review_config` field of the JSON result, which also says which version was used when the change
   edits the file. `trestle config check [--file PATH | --ref REF]` checks a config and prints what it
   sets, with the changed files of the branch each glob matches. See [the review config](docs/config.md).
+- `paths.exclude` in `.trestle/config.yaml` leaves the changed files its globs match out of the
+  review, in every language. Nothing of such a file is sent: its changes, its removed lines and
+  the index context from it are left out, and the codebase facts do not list it. Each one is
+  recorded as an omission with the reason `path_filter`, and the review lists it on standard error, in the walkthrough as `not reviewed:
+  excluded by .trestle/config.yaml`, in the JSON result as `excluded_by` and
+  `walkthrough.files_excluded`, and in the terminal app and the web UI. CI and pre-commit
+  configuration, the files under `.github/` and `.trestle/`, instruction files, dependency manifests
+  and lock files, Dockerfiles and key and env files are always reviewed: a glob that covers one at
+  the root is an error, and a narrower glob that matches one is reported in the review and in
+  `trestle config check`. Generation contexts move to version 14 and verification contexts to
+  version 15. See [the review config](docs/config.md#excluded-files).
 - Repository checks lint the non-code files a change touches: actionlint for GitHub Actions
   workflows, hadolint for Dockerfiles, shellcheck for `*.sh` files and scripts with a `sh`, `bash`,
   `dash` or `ksh` shebang, sqlfluff for `*.sql` files when the sqlfluff configuration sets a dialect,

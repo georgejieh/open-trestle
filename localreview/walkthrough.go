@@ -14,7 +14,9 @@ import (
 	"github.com/georgejieh/open-trestle/audit"
 	analysishandler "github.com/georgejieh/open-trestle/handlers/analysis"
 	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/open-trestle/internal/pathglob"
 	"github.com/georgejieh/open-trestle/internal/patternhygiene"
+	"github.com/georgejieh/open-trestle/internal/repoconfig"
 	"github.com/georgejieh/open-trestle/internal/review"
 	"github.com/georgejieh/open-trestle/semanticimpact"
 )
@@ -51,6 +53,9 @@ type Walkthrough struct {
 	Files    []WalkthroughFile   `json:"files"`
 	// FilesNotListed counts changed files past the listing bound.
 	FilesNotListed int `json:"files_not_listed,omitempty"`
+	// FilesExcluded counts the changed files the review config left out of
+	// the review, listed or not.
+	FilesExcluded int `json:"files_excluded,omitempty"`
 	// MissingVerification lists changed functions and methods that no test
 	// file references. It is an informational class, never a defect, and
 	// never changes the result's status or CI disposition.
@@ -213,6 +218,9 @@ type WalkthroughFile struct {
 	DeclarationsNotListed int                      `json:"declarations_not_listed,omitempty"`
 	// SemanticGap names why a Go file has no structural summary.
 	SemanticGap string `json:"semantic_gap,omitempty"`
+	// ExcludedBy is the paths.exclude glob of the review config that left
+	// the file out of the review.
+	ExcludedBy string `json:"excluded_by,omitempty"`
 }
 
 // WalkthroughDeclaration is one added, removed or changed Go declaration.
@@ -241,6 +249,8 @@ type walkthroughInputs struct {
 	receipts     []string // sanitized egress receipt artifact identities
 	verifier     *WalkthroughVerifier
 	receiptError bool
+	// filters are the run's paths.exclude globs.
+	filters []string
 	// intent, hygiene, manifest and checkRuns are read from the recorded
 	// generation context.
 	intent    review.StatedIntentSummary
@@ -356,7 +366,7 @@ func buildWalkthrough(in walkthroughInputs, readReceipt func(string) (review.Sca
 	}
 	w.Verified.Context = contextWalkthrough(in.manifest)
 	w.Verified.Tokens = tokensWalkthrough(in)
-	w.Files, w.FilesNotListed = walkthroughFiles(in.recorded, in.lines, profile, in.analysis != nil)
+	w.Files, w.FilesNotListed, w.FilesExcluded = walkthroughFiles(in.recorded, in.lines, profile, in.analysis != nil, in.filters)
 	if in.analysis != nil {
 		w.MissingVerification, w.MissingVerificationNotListed, w.MissingVerificationIncomplete = missingVerification(profile, in.manifest)
 	}
@@ -390,8 +400,10 @@ func secretScanSummary(in walkthroughInputs, readReceipt func(string) (review.Sc
 
 // walkthroughFiles lists the changed files in path order: renames (a removed
 // file whose exact content is an added file) as one entry, line counts from
-// the change-line accounting, and for Go files their changed declarations.
-func walkthroughFiles(recorded recordedChange, lines changeLines, profile semanticimpact.Profile, hasProfile bool) ([]WalkthroughFile, int) {
+// the change-line accounting, for Go files their changed declarations, and
+// the exclude glob of each file the review config left out, which excluded
+// counts.
+func walkthroughFiles(recorded recordedChange, lines changeLines, profile semanticimpact.Profile, hasProfile bool, filters []string) (files []WalkthroughFile, notListed, excluded int) {
 	entries := recorded.change.Entries()
 	addedByDigest := map[string]string{}
 	for _, entry := range entries {
@@ -424,17 +436,21 @@ func walkthroughFiles(recorded recordedChange, lines changeLines, profile semant
 			}
 		}
 	}
-	files := []WalkthroughFile{}
-	notListed, listedDeclarations := 0, 0
+	files = []WalkthroughFile{}
+	listedDeclarations := 0
 	for _, entry := range entries {
 		if renamedTo[entry.Path()] != "" {
 			continue
+		}
+		glob, filtered := repoconfig.ExcludedBy(filters, entry.Path())
+		if filtered {
+			excluded++
 		}
 		if len(files) == maxWalkthroughFiles || len(entry.Path()) > maxWalkthroughPathBytes {
 			notListed++
 			continue
 		}
-		file := WalkthroughFile{Path: entry.Path(), Change: entry.Kind()}
+		file := WalkthroughFile{Path: entry.Path(), Change: entry.Kind(), ExcludedBy: glob}
 		if from := renamedFrom[entry.Path()]; from != "" {
 			zero := uint32(0)
 			file.Change, file.RenamedFrom, file.AddedLines, file.RemovedLines = "renamed", from, &zero, &zero
@@ -457,7 +473,7 @@ func walkthroughFiles(recorded recordedChange, lines changeLines, profile semant
 		files = append(files, file)
 	}
 	sort.SliceStable(files, func(i, j int) bool { return files[i].Path < files[j].Path })
-	return files, notListed
+	return files, notListed, excluded
 }
 
 // missingVerification lists added or changed functions and methods outside
@@ -613,7 +629,7 @@ func (w *Walkthrough) validate() error {
 	if w == nil {
 		return nil
 	}
-	if w.Files == nil || w.MissingVerification == nil || w.Verified.StaticChecks == nil || len(w.Files) > maxWalkthroughFiles || len(w.MissingVerification) > maxWalkthroughMissing || w.FilesNotListed < 0 || w.MissingVerificationNotListed < 0 {
+	if w.Files == nil || w.MissingVerification == nil || w.Verified.StaticChecks == nil || len(w.Files) > maxWalkthroughFiles || len(w.MissingVerification) > maxWalkthroughMissing || w.FilesNotListed < 0 || w.FilesExcluded < 0 || w.MissingVerificationNotListed < 0 {
 		return errInvalidWalkthrough
 	}
 	switch w.Verified.SecretScan.State {
@@ -627,14 +643,17 @@ func (w *Walkthrough) validate() error {
 	text := func(value string, limit int) bool {
 		return value != "" && len(value) <= limit && utf8.ValidString(value)
 	}
-	declarations := 0
+	declarations, excluded := 0, 0
 	for _, file := range w.Files {
+		if file.ExcludedBy != "" {
+			excluded++
+		}
 		switch file.Change {
 		case "added", "modified", "removed", "renamed":
 		default:
 			return errInvalidWalkthrough
 		}
-		if !text(file.Path, maxWalkthroughPathBytes) || file.RenamedFrom != "" && !text(file.RenamedFrom, maxWalkthroughPathBytes) || (file.Change == "renamed") != (file.RenamedFrom != "") || len(file.Declarations) > maxWalkthroughDeclarationsPerFile || file.DeclarationsNotListed < 0 {
+		if !text(file.Path, maxWalkthroughPathBytes) || file.RenamedFrom != "" && !text(file.RenamedFrom, maxWalkthroughPathBytes) || (file.Change == "renamed") != (file.RenamedFrom != "") || len(file.Declarations) > maxWalkthroughDeclarationsPerFile || file.DeclarationsNotListed < 0 || file.ExcludedBy != "" && pathglob.ValidStrict(file.ExcludedBy) != nil {
 			return errInvalidWalkthrough
 		}
 		for _, declaration := range file.Declarations {
@@ -649,7 +668,7 @@ func (w *Walkthrough) validate() error {
 			return errInvalidWalkthrough
 		}
 	}
-	if declarations > maxWalkthroughDeclarations || !validHygieneWalkthrough(w.Verified.PatternHygiene, text) || !validIntentWalkthrough(w.StatedIntent) {
+	if declarations > maxWalkthroughDeclarations || excluded > w.FilesExcluded || !validHygieneWalkthrough(w.Verified.PatternHygiene, text) || !validIntentWalkthrough(w.StatedIntent) {
 		return errInvalidWalkthrough
 	}
 	return nil

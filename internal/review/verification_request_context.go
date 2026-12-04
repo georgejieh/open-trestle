@@ -162,7 +162,7 @@ func summarizeContextSourceOmissions(records []contextSourceOmissionWire, select
 	if selectionOmitted < 0 {
 		return nil, ErrInvalidVerificationRequestContext
 	}
-	counts := make(map[ContextSourceOmissionCategory]uint64, 6)
+	counts := make(map[ContextSourceOmissionCategory]uint64, 7)
 	for _, record := range records {
 		if RepositoryInstructionOmissionReason(record.Reason) {
 			if record.Count == 0 {
@@ -206,6 +206,8 @@ func contextSourceOmissionCategory(reason string) (ContextSourceOmissionCategory
 		return ContextOmissionAnalysisFailure, nil
 	case "semantic_duplicate_source":
 		return ContextOmissionDuplicate, nil
+	case "path_filter":
+		return ContextOmissionConfigured, nil
 	default:
 		return 0, ErrInvalidVerificationRequestContext
 	}

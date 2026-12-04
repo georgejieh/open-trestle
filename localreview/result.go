@@ -454,7 +454,7 @@ func (s *Session) readResult(ctx context.Context, p runtimecatalog.PreparedRevie
 			if accounted, err := s.changeLineAccounting(ctx, p.Plan().Scope(), recorded, s.options.Clock.Now()); err == nil {
 				lines = accounted
 			}
-			walk, hasWalk = walkthroughInputs{recorded: recorded, style: style}, true
+			walk, hasWalk = walkthroughInputs{recorded: recorded, style: style, filters: s.options.PathFilters}, true
 			if analysisID != "" {
 				if analysis, err := s.readAnalysis(ctx, p.Plan().Scope(), recorded, analysisID, s.options.Clock.Now()); err == nil {
 					walk.analysis = &analysis

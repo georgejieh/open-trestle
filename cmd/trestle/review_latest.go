@@ -736,7 +736,7 @@ func runLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, o
 		options.strictness = config.strictness
 	}
 	run.strictness, run.configStrictness = options.strictness, config.strictness
-	ctx = withReviewConfig(ctx, config.record)
+	ctx = withReviewConfig(ctx, config)
 	if missing := missingReviewKeys(repo.setup); len(missing) != 0 {
 		for _, name := range missing {
 			w.say("  %s No API key for %s: it is not set in this shell and no key is saved for it. Nothing was sent. Save it once (the input is hidden), or export it without showing it:", w.bad, name)
