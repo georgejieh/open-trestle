@@ -126,6 +126,10 @@ type resultWire struct {
 	// ReviewConfig says how the review used the repository's config file
 	// (see WithReviewConfig); it never changes the status or disposition.
 	ReviewConfig *ReviewConfig `json:"review_config,omitempty"`
+	// Ignored lists the findings that match findings you ignored (see
+	// WithIgnoredFindings). Only this process applies it to the CI
+	// disposition and exit policies.
+	Ignored *IgnoredFindings `json:"ignored_findings,omitempty"`
 	// StyleAdvice is the optional style advice of schema version 5, encoded
 	// inline as the last members.
 	StyleAdvice
@@ -260,6 +264,10 @@ type Result struct {
 	// the reader cannot re-derive it without the change: it is never applied
 	// to findings, exit policies or the CI disposition.
 	judged bool
+	// ignored is set only when this process marked ignored findings (see
+	// WithIgnoredFindings); a parsed result's list is never applied to exit
+	// policies.
+	ignored bool
 }
 
 func emptyResult(status string) Result {
@@ -995,6 +1003,7 @@ func RenderResultWithOptions(writer io.Writer, r Result, options RenderOptions) 
 	for _, line := range WalkthroughText(report.Walkthrough) {
 		buffer.WriteString(line)
 	}
+	options.Ignored = report.IgnoredReasons()
 	buffer.WriteString(FindingsText(report.Ranked, options, nil))
 	for _, line := range ModelWrittenChecksText(report.ModelWrittenChecks, FindingName(report.Findings)) {
 		buffer.WriteString(line)

@@ -36,6 +36,9 @@ func appHome(ctx context.Context) reviewapp.Home {
 	if ready {
 		dir := discoverSetupDirectory(ctx, checkout)
 		home.History = readReviewHistory(dir)
+		tracked := storedTracked(ctx, checkout)
+		markIgnored(home.History, ignoresOf(tracked))
+		home.Ignores, home.IgnoresNotListed = appIgnores(tracked)
 		if repo, err := loadRepositorySetup(ctx, checkout, dir); err == nil {
 			home.Spending = appSpending(repo.setup)
 		}
@@ -206,6 +209,14 @@ func appTurns(turns []reviewapp.DiscussionTurn) {
 
 func (b terminalBackend) Brief(ctx context.Context, recordID, finding string) (string, error) {
 	return serviceBrief(ctx, b.checkout, recordID, finding)
+}
+
+func (b terminalBackend) Ignore(ctx context.Context, request reviewapp.IgnoreRequest) error {
+	return serviceIgnore(ctx, b.checkout, request.Key, request.Reason)
+}
+
+func (b terminalBackend) Reopen(ctx context.Context, key string) error {
+	return serviceReopen(ctx, b.checkout, key)
 }
 
 func (b terminalBackend) Doctor(ctx context.Context) []reviewapp.Section {

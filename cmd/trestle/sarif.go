@@ -73,8 +73,17 @@ type sarifResult struct {
 	Fingerprints     map[string]string `json:"fingerprints,omitempty"`
 	// PartialFingerprints carry cross-run dedup keys (GitHub code scanning reads
 	// this property); omitted for results that do not define any.
-	PartialFingerprints map[string]string     `json:"partialFingerprints,omitempty"`
-	Properties          sarifResultProperties `json:"properties"`
+	PartialFingerprints map[string]string `json:"partialFingerprints,omitempty"`
+	// Suppressions mark a finding you ignored, with your reason.
+	Suppressions []sarifSuppression    `json:"suppressions,omitempty"`
+	Properties   sarifResultProperties `json:"properties"`
+}
+
+// sarifSuppression is a SARIF suppression; kind external says it is kept
+// outside the source, in the review state.
+type sarifSuppression struct {
+	Kind          string `json:"kind"`
+	Justification string `json:"justification"`
 }
 
 type sarifMessage struct {

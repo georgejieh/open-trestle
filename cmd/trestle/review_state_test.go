@@ -84,7 +84,7 @@ func TestReviewKeepsFindingKeysAcrossReviews(t *testing.T) {
 	}
 	code, stdout, stderr = runStateCommand(t, checkout)
 	folder := reviewStateFolderFor(t, checkout)
-	if code != 0 || stdout != "Review state: "+folder+"\nTracked findings: 1 open, 0 gone, 0 not reported (1 in all)\n" || stderr != "" {
+	if code != 0 || stdout != "Review state: "+folder+"\nTracked findings: 1 open, 0 ignored, 0 gone, 0 not reported (1 in all)\n" || stderr != "" {
 		t.Fatalf("trestle state: exit=%d\n%s%s", code, stdout, stderr)
 	}
 	content, err := readProtectedFile(filepath.Join(folder, findingsFileName), 1<<22)

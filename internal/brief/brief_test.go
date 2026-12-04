@@ -358,3 +358,24 @@ func TestRenderListsCheckRegressionsAfterTheRules(t *testing.T) {
 		t.Fatalf("got:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+// A brief says how many findings you ignored its caller left out, and the
+// brief of one ignored finding says that you ignored it and why.
+func TestRenderSaysWhatYouIgnored(t *testing.T) {
+	options := testOptions()
+	options.Ignored = 2
+	got := string(Render(t.Context(), testReview(tokenFinding()), options))
+	if !strings.HasSuffix(got, "\n2 findings you ignored are left out; `trestle findings` lists them.\n") {
+		t.Fatalf("a brief that left out two ignored findings:\n%s", got)
+	}
+	options.Ignored = 1
+	if got := string(Render(t.Context(), testReview(), options)); !strings.HasPrefix(got, "# Open Trestle review: no findings to address\n") || !strings.HasSuffix(got, "\n1 finding you ignored is left out; `trestle findings` lists it.\n") {
+		t.Fatalf("a brief whose every finding is ignored:\n%s", got)
+	}
+	ignored := tokenFinding()
+	ignored.Ignored, ignored.IgnoreReason = true, "test fixture, never deployed"
+	got = string(Render(t.Context(), testReview(ignored), testOptions()))
+	if !strings.Contains(got, "\nYou ignored this finding, so later reviews never block on it. Your reason:\n> test fixture, never deployed\n") || strings.Contains(got, "left out") {
+		t.Fatalf("the brief of an ignored finding:\n%s", got)
+	}
+}

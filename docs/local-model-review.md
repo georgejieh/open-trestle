@@ -385,6 +385,7 @@ The JSON output is `open-trestle/local-git-model-review-set` schema version 1. I
 - `check_regressions`: the [check regressions](#check-regressions) of the change, once for the set.
 - `model_written_checks`: the [model-written checks](#model-written-checks) of all members, once for the set.
 - `review_config`: how the review used `.trestle/config.yaml`, when `trestle review` ran with `--ignore-config` or the change edits that file; see [the review config](config.md).
+- `ignored_findings`: the `count` and the `findings` (`finding_identity`, `key`, `reason`) that match findings you [ignored](review-state.md#ignoring-a-finding), when `trestle review` found any. Each such finding in `findings` also has `ignored: true` and its `ignore_reason`, and a finding that resembles one you ignored without meeting the rule an ignore needs has `resembles_ignored` with that finding's key. They never block: a finding you ignored counts for no exit code under any policy.
 - `findings`: the merged verified findings in [rank order](#rank). Each has its `rank`, the location of the representative, and every contributor with its own finding identity, severity and range. Only members whose run succeeded contribute. Merging uses the [duplicate rule](#duplicates), so findings that a person would merge can stay apart (`deduplication_is_heuristic`).
 - `summary`, `bounds`, `limitations` and `comprehensive_clearance: false`.
 - `style_recommendations` and related fields: the [style advice](#style-recommendations) of the general review, once for the set.

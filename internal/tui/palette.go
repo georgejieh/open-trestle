@@ -8,9 +8,10 @@ import (
 	tea "charm.land/bubbletea/v2"
 )
 
-// homeCommand is an action of the home screen: the key that runs it, its name
-// in the commands list, and the states of the home in which the list offers
-// it. The home runs a key and the list runs a row through the same run.
+// homeCommand is an action of a screen with a commands list: the key that
+// runs it, its name in the list, and the states in which the list offers it.
+// The home runs a key and the list runs a row through the same run; a row
+// without a run is its key pressed.
 type homeCommand struct {
 	key, name string
 	offered   func(*app) bool
@@ -30,8 +31,38 @@ var homeCommands = []homeCommand{
 	{"q", "Quit", nil, (*app).quit},
 }
 
-// paletteState is the commands list of the home screen: whether it shows,
-// what has been typed to filter it, and the selected row.
+// findingsCommands are the actions of the findings screen, in the order of
+// the list.
+var findingsCommands = []homeCommand{
+	{"a", "Discuss the finding with the checker", (*app).hasFinding, nil},
+	{"o", "Open the file in your editor", (*app).hasFinding, nil},
+	{"c", "Copy the suggested fix", (*app).hasFinding, nil},
+	{"b", "Copy the finding as a brief for a coding agent", (*app).hasFinding, nil},
+	{"B", "Copy the whole review as a brief", (*app).hasReview, nil},
+	{"i", "Ignore the finding in later reviews, or reopen it", (*app).hasFinding, nil},
+	{"t", "Show or hide the model-written test", (*app).hasFinding, nil},
+	{"v", "List standard, serious or all findings", (*app).hasReview, nil},
+	{"?", "Show the keys of this screen", nil, nil},
+	{"esc", "Go back", nil, nil},
+}
+
+func (a *app) hasFinding() bool {
+	_, ok := a.selected()
+	return ok
+}
+
+func (a *app) hasReview() bool { return a.findings.review != nil }
+
+// screenCommands are the commands the list of the current screen offers.
+func (a *app) screenCommands() []homeCommand {
+	if a.current == screenFindings {
+		return findingsCommands
+	}
+	return homeCommands
+}
+
+// paletteState is the commands list of the home or the findings screen:
+// whether it shows, what has been typed to filter it, and the selected row.
 type paletteState struct {
 	open   bool
 	filter string
@@ -97,7 +128,7 @@ func (a *app) homeHelp() tea.Cmd {
 func (a *app) paletteItems() []homeCommand {
 	filter := strings.ToLower(a.palette.filter)
 	var items []homeCommand
-	for _, command := range homeCommands {
+	for _, command := range a.screenCommands() {
 		if (command.offered == nil || command.offered(a)) && strings.Contains(strings.ToLower(command.name), filter) {
 			items = append(items, command)
 		}
@@ -127,7 +158,11 @@ func (a *app) paletteKey(pressed string) tea.Cmd {
 	case "enter":
 		row := a.paletteRow(items)
 		a.palette = paletteState{}
-		if row < len(items) {
+		switch {
+		case row >= len(items):
+		case items[row].run == nil:
+			return a.key(items[row].key)
+		default:
 			return items[row].run(a)
 		}
 	case "space":

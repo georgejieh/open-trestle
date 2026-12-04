@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/georgejieh/open-trestle/internal/reviewapp"
 )
 
 // The store file, findings.json, is readable JSON that a person may edit.
@@ -36,12 +38,12 @@ const (
 )
 
 var (
-	keyPattern    = regexp.MustCompile(`^F-[0-9a-f]{12}$`)
 	commitPattern = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 	recordPattern = regexp.MustCompile(`^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{12}$`)
 	labelPattern  = regexp.MustCompile(`^[a-z_]{0,32}$`)
+	hashPattern   = regexp.MustCompile(`^[0-9a-f]{64}$`)
 	severities    = []string{"high", "medium", "low", "hint"}
-	states        = []string{StateOpen, StateGone, StateNotReported}
+	states        = []string{StateOpen, StateIgnored, StateGone, StateNotReported}
 )
 
 type storeFile struct {
@@ -88,10 +90,10 @@ func Decode(content []byte) ([]Tracked, error) {
 
 // Encode writes the findings as a store file after dropping, as of now,
 // closed findings last reported more than 90 days ago and the oldest beyond
-// the bounds.
+// the bounds. Open and ignored findings are not closed.
 func Encode(findings []Tracked, now time.Time) ([]byte, error) {
 	kept := slices.DeleteFunc(append([]Tracked{}, findings...), func(value Tracked) bool {
-		return value.State != StateOpen && now.Sub(value.LastSeen.At) > closedKept
+		return closed(value) && now.Sub(value.LastSeen.At) > closedKept
 	})
 	if len(kept) > MaxFindings {
 		kept = dropOldest(kept, len(kept)-MaxFindings)
@@ -108,17 +110,17 @@ func Encode(findings []Tracked, now time.Time) ([]byte, error) {
 	}
 }
 
-// dropOldest removes count findings, closed ones before open ones, each
-// least recently reported first, and keeps the order of the rest.
+// dropOldest removes count findings, closed ones before open and ignored
+// ones, each least recently reported first, and keeps the order of the rest.
 func dropOldest(findings []Tracked, count int) []Tracked {
 	order := make([]int, len(findings))
 	for index := range order {
 		order[index] = index
 	}
 	slices.SortStableFunc(order, func(a, b int) int {
-		openA, openB := findings[a].State == StateOpen, findings[b].State == StateOpen
-		if openA != openB {
-			if openA {
+		closedA, closedB := closed(findings[a]), closed(findings[b])
+		if closedA != closedB {
+			if !closedA {
 				return 1
 			}
 			return -1
@@ -138,10 +140,15 @@ func dropOldest(findings []Tracked, count int) []Tracked {
 	return kept
 }
 
+// closed reports a finding that is neither open nor ignored.
+func closed(value Tracked) bool {
+	return value.State != StateOpen && value.State != StateIgnored
+}
+
 // valid checks a tracked finding against the bounds the store reads back.
 func (t Tracked) valid() error {
 	switch {
-	case !keyPattern.MatchString(t.Key):
+	case !reviewapp.ValidFindingKey(t.Key):
 		return errors.New("the key is not F- and 12 lowercase hex digits")
 	case !slices.Contains(states, t.State):
 		return fmt.Errorf("unknown state %q", t.State)
@@ -159,10 +166,21 @@ func (t Tracked) valid() error {
 		return errors.New("the lines are not a range from line 1 on")
 	case t.Declaration != nil && !validDeclaration(*t.Declaration):
 		return errors.New("the declaration is incomplete or too long")
+	case t.LinesHash != "" && !hashPattern.MatchString(t.LinesHash):
+		return errors.New("lines_hash is not 64 lowercase hex digits")
 	case !validSeen(t.FirstSeen) || !validSeen(t.LastSeen):
 		return errors.New("first_seen or last_seen lacks a time or a commit, or names no record")
+	case (t.State == StateIgnored) != (t.Ignore != nil):
+		return errors.New("only an ignored finding has an ignore, and it must have one")
+	case t.Ignore != nil && !validIgnore(*t.Ignore):
+		return errors.New("the ignore lacks a time or a lines_hash, has an unknown severity, or its reason is empty, too long or not one line of text")
 	}
 	return nil
+}
+
+func validIgnore(ignore Ignore) bool {
+	reason, err := reviewapp.IgnoreReason(ignore.Reason)
+	return !ignore.At.IsZero() && slices.Contains(severities, ignore.Severity) && hashPattern.MatchString(ignore.LinesHash) && err == nil && reason == ignore.Reason
 }
 
 func validDeclaration(declaration Declaration) bool {

@@ -36,7 +36,8 @@ func buildModelReviewSARIF(report localreview.Report) (sarifLog, error) {
 // review set: contributors maps a finding identity to the members whose
 // duplicate verified findings it represents (the trestleContributors property).
 // keys maps a finding identity to its tracked finding key, which its result
-// carries as a partial fingerprint.
+// carries as a partial fingerprint. A finding the report lists as ignored
+// carries an external suppression with your reason.
 func buildModelReviewSARIFWithContributors(report localreview.Report, contributors map[string][]string, keys map[string]string) (sarifLog, error) {
 	rules := map[string]sarifRule{}
 	results := make([]sarifResult, 0, len(report.Findings))
@@ -49,6 +50,7 @@ func buildModelReviewSARIFWithContributors(report localreview.Report, contributo
 	for _, group := range report.Ranked {
 		groups[group.Finding.Identity] = group
 	}
+	ignored := report.IgnoredReasons()
 	byIdentity := make(map[string]localreview.ReportFinding, len(report.Findings))
 	for _, finding := range report.Findings {
 		byIdentity[finding.Identity] = finding
@@ -103,6 +105,9 @@ func buildModelReviewSARIFWithContributors(report localreview.Report, contributo
 		if notification != nil {
 			unplaced = append(unplaced, *notification)
 			continue
+		}
+		if reason, ok := ignored[finding.Identity]; ok {
+			result.Suppressions = []sarifSuppression{{Kind: "external", Justification: reason}}
 		}
 		if merged {
 			result.RelatedLocations, result.Properties.MergedRuleIDs = mergedMembers(group, byIdentity, ruleID)

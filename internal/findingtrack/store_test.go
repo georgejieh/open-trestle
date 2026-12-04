@@ -13,12 +13,14 @@ func TestStoreRoundTrip(t *testing.T) {
 	stored.LastSeen.Record = "20261130T100000Z-111111111111"
 	plain := trackedDivide()
 	plain.Key, plain.Declaration, plain.Category, plain.State = "F-bbbbbbbbbbbb", nil, "", StateGone
-	encoded, err := Encode([]Tracked{stored, plain}, secondAt)
+	ignored := ignoredDivide("medium")
+	ignored.Key = "F-cccccccccccc"
+	encoded, err := Encode([]Tracked{stored, plain, ignored}, secondAt)
 	if err != nil {
 		t.Fatal(err)
 	}
 	decoded, err := Decode(encoded)
-	if err != nil || !reflect.DeepEqual(decoded, []Tracked{stored, plain}) {
+	if err != nil || !reflect.DeepEqual(decoded, []Tracked{stored, plain, ignored}) {
 		t.Fatalf("decoded %+v %v from\n%s", decoded, err, encoded)
 	}
 	if empty, err := Encode(nil, secondAt); err != nil || !strings.Contains(string(empty), `"findings": []`) {
@@ -58,6 +60,11 @@ func TestStoreBoundsAndPruning(t *testing.T) {
 	if keys[oldClosed.Key] || keys[recentClosed.Key] || keys[many[0].Key] || !keys[many[1].Key] || !keys[many[MaxFindings].Key] {
 		t.Fatalf("kept the wrong findings")
 	}
+	oldIgnored := ignoredDivide("high")
+	oldIgnored.LastSeen.At = now.Add(-180 * 24 * time.Hour)
+	if encoded, err := Encode([]Tracked{oldIgnored}, now); err != nil || !strings.Contains(string(encoded), oldIgnored.Key) {
+		t.Fatalf("an ignored finding went with age: %s %v", encoded, err)
+	}
 	if _, err := Decode([]byte(strings.Replace(string(encoded), `"findings": [`, `"findings": [`+strings.TrimSuffix(findingJSON(t, many[0]), "\n")+",", 1))); err == nil || !strings.Contains(err.Error(), "more than") {
 		t.Fatalf("a store over the bound was read: %v", err)
 	}
@@ -83,10 +90,11 @@ func TestDecodeRefusesABrokenStore(t *testing.T) {
 	text := string(good)
 	for name, test := range map[string]struct{ content, want string }{
 		"syntax":        {strings.Replace(text, `"state": "open",`, `"state": "open"`, 1), "line 8:"},
-		"unknown field": {strings.Replace(text, `"state": "open",`, `"state": "open", "ignore": true,`, 1), "unknown field"},
+		"unknown field": {strings.Replace(text, `"state": "open",`, `"state": "open", "muted": true,`, 1), "unknown field"},
 		"wrong type":    {strings.Replace(text, `"start_line": 10`, `"start_line": "10"`, 1), "line "},
 		"key":           {strings.Replace(text, "F-aaaaaaaaaaaa", "F-AAAA", 1), "finding 1: the key"},
-		"state":         {strings.Replace(text, `"state": "open"`, `"state": "ignored"`, 1), "unknown state"},
+		"state":         {strings.Replace(text, `"state": "open"`, `"state": "muted"`, 1), "unknown state"},
+		"no ignore":     {strings.Replace(text, `"state": "open"`, `"state": "ignored"`, 1), "ignore"},
 		"path":          {strings.Replace(text, `"path": "calc.go"`, `"path": "../calc.go"`, 1), "path"},
 		"side":          {strings.Replace(text, `"side": "head"`, `"side": "base"`, 1), "side"},
 		"lines":         {strings.Replace(text, `"start_line": 10`, `"start_line": 13`, 1), "lines"},
