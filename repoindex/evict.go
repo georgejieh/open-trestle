@@ -25,15 +25,11 @@ func (sess *session) liveRecords(snapshots []Snapshot) (map[Key]bool, int64) {
 	return live, bytes
 }
 
-// evict applies the store limits: it keeps the newest snapshots up to
-// MaxSnapshots, drops the oldest while their records pass MaxBytes (never
-// the newest), and rewrites the segments when they hold records no snapshot
-// uses or the files pass MaxBytes.
-func (sess *session) evict() error {
-	snapshots, err := sess.allSnapshots()
-	if err != nil {
-		return err
-	}
+// evict applies the store limits to the stored snapshots, newest first: it
+// keeps the newest up to MaxSnapshots, drops the oldest while their records
+// pass MaxBytes (never the newest), and rewrites the segments when they hold
+// records no snapshot uses or the files pass MaxBytes.
+func (sess *session) evict(snapshots []Snapshot) error {
 	limits := sess.store.limits
 	keep := min(len(snapshots), limits.MaxSnapshots)
 	live, liveBytes := sess.liveRecords(snapshots[:keep])

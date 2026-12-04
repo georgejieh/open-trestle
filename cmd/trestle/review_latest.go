@@ -113,6 +113,40 @@ func discoverSetupDirectory(ctx context.Context, checkout string) string {
 // maxDiscoveredSetups bounds how many setup folders discovery reads.
 const maxDiscoveredSetups = 256
 
+// markNewestSetup moves a just-saved setup's bootstrap.json modification time
+// past that of every setup beside it, so discovery picks it even when the
+// clock has not moved on since those were saved, or has stepped back. A step
+// of a second survives file systems that keep whole seconds. On failure the
+// clock's order stands.
+func markNewestSetup(dir string) {
+	path := filepath.Join(dir, "bootstrap.json")
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		return
+	}
+	parent := filepath.Dir(dir)
+	entries, err := os.ReadDir(parent)
+	if err != nil {
+		return
+	}
+	at := info.ModTime()
+	for i, entry := range entries {
+		if i >= maxDiscoveredSetups {
+			break
+		}
+		other := filepath.Join(parent, entry.Name())
+		if !entry.IsDir() || other == dir {
+			continue
+		}
+		if saved, err := os.Lstat(filepath.Join(other, "bootstrap.json")); err == nil && !at.After(saved.ModTime()) {
+			at = saved.ModTime().Add(time.Second)
+		}
+	}
+	if !at.Equal(info.ModTime()) {
+		_ = os.Chtimes(path, time.Time{}, at)
+	}
+}
+
 // findRepositoryCheckout is the top folder of the Git checkout that holds the
 // current directory.
 func findRepositoryCheckout(ctx context.Context) (string, error) {
