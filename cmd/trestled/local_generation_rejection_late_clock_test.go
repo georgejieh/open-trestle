@@ -16,6 +16,7 @@ import (
 	"github.com/georgejieh/open-trestle/controlplane/httpapi"
 	"github.com/georgejieh/open-trestle/internal/evidence"
 	"github.com/georgejieh/open-trestle/internal/scm"
+	"github.com/georgejieh/open-trestle/internal/wallclock"
 )
 
 type rejectionClosingClock struct {
@@ -64,7 +65,7 @@ func testGenerationRejectionLateClock(t *testing.T, d *daemon, args []string, ge
 	if ledger == nil {
 		t.Fatal("ledger missing")
 	}
-	clock := &rejectionClosingClock{at: time.Now().UTC(), expired: time.UnixMilli(fact.PreparedEvent().PacketDescriptor().ExpiresAtMilliseconds)}
+	clock := &rejectionClosingClock{at: wallclock.Now(), expired: time.UnixMilli(fact.PreparedEvent().PacketDescriptor().ExpiresAtMilliseconds)}
 	owner := &localPacketOwner{store: d.artifactStore.(*artifact.FileStore), journal: d.journal.(*controlplane.FileRunJournal), sourceRootDigest: digest, gitIdentity: gitID, pendingSettlementAudit: true, clock: clock, statePath: state, sourceBinding: historicalRecordedSourceBinding{RootIdentity: digest, RepositoryIdentity: repository.Identity(), AdapterIdentity: adapter.Identity().Identity()}, generationStartup: authority}
 	err = verifyOwnerSettledStartup(context.Background(), owner, ledger, gitRoot)
 	if err == nil || owner.settlementAuditVerified {

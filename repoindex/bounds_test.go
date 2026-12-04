@@ -342,6 +342,26 @@ func TestStoreLimitsEvictSnapshotsAndRecords(t *testing.T) {
 	}
 }
 
+func TestEvictionFollowsBuildOrderWhenTheClockStallsOrStepsBack(t *testing.T) {
+	for name, step := range map[string]time.Duration{"stalled": 0, "backwards": -time.Second} {
+		t.Run(name, func(t *testing.T) {
+			store := newTestStore(t, StoreLimits{MaxBytes: 1 << 30, MaxSnapshots: 2})
+			var clock atomic.Int64
+			clock.Store(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC).UnixNano())
+			now := func() time.Time { return time.Unix(0, clock.Add(int64(step))) }
+			for commit := 1; commit <= 4; commit++ {
+				build(t, store, &fakeAnalyzer{}, newMemoryTree(commit, map[string]string{"a.go": fmt.Sprintf("package a // %d\n", commit)}, nil), DefaultBuildLimits(), now)
+			}
+			for commit := 1; commit <= 4; commit++ {
+				_, err := store.Load(context.Background(), "sha1", fmt.Sprintf("%040x", commit))
+				if kept := err == nil; kept != (commit > 2) {
+					t.Errorf("commit %d: load error %v", commit, err)
+				}
+			}
+		})
+	}
+}
+
 func indexFiles(t *testing.T, store *Store) map[string]int {
 	t.Helper()
 	entries, err := os.ReadDir(store.Directory())
