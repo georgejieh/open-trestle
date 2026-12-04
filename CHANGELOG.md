@@ -6,6 +6,15 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Added
 
+- `trestle agent install claude|cursor|codex|gemini` adds a skill that has your coding agent run
+  `trestle review --uncommitted --format brief` when it finishes a task, read the exit status and
+  fix what the brief lists, for at most two rounds unless you ask for more. Claude Code gets
+  `~/.claude/skills/open-trestle-review/SKILL.md`, or the project's `.claude/skills` with
+  `--project`; Cursor gets `.cursor/rules/open-trestle.mdc`; Codex and Gemini CLI get a block to
+  paste into `AGENTS.md` or `GEMINI.md`. Install shows the file and asks first, never replaces a
+  file with other content (the new text goes beside it as `.new`), and
+  `trestle agent remove claude|cursor` deletes only a file with the text it wrote. See
+  [review skill for a coding agent](docs/agent-skill.md).
 - `trestle review` reads a committed review config, `.trestle/config.yaml`, from the merge base of
   the head with the default branch. `review.strictness` sets the default level of the output, the
   terminal app and `trestle brief`; `--strictness` still wins. An invalid file stops the review with
