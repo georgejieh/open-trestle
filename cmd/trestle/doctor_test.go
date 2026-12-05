@@ -215,7 +215,7 @@ func TestDoctorRowsForEachState(t *testing.T) {
 		checkoutGit(t, shallow, "branch", "-q", "-m", "review", "work")
 		checkoutGit(t, shallow, "remote", "remove", "origin")
 		rows := []doctorSection{{Rows: append(doctorRepository(ctx, checkout), doctorRepository(ctx, shallow)...)}}
-		if row := doctorRow(t, rows, "Changes", "uncommitted changes, which reviews leave out"); row.State != healthOK {
+		if row := doctorRow(t, rows, "Changes", "uncommitted changes, which only trestle review --uncommitted reviews"); row.State != healthOK {
 			t.Fatalf("uncommitted: %+v", row)
 		}
 		if row := doctorRow(t, rows, "History", "a shallow clone"); row.State != healthAttention || row.Next[0] != "git fetch --unshallow" {

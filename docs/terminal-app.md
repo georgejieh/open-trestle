@@ -54,12 +54,15 @@ what to review, the same
   reason under it.
 - **This branch** is the branch against its merge base with the default branch.
 - **Last commit** is HEAD against its first parent.
+- **Uncommitted** is your staged, unstaged and untracked changes against HEAD,
+  as `trestle review --uncommitted` reviews them. It is listed only when you
+  have such changes.
 - **Two commits** is a base and a head you type. The head is HEAD when you leave
   it empty.
 
 A kind that cannot run now is dimmed with the reason, such as a branch with no
-commits since its merge base, and does not start. Uncommitted changes are never
-included.
+commits since its merge base, and does not start. The other kinds leave
+uncommitted changes out.
 
 | Key | Action |
 | --- | --- |
@@ -115,9 +118,15 @@ lines shows the base commit's lines.
 | `a` | Open the [discussion](#discussing-a-finding) of the finding. |
 | `o` | Open the file at the finding's line in your editor. |
 | `c` | Copy the suggested fix to the clipboard. |
+| `b` | Copy the finding as a [brief for a coding agent](brief.md) to the clipboard. |
+| `B` | Copy the whole review as a brief. |
 | `t` | Show or hide the model-written test. |
 | `v` | Change which findings the list shows: standard, serious or all. |
 | `Esc` | Go back to the home screen. |
+
+`b` and `B` build the brief as `trestle brief` does, from the saved review, and
+copy it when it is ready. `B` lists the findings of the standard level, or the
+level the review config set, without those a discussion withdrew.
 
 The list starts at the level that `review.strictness` in the
 [review config](config.md) set for the review, else at the standard level,

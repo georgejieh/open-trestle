@@ -381,7 +381,7 @@ func repositoryChecksReport(ctx context.Context, objectsPath string, base, head 
 // verified object store, into a new scratch folder, calls use with them and
 // the changed paths, and removes the folder.
 func withChangeTrees(ctx context.Context, objectsPath string, base, head evidence.RevisionIdentity, use func(trees [2]string, changed []string) error) error {
-	objects, store, err := openCheckoutObjectStore(objectsPath, base.Algorithm())
+	objects, store, err := openCheckoutObjectStore(ctx, objectsPath, base.Algorithm())
 	if err != nil {
 		return err
 	}
@@ -409,14 +409,15 @@ func withChangeTrees(ctx context.Context, objectsPath string, base, head evidenc
 }
 
 // openCheckoutObjectStore opens the verified object store of a checkout's
-// objects folder. The caller closes both.
-func openCheckoutObjectStore(objectsPath string, algorithm evidence.RevisionAlgorithm) (*os.Root, *scm.LocalGitObjectStore, error) {
+// objects folder, with the objects of a review of uncommitted changes that
+// ctx carries. The caller closes both.
+func openCheckoutObjectStore(ctx context.Context, objectsPath string, algorithm evidence.RevisionAlgorithm) (*os.Root, *scm.LocalGitObjectStore, error) {
 	objects, err := os.OpenRoot(objectsPath)
 	if err != nil {
 		return nil, nil, errors.New("the checkout's Git objects cannot be opened")
 	}
 	repository, _ := evidence.NewRepositoryIdentity("local", []string{"checkout"}, "repository")
-	store, err := scm.NewLocalGitObjectStoreWithOptions(scm.LocalGitObjectStoreOptions{ObjectsRoot: objects, Repository: repository, Profile: scm.LocalGitObjectStoreProfileLooseAndPackIndexV1, ObjectAlgorithm: algorithm})
+	store, err := scm.NewLocalGitObjectStoreWithOptions(scm.LocalGitObjectStoreOptions{ObjectsRoot: objects, Repository: repository, Profile: scm.LocalGitObjectStoreProfileLooseAndPackIndexV1, ObjectAlgorithm: algorithm, OverlayRoot: uncommittedObjectsRoot(ctx)})
 	if err != nil {
 		_ = objects.Close()
 		return nil, nil, errors.New("the checkout's Git objects cannot be read")

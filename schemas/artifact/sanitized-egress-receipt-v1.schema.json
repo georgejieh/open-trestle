@@ -209,7 +209,8 @@
               "candidate_path",
               "stated_intent_text",
               "check_run_text",
-              "discussion_text"
+              "discussion_text",
+              "codebase_text"
             ]
           },
           "ordinal": {

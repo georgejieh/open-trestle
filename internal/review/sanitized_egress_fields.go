@@ -23,7 +23,11 @@ import (
 // numbers, so they add no scanned field. Each check_runs run name, reason,
 // regression ID, new-failure ID and stopped-running ID is repository text,
 // scanned as check_run_text; its source, authority, commit IDs, scope,
-// states and counts are host-derived. A discussion's message and each
+// states and counts are host-derived. Each codebase module root, owner
+// name, changed file path, root of a module the base lacks, and boundary
+// path and import is repository text, scanned as codebase_text; its IDs,
+// commit ID, levels, languages, counts, rules, kinds and lines are
+// host-derived. A discussion's message and each
 // earlier message and answer are scanned as discussion_text; its authority,
 // request, verdicts, risk flags and count are host-derived. A check
 // authoring request's sources are scanned as the context's sources are, and
@@ -31,8 +35,8 @@ import (
 // severity, source IDs, line numbers, authorities and identities are
 // host-derived.
 const (
-	generationSanitizableWireShapeIdentity     = "cac688c71c40d308b26d14e8370dd09572d60b04fb118a19ed007ceeb706e116"
-	verificationSanitizableWireShapeIdentity   = "472ffd2327ab0ab45c7c5259d855b27cdc5a7b91c2bfc0ee9328b91701d0547c"
+	generationSanitizableWireShapeIdentity     = "07ca23b06af007e1d06a10725654277a017fd22cb33ce8e952a88e168cf9e93a"
+	verificationSanitizableWireShapeIdentity   = "d563f7b7ad48e3b21ac45e24a6a64a34d997df1ff0e06c04efc7a44133c91f23"
 	checkAuthoringSanitizableWireShapeIdentity = "d1f85b69e38ccc9ab814de729b088991c44f3f384d30cd492d6c79efcfcb003e"
 )
 
@@ -113,6 +117,7 @@ func parseSanitizableRequest(request provider.Request, reviewScopeIdentity strin
 		document.fields = appendContextFieldReferences(document.fields, &wire.Sources, &wire.SourceOmissions, &wire.Memory, wire.AdditionalMemory)
 		document.fields = appendStatedIntentFieldReferences(document.fields, wire.StatedIntent)
 		document.fields = appendCheckRunsFieldReferences(document.fields, wire.CheckRuns)
+		document.fields = appendCodebaseFieldReferences(document.fields, wire.Codebase)
 		return document, nil
 	case "open-trestle/verification-context-packet":
 		if checkAuthoringPayload(request.Payload()) {
@@ -146,6 +151,7 @@ func parseSanitizableRequest(request provider.Request, reviewScopeIdentity strin
 		document.fields = appendContextFieldReferences(document.fields, &wire.Sources, &wire.SourceOmissions, &wire.Memory, wire.AdditionalMemory)
 		document.fields = appendStatedIntentFieldReferences(document.fields, wire.StatedIntent)
 		document.fields = appendCheckRunsFieldReferences(document.fields, wire.CheckRuns)
+		document.fields = appendCodebaseFieldReferences(document.fields, wire.Codebase)
 		for index := range wire.Candidates {
 			candidate := &wire.Candidates[index]
 			document.fields = append(document.fields,

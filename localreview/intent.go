@@ -15,11 +15,13 @@ var errCommitIntentScope = errors.New("commit intent outside the session reposit
 // base..head, from the session's own verified Git object store: the objects
 // source acquisition read. The text is untrusted repository data; the context
 // handler carries it as the packet's stated_intent, never as instructions,
-// with the reviewer's note when there is one.
+// with the reviewer's note when there is one. The head built from
+// uncommitted changes, when set, is left out: nobody wrote its message.
 type commitIntentSource struct {
-	objects    *scm.LocalGitObjectStore
-	repository evidence.RepositoryIdentity
-	note       string
+	objects     *scm.LocalGitObjectStore
+	repository  evidence.RepositoryIdentity
+	note        string
+	uncommitted evidence.RevisionIdentity
 }
 
 // commitIntentSourceIdentity versions the reader and its bounds; it is bound
@@ -37,9 +39,12 @@ func (s commitIntentSource) StatedIntent(ctx context.Context, repository evidenc
 	if err != nil {
 		return review.StatedIntent{}, err
 	}
-	values := make([]review.IntentCommit, len(commits.Commits))
-	for index, commit := range commits.Commits {
-		values[index] = review.IntentCommit{CommitID: commit.Revision.Digest(), Message: commit.Message, MessageBytes: commit.MessageBytes}
+	values := make([]review.IntentCommit, 0, len(commits.Commits))
+	for _, commit := range commits.Commits {
+		if s.uncommitted != (evidence.RevisionIdentity{}) && commit.Revision.Identity() == s.uncommitted.Identity() {
+			continue
+		}
+		values = append(values, review.IntentCommit{CommitID: commit.Revision.Digest(), Message: commit.Message, MessageBytes: commit.MessageBytes})
 	}
 	intent, err := review.NewStatedIntent(values, commits.Incomplete)
 	if err != nil {

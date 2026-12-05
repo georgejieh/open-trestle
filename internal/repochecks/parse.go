@@ -500,10 +500,11 @@ var diagnosticLines = []*regexp.Regexp{
 	regexp.MustCompile(`^::(?:error|warning|notice) (?:[^:]*,)?file=((?:[A-Za-z]:)?[^,:]+),line=(\d{1,9})[^:]*::(.+?)\s*$`),
 }
 
-// diagnosticPrefix is what go vet, Gradle and Maven put before a
+// diagnosticPrefix is what go vet, Gradle, Maven and hadolint put before a
 // diagnostic line: go vet before the type errors of a package it cannot
-// check, the others a log level or task name.
-var diagnosticPrefix = regexp.MustCompile(`^(?:vet: |\[ant:checkstyle\] |\[(?:ERROR|WARN|WARNING)\] )+`)
+// check, Gradle and Maven a log level or task name, and hadolint its own
+// name in its gnu format.
+var diagnosticPrefix = regexp.MustCompile(`^(?:vet: |\[ant:checkstyle\] |\[(?:ERROR|WARN|WARNING)\] |hadolint:)+`)
 
 // diagnosticOf returns the path, line number and message of a diagnostic
 // line, or nil.

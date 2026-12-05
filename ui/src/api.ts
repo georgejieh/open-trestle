@@ -73,11 +73,16 @@ export function isAbort(error: unknown): boolean {
 
 async function request<T>(
   path: string,
-  init: { method?: string; body?: unknown; signal?: AbortSignal } = {},
+  init: {
+    method?: string;
+    body?: unknown;
+    signal?: AbortSignal;
+    text?: boolean;
+  } = {},
 ): Promise<T> {
   const headers: Record<string, string> = {
     Authorization: `Bearer ${token}`,
-    Accept: "application/json",
+    Accept: init.text ? "text/markdown, application/json" : "application/json",
   };
   if (init.body !== undefined) {
     headers["Content-Type"] = "application/json";
@@ -92,7 +97,8 @@ async function request<T>(
   });
   let data: unknown = null;
   try {
-    data = await response.json();
+    data =
+      init.text && response.ok ? await response.text() : await response.json();
   } catch {
     data = null;
   }
@@ -219,6 +225,16 @@ export async function getSource(
   const query = new URLSearchParams({ commit, path });
   const answer = await request<{ lines: string[] }>(`/api/source?${query}`);
   return answer.lines;
+}
+
+// getBrief reads the Markdown brief for a coding agent of the saved review
+// recordId, or of one of its findings.
+export function getBrief(recordId: string, finding = ""): Promise<string> {
+  const query = new URLSearchParams({ record: recordId });
+  if (finding !== "") {
+    query.set("finding", finding);
+  }
+  return request<string>(`/api/brief?${query}`, { text: true });
 }
 
 interface SetupAnswer {

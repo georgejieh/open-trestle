@@ -123,6 +123,10 @@ a small repository in that language. See
 [syntax analysis](docs/syntax-analysis.md) and
 [repository checks](docs/repository-checks.md).
 
+Repository checks also lint GitHub Actions workflows, Dockerfiles, shell
+scripts, SQL and Terraform files with actionlint, hadolint, shellcheck,
+sqlfluff and tflint.
+
 ## Status
 
 Open Trestle is in pre-release on Linux and Windows (amd64). macOS builds but

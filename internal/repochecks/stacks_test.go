@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/georgejieh/open-trestle/internal/checksandbox"
+	"github.com/georgejieh/open-trestle/repoprofile"
 )
 
 // The Go, Node, Python and Rust rows give the commands they gave before
@@ -186,6 +187,192 @@ func TestDetectStackRows(t *testing.T) {
 	}
 }
 
+// Each linter of a file kind runs on the changed files of its kind, and not
+// at all when the change has none.
+func TestDetectFileKindLinters(t *testing.T) {
+	tflint := []string{"--format=compact", "--no-color"}
+	for _, test := range []struct {
+		name               string
+		files              map[string]string
+		changed, unrelated []string
+		want               []Check
+	}{
+		{name: "actionlint",
+			files:   map[string]string{".github/workflows/ci.yml": "on: push\n", ".github/workflows/release.yaml": "", ".github/workflows/sub/x.yml": "", "docs/x.yml": "", "action.yml": ""},
+			changed: []string{".github/workflows/ci.yml", ".github/workflows/release.yaml", "docs/x.yml"}, unrelated: []string{"docs/x.yml", "action.yml", ".github/workflows/sub/x.yml"},
+			want: []Check{{Name: "actionlint", Stack: "github-actions", Tool: "actionlint", Dir: ".", Args: []string{"-oneline", "-no-color", "--"},
+				Packages: []string{".github/workflows/ci.yml", ".github/workflows/release.yaml"}, Format: FormatDiagnostics}}},
+		{name: "hadolint",
+			files:   map[string]string{"Dockerfile": "FROM x\n", "web/Dockerfile.prod": "", "api.Dockerfile": "", "Dockerfile.dockerignore": "", "docker-compose.yml": ""},
+			changed: []string{"Dockerfile", "web/Dockerfile.prod", "api.Dockerfile", "Dockerfile.dockerignore"}, unrelated: []string{"Dockerfile.dockerignore", "docker-compose.yml"},
+			want: []Check{{Name: "hadolint", Stack: "docker", Tool: "hadolint", Dir: ".", Args: []string{"--no-color", "--format", "gnu", "--"},
+				Packages: []string{"Dockerfile", "api.Dockerfile", "web/Dockerfile.prod"}, Format: FormatDiagnostics}}},
+		{name: "shellcheck",
+			files:   map[string]string{"scripts/build.sh": "echo hi\n", "bin/run": "#!/usr/bin/env bash\necho hi\n", "bin/tool": "#!/usr/bin/python3\n", "notes.txt": "sh\n"},
+			changed: []string{"scripts/build.sh", "bin/run", "bin/tool"}, unrelated: []string{"bin/tool", "notes.txt"},
+			want: []Check{{Name: "shellcheck", Stack: "shell", Tool: "shellcheck", Dir: ".", Args: []string{"--format=gcc", "--severity=warning", "--"},
+				Packages: []string{"bin/run", "scripts/build.sh"}, Format: FormatDiagnostics}}},
+		{name: "sqlfluff",
+			files:   map[string]string{".sqlfluff": "[sqlfluff]\ndialect = postgres\n", "db/q.sql": "select 1\n", "README.md": ""},
+			changed: []string{"db/q.sql"}, unrelated: []string{"README.md", ".sqlfluff"},
+			want: []Check{{Name: "sqlfluff lint", Stack: "sql", Tool: "sqlfluff", Dir: ".", Args: []string{"lint", "--format", "github-annotation-native", "--nocolor", "--disable-progress-bar", "--"},
+				Packages: []string{"db/q.sql"}, Format: FormatDiagnostics}}},
+		{name: "tflint runs in each folder",
+			files:   map[string]string{"main.tf": "", "modules/net/main.tf": "", "modules/net/vars.tf": "", "env.tfvars": ""},
+			changed: []string{"main.tf", "modules/net/main.tf", "modules/net/vars.tf"}, unrelated: []string{"env.tfvars"},
+			want: []Check{
+				{Name: "tflint", Stack: "terraform", Tool: "tflint", Dir: ".", Args: tflint, Format: FormatDiagnostics},
+				{Name: "tflint (in modules/net)", Stack: "terraform", Tool: "tflint", Dir: "modules/net", Args: tflint, Format: FormatDiagnostics},
+			}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			tree := writeTree(t, test.files)
+			checks, err := Detect(tree, Scope{Changed: test.changed})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for index := range checks {
+				if !strings.HasPrefix(checks[index].Install, "install it ") {
+					t.Fatalf("%s says no way to install it: %q", checks[index].Name, checks[index].Install)
+				}
+				checks[index].Install = ""
+			}
+			if !reflect.DeepEqual(checks, test.want) {
+				t.Fatalf("got  %+v\nwant %+v", checks, test.want)
+			}
+			if checks, _ := Detect(tree, Scope{Changed: test.unrelated}); len(checks) != 0 {
+				t.Fatalf("an unrelated change ran %+v", checks)
+			}
+		})
+	}
+}
+
+// A shebang is read from at most the first line's first maxShebang bytes
+// of a file, and only a shell's counts.
+func TestShellShebang(t *testing.T) {
+	long := "#!/bin/sh" + strings.Repeat(" ", 300)
+	for start, want := range map[string]bool{
+		"#!/bin/sh":                       true,
+		"#!/bin/bash -e\r\necho":          true,
+		"#! /bin/ksh\n":                   true,
+		"#!/usr/bin/env -S bash -eu\n":    true,
+		"#!/usr/bin/env LANG=C dash\n":    true,
+		"#!/usr/bin/env python3\n":        false,
+		"#!/bin/zsh\n":                    false,
+		"#!bash\n":                        false,
+		"#!/usr/bin/env\n":                false,
+		"echo hi\n#!/bin/sh\n":            false,
+		"":                                false,
+		"\x7fELF\x02\x01\x01\x00\x00\x00": false,
+		"#!\x00\xff/bin/sh\n":             false,
+		"#!/bin/sh\x00\xff\xfe binary\n":  false,
+		long:                              false,
+	} {
+		if got := shellShebang([]byte(start)); got != want {
+			t.Errorf("%q: got %v, want %v", start, got, want)
+		}
+	}
+	files := map[string]string{
+		"long":       "#!/bin/sh" + strings.Repeat(" ", 1<<20) + "\n",
+		"short-line": "#!/bin/sh\n" + strings.Repeat("x", 1<<20),
+		"no-newline": "#!/bin/dash",
+		"binary":     "\x00\x01\x02#!/bin/sh\n" + strings.Repeat("\xff", 4096),
+	}
+	changed := []string{"long", "short-line", "no-newline", "binary", "missing"}
+	checks, err := Detect(writeTree(t, files), Scope{Changed: changed})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(checks) != 1 || !slices.Equal(checks[0].Packages, []string{"no-newline", "short-line"}) {
+		t.Fatalf("checks %+v", checks)
+	}
+}
+
+// sqlfluff lint runs only when a root configuration sets a dialect.
+func TestSqlfluffNeedsADialect(t *testing.T) {
+	for _, test := range []struct {
+		file, text string
+		want       bool
+	}{
+		{".sqlfluff", "[sqlfluff]\ndialect = ansi\n", true},
+		{".sqlfluff", "[sqlfluff]\ntemplater = jinja\n\n[sqlfluff:rules]\ndialect = ansi\n", false},
+		{".sqlfluff", "[sqlfluff]\ndialect =\n", false},
+		{".sqlfluff", "[sqlfluff]\n" + strings.Repeat("#\n", repoprofile.MaxFileBytes) + "dialect = ansi\n", false},
+		{"pyproject.toml", "[tool.sqlfluff.core]\ndialect = \"bigquery\"\n", true},
+		{"pyproject.toml", "[tool.sqlfluff]\ndialect = \"bigquery\"\n", false},
+		{"setup.cfg", "[sqlfluff]\ndialect: tsql\n", true},
+		{"tox.ini", "[tox]\ndialect = ansi\n", false},
+		{"README.md", "[sqlfluff]\ndialect = ansi\n", false},
+	} {
+		checks, err := Detect(writeTree(t, map[string]string{test.file: test.text, "q.sql": ""}), Scope{Changed: []string{"q.sql"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := len(checks) == 1 && checks[0].Name == "sqlfluff lint"; got != test.want || len(checks) > 1 {
+			t.Errorf("%s %.40q: checks %+v, want sqlfluff %v", test.file, test.text, checks, test.want)
+		}
+	}
+}
+
+// A linter of a file kind that the host does not have says how to install
+// it, and nothing runs.
+func TestRunReportsAMissingFileKindLinter(t *testing.T) {
+	files := map[string]string{".github/workflows/ci.yml": "", "Dockerfile": "", "run.sh": "", ".sqlfluff": "[sqlfluff]\ndialect = ansi\n", "q.sql": "", "infra/main.tf": ""}
+	machine := host{lookPath: func(string) (string, error) { return "", errNotInstalled }, getenv: func(string) string { return "" }, home: t.TempDir()}
+	runner := func(context.Context, checksandbox.Spec) (checksandbox.Result, error) {
+		t.Fatal("a check without its tool ran")
+		return checksandbox.Result{}, nil
+	}
+	report, err := runWith(context.Background(), Input{BaseTree: writeTree(t, files), HeadTree: writeTree(t, files),
+		Scope: Scope{Changed: []string{".github/workflows/ci.yml", "Dockerfile", "run.sh", "q.sql", "infra/main.tf"}}, Limits: checksandbox.DefaultLimits(), Runner: runner}, machine)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reasons := map[string]string{}
+	for _, result := range report.Results {
+		if result.Ran {
+			t.Fatalf("%s ran", result.Name)
+		}
+		reasons[result.Name] = result.Reason
+	}
+	want := map[string]string{
+		"actionlint":        "actionlint is not installed on this machine; install it with go install github.com/rhysd/actionlint/cmd/actionlint@latest",
+		"hadolint":          "hadolint is not installed on this machine; install it from https://github.com/hadolint/hadolint/releases",
+		"shellcheck":        "shellcheck is not installed on this machine; install it with your package manager, for example apt install shellcheck or brew install shellcheck",
+		"sqlfluff lint":     "sqlfluff is not installed on this machine; install it with pip install sqlfluff",
+		"tflint (in infra)": "tflint is not installed on this machine; install it from https://github.com/terraform-linters/tflint/releases",
+	}
+	if !maps.Equal(reasons, want) {
+		t.Fatalf("reasons %q", reasons)
+	}
+}
+
+// tflint runs in its folder on each tree, and a folder that base does not
+// have is new on head.
+func TestRunRunsTflintInItsFolder(t *testing.T) {
+	base := writeTree(t, map[string]string{"main.tf": ""})
+	head := writeTree(t, map[string]string{"main.tf": "", "modules/net/main.tf": ""})
+	var mu sync.Mutex
+	ran := map[string][]string{}
+	runner := func(_ context.Context, spec checksandbox.Spec) (checksandbox.Result, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		ran[spec.Tree] = append(ran[spec.Tree], spec.Dir)
+		return checksandbox.Result{}, nil
+	}
+	report, err := runWith(context.Background(), Input{BaseTree: base, HeadTree: head, Scope: Scope{Changed: []string{"modules/net/main.tf"}},
+		Limits: checksandbox.DefaultLimits(), Runner: runner}, fakeHost(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Results) != 1 || report.Results[0].Name != "tflint (in modules/net)" || !report.Results[0].Ran {
+		t.Fatalf("results %+v", report.Results)
+	}
+	if len(ran[base]) != 0 || !slices.Equal(ran[head], []string{filepath.FromSlash("modules/net")}) {
+		t.Fatalf("ran %v", ran)
+	}
+}
+
 func TestSideArgsKeepTheFilesEachTreeHas(t *testing.T) {
 	check := Check{Dir: ".", Args: []string{"--quiet"}, Packages: []string{"a.c", "b.c"}}
 	if args, ok := sideArgs(check, writeTree(t, map[string]string{"a.c": ""})); !ok || !slices.Equal(args, []string{"--quiet", "a.c"}) {
@@ -328,6 +515,16 @@ func TestParseDiagnosticsOfOtherStacks(t *testing.T) {
 			want: map[string]string{"src/A.php: error - Missing doc comment for class A": "src/A.php:3: error - Missing doc comment for class A"}},
 		{name: "htmlhint", stdout: "index.html:3:5: Tag must be paired, no start tag: [ </div> ] [error/tag-pair]\n",
 			want: map[string]string{"index.html: Tag must be paired, no start tag: [ </div> ] [error/tag-pair]": "index.html:3: Tag must be paired, no start tag: [ </div> ] [error/tag-pair]"}},
+		{name: "actionlint", stdout: ".github/workflows/ci.yml:3:5: unexpected key \"branch\" for \"push\" section [syntax-check]\n",
+			want: map[string]string{".github/workflows/ci.yml: unexpected key \"branch\" for \"push\" section [syntax-check]": ".github/workflows/ci.yml:3: unexpected key \"branch\" for \"push\" section [syntax-check]"}},
+		{name: "hadolint", stdout: "hadolint:web/Dockerfile:1: DL3006 warning: Always tag the version of an image explicitly\n",
+			want: map[string]string{"web/Dockerfile: DL3006 warning: Always tag the version of an image explicitly": "web/Dockerfile:1: DL3006 warning: Always tag the version of an image explicitly"}},
+		{name: "shellcheck", stdout: "scripts/build.sh:4:6: warning: name is referenced but not assigned. [SC2154]\n",
+			want: map[string]string{"scripts/build.sh: warning: name is referenced but not assigned. [SC2154]": "scripts/build.sh:4: warning: name is referenced but not assigned. [SC2154]"}},
+		{name: "sqlfluff", stdout: "::warning title=SQLFluff,file=db/q.sql,line=2,col=1,endLine=2,endColumn=7::AM04: Query produces an unknown number of result columns. [ambiguous.column_count]\n",
+			want: map[string]string{"db/q.sql: AM04: Query produces an unknown number of result columns. [ambiguous.column_count]": "db/q.sql:2: AM04: Query produces an unknown number of result columns. [ambiguous.column_count]"}},
+		{name: "tflint", stdout: "main.tf:1:1: Warning - terraform \"required_version\" attribute is required (terraform_required_version)\n",
+			want: map[string]string{"main.tf: Warning - terraform \"required_version\" attribute is required (terraform_required_version)": "main.tf:1: Warning - terraform \"required_version\" attribute is required (terraform_required_version)"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			got := parseDiagnostics([]byte(test.stdout), nil, ".", "/work", 1, nothingProvided)

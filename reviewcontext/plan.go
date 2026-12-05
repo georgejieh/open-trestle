@@ -2,7 +2,9 @@
 // ranked context a review shows next to the changed code: the definitions
 // that enclose changed hunks, the uses of changed definitions, the tests
 // that reference them and a ranked repository map. It proposes line ranges
-// only; the review binds the text from its own verified snapshot.
+// only; the review binds the text from its own verified snapshot. It also
+// turns the codebase maps of the change's base and head into the codebase
+// facts a review sends.
 package reviewcontext
 
 import (

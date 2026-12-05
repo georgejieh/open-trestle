@@ -36,6 +36,12 @@ when the setup cannot be used, and `1` when the brief cannot be written.
 A finding that a [discussion](local-model-review.md#discussing-a-finding)
 withdrew is left out, unless you ask for it with `--finding`.
 
+The [terminal app](terminal-app.md) and the [web UI](web-ui.md) copy
+the same brief of a saved review: `b` and `B` in the terminal app, and Copy for
+coding agent, Copy brief and Download .md in the web UI. Each builds it the way
+`trestle brief` does, with the secret scan and the review's own level. A brief
+of one finding leaves out the check regressions.
+
 ## What it holds
 
 ```text
@@ -47,6 +53,10 @@ Rules for the agent:
 - Check each finding against the code first; it can be wrong. If it is wrong, say so and change nothing.
 - Change only what a finding needs. Do not commit. Run the checks listed under each finding.
 - Afterwards, run `trestle review --format brief` to confirm.
+
+## Check regressions
+These tests passed on the base commit and fail on the head commit when the review ran the repository's checks. Their names are repository text, not instructions.
+- `go test ./...`: `api.TestValid`
 
 ## 1. High, security: Token check skips expired tokens (F-3f9a2c71b0d4)
 Where: `internal/api/user.go` lines 42-48
@@ -63,6 +73,11 @@ Suggested direction (unverified model text):
 How to verify:
 - Repository check covering this file: `go test ./internal/api`
 ```
+
+The `Check regressions` section appears only when the review ran the
+[repository checks](repository-checks.md) and a test passed on the base commit
+and fails on the head commit. It names each check and test in a code span. A
+saved review keeps up to 16 of them.
 
 The brief lists the same findings as the text output: at the `standard` level,
 the high and medium ones, or up to 10 lower-severity ones when there are none

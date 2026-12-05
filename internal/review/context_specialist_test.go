@@ -68,7 +68,7 @@ func TestContextSpecialistEncodesVersionEightAndRoundTrips(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fields := modelContractFields(t, baseRequest.Payload()); string(fields["schema_version"]) != "12" || fields["specialist"] != nil || !base.Specialist().IsZero() {
+	if fields := modelContractFields(t, baseRequest.Payload()); string(fields["schema_version"]) != "13" || fields["specialist"] != nil || !base.Specialist().IsZero() {
 		t.Fatal("packet without a specialist changed version or gained a specialist block")
 	}
 	if packet.Identity() == base.Identity() || packet.Specialist().ProfileID() != "bug_hunter" {
@@ -84,7 +84,7 @@ func TestContextSpecialistEncodesVersionEightAndRoundTrips(t *testing.T) {
 	}
 	fields := modelContractFields(t, payload)
 	var specialist contextSpecialistWire
-	if string(fields["schema_version"]) != "12" || json.Unmarshal(fields["specialist"], &specialist) != nil {
+	if string(fields["schema_version"]) != "13" || json.Unmarshal(fields["specialist"], &specialist) != nil {
 		t.Fatal("specialist packet is not schema version 10 with a specialist block")
 	}
 	if specialist.ProfileID != "bug_hunter" || specialist.ProfileIdentity != packet.Specialist().ProfileIdentity() || specialist.CatalogIdentity != packet.Specialist().CatalogIdentity() {
@@ -235,8 +235,8 @@ func TestVerificationOfSpecialistContextIsVersionSevenWithoutSpecialist(t *testi
 		t.Fatal(err)
 	}
 	fields := modelContractFields(t, verification.Payload())
-	if string(fields["schema_version"]) != "13" || fields["specialist"] != nil || fields["instructions"] != nil || string(fields["generation_context_identity"]) != `"`+packet.Identity()+`"` {
-		t.Fatal("verifier request is not version 13 bound to the specialist generation context")
+	if string(fields["schema_version"]) != "14" || fields["specialist"] != nil || fields["instructions"] != nil || string(fields["generation_context_identity"]) != `"`+packet.Identity()+`"` {
+		t.Fatal("verifier request is not version 14 bound to the specialist generation context")
 	}
 	if bytes.Contains(verification.Payload(), []byte(specialist.Instructions())) || bytes.Contains(verification.Payload(), []byte("Bug hunter profile")) || bytes.Contains(verification.Payload(), []byte(specialist.ProfileIdentity())) {
 		t.Fatal("verifier request received specialist instructions")
