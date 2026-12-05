@@ -1,0 +1,2 @@
+5 http_route fastify GET "/ping"
+6 http_route fastify "/proxy/*"

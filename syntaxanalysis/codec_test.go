@@ -26,11 +26,15 @@ func codecSample(t *testing.T) FileAnalysis {
 			{Kind: ReferenceValue, Name: spanOf(t, content, "item", 2)},
 		},
 		Imports: []RawImport{{Source: spanOf(t, content, "os", 0), Node: spanOf(t, content, "import os", 0)}},
-		Gaps:    []RawGap{{Reason: GapParseError, Span: spanOf(t, content, "\x01bad", 0)}, {Reason: GapLimitExceeded, Limit: LimitMatches}},
+		EntryPoints: []RawEntryPoint{
+			{Kind: EntryCLICommand, Framework: "click", Names: []Span{spanOf(t, content, "put", 0)}, Node: Span{Start: 15, End: 82}},
+			{Kind: EntryHTTPRoute, Framework: "fastapi", Method: "POST", Node: spanOf(t, content, "store.save(item)", 0), Dynamic: true},
+		},
+		Gaps: []RawGap{{Reason: GapParseError, Span: spanOf(t, content, "\x01bad", 0)}, {Reason: GapLimitExceeded, Limit: LimitMatches}},
 	}
 	a := Assemble(source, "test", raw, DefaultLimits())
-	if len(a.Definitions) != 2 || len(a.References) != 4 || len(a.Imports) != 1 || len(a.Gaps) != 2 {
-		t.Fatalf("sample analysis is incomplete: %d %d %d %d", len(a.Definitions), len(a.References), len(a.Imports), len(a.Gaps))
+	if len(a.Definitions) != 2 || len(a.References) != 4 || len(a.Imports) != 1 || len(a.EntryPoints) != 2 || len(a.Gaps) != 2 {
+		t.Fatalf("sample analysis is incomplete: %d %d %d %d %d", len(a.Definitions), len(a.References), len(a.Imports), len(a.EntryPoints), len(a.Gaps))
 	}
 	return a
 }
@@ -52,6 +56,9 @@ func TestBinaryEncodingRoundTrips(t *testing.T) {
 	if decoded.References[2].Qualifier.value != decoded.References[1].Name.value || decoded.Definitions[1].Name.value != decoded.Definitions[1].Container.value {
 		t.Fatal("equal names must share one text value")
 	}
+	if e := decoded.EntryPoints[1]; e.Kind != EntryHTTPRoute || e.Framework != "fastapi" || e.Method.Untrusted() != "POST" || !e.Dynamic || !e.Name.Empty() || e.Enclosing != 1 {
+		t.Fatalf("decoded entry point = %+v", e)
+	}
 	empty := WholeFileGap(mustSource(t, ""), "test", GapUnsupportedLanguage, "")
 	encoded, err = EncodeBinary(empty)
 	if err != nil {
@@ -70,10 +77,14 @@ func TestBinaryEncodingRefusesInvalidAnalyses(t *testing.T) {
 		"kind":      func(a *FileAnalysis) { a.Definitions[0].Kind = "lambda" },
 		"reference": func(a *FileAnalysis) { a.References[0].Kind = "read" },
 		"gap":       func(a *FileAnalysis) { a.Gaps[0].Reason = "other" },
+		"entry":     func(a *FileAnalysis) { a.EntryPoints[0].Kind = "route" },
+		"framework": func(a *FileAnalysis) { a.EntryPoints[0].Framework = "express" },
+		"method":    func(a *FileAnalysis) { a.EntryPoints[1].Method = NewText("FETCH") },
 	} {
 		b := a
 		b.Definitions = append([]Definition(nil), a.Definitions...)
 		b.References = append([]Reference(nil), a.References...)
+		b.EntryPoints = append([]EntryPoint(nil), a.EntryPoints...)
 		b.Gaps = append([]Gap(nil), a.Gaps...)
 		mutate(&b)
 		if _, err := EncodeBinary(b); !errors.Is(err, ErrInvalidInput) {
@@ -147,6 +158,11 @@ func TestBinaryDecodingRejectsMalformedInput(t *testing.T) {
 		for _, r := range decoded.References {
 			if r.Enclosing < -1 || r.Enclosing >= len(decoded.Definitions) || r.Name.Empty() {
 				t.Fatalf("mutation %d decoded an invalid reference", i)
+			}
+		}
+		for _, e := range decoded.EntryPoints {
+			if e.Enclosing < -1 || e.Enclosing >= len(decoded.Definitions) || !knownFramework(decoded.Language, e.Kind, e.Framework) || !validMethod(e.Method.Untrusted()) || e.Dynamic && !e.Name.Empty() {
+				t.Fatalf("mutation %d decoded an invalid entry point", i)
 			}
 		}
 	}

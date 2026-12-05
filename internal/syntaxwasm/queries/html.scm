@@ -22,3 +22,10 @@
 (attribute (attribute_name) @nocase.src [(attribute_value) @import.source (quoted_attribute_value (attribute_value) @import.source)]) @import
 (attribute (attribute_name) @nocase.href [(attribute_value) @import.source (quoted_attribute_value (attribute_value) @import.source)]) @import
 (attribute (attribute_name) @nocase.action [(attribute_value) @import.source (quoted_attribute_value (attribute_value) @import.source)]) @import
+
+; Entry points: the page, and each form with an action, with its method in
+; either order.
+(element (start_tag (tag_name) @nocase.html)) @entry.ui_entry.language
+(start_tag (tag_name) @nocase.form (attribute (attribute_name) @nocase.action [(attribute_value) @entry.name (quoted_attribute_value (attribute_value) @entry.name)])) @entry.http_route.language
+(start_tag (tag_name) @nocase.form (attribute (attribute_name) @nocase.action [(attribute_value) @entry.name (quoted_attribute_value (attribute_value) @entry.name)]) (attribute (attribute_name) @nocase.method [(attribute_value) @entry.method (quoted_attribute_value (attribute_value) @entry.method)])) @entry.http_route.language
+(start_tag (tag_name) @nocase.form (attribute (attribute_name) @nocase.method [(attribute_value) @entry.method (quoted_attribute_value (attribute_value) @entry.method)]) (attribute (attribute_name) @nocase.action [(attribute_value) @entry.name (quoted_attribute_value (attribute_value) @entry.name)])) @entry.http_route.language

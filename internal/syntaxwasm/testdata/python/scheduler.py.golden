@@ -349,4 +349,6 @@
 20:1-20:20 source="." name="clock"
 21:1-21:28 source="..pkg.mod" name="thing"
 22:1-22:25 source=".constants" name="*"
+# entry points
+395:1-397:24 program_main language
 # gaps

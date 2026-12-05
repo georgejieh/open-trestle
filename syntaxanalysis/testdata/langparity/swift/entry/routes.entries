@@ -1,0 +1,5 @@
+4 http_route vapor GET "hello" in "routes"
+7 http_route vapor POST "users/:id" in "routes"
+8 http_route vapor GET dynamic in "routes"
+11 http_route vapor GET in "routes"
+12 http_route vapor DELETE in "routes"

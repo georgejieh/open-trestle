@@ -1,0 +1,3 @@
+10 http_route symfony "/blog" in "App\\Controller.BlogController.list"
+16 http_route symfony "/blog/{slug}" in "App\\Controller.BlogController.show"
+23 cli_command symfony "app:create-user" in "App\\Controller.CreateUserCommand"

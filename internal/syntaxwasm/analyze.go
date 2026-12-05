@@ -100,6 +100,7 @@ func (a *Analyzer) finishFile(ctx context.Context, source syntaxanalysis.Source,
 	if entry.pack.filter != nil {
 		entry.pack.filter(content, &raw)
 	}
+	resolveEntries(source.Language(), content, &raw)
 	for _, e := range embedded {
 		if err := a.addEmbedded(ctx, content, e, &raw, deadline); err != nil {
 			return syntaxanalysis.FileAnalysis{}, err
@@ -156,7 +157,7 @@ func (a *Analyzer) addEmbedded(ctx context.Context, content []byte, e embeddedCo
 	}
 	// What an inline script exports, by an export list or an export
 	// statement, is its own binding and not the page's, so embedded.Exports
-	// and the exported flags are left out.
+	// and the exported flags are left out, and so are its entry points.
 	at := e.code.Start
 	shift := func(s syntaxanalysis.Span) syntaxanalysis.Span {
 		if s.Empty() {

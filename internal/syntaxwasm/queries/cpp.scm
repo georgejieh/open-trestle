@@ -204,3 +204,9 @@
 ; Using declarations and namespace aliases.
 (using_declaration [(identifier) (qualified_identifier)] @import.source) @import
 (namespace_alias_definition name: (namespace_identifier) @import.alias . [(namespace_identifier) (nested_namespace_specifier)] @import.source) @import
+
+; Entry points: main, and the getopt calls that read its options.
+(function_definition declarator: (function_declarator declarator: (identifier) @match.main)) @entry.program_main.language
+(call_expression function: (identifier) @match.getopt) @entry.cli_command.getopt
+(call_expression function: (identifier) @match.getopt_long) @entry.cli_command.getopt
+(call_expression function: (identifier) @match.getopt_long_only) @entry.cli_command.getopt

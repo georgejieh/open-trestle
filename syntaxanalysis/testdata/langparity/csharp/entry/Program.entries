@@ -1,0 +1,4 @@
+6 program_main language in "Program.Main"
+8 cli_command system_commandline in "Program.Main"
+9 cli_command system_commandline "serve" in "Program.Main"
+10 cli_command system_commandline dynamic in "Program.Main"

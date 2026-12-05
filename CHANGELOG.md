@@ -19,6 +19,11 @@ All notable changes to released versions of Open Trestle will be documented in t
   honoured from the base commit only, so a change cannot ignore the advisories it adds; ignored advisories
   are listed with their expiry and reason and are not sent to the models. See
   [repository checks](docs/repository-checks.md#dependency-advisories).
+- The syntax analysis of each file records its entry points: HTTP routes, CLI commands, UI entries
+  and program mains, with the framework, the HTTP method and the route or command name as written.
+  A name built at run time is recorded as dynamic, with no name. Each language declares the
+  frameworks it recognises for each kind, or why it has none, and a fixture checks every one. See
+  [syntax analysis](docs/syntax-analysis.md).
 - `trestle agent install claude|cursor|codex|gemini` adds a skill that has your coding agent run
   `trestle review --uncommitted --format brief` when it finishes a task, read the exit status and
   fix what the brief lists, for at most two rounds unless you ask for more. Claude Code gets

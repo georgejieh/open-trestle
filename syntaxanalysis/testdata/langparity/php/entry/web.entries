@@ -1,0 +1,5 @@
+5 http_route laravel GET "/users/{id}"
+6 http_route laravel POST "/users"
+7 http_route laravel "photos"
+8 http_route laravel GET dynamic
+10 http_route laravel PUT "/profile"
