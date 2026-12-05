@@ -11,6 +11,11 @@ import unittest
 import zlib
 from pathlib import Path
 
+from open_trestle_eval import platform_guard
+
+if not platform_guard.is_supported():
+    raise unittest.SkipTest("the model evaluation commands need Linux or macOS")
+
 from open_trestle_eval.model_corpus import (
     CorpusError,
     canonical_identity,
