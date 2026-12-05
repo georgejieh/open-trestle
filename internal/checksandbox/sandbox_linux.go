@@ -37,8 +37,11 @@ type childConfig struct {
 	Args     []string
 	Path     []string
 	ReadOnly []string
-	Env      []string
-	Report   string
+	// ReadOnlyIDs are the identities ReadOnly had when they were checked;
+	// each is mounted only while it still has its own.
+	ReadOnlyIDs []fileID
+	Env         []string
+	Report      string
 	// ExtraReports are Spec.ExtraReports.
 	ExtraReports []string
 	HomeSeed     string
@@ -59,6 +62,9 @@ type childStatus struct {
 const namespaceFlags = syscall.CLONE_NEWUSER | syscall.CLONE_NEWNS | syscall.CLONE_NEWPID | syscall.CLONE_NEWNET |
 	syscall.CLONE_NEWIPC | syscall.CLONE_NEWUTS | syscall.CLONE_NEWCGROUP
 
+// fixedGrants are the system folders every sandbox reads.
+func fixedGrants() []string { return systemPaths }
+
 func available() error {
 	if reason := userNamespacesDisabled(); reason != "" {
 		return unavailable("%s", reason)
@@ -69,7 +75,7 @@ func available() error {
 	return nil
 }
 
-func run(ctx context.Context, spec Spec) (result Result, err error) {
+func run(ctx context.Context, spec Spec, readOnly []fileID) (result Result, err error) {
 	if err := available(); err != nil {
 		return Result{}, err
 	}
@@ -90,7 +96,7 @@ func run(ctx context.Context, spec Spec) (result Result, err error) {
 	limits.Processes = processLimit(limits.Processes)
 	config := childConfig{
 		Root: scratch, Tree: spec.Tree, Dir: spec.Dir, Args: paths.args(spec.Args), Path: spec.Path,
-		ReadOnly: spec.ReadOnly, Env: env, Report: spec.Report, ExtraReports: spec.ExtraReports, HomeSeed: spec.HomeSeed, Limits: limits,
+		ReadOnly: spec.ReadOnly, ReadOnlyIDs: readOnly, Env: env, Report: spec.Report, ExtraReports: spec.ExtraReports, HomeSeed: spec.HomeSeed, Limits: limits,
 	}
 
 	configRead, configWrite, err := os.Pipe()
