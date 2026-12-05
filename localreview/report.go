@@ -204,6 +204,10 @@ type Report struct {
 	// ModelWrittenChecks are the checker's kept tests, or nil. They never
 	// change the status or the CI disposition.
 	ModelWrittenChecks *ModelWrittenChecks
+	// DependencyAdvisories are the known advisories of the package versions
+	// the change brings in, or nil. They never change the status or the CI
+	// disposition.
+	DependencyAdvisories *DependencyAdvisories
 }
 
 // Report projects the result for an exporter such as SARIF. It fails for an
@@ -245,6 +249,7 @@ func (r Result) Report() (Report, error) {
 	}
 	report.CheckRegressions = r.wire.CheckRegressions.clone()
 	report.ModelWrittenChecks = r.wire.ModelWrittenChecks.clone()
+	report.DependencyAdvisories = r.wire.DependencyAdvisories.clone()
 	set := r.diagnostics
 	if set.Identity() != "" {
 		report.HeadRevision, report.DiagnosticSet = set.HeadRevision(), set.Identity()

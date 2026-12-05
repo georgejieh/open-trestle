@@ -26,11 +26,15 @@ type host struct {
 	// homes are the home folders, the environment's first; see
 	// checksandbox.HomeFolders. A toolchain folder never shows one whole.
 	homes []string
+	// advisories is the advisory database folder, or "" when it cannot be
+	// found.
+	advisories string
 }
 
 func realHost() host {
 	homes, _ := checksandbox.HomeFolders()
-	return host{lookPath: exec.LookPath, getenv: os.Getenv, homes: homes}
+	advisories, _ := AdvisoryDatabaseFolder(os.Getenv)
+	return host{lookPath: exec.LookPath, getenv: os.Getenv, homes: homes, advisories: advisories}
 }
 
 // home is the home folder the toolchains' default folders are under, or "".

@@ -65,6 +65,7 @@ No JSON Schema is published for the `open-trestle/local-git-model-review-result`
   - `declaration_anchors` gives the changed declaration that holds a finding and is used only to merge duplicates.
   - `walkthrough` is the summary of the review, with the token summary in `walkthrough.verified.tokens`. A file of `walkthrough.files` that the review config left out has `excluded_by`, the glob that matched it, added in place.
   - `check_regressions` lists the tests that the repository checks proved broken. A result that carries it must be `blocked` on import, and the evaluation reader does not relax that.
+  - `dependency_advisories` lists the known advisories of the package versions the change brings in, or why the advisory check could not run (see [local model review](local-model-review.md#dependency-advisories)). It never changes the status or the disposition.
 - Any version may carry `review_config`, added in place by `trestle review` when the review ran with `--ignore-config` or the reviewed change edits `.trestle/config.yaml`. It says how the review used that file (see [the review config](config.md)) and never changes the status or the disposition.
 
 Control-plane schemas:
