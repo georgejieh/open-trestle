@@ -162,8 +162,8 @@ func TestReviewWithoutAPathReviewsTheLatestChange(t *testing.T) {
 	}
 }
 
-// Uncommitted work is named, not included, and nothing is written into the
-// repository.
+// Uncommitted work is named with the flag that reviews it, not included, and
+// nothing is written into the repository.
 func TestReviewSaysUncommittedChangesAreNotIncludedAndWritesNothing(t *testing.T) {
 	checkout := latestChangeCheckout(t)
 	latestChangeSetup(t, checkout)
@@ -174,7 +174,7 @@ func TestReviewSaysUncommittedChangesAreNotIncludedAndWritesNothing(t *testing.T
 	status := checkoutGit(t, checkout, "status", "--porcelain")
 	latestFixtureTransport(t)
 	code, _, stderr := runReviewCommand(t, checkout)
-	if code != 4 || !initHas(stderr, "Note: you have uncommitted changes, and they are not included: only committed work is reviewed. To include them, commit them first.") {
+	if code != 4 || !initHas(stderr, "You also have uncommitted changes; add --uncommitted to review them.") || initHas(stderr, "commit them first") {
 		t.Fatalf("exit=%d\n%s", code, stderr)
 	}
 	if after := gitObjects(t, checkout); !slices.Equal(before, after) {
@@ -670,10 +670,11 @@ func TestReviewKindIsPrintedWithTheReason(t *testing.T) {
 	}
 }
 
-// --branch, --last-commit and --base exclude each other, and --head does not
-// pair with --last-commit.
+// --branch, --last-commit, --base, --uncommitted and --staged exclude each
+// other, and --head pairs with none of --last-commit, --uncommitted and
+// --staged.
 func TestReviewKindFlagsAreExclusive(t *testing.T) {
-	const one = "trestle review: give one of --branch, --last-commit or --base, not more."
+	const one = "trestle review: give one of --branch, --last-commit, --base, --uncommitted or --staged, not more."
 	for _, test := range []struct {
 		args []string
 		want string
@@ -682,7 +683,15 @@ func TestReviewKindFlagsAreExclusive(t *testing.T) {
 		{[]string{"--branch", "--base", "main"}, one},
 		{[]string{"--last-commit", "--base", "main"}, one},
 		{[]string{"--branch", "--last-commit", "--base", "main"}, one},
+		{[]string{"--uncommitted", "--staged"}, one},
+		{[]string{"--uncommitted", "--branch"}, one},
+		{[]string{"--uncommitted", "--last-commit"}, one},
+		{[]string{"--staged", "--base", "main"}, one},
 		{[]string{"--last-commit", "--head", "feature"}, "trestle review: --last-commit reviews HEAD, so it cannot be combined with --head."},
+		{[]string{"--uncommitted", "--head", "feature"}, "trestle review: --uncommitted reviews your changes against HEAD, so it cannot be combined with --head."},
+		{[]string{"--staged", "--head", "feature"}, "trestle review: --staged reviews your changes against HEAD, so it cannot be combined with --head."},
+		{[]string{"--uncommitted"}, ""},
+		{[]string{"--staged"}, ""},
 		{[]string{"--branch", "--head", "feature"}, ""},
 		{[]string{"--base", "main", "--head", "feature"}, ""},
 		{[]string{"--head", "feature"}, ""},

@@ -15,6 +15,7 @@ interface KindRow {
 const kindNames: Record<ReviewKind, string> = {
   branch: "This branch",
   last_commit: "Last commit",
+  uncommitted: "My uncommitted changes",
   commits: "Two commits",
 };
 
@@ -84,6 +85,7 @@ export function StartReview({
   const choice = home.review_choice;
   const rows = choice ? kindRows(choice) : [];
   const selected = rows.find((row) => row.kind === kind);
+  const offersUncommitted = rows.some((row) => row.kind === "uncommitted");
   const ready =
     (selected === undefined || selected.available) &&
     (kind !== "commits" || base.trim() !== "");
@@ -124,8 +126,9 @@ export function StartReview({
           Review {branch || "this branch"}
         </h1>
         <p className="muted" data-align="page">
-          Only committed changes are reviewed. Commit any work you want
-          included.
+          {offersUncommitted
+            ? "Your uncommitted changes are reviewed only when you choose them below."
+            : "Only committed changes are reviewed. Commit any work you want included."}
         </p>
       </div>
 
