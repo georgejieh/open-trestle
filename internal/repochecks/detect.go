@@ -66,6 +66,20 @@ var skippedFolders = map[string]bool{".git": true, "node_modules": true, "vendor
 
 // Detect lists the checks for the tree at root, restricted to scope.
 func Detect(root string, scope Scope) ([]Check, error) {
+	found, err := detect(root, scope)
+	if err != nil {
+		return nil, err
+	}
+	var checks []Check
+	for _, value := range found {
+		checks = append(checks, value.check)
+	}
+	return checks, nil
+}
+
+// detect lists the checks for the tree at root, restricted to scope, each
+// with its key and the files it is detected from.
+func detect(root string, scope Scope) ([]detected, error) {
 	files, err := listFiles(root)
 	if err != nil {
 		return nil, err
@@ -79,17 +93,17 @@ func Detect(root string, scope Scope) ([]Check, error) {
 		data, _ := readBounded(filepath.Join(root, filepath.FromSlash(name)), limit)
 		return data
 	}
-	tree := repo{files: files, read: read, exists: exists, used: usedTools(root, files), readStart: readStart}
-	var checks []Check
+	tree := repo{files: files, readFile: read, fileExists: exists, used: usedTools(root, files), readFileStart: readStart, consulted: &[]string{}}
+	var found []detected
 	for _, stack := range stacks {
-		checks = append(checks, stack.detect(tree, scope)...)
+		found = append(found, stack.detect(tree, scope)...)
 	}
-	return checks, nil
+	return found, nil
 }
 
-// usedTools are the tools that the repository's CI, task runners, hooks or
-// configuration files use, as repoprofile reads them.
-func usedTools(root string, files []string) map[string]bool {
+// usedTools maps the tools that the repository's CI, task runners, hooks or
+// configuration files use, as repoprofile reads them, to those files.
+func usedTools(root string, files []string) map[string][]string {
 	entries := make([]repoindex.FileEntry, len(files))
 	for index, file := range files {
 		// ConfigPaths reads only entries with content, which every listed
@@ -102,9 +116,11 @@ func usedTools(root string, files []string) map[string]bool {
 			contents[name] = data
 		}
 	}
-	used := map[string]bool{}
+	used := map[string][]string{}
 	for _, check := range repoprofile.Detect(nil, nil, contents).Checks {
-		used[check.Tool] = true
+		if !slices.Contains(used[check.Tool], check.Path) {
+			used[check.Tool] = append(used[check.Tool], check.Path)
+		}
 	}
 	return used
 }
@@ -149,7 +165,8 @@ func listFiles(root string) ([]string, error) {
 	return files, err
 }
 
-func detectGo(tree repo, scope Scope) []Check {
+// detectGo detects each module's checks from its go.mod file.
+func detectGo(tree repo, scope Scope) []detected {
 	var modules []string
 	packages := map[string]bool{}
 	for _, file := range tree.files {
@@ -177,7 +194,7 @@ func detectGo(tree repo, scope Scope) []Check {
 			targets[module] = append(targets[module], packagePattern(module, path.Dir(file)))
 		}
 	}
-	var checks []Check
+	var found []detected
 	for _, module := range modules {
 		patterns := targets[module]
 		if len(patterns) == 0 {
@@ -193,17 +210,22 @@ func detectGo(tree repo, scope Scope) []Check {
 		if module != "." {
 			listed += " (in " + module + ")"
 		}
-		checks = append(checks,
-			Check{Name: "go test " + listed, Stack: "go", Tool: "go", Dir: module, Args: []string{"test", "-json", "-count=1"}, Packages: patterns, Vendored: vendored, Format: FormatGoJSON},
-			Check{Name: "go vet " + listed, Stack: "go", Tool: "go", Dir: module, Args: []string{"vet"}, Packages: patterns, Vendored: vendored, Format: FormatDiagnostics},
+		goMod := []string{path.Join(module, "go.mod")}
+		found = append(found,
+			detected{check: Check{Name: "go test " + listed, Stack: "go", Tool: "go", Dir: module, Args: []string{"test", "-json", "-count=1"}, Packages: patterns, Vendored: vendored, Format: FormatGoJSON},
+				key: checkKey("go", "go test", module), sources: goMod},
+			detected{check: Check{Name: "go vet " + listed, Stack: "go", Tool: "go", Dir: module, Args: []string{"vet"}, Packages: patterns, Vendored: vendored, Format: FormatDiagnostics},
+				key: checkKey("go", "go vet", module), sources: goMod},
 		)
 		for _, linter := range goLinters {
-			if tree.used[linter.tool] {
-				checks = append(checks, Check{Name: linter.name + " " + listed, Stack: "go", Tool: linter.program, Dir: module, Args: linter.args, Packages: patterns, Vendored: vendored, Format: FormatDiagnostics})
+			mark := tree.mark()
+			if tree.usesTool(linter.tool) {
+				check := Check{Name: linter.name + " " + listed, Stack: "go", Tool: linter.program, Dir: module, Args: linter.args, Packages: patterns, Vendored: vendored, Format: FormatDiagnostics}
+				found = append(found, tree.found("go", linter.name, []Check{check}, mark, goMod)...)
 			}
 		}
 	}
-	return checks
+	return found
 }
 
 // packagePattern names the package in folder for the go command run in
@@ -236,6 +258,13 @@ type packageJSON struct {
 const npmPlaceholderTest = `echo "Error: no test specified" && exit 1`
 
 var shellSyntax = regexp.MustCompile("[|&;<>()$`\\\\\"'*?\\[\\]#~=%]")
+
+// nodeTest is the Node test check, one row whichever command runs the
+// script.
+func nodeTest(tree repo, scope Scope) []detected {
+	mark := tree.mark()
+	return tree.found("node", "test script", detectNode(tree, scope), mark, nil)
+}
 
 // detectNode runs the root package's test script. A script that is a
 // plain "node --test" call runs node directly with a TAP reporter, so each
