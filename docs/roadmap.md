@@ -93,7 +93,6 @@ they are in the pre-release.
 ## Later
 
 - Review an entire codebase, not only a pull request.
-- Review uncommitted changes without writing objects into the repository.
 - Outcome memory: record whether a later commit addressed each finding, and use
   it as advisory context.
 - Checks drafted from findings that recur, offered as a patch and never applied

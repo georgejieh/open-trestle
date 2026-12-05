@@ -31,12 +31,7 @@ func initGitLimit(ctx context.Context, directory string, limit int, args ...stri
 	defer cancel()
 	prefix := []string{"--no-pager", "--no-lazy-fetch", "--no-replace-objects", "-c", "protocol.allow=never", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=" + os.DevNull, "-C", directory}
 	command := exec.CommandContext(execution, git, append(prefix, args...)...)
-	command.Env = []string{
-		"PATH=" + filepath.Dir(git), "HOME=" + os.DevNull,
-		"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull,
-		"GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0", "GIT_NO_LAZY_FETCH=1",
-		"GIT_NO_REPLACE_OBJECTS=1", "GIT_PAGER=cat", "LC_ALL=C",
-	}
+	command.Env = append(gitEnvironment(git), uncommittedEnvironment(ctx)...)
 	command.Stderr = io.Discard
 	command.WaitDelay = time.Second
 	output := &initGitOutput{limit: limit}
@@ -45,6 +40,18 @@ func initGitLimit(ctx context.Context, directory string, limit int, args ...stri
 		return "", false, err
 	}
 	return strings.TrimRight(output.buffer.String(), "\n"), output.truncated, nil
+}
+
+// gitEnvironment is the environment of the Git commands trestle runs: no
+// global or system configuration, prompts, optional locks, lazy fetches,
+// replace objects or pager.
+func gitEnvironment(git string) []string {
+	return []string{
+		"PATH=" + filepath.Dir(git), "HOME=" + os.DevNull,
+		"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull,
+		"GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0", "GIT_NO_LAZY_FETCH=1",
+		"GIT_NO_REPLACE_OBJECTS=1", "GIT_PAGER=cat", "LC_ALL=C",
+	}
 }
 
 type initGitOutput struct {
@@ -165,9 +172,7 @@ func initSummarizeChange(ctx context.Context, directory, base, head string) init
 	if stat, _, err := initGit(ctx, directory, "diff", "--shortstat", "--no-ext-diff", "--no-textconv", base, head, "--"); err == nil {
 		summary.shortstat = strings.TrimSpace(stat)
 	}
-	if status, truncated, err := initGit(ctx, directory, "status", "--porcelain", "--untracked-files=normal"); err == nil {
-		summary.uncommitted = status != "" || truncated
-	}
+	summary.uncommitted = hasUncommittedChanges(ctx, directory)
 	if branch, _, err := initGit(ctx, directory, "symbolic-ref", "-q", "--short", "HEAD"); err == nil {
 		summary.currentLabel = branch
 	}

@@ -228,7 +228,7 @@ func doctorRepository(ctx context.Context, checkout string) []healthRow {
 	}
 	tree := healthRow{Label: "Changes", Value: "clean", State: healthOK}
 	if summary.uncommitted {
-		tree.Value = "uncommitted changes, which reviews leave out"
+		tree.Value = "uncommitted changes, which only trestle review --uncommitted reviews"
 	}
 	return append(rows, branch, history, tree)
 }

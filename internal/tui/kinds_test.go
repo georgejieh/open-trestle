@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
@@ -55,6 +56,29 @@ func TestTheChooserMovesBetweenTheKinds(t *testing.T) {
 	a.Update(press("r"))
 	if a.kindCursor != 0 {
 		t.Fatalf("the chooser opened on row %d", a.kindCursor)
+	}
+}
+
+// Uncommitted changes, when there are some, have a row of their own that
+// starts a review of them, and the note that they are left out goes.
+func TestTheChooserOffersUncommittedChanges(t *testing.T) {
+	home := kindHome()
+	kinds := home.Choice.Kinds
+	home.Choice.Kinds = append(kinds[:2:2], reviewapp.KindChoice{Kind: reviewapp.KindUncommitted, Available: true, Summary: "your staged, unstaged and untracked changes against HEAD"}, kinds[2])
+	backend := &fakeBackend{home: home}
+	a := newTestApp(t, backend)
+	a.Update(press("r"))
+	screen := view(a)
+	wantAll(t, screen, "Uncommitted", "your staged, unstaged and untracked changes against HEAD", "Two commits")
+	if strings.Contains(screen, "Uncommitted changes are not included.") {
+		t.Fatalf("the chooser says uncommitted changes are left out while it offers them:\n%s", screen)
+	}
+	for range 3 {
+		a.Update(press("down"))
+	}
+	a.Update(press("enter"))
+	if len(backend.requests) != 1 || backend.requests[0] != (reviewapp.ReviewRequest{Kind: reviewapp.KindUncommitted, Checks: "run"}) {
+		t.Fatalf("requests %+v", backend.requests)
 	}
 }
 

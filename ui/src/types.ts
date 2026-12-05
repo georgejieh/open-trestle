@@ -135,7 +135,7 @@ export interface KeySpending {
   next: string;
 }
 
-export type ReviewKind = "branch" | "last_commit" | "commits";
+export type ReviewKind = "branch" | "last_commit" | "uncommitted" | "commits";
 
 // KindChoice is one kind of review; reason says why it cannot run now.
 export interface KindChoice {

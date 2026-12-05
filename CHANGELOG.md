@@ -19,6 +19,13 @@ All notable changes to released versions of Open Trestle will be documented in t
   honoured from the base commit only, so a change cannot ignore the advisories it adds; ignored advisories
   are listed with their expiry and reason and are not sent to the models. See
   [repository checks](docs/repository-checks.md#dependency-advisories).
+- `trestle review --uncommitted` reviews your staged, unstaged and untracked changes against
+  `HEAD`, and `--staged` only the staged ones. The changes are built into a commit in a private
+  folder outside the repository, which is removed when the review ends; nothing is written into the
+  repository, and no Git hook or filter runs. The automatic choice never picks them, and says when
+  you have some. The terminal app and the web UI offer them under what to review when there are
+  any. A later `trestle discuss` of such a review runs only while the files are unchanged. See
+  [commands](docs/commands.md#uncommitted-changes).
 - `trestle review` reads a committed review config, `.trestle/config.yaml`, from the merge base of
   the head with the default branch. `review.strictness` sets the default level of the output, the
   terminal app and `trestle brief`; `--strictness` still wins. An invalid file stops the review with
