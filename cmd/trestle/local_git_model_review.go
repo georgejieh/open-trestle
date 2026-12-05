@@ -468,6 +468,9 @@ type localModelReviewInputs struct {
 	// enforced checks and style configuration from when it is not the base
 	// (see reviewPolicyTree), or zero.
 	policyTree evidence.RevisionIdentity
+	// pathFilters are the paths.exclude globs of the review config that
+	// trestle review read from the policy tree; nil without one.
+	pathFilters []string
 	// spending checks and records the spend of each member run; nil when no
 	// route uses an API key.
 	spending *reviewSpending
@@ -553,6 +556,7 @@ func prepareLocalModelReview(execution context.Context, options *localModelRevie
 	}
 	inputs.base, inputs.head = base, head
 	if options.investigation == "" {
+		inputs.pathFilters = reviewPathFiltersOf(execution)
 		inputs.index = prepareReviewIndex(execution, openReviewIndexSession(execution, *options, base), base, head, inputs.policyTree, stderr)
 	}
 	if options.repositoryChecks && options.objects != "" {
@@ -783,10 +787,16 @@ func memberSessionOptions(execution context.Context, options localModelReviewOpt
 		sessionOptions.IndexContext = inputs.index
 	}
 	if options.investigation == "" {
-		sessionOptions.PolicyTree = inputs.policyTree
+		sessionOptions.PolicyTree, sessionOptions.PathFilters = inputs.policyTree, inputs.pathFilters
 	}
 	if options.objectStoreProfile == scm.LocalGitObjectStoreProfileLooseAndPackIndexV1 {
 		sessionOptions.ObjectAlgorithm = inputs.base.Algorithm()
+	}
+	if change := uncommittedChangeOf(execution); change != nil && options.checkout != "" {
+		sessionOptions.OverlayObjectsRoot = change.root
+		if inputs.head.Digest() == change.head {
+			sessionOptions.UncommittedHead = inputs.head
+		}
 	}
 	return sessionOptions, closeScan, ""
 }

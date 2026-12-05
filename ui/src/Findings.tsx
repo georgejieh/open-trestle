@@ -5,7 +5,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { getSource, isUnauthorized } from "./api";
+import { getBrief, getSource, isUnauthorized } from "./api";
 import { Chat } from "./Chat";
 import {
   commitOf,
@@ -21,6 +21,7 @@ import {
 } from "./format";
 import { ArrowLeftIcon, CheckIcon, MarkOutline, RunningIcon } from "./Icons";
 import {
+  BriefButtons,
   Commands,
   CopyButton,
   SeverityBadge,
@@ -173,6 +174,18 @@ export function Findings({
     );
   };
 
+  // brief reads the brief of a finding, or of the whole review.
+  const brief = async (identity = "") => {
+    try {
+      return await getBrief(recordId, identity);
+    } catch (error) {
+      if (isUnauthorized(error)) {
+        onUnauthorized();
+      }
+      throw error;
+    }
+  };
+
   const select = (item: Finding) => {
     setSelected(item.identity);
     setDrilled(true);
@@ -268,6 +281,7 @@ export function Findings({
 
   const regressions = review.regressions ?? [];
   const unfinished = review.unfinished ?? [];
+  const excluded = review.excluded ?? [];
   const present = severities.filter((severity) =>
     review.findings.some((item) => item.severity === severity),
   );
@@ -326,9 +340,29 @@ export function Findings({
       )}
       {(review.omitted ?? 0) > 0 && (
         <p className="caption muted list-section">
-          {plural(review.omitted ?? 0, "more finding is", "more findings are")}{" "}
-          not listed.
+          {plural(review.omitted ?? 0, "source item was", "source items were")}{" "}
+          left out of the review.
         </p>
+      )}
+      {(excluded.length > 0 || (review.excluded_not_listed ?? 0) > 0) && (
+        <section className="list-section" aria-labelledby="excluded-title">
+          <h2 id="excluded-title" className="label muted" data-align="findings">
+            Not reviewed: excluded by .trestle/config.yaml
+          </h2>
+          <ul>
+            {excluded.map((file) => (
+              <li key={file.path} className="caption">
+                <span className="mono-small">{file.path}</span>{" "}
+                <span className="muted">({file.glob})</span>
+              </li>
+            ))}
+            {(review.excluded_not_listed ?? 0) > 0 && (
+              <li className="caption muted">
+                {review.excluded_not_listed} more
+              </li>
+            )}
+          </ul>
+        </section>
       )}
     </>
   );
@@ -348,6 +382,15 @@ export function Findings({
           </p>
         </div>
         <VerdictBanner review={review} align="findings" />
+        {recordId !== "" && (
+          <div className="pills" data-align="findings">
+            <BriefButtons
+              label="Copy brief"
+              onBrief={() => brief()}
+              download={`open-trestle-brief-${recordId}.md`}
+            />
+          </div>
+        )}
         {!review.finished && (
           <section
             className="callout tone-box-medium"
@@ -447,6 +490,9 @@ export function Findings({
               }
               source={sources[sourceKey]}
               heading={heading}
+              onBrief={
+                recordId !== "" ? () => brief(finding.identity) : undefined
+              }
               onBack={back}
             />
           )}
@@ -521,6 +567,9 @@ interface DetailProps {
   discuss: ReactNode;
   source: SourceEntry | undefined;
   heading: RefObject<HTMLHeadingElement | null>;
+  // onBrief reads the finding's brief, and is unset for a review that was
+  // not saved.
+  onBrief: (() => Promise<string>) | undefined;
   onBack: () => void;
 }
 
@@ -531,6 +580,7 @@ function Detail({
   discuss,
   source,
   heading,
+  onBrief,
   onBack,
 }: DetailProps) {
   const [showTest, setShowTest] = useState("");
@@ -557,6 +607,11 @@ function Detail({
           <span> · {where.join(", ")}</span>
         </p>
         {discuss}
+        {onBrief && (
+          <div className="pills">
+            <BriefButtons label="Copy for coding agent" onBrief={onBrief} />
+          </div>
+        )}
       </div>
       <p className="claim prewrap" data-align="detail">
         {finding.claim}

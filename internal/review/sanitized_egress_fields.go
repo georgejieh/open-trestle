@@ -15,7 +15,8 @@ import (
 
 // The sanitizable wire shapes are frozen: a field added to either context wire
 // must be classified for scanning first. A removed_lines source's head_line is
-// a number, not text, so it carries nothing to scan. Each stated_intent commit
+// a number, not text, and an index source's not_reviewed is a host-derived
+// boolean, so neither carries anything to scan. Each stated_intent commit
 // text and the reviewer note text are scanned as stated_intent_text; commit
 // IDs, authorities, sizes and markers are host-derived. pattern_hygiene carries only kinds, curated rule IDs,
 // host-issued source IDs and numbers, and context_manifest and
@@ -23,7 +24,11 @@ import (
 // numbers, so they add no scanned field. Each check_runs run name, reason,
 // regression ID, new-failure ID and stopped-running ID is repository text,
 // scanned as check_run_text; its source, authority, commit IDs, scope,
-// states and counts are host-derived. A discussion's message and each
+// states and counts are host-derived. Each codebase module root, owner
+// name, changed file path, root of a module the base lacks, and boundary
+// path and import is repository text, scanned as codebase_text; its IDs,
+// commit ID, levels, languages, counts, rules, kinds and lines are
+// host-derived. A discussion's message and each
 // earlier message and answer are scanned as discussion_text; its authority,
 // request, verdicts, risk flags and count are host-derived. A check
 // authoring request's sources are scanned as the context's sources are, and
@@ -31,9 +36,9 @@ import (
 // severity, source IDs, line numbers, authorities and identities are
 // host-derived.
 const (
-	generationSanitizableWireShapeIdentity     = "cac688c71c40d308b26d14e8370dd09572d60b04fb118a19ed007ceeb706e116"
-	verificationSanitizableWireShapeIdentity   = "472ffd2327ab0ab45c7c5259d855b27cdc5a7b91c2bfc0ee9328b91701d0547c"
-	checkAuthoringSanitizableWireShapeIdentity = "d1f85b69e38ccc9ab814de729b088991c44f3f384d30cd492d6c79efcfcb003e"
+	generationSanitizableWireShapeIdentity     = "e56cf8ce8caa696714870b72c583f67b7db2ba54eaf035a3a4cf112cc76d8733"
+	verificationSanitizableWireShapeIdentity   = "a7b823e7e5453d0b7c495f628ba548d1ff3ddd07cf9aab0638c8042a5d1b6893"
+	checkAuthoringSanitizableWireShapeIdentity = "e7071340dafd887136101e2c9a1ed9c36703cab349bb3cd6e89e7e83eda03e5d"
 )
 
 func wireShapeIdentity(root reflect.Type) string {
@@ -113,6 +118,7 @@ func parseSanitizableRequest(request provider.Request, reviewScopeIdentity strin
 		document.fields = appendContextFieldReferences(document.fields, &wire.Sources, &wire.SourceOmissions, &wire.Memory, wire.AdditionalMemory)
 		document.fields = appendStatedIntentFieldReferences(document.fields, wire.StatedIntent)
 		document.fields = appendCheckRunsFieldReferences(document.fields, wire.CheckRuns)
+		document.fields = appendCodebaseFieldReferences(document.fields, wire.Codebase)
 		return document, nil
 	case "open-trestle/verification-context-packet":
 		if checkAuthoringPayload(request.Payload()) {
@@ -146,6 +152,7 @@ func parseSanitizableRequest(request provider.Request, reviewScopeIdentity strin
 		document.fields = appendContextFieldReferences(document.fields, &wire.Sources, &wire.SourceOmissions, &wire.Memory, wire.AdditionalMemory)
 		document.fields = appendStatedIntentFieldReferences(document.fields, wire.StatedIntent)
 		document.fields = appendCheckRunsFieldReferences(document.fields, wire.CheckRuns)
+		document.fields = appendCodebaseFieldReferences(document.fields, wire.Codebase)
 		for index := range wire.Candidates {
 			candidate := &wire.Candidates[index]
 			document.fields = append(document.fields,

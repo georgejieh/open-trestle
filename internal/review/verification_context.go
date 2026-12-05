@@ -123,14 +123,17 @@ func (p VerificationContextPacket) validateFields() error {
 
 // verificationContextWire is encoded in field order, which from version 12
 // puts what the requests of one review share first, so that a provider's
-// prefix cache can reuse it: the contract, the output schema, the authorities,
-// the sources, stated intent and check runs, then the candidates, then what
-// each run derives for itself (the source coverage, the limits, which follow
-// the route's token ratio, the memory retrieval and the identities), then the
-// discussion.
+// prefix cache can reuse it: the contract, from version 14 the codebase
+// object, the output schema, the authorities, the sources, stated intent and
+// check runs, then the candidates, then what each run derives for itself
+// (the source coverage, the limits, which follow the route's token ratio,
+// the memory retrieval and the identities), then the discussion.
 type verificationContextWire struct {
-	Contract             string                      `json:"contract"`
-	SchemaVersion        int                         `json:"schema_version"`
+	Contract      string `json:"contract"`
+	SchemaVersion int    `json:"schema_version"`
+	// Codebase exists only from version 14: the generation context's
+	// codebase object, unchanged.
+	Codebase             *codebaseWire               `json:"codebase,omitempty"`
 	Task                 string                      `json:"task"`
 	OutputSchemaIdentity string                      `json:"output_schema_identity"`
 	Instructions         string                      `json:"instructions,omitempty"`
@@ -184,7 +187,7 @@ func encodeVerificationContext(packet VerificationContextPacket) ([]byte, error)
 	generation := packet.generationContext
 	selection := generation.sourceSelection
 	wire := verificationContextWire{
-		Contract: "open-trestle/verification-context-packet", SchemaVersion: modelVerificationContextVersion,
+		Contract: "open-trestle/verification-context-packet", SchemaVersion: modelVerificationContextVersion, Codebase: generation.codebase,
 		InstructionsIdentity: modelInstructionsIdentity(instructions), OutputSchema: schema,
 		GenerationContextIdentity: generation.Identity(), ReviewScopeIdentity: generation.ReviewScopeIdentity(),
 		MemoryScopeIdentity: generation.MemoryScopeIdentity(), SnapshotIdentity: generation.SnapshotIdentity(),
@@ -220,7 +223,7 @@ func contextSourceWireValues(sources []ContextSource) []contextSourceWire {
 		values[index] = contextSourceWire{
 			SourceID: source.ReferenceID(), Stage: source.Stage().String(), Taint: source.Taint().String(),
 			EvidenceDigest: source.EvidenceItem().Digest(), Path: rangeValue.Path(),
-			StartLine: rangeValue.StartLine(), EndLine: rangeValue.EndLine(), HeadLine: source.headLine,
+			StartLine: rangeValue.StartLine(), EndLine: rangeValue.EndLine(), HeadLine: source.headLine, NotReviewed: source.notReviewed,
 			RiskFlags: contextRiskTokens(source.risks), Content: source.content,
 		}
 	}

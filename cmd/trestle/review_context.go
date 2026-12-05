@@ -13,6 +13,7 @@ import (
 
 	"github.com/georgejieh/open-trestle/internal/evidence"
 	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/open-trestle/repoarch"
 	"github.com/georgejieh/open-trestle/repoindex"
 	"github.com/georgejieh/open-trestle/reviewcontext"
 	"github.com/georgejieh/open-trestle/syntaxanalysis"
@@ -147,16 +148,7 @@ func (c *reviewIndexContext) ContextPlan(ctx context.Context, _ evidence.Reposit
 	if base != c.base || head != c.head {
 		return review.ContextPlan{}, errors.New("the review range is not the prepared one")
 	}
-	c.once.Do(func() {
-		bounded, cancel := review.WithContextPlanDeadline(ctx)
-		defer cancel()
-		c.plan, c.err = c.load(bounded, nil)
-		// load leaves out the checks when reading them fails, so a plan
-		// that ran past the bound is abandoned even when it returned.
-		if review.ContextPlanAbandoned(ctx, bounded) {
-			c.plan, c.err = review.UnavailableContextPlan(review.ContextIndexOverBudget), nil
-		}
-	})
+	c.once.Do(func() { c.plan, c.err = c.planWithCodebase(ctx, nil) })
 	return c.plan, c.err
 }
 
@@ -166,34 +158,55 @@ func (c *reviewIndexContext) FocusedContextPlan(ctx context.Context, _ evidence.
 	if base != c.base || head != c.head {
 		return review.ContextPlan{}, errors.New("the review range is not the prepared one")
 	}
+	return c.planWithCodebase(ctx, paths)
+}
+
+// planWithCodebase plans within a share of the time left before ctx's
+// deadline, then adds the codebase facts within a share of their own, so
+// that maps slow to build leave the plan as it is and only the facts out.
+func (c *reviewIndexContext) planWithCodebase(ctx context.Context, paths []string) (review.ContextPlan, error) {
 	bounded, cancel := review.WithContextPlanDeadline(ctx)
 	defer cancel()
-	plan, err := c.load(bounded, paths)
+	plan, loaded, err := c.load(bounded, paths)
+	// load leaves out the checks when reading them fails, so a plan that ran
+	// past the bound is abandoned even when it returned.
 	if review.ContextPlanAbandoned(ctx, bounded) {
 		return review.UnavailableContextPlan(review.ContextIndexOverBudget), nil
 	}
-	return plan, err
+	if err != nil || loaded.head == nil {
+		return plan, err
+	}
+	facts, cancelFacts := review.WithContextPlanDeadline(ctx)
+	defer cancelFacts()
+	plan.Codebase = c.codebase(facts, loaded, paths)
+	return plan, nil
+}
+
+// loadedIndex is what a plan was made from.
+type loadedIndex struct {
+	base, head *repoindex.Graph
+	changes    []repoindex.Change
 }
 
 // load plans for the whole change, or for the changes to paths alone.
-func (c *reviewIndexContext) load(ctx context.Context, paths []string) (review.ContextPlan, error) {
+func (c *reviewIndexContext) load(ctx context.Context, paths []string) (review.ContextPlan, loadedIndex, error) {
 	headGraph, err := c.session.index.Load(ctx, c.session.algorithm, c.head.Digest())
 	if errors.Is(err, repoindex.ErrNotIndexed) {
-		return review.UnavailableContextPlan(review.ContextIndexOverBudget), nil
+		return review.UnavailableContextPlan(review.ContextIndexOverBudget), loadedIndex{}, nil
 	}
 	if err != nil {
-		return review.ContextPlan{}, err
+		return review.ContextPlan{}, loadedIndex{}, err
 	}
 	baseGraph, err := c.session.index.Load(ctx, c.session.algorithm, c.base.Digest())
 	if errors.Is(err, repoindex.ErrNotIndexed) {
-		return review.UnavailableContextPlan(review.ContextIndexOverBudget), nil
+		return review.UnavailableContextPlan(review.ContextIndexOverBudget), loadedIndex{}, nil
 	}
 	if err != nil {
-		return review.ContextPlan{}, err
+		return review.ContextPlan{}, loadedIndex{}, err
 	}
 	changes, err := c.session.changes(ctx, c.head, baseGraph, headGraph)
 	if err != nil {
-		return review.ContextPlan{}, err
+		return review.ContextPlan{}, loadedIndex{}, err
 	}
 	var plan review.ContextPlan
 	if len(paths) > 0 {
@@ -202,7 +215,7 @@ func (c *reviewIndexContext) load(ctx context.Context, paths []string) (review.C
 		plan, err = reviewcontext.Plan(ctx, headGraph, baseGraph, changes, reviewcontext.DefaultLimits())
 	}
 	if err != nil {
-		return review.ContextPlan{}, err
+		return review.ContextPlan{}, loadedIndex{}, err
 	}
 	plan.Complete = plan.Complete && c.state == review.ContextIndexUsed
 	// The checks come from the policy tree, else the base tree: the author of
@@ -218,7 +231,37 @@ func (c *reviewIndexContext) load(ctx context.Context, paths []string) (review.C
 			plan.Checks = profile.EnforcedClasses()
 		}
 	}
-	return plan, nil
+	return plan, loadedIndex{base: baseGraph, head: headGraph, changes: changes}, nil
+}
+
+// reviewCommitMap builds the map of an indexed commit for a review's
+// codebase facts. Tests replace it to fail or to slow it down.
+var reviewCommitMap = commitMap
+
+// codebase builds the codebase facts of the change, or of the changes to
+// paths alone when there are any. It returns nil when a file the maps read
+// could not be read or ctx ended first; the review then goes on without
+// them. Building a map does not watch ctx, so it is checked after each.
+func (c *reviewIndexContext) codebase(ctx context.Context, loaded loadedIndex, paths []string) *review.CodebaseFacts {
+	baseMap, err := reviewCommitMap(ctx, c.session, loaded.base)
+	if err != nil || ctx.Err() != nil {
+		return nil
+	}
+	headMap, err := reviewCommitMap(ctx, c.session, loaded.head)
+	if err != nil || ctx.Err() != nil {
+		return nil
+	}
+	changes := loaded.changes
+	if len(paths) > 0 {
+		changes = slices.DeleteFunc(slices.Clone(changes), func(change repoindex.Change) bool {
+			return !slices.Contains(paths, change.Path) && !slices.Contains(paths, change.BasePath)
+		})
+	}
+	facts := reviewcontext.Codebase(baseMap, headMap, repoarch.GraphInput(loaded.head, nil), changes)
+	if ctx.Err() != nil {
+		return nil
+	}
+	return facts
 }
 
 // dependents lists the files that depend on the change, from the indexed
@@ -263,7 +306,7 @@ func openReviewIndexSession(ctx context.Context, options localModelReviewOptions
 	if options.checkout != "" {
 		session, err = openIndexSessionAt(ctx, options.checkout, "")
 	} else {
-		session, err = openIndexSessionForObjects(options.objects, string(base.Algorithm()), defaultSetupDirectory(options.objects))
+		session, err = openIndexSessionForObjects(ctx, options.objects, string(base.Algorithm()), defaultSetupDirectory(options.objects))
 	}
 	if err != nil {
 		return nil

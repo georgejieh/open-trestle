@@ -35,6 +35,10 @@ type Backend interface {
 	Source(ctx context.Context, commit, path string) ([]string, error)
 	// Discuss runs one turn about a finding and returns when it has ended.
 	Discuss(ctx context.Context, request reviewapp.DiscussionRequest) reviewapp.DiscussionResult
+	// Brief is the Markdown brief for a coding agent of the saved review
+	// recordID: of the finding with that key or identity, or of the whole
+	// review when finding is empty.
+	Brief(ctx context.Context, recordID, finding string) (string, error)
 	Doctor(ctx context.Context) []reviewapp.Section
 	// OpenSetup starts a setup session, which ends with ctx.
 	OpenSetup(ctx context.Context) reviewapp.SetupSession
@@ -62,7 +66,11 @@ var (
 	runPath    = regexp.MustCompile(`^/api/reviews/([0-9a-f]{16})/(events|cancel)$`)
 	turnPath   = regexp.MustCompile(`^/api/discussions/([0-9a-f]{16})(/cancel)?$`)
 	commitName = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
+	recordName = regexp.MustCompile(`^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{12}$`)
 )
+
+// maxFindingBytes bounds the key or identity of a finding in a request.
+const maxFindingBytes = 128
 
 // Server is one running UI.
 type Server struct {
@@ -176,6 +184,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.doctor(w, r)
 	case r.URL.Path == "/api/source" && r.Method == http.MethodGet:
 		s.source(w, r)
+	case r.URL.Path == "/api/brief" && r.Method == http.MethodGet:
+		s.brief(w, r)
 	case r.URL.Path == "/api/reviews" && r.Method == http.MethodPost:
 		s.start(w, r)
 	case r.URL.Path == "/api/reviews/current" && r.Method == http.MethodGet:
@@ -252,7 +262,7 @@ func readBody(r *http.Request, limit int, value any) bool {
 
 func (s *Server) start(w http.ResponseWriter, r *http.Request) {
 	var request reviewapp.ReviewRequest
-	kinds := []string{"", reviewapp.KindBranch, reviewapp.KindLastCommit, reviewapp.KindCommits}
+	kinds := []string{"", reviewapp.KindBranch, reviewapp.KindLastCommit, reviewapp.KindCommits, reviewapp.KindUncommitted, reviewapp.KindStaged}
 	if !readRequest(r, &request) || request.Checks != "" && request.Checks != "run" && request.Checks != "skip" || !slices.Contains(kinds, request.Kind) {
 		writeError(w, http.StatusBadRequest, "the review request is not valid")
 		return
@@ -358,6 +368,23 @@ func (s *Server) source(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string][]string{"lines": lines})
+}
+
+// brief answers with the Markdown brief of the saved review in the query, or
+// of its finding when the query names one.
+func (s *Server) brief(w http.ResponseWriter, r *http.Request) {
+	record, finding := r.URL.Query().Get("record"), r.URL.Query().Get("finding")
+	if !recordName.MatchString(record) || len(finding) > maxFindingBytes {
+		writeError(w, http.StatusBadRequest, "the request names no saved review")
+		return
+	}
+	text, err := s.backend.Brief(r.Context(), record, finding)
+	if err != nil {
+		writeError(w, http.StatusNotFound, err.Error())
+		return
+	}
+	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+	_, _ = io.WriteString(w, text)
 }
 
 // serveFile serves the page and its hashed assets, which hold no data.

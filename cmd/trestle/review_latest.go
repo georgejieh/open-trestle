@@ -37,18 +37,22 @@ import (
 //     The default branch is the one origin/HEAD names, else main, else master.
 //   - last commit (--last-commit): HEAD against its first parent.
 //   - commits (--base REF): exactly --base and --head, which defaults to HEAD.
+//   - uncommitted (--uncommitted): HEAD against a commit built from the
+//     staged, unstaged and untracked changes; staged (--staged) the same with
+//     the staged changes only. See review_uncommitted.go.
 //
 // With no kind given it is the branch when HEAD has commits since that merge
-// base, and otherwise the last commit, when HEAD has a parent.
-//
-// Uncommitted changes are never included and nothing is written into the
+// base, and otherwise the last commit, when HEAD has a parent. Uncommitted
+// changes are reviewed only when asked for, and nothing is written into the
 // repository.
 
 // The kinds of review `trestle review` runs, as the review history names them.
 const (
-	reviewKindBranch     = reviewapp.KindBranch
-	reviewKindLastCommit = reviewapp.KindLastCommit
-	reviewKindCommits    = reviewapp.KindCommits
+	reviewKindBranch      = reviewapp.KindBranch
+	reviewKindLastCommit  = reviewapp.KindLastCommit
+	reviewKindCommits     = reviewapp.KindCommits
+	reviewKindUncommitted = reviewapp.KindUncommitted
+	reviewKindStaged      = reviewapp.KindStaged
 )
 
 // defaultSetupDirectory is the setup folder `trestle init` proposes for a
@@ -209,9 +213,9 @@ type latestReviewOptions struct {
 	profile, specialists  string
 	maxSpecialists        string
 	exitPolicy            string
-	// branch and lastCommit pick the kind of review; with neither and no
-	// base it is chosen automatically.
-	branch, lastCommit bool
+	// branch, lastCommit, uncommitted and staged pick the kind of review;
+	// with none of them and no base it is chosen automatically.
+	branch, lastCommit, uncommitted, staged bool
 	// all is --all, the short form of --strictness all.
 	all bool
 	// strictness selects the confirmed findings text and Markdown output
@@ -332,12 +336,13 @@ func readReviewNote(text, path string) (string, error) {
 }
 
 func writeLatestReviewUsage(w io.Writer) {
-	fmt.Fprintln(w, "usage: trestle review [--format text|json|sarif|markdown|brief] [--strictness serious|standard|all | --all] [--verbose] [--timeout DURATION] [--profile ID | --specialists auto|none|ID[,ID...] [--max-specialists N]] [--exit-code-policy default|findings|strict|always-zero] [--branch [--head REF] | --last-commit | --base REF [--head REF]] [--checks|--no-checks] [--model-checks] [--note TEXT | --note-file PATH] [--ignore-config] [--directory PATH] [--stop-on-stdin-close]")
+	fmt.Fprintln(w, "usage: trestle review [--format text|json|sarif|markdown|brief] [--strictness serious|standard|all | --all] [--verbose] [--timeout DURATION] [--profile ID | --specialists auto|none|ID[,ID...] [--max-specialists N]] [--exit-code-policy default|findings|strict|always-zero] [--branch [--head REF] | --last-commit | --base REF [--head REF] | --uncommitted | --staged] [--checks|--no-checks] [--model-checks] [--note TEXT | --note-file PATH] [--ignore-config] [--directory PATH] [--stop-on-stdin-close]")
 	fmt.Fprintln(w, "       review the latest change with the setup trestle init made; see docs/getting-started.md")
 	fmt.Fprintln(w, "       --ignore-config: use the defaults, without reading .trestle/config.yaml; see docs/config.md")
 	fmt.Fprintln(w, "       --branch: HEAD against its merge base with the default branch")
 	fmt.Fprintln(w, "       --last-commit: HEAD against its first parent")
 	fmt.Fprintln(w, "       --base REF [--head REF]: exactly these two commits")
+	fmt.Fprintln(w, "       --uncommitted: your staged, unstaged and untracked changes against HEAD; --staged: only the staged ones")
 	fmt.Fprintln(w, "       with none of them: the branch when HEAD has commits since that merge base, else the last commit")
 	fmt.Fprintln(w, "       trestle review <path>   (review a local fixture file)")
 }
@@ -353,6 +358,8 @@ func parseLatestReviewFlags(args []string, stdout, stderr io.Writer) (latestRevi
 	}
 	flags.BoolVar(&options.branch, "branch", false, "branch")
 	flags.BoolVar(&options.lastCommit, "last-commit", false, "last-commit")
+	flags.BoolVar(&options.uncommitted, "uncommitted", false, "uncommitted")
+	flags.BoolVar(&options.staged, "staged", false, "staged")
 	flags.BoolVar(&options.all, "all", false, "all")
 	flags.BoolVar(&options.verbose, "verbose", false, "verbose")
 	flags.BoolVar(&options.checks, "checks", false, "checks")
@@ -385,17 +392,25 @@ func parseLatestReviewFlags(args []string, stdout, stderr io.Writer) (latestRevi
 		return options, 2, true
 	}
 	kinds := 0
-	for _, given := range []bool{options.branch, options.lastCommit, seen["base"]} {
+	for _, given := range []bool{options.branch, options.lastCommit, seen["base"], options.uncommitted, options.staged} {
 		if given {
 			kinds++
 		}
 	}
 	if kinds > 1 {
-		fmt.Fprintln(stderr, "trestle review: give one of --branch, --last-commit or --base, not more.")
+		fmt.Fprintln(stderr, "trestle review: give one of --branch, --last-commit, --base, --uncommitted or --staged, not more.")
 		return options, 2, true
 	}
 	if options.lastCommit && seen["head"] {
 		fmt.Fprintln(stderr, "trestle review: --last-commit reviews HEAD, so it cannot be combined with --head.")
+		return options, 2, true
+	}
+	if (options.uncommitted || options.staged) && seen["head"] {
+		name := "--uncommitted"
+		if options.staged {
+			name = "--staged"
+		}
+		fmt.Fprintf(stderr, "trestle review: %s reviews your changes against HEAD, so it cannot be combined with --head.\n", name)
 		return options, 2, true
 	}
 	if options.checks && options.noChecks {
@@ -449,11 +464,13 @@ func latestReviewPrinter(ctx context.Context, w io.Writer, checkout string) *ini
 
 // latestSelection is the change latestChange picked: the two commits, the
 // base's label for printSelection, and the kind of review. reason says why
-// the kind was chosen when no flag chose it.
+// the kind was chosen when no flag chose it. built is the commit built for a
+// review of uncommitted changes, which the review's caller removes.
 type latestSelection struct {
 	base, label, head string
 	source            localCheckoutSource
 	kind, reason      string
+	built             *uncommittedChange
 }
 
 // latestChange picks the two commits of the latest change, or explains why
@@ -562,6 +579,10 @@ func reviewKindSummary(ctx context.Context, checkout string, choice latestSelect
 		return fmt.Sprintf("the commits on %s since %s", subject, mergeBaseText(choice))
 	case reviewKindLastCommit:
 		return "the last commit, HEAD against its first parent"
+	case reviewKindUncommitted:
+		return "your staged, unstaged and untracked changes against HEAD"
+	case reviewKindStaged:
+		return "your staged changes against HEAD"
 	}
 	return "exactly the two commits below"
 }
@@ -674,11 +695,12 @@ func runLatestReview(ctx context.Context, args []string, stdout, stderr io.Write
 		options.format, out = "json", io.Discard
 	}
 	run := runLatestChange(ctx, printer, repo, options, out, stderr)
+	defer run.uncommitted.remove()
 	code = run.code
 	if briefed && run.outcome.view != nil {
 		kept := appReview(run.outcome.view, run.base, run.head)
 		kept.Note, kept.Branch, kept.Kind = options.note, run.branch, run.kind
-		if err := writeBrief(ctx, checkout, repo, *kept, run.strictness, false, stdout, stderr); err != nil {
+		if err := writeBrief(run.uncommitted.context(ctx), checkout, repo, *kept, run.strictness, false, stdout, stderr); err != nil {
 			code = commandFail(stderr, 1, "review", "the brief could not be written.")
 		}
 	}
@@ -708,6 +730,9 @@ type latestChangeRun struct {
 	// config's. configStrictness is the config's alone, the default level
 	// of the kept review.
 	strictness, configStrictness diagnostics.Strictness
+	// uncommitted is the commit built for a review of uncommitted changes,
+	// or nil. The caller removes it once it no longer reads the head.
+	uncommitted *uncommittedChange
 }
 
 // runLatestChange picks the latest change, says what will be reviewed and
@@ -718,15 +743,37 @@ func runLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, o
 	code, ran := 0, false
 	defer func() { run.code, run.ran = code, ran }()
 	w.say("%s", w.style.paint(initToneHeading, "Open Trestle · review the latest change"))
-	choice, code, problem := latestChange(ctx, w, options)
+	var choice latestSelection
+	var problem string
+	if options.uncommitted || options.staged {
+		choice, code, problem = uncommittedSelection(ctx, w, repo.directory, options.staged)
+	} else {
+		choice, code, problem = latestChange(ctx, w, options)
+	}
 	if problem != "" {
 		w.say("  %s %s", w.wait, strings.ToUpper(problem[:1])+problem[1:])
 		return
 	}
 	source := choice.source
-	run.branch, run.kind = reviewedBranch(ctx, w.checkout, choice.head), choice.kind
+	branchHead := choice.head
+	if choice.built != nil {
+		// Every later step reads the built commit through ctx.
+		run.uncommitted, ctx, branchHead = choice.built, choice.built.context(ctx), "HEAD"
+	}
+	run.branch, run.kind = reviewedBranch(ctx, w.checkout, branchHead), choice.kind
 	w.sayReviewKind(choice)
-	w.printSelection(choice.base, choice.label, choice.head, source, initSummarizeChange(ctx, w.checkout, source.base, source.head))
+	summary := initSummarizeChange(ctx, w.checkout, source.base, source.head)
+	hint := summary.uncommitted && choice.built == nil
+	summary.uncommitted = false
+	if choice.built != nil {
+		// The built commit is not one of the author's; the files it changes
+		// say what the review covers.
+		summary.commits = -1
+	}
+	w.printSelection(choice.base, choice.label, choice.head, source, summary)
+	if hint {
+		w.say("  You also have uncommitted changes; add --uncommitted to review them.")
+	}
 	config, configCode := loadReviewConfig(ctx, w, source.base, source.head, options.ignoreConfig)
 	if configCode != 0 {
 		code = configCode
@@ -736,7 +783,7 @@ func runLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, o
 		options.strictness = config.strictness
 	}
 	run.strictness, run.configStrictness = options.strictness, config.strictness
-	ctx = withReviewConfig(ctx, config.record)
+	ctx = withReviewConfig(ctx, config)
 	if missing := missingReviewKeys(repo.setup); len(missing) != 0 {
 		for _, name := range missing {
 			w.say("  %s No API key for %s: it is not set in this shell and no key is saved for it. Nothing was sent. Save it once (the input is hidden), or export it without showing it:", w.bad, name)

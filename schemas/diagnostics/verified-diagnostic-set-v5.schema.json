@@ -151,7 +151,8 @@
                   "unsupported",
                   "analysis_failure",
                   "duplicate",
-                  "selection_limit"
+                  "selection_limit",
+                  "configured"
                 ]
               },
               "count": {

@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -19,6 +21,9 @@ func TestReviewKindOptionsMapTheRequest(t *testing.T) {
 		"automatic":         {},
 		"branch":            {request: reviewapp.ReviewRequest{Kind: reviewapp.KindBranch}, want: latestReviewOptions{branch: true}},
 		"last commit":       {request: reviewapp.ReviewRequest{Kind: reviewapp.KindLastCommit}, want: latestReviewOptions{lastCommit: true}},
+		"uncommitted":       {request: reviewapp.ReviewRequest{Kind: reviewapp.KindUncommitted}, want: latestReviewOptions{uncommitted: true}},
+		"staged":            {request: reviewapp.ReviewRequest{Kind: reviewapp.KindStaged}, want: latestReviewOptions{staged: true}},
+		"base with staged":  {request: reviewapp.ReviewRequest{Kind: reviewapp.KindStaged, Base: "main"}, problem: "only for a review of two commits"},
 		"two commits":       {request: reviewapp.ReviewRequest{Kind: reviewapp.KindCommits, Base: " main ", Head: "feature"}, want: latestReviewOptions{base: "main", head: "feature"}},
 		"head is HEAD":      {request: reviewapp.ReviewRequest{Kind: reviewapp.KindCommits, Base: "main"}, want: latestReviewOptions{base: "main"}},
 		"no base":           {request: reviewapp.ReviewRequest{Kind: reviewapp.KindCommits, Head: "feature"}, problem: "needs a base commit"},
@@ -34,7 +39,7 @@ func TestReviewKindOptionsMapTheRequest(t *testing.T) {
 				}
 				return
 			}
-			if problem != "" || got.branch != test.want.branch || got.lastCommit != test.want.lastCommit || got.base != test.want.base || got.head != test.want.head {
+			if problem != "" || got.branch != test.want.branch || got.lastCommit != test.want.lastCommit || got.uncommitted != test.want.uncommitted || got.staged != test.want.staged || got.base != test.want.base || got.head != test.want.head {
 				t.Fatalf("options %+v, problem %q; want %+v", got, problem, test.want)
 			}
 		})
@@ -110,5 +115,38 @@ func TestAppReviewChoiceSaysWhatEachKindReviews(t *testing.T) {
 	}
 	if last := choice.Kinds[1]; last.Available || last.Reason != choice.Problem || !choice.Kinds[2].Available {
 		t.Fatalf("root commit kinds: %+v", choice.Kinds)
+	}
+}
+
+// Uncommitted changes are a kind to choose only when there are some, before
+// the review of two commits; the automatic choice never picks them.
+func TestAppReviewChoiceOffersUncommittedChangesWhenThereAreSome(t *testing.T) {
+	ctx := t.Context()
+	offered := func(choice *reviewapp.ReviewChoice) bool {
+		return slices.ContainsFunc(choice.Kinds, func(kind reviewapp.KindChoice) bool { return kind.Kind == reviewapp.KindUncommitted })
+	}
+	repo := kindRepository(t, "main")
+	kindCommit(t, repo, "first")
+	kindCommit(t, repo, "second")
+	if choice := appReviewChoice(ctx, repo); offered(choice) {
+		t.Fatalf("a clean checkout offers uncommitted changes: %+v", choice.Kinds)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "new.go"), []byte("package p\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	choice := appReviewChoice(ctx, repo)
+	want := reviewapp.KindChoice{Kind: reviewapp.KindUncommitted, Available: true, Summary: "your staged, unstaged and untracked changes against HEAD"}
+	if choice.Auto != reviewapp.KindLastCommit || len(choice.Kinds) != 4 || choice.Kinds[2] != want || choice.Kinds[3].Kind != reviewapp.KindCommits {
+		t.Fatalf("with an untracked file: %+v", choice)
+	}
+
+	empty := kindRepository(t, "main")
+	if err := os.WriteFile(filepath.Join(empty, "new.go"), []byte("package p\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	choice = appReviewChoice(ctx, empty)
+	index := slices.IndexFunc(choice.Kinds, func(kind reviewapp.KindChoice) bool { return kind.Kind == reviewapp.KindUncommitted })
+	if index < 0 || choice.Kinds[index].Available || !strings.Contains(choice.Kinds[index].Reason, "no commits yet") {
+		t.Fatalf("without a commit: %+v", choice.Kinds)
 	}
 }

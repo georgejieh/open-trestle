@@ -144,6 +144,9 @@ type ContextSource struct {
 	// headLine is set only on the removed_lines source of a deletion point:
 	// the head line beside which its base lines were removed.
 	headLine int
+	// notReviewed marks an index source from a file the review config
+	// excludes: context only, never the location of a finding.
+	notReviewed bool
 }
 
 // NewContextSource verifies exact content against one host-issued evidence item.
@@ -211,6 +214,22 @@ func NewRemovedLinesContextSource(item evidence.EvidenceItem, content []byte, bi
 	}
 	return source, nil
 }
+
+// NotReviewed reports whether the source is from a file the review config
+// excludes.
+func (s ContextSource) NotReviewed() bool { return s.notReviewed }
+
+// WithNotReviewed returns a copy marked as from a file the review config
+// excludes. Only an index source can carry the mark.
+func (s ContextSource) WithNotReviewed() (ContextSource, error) {
+	s.notReviewed = true
+	s.identity = deriveContextSourceIdentity(s)
+	if err := s.Validate(); err != nil {
+		return ContextSource{}, err
+	}
+	return s, nil
+}
+
 func (s ContextSource) String() string   { return "review context source" }
 func (s ContextSource) GoString() string { return "review.ContextSource{<redacted>}" }
 func (s ContextSource) Format(state fmt.State, verb rune) {
@@ -239,6 +258,9 @@ func (s ContextSource) validateFields() error {
 		return ErrInvalidContextSource
 	}
 	if s.headLine < 0 || s.headLine > maxCandidateSourceLine || s.headLine != 0 && s.stage != ContextStageRemovedLines {
+		return ErrInvalidContextSource
+	}
+	if s.notReviewed && !indexContextStage(s.stage.String()) {
 		return ErrInvalidContextSource
 	}
 	if !validCandidateReference(s.evidenceItem.ID()) || !validCandidateDigest(s.evidenceItem.Digest()) {
@@ -384,7 +406,8 @@ func deriveContextSourceIdentity(source ContextSource) string {
 		SliceBound     bool   `json:"slice_bound"`
 		SliceBinding   string `json:"slice_binding"`
 		// HeadLine is present only on a deletion point's removed_lines source.
-		HeadLine int `json:"head_line,omitempty"`
+		HeadLine    int  `json:"head_line,omitempty"`
+		NotReviewed bool `json:"not_reviewed,omitempty"`
 	}{
 		Contract: "open-trestle/review-context-source", Version: 1,
 		Stage: source.stage.String(), Taint: source.taint.String(), Reference: source.evidenceItem.ID(),
@@ -392,7 +415,7 @@ func deriveContextSourceIdentity(source ContextSource) string {
 		Start: rangeValue.StartLine(), End: rangeValue.EndLine(),
 		ContentDigest: hex.EncodeToString(contentDigest[:]), ContentBytes: len(source.content), Risks: uint8(source.risks),
 		SliceBound: source.hasSliceBinding, SliceBinding: source.sliceBinding.Identity(),
-		HeadLine: source.headLine,
+		HeadLine: source.headLine, NotReviewed: source.notReviewed,
 	}
 	encoded, _ := json.Marshal(preimage)
 	digest := sha256.Sum256(encoded)
@@ -591,6 +614,7 @@ type ContextPacket struct {
 	patternHygiene       ContextPatternHygiene
 	manifest             ContextManifest
 	checkRuns            CheckRuns
+	codebase             *codebaseWire
 }
 
 // NewContextPacket assembles a deterministic provider-neutral packet after hard scope filtering.
@@ -857,7 +881,8 @@ func (p ContextPacket) validateFields() error {
 		return ErrContextSourceBudgetExceeded
 	}
 	sourceWires := contextSourceWireValues(p.sources)
-	if !validStatedIntentWire(p.statedIntent.wire()) || !validPatternHygieneWire(p.patternHygiene.wire(), sourceWires) || !validContextManifestWire(p.manifest.manifestWire(), sourceWires) || !validRepositoryChecks(p.manifest.checksWire()) || !validCheckRunsWire(p.checkRuns.wire()) {
+	if !validStatedIntentWire(p.statedIntent.wire()) || !validPatternHygieneWire(p.patternHygiene.wire(), sourceWires) || !validContextManifestWire(p.manifest.manifestWire(), sourceWires) || !validRepositoryChecks(p.manifest.checksWire()) || !validCheckRunsWire(p.checkRuns.wire()) ||
+		!validCodebaseWire(p.codebase) || !validCodebaseManifest(p.manifest.manifestWire(), p.codebase) {
 		return ErrInvalidContextSource
 	}
 	previousOmission := ContextSourceOmission{}
@@ -900,8 +925,14 @@ func (p ContextPacket) validateFields() error {
 }
 
 type contextPacketWire struct {
-	Contract                string                      `json:"contract"`
-	SchemaVersion           int                         `json:"schema_version"`
+	Contract      string `json:"contract"`
+	SchemaVersion int    `json:"schema_version"`
+	// Codebase exists only from version 13. It comes before every identity
+	// of the run, so that the members of a review set send it as the same
+	// opening bytes. Reviews of other changes on one base share its overview
+	// only while the overview is not cut: a cut overview keeps the modules
+	// nearest the change.
+	Codebase                *codebaseWire               `json:"codebase,omitempty"`
 	ReviewScopeIdentity     string                      `json:"review_scope_identity"`
 	MemoryScopeIdentity     string                      `json:"memory_scope_identity"`
 	SnapshotIdentity        string                      `json:"snapshot_identity"`
@@ -956,9 +987,12 @@ type contextSourceWire struct {
 	EndLine        int    `json:"end_line"`
 	// HeadLine appears only on the removed_lines source of a deletion point:
 	// the head line beside which its base lines were removed.
-	HeadLine  int      `json:"head_line,omitempty"`
-	RiskFlags []string `json:"risk_flags"`
-	Content   string   `json:"content"`
+	HeadLine int `json:"head_line,omitempty"`
+	// NotReviewed appears only on an index source from a file the review
+	// config excludes.
+	NotReviewed bool     `json:"not_reviewed,omitempty"`
+	RiskFlags   []string `json:"risk_flags"`
+	Content     string   `json:"content"`
 }
 
 type contextSourceOmissionWire struct {
@@ -1000,7 +1034,7 @@ type contextMemoryItemWire struct {
 }
 
 func encodeContextPacket(packet ContextPacket) ([]byte, error) {
-	// Every new generation context is version 12. The specialist block is present
+	// Every new generation context is version 14. The specialist block is present
 	// only when a packaged profile is bound. Instruction prose never enters the
 	// payload: the model receives it only through the trusted system channel,
 	// and the payload binds it by instructions_identity.
@@ -1014,7 +1048,7 @@ func encodeContextPacket(packet ContextPacket) ([]byte, error) {
 		return nil, err
 	}
 	wire := contextPacketWire{
-		Contract: "open-trestle/review-context-packet", SchemaVersion: version,
+		Contract: "open-trestle/review-context-packet", SchemaVersion: version, Codebase: packet.codebase,
 		InstructionsIdentity: modelInstructionsIdentity(instructions), OutputSchema: schema, Specialist: specialist,
 		ReviewScopeIdentity: packet.reviewScopeIdentity, MemoryScopeIdentity: packet.memoryScopeIdentity,
 		SnapshotIdentity: packet.snapshotIdentity, Task: packet.task.String(),
@@ -1099,7 +1133,8 @@ func ValidateContextPacketRequest(
 		return ErrInvalidContextPacketRequest
 	}
 	if !validStatedIntentWire(wire.StatedIntent) || !validPatternHygieneWire(wire.PatternHygiene, wire.Sources) ||
-		!validContextManifestWire(wire.ContextManifest, wire.Sources) || !validRepositoryChecks(wire.RepositoryChecks) || !validCheckRunsWire(wire.CheckRuns) {
+		!validContextManifestWire(wire.ContextManifest, wire.Sources) || !validRepositoryChecks(wire.RepositoryChecks) || !validCheckRunsWire(wire.CheckRuns) ||
+		!validCodebaseWire(wire.Codebase) || !validCodebaseManifest(wire.ContextManifest, wire.Codebase) {
 		return ErrInvalidContextPacketRequest
 	}
 	var sourceBytes uint32
@@ -1117,7 +1152,7 @@ func ValidateContextPacketRequest(
 			source.Path != rangeValue.Path() || source.StartLine != rangeValue.StartLine() ||
 			source.EndLine != rangeValue.EndLine() || !utf8.ValidString(source.Content) ||
 			!validContextStageToken(source.Stage) || !validContextTaintToken(source.Taint) ||
-			removed && source.Taint != memory.TaintRepositoryControlled.String() {
+			removed && source.Taint != memory.TaintRepositoryControlled.String() || source.NotReviewed && !indexContextStage(source.Stage) {
 			return ErrInvalidContextPacketRequest
 		}
 		contentDigest := sha256.Sum256([]byte(source.Content))

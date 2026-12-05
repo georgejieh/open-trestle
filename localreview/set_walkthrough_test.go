@@ -110,3 +110,26 @@ func TestAggregateWalkthroughsNamesUnreadableAccounts(t *testing.T) {
 		t.Fatal("a set walkthrough was built without any member walkthrough")
 	}
 }
+
+// Candidate findings dropped for being located in excluded files are counted
+// per member and summed for the set, in the text and the Markdown.
+func TestAggregateWalkthroughsSumsExcludedCandidates(t *testing.T) {
+	first, second := memberWalkthrough(1, 100, 0, nil), memberWalkthrough(1, 100, 0, nil)
+	first.CandidatesExcluded, second.CandidatesExcluded = 1, 2
+	if text := strings.Join(WalkthroughText(first), ""); !strings.Contains(text, "file: 1 candidate finding dropped: located in files excluded by .trestle/config.yaml\n") {
+		t.Fatalf("walkthrough text:\n%s", text)
+	}
+	set := AggregateWalkthroughs([]MemberWalkthrough{{Member: "general", Walkthrough: first}, {Member: "backend", Walkthrough: second}})
+	if set == nil || set.CandidatesExcluded != 3 {
+		t.Fatalf("set walkthrough = %+v", set)
+	}
+	if text := strings.Join(SetWalkthroughText(set), ""); !strings.Contains(text, "file: 3 candidate findings dropped: located in files excluded by .trestle/config.yaml\n") {
+		t.Fatalf("set walkthrough text:\n%s", text)
+	}
+	if markdown := SetWalkthroughMarkdown(set); !strings.Contains(markdown, "- 3 candidate findings dropped: located in files excluded by .trestle/config.yaml.\n") {
+		t.Fatalf("set walkthrough Markdown:\n%s", markdown)
+	}
+	if text := strings.Join(WalkthroughText(memberWalkthrough(1, 100, 0, nil)), ""); strings.Contains(text, "candidate finding") {
+		t.Fatalf("a walkthrough without dropped candidates names them:\n%s", text)
+	}
+}

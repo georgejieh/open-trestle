@@ -304,7 +304,9 @@ func checkerRoute(t *testing.T, dir string) (string, string) {
 }
 
 // The index plans a turn's context for the finding's file alone, so code that
-// changed elsewhere is not sent, not even by name.
+// changed elsewhere is not sent, not even by name. The codebase facts name
+// the base's modules by their root, and of the change only the finding's
+// file.
 func TestDiscussDoesNotSendUnrelatedChanges(t *testing.T) {
 	checkout := latestChangeCheckout(t)
 	write := func(name, content string) {
@@ -335,7 +337,7 @@ func TestDiscussDoesNotSendUnrelatedChanges(t *testing.T) {
 		t.Fatalf("turn: %+v", result)
 	}
 	sent := transport.payloads[2]
-	if strings.Contains(sent, "InvoiceTotal") || strings.Contains(sent, "PrintInvoice") || strings.Contains(sent, "billing") || !strings.Contains(sent, `"stage":"direct_reference"`) {
+	if strings.Contains(sent, "InvoiceTotal") || strings.Contains(sent, "PrintInvoice") || strings.Contains(sent, "billing/") || strings.Contains(sent, "invoice.go") || !strings.Contains(sent, `"stage":"direct_reference"`) {
 		t.Fatalf("the turn's sources are not the finding's own:\n%s", sent)
 	}
 }

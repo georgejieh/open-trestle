@@ -45,19 +45,35 @@ func requireSharedThrough(t *testing.T, label string, sent [][]byte, marker stri
 }
 
 // The checker requests of a review set share everything before their
-// candidates, and so does each turn of a finding discussion with the one
-// before it; each investigation turn repeats the one before it through its
-// tool results, or through its sources after a read.
+// candidates, its finder requests share the codebase facts that open them,
+// and so does each turn of a finding discussion with the one before it; each
+// investigation turn repeats the one before it through its tool results, or
+// through its sources after a read.
 func TestRequestsOfAReviewShareTheirPrefix(t *testing.T) {
-	t.Run("checkers of a review set", func(t *testing.T) {
+	t.Run("members of a review set", func(t *testing.T) {
 		f := newCheckoutModelFixture(t, localModelFixtureOptions{chatCompletions: true})
 		runLocalModelSet(t, f, []string{"--specialists", "backend,bug_hunter"}, 4)
 		_, captures := f.verification.snapshot()
 		sent := [][]byte{}
 		for _, capture := range captures {
+			if !bytes.HasPrefix(capture.Payload, []byte(`{"contract":"open-trestle/verification-context-packet","schema_version":15,"codebase":{`)) {
+				t.Fatalf("a checker request does not open with the codebase facts: %.160s", capture.Payload)
+			}
 			sent = append(sent, sentRequest(t, capture.Payload))
 		}
 		requireSharedThrough(t, "checker request", sent, `"candidates":`)
+		// A specialist's guidance ends the system channel, so the finder
+		// payloads are compared alone: each repeats the codebase facts before
+		// any identity of its run.
+		_, captures = f.generation.snapshot()
+		payloads := [][]byte{}
+		for _, capture := range captures {
+			if !bytes.HasPrefix(capture.Payload, []byte(`{"contract":"open-trestle/review-context-packet","schema_version":14,"codebase":{`)) {
+				t.Fatalf("a finder request does not open with the codebase facts: %.160s", capture.Payload)
+			}
+			payloads = append(payloads, capture.Payload)
+		}
+		requireSharedThrough(t, "finder payload", payloads, `,"review_scope_identity":`)
 	})
 	t.Run("discussion turns", func(t *testing.T) {
 		checkout, _, transport, record := reviewedChange(t)

@@ -3,6 +3,8 @@ package repoindex
 import (
 	"slices"
 	"strings"
+
+	"github.com/georgejieh/open-trestle/syntaxanalysis"
 )
 
 // resolveImports records, per file, the units and files its imports
@@ -98,13 +100,14 @@ func (g *Graph) Imports(filePath string) ([]string, int, bool) {
 	return out, int(g.unresolved[id]), true
 }
 
-// ResolvedImport is one import: the file it is in, its first line, and the
-// other files of the repository it resolves to, none when it names nothing
-// in the repository.
+// ResolvedImport is one import: the file it is in, its first line, the
+// import as written, and the other files of the repository it resolves to,
+// none when it names nothing in the repository.
 type ResolvedImport struct {
-	Path  string
-	Line  int
-	Files []string
+	Path   string
+	Line   int
+	Source syntaxanalysis.Text
+	Files  []string
 }
 
 // EachImport calls visit with every import of the graph, in tree order and
@@ -116,7 +119,7 @@ func (g *Graph) EachImport(visit func(ResolvedImport) bool) {
 		file := int32(i)
 		for k := f.imports.start; k < f.imports.end; k++ {
 			found := r.resolve(file, g.imports[k])
-			out := ResolvedImport{Path: f.entry.Path, Line: int(g.imports[k].rng.startLine)}
+			out := ResolvedImport{Path: f.entry.Path, Line: int(g.imports[k].rng.startLine), Source: g.names[g.imports[k].source]}
 			for _, t := range found.files {
 				target := g.files[t]
 				if t == file || target.family.name != f.family.name || found.unit && target.entry.Role == RoleTest && f.entry.Role != RoleTest {

@@ -26,18 +26,20 @@ func contextAssemblyIdentityPreimage(t *testing.T, version int, authorizer, sani
 	return hex.EncodeToString(digest[:])
 }
 
-// Fitting packets to a token budget alters the packet bytes this handler
-// builds, so its identity moves to version 12, as project intent documents
-// moved it to version 11, the check_runs object to version 10 and the earlier
-// context changes through versions 9 to 6. A plan that recorded an earlier
-// identity is not served by this handler.
-func TestContextAssemblyHandlerIdentityIsVersionTwelve(t *testing.T) {
+// Path filter omissions and the generation context version they come with
+// alter the packet bytes this handler builds, so its identity moves to
+// version 14, as the codebase object moved it to version 13, fitting packets
+// to a token budget to version 12, project intent documents to version 11,
+// the check_runs object to version 10 and the earlier context changes
+// through versions 9 to 6. A plan that recorded an earlier identity is not
+// served by this handler.
+func TestContextAssemblyHandlerIdentityIsVersionFourteen(t *testing.T) {
 	authorizer, sanitizer := strings.Repeat("5", 64), contextTestSanitizer{}.Identity()
 	current := deriveHandlerIdentity(authorizer, sanitizer, review.ContextSpecialist{}, "", "", review.ContextBudget{}, "")
-	if current != contextAssemblyIdentityPreimage(t, 12, authorizer, sanitizer) {
-		t.Fatal("route-granting context handler identity is not the version 12 preimage")
+	if current != contextAssemblyIdentityPreimage(t, 14, authorizer, sanitizer) {
+		t.Fatal("route-granting context handler identity is not the version 14 preimage")
 	}
-	for _, earlier := range []int{5, 6, 7, 8, 9, 10, 11} {
+	for _, earlier := range []int{5, 6, 7, 8, 9, 10, 11, 12, 13} {
 		if current == contextAssemblyIdentityPreimage(t, earlier, authorizer, sanitizer) {
 			t.Fatalf("context handler identity did not change with its packet bytes (version %d)", earlier)
 		}

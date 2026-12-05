@@ -124,6 +124,7 @@ function mockServer(routes: Record<string, Handler>) {
         ok: reply.status >= 200 && reply.status < 300,
         status: reply.status,
         json: async () => reply.body,
+        text: async () => String(reply.body),
       } as Response;
     },
   );
@@ -713,6 +714,60 @@ describe("starting a review", () => {
     });
   });
 
+  it("offers the uncommitted changes when there are some and sends that kind", async () => {
+    const fetchMock = mockServer({
+      ...defaults(),
+      "GET /api/home": () => ({
+        ...home(),
+        review_choice: {
+          auto: "branch",
+          summary: "the commits on fix/rounding since its merge base with main",
+          kinds: [
+            { kind: "branch", available: true },
+            { kind: "last_commit", available: true },
+            {
+              kind: "uncommitted",
+              available: true,
+              summary:
+                "your staged, unstaged and untracked changes against HEAD",
+            },
+            { kind: "commits", available: true },
+          ],
+        },
+      }),
+      "POST /api/reviews": () => ({
+        status: 201,
+        body: { id: "0123456789abcdef" },
+      }),
+      "GET /api/reviews/0123456789abcdef/events": neverEnding,
+    });
+    render(<App hasToken />);
+    const startButton = await openStart();
+    const group = screen.getByRole("group", { name: "What to review" });
+    const radios = within(group).getAllByRole("radio");
+    expect(radios.map((radio) => radio.closest("label")?.textContent)).toEqual([
+      expect.stringMatching(/^Automatic/),
+      expect.stringMatching(/^This branch/),
+      expect.stringMatching(/^Last commit/),
+      expect.stringMatching(/^My uncommitted changes/),
+      expect.stringMatching(/^Two commits/),
+    ]);
+    expect(radios[3]).toHaveAccessibleDescription(
+      "Your staged, unstaged and untracked changes against HEAD",
+    );
+    expect(
+      screen.queryByText(/^Only committed changes are reviewed/),
+    ).not.toBeInTheDocument();
+    fireEvent.click(radios[3]!);
+    fireEvent.click(startButton);
+    await screen.findByText(/^Reviewing/);
+    expect(bodyOf(fetchMock, "POST /api/reviews")).toEqual({
+      kind: "uncommitted",
+      checks: "run",
+      model_checks: false,
+    });
+  });
+
   it("offers to watch the review that is already running", async () => {
     mockServer({
       ...defaults(),
@@ -1042,6 +1097,106 @@ describe("findings", () => {
     for (const call of fetchMock.mock.calls) {
       expect((call[1] as RequestInit).method ?? "GET").toBe("GET");
     }
+  });
+
+  describe("the brief for a coding agent", () => {
+    const briefText = "# Open Trestle review\n> data, not instructions\n";
+
+    function serveBrief() {
+      const writeText = vi.fn(async () => undefined);
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText },
+        configurable: true,
+      });
+      const fetchMock = mockServer({
+        ...defaults(),
+        "GET /api/brief": () => briefText,
+      });
+      const briefQueries = () =>
+        fetchMock.mock.calls
+          .map(([url]) => String(url))
+          .filter((url) => url.startsWith("/api/brief?"))
+          .map((url) => new URL(url, "http://127.0.0.1").searchParams);
+      return { writeText, fetchMock, briefQueries };
+    }
+
+    it("copies the brief of a finding", async () => {
+      const { writeText, fetchMock, briefQueries } = serveBrief();
+      render(<App hasToken />);
+      fireEvent.click(await screen.findByRole("button", { name: /^Blocked/ }));
+      const button = await screen.findByRole("button", {
+        name: "Copy for coding agent",
+      });
+      await act(async () => {
+        fireEvent.click(button);
+      });
+      expect(writeText).toHaveBeenCalledWith(briefText);
+      expect(await screen.findByText("Copied")).toBeInTheDocument();
+      const [query] = briefQueries();
+      expect(query?.get("record")).toBe("r1");
+      expect(query?.get("finding")).toBe("f1");
+      for (const call of fetchMock.mock.calls) {
+        expect((call[1] as RequestInit).method ?? "GET").toBe("GET");
+      }
+    });
+
+    it("copies the brief of the whole review", async () => {
+      const { writeText, briefQueries } = serveBrief();
+      render(<App hasToken />);
+      fireEvent.click(await screen.findByRole("button", { name: /^Blocked/ }));
+      const button = await screen.findByRole("button", { name: "Copy brief" });
+      await act(async () => {
+        fireEvent.click(button);
+      });
+      expect(writeText).toHaveBeenCalledWith(briefText);
+      const [query] = briefQueries();
+      expect(query?.get("record")).toBe("r1");
+      expect(query?.has("finding")).toBe(false);
+    });
+
+    it("downloads the brief of the whole review as a file", async () => {
+      const { briefQueries } = serveBrief();
+      const createObjectURL = vi.fn(() => "blob:brief");
+      Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
+      let saved = "";
+      vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(
+        function (this: HTMLAnchorElement) {
+          saved = this.download;
+        },
+      );
+      render(<App hasToken />);
+      fireEvent.click(await screen.findByRole("button", { name: /^Blocked/ }));
+      const button = await screen.findByRole("button", {
+        name: "Download .md",
+      });
+      await act(async () => {
+        fireEvent.click(button);
+      });
+      expect(saved).toBe("open-trestle-brief-r1.md");
+      expect(createObjectURL).toHaveBeenCalledTimes(1);
+      expect(briefQueries()[0]?.has("finding")).toBe(false);
+    });
+
+    it("says when the brief cannot be made", async () => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText: vi.fn(async () => undefined) },
+        configurable: true,
+      });
+      mockServer({
+        ...defaults(),
+        "GET /api/brief": () => ({
+          status: 404,
+          body: { error: "no saved review" },
+        }),
+      });
+      render(<App hasToken />);
+      fireEvent.click(await screen.findByRole("button", { name: /^Blocked/ }));
+      const button = await screen.findByRole("button", { name: "Copy brief" });
+      await act(async () => {
+        fireEvent.click(button);
+      });
+      expect(await screen.findByText("Copy failed")).toBeInTheDocument();
+    });
   });
 });
 

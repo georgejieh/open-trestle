@@ -27,8 +27,8 @@ type WalkthroughMember struct {
 // independence among them. Files, the deterministic checks, style detection
 // and semantic impact are the first completed member's (the general review
 // when it completed); missing-verification notes are the completed members'
-// notes, deduplicated. VerifiedByMember lists each completed member's own
-// account in member order.
+// notes, deduplicated, and CandidatesExcluded sums the members' counts.
+// VerifiedByMember lists each completed member's own account in member order.
 type SetWalkthrough struct {
 	Walkthrough
 	VerifiedByMember []WalkthroughMember `json:"verified_by_member"`
@@ -63,6 +63,7 @@ func AggregateWalkthroughs(members []MemberWalkthrough) *SetWalkthrough {
 	set.MissingVerification = []MissingVerification{}
 	set.MissingVerificationNotListed = 0
 	set.MissingVerificationIncomplete = false
+	set.CandidatesExcluded = 0
 	for _, member := range members {
 		entry := WalkthroughMember{Member: member.Member, SecretScan: WalkthroughSecretScan{State: SecretScanUnreadable}}
 		if walk := member.Walkthrough; walk != nil {
@@ -85,6 +86,7 @@ func AggregateWalkthroughs(members []MemberWalkthrough) *SetWalkthrough {
 			}
 			set.MissingVerificationNotListed = max(set.MissingVerificationNotListed, walk.MissingVerificationNotListed)
 			set.MissingVerificationIncomplete = set.MissingVerificationIncomplete || walk.MissingVerificationIncomplete
+			set.CandidatesExcluded += walk.CandidatesExcluded
 		}
 		switch entry.SecretScan.State {
 		case SecretScanScanned:

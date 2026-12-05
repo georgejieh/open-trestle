@@ -11,16 +11,53 @@ All notable changes to released versions of Open Trestle will be documented in t
   A name built at run time is recorded as dynamic, with no name. Each language declares the
   frameworks it recognises for each kind, or why it has none, and a fixture checks every one. See
   [syntax analysis](docs/syntax-analysis.md).
+- `trestle review --uncommitted` reviews your staged, unstaged and untracked changes against
+  `HEAD`, and `--staged` only the staged ones. The changes are built into a commit in a private
+  folder outside the repository, which is removed when the review ends; nothing is written into the
+  repository, and no Git hook or filter runs. The automatic choice never picks them, and says when
+  you have some. The terminal app and the web UI offer them under what to review when there are
+  any. A later `trestle discuss` of such a review runs only while the files are unchanged. See
+  [commands](docs/commands.md#uncommitted-changes).
 - `trestle review` reads a committed review config, `.trestle/config.yaml`, from the merge base of
   the head with the default branch. `review.strictness` sets the default level of the output, the
   terminal app and `trestle brief`; `--strictness` still wins. An invalid file stops the review with
   exit 2 and the file, line and reason, and so does a file that lists `checks`, which this version
-  does not run yet. `paths.exclude`, `instructions` and `intent.linked_issues` are checked but not
-  applied yet. `--ignore-config` runs with the defaults, and the result says so in text and in a
+  does not run yet. `instructions` and `intent.linked_issues` are checked but not applied yet.
+  `--ignore-config` runs with the defaults, and the result says so in text and in a
   `review_config` field of the JSON result, which also says which version was used when the change
   edits the file. `trestle config check [--file PATH | --ref REF]` checks a config and prints what it
   sets, with the changed files of the branch each glob matches. See [the review config](docs/config.md).
+- `paths.exclude` in `.trestle/config.yaml` leaves the changed files its globs match out of the
+  review, in every language: their changes and removed lines are not sent for review, and the
+  codebase facts do not list them among the changed files. A matched file, changed or not, can
+  still be sent as context of a reviewed change that depends on it, read at head. Findings are never
+  reported in an excluded file: such context is marked `not_reviewed`, and a candidate finding
+  located in it is dropped and counted in the walkthrough and in the JSON result as
+  `excluded_path_candidates_omitted`. Each excluded changed file is recorded as an omission with
+  the reason `path_filter`, and the review lists it on standard error, in the walkthrough as
+  `not reviewed: excluded by .trestle/config.yaml`, in the JSON result as `excluded_by` and
+  `walkthrough.files_excluded`, and in the terminal app and the web UI. CI and pre-commit
+  configuration, the files under `.github/` and `.trestle/`, instruction files, dependency manifests
+  and lock files, Dockerfiles and key and env files are always reviewed: a glob that covers one at
+  the root is an error, and a narrower glob that matches one is reported in the review and in
+  `trestle config check`. Generation contexts move to version 14 and verification contexts to
+  version 15. See [the review config](docs/config.md#excluded-files).
+- Repository checks lint the non-code files a change touches: actionlint for GitHub Actions
+  workflows, hadolint for Dockerfiles, shellcheck for `*.sh` files and scripts with a `sh`, `bash`,
+  `dash` or `ksh` shebang, sqlfluff for `*.sql` files when the sqlfluff configuration sets a dialect,
+  and tflint for each folder with a changed `*.tf` file. They run from the host's PATH like the other
+  checks, and a missing tool is reported with how to install it. See
+  [repository checks](docs/repository-checks.md).
 - `trestle brief --strictness serious|standard|all` chooses which findings the brief lists.
+- A review with a repository index sends both models the codebase facts first in each request:
+  the base commit's modules with their levels, languages, file counts and owners, the imports
+  between them, each changed file's module and owners, and the imports the change adds that break
+  a Go `internal` or Java module boundary, reverse an import direction, close a cycle or add an
+  import between modules. The facts take what the changed code leaves, at most a tenth of the
+  budget and 24 KiB, and drop the modules farthest from the change first; the context manifest
+  says what was left out and why, and the walkthrough has a `codebase facts:` line. Roots, paths, owner names and imports are secret-scanned
+  and sent as data. Generation contexts move to version 13 and verification contexts to version 14.
+  See [codebase](docs/codebase.md#in-reviews).
 - `trestle review --strictness serious|standard|all` chooses which findings text and Markdown list:
   `serious` lists only the high and medium ones, `standard` (the default) is what it listed before,
   and `all` lists every finding, as `--all` does. In the terminal app, `v` on the findings screen
@@ -33,6 +70,11 @@ All notable changes to released versions of Open Trestle will be documented in t
   reviewed commit with secrets masked by the secret scanner, and the repository checks that cover
   its file. It is only printed: nothing is sent and nothing is run. See
   [brief for a coding agent](docs/brief.md).
+- The terminal app copies a brief to the clipboard: `b` on the findings screen for the selected
+  finding and `B` for the whole review. The web UI has Copy for coding agent on each finding, and
+  Copy brief and Download .md on the review. Both build the brief as `trestle brief` does. The
+  brief now lists the tests that passed on the base commit and fail on the head commit when the
+  review ran the repository's checks, after its rules.
 - `trestle review` gives each confirmed finding a key, such as `F-3f9a2c71b0d4`, that later reviews
   of the repository keep for the same defect, and tracks each finding as open, gone or not
   reported in a private folder that all setups and clones of the repository share. Text and
@@ -307,7 +349,8 @@ First pre-release, unsigned, for Linux and Windows (amd64).
 - A static-debug quality evaluation and a pending 37-case corpus for the model reviewer, whose
   results are not release evidence until a human adjudicates the labels. Fourteen of its cases
   check dead and deprecated code, unrequested scope, duplicate helpers and over-engineering
-  against a change's stated intent. See [quality evaluation](docs/quality-evaluation.md).
+  against a change's stated intent. The Python commands for this corpus need Linux or macOS and
+  exit with a message on Windows. See [quality evaluation](docs/quality-evaluation.md).
 - Reference documentation under `docs/`. See [docs/README.md](docs/README.md).
 - Linux and Windows amd64. macOS is not supported: its code builds as a starting point for a port,
   and repository checks are off there. See [platforms](docs/platforms.md).

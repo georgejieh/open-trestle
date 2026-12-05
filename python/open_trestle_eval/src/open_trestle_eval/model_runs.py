@@ -35,6 +35,7 @@ from .model_corpus import (
     load_corpus,
     materialize_case,
 )
+from .platform_guard import require_supported_platform
 
 DRIVER = "open_trestle_eval.model_runs/1"
 BUNDLE_CONTRACT = "open-trestle/model-corpus-run-bundle"
@@ -568,6 +569,7 @@ def run_corpus(
 
 
 def main(arguments: Sequence[str] | None = None) -> int:
+    require_supported_platform()
     parser = argparse.ArgumentParser(
         description="Run trestle local-git model-review over the pending model-review corpus.",
         epilog="Operator setup flags follow --: --tenant, --repository, --route-inventory, --runtime-policy, --egress, --timeout and optionally --profile.",

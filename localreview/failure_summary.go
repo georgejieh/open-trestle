@@ -75,7 +75,7 @@ var failureHints = map[string]string{
 
 // taskFailureHints refine a class hint for a specific failing task.
 var taskFailureHints = map[[2]string]string{
-	{"policy", "context"}:         "usually no changed source could be supplied to the model (every source was omitted, unsupported, or not authorized); see the context task's source omissions",
+	{"policy", "context"}:         "usually no changed source could be supplied to the model (every source was omitted, unsupported, not authorized, or left out by the paths.exclude globs of .trestle/config.yaml); see the context task's source omissions",
 	{"resource_limit", "context"}: "usually the changed source did not fit the context packet budget",
 }
 

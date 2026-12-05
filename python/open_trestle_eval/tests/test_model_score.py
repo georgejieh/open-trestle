@@ -12,6 +12,11 @@ from pathlib import Path
 from unittest.mock import patch
 
 from jsonschema_subset import SchemaError, validate
+from open_trestle_eval import platform_guard
+
+if not platform_guard.is_supported():
+    raise unittest.SkipTest("the model evaluation commands need Linux or macOS")
+
 from open_trestle_eval.model_adjudication import import_adjudication
 from open_trestle_eval.model_corpus import LABEL_STATUS, default_corpus_root, load_corpus, plan_revisions, refresh_manifest
 from open_trestle_eval.model_runs import run_corpus, summarize_result

@@ -70,6 +70,8 @@ type Handler struct {
 	// policy is bound by WithPolicyTree; nil reads instruction files and
 	// intent documents from the base snapshot.
 	policy PolicyTreeSource
+	// filters are bound by WithPathFilters.
+	filters []string
 }
 
 func NewHandler(store artifact.Store, clock artifact.Clock, authorizer GenerationAuthorizer, sanitizer review.GenerationRequestSanitizer) (*Handler, error) {
@@ -139,6 +141,9 @@ func (h *Handler) deriveIdentity() string {
 	identity := deriveHandlerIdentity(h.authorizer.Identity(), h.sanitizer.Identity(), h.specialist, intent, index, h.budget, h.checkRuns.Identity())
 	if !nilInterface(h.policy) {
 		identity = bindPolicyTree(identity, h.policy.Identity())
+	}
+	if h.filters != nil {
+		identity = bindPathFilters(identity, h.filters)
 	}
 	if h.focus != nil {
 		return h.focus.bindIdentity(identity)
@@ -232,14 +237,14 @@ func (h *Handler) Validate() error {
 	if h.packetOnly {
 		legacy := h.identity == packetOnlyHandlerIdentity() && nilInterface(h.preparer)
 		journaled := h.identity == journaledPacketOnlyHandlerIdentity() && !nilInterface(h.preparer)
-		if (!legacy && !journaled) || !nilInterface(h.authorizer) || !nilInterface(h.sanitizer) || h.pipeline != nil || !h.specialist.IsZero() || !nilInterface(h.intent) || !nilInterface(h.index) || !h.checkRuns.IsZero() || h.focus != nil || !nilInterface(h.policy) {
+		if (!legacy && !journaled) || !nilInterface(h.authorizer) || !nilInterface(h.sanitizer) || h.pipeline != nil || !h.specialist.IsZero() || !nilInterface(h.intent) || !nilInterface(h.index) || !h.checkRuns.IsZero() || h.focus != nil || !nilInterface(h.policy) || h.filters != nil {
 			return ErrInvalidHandler
 		}
 		return nil
 	}
 	if h.pipeline != nil {
 		identity, err := h.pipeline.HandlerIdentity(controlplane.TaskAssembleContext)
-		if h.pipeline.Validate() != nil || err != nil || !validDigest(identity) || h.identity != identity || !nilInterface(h.authorizer) || !nilInterface(h.sanitizer) || !h.specialist.IsZero() || !nilInterface(h.intent) || !nilInterface(h.index) || !h.checkRuns.IsZero() || h.focus != nil || !nilInterface(h.policy) {
+		if h.pipeline.Validate() != nil || err != nil || !validDigest(identity) || h.identity != identity || !nilInterface(h.authorizer) || !nilInterface(h.sanitizer) || !h.specialist.IsZero() || !nilInterface(h.intent) || !nilInterface(h.index) || !h.checkRuns.IsZero() || h.focus != nil || !nilInterface(h.policy) || h.filters != nil {
 			return ErrInvalidHandler
 		}
 		return nil
@@ -260,17 +265,18 @@ func (h *Handler) Validate() error {
 }
 
 // contextAssemblyHandlerVersion versions the route-granting context handler.
-// It assembles version 12 generation contexts: the text fallback for non-Go
+// It assembles version 14 generation contexts: the text fallback for non-Go
 // changed text, root repository instruction files and project intent documents
 // from the base snapshot or a bound policy tree (used only when the head is
 // byte-identical) as repository_context sources, deterministic pattern
 // hygiene, the stated intent when a change intent source is bound, index
-// context from a bound IndexContextSource fitted to a token budget with a
-// context manifest, and check run outcomes when they are bound. A plan that
+// context and codebase facts from a bound IndexContextSource fitted to a
+// token budget with a context manifest, check run outcomes when they are
+// bound, and path_filter omissions when path filters are bound. A plan that
 // recorded another identity is not executed by this handler, so a run that
 // straddles an upgrade fails closed instead of rebuilding different packet
 // bytes.
-const contextAssemblyHandlerVersion = 12
+const contextAssemblyHandlerVersion = 14
 
 // deriveHandlerIdentity omits the specialist, intent-source, index-source,
 // budget and check-runs fields when none is bound.
@@ -465,8 +471,8 @@ func (h *Handler) assemble(ctx context.Context, request controlplane.TaskExecuti
 type contextAssembly struct {
 	modelhandler.InvestigationAssembly
 	base, head sourceoutput.Snapshot
-	// sourceBytes counts what the packet's sources and stated intent take of
-	// the source byte limit.
+	// sourceBytes counts what the packet's sources, stated intent and
+	// codebase facts take of the source byte limit.
 	sourceBytes uint32
 }
 
@@ -476,12 +482,13 @@ const maximumBudgetFits = 3
 
 // assembleAt assembles the packet within the bound token budget. A packet
 // whose generation request is estimated over the budget's ceiling is
-// assembled again with a source byte limit lowered by the excess, so the
-// selection leaves the rest out with reason packet_budget. A packet whose
-// excess is not less than its source text, or that is still over after
-// maximumBudgetFits, is returned as it is, and the route ceiling check
-// refuses it with the counts. The investigation pipeline keeps its fixed
-// bounds.
+// assembled again with a source byte limit lowered by the excess: index
+// context, then the codebase facts, then the stated intent give way before
+// the selection leaves a changed source out with reason packet_budget. A
+// packet whose excess is not less than its source text, or that is still
+// over after maximumBudgetFits, is returned as it is, and the route ceiling
+// check refuses it with the counts. The investigation pipeline keeps its
+// fixed bounds.
 func (h *Handler) assembleAt(ctx context.Context, request controlplane.TaskExecutionRequest, readAt, createdAt time.Time) (contextAssembly, provider.Request, *artifact.Artifact, controlplane.RunFailure) {
 	budget := h.contextBudget()
 	limit := budget.MaxSourceBytes()
@@ -574,11 +581,15 @@ func (h *Handler) assembleWithin(ctx context.Context, request controlplane.TaskE
 		return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureInvalidInput
 	}
 	queries, items, removedLines := memoryResult.Queries(), analysis.Items(), analysis.RemovedLines()
-	// seeds are the changed files a focused packet is planned for.
+	// seeds are the changed files a focused packet, or a review whose path
+	// filters leave out a changed file, is planned for.
 	var seeds []string
+	filteredOut := false
 	if h.focus != nil {
 		items, removedLines = h.focus.items(items, removedLines)
 		seeds = h.focus.seeds(items, removedLines)
+	} else {
+		seeds, filteredOut = h.reviewedSeeds(items, removedLines)
 	}
 	if len(queries) == 0 && !h.packetOnly {
 		return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailurePolicy
@@ -651,6 +662,8 @@ func (h *Handler) assembleWithin(ctx context.Context, request controlplane.TaskE
 		switch {
 		case !memoryScope.AllowsPath(item.Path()):
 			reason = "path_not_authorized"
+		case h.filtered(item.Path()):
+			reason = "path_filter"
 		case !strings.HasSuffix(item.Path(), ".go") && excludedFallbackPath(item.Path()):
 			reason = "excluded_path"
 		case !strings.HasSuffix(item.Path(), ".go") && !isFallbackText(slice):
@@ -818,7 +831,7 @@ func (h *Handler) assembleWithin(ctx context.Context, request controlplane.TaskE
 	// this handler already loaded.
 	if !plans.planned {
 		plans.plan, plans.expires = review.UnavailableContextPlan(review.ContextIndexUnavailable), expires
-		if h.focus == nil || len(seeds) > 0 {
+		if h.focus == nil && !filteredOut || len(seeds) > 0 {
 			plans.plan, plans.failure = h.indexContextPlan(ctx, change.Repository(), change.BaseRevision(), change.HeadRevision(), seeds)
 			if plans.failure == 0 && plans.plan.State != review.ContextIndexUsed {
 				plans.plan, plans.failure = h.boundedSnapshotContextPlan(ctx, request.Plan().Scope(), readAt, base, change, seeds, contents, &plans.expires)
@@ -837,10 +850,22 @@ func (h *Handler) assembleWithin(ctx context.Context, request controlplane.TaskE
 	if h.pipeline != nil {
 		plan = investigationPlan(plan)
 	}
+	// The codebase facts take their share of what the selected sources and
+	// the stated intent leave, so changed code keeps priority and a refit
+	// cuts the facts before any changed hunk; index context fills the rest.
+	// An investigation gets none.
+	var codebase review.ContextCodebase
+	if h.pipeline == nil {
+		left := int(limits.MaxSourceBytes()) - int(selection.SelectedBytes()) - intent.TextBytes()
+		codebase = review.NewContextCodebase(h.filteredCodebase(plan.Codebase), min(budget.CodebaseBytes(), left))
+	}
 	var fit indexContextFit
 	{
-		free := int(limits.MaxSourceBytes()) - int(selection.SelectedBytes()) - intent.TextBytes()
+		free := int(limits.MaxSourceBytes()) - int(selection.SelectedBytes()) - intent.TextBytes() - codebase.Bytes()
 		fit, planFailure = fitIndexContext(plan, contents, memoryScope, selection.SelectedSources(), free, review.MaxSelectedContextSources-selection.SelectedCount(), maximumContextCandidates-len(candidates))
+		if planFailure == 0 {
+			planFailure = h.markNotReviewed(fit.sources)
+		}
 		if planFailure != 0 {
 			return contextAssembly{}, provider.Request{}, nil, planFailure
 		}
@@ -899,13 +924,6 @@ func (h *Handler) assembleWithin(ctx context.Context, request controlplane.TaskE
 			return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureInvalidInput
 		}
 	}
-	if h.pipeline == nil {
-		changed, notListed := manifestDefinitions(plan, packet.Sources())
-		packet, err = packet.WithContextManifest(review.ContextManifestSpec{Budget: budget, Plan: plan, Included: fit.included, Omitted: fit.omitted, Changed: changed, ChangedNotListed: notListed})
-		if err != nil {
-			return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureInvalidInput
-		}
-	}
 	// Check run outcomes are evidence of one exact change; outcomes of
 	// another range are never attached.
 	if !h.checkRuns.IsZero() {
@@ -913,6 +931,20 @@ func (h *Handler) assembleWithin(ctx context.Context, request controlplane.TaskE
 			return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureInvalidInput
 		}
 		if packet, err = packet.WithCheckRuns(h.checkRuns); err != nil {
+			return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureInvalidInput
+		}
+	}
+	// The codebase facts yield to every other field the secret scan reads,
+	// here and in the verification request.
+	if codebase = codebase.Within(packet.CodebaseFieldRoom()); codebase.Account().Included {
+		if packet, err = packet.WithCodebase(codebase); err != nil {
+			return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureInvalidInput
+		}
+	}
+	if h.pipeline == nil {
+		changed, notListed := manifestDefinitions(plan, packet.Sources())
+		packet, err = packet.WithContextManifest(review.ContextManifestSpec{Budget: budget, Plan: plan, Included: fit.included, Omitted: fit.omitted, Changed: changed, ChangedNotListed: notListed, Codebase: codebase.Account()})
+		if err != nil {
 			return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureInvalidInput
 		}
 	}
@@ -942,7 +974,7 @@ func (h *Handler) assembleWithin(ctx context.Context, request controlplane.TaskE
 		OmittedSources:         fit.omittedSources, OmittedSourcesNotListed: fit.omittedNotListed,
 		AnalysisArtifact: analysisArtifact, MemoryArtifact: memoryArtifact, ChangeArtifact: changeArtifact,
 		BaseSnapshotArtifact: baseArtifact, HeadSnapshotArtifact: headArtifact,
-	}, base: base, head: head, sourceBytes: selection.SelectedBytes() + uint32(intent.TextBytes())}, providerRequest, nil, 0
+	}, base: base, head: head, sourceBytes: selection.SelectedBytes() + uint32(intent.TextBytes()) + uint32(codebase.Bytes())}, providerRequest, nil, 0
 }
 
 func (h *Handler) loadHead(ctx context.Context, scope audit.ReviewScope, head sourceoutput.Snapshot, at, expires time.Time) (map[string][]byte, evidence.RepositoryManifest, time.Time, controlplane.RunFailure) {
