@@ -147,7 +147,11 @@ func Run(ctx context.Context, spec Spec) (Result, error) {
 	if err := spec.validate(); err != nil {
 		return Result{}, err
 	}
-	return run(ctx, spec)
+	readOnly, err := checkGrants(spec.ReadOnly)
+	if err != nil {
+		return Result{}, err
+	}
+	return run(ctx, spec, readOnly)
 }
 
 func (spec Spec) validate() error {
@@ -179,21 +183,6 @@ func (spec Spec) validate() error {
 	limits := spec.Limits
 	if limits.Time <= 0 || limits.MemoryBytes == 0 || limits.Processes <= 0 || limits.OutputBytes <= 0 || limits.DiskBytes <= 0 {
 		return unavailable("a limit is missing")
-	}
-	return refuseHome(spec.ReadOnly)
-}
-
-// refuseHome refuses a read-only path that would show the whole home
-// folder; a toolchain or cache inside it is fine.
-func refuseHome(paths []string) error {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return nil
-	}
-	for _, path := range paths {
-		if within(path, home) {
-			return unavailable("%s would show the whole home folder", path)
-		}
 	}
 	return nil
 }

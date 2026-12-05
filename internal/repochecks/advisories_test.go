@@ -350,7 +350,7 @@ func TestAdvisorySandboxGrantIsReadOnlyWithoutNetwork(t *testing.T) {
 		t.Fatal(err)
 	}
 	folder := advisoryDatabase(t, time.Hour, "npm")
-	machine := host{lookPath: func(string) (string, error) { return program, nil }, getenv: func(string) string { return "" }, home: t.TempDir(), advisories: folder}
+	machine := host{lookPath: func(string) (string, error) { return program, nil }, getenv: func(string) string { return "" }, homes: []string{t.TempDir()}, advisories: folder}
 	files := map[string]string{"package-lock.json": "{}"}
 	limits := checksandbox.DefaultLimits()
 	limits.Time = time.Minute

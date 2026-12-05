@@ -18,6 +18,13 @@ const sandboxExec = "/usr/bin/sandbox-exec"
 // off on macOS until someone runs the probe tests there and sets it to true.
 const verified = false
 
+// fixedGrants are the folders every profile lets the sandbox read.
+func fixedGrants() []string { return seatbeltSystemPaths }
+
+// otherLocations finds nothing on macOS, where checks are off: it does not
+// follow firmlinks such as /System/Volumes/Data/Users.
+func otherLocations(string) ([]string, error) { return nil, nil }
+
 func available() error {
 	if !verified {
 		return unavailable("the macOS sandbox has not been verified on a Mac")
@@ -34,7 +41,7 @@ func available() error {
 // that starts a new session leaves the group, so the kill at the end of
 // the run misses it: it stays inside the profile but has no time bound.
 // File size, open files, time, output and scratch size are bounded here.
-func run(ctx context.Context, spec Spec) (result Result, err error) {
+func run(ctx context.Context, spec Spec, _ []fileID) (result Result, err error) {
 	if err := available(); err != nil {
 		return Result{}, err
 	}
