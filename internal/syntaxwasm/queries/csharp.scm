@@ -99,3 +99,13 @@
 ; as the alias of the type it stands for.
 (using_directive !name [(identifier) (qualified_name) (alias_qualified_name)] @import.source) @import
 (using_directive name: (identifier) @import.alias . (_) @import.source) @import
+
+; Entry points. The host keeps an attribute or a Map call only when its
+; name declares a route, and a System.CommandLine command only when the
+; file imports it.
+(attribute name: (identifier) @entry.method (attribute_argument_list . (attribute_argument !name (_) @entry.name))) @entry.http_route.aspnet
+(attribute name: (identifier) @entry.method) @entry.http_route.aspnet
+(invocation_expression function: (member_access_expression name: (identifier) @entry.method) arguments: (argument_list . (argument !name (_) @entry.name) . (argument))) @entry.http_route.aspnet
+(object_creation_expression type: (identifier) @match.Command arguments: (argument_list . (argument !name (_) @entry.name))) @entry.cli_command.system_commandline
+(object_creation_expression type: (identifier) @match.RootCommand) @entry.cli_command.system_commandline
+(method_declaration (modifier "static") name: (identifier) @match.Main) @entry.program_main.language

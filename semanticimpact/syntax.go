@@ -340,6 +340,7 @@ func (w goWalker) collect(file *ast.File) {
 		}
 		return true
 	})
+	w.entryPoints(file)
 }
 
 func (w goWalker) receiverName(expr ast.Expr) syntaxanalysis.Span {

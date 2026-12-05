@@ -39,11 +39,25 @@ type RawGap struct {
 	Span   Span
 }
 
+// RawEntryPoint is an entry point as an analyzer found it. Names are the
+// parts of its name as written, which are joined with "/", and are empty
+// when Dynamic marks a name built at run time. Method is an HTTP method in
+// upper case, or empty.
+type RawEntryPoint struct {
+	Kind      EntryKind
+	Framework string
+	Method    string
+	Names     []Span
+	Node      Span
+	Dynamic   bool
+}
+
 // RawFile collects an analyzer's raw records for one source.
 type RawFile struct {
 	Definitions []RawDefinition
 	References  []RawReference
 	Imports     []RawImport
+	EntryPoints []RawEntryPoint
 	Gaps        []RawGap
 	// Exports are names listed in an export clause; a top-level definition
 	// with one of these names is exported.

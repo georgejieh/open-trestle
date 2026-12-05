@@ -85,3 +85,15 @@
 ; record of such an import.
 (import_declaration "import" . (identifier) @import.source) @import
 (import_declaration ["typealias" "struct" "class" "enum" "protocol" "let" "var" "func"] (identifier . (simple_identifier) @import.source . (simple_identifier) @import.name .)) @import
+
+; Entry points, kept when the file imports their framework. A Vapor route
+; is a call with a handler, as a trailing closure or a use: argument. The
+; host reads its path from the leading unlabeled arguments of the list and
+; joins them with slashes. A type marked @main is where the program starts.
+(call_expression . (navigation_expression suffix: (navigation_suffix suffix: (simple_identifier) @entry.method)) (call_suffix (value_arguments) @entry.name (lambda_literal))) @entry.http_route.vapor
+(call_expression . (navigation_expression suffix: (navigation_suffix suffix: (simple_identifier) @entry.method)) (call_suffix (value_arguments (value_argument name: (value_argument_label) @match.use)) @entry.name)) @entry.http_route.vapor
+(call_expression . (navigation_expression suffix: (navigation_suffix suffix: (simple_identifier) @entry.method)) (call_suffix (lambda_literal))) @entry.http_route.vapor
+(class_declaration (inheritance_specifier inherits_from: (user_type (type_identifier) @match.ParsableCommand))) @entry.cli_command.argument_parser
+(class_declaration (inheritance_specifier inherits_from: (user_type (type_identifier) @match.AsyncParsableCommand))) @entry.cli_command.argument_parser
+(class_declaration [(attribute (user_type (type_identifier) @match.main)) (modifiers (attribute (user_type (type_identifier) @match.main)))] (inheritance_specifier inherits_from: (user_type (type_identifier) @match.App))) @entry.ui_entry.swiftui
+(class_declaration [(attribute (user_type (type_identifier) @match.main)) (modifiers (attribute (user_type (type_identifier) @match.main)))]) @entry.program_main.language

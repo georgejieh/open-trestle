@@ -1,0 +1,3 @@
+6 http_route flask "/" in "index"
+11 http_route flask GET "/users/<int:user_id>" in "show_user"
+16 http_route flask POST dynamic in "create_user"

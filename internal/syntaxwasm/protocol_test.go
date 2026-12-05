@@ -83,7 +83,11 @@ func TestCaptureRolesRefuseUnknownNames(t *testing.T) {
 	if err != nil || roles[0].definition != syntaxanalysis.KindClass || roles[1].reference != syntaxanalysis.ReferenceCall || roles[3].kind != roleIgnored || roles[4].text != "require" {
 		t.Fatalf("roles = %+v, %v", roles, err)
 	}
-	for _, bad := range []string{"definition.lambda", "reference.read", "named", "match.", "local.scope"} {
+	entries, err := captureRoles([]string{"entry.http_route.express", "entry.name", "entry.method"})
+	if err != nil || entries[0].kind != roleEntry || entries[0].entry != syntaxanalysis.EntryHTTPRoute || entries[0].framework != "express" || entries[1].kind != roleEntryName || entries[2].kind != roleEntryMethod {
+		t.Fatalf("entry roles = %+v, %v", entries, err)
+	}
+	for _, bad := range []string{"definition.lambda", "reference.read", "named", "match.", "local.scope", "entry.route.express", "entry.http_route", "entry.http_route.", "entry.http_route.Express", "entry.cli_command.a.b"} {
 		if _, err := captureRoles([]string{bad}); !errors.Is(err, errQueryPack) {
 			t.Fatalf("%s accepted", bad)
 		}

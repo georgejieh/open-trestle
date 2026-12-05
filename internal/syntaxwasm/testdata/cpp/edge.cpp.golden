@@ -72,4 +72,6 @@
 4:1-4:32 source="std::filesystem" alias="fs"
 9:1-9:30 source="outer::inner"
 10:1-10:32 source="outer::inner::deep_value"
+# entry points
+80:1-86:2 program_main language in "main"
 # gaps

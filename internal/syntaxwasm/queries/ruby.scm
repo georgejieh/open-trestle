@@ -64,3 +64,13 @@
 (call !receiver method: (identifier) @match.require_relative arguments: (argument_list . (string . (string_content) @import.source .) .)) @import
 (call !receiver method: (identifier) @match.load arguments: (argument_list . (string . (string_content) @import.source .) .)) @import
 (call !receiver method: (identifier) @match.autoload arguments: (argument_list . (simple_symbol) . (string . (string_content) @import.source .) .)) @import
+
+; Entry points. Rails routes are the calls in a routes.draw block, at its
+; top level or one block down. The host keeps a route only for a method
+; word that names one, and Sinatra routes and Thor commands only when the
+; file requires them. A Thor command is named by the first word of desc.
+(call receiver: (call method: (identifier) @match.routes) method: (identifier) @match.draw block: (do_block body: (body_statement (call !receiver method: (identifier) @entry.method arguments: (argument_list . [(string) (simple_symbol) (delimited_symbol) (identifier) (constant) (call) (binary)] @entry.name)) @entry.http_route.rails)))
+(call receiver: (call method: (identifier) @match.routes) method: (identifier) @match.draw block: (do_block body: (body_statement (call !receiver method: (identifier) @entry.method arguments: (argument_list . (pair key: [(string) (simple_symbol)] @entry.name))) @entry.http_route.rails)))
+(call receiver: (call method: (identifier) @match.routes) method: (identifier) @match.draw block: (do_block body: (body_statement (call block: (do_block body: (body_statement (call !receiver method: (identifier) @entry.method arguments: (argument_list . [(string) (simple_symbol) (delimited_symbol) (identifier) (constant) (call) (binary)] @entry.name)) @entry.http_route.rails))))))
+(call !receiver method: (identifier) @entry.method arguments: (argument_list . [(string) (simple_symbol) (delimited_symbol) (identifier) (constant) (call) (binary)] @entry.name) block: [(do_block) (block)]) @entry.http_route.sinatra
+(call !receiver method: (identifier) @match.desc arguments: (argument_list . [(string) (identifier) (constant) (call) (binary)] @entry.name)) @entry.cli_command.thor

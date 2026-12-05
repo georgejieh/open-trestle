@@ -1,0 +1,3 @@
+7 cli_command argparse "init" in "main"
+8 cli_command argparse dynamic in "main"
+12 program_main language

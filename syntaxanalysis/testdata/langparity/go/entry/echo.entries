@@ -1,0 +1,2 @@
+6 http_route echo POST "/login" in "Start"
+7 http_route echo DELETE "/sessions/:id" in "Start"
