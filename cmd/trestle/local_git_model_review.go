@@ -253,7 +253,7 @@ func parseLocalModelReview(args []string) (localModelReviewOptions, evidence.Rep
 	var specialist review.ContextSpecialist
 	if profileID := values["--profile"]; profileID != "" {
 		// A specialist applies to the direct generation request only; the
-		// investigation pipeline has its own context contract.
+		// investigation has its own context contract.
 		if values["--investigation-policy"] != "" {
 			return fail()
 		}
@@ -279,7 +279,7 @@ func parseLocalModelReview(args []string) (localModelReviewOptions, evidence.Rep
 		}
 	}
 	// The note travels in the direct context's stated intent; the
-	// investigation pipeline has its own context contract.
+	// investigation has its own context contract.
 	note, err := review.ReviewerNoteText(values["--note"])
 	if err != nil || note != "" && values["--investigation-policy"] != "" {
 		return fail()

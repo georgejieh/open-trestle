@@ -33,7 +33,7 @@ type historicalRecordedV4Artifacts struct {
 
 // recordedHistoricalV4Names derives names from recorded metadata, not ownership
 // or source-file integrity. Source binding is required caller-supplied metadata.
-// Current pipeline enrollment is checked separately.
+// Enrollment in the current catalog is checked separately.
 // Canonical physical reads and their final witnesses remain the caller's job.
 func recordedHistoricalV4Names(fact controlplane.HistoricalContextPacketFact, a historicalRecordedV4Artifacts, binding historicalRecordedSourceBinding) ([]string, error) {
 	if fact.ExpiryTail() != controlplane.ContextPacketExpiryTailActiveExactV4 && !policyTerminatedV4Tail(fact.ExpiryTail()) {
@@ -178,7 +178,7 @@ func recordedV4PlanShape(plan controlplane.ReviewRunPlan) bool {
 	return task.HandlerIdentity() == contexthandler.PacketAuthorityHandlerIdentity()
 }
 
-// validateEnrolledCatalog compares against the caller's CURRENT enrolled pipeline.
+// validateEnrolledCatalog compares against the caller's current enrolled catalog.
 // It does not establish where that catalog came from.
 func validateEnrolledCatalog(plan controlplane.ReviewRunPlan, catalog runtimecatalog.PipelineCatalog) error {
 	if !recordedV4PlanShape(plan) || catalog.Validate() != nil || catalog.Mode() != controlplane.ReviewRunLocal || len(catalog.Bindings()) != 8 {

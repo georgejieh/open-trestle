@@ -27,12 +27,11 @@ import (
 	"github.com/georgejieh/open-trestle/spending"
 )
 
-// `trestle init` is a guided front end over the existing bootstrap. It collects
-// answers, then calls `setup bootstrap init` and `check` in-process with an
-// ordinary argument array, renders their results in plain language, and runs
-// the printed review command only after explicit consent. It adds no new
-// configuration format, default model, privacy claim or bypass: every fact the
-// bootstrap needs is still an explicit operator answer.
+// `trestle init` is the guided front end to the bootstrap. It collects answers,
+// calls `setup bootstrap init` and `check` in-process with an ordinary argument
+// array, shows their results in plain language, and runs the printed review
+// command only after explicit consent. Every fact the bootstrap needs comes
+// from an answer the operator gives.
 
 const (
 	initExitDone    = 0
