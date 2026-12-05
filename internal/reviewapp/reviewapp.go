@@ -143,8 +143,10 @@ type Review struct {
 	// Branch is the branch that held Head when the review ran, as text safe
 	// to show. It is empty for a review of no branch, and in older records.
 	Branch string `json:"branch,omitempty"`
-	// Kind is the kind of review: branch, last_commit or commits. It is
-	// empty in older records.
+	// Kind is the kind of review: branch, last_commit, commits, uncommitted
+	// or staged. It is empty in older records. For uncommitted and staged,
+	// Head is the commit built from the changes, which exists only while a
+	// step reads it.
 	Kind      string   `json:"review_kind,omitempty"`
 	Reviewers []string `json:"reviewers,omitempty"`
 	// Unfinished names reviewers that did not finish, with why.
@@ -309,6 +311,11 @@ const (
 	KindLastCommit = "last_commit"
 	// KindCommits is Base against Head.
 	KindCommits = "commits"
+	// KindUncommitted is HEAD against a commit built from the staged,
+	// unstaged and untracked changes, and KindStaged against one built from
+	// the staged changes only.
+	KindUncommitted = "uncommitted"
+	KindStaged      = "staged"
 )
 
 // ReviewRequest is what a front end asks for. Kind is the kind of review,

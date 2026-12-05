@@ -54,12 +54,15 @@ what to review, the same
   reason under it.
 - **This branch** is the branch against its merge base with the default branch.
 - **Last commit** is HEAD against its first parent.
+- **Uncommitted** is your staged, unstaged and untracked changes against HEAD,
+  as `trestle review --uncommitted` reviews them. It is listed only when you
+  have such changes.
 - **Two commits** is a base and a head you type. The head is HEAD when you leave
   it empty.
 
 A kind that cannot run now is dimmed with the reason, such as a branch with no
-commits since its merge base, and does not start. Uncommitted changes are never
-included.
+commits since its merge base, and does not start. The other kinds leave
+uncommitted changes out.
 
 | Key | Action |
 | --- | --- |

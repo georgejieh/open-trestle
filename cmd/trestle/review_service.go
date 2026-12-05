@@ -49,6 +49,7 @@ func serviceReview(ctx context.Context, checkout string, request reviewapp.Revie
 	options.format, options.checks, options.noChecks, options.modelChecks, options.note = "json", request.Checks == "run", request.Checks == "skip", request.ModelChecks, note
 	var document bytes.Buffer
 	latest := runLatestChange(ctx, latestReviewPrinter(ctx, notices, checkout), repo, options, &document, notices)
+	latest.uncommitted.remove()
 	result := reviewapp.Result{Code: latest.code, RecordID: latest.recordID}
 	if latest.outcome.view == nil {
 		notices.flush()
@@ -71,6 +72,10 @@ func reviewKindOptions(request reviewapp.ReviewRequest) (latestReviewOptions, st
 		options.branch = true
 	case reviewKindLastCommit:
 		options.lastCommit = true
+	case reviewKindUncommitted:
+		options.uncommitted = true
+	case reviewKindStaged:
+		options.staged = true
 	case reviewKindCommits:
 		options.base, options.head = strings.TrimSpace(request.Base), strings.TrimSpace(request.Head)
 		if options.base == "" {
