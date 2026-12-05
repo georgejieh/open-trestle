@@ -142,8 +142,9 @@ func AdvisoryDatabaseFile(folder, ecosystem string) string {
 	return filepath.Join(folder, "osv-scalibr", ecosystem, "all.zip")
 }
 
-// detectAdvisories checks the changed and dependent lock files.
-func detectAdvisories(_ repo, scope Scope) []Check {
+// detectAdvisories checks the changed and dependent lock files. It names no
+// source file, so the check is never reported as removed.
+func detectAdvisories(r repo, scope Scope) []detected {
 	files := selectFiles(scope, func(file string) bool {
 		_, ok := AdvisoryEcosystem(file)
 		return ok
@@ -151,8 +152,8 @@ func detectAdvisories(_ repo, scope Scope) []Check {
 	if len(files) == 0 {
 		return nil
 	}
-	return []Check{{Name: advisoryTool, Stack: AdvisoryStack, Tool: advisoryTool, Dir: ".", Args: advisoryArgs, Packages: files, FileFlag: "--lockfile=:",
-		Format: FormatAdvisories, Install: "install it from https://google.github.io/osv-scanner/installation/"}}
+	return r.found(AdvisoryStack, advisoryTool, []Check{{Name: advisoryTool, Stack: AdvisoryStack, Tool: advisoryTool, Dir: ".", Args: advisoryArgs, Packages: files, FileFlag: "--lockfile=:",
+		Format: FormatAdvisories, Install: "install it from https://google.github.io/osv-scanner/installation/"}}, r.mark(), nil)
 }
 
 // advisoryDatabase is the database folder for the ecosystems of files and
