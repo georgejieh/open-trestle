@@ -66,7 +66,7 @@ func fakeHost(t *testing.T) host {
 	if err := os.WriteFile(program, nil, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	return host{lookPath: func(string) (string, error) { return program, nil }, getenv: func(string) string { return "" }, home: t.TempDir()}
+	return host{lookPath: func(string) (string, error) { return program, nil }, getenv: func(string) string { return "" }, homes: []string{t.TempDir()}}
 }
 
 func goTrees(t *testing.T) (string, string) {
