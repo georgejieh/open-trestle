@@ -11,6 +11,15 @@ All notable changes to released versions of Open Trestle will be documented in t
   A name built at run time is recorded as dynamic, with no name. Each language declares the
   frameworks it recognises for each kind, or why it has none, and a fixture checks every one. See
   [syntax analysis](docs/syntax-analysis.md).
+- `trestle agent install claude|cursor|codex|gemini` adds a skill that has your coding agent run
+  `trestle review --uncommitted --format brief` when it finishes a task, read the exit status and
+  fix what the brief lists, for at most two rounds unless you ask for more. Claude Code gets
+  `~/.claude/skills/open-trestle-review/SKILL.md`, or the project's `.claude/skills` with
+  `--project`; Cursor gets `.cursor/rules/open-trestle.mdc`; Codex and Gemini CLI get a block to
+  paste into `AGENTS.md` or `GEMINI.md`. Install shows the file and asks first, never replaces a
+  file with other content (the new text goes beside it as `.new`), and
+  `trestle agent remove claude|cursor` deletes only a file with the text it wrote. See
+  [review skill for a coding agent](docs/agent-skill.md).
 - `trestle review --uncommitted` reviews your staged, unstaged and untracked changes against
   `HEAD`, and `--staged` only the staged ones. The changes are built into a commit in a private
   folder outside the repository, which is removed when the review ends; nothing is written into the
@@ -262,6 +271,11 @@ All notable changes to released versions of Open Trestle will be documented in t
   different reviewers worded differently now merge, and the other wordings stay listed under
   `also reported as:`. See
   [ranked findings](docs/local-model-review.md#ranked-findings-and-the-walkthrough).
+- A change that removes one of the repository's checks, for example by deleting the `test` script
+  from `package.json`, a module's `go.mod` or a linter's configuration, now says so. The checks are
+  detected on the base commit too, and one that head no longer has is listed first as a check that
+  did not run, with the file the change edited, added or deleted. It does not block the review. See
+  [repository checks](docs/repository-checks.md#what-runs).
 
 ## 0.1.0-alpha.1 - 2026-11-26
 

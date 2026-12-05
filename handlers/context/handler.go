@@ -487,7 +487,7 @@ const maximumBudgetFits = 3
 // the selection leaves a changed source out with reason packet_budget. A
 // packet whose excess is not less than its source text, or that is still
 // over after maximumBudgetFits, is returned as it is, and the route ceiling
-// check refuses it with the counts. The investigation pipeline keeps its
+// check refuses it with the counts. An investigation keeps its
 // fixed bounds.
 func (h *Handler) assembleAt(ctx context.Context, request controlplane.TaskExecutionRequest, readAt, createdAt time.Time) (contextAssembly, provider.Request, *artifact.Artifact, controlplane.RunFailure) {
 	budget := h.contextBudget()
@@ -740,7 +740,7 @@ func (h *Handler) assembleWithin(ctx context.Context, request controlplane.TaskE
 	if h.focus == nil && len(candidates) == 0 && !wholeFileRemoved {
 		return abstainAllOmitted()
 	}
-	// The investigation pipeline keeps the fixed bounds its own contract
+	// An investigation keeps the fixed bounds its own contract
 	// checks; every other packet fits the bound budget.
 	budget := h.contextBudget()
 	limits, err := review.NewContextLimits(maxSourceBytes, uint8(min(50, memoryItems)))
@@ -906,7 +906,7 @@ func (h *Handler) assembleWithin(ctx context.Context, request controlplane.TaskE
 	}
 	// Deterministic evidence first: pattern hygiene and the stated intent are
 	// data in the packet, never instructions, and neither changes the selected
-	// sources. The investigation pipeline builds its own context and gets
+	// sources. An investigation builds its own context and gets
 	// neither.
 	if h.pipeline == nil {
 		report, hygieneFailure := h.patternHygieneReport(ctx, request.Plan().Scope(), readAt, base, change, contents, &expires)

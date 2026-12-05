@@ -33,7 +33,7 @@ refused, or when the repository checks proved a test regression. See
 
 `--exit-code-policy` changes only the process exit status. The result, its
 `status`, its `ci_disposition` and `comprehensive_clearance: false` are the same
-under every policy, so exit `0` is only a pipeline decision.
+under every policy, so exit `0` is only a decision about the CI step.
 
 | Policy | Exit `0` when | Otherwise |
 | --- | --- | --- |
@@ -95,6 +95,7 @@ The first review inside `trestle init` uses these codes, not the table for
 | --- | --- |
 | `trestle keys`, `list` | `0`; `1` when the credential folder cannot be found. |
 | `trestle keys set` | `0` saved; `4` OpenRouter refused the key, nothing saved; `2` no usable key was given or the name is not an `OPEN_TRESTLE_PROVIDER_` variable; `1` hidden input is unavailable, or the key could not be saved. |
+| `trestle agent install`, `remove` | `0` written, printed, removed or nothing to change, also when you answered no or a changed file was left; `2` a usage error, no Git checkout where one is needed, or no terminal to confirm and no `--yes`; `1` a file cannot be read, written or removed. |
 | `trestle keys remove` | `0`; `2` for a bad name; `1` when the key could not be removed. |
 | `trestle usage`, `set`, `clear` | `0`; `2` for a bad flag or value; `1` when the usage folder cannot be found or used. |
 | `trestle doctor` | `0` when nothing needs fixing (rows marked `…` or `–` do not count); `1` when a row is marked `✗`; `2` for a bad flag. |

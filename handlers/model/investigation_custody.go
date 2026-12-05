@@ -303,7 +303,7 @@ func (c *Investigation) contextArtifact(value review.InvestigationGenerationCont
 
 // readInitial rereads every initial head source from the protected head
 // snapshot. Removed base lines are not in the head snapshot: their custody is
-// the analysis record the pipeline matched at assembly, so they are held as
+// the analysis record matched when the context was assembled, so they are held as
 // validated candidates without a head read and never charge the scan budget.
 func (c *Investigation) readInitial(ctx context.Context) error {
 	files := []string{}

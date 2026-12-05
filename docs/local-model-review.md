@@ -54,7 +54,7 @@ Write each flag and its value as two separate words. The command refuses repeate
 
 The result is a single document on standard output. Read its `status`, `ci_disposition`, `run_status`, `limitations` and `diagnostics` fields together:
 
-- A successful run means that the pipeline finished, not that the repository is clear.
+- A successful run means that the review finished, not that the repository is clear.
 - Verified findings give `ci_disposition: blocked`, except in an [advisory](#advisory-results) run, which gives `inconclusive`.
 - No candidates, incomplete evidence and an abstention all give `inconclusive`.
 - A test regression proved by the [repository checks](repository-checks.md) gives `blocked`, whatever the models did (see [check regressions](#check-regressions)).
@@ -272,7 +272,7 @@ Dispatch refuses an approved reservation that is below the larger of two values,
 
 Route planning counts the same `response_format` bytes, which are deterministic from the pinned schema, whenever the candidate routes of a planning step include a connection with this option. The generation and verification route authorizers, the local generation route plan and each investigation turn reserve the payload, the system channel and the schema framing, so `estimated_input_tokens` does not need to include that margin. A step reserves once for all of its candidate routes, so a route without the option that is planned in the same step is reserved the same way. An investigation decides per role, from the pinned generation route and from the verification routes.
 
-Such an authorizer binds `input_transport: local_structured_output` into its identity, and such an investigation binds the transports of its roles into the route owner and pipeline profile identities. The estimate is conservative byte accounting, not exact tokenization, so set a justified reservation that fits the approved context capacity of the route. No budget is increased after authorization.
+Such an authorizer binds `input_transport: local_structured_output` into its identity, and such an investigation binds the transports of its two roles into its investigation profile identity, and its route owner records the bytes each turn reserved. The estimate is conservative byte accounting, not exact tokenization, so set a justified reservation that fits the approved context capacity of the route. No budget is increased after authorization.
 
 The command does not assume that a server supports these schema keywords. When a server rejects a request that carries the schema (HTTP 400 or 422), the command sends the request once more without `response_format`. It does not simplify the schema. The checks on candidate coverage, evidence, usage, tool calls and authorization are unchanged.
 

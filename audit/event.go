@@ -133,30 +133,18 @@ func deriveReviewScopeIdentity(scope ReviewScope) string {
 // EventKind identifies one content-free review runtime audit transition.
 type EventKind uint8
 
+// The values are fixed. Gaps are numbers that no event kind uses.
 const (
-	EventRouteSelected EventKind = iota + 1
-	EventRouteAttemptClaimed
-	EventRouteDispatchCompleted
-	EventRouteCostReconciled
-	_ // retired, never recorded
-	_ // retired, never recorded
-	_ // retired, never recorded
-	_ // retired, never recorded
-	_ // retired, never recorded
-	_ // retired, never recorded
-	_ // retired, never recorded
-	_ // retired, never recorded
-	_ // retired, never recorded
-	EventPublicationClaimed
-	_ // retired, never recorded
-	EventPublicationCompleted
-	_ // retired, never recorded
-	EventReviewSnapshotBound
-	_ // retired, never recorded
-	_ // retired, never recorded
-	EventInvestigationToolClaimed
-	EventInvestigationToolCompleted
-	EventGenerationRejected
+	EventRouteSelected              EventKind = 1
+	EventRouteAttemptClaimed        EventKind = 2
+	EventRouteDispatchCompleted     EventKind = 3
+	EventRouteCostReconciled        EventKind = 4
+	EventPublicationClaimed         EventKind = 14
+	EventPublicationCompleted       EventKind = 16
+	EventReviewSnapshotBound        EventKind = 18
+	EventInvestigationToolClaimed   EventKind = 21
+	EventInvestigationToolCompleted EventKind = 22
+	EventGenerationRejected         EventKind = 23
 )
 
 func (k EventKind) String() string {
