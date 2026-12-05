@@ -249,3 +249,66 @@ func TestResolveNeverShowsTheHomeFolder(t *testing.T) {
 		t.Fatalf("read-only %v", chain.readOnly)
 	}
 }
+
+// A tool in the home folder's bin folder, found under another spelling of
+// the home folder, shows only that bin folder, once.
+func TestResolveNeverShowsTheHomeFolderUnderAnotherSpelling(t *testing.T) {
+	one, other := sameFolderTwice(t)
+	homeInfo, err := os.Stat(one)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, spellings := range [][2]string{{one, other}, {other, one}} {
+		home, alias := spellings[0], spellings[1]
+		located := filepath.Join(alias, "bin", "node")
+		if err := os.MkdirAll(filepath.Dir(located), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(located, nil, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		machine := host{home: home, getenv: func(string) string { return "" }, lookPath: func(string) (string, error) { return located, nil }}
+		_, chain, err := machine.resolve(Check{Tool: "node", Stack: "node"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, root := range chain.readOnly {
+			if info, err := os.Stat(root); err == nil && os.SameFile(homeInfo, info) {
+				t.Fatalf("home %s is shown as %s", home, root)
+			}
+		}
+		if len(chain.readOnly) != 1 {
+			t.Fatalf("home %s, read-only %v, want only the bin folder once", home, chain.readOnly)
+		}
+	}
+}
+
+// sameFolderTwice returns two spellings of one new folder: on Windows the
+// temporary folder's short and long names, skipping when it has only one,
+// and elsewhere a symbolic link and its target.
+func sameFolderTwice(t *testing.T) (string, string) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		folder := t.TempDir()
+		long, err := filepath.EvalSymlinks(folder)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if long == folder {
+			t.Skip("the temporary folder has only one spelling here")
+		}
+		return folder, long
+	}
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	target, link := filepath.Join(base, "target"), filepath.Join(base, "link")
+	if err := os.Mkdir(target, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	return link, target
+}

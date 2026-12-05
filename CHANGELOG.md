@@ -242,6 +242,11 @@ All notable changes to released versions of Open Trestle will be documented in t
   different reviewers worded differently now merge, and the other wordings stay listed under
   `also reported as:`. See
   [ranked findings](docs/local-model-review.md#ranked-findings-and-the-walkthrough).
+- Repository checks no longer show the home folder to the sandbox when a toolchain inside it is
+  found under another spelling of the home folder, such as a Windows short name, a junction or a
+  symbolic link. Folders are compared on disk, not by how their paths are written. A check
+  whose toolchain folder cannot be compared with the home folder, or that runs while the home
+  folder is unknown, reports that it could not run.
 
 ## 0.1.0-alpha.1 - 2026-11-26
 

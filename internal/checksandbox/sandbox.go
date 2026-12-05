@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -184,18 +185,67 @@ func (spec Spec) validate() error {
 }
 
 // refuseHome refuses a read-only path that would show the whole home
-// folder; a toolchain or cache inside it is fine.
+// folder, or that cannot be compared with it; a toolchain or cache inside
+// it is fine.
 func refuseHome(paths []string) error {
-	home, err := os.UserHomeDir()
-	if err != nil {
+	if len(paths) == 0 {
 		return nil
 	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return unavailable("the home folder is unknown, so the toolchain folders cannot be checked against it")
+	}
 	for _, path := range paths {
-		if within(path, home) {
+		shows, err := Encloses(path, home)
+		if err != nil {
+			return unavailable("%s could not be compared with the home folder (%v)", path, err)
+		}
+		if shows {
 			return unavailable("%s would show the whole home folder", path)
 		}
 	}
 	return nil
+}
+
+// Encloses reports whether folder is path or one of its ancestors. It
+// compares the folders on disk as well as their spellings, so a short
+// name, a difference in case, a symbolic link or a junction does not hide
+// that two paths name the same folder. Where path does not exist, its
+// nearest existing ancestor stands in for it. An error means an existing
+// folder could not be compared.
+func Encloses(folder, path string) (bool, error) {
+	if within(folder, path) {
+		return true, nil
+	}
+	outer, err := os.Stat(folder)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	resolved, err := filepath.EvalSymlinks(path)
+	for errors.Is(err, fs.ErrNotExist) && filepath.Dir(path) != path {
+		path = filepath.Dir(path)
+		resolved, err = filepath.EvalSymlinks(path)
+	}
+	if err != nil {
+		return false, err
+	}
+	for {
+		inner, err := os.Stat(resolved)
+		if err != nil {
+			return false, err
+		}
+		if os.SameFile(outer, inner) {
+			return true, nil
+		}
+		parent := filepath.Dir(resolved)
+		if parent == resolved {
+			return false, nil
+		}
+		resolved = parent
+	}
 }
 
 // within reports whether path is base or lies inside it.

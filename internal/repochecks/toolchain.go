@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+
+	"github.com/georgejieh/open-trestle/internal/checksandbox"
 )
 
 // toolchain is what a check needs from the host: where its programs are,
@@ -61,7 +63,7 @@ func (h host) resolve(check Check) (string, toolchain, error) {
 			chain.env = append(chain.env, "GOFLAGS=-mod=mod")
 		}
 		if cache := h.goModuleCache(); cache != "" {
-			chain.readOnly = append(chain.readOnly, cache)
+			chain.show(cache)
 			chain.env = append(chain.env, "GOMODCACHE="+cache)
 		}
 	case "node":
@@ -72,10 +74,10 @@ func (h host) resolve(check Check) (string, toolchain, error) {
 	case "rust":
 		chain.env = []string{"CARGO_HOME=$HOME/.cargo", "CARGO_TARGET_DIR=$TMPDIR/target", "CARGO_NET_OFFLINE=true"}
 		if rustup := h.getenv("RUSTUP_HOME"); rustup != "" {
-			chain.readOnly = append(chain.readOnly, rustup)
+			chain.show(rustup)
 			chain.env = append(chain.env, "RUSTUP_HOME="+rustup)
 		} else if rustup := filepath.Join(h.home, ".rustup"); h.home != "" && isDir(rustup) {
-			chain.readOnly = append(chain.readOnly, rustup)
+			chain.show(rustup)
 			chain.env = append(chain.env, "RUSTUP_HOME="+rustup)
 		}
 	case "csharp":
@@ -86,7 +88,7 @@ func (h host) resolve(check Check) (string, toolchain, error) {
 		chain.env = []string{"JAVA_TOOL_OPTIONS=-Duser.home=$HOME", "GRADLE_USER_HOME=$HOME/.gradle"}
 		if java := h.getenv("JAVA_HOME"); filepath.IsAbs(java) && isDir(java) {
 			chain.path = append(chain.path, filepath.Join(java, "bin"))
-			chain.readOnly = append(chain.readOnly, java)
+			chain.show(java)
 			chain.env = append(chain.env, "JAVA_HOME="+java)
 		}
 	case "php":
@@ -100,11 +102,28 @@ func (h host) resolve(check Check) (string, toolchain, error) {
 func (chain *toolchain) add(h host, located, target string) {
 	bin := filepath.Dir(located)
 	chain.path = append(chain.path, bin)
-	for _, root := range []string{h.toolchainRoot(bin), h.toolchainRoot(filepath.Dir(target))} {
-		if !slices.Contains(chain.readOnly, root) {
-			chain.readOnly = append(chain.readOnly, root)
-		}
+	chain.show(h.toolchainRoot(bin))
+	chain.show(h.toolchainRoot(filepath.Dir(target)))
+}
+
+// show adds folder to the read-only folders unless one of them is the same
+// folder under another spelling.
+func (chain *toolchain) show(folder string) {
+	if !slices.ContainsFunc(chain.readOnly, func(shown string) bool { return sameFolder(shown, folder) }) {
+		chain.readOnly = append(chain.readOnly, folder)
 	}
+}
+
+func sameFolder(a, b string) bool {
+	if filepath.Clean(a) == filepath.Clean(b) {
+		return true
+	}
+	first, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	second, err := os.Stat(b)
+	return err == nil && os.SameFile(first, second)
 }
 
 // toolchainRoot is the folder above a bin folder, unless that would be the
@@ -145,15 +164,27 @@ func (h host) find(tool string) (string, string, string, error) {
 	return "", "", "", errNotInstalled
 }
 
+// safeRoot reports whether folder is neither the home folder, a folder that
+// holds it, nor a folder directly inside it, under any spelling of either.
+// When that cannot be told, it is not safe.
 func (h host) safeRoot(folder string) bool {
 	if h.home == "" {
-		return true
+		return false
 	}
-	relative, err := filepath.Rel(h.home, folder)
-	if err != nil || !filepath.IsLocal(relative) {
-		return relative != "."
+	resolved, err := filepath.EvalSymlinks(folder)
+	if err != nil {
+		return false
 	}
-	return filepath.Dir(relative) != "."
+	encloses := func(outer, inner string) bool {
+		holds, err := checksandbox.Encloses(outer, inner)
+		return holds || err != nil
+	}
+	for _, each := range []string{folder, resolved} {
+		if encloses(each, h.home) || encloses(h.home, each) && encloses(filepath.Dir(each), h.home) {
+			return false
+		}
+	}
+	return true
 }
 
 // goModuleCache is the host's existing module cache, or "".
