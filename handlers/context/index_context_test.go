@@ -396,7 +396,7 @@ func TestIndexContextListsTheItemsItLeavesOut(t *testing.T) {
 		},
 		StageOmitted: map[review.ContextStage]int{review.ContextStageRelatedTest: 2},
 	}
-	fit, failure := fitIndexContext(plan, contents, scope, nil, nil, len("func A() {}\n"), 8, 8)
+	fit, failure := fitIndexContext(plan, contents, scope, nil, len("func A() {}\n"), 8, 8)
 	if failure != 0 || len(fit.sources) != 1 {
 		t.Fatalf("fit failure=%d sources=%d", failure, len(fit.sources))
 	}

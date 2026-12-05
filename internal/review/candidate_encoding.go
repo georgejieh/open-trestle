@@ -26,6 +26,9 @@ type encodedCandidateBatchWire struct {
 	// RepositoryContextOmitted counts v2 proposals dropped for naming a
 	// repository_context source; omitted when zero.
 	RepositoryContextOmitted uint8 `json:"repository_context_anchor_omitted,omitempty"`
+	// NotReviewedOmitted counts v2 proposals dropped for naming a
+	// not_reviewed source; omitted when zero.
+	NotReviewedOmitted uint8 `json:"not_reviewed_anchor_omitted,omitempty"`
 }
 
 type encodedCandidateFindingWire struct {
@@ -158,7 +161,7 @@ func ParseEncodedCandidateBatch(encoded []byte) (CandidateBatch, error) {
 	batch := CandidateBatch{
 		identity: wire.Identity, responseIdentity: wire.ResponseIdentity,
 		snapshotIdentity: wire.SnapshotIdentity, findings: findings, categorized: wire.SchemaVersion == 2, sided: wire.SchemaVersion == 3,
-		repositoryContextOmitted: wire.RepositoryContextOmitted,
+		repositoryContextOmitted: wire.RepositoryContextOmitted, notReviewedOmitted: wire.NotReviewedOmitted,
 	}
 	if err := batch.Validate(); err != nil {
 		return CandidateBatch{}, ErrInvalidCandidateBatchEncoding
@@ -215,6 +218,6 @@ func encodedCandidateBatchWireValue(batch CandidateBatch) encodedCandidateBatchW
 		Contract: "open-trestle/candidate-batch", SchemaVersion: candidateBatchEncodingVersion(batch),
 		Identity: batch.Identity(), ResponseIdentity: batch.ResponseIdentity(),
 		SnapshotIdentity: batch.SnapshotIdentity(), Findings: findings,
-		RepositoryContextOmitted: batch.repositoryContextOmitted,
+		RepositoryContextOmitted: batch.repositoryContextOmitted, NotReviewedOmitted: batch.notReviewedOmitted,
 	}
 }

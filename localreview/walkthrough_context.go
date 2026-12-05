@@ -347,7 +347,7 @@ func contextText(w *WalkthroughContext) []string {
 			} else {
 				noun += plural(omitted.Count)
 			}
-			parts = append(parts, fmt.Sprintf("%d %s (%s)", omitted.Count, noun, contextReasonText(omitted.Reason)))
+			parts = append(parts, fmt.Sprintf("%d %s (%s)", omitted.Count, noun, strings.ReplaceAll(omitted.Reason, "_", " ")))
 		}
 		line += "; left out: " + strings.Join(parts, ", ")
 	}
@@ -359,14 +359,6 @@ func contextText(w *WalkthroughContext) []string {
 		lines = append(lines, "checks the repository's CI enforces: "+strings.Join(w.Checks, ", "))
 	}
 	return lines
-}
-
-// contextReasonText words why index context was left out.
-func contextReasonText(reason string) string {
-	if reason == review.ContextOmittedPathFilter {
-		return "excluded by " + ReviewConfigPath
-	}
-	return strings.ReplaceAll(reason, "_", " ")
 }
 
 // codebaseLeftOutWords and codebaseCauseWords word why codebase facts were

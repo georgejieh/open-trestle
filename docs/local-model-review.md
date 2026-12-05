@@ -561,7 +561,7 @@ Non-Go hunks that are valid UTF-8 are sent as changed hunks, with semantic analy
 The walkthrough is built from the artifacts that the run recorded. It has four parts:
 
 1. What was verified (`walkthrough.verified`): the secret scan (requests, bytes and matches), the static checks, style detection, the semantic-impact summary, the context the review saw, the codebase facts it sent, the repository check outcomes, [pattern hygiene](#pattern-hygiene), the verifier counts and independence, and the [token summary](#token-usage) (`walkthrough.verified.tokens`).
-2. A summary of the change for each file (`walkthrough.files`): the change kind, the added and removed line counts and, for Go files, the added, removed and changed declarations. A file that a `paths.exclude` glob of the [review config](config.md) left out of the review has `excluded_by`, the glob that matched it, and `walkthrough.files_excluded` counts those files. The text output marks such a file `not reviewed: excluded by .trestle/config.yaml`.
+2. A summary of the change for each file (`walkthrough.files`): the change kind, the added and removed line counts and, for Go files, the added, removed and changed declarations. A file that a `paths.exclude` glob of the [review config](config.md) left out of the review has `excluded_by`, the glob that matched it, and `walkthrough.files_excluded` counts those files. The text output marks such a file `not reviewed: excluded by .trestle/config.yaml`. `walkthrough.candidates_excluded` counts the model's candidate findings dropped because they were located in a file the globs match.
 3. Missing verification (`walkthrough.missing_verification`): the added or changed functions outside test files that no test file references, with dependents matched by name. This part is informational and does not change the status, the CI disposition or the exit code.
 4. The stated intent (`walkthrough.stated_intent`): the commit subjects of the range, labeled `author_stated_unverified`, and the [reviewer note](#the-reviewer-note) as `note` when you gave one, on one line. Text output quotes each subject and the note (`your note (unverified): "..."`), and Markdown puts each in a code span.
 
@@ -861,4 +861,5 @@ Other optional counts give advisory accounting of the repository context without
 
 - `instruction_context_omitted`: base-tree instruction files and project intent documents that were not supplied.
 - `repository_context_anchor_candidates_omitted`: model candidates dropped because they were located in an instruction file or intent document instead of in reviewed code.
+- `excluded_path_candidates_omitted`: model candidates dropped because they were located in a file that a `paths.exclude` glob of the [review config](config.md#excluded-files) matches.
 - `agent_configuration_sources` and `instruction_like_sources`: generation context sources flagged as repository AI material or instruction-like text.

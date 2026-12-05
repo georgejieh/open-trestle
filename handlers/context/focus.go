@@ -128,15 +128,14 @@ func (f findingFocus) missing(sources []review.ContextSource) []string {
 	})
 }
 
-// cited binds the items of the review's own plan whose sources are missing,
-// except those in a file that filtered reports.
-func (f findingFocus) cited(plan review.ContextPlan, missing []string, contents map[string][]byte, scope memorycore.Scope, filtered func(string) bool) (indexContextFit, controlplane.RunFailure) {
+// cited binds the items of the review's own plan whose sources are missing.
+func (f findingFocus) cited(plan review.ContextPlan, missing []string, contents map[string][]byte, scope memorycore.Scope) (indexContextFit, controlplane.RunFailure) {
 	fit := indexContextFit{}
 	for _, item := range plan.Items {
 		content := contents[item.Path]
 		end := min(item.EndLine, lineCount(content))
 		slice, ok := physicalLineSlice(content, item.StartLine, end)
-		if !ok || !indexStage(item.Stage) || !scope.AllowsPath(item.Path) || filtered(item.Path) || !isFallbackText(slice) || len(slice) > maximumContextSourceBytes {
+		if !ok || !indexStage(item.Stage) || !scope.AllowsPath(item.Path) || !isFallbackText(slice) || len(slice) > maximumContextSourceBytes {
 			continue
 		}
 		source, failure := bindIndexSource(item, content, slice, end)
@@ -257,7 +256,10 @@ func (h *Handler) focusedSources(ctx context.Context, scope audit.ReviewScope, a
 		if failure != 0 {
 			return out, failure
 		}
-		cited, failure := h.focus.cited(plan, missing, contents, memoryScope, h.filtered)
+		cited, failure := h.focus.cited(plan, missing, contents, memoryScope)
+		if failure == 0 {
+			failure = h.markNotReviewed(cited.sources)
+		}
 		if failure != 0 {
 			return out, failure
 		}

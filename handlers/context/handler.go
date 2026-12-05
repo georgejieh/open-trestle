@@ -581,11 +581,15 @@ func (h *Handler) assembleWithin(ctx context.Context, request controlplane.TaskE
 		return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureInvalidInput
 	}
 	queries, items, removedLines := memoryResult.Queries(), analysis.Items(), analysis.RemovedLines()
-	// seeds are the changed files a focused packet is planned for.
+	// seeds are the changed files a focused packet, or a review whose path
+	// filters leave out a changed file, is planned for.
 	var seeds []string
+	filteredOut := false
 	if h.focus != nil {
 		items, removedLines = h.focus.items(items, removedLines)
 		seeds = h.focus.seeds(items, removedLines)
+	} else {
+		seeds, filteredOut = h.reviewedSeeds(items, removedLines)
 	}
 	if len(queries) == 0 && !h.packetOnly {
 		return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailurePolicy
@@ -827,7 +831,7 @@ func (h *Handler) assembleWithin(ctx context.Context, request controlplane.TaskE
 	// this handler already loaded.
 	if !plans.planned {
 		plans.plan, plans.expires = review.UnavailableContextPlan(review.ContextIndexUnavailable), expires
-		if h.focus == nil || len(seeds) > 0 {
+		if h.focus == nil && !filteredOut || len(seeds) > 0 {
 			plans.plan, plans.failure = h.indexContextPlan(ctx, change.Repository(), change.BaseRevision(), change.HeadRevision(), seeds)
 			if plans.failure == 0 && plans.plan.State != review.ContextIndexUsed {
 				plans.plan, plans.failure = h.boundedSnapshotContextPlan(ctx, request.Plan().Scope(), readAt, base, change, seeds, contents, &plans.expires)
@@ -858,7 +862,10 @@ func (h *Handler) assembleWithin(ctx context.Context, request controlplane.TaskE
 	var fit indexContextFit
 	{
 		free := int(limits.MaxSourceBytes()) - int(selection.SelectedBytes()) - intent.TextBytes() - codebase.Bytes()
-		fit, planFailure = fitIndexContext(plan, contents, memoryScope, h.filtered, selection.SelectedSources(), free, review.MaxSelectedContextSources-selection.SelectedCount(), maximumContextCandidates-len(candidates))
+		fit, planFailure = fitIndexContext(plan, contents, memoryScope, selection.SelectedSources(), free, review.MaxSelectedContextSources-selection.SelectedCount(), maximumContextCandidates-len(candidates))
+		if planFailure == 0 {
+			planFailure = h.markNotReviewed(fit.sources)
+		}
 		if planFailure != 0 {
 			return contextAssembly{}, provider.Request{}, nil, planFailure
 		}

@@ -36,20 +36,30 @@ When the config sets `instructions`, or `intent.linked_issues` other than
 
 ## Excluded files
 
-A changed file that a `paths.exclude` glob matches is not sent to the models,
-and the codebase facts do not list it among the changed files. No file the
-globs match, changed or not, is sent as context either: the definitions,
-callers, tests and map entries the repository index would add from it are left
-out. Other files that call or name it are still sent. The review records it as left out, with the reason `path_filter`,
-and shows it wherever it shows what it left out:
+A changed file that a `paths.exclude` glob matches is not reviewed: its changes
+are not sent to the models as changes to review, and the codebase facts do not
+list it among the changed files. When a
+reviewed change depends on it, for example by calling a function it defines,
+the review can send that part of it as context, read at the reviewed head, on
+the same terms as any other file: no priority and no extra budget. The same
+holds for an unchanged file that a glob matches.
+
+Findings are never reported in an excluded file, changed or not. Context from
+one is marked `not_reviewed`, the models are told not to report defects in it,
+and a candidate finding located in it is dropped. A finding in a reviewed file
+can still cite it as evidence. The review counts the dropped candidates:
+`file: 1 candidate finding dropped: located in files excluded by .trestle/config.yaml`
+in the walkthrough, and `walkthrough.candidates_excluded` and
+`excluded_path_candidates_omitted` in the JSON result.
+
+The review records an excluded changed file as left out, with the reason
+`path_filter`, and shows it wherever it shows what it left out:
 
 - On standard error before the review starts:
   `paths.exclude in .trestle/config.yaml leaves out 2 changed files: docs/generated/api.md, docs/generated/cli.md.`
 - In the walkthrough of the text and Markdown output:
   `file: docs/generated/api.md modified +3 -1; not reviewed: excluded by .trestle/config.yaml (docs/generated/**)`,
   and a count, `file: 2 changed files not reviewed: excluded by .trestle/config.yaml`.
-  Index context left out of the file is counted in the context line, as in
-  `left out: 1 definition (excluded by .trestle/config.yaml)`.
 - In the JSON result, as `excluded_by` on the file in `walkthrough.files` and
   the count `walkthrough.files_excluded`.
 - In the [terminal app](terminal-app.md) and the [web UI](web-ui.md), under

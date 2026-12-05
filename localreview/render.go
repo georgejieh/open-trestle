@@ -248,6 +248,10 @@ func excludedFilesText(count int) string {
 	return fmt.Sprintf("%d changed file%s not reviewed: excluded by %s", count, plural(count), ReviewConfigPath)
 }
 
+func excludedCandidatesText(count int) string {
+	return fmt.Sprintf("%d candidate finding%s dropped: located in files excluded by %s", count, plural(count), ReviewConfigPath)
+}
+
 func missingVerificationText(note MissingVerification, code func(string) string) string {
 	change := "changed"
 	if note.Change == "added" {
@@ -305,6 +309,9 @@ func walkthroughText(w *Walkthrough, set *setScanCounts) []string {
 	}
 	if w.FilesExcluded > 0 {
 		lines = append(lines, "file: "+excludedFilesText(w.FilesExcluded)+"\n")
+	}
+	if w.CandidatesExcluded > 0 {
+		lines = append(lines, "file: "+excludedCandidatesText(w.CandidatesExcluded)+"\n")
 	}
 	for _, note := range w.MissingVerification {
 		lines = append(lines, "missing verification: "+missingVerificationText(note, plain)+"\n")
@@ -553,6 +560,9 @@ func walkthroughMarkdown(w *Walkthrough, set *setScanCounts) string {
 		}
 		if w.FilesExcluded > 0 {
 			buffer.WriteString("- " + MarkdownText(excludedFilesText(w.FilesExcluded)) + ".\n")
+		}
+		if w.CandidatesExcluded > 0 {
+			buffer.WriteString("- " + MarkdownText(excludedCandidatesText(w.CandidatesExcluded)) + ".\n")
 		}
 	}
 	if len(w.MissingVerification) > 0 || w.MissingVerificationNotListed > 0 {

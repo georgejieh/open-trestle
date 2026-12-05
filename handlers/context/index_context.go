@@ -43,9 +43,8 @@ type indexContextFit struct {
 // fitIndexContext binds the plan's items in priority order, by stage and
 // then rank, into the bytes and source slots the selected sources left. An
 // item that does not fit is left out with its reason and a later, smaller
-// item may still fit. An item in a file that filtered reports is left out
-// with path_filter; filtered may be nil.
-func fitIndexContext(plan review.ContextPlan, contents map[string][]byte, scope memorycore.Scope, filtered func(string) bool, existing []review.ContextSource, freeBytes, freeSources, freeCandidates int) (indexContextFit, controlplane.RunFailure) {
+// item may still fit.
+func fitIndexContext(plan review.ContextPlan, contents map[string][]byte, scope memorycore.Scope, existing []review.ContextSource, freeBytes, freeSources, freeCandidates int) (indexContextFit, controlplane.RunFailure) {
 	fit := indexContextFit{}
 	omit := func(stage review.ContextStage, reason string, count int) {
 		fit.omitted = append(fit.omitted, review.ContextManifestOmission{Stage: stage, Reason: reason, Count: count})
@@ -81,10 +80,6 @@ func fitIndexContext(plan review.ContextPlan, contents map[string][]byte, scope 
 		}
 		if !scope.AllowsPath(item.Path) {
 			omitItem(item, review.ContextOmittedPath)
-			continue
-		}
-		if filtered != nil && filtered(item.Path) {
-			omitItem(item, review.ContextOmittedPathFilter)
 			continue
 		}
 		if slices.ContainsFunc(shown[item.Path], func(r [2]int) bool { return r[0] <= start && end <= r[1] }) {

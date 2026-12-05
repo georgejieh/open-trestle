@@ -16,10 +16,14 @@ All notable changes to released versions of Open Trestle will be documented in t
   edits the file. `trestle config check [--file PATH | --ref REF]` checks a config and prints what it
   sets, with the changed files of the branch each glob matches. See [the review config](docs/config.md).
 - `paths.exclude` in `.trestle/config.yaml` leaves the changed files its globs match out of the
-  review, in every language. Nothing of such a file is sent: its changes, its removed lines and
-  the index context from it are left out, and the codebase facts do not list it. Each one is
-  recorded as an omission with the reason `path_filter`, and the review lists it on standard error, in the walkthrough as `not reviewed:
-  excluded by .trestle/config.yaml`, in the JSON result as `excluded_by` and
+  review, in every language: their changes and removed lines are not sent for review, and the
+  codebase facts do not list them among the changed files. A matched file, changed or not, can
+  still be sent as context of a reviewed change that depends on it, read at head. Findings are never
+  reported in an excluded file: such context is marked `not_reviewed`, and a candidate finding
+  located in it is dropped and counted in the walkthrough and in the JSON result as
+  `excluded_path_candidates_omitted`. Each excluded changed file is recorded as an omission with
+  the reason `path_filter`, and the review lists it on standard error, in the walkthrough as
+  `not reviewed: excluded by .trestle/config.yaml`, in the JSON result as `excluded_by` and
   `walkthrough.files_excluded`, and in the terminal app and the web UI. CI and pre-commit
   configuration, the files under `.github/` and `.trestle/`, instruction files, dependency manifests
   and lock files, Dockerfiles and key and env files are always reviewed: a glob that covers one at

@@ -93,6 +93,10 @@ type resultWire struct {
 	// because they were located in repository instruction context rather than
 	// reviewed code. Omitted when zero.
 	RepositoryContextAnchorOmitted int `json:"repository_context_anchor_candidates_omitted,omitempty"`
+	// ExcludedPathAnchorOmitted counts model proposals dropped at admission
+	// because they were located in a file the review config excludes.
+	// Omitted when zero.
+	ExcludedPathAnchorOmitted int `json:"excluded_path_candidates_omitted,omitempty"`
 	// AgentConfigurationSources counts generation-context sources whose path
 	// names repository AI material (agent instruction files, skills, prompts,
 	// agent tool configuration). InstructionLikeSources counts sources whose
@@ -135,6 +139,7 @@ type resultWire struct {
 const (
 	instructionContextOmittedLimitation      = "instruction_context_omitted"
 	repositoryContextAnchorOmittedLimitation = "repository_context_anchor_candidates_omitted"
+	excludedPathAnchorOmittedLimitation      = "excluded_path_candidates_omitted"
 )
 
 // findingGuidanceWire carries one verified finding's advisory category and
@@ -711,6 +716,10 @@ func (s *Session) readResult(ctx context.Context, p runtimecatalog.PreparedRevie
 				w.RepositoryContextAnchorOmitted = dropped
 				w.Limitations = append(w.Limitations, repositoryContextAnchorOmittedLimitation)
 			}
+			if dropped := generation.Candidates().NotReviewedAnchorOmittedCount(); dropped > 0 {
+				w.ExcludedPathAnchorOmitted, walk.excludedCandidates = dropped, dropped
+				w.Limitations = append(w.Limitations, excludedPathAnchorOmittedLimitation)
+			}
 			execution := generation.RouteExecution()
 			recorded[execution.Authorization().Identity()] = recordedAttempt{execution.Outcome().Usage(), execution.Reconciliation().ActualCost(), tokenStageGeneration}
 		}
@@ -1013,6 +1022,10 @@ func RenderResultWithOptions(writer io.Writer, r Result, options RenderOptions) 
 	}
 	if r.wire.RepositoryContextAnchorOmitted > 0 {
 		fmt.Fprintf(&buffer, "candidates omitted: %d located in repository instruction context\n", r.wire.RepositoryContextAnchorOmitted)
+	}
+	// The walkthrough shows this count when there is one.
+	if r.wire.ExcludedPathAnchorOmitted > 0 && report.Walkthrough == nil {
+		fmt.Fprintf(&buffer, "candidates omitted: %d located in files excluded by %s\n", r.wire.ExcludedPathAnchorOmitted, ReviewConfigPath)
 	}
 	if r.wire.AgentConfigurationSources > 0 || r.wire.InstructionLikeSources > 0 {
 		// Reviewed AI material is untrusted data and is reviewed as code.

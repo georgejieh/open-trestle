@@ -56,6 +56,9 @@ type Walkthrough struct {
 	// FilesExcluded counts the changed files the review config left out of
 	// the review, listed or not.
 	FilesExcluded int `json:"files_excluded,omitempty"`
+	// CandidatesExcluded counts the model's candidate findings dropped
+	// because they were located in a file the review config excludes.
+	CandidatesExcluded int `json:"candidates_excluded,omitempty"`
 	// MissingVerification lists changed functions and methods that no test
 	// file references. It is an informational class, never a defect, and
 	// never changes the result's status or CI disposition.
@@ -249,8 +252,10 @@ type walkthroughInputs struct {
 	receipts     []string // sanitized egress receipt artifact identities
 	verifier     *WalkthroughVerifier
 	receiptError bool
-	// filters are the run's paths.exclude globs.
-	filters []string
+	// filters are the run's paths.exclude globs; excludedCandidates counts
+	// the candidate findings dropped for being located in a file they match.
+	filters            []string
+	excludedCandidates int
 	// intent, hygiene, manifest and checkRuns are read from the recorded
 	// generation context.
 	intent    review.StatedIntentSummary
@@ -367,6 +372,7 @@ func buildWalkthrough(in walkthroughInputs, readReceipt func(string) (review.Sca
 	w.Verified.Context = contextWalkthrough(in.manifest)
 	w.Verified.Tokens = tokensWalkthrough(in)
 	w.Files, w.FilesNotListed, w.FilesExcluded = walkthroughFiles(in.recorded, in.lines, profile, in.analysis != nil, in.filters)
+	w.CandidatesExcluded = in.excludedCandidates
 	if in.analysis != nil {
 		w.MissingVerification, w.MissingVerificationNotListed, w.MissingVerificationIncomplete = missingVerification(profile, in.manifest)
 	}
@@ -629,7 +635,7 @@ func (w *Walkthrough) validate() error {
 	if w == nil {
 		return nil
 	}
-	if w.Files == nil || w.MissingVerification == nil || w.Verified.StaticChecks == nil || len(w.Files) > maxWalkthroughFiles || len(w.MissingVerification) > maxWalkthroughMissing || w.FilesNotListed < 0 || w.FilesExcluded < 0 || w.MissingVerificationNotListed < 0 {
+	if w.Files == nil || w.MissingVerification == nil || w.Verified.StaticChecks == nil || len(w.Files) > maxWalkthroughFiles || len(w.MissingVerification) > maxWalkthroughMissing || w.FilesNotListed < 0 || w.FilesExcluded < 0 || w.CandidatesExcluded < 0 || w.MissingVerificationNotListed < 0 {
 		return errInvalidWalkthrough
 	}
 	switch w.Verified.SecretScan.State {
