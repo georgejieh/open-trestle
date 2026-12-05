@@ -386,12 +386,13 @@ func runLocalGitModelReviewObserved(ctx context.Context, args []string, stdout, 
 	// Check regressions are reported whatever the model review did, so every
 	// result takes the ones that ran.
 	var checks *review.CheckRuns
+	var advisories *localreview.DependencyAdvisories
 	unstarted := func(status string) int {
 		result, err := localreview.NewUnstartedSpecialistResult(status, options.objectStoreProfile, options.specialist)
 		if err != nil {
 			return 1
 		}
-		result = localreview.WithReviewConfig(localreview.WithCheckRegressions(result, checks), reviewConfigOf(ctx))
+		result = localreview.WithDependencyAdvisories(localreview.WithReviewConfig(localreview.WithCheckRegressions(result, checks), reviewConfigOf(ctx)), advisories)
 		render := observeModelResult(observe, result, runtimeconfig.RouteInventory{}, options.renderOptions())
 		return writeLocalModelResultWithOptions(options.format, options.exitPolicy, render, result, stdout, stderr)
 	}
@@ -421,7 +422,7 @@ func runLocalGitModelReviewObserved(ctx context.Context, args []string, stdout, 
 	inputs, status := prepareLocalModelReview(execution, &options, repository, base, head, stderr)
 	defer inputs.index.close()
 	defer saveTokenRatios(ctx, inputs.tokensPath, inputs.tokens)
-	checks = inputs.checks
+	checks, advisories = inputs.checks, inputs.advisories
 	if status == "" {
 		inputs.spending = newReviewSpending(inputs, options, stderr)
 		inputs.chatGPT = newPlanReview(inputs, stderr)
@@ -445,7 +446,7 @@ func runLocalGitModelReviewObserved(ctx context.Context, args []string, stdout, 
 		modelChecks = writeModelChecks(execution, options, inputs, members, report.Ranked, stderr)
 		member = members[0]
 	}
-	result := localreview.WithReviewConfig(localreview.WithModelWrittenChecks(localreview.WithCheckRegressions(member.result, checks), modelChecks), reviewConfigOf(ctx))
+	result := localreview.WithDependencyAdvisories(localreview.WithReviewConfig(localreview.WithModelWrittenChecks(localreview.WithCheckRegressions(member.result, checks), modelChecks), reviewConfigOf(ctx)), inputs.advisories)
 	reviewProgressOf(ctx).finish()
 	if member.partialCheckout {
 		fmt.Fprintln(stderr, partialCheckoutHint)
@@ -482,6 +483,9 @@ type localModelReviewInputs struct {
 	index *reviewIndexContext
 	// checks are the repository's check runs, or nil when none ran.
 	checks *review.CheckRuns
+	// advisories are the dependency advisory check's outcome, or nil when the
+	// change touches no lock file or no check ran.
+	advisories *localreview.DependencyAdvisories
 	// checkFrameworks are the test frameworks whose checks ran, in which the
 	// checker is asked for model-written checks; nil when none are asked for.
 	checkFrameworks []string
@@ -560,7 +564,7 @@ func prepareLocalModelReview(execution context.Context, options *localModelRevie
 		inputs.index = prepareReviewIndex(execution, openReviewIndexSession(execution, *options, base), base, head, inputs.policyTree, stderr)
 	}
 	if options.repositoryChecks && options.objects != "" {
-		inputs.checks, inputs.checkFrameworks = runRepositoryChecks(execution, options.objects, base, head, inputs.index, options.modelChecks, stderr)
+		inputs.checks, inputs.checkFrameworks, inputs.advisories = runRepositoryChecks(execution, options.objects, base, head, inputs.index, options.modelChecks, stderr)
 		if execution.Err() != nil {
 			return inputs, "canceled"
 		}

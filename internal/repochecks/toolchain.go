@@ -22,11 +22,15 @@ type host struct {
 	lookPath func(string) (string, error)
 	getenv   func(string) string
 	home     string
+	// advisories is the advisory database folder, or "" when it cannot be
+	// found.
+	advisories string
 }
 
 func realHost() host {
 	home, _ := os.UserHomeDir()
-	return host{lookPath: exec.LookPath, getenv: os.Getenv, home: home}
+	advisories, _ := AdvisoryDatabaseFolder(os.Getenv)
+	return host{lookPath: exec.LookPath, getenv: os.Getenv, home: home, advisories: advisories}
 }
 
 var errNotInstalled = errors.New("not installed")

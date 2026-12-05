@@ -150,6 +150,9 @@ func runWithContext(ctx context.Context, args []string, stdout, stderr io.Writer
 	if len(args) >= 1 && args[0] == "index" {
 		return runIndex(ctx, args[1:], stdout, stderr)
 	}
+	if len(args) >= 2 && args[0] == "checks" && args[1] == "advisories" {
+		return runChecksAdvisories(ctx, args[2:], os.Stdin, stdout, stderr)
+	}
 	if len(args) >= 1 && args[0] == "checks" {
 		return runChecks(ctx, args[1:], stdout, stderr)
 	}

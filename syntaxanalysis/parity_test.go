@@ -69,20 +69,21 @@ var parityFixtures = map[syntaxanalysis.Language]parityFixture{
 
 // parityProbes check each capability against a language's fixture.
 var parityProbes = map[syntaxanalysis.Capability]func(*testing.T, *parityCase){
-	syntaxanalysis.CapabilitySyntax:              probeSyntax,
-	syntaxanalysis.CapabilityReferenceGraph:      probeReferenceGraph,
-	syntaxanalysis.CapabilityValueUses:           probeValueUses,
-	syntaxanalysis.CapabilitySemanticImpact:      probeSemanticImpact,
-	syntaxanalysis.CapabilityTestRun:             probeTestRun,
-	syntaxanalysis.CapabilityLinters:             probeLinters,
-	syntaxanalysis.CapabilityTestFrameworks:      probeTestFrameworks,
-	syntaxanalysis.CapabilityModelWrittenTests:   probeModelWrittenTests,
-	syntaxanalysis.CapabilityRemovedLines:        probeRemovedLines,
-	syntaxanalysis.CapabilityPatternHygiene:      probePatternHygiene,
-	syntaxanalysis.CapabilityStyleGuidance:       probeStyleGuidance,
-	syntaxanalysis.CapabilitySpecialistRouting:   probeSpecialistRouting,
-	syntaxanalysis.CapabilityDependencyManifests: probeDependencyManifests,
-	syntaxanalysis.CapabilityTestFileNaming:      probeTestFileNaming,
+	syntaxanalysis.CapabilitySyntax:               probeSyntax,
+	syntaxanalysis.CapabilityReferenceGraph:       probeReferenceGraph,
+	syntaxanalysis.CapabilityValueUses:            probeValueUses,
+	syntaxanalysis.CapabilitySemanticImpact:       probeSemanticImpact,
+	syntaxanalysis.CapabilityTestRun:              probeTestRun,
+	syntaxanalysis.CapabilityLinters:              probeLinters,
+	syntaxanalysis.CapabilityTestFrameworks:       probeTestFrameworks,
+	syntaxanalysis.CapabilityModelWrittenTests:    probeModelWrittenTests,
+	syntaxanalysis.CapabilityRemovedLines:         probeRemovedLines,
+	syntaxanalysis.CapabilityPatternHygiene:       probePatternHygiene,
+	syntaxanalysis.CapabilityStyleGuidance:        probeStyleGuidance,
+	syntaxanalysis.CapabilitySpecialistRouting:    probeSpecialistRouting,
+	syntaxanalysis.CapabilityDependencyManifests:  probeDependencyManifests,
+	syntaxanalysis.CapabilityTestFileNaming:       probeTestFileNaming,
+	syntaxanalysis.CapabilityDependencyAdvisories: probeDependencyAdvisories,
 }
 
 func TestParityTableCoversLaunchLanguages(t *testing.T) {
@@ -538,6 +539,48 @@ func probeDependencyManifests(t *testing.T, c *parityCase) {
 	c.read(t, c.head, c.fixture.manifest)
 	if classes := changeSummary(t, c.fixture.manifest).FileClasses; !slices.Equal(classes, []string{string(agentprofile.FileClassDependencyManifest)}) {
 		t.Errorf("%s classifies as %v", c.fixture.manifest, classes)
+	}
+}
+
+// parityLockFiles are a lock file of each language with advisory data, and
+// the ecosystem the dependency advisory check reads it as.
+var parityLockFiles = map[syntaxanalysis.Language][2]string{
+	syntaxanalysis.LanguageCSharp:     {"src/Greeting/packages.lock.json", "NuGet"},
+	syntaxanalysis.LanguageGo:         {"go.mod", "Go"},
+	syntaxanalysis.LanguageJava:       {"pom.xml", "Maven"},
+	syntaxanalysis.LanguageJavaScript: {"package-lock.json", "npm"},
+	syntaxanalysis.LanguagePHP:        {"composer.lock", "Packagist"},
+	syntaxanalysis.LanguagePython:     {"poetry.lock", "PyPI"},
+	syntaxanalysis.LanguageRuby:       {"Gemfile.lock", "RubyGems"},
+	syntaxanalysis.LanguageRust:       {"Cargo.lock", "crates.io"},
+	syntaxanalysis.LanguageSwift:      {"Package.resolved", "SwiftURL"},
+	syntaxanalysis.LanguageTypeScript: {"pnpm-lock.yaml", "npm"},
+}
+
+func probeDependencyAdvisories(t *testing.T, c *parityCase) {
+	lock, ok := parityLockFiles[c.language]
+	if !ok {
+		t.Fatalf("%s has no lock file", c.language)
+	}
+	root := t.TempDir()
+	path := filepath.Join(root, filepath.FromSlash(lock[0]))
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	checks, err := repochecks.Detect(root, repochecks.Scope{Changed: []string{lock[0]}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(checks, func(check repochecks.Check) bool {
+		return check.Stack == repochecks.AdvisoryStack && slices.Equal(check.Packages, []string{lock[0]})
+	}) {
+		t.Errorf("a change to %s runs no advisory check: %+v", lock[0], checks)
+	}
+	if ecosystem, ok := repochecks.AdvisoryEcosystem(lock[0]); !ok || ecosystem != lock[1] {
+		t.Errorf("%s reads as %q, want %q", lock[0], ecosystem, lock[1])
 	}
 }
 

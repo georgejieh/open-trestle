@@ -681,6 +681,9 @@ func RenderResultMarkdown(writer io.Writer, r Result, options RenderOptions) err
 	if report.Walkthrough != nil {
 		buffer.WriteString("\n" + WalkthroughMarkdown(report.Walkthrough))
 	}
+	if report.DependencyAdvisories != nil {
+		buffer.WriteString("\n" + DependencyAdvisoriesMarkdown(report.DependencyAdvisories))
+	}
 	if len(report.Ranked) > 0 || report.Status == "findings" {
 		buffer.WriteString(FindingsMarkdown(report.Ranked, options, nil))
 	}

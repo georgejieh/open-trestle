@@ -114,6 +114,7 @@ The first review inside `trestle init` uses these codes, not the table for
 | --- | --- |
 | `trestle config check` | `0` for a valid config or none; `2` for an invalid config, one that lists `checks`, or a bad usage; `1` when the file cannot be read. See [the review config](config.md#trestle-config-check). |
 | `trestle checks on`, `off`, `status` | `0`; `2` for a bad usage or when the folder is not inside a Git checkout; `3` when the repository has no setup yet; `4` when the answer could not be saved. |
+| `trestle checks advisories update` | `0` when every database was downloaded, nothing needed downloading, or you answered no; `1` when a download failed or the checkout's files or the database folder could not be read; `2` for a bad usage, when the folder is not inside a Git checkout, or when it needs your confirmation and has no terminal and no `--yes`. |
 | `trestle index build`, `status`, `query` | `0`; `1` for a failure; `2` for a bad usage or a `--commit` that does not resolve. |
 | `trestle profile`, `trestle codebase` | The same as `trestle index`. |
 | `trestle build-info` | `0`; `1` when the build identity cannot be written; `2` for a bad usage. |

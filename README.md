@@ -113,6 +113,7 @@ TSX counts as TypeScript below. What each language gets:
 | Semantic impact: changed declarations and public API | Go |
 | Repository test runs | all but HTML |
 | Linters | all, when the repository configures one |
+| Known advisories in the package versions a change brings in | all but C, C++ and HTML, which have no ecosystem data |
 | Model-written tests | Go, Python |
 | Pattern hygiene | Go, Python, JavaScript, TypeScript |
 | Style guidance | Go, Python, JavaScript, TypeScript, HTML |
