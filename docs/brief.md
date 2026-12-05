@@ -2,7 +2,9 @@
 
 A brief is a review's findings written as Markdown for a coding agent to work
 from. You copy it into the agent's prompt or save it to a file. Open Trestle
-only prints it: nothing is sent anywhere, and nothing is run.
+only prints it: nothing is sent anywhere, and nothing is run. To have your
+coding agent run reviews and read the brief itself, see
+[review skill for a coding agent](agent-skill.md).
 
 ## Usage
 
