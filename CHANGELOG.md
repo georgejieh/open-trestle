@@ -266,6 +266,11 @@ All notable changes to released versions of Open Trestle will be documented in t
   different reviewers worded differently now merge, and the other wordings stay listed under
   `also reported as:`. See
   [ranked findings](docs/local-model-review.md#ranked-findings-and-the-walkthrough).
+- A change that removes one of the repository's checks, for example by deleting the `test` script
+  from `package.json`, a module's `go.mod` or a linter's configuration, now says so. The checks are
+  detected on the base commit too, and one that head no longer has is listed first as a check that
+  did not run, with the file the change edited, added or deleted. It does not block the review. See
+  [repository checks](docs/repository-checks.md#what-runs).
 
 ## 0.1.0-alpha.1 - 2026-11-26
 
