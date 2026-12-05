@@ -318,7 +318,7 @@ func TestSqlfluffNeedsADialect(t *testing.T) {
 // it, and nothing runs.
 func TestRunReportsAMissingFileKindLinter(t *testing.T) {
 	files := map[string]string{".github/workflows/ci.yml": "", "Dockerfile": "", "run.sh": "", ".sqlfluff": "[sqlfluff]\ndialect = ansi\n", "q.sql": "", "infra/main.tf": ""}
-	machine := host{lookPath: func(string) (string, error) { return "", errNotInstalled }, getenv: func(string) string { return "" }, home: t.TempDir()}
+	machine := host{lookPath: func(string) (string, error) { return "", errNotInstalled }, getenv: func(string) string { return "" }, homes: []string{t.TempDir()}}
 	runner := func(context.Context, checksandbox.Spec) (checksandbox.Result, error) {
 		t.Fatal("a check without its tool ran")
 		return checksandbox.Result{}, nil
@@ -414,7 +414,7 @@ func TestRunLimitsALinterToTheFilesOfEachTree(t *testing.T) {
 // never a failure, and a runner that cannot run in one command says why.
 func TestRunReportsAMissingToolchain(t *testing.T) {
 	files := map[string]string{"CMakeLists.txt": "", ".clang-tidy": "", "a.c": "", "meson.build": "", "Package.swift": "", "Sources/A/A.swift": ""}
-	machine := host{lookPath: func(string) (string, error) { return "", errNotInstalled }, getenv: func(string) string { return "" }, home: t.TempDir()}
+	machine := host{lookPath: func(string) (string, error) { return "", errNotInstalled }, getenv: func(string) string { return "" }, homes: []string{t.TempDir()}}
 	runner := func(context.Context, checksandbox.Spec) (checksandbox.Result, error) {
 		t.Fatal("a check without its toolchain ran")
 		return checksandbox.Result{}, nil
@@ -459,7 +459,7 @@ func TestResolveShowsJavaHome(t *testing.T) {
 	if err := os.WriteFile(mvn, nil, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	machine := host{home: t.TempDir(), getenv: func(name string) string {
+	machine := host{homes: []string{t.TempDir()}, getenv: func(name string) string {
 		if name == "JAVA_HOME" {
 			return java
 		}

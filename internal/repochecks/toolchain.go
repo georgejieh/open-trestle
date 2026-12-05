@@ -23,12 +23,22 @@ type toolchain struct {
 type host struct {
 	lookPath func(string) (string, error)
 	getenv   func(string) string
-	home     string
+	// homes are the home folders, the environment's first; see
+	// checksandbox.HomeFolders. A toolchain folder never shows one whole.
+	homes []string
 }
 
 func realHost() host {
-	home, _ := os.UserHomeDir()
-	return host{lookPath: exec.LookPath, getenv: os.Getenv, home: home}
+	homes, _ := checksandbox.HomeFolders()
+	return host{lookPath: exec.LookPath, getenv: os.Getenv, homes: homes}
+}
+
+// home is the home folder the toolchains' default folders are under, or "".
+func (h host) home() string {
+	if len(h.homes) == 0 {
+		return ""
+	}
+	return h.homes[0]
 }
 
 var errNotInstalled = errors.New("not installed")
@@ -76,7 +86,7 @@ func (h host) resolve(check Check) (string, toolchain, error) {
 		if rustup := h.getenv("RUSTUP_HOME"); rustup != "" {
 			chain.show(rustup)
 			chain.env = append(chain.env, "RUSTUP_HOME="+rustup)
-		} else if rustup := filepath.Join(h.home, ".rustup"); h.home != "" && isDir(rustup) {
+		} else if rustup := filepath.Join(h.home(), ".rustup"); h.home() != "" && isDir(rustup) {
 			chain.show(rustup)
 			chain.env = append(chain.env, "RUSTUP_HOME="+rustup)
 		}
@@ -106,8 +116,11 @@ func (chain *toolchain) add(h host, located, target string) {
 	chain.show(h.toolchainRoot(filepath.Dir(target)))
 }
 
-// show adds folder to the read-only folders unless one of them is the same
-// folder under another spelling.
+// show adds folder to the read-only folders unless it is already there.
+// Linux and macOS show each folder at the path it is written with, which a
+// link inside the toolchain may name, so there only the same path is the
+// same folder. Windows grants the folder itself, so there it is the same
+// folder under any spelling.
 func (chain *toolchain) show(folder string) {
 	if !slices.ContainsFunc(chain.readOnly, func(shown string) bool { return sameFolder(shown, folder) }) {
 		chain.readOnly = append(chain.readOnly, folder)
@@ -118,12 +131,15 @@ func sameFolder(a, b string) bool {
 	if filepath.Clean(a) == filepath.Clean(b) {
 		return true
 	}
-	first, err := os.Stat(a)
-	if err != nil {
+	if runtime.GOOS != "windows" {
 		return false
 	}
-	second, err := os.Stat(b)
-	return err == nil && os.SameFile(first, second)
+	forward, err := checksandbox.Encloses(a, b)
+	if err != nil || !forward {
+		return false
+	}
+	back, err := checksandbox.Encloses(b, a)
+	return err == nil && back
 }
 
 // toolchainRoot is the folder above a bin folder, unless that would be the
@@ -164,24 +180,25 @@ func (h host) find(tool string) (string, string, string, error) {
 	return "", "", "", errNotInstalled
 }
 
-// safeRoot reports whether folder is neither the home folder, a folder that
-// holds it, nor a folder directly inside it, under any spelling of either.
-// When that cannot be told, it is not safe.
+// safeRoot reports whether folder is neither a home folder, a folder that
+// holds one, nor a folder directly inside one. It compares file identities
+// along each spelling of folder that checksandbox.Spellings gives, and the
+// folder directly above each spelling. When that cannot be told, it is not
+// safe.
 func (h host) safeRoot(folder string) bool {
-	if h.home == "" {
-		return false
-	}
-	resolved, err := filepath.EvalSymlinks(folder)
-	if err != nil {
+	spellings, err := checksandbox.Spellings(folder)
+	if err != nil || len(h.homes) == 0 {
 		return false
 	}
 	encloses := func(outer, inner string) bool {
 		holds, err := checksandbox.Encloses(outer, inner)
 		return holds || err != nil
 	}
-	for _, each := range []string{folder, resolved} {
-		if encloses(each, h.home) || encloses(h.home, each) && encloses(filepath.Dir(each), h.home) {
-			return false
+	for _, home := range h.homes {
+		for _, each := range spellings {
+			if encloses(each, home) || encloses(home, each) && encloses(filepath.Dir(each), home) {
+				return false
+			}
 		}
 	}
 	return true
@@ -195,8 +212,8 @@ func (h host) goModuleCache() string {
 		switch {
 		case len(gopath) > 0 && gopath[0] != "":
 			cache = filepath.Join(gopath[0], "pkg", "mod")
-		case h.home != "":
-			cache = filepath.Join(h.home, "go", "pkg", "mod")
+		case h.home() != "":
+			cache = filepath.Join(h.home(), "go", "pkg", "mod")
 		}
 	}
 	if cache == "" || !isDir(cache) {
