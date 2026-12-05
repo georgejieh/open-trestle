@@ -1,11 +1,10 @@
 # Roadmap
 
-Open Trestle aims to be the best open-source code-review agent, one that runs
-wherever you work: the command line, your editor, a GitHub
-Action and a desktop app. A review steers its models with specialist skills and
-system prompts. It finds, verifies and ranks findings with memory of past
-reviews and a map of the codebase, and ties every finding to the source it
-concerns.
+Open Trestle is an open-source code-review agent. It runs from the command
+line, your editor, a GitHub Action and a desktop app. A review steers its
+models with specialist skills and system prompts. It finds, verifies and ranks
+findings using memory of past reviews and a map of the codebase, and ties every
+finding to the source it concerns.
 
 The only release so far is the unsigned pre-release `v0.1.0-alpha.1`. Items
 carry no dates, and each one ships with tests, documentation and a CHANGELOG
@@ -26,6 +25,21 @@ they are in the pre-release.
   findings ranked, a defect that several reviewers report merged into one, and
   a walkthrough. See
   [local model review](local-model-review.md) and [commands](commands.md).
+- **Uncommitted changes.** `trestle review --uncommitted` and `--staged` review
+  your working changes against `HEAD` without writing into the repository. See
+  [commands](commands.md#uncommitted-changes).
+- **Review config.** `.trestle/config.yaml` is read from the merge base.
+  `review.strictness` and `--strictness` set which findings the output lists.
+  `paths.exclude`, `instructions` and `intent.linked_issues` are checked but not
+  applied yet, and a config that lists `checks` stops the review. See
+  [the review config](config.md).
+- **Brief and discussion.** `trestle brief` prints a saved review as Markdown for
+  a coding agent, and `trestle discuss` asks the checker about a finding. See
+  [brief](brief.md) and
+  [discussing a finding](local-model-review.md#discussing-a-finding).
+- **Terminal app and web UI.** `trestle` on its own opens a full-screen app, and
+  `trestle ui` opens the same screens in your browser. See
+  [terminal app](terminal-app.md) and [web UI](web-ui.md).
 - **Repository index and map.** A review builds an index of the base and head
   commits. The finder and the verifier see the definition around each changed
   hunk, the callers and tests of the changed code, and a ranked repository map.
@@ -43,9 +57,11 @@ they are in the pre-release.
   built, on base. See
   [repository checks](repository-checks.md).
 - **Providers.** OpenRouter, Ollama Cloud, OpenCode Go, Ollama signed in to
-  Ollama Cloud, and any OpenAI-compatible server on this machine. Remote
-  providers work with any build that has its secret scan helper. Each profile is
-  tested offline only. See [remote model review](remote-model-review.md) and
+  Ollama Cloud, a ChatGPT plan through "Continue with ChatGPT" instead of an API
+  key, and any OpenAI-compatible server on this machine. Remote providers work
+  with any build that has its secret scan helper. Each profile is tested
+  offline only. See [remote model review](remote-model-review.md), its
+  [ChatGPT plan](remote-model-review.md#chatgpt-plan) section and
   [local models](named-local-runtimes.md).
 - **Spending limits.** A limit per API key, a local usage ledger and
   `trestle usage`. See [spending limits](spending-limits.md).
@@ -85,8 +101,6 @@ they are in the pre-release.
   in it without a terminal.
 - The GitHub Action (`action.yml`) verified on a test repository.
 - Choosing which of the bundled checks to run for a pull request.
-- Sign in with ChatGPT as a provider option, so that a review can use a
-  ChatGPT plan instead of an API key.
 - Syntax analysis for the languages used with game engines such as Godot, Unity
   and Unreal Engine, and for in-house languages.
 

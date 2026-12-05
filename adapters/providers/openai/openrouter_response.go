@@ -170,7 +170,7 @@ func normalizeOpenRouterChatResponse(content []byte, route provider.RouteReferen
 
 // validateOpenRouterEnvelope checks the routing metadata OpenRouter puts
 // around the answer. The upstream provider's name must be a short printable
-// string. A request pipeline stage other than an account guardrail (a plugin,
+// string. A request step other than an account guardrail (a plugin,
 // server tool, response healing or context compression) changed what the
 // model saw or what it answered, so the reply is refused. Other envelope
 // members carry no answer and are not read.

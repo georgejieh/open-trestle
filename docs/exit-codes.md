@@ -33,7 +33,7 @@ refused, or when the repository checks proved a test regression. See
 
 `--exit-code-policy` changes only the process exit status. The result, its
 `status`, its `ci_disposition` and `comprehensive_clearance: false` are the same
-under every policy, so exit `0` is only a pipeline decision.
+under every policy, so exit `0` is only a decision about the CI step.
 
 | Policy | Exit `0` when | Otherwise |
 | --- | --- | --- |

@@ -88,7 +88,7 @@ type SessionOptions struct {
 	// CheckRuns are the outcomes of the repository's own checks for the
 	// reviewed change; the finder and the verifier receive them as the
 	// context's check_runs object. Nil means the checks did not run. An
-	// investigation session refuses them: its pipeline has its own context
+	// investigation session refuses them: it has its own context
 	// contract.
 	CheckRuns *review.CheckRuns
 	// ModelCheckFrameworks, when set, lets WriteChecks ask the checker for
