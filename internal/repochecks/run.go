@@ -39,7 +39,8 @@ type Input struct {
 type Result struct {
 	Name  string
 	Stack string
-	// Ran is false when the check could not run; Reason then says why.
+	// Ran is false when the check could not run or the change removes it;
+	// Reason then says why.
 	Ran    bool
 	Reason string
 	// Tests counts the results with a stable outcome on head.
@@ -85,15 +86,20 @@ type Report struct {
 // DefaultBudget bounds all checks of one review.
 const DefaultBudget = 10 * time.Minute
 
-// Run detects the checks for the change and runs each on base and head.
+// Run detects the checks for the change and runs each on base and head. The
+// checks that the change removes come first, as results that did not run.
 func Run(ctx context.Context, input Input) (Report, error) {
 	return runWith(ctx, input, realHost())
 }
 
 func runWith(ctx context.Context, input Input, machine host) (Report, error) {
-	checks, err := Detect(input.HeadTree, input.Scope)
+	checks, err := detect(input.HeadTree, input.Scope)
 	if err != nil {
 		return Report{}, fmt.Errorf("the head tree cannot be read: %w", err)
+	}
+	before, err := detect(input.BaseTree, input.Scope)
+	if err != nil {
+		return Report{}, fmt.Errorf("the base tree cannot be read: %w", err)
 	}
 	if input.Runner == nil {
 		input.Runner = checksandbox.Run
@@ -104,12 +110,12 @@ func runWith(ctx context.Context, input Input, machine host) (Report, error) {
 	ctx, cancel := context.WithTimeout(ctx, input.Budget)
 	defer cancel()
 	trees := newTrees(input.BaseTree, input.HeadTree)
-	report := Report{}
+	report := Report{Results: removedChecks(before, checks, input)}
 	input.Runner = collectLeftovers(input.Runner, &report.Leftovers)
 	seeds := &goSeeds{homes: map[string]string{}}
 	defer seeds.close()
 	for _, check := range checks {
-		report.Results = append(report.Results, runCheck(ctx, machine, input, check, trees, seeds))
+		report.Results = append(report.Results, runCheck(ctx, machine, input, check.check, trees, seeds))
 	}
 	return report, nil
 }

@@ -11,26 +11,115 @@ import (
 	"github.com/georgejieh/open-trestle/repoprofile"
 )
 
-// repo is the head tree that detection reads: its files, slash-separated
-// and sorted, their contents, and the tools its CI, task runners, hooks and
+// repo is a tree that detection reads: its files, slash-separated and
+// sorted, their contents, and the tools its CI, task runners, hooks and
 // configuration files use.
 type repo struct {
-	files  []string
-	read   func(string) []byte
-	exists func(string) bool
-	used   map[string]bool
-	// readStart reads at most limit bytes and one more of a file.
-	readStart func(name string, limit int64) []byte
+	files      []string
+	readFile   func(string) []byte
+	fileExists func(string) bool
+	// used maps each tool the repository uses to the files that name it.
+	used map[string][]string
+	// readFileStart reads at most limit bytes and one more of a file.
+	readFileStart func(name string, limit int64) []byte
+	// consulted, when set, collects the files that detection reads or looks
+	// for, which are the files a check is detected from.
+	consulted *[]string
+}
+
+func (r repo) note(names ...string) {
+	if r.consulted != nil {
+		*r.consulted = append(*r.consulted, names...)
+	}
+}
+
+// mark and since give the files consulted after a point of detection.
+func (r repo) mark() int {
+	if r.consulted == nil {
+		return 0
+	}
+	return len(*r.consulted)
+}
+
+func (r repo) since(mark int) []string {
+	if r.consulted == nil {
+		return nil
+	}
+	return slices.Clone((*r.consulted)[mark:])
+}
+
+// quiet is the tree without collecting what it consults, for reading the
+// files a check runs on rather than the files it is detected from.
+func (r repo) quiet() repo {
+	r.consulted = nil
+	return r
+}
+
+func (r repo) read(name string) []byte {
+	r.note(name)
+	return r.readFile(name)
+}
+
+func (r repo) exists(name string) bool {
+	r.note(name)
+	return r.fileExists(name)
+}
+
+func (r repo) readStart(name string, limit int64) []byte {
+	r.note(name)
+	return r.readFileStart(name, limit)
+}
+
+// usesTool reports whether a file of the repository names tool.
+func (r repo) usesTool(tool string) bool {
+	r.note(r.used[tool]...)
+	return len(r.used[tool]) > 0
 }
 
 // has reports whether the tree has one of the files.
 func (r repo) has(names ...string) bool {
 	for _, name := range names {
+		r.note(name)
 		if _, found := slices.BinarySearch(r.files, name); found {
 			return true
 		}
 	}
 	return false
+}
+
+// detected is a detected check with its key, which names the same check on
+// either tree: its stack, its row in stacks and its folder. Sources are the
+// files its detection read or looked for.
+type detected struct {
+	check   Check
+	key     string
+	sources []string
+}
+
+func checkKey(stack, row, dir string) string {
+	return stack + "\x00" + row + "\x00" + dir
+}
+
+// found pairs the checks of one row with the files consulted since mark and
+// the shared sources.
+func (r repo) found(stack, row string, checks []Check, mark int, shared []string) []detected {
+	sources := slices.Concat(shared, r.since(mark))
+	values := make([]detected, len(checks))
+	for index, check := range checks {
+		values[index] = detected{check: check, key: checkKey(stack, row, check.Dir), sources: sources}
+	}
+	return values
+}
+
+// find reports whether a file of the tree matches, as a file a check is
+// detected from.
+func (r repo) find(match func(string) bool) bool {
+	index := slices.IndexFunc(r.files, match)
+	if index < 0 {
+		return false
+	}
+	r.note(r.files[index])
+	return true
 }
 
 // hasEnding reports whether a file of the tree ends with one of endings.
@@ -60,7 +149,7 @@ type stack struct {
 	changes []string
 	present func(repo) bool
 	// custom detects the checks that rows cannot describe.
-	custom  func(repo, Scope) []Check
+	custom  func(repo, Scope) []detected
 	tests   []testRunner
 	linters []linter
 }
@@ -123,18 +212,23 @@ type linter struct {
 }
 
 func (l linter) uses(r repo) bool {
-	return l.tool != "" && r.used[l.tool] || r.has(l.configs...) || l.configured != nil && l.configured(r)
+	return l.tool != "" && r.usesTool(l.tool) || r.has(l.configs...) || l.configured != nil && l.configured(r)
 }
 
-// detect lists the stack's checks for the tree, restricted to scope.
-func (s stack) detect(r repo, scope Scope) []Check {
+// detect lists the stack's checks for the tree, restricted to scope. A test
+// runner's sources include those of the runners tried before it, since they
+// decide which one runs.
+func (s stack) detect(r repo, scope Scope) []detected {
+	start := r.mark()
 	if s.present != nil && !s.present(r) {
 		return nil
 	}
-	var checks []Check
+	present := r.since(start)
+	var found []detected
 	if s.custom != nil {
-		checks = s.custom(r, scope)
+		found = s.custom(r, scope)
 	}
+	tried := r.mark()
 	for _, runner := range s.tests {
 		if !runner.has(r) {
 			continue
@@ -144,18 +238,19 @@ func (s stack) detect(r repo, scope Scope) []Check {
 			changes = s.changes
 		}
 		if touches(scope, changes...) {
-			checks = append(checks, runner.checks(s.name, r, scope)...)
+			found = append(found, r.found(s.name, runner.name, runner.checks(s.name, r, scope), tried, present)...)
 		}
 		break
 	}
 	touched := touches(scope, s.changes...)
 	for _, linter := range s.linters {
+		mark := r.mark()
 		if !linter.uses(r) || linter.selects == nil && !touched && !slices.ContainsFunc(scope.paths(), func(file string) bool { return slices.Contains(linter.configs, file) }) {
 			continue
 		}
-		checks = append(checks, linter.checks(s.name, r, scope)...)
+		found = append(found, r.found(s.name, linter.name, linter.checks(s.name, r, scope), mark, present)...)
 	}
-	return checks
+	return found
 }
 
 func (t testRunner) checks(stackName string, r repo, scope Scope) []Check {
@@ -191,7 +286,7 @@ func (l linter) checks(stackName string, r repo, scope Scope) []Check {
 	keep := func(file string) bool { return endsWith(file, l.files) }
 	switch {
 	case l.selects != nil:
-		keep = func(file string) bool { return l.selects(r, file) }
+		keep = func(file string) bool { return l.selects(r.quiet(), file) }
 	case l.files == nil:
 		return []Check{check}
 	}
@@ -254,7 +349,7 @@ const gradleWrapper = "gradle/wrapper/gradle-wrapper.jar"
 // stacks are the checks of every stack, in the order they run.
 var stacks = []stack{
 	{name: "go", custom: detectGo},
-	{name: "node", changes: append(slices.Clone(nodeFiles), "package.json"), custom: detectNode, linters: []linter{
+	{name: "node", changes: append(slices.Clone(nodeFiles), "package.json"), custom: nodeTest, linters: []linter{
 		{name: "eslint", program: "eslint", args: []string{"--format", "json"}, files: nodeFiles, whole: []string{"."},
 			configs: []string{"eslint.config.js", "eslint.config.mjs", "eslint.config.cjs", "eslint.config.ts", "eslint.config.mts", "eslint.config.cts",
 				".eslintrc", ".eslintrc.js", ".eslintrc.cjs", ".eslintrc.json", ".eslintrc.yml", ".eslintrc.yaml"},
@@ -460,7 +555,7 @@ var pythonTestChanges = []string{".py", "pyproject.toml", "setup.cfg", "pytest.i
 func hasPythonTests(r repo) bool { return slices.ContainsFunc(r.files, isPythonTest) }
 
 func pytestConfigured(r repo) bool {
-	return r.has("pytest.ini") || slices.ContainsFunc(r.files, func(file string) bool { return path.Base(file) == "conftest.py" }) ||
+	return r.has("pytest.ini") || r.find(func(file string) bool { return path.Base(file) == "conftest.py" }) ||
 		r.mentions("[tool.pytest", "pyproject.toml") || r.mentions("[tool:pytest]", "setup.cfg") || r.mentions("[pytest]", "tox.ini")
 }
 
@@ -494,6 +589,7 @@ func dotnetTestDirs(r repo) []string {
 	var dirs []string
 	for _, file := range r.files {
 		if !strings.Contains(file, "/") && (strings.HasSuffix(file, ".sln") || strings.HasSuffix(file, ".slnx")) {
+			r.note(file)
 			return []string{"."}
 		}
 		if strings.HasSuffix(file, ".csproj") && strings.Contains(string(r.read(file)), "Microsoft.NET.Test.Sdk") {

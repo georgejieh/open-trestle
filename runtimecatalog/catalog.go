@@ -1,4 +1,4 @@
-// Package runtimecatalog composes approved task implementations into an exact review pipeline.
+// Package runtimecatalog composes approved task implementations into the exact set of tasks that make up a review.
 package runtimecatalog
 
 import (

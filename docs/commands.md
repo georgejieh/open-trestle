@@ -417,6 +417,24 @@ exits `0` when nothing needs fixing and `1` when something does.
 
 ## Integrations
 
+### `trestle agent`
+
+```text
+trestle agent install claude|cursor|codex|gemini [--project] [--yes]
+trestle agent remove claude|cursor [--project]
+```
+
+Installs a skill that has your coding agent run
+`trestle review --uncommitted --format brief` and act on the brief. `claude`
+writes `~/.claude/skills/open-trestle-review/SKILL.md`, or the same path under
+`.claude` in the repository with `--project`; `cursor` writes
+`.cursor/rules/open-trestle.mdc` in the repository; `codex` and `gemini` print a
+block to paste into `AGENTS.md` or `GEMINI.md` and write nothing. Install shows
+the file and asks first, or writes at once with `--yes`. It never replaces a
+file with other content: the new text goes beside it as `NAME.new`. `remove`
+deletes only a file with the text Open Trestle wrote. See
+[review skill for a coding agent](agent-skill.md).
+
 ### `trestle local-git model-review`
 
 The direct review that the CI example runs and that `trestle review` wraps. See

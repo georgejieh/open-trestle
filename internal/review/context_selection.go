@@ -95,6 +95,9 @@ const (
 	ContextOmissionAnalysisFailure
 	ContextOmissionDuplicate
 	ContextOmissionSelectionLimit
+	// ContextOmissionConfigured is a changed file the repository's review
+	// config leaves out.
+	ContextOmissionConfigured
 )
 
 func (c ContextSourceOmissionCategory) String() string {
@@ -111,6 +114,8 @@ func (c ContextSourceOmissionCategory) String() string {
 		return "duplicate"
 	case ContextOmissionSelectionLimit:
 		return "selection_limit"
+	case ContextOmissionConfigured:
+		return "configured"
 	default:
 		return ""
 	}

@@ -138,7 +138,11 @@ func writeConfigSections(w io.Writer, name string, config repoconfig.Config, cha
 	} else {
 		fmt.Fprintln(w, "paths.exclude:")
 		for _, glob := range config.Paths.Exclude {
-			fmt.Fprintf(w, "  %s%s\n", globs([]string{glob}), matches([]string{glob}))
+			line := "  " + globs([]string{glob}) + matches([]string{glob})
+			if _, kept := excludedChanges([]string{glob}, changed); len(kept) > 0 {
+				line += "; still reviews " + fileNames(kept) + ": protected files are never left out"
+			}
+			fmt.Fprintln(w, line)
 		}
 	}
 	if len(config.Instructions) == 0 {
@@ -191,15 +195,7 @@ func branchChangedFiles(ctx context.Context, checkout string) ([]string, string)
 	if label == "" {
 		return nil, "no merge base with a main or master branch"
 	}
-	names, truncated, err := initGitLimit(ctx, checkout, 1<<20, "diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--name-only", "-z", base, "HEAD", "--")
-	if err != nil {
-		return nil, "Git could not list them"
-	}
-	changed := strings.Split(names, "\x00")
-	if truncated {
-		changed = changed[:len(changed)-1]
-	}
-	return slices.DeleteFunc(changed, func(name string) bool { return name == "" }), ""
+	return changedFiles(ctx, checkout, base, "HEAD")
 }
 
 // policyVersionLine says which version of the config reviews of the current

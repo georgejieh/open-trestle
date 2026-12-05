@@ -230,6 +230,9 @@ const (
 	OmissionAnalysisFailure
 	OmissionDuplicate
 	OmissionSelectionLimit
+	// OmissionConfigured counts changed files the repository's review
+	// config leaves out.
+	OmissionConfigured
 )
 
 func (r OmissionReason) String() string {
@@ -246,6 +249,8 @@ func (r OmissionReason) String() string {
 		return "duplicate"
 	case OmissionSelectionLimit:
 		return "selection_limit"
+	case OmissionConfigured:
+		return "configured"
 	default:
 		return ""
 	}
@@ -812,7 +817,7 @@ func findingLess(a, b Finding) bool {
 	return a.fingerprint < b.fingerprint
 }
 func parseOmissionReason(value string) (OmissionReason, error) {
-	for reason := OmissionAuthorization; reason <= OmissionSelectionLimit; reason++ {
+	for reason := OmissionAuthorization; reason <= OmissionConfigured; reason++ {
 		if reason.String() == value {
 			return reason, nil
 		}

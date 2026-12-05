@@ -54,7 +54,7 @@ Write each flag and its value as two separate words. The command refuses repeate
 
 The result is a single document on standard output. Read its `status`, `ci_disposition`, `run_status`, `limitations` and `diagnostics` fields together:
 
-- A successful run means that the pipeline finished, not that the repository is clear.
+- A successful run means that the review finished, not that the repository is clear.
 - Verified findings give `ci_disposition: blocked`, except in an [advisory](#advisory-results) run, which gives `inconclusive`.
 - No candidates, incomplete evidence and an abstention all give `inconclusive`.
 - A test regression proved by the [repository checks](repository-checks.md) gives `blocked`, whatever the models did (see [check regressions](#check-regressions)).
@@ -272,7 +272,7 @@ Dispatch refuses an approved reservation that is below the larger of two values,
 
 Route planning counts the same `response_format` bytes, which are deterministic from the pinned schema, whenever the candidate routes of a planning step include a connection with this option. The generation and verification route authorizers, the local generation route plan and each investigation turn reserve the payload, the system channel and the schema framing, so `estimated_input_tokens` does not need to include that margin. A step reserves once for all of its candidate routes, so a route without the option that is planned in the same step is reserved the same way. An investigation decides per role, from the pinned generation route and from the verification routes.
 
-Such an authorizer binds `input_transport: local_structured_output` into its identity, and such an investigation binds the transports of its roles into the route owner and pipeline profile identities. The estimate is conservative byte accounting, not exact tokenization, so set a justified reservation that fits the approved context capacity of the route. No budget is increased after authorization.
+Such an authorizer binds `input_transport: local_structured_output` into its identity, and such an investigation binds the transports of its two roles into its investigation profile identity, and its route owner records the bytes each turn reserved. The estimate is conservative byte accounting, not exact tokenization, so set a justified reservation that fits the approved context capacity of the route. No budget is increased after authorization.
 
 The command does not assume that a server supports these schema keywords. When a server rejects a request that carries the schema (HTTP 400 or 422), the command sends the request once more without `response_format`. It does not simplify the schema. The checks on candidate coverage, evidence, usage, tool calls and authorization are unchanged.
 
@@ -588,7 +588,7 @@ Non-Go hunks that are valid UTF-8 are sent as changed hunks, with semantic analy
 The walkthrough is built from the artifacts that the run recorded. It has four parts:
 
 1. What was verified (`walkthrough.verified`): the secret scan (requests, bytes and matches), the static checks, style detection, the semantic-impact summary, the context the review saw, the codebase facts it sent, the repository check outcomes, [pattern hygiene](#pattern-hygiene), the verifier counts and independence, and the [token summary](#token-usage) (`walkthrough.verified.tokens`).
-2. A summary of the change for each file (`walkthrough.files`): the change kind, the added and removed line counts and, for Go files, the added, removed and changed declarations.
+2. A summary of the change for each file (`walkthrough.files`): the change kind, the added and removed line counts and, for Go files, the added, removed and changed declarations. A file that a `paths.exclude` glob of the [review config](config.md) left out of the review has `excluded_by`, the glob that matched it, and `walkthrough.files_excluded` counts those files. The text output marks such a file `not reviewed: excluded by .trestle/config.yaml`. `walkthrough.candidates_excluded` counts the model's candidate findings dropped because they were located in a file the globs match.
 3. Missing verification (`walkthrough.missing_verification`): the added or changed functions outside test files that no test file references, with dependents matched by name. This part is informational and does not change the status, the CI disposition or the exit code.
 4. The stated intent (`walkthrough.stated_intent`): the commit subjects of the range, labeled `author_stated_unverified`, and the [reviewer note](#the-reviewer-note) as `note` when you gave one, on one line. Text output quotes each subject and the note (`your note (unverified): "..."`), and Markdown puts each in a code span.
 
@@ -786,7 +786,7 @@ status: refused
 ci: blocked
 run: failed
 failure: policy (task context)
-hint: usually no changed source could be supplied to the model (every source was omitted, unsupported, or not authorized); see the context task's source omissions
+hint: usually no changed source could be supplied to the model (every source was omitted, unsupported, not authorized, or left out by the paths.exclude globs of .trestle/config.yaml); see the context task's source omissions
 ```
 
 `failure:` gives the failure class of the run, the first plan task that failed and, when one was observed, a detail. `hint:` is a fixed one-line explanation of what the class usually means, not a diagnosis. A successful run prints neither line. [Failure details](failure-details.md) lists every class and detail.
@@ -888,4 +888,5 @@ Other optional counts give advisory accounting of the repository context without
 
 - `instruction_context_omitted`: base-tree instruction files and project intent documents that were not supplied.
 - `repository_context_anchor_candidates_omitted`: model candidates dropped because they were located in an instruction file or intent document instead of in reviewed code.
+- `excluded_path_candidates_omitted`: model candidates dropped because they were located in a file that a `paths.exclude` glob of the [review config](config.md#excluded-files) matches.
 - `agent_configuration_sources` and `instruction_like_sources`: generation context sources flagged as repository AI material or instruction-like text.

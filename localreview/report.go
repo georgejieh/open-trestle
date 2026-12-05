@@ -11,7 +11,7 @@ import (
 // default policy preserves the historical mapping (see ExitCode). The other
 // policies exist for headless CI steps and never change the result itself: the
 // result still reports comprehensive_clearance=false, its limitations and its
-// coverage, so exit 0 is a pipeline decision and never a repository clearance.
+// coverage, so exit 0 is a decision about the CI step and never a repository clearance.
 type ExitPolicy string
 
 const (
