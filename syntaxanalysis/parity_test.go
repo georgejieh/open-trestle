@@ -83,6 +83,7 @@ var parityProbes = map[syntaxanalysis.Capability]func(*testing.T, *parityCase){
 	syntaxanalysis.CapabilitySpecialistRouting:   probeSpecialistRouting,
 	syntaxanalysis.CapabilityDependencyManifests: probeDependencyManifests,
 	syntaxanalysis.CapabilityTestFileNaming:      probeTestFileNaming,
+	syntaxanalysis.CapabilityEntryPoints:         probeEntryPoints,
 }
 
 func TestParityTableCoversLaunchLanguages(t *testing.T) {

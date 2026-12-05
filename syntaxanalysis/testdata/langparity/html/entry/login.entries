@@ -1,0 +1,4 @@
+2 ui_entry language
+5 http_route language POST "/session"
+8 http_route language GET "search"
+10 http_route language dynamic

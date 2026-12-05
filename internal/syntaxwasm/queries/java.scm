@@ -43,3 +43,23 @@
 ; Imports. A wildcard import keeps the asterisk as its member name.
 (import_declaration [(identifier) (scoped_identifier)] @import.source) @import
 (import_declaration [(identifier) (scoped_identifier)] @import.source (asterisk) @import.name) @import
+
+; Entry points. The host keeps a Spring route only for a mapping
+; annotation, a JAX-RS method only for an HTTP method annotation, and
+; JAX-RS and picocli only when the file imports them. A JAX-RS method is
+; recorded at its modifiers, which hold both its method and its path.
+(annotation name: (identifier) @entry.method arguments: (annotation_argument_list . [(string_literal) (identifier) (field_access) (binary_expression)] @entry.name)) @entry.http_route.spring
+(annotation name: (identifier) @entry.method arguments: (annotation_argument_list . (element_value_array_initializer (_) @entry.name))) @entry.http_route.spring
+(annotation name: (identifier) @entry.method arguments: (annotation_argument_list (element_value_pair key: (identifier) @match.value value: [(string_literal) (identifier) (field_access) (binary_expression)] @entry.name))) @entry.http_route.spring
+(annotation name: (identifier) @entry.method arguments: (annotation_argument_list (element_value_pair key: (identifier) @match.path value: [(string_literal) (identifier) (field_access) (binary_expression)] @entry.name))) @entry.http_route.spring
+(annotation name: (identifier) @entry.method) @entry.http_route.spring
+(marker_annotation name: (identifier) @entry.method) @entry.http_route.spring
+(class_declaration (modifiers (annotation name: (identifier) @match.Path arguments: (annotation_argument_list . (_) @entry.name)) @entry.http_route.jax_rs))
+(interface_declaration (modifiers (annotation name: (identifier) @match.Path arguments: (annotation_argument_list . (_) @entry.name)) @entry.http_route.jax_rs))
+(method_declaration (modifiers (marker_annotation name: (identifier) @entry.method)) @entry.http_route.jax_rs)
+(method_declaration (modifiers (marker_annotation name: (identifier) @entry.method) (annotation name: (identifier) @match.Path arguments: (annotation_argument_list . (_) @entry.name))) @entry.http_route.jax_rs)
+(method_declaration (modifiers (annotation name: (identifier) @match.Path arguments: (annotation_argument_list . (_) @entry.name)) (marker_annotation name: (identifier) @entry.method)) @entry.http_route.jax_rs)
+(annotation name: (identifier) @match.Command arguments: (annotation_argument_list (element_value_pair key: (identifier) @match.name value: (_) @entry.name))) @entry.cli_command.picocli
+(annotation name: (identifier) @match.Command) @entry.cli_command.picocli
+(marker_annotation name: (identifier) @match.Command) @entry.cli_command.picocli
+(method_declaration (modifiers "static") name: (identifier) @match.main) @entry.program_main.language

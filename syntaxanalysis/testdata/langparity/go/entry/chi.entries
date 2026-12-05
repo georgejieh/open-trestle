@@ -1,0 +1,3 @@
+11 http_route chi GET "/users/{id}" in "Routes"
+12 http_route chi POST "/users" in "Routes"
+13 http_route chi "/metrics" in "Routes"

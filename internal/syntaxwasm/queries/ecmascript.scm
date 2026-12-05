@@ -50,3 +50,16 @@
 
 ; A class expression bound to a name is a class definition.
 (variable_declarator name: (identifier) @name value: (class)) @definition.class
+
+; Entry points. The host keeps a route only for a method word that names
+; one and a literal pattern starting with a slash or an asterisk, and only
+; when the file imports a framework of that shape or the receiver is named
+; fastify. A pattern that is not a literal counts only before a function.
+; A command is recorded at its argument list, as its call is usually one
+; link of a chain that starts lines earlier.
+(call_expression function: (member_expression property: (property_identifier) @entry.method) arguments: (arguments . [(string) (template_string)] @entry.name . (_))) @entry.http_route.express
+(call_expression function: (member_expression property: (property_identifier) @entry.method) arguments: (arguments . (_) @entry.name . [(arrow_function) (function_expression)])) @entry.http_route.express
+(call_expression function: (member_expression object: (identifier) @match.fastify property: (property_identifier) @entry.method) arguments: (arguments . [(string) (template_string)] @entry.name . (_))) @entry.http_route.fastify
+(call_expression function: (member_expression property: (property_identifier) @match.command) arguments: (arguments . (_) @entry.name) @entry.cli_command.commander)
+(call_expression function: (identifier) @match.createBrowserRouter arguments: (arguments . (array (object (pair key: (property_identifier) @match.path value: (_) @entry.name)) @entry.ui_entry.react_router)))
+(call_expression function: (identifier) @match.createHashRouter arguments: (arguments . (array (object (pair key: (property_identifier) @match.path value: (_) @entry.name)) @entry.ui_entry.react_router)))

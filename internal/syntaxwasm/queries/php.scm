@@ -71,3 +71,11 @@
 (require_expression (binary_expression left: (name) @match.__DIR__ right: (string (string_content) @import.source))) @import
 (require_once_expression (binary_expression left: (name) @match.__DIR__ right: (string (string_content) @import.source))) @import
 (namespace_definition body: (compound_statement (expression_statement (assignment_expression left: (variable_name (name) @name)) @definition.variable)))
+
+; Entry points. The host keeps a Laravel route only for a method word that
+; names one, and Symfony attributes only when the file imports Symfony.
+(scoped_call_expression scope: (name) @match.Route name: (name) @entry.method arguments: (arguments . (argument !name (_) @entry.name))) @entry.http_route.laravel
+(attribute (name) @match.Route parameters: (arguments . (argument !name (_) @entry.name))) @entry.http_route.symfony
+(attribute (name) @match.Route parameters: (arguments (argument name: (name) @match.path (_) @entry.name))) @entry.http_route.symfony
+(attribute (name) @match.AsCommand parameters: (arguments . (argument !name (_) @entry.name))) @entry.cli_command.symfony
+(attribute (name) @match.AsCommand parameters: (arguments (argument name: (name) @match.name (_) @entry.name))) @entry.cli_command.symfony

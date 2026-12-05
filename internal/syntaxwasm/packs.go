@@ -79,6 +79,10 @@ type role struct {
 	kind       roleKind
 	definition syntaxanalysis.DefinitionKind
 	reference  syntaxanalysis.ReferenceKind
+	entry      syntaxanalysis.EntryKind
+	// framework is the token of an entry capture, which resolveEntries
+	// turns into a framework of the language's table.
+	framework string
 	// text is the required text of a roleMatch capture, compared ignoring
 	// ASCII case when fold is set.
 	text string
@@ -106,6 +110,9 @@ const (
 	roleSymbol
 	roleEmbedded
 	roleEmbeddedTag
+	roleEntry
+	roleEntryName
+	roleEntryMethod
 )
 
 // captureRoles maps every capture name of a query to its role and refuses
@@ -144,6 +151,16 @@ func captureRoles(names []string) ([]role, error) {
 				return nil, errQueryPack
 			}
 			roles[i] = role{kind: roleReference, reference: kind}
+		case name == "entry.name":
+			roles[i] = role{kind: roleEntryName}
+		case name == "entry.method":
+			roles[i] = role{kind: roleEntryMethod}
+		case strings.HasPrefix(name, "entry."):
+			kind, token, ok := strings.Cut(strings.TrimPrefix(name, "entry."), ".")
+			if !ok || !syntaxanalysis.EntryKind(kind).Valid() || token == "" || strings.Trim(token, "abcdefghijklmnopqrstuvwxyz_") != "" {
+				return nil, errQueryPack
+			}
+			roles[i] = role{kind: roleEntry, entry: syntaxanalysis.EntryKind(kind), framework: token}
 		default:
 			kind, ok := map[string]roleKind{
 				"import": roleImport, "export": roleExport, "name": roleName,
@@ -169,8 +186,11 @@ type embeddedCode struct {
 }
 
 // rawFile turns decoded matches into raw records. Each match must carry
-// exactly one record capture: a definition, a reference, an import or an
-// export, unless it only marks opaque, local or embedded spans.
+// exactly one record capture: a definition, a reference, an import, an
+// export or an entry point, unless it only marks opaque, local or embedded
+// spans. An entry point keeps its framework token, its method word as
+// written and the spans of its name literals until resolveEntries reads
+// them.
 func rawFile(content []byte, result analysisResult, roles []role) (syntaxanalysis.RawFile, []embeddedCode, error) {
 	raw := syntaxanalysis.RawFile{}
 	var opaqueSpans, localSpans []syntaxanalysis.Span
@@ -179,16 +199,16 @@ matches:
 	for _, m := range result.matches {
 		var record *capture
 		var recordRole role
-		var name, qualifier, source, imported, alias, container, code, tag syntaxanalysis.Span
+		var name, qualifier, source, imported, alias, container, code, tag, method syntaxanalysis.Span
 		marker := false
-		var names, opaque, local []syntaxanalysis.Span
+		var names, opaque, local, entryNames []syntaxanalysis.Span
 		exported := false
 		for i := range m.captures {
 			c := &m.captures[i]
 			span := syntaxanalysis.Span{Start: c.start, End: c.end}
 			r := roles[c.index]
 			switch r.kind {
-			case roleDefinition, roleReference, roleImport, roleExport:
+			case roleDefinition, roleReference, roleImport, roleExport, roleEntry:
 				if record != nil {
 					return syntaxanalysis.RawFile{}, nil, errQueryPack
 				}
@@ -224,6 +244,10 @@ matches:
 				marker = true
 			case roleEmbeddedTag:
 				tag = span
+			case roleEntryName:
+				entryNames = append(entryNames, span)
+			case roleEntryMethod:
+				method = span
 			case roleMatch:
 				if text := string(content[c.start:c.end]); text != r.text && !(r.fold && strings.EqualFold(text, r.text)) {
 					continue matches
@@ -244,7 +268,7 @@ matches:
 		node := syntaxanalysis.Span{Start: record.start, End: record.end}
 		// A name lies inside its node; finishers rely on it. A qualifier or
 		// a shared import prefix may lie outside.
-		for _, part := range [...]syntaxanalysis.Span{name, imported, alias, container} {
+		for _, part := range append([]syntaxanalysis.Span{name, imported, alias, container}, entryNames...) {
 			if recordRole.kind != roleExport && !part.Empty() && !node.Contains(part) {
 				return syntaxanalysis.RawFile{}, nil, errProtocol
 			}
@@ -258,6 +282,10 @@ matches:
 			raw.Imports = append(raw.Imports, syntaxanalysis.RawImport{Source: source, Name: imported, Alias: alias, Node: node})
 		case roleExport:
 			raw.Exports = append(raw.Exports, names...)
+		case roleEntry:
+			raw.EntryPoints = append(raw.EntryPoints, syntaxanalysis.RawEntryPoint{
+				Kind: recordRole.entry, Framework: recordRole.framework, Method: string(content[method.Start:method.End]), Names: entryNames, Node: node,
+			})
 		}
 	}
 	raw.References = dropOpaque(raw.References, mergeSpans(opaqueSpans))

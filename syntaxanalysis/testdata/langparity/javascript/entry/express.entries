@@ -1,0 +1,5 @@
+6 http_route express GET "/"
+7 http_route express POST "/users/:id"
+8 http_route express "*"
+9 http_route express GET dynamic
+10 http_route express DELETE dynamic

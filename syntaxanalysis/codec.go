@@ -9,7 +9,7 @@ import (
 )
 
 // binaryVersion is the version of the binary record encoding.
-const binaryVersion = 1
+const binaryVersion = 2
 
 // The codes of the binary encoding are positions in these lists; a value is
 // only ever appended.
@@ -17,7 +17,8 @@ var (
 	definitionKindCodes = []DefinitionKind{KindFunction, KindMethod, KindConstructor, KindClass, KindStruct, KindInterface, KindEnum, KindType, KindModule, KindConstant, KindVariable, KindField, KindMacro}
 	referenceKindCodes  = []ReferenceKind{ReferenceCall, ReferenceConstruct, ReferenceType, ReferenceInherit, ReferenceDecorator, ReferenceValue}
 	gapReasonCodes      = []GapReason{GapUnsupportedLanguage, GapNoQueryPack, GapAnalysisUnavailable, GapAnalysisFailed, GapParseError, GapInvalidText, GapLimitExceeded, GapDeadlineExceeded}
-	limitCodes          = []Limit{"", LimitFileSize, LimitRecords, LimitNameLength, LimitErrorRegions, LimitMatches, LimitMemory}
+	limitCodes          = []Limit{"", LimitFileSize, LimitRecords, LimitNameLength, LimitErrorRegions, LimitMatches, LimitMemory, LimitEntryPoints}
+	entryKindCodes      = []EntryKind{EntryHTTPRoute, EntryCLICommand, EntryUI, EntryProgramMain}
 )
 
 // EncodeBinary encodes an analysis without its path in a compact binary
@@ -79,6 +80,20 @@ func EncodeBinary(a FileAnalysis) ([]byte, error) {
 		body = varcodec.AppendUvarint(body, ref(i.Alias))
 		body = appendRange(body, i.Range)
 		body = varcodec.AppendUvarint(body, uint64(i.Enclosing+1))
+	}
+	body = varcodec.AppendUvarint(body, uint64(len(a.EntryPoints)))
+	for _, e := range a.EntryPoints {
+		code := slices.Index(entryKindCodes, e.Kind)
+		if code < 0 || e.Enclosing < -1 || !knownFramework(a.Language, e.Kind, e.Framework) || !validMethod(e.Method.Untrusted()) {
+			return nil, ErrInvalidInput
+		}
+		body = append(body, byte(code))
+		body = varcodec.AppendUvarint(body, ref(newText(e.Framework)))
+		body = varcodec.AppendUvarint(body, ref(e.Method))
+		body = varcodec.AppendUvarint(body, ref(e.Name))
+		body = varcodec.AppendBool(body, e.Dynamic)
+		body = appendRange(body, e.Range)
+		body = varcodec.AppendUvarint(body, uint64(e.Enclosing+1))
 	}
 	body = varcodec.AppendUvarint(body, uint64(len(a.Gaps)))
 	for _, g := range a.Gaps {
@@ -155,7 +170,7 @@ func DecodeBinary(data []byte, filePath string, limits Limits) (FileAnalysis, er
 	}
 	digest := r.Fixed(32)
 	a.ContentSHA256 = hex.EncodeToString(digest)
-	names := 3 * limits.MaxRecords
+	names := 3 * (limits.MaxRecords + MaxEntryPoints)
 	texts := make([]Text, count(2, &names)+1)
 	for i := 1; i < len(texts); i++ {
 		v := r.Bytes()
@@ -203,8 +218,25 @@ func DecodeBinary(data []byte, filePath string, limits Limits) (FileAnalysis, er
 		imp.Range = readRange(r)
 		imp.Enclosing = r.Int(len(a.Definitions)) - 1
 	}
-	// Every dropped name and every error region can make a gap.
-	gaps := 2*limits.MaxRecords + limits.MaxErrorRegions + 16
+	entries := MaxEntryPoints
+	if n := count(12, &entries); n > 0 {
+		a.EntryPoints = make([]EntryPoint, n)
+		for i := range a.EntryPoints {
+			e := &a.EntryPoints[i]
+			e.Kind = entryKindCodes[code(len(entryKindCodes))]
+			e.Framework = text(true).Untrusted()
+			e.Method, e.Name = text(false), text(false)
+			e.Dynamic = r.Bool()
+			e.Range = readRange(r)
+			e.Enclosing = r.Int(len(a.Definitions)) - 1
+			if !knownFramework(a.Language, e.Kind, e.Framework) || !validMethod(e.Method.Untrusted()) || e.Dynamic && !e.Name.Empty() {
+				r.Fail()
+			}
+		}
+	}
+	// Every dropped name, every entry point considered and every error
+	// region can make a gap.
+	gaps := 2*limits.MaxRecords + MaxEntryPoints + limits.MaxErrorRegions + 16
 	a.Gaps = make([]Gap, count(3, &gaps))
 	for i := range a.Gaps {
 		g := &a.Gaps[i]
