@@ -7,7 +7,7 @@ All notable changes to released versions of Open Trestle will be documented in t
 ### Added
 
 - Repository checks report the known advisories of the package versions a change brings into its
-  lock files: osv-scanner from the host's PATH runs offline in the sandbox on the changed lock files
+  lock files: osv-scanner from the host's PATH runs in the sandbox, without network, on the changed lock files
   of base and head, and the advisories found only on head are listed with their IDs and fixed
   versions in a `dependency_advisories` field of the JSON result and after the walkthrough in text
   and Markdown. They never change the status, the CI disposition or the exit code. The databases
@@ -15,7 +15,10 @@ All notable changes to released versions of Open Trestle will be documented in t
   only `trestle checks advisories update [--yes]` fills them: it lists the ecosystems of the
   checkout's lock files, asks, and downloads each whole ecosystem's database, sending nothing but
   the ecosystem names. A missing tool or database, and a database more than 7 days old, are named
-  with how to fix them. See [repository checks](docs/repository-checks.md#dependency-advisories).
+  with how to fix them. The main ignore entries of an `osv-scanner.toml` beside a lock file are
+  honoured from the base commit only, so a change cannot ignore the advisories it adds; ignored advisories
+  are listed with their expiry and reason and are not sent to the models. See
+  [repository checks](docs/repository-checks.md#dependency-advisories).
 - `trestle review` reads a committed review config, `.trestle/config.yaml`, from the merge base of
   the head with the default branch. `review.strictness` sets the default level of the output, the
   terminal app and `trestle brief`; `--strictness` still wins. An invalid file stops the review with

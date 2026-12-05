@@ -18,8 +18,8 @@ import (
 	"github.com/georgejieh/open-trestle/internal/checksandbox"
 )
 
-// The dependency advisory check runs osv-scanner offline on the changed lock
-// files of each tree, against the databases `trestle checks advisories
+// The dependency advisory check runs osv-scanner in the sandbox, without
+// network, on the changed lock files of each tree, against the databases `trestle checks advisories
 // update` downloads, and reports the package versions with a known advisory
 // that only head has.
 
@@ -41,14 +41,17 @@ const (
 	// kept for one advisory.
 	maxAdvisoryIDs   = 16
 	maxAdvisoryFixed = 3
+	// maxAdvisoryAliases bounds the IDs an advisory is matched by when the
+	// repository's configuration ignores it.
+	maxAdvisoryAliases = 64
 	// osvNoPackages is the status osv-scanner exits with when the lock files
 	// list no package.
 	osvNoPackages = 128
 )
 
-// advisoryArgs scan the lock files given after them, offline, without Go call
-// analysis, and print a JSON report.
-var advisoryArgs = []string{"scan", "source", "--offline", "--no-call-analysis=go", "--format=json"}
+// advisoryArgs scan the lock files given after them against the local
+// databases, without call analysis, and print a JSON report.
+var advisoryArgs = []string{"scan", "source", "--offline", "--no-call-analysis=all", "--format=json"}
 
 // AdvisoryEcosystems are the OSV ecosystems whose lock files the check reads.
 var AdvisoryEcosystems = []string{"Go", "npm", "PyPI", "Maven", "NuGet", "Packagist", "RubyGems", "crates.io", "SwiftURL"}
@@ -178,8 +181,8 @@ func (h host) advisoryDatabase(files []string) (string, time.Time, string) {
 
 // advisoryConfig is an empty osv-scanner configuration kept beside the
 // databases. The check gives it to osv-scanner in place of the repository's
-// osv-scanner.toml files, so a change cannot hide the advisories it brings
-// in by ignoring them there.
+// osv-scanner.toml files, whose ignore entries it applies itself from the
+// base tree only, so a change cannot hide the advisories it brings in.
 const advisoryConfig = "empty-config.toml"
 
 // withAdvisoryDatabase grants spec the database folder read-only, points
@@ -205,9 +208,10 @@ func withAdvisoryDatabase(machine host, check *Check, spec *checksandbox.Spec, r
 
 // Advisory is a package version in a lock file with a known advisory: the
 // IDs that name it, which alias each other, and the versions that fix it.
+// Aliases are those IDs and every alias osv-scanner reports for them.
 type Advisory struct {
 	File, Ecosystem, Package, Version string
-	IDs, Fixed                        []string
+	IDs, Fixed, Aliases               []string
 }
 
 // id names the advisory as a check result.
@@ -223,8 +227,10 @@ func (a Advisory) id() string {
 	return text + " (fixed in " + strings.Join(a.Fixed, ", ") + ")"
 }
 
-// advisoryRun reads one osv-scanner run: status 0 with no advisory, 1 with
-// some, or osvNoPackages when the lock files list no package.
+// advisoryRun reads one osv-scanner run. With advisoryArgs and the empty
+// configuration, which turn on no licence scanning, the check reads status 0
+// with a report of no advisory, 1 with a report of some, and osvNoPackages
+// as lock files that list no package; anything else is a problem.
 func advisoryRun(outcome checksandbox.Result, check Check) (*parsed, *problem) {
 	switch outcome.ExitCode {
 	case osvNoPackages:
@@ -258,15 +264,21 @@ type osvReport struct {
 				Ecosystem string `json:"ecosystem"`
 			} `json:"package"`
 			Vulnerabilities []osvVulnerability `json:"vulnerabilities"`
-			Groups          []struct {
-				IDs []string `json:"ids"`
-			} `json:"groups"`
+			Groups          []osvGroup         `json:"groups"`
 		} `json:"packages"`
 	} `json:"results"`
 }
 
+// osvGroup is a set of vulnerabilities that alias each other; Aliases holds
+// their IDs and all their aliases.
+type osvGroup struct {
+	IDs     []string `json:"ids"`
+	Aliases []string `json:"aliases"`
+}
+
 type osvVulnerability struct {
-	ID       string `json:"id"`
+	ID       string   `json:"id"`
+	Aliases  []string `json:"aliases"`
 	Affected []struct {
 		Package struct {
 			Name      string `json:"name"`
@@ -317,20 +329,17 @@ func parseAdvisories(stdout []byte, files []string, dir, work string) (*parsed, 
 				}
 				vulnerabilities[vulnerability.ID] = vulnerability
 			}
-			groups := make([][]string, len(entry.Groups))
-			for index, group := range entry.Groups {
-				groups[index] = group.IDs
-			}
-			for _, ids := range advisoryGroups(groups, vulnerabilities) {
+			for _, group := range advisoryGroups(entry.Groups, vulnerabilities) {
+				ids := group.IDs
 				if len(ids) == 0 || slices.ContainsFunc(ids, func(id string) bool { return !advisoryID.MatchString(id) }) {
 					return nil, false
 				}
-				ids = ids[:min(len(ids), maxAdvisoryIDs)]
 				fixed, ok := fixedVersions(name, ecosystem, ids, vulnerabilities)
 				if !ok {
 					return nil, false
 				}
-				advisory := Advisory{File: file, Ecosystem: ecosystem, Package: name, Version: version, IDs: ids, Fixed: fixed}
+				advisory := Advisory{File: file, Ecosystem: ecosystem, Package: name, Version: version, IDs: ids[:min(len(ids), maxAdvisoryIDs)], Fixed: fixed,
+					Aliases: advisoryAliases(group, vulnerabilities)}
 				id := cut(advisory.id(), maxTestIDBytes)
 				if result.record(id, Fail); result.overflow {
 					return result, true
@@ -348,20 +357,20 @@ func advisoryText(text string) bool {
 	return text != "" && len(text) <= maxNameBytes && utf8.ValidString(text) && printable(text)
 }
 
-// advisoryGroups are the sorted IDs of each advisory of a package: the
-// groups osv-scanner reports, and each vulnerability no group names on its
-// own.
-func advisoryGroups(groups [][]string, vulnerabilities map[string]osvVulnerability) [][]string {
+// advisoryGroups are the advisories of a package, each with its sorted IDs:
+// the groups osv-scanner reports, and each vulnerability no group names on
+// its own.
+func advisoryGroups(groups []osvGroup, vulnerabilities map[string]osvVulnerability) []osvGroup {
 	grouped := map[string]bool{}
-	var advisories [][]string
+	var advisories []osvGroup
 	for _, group := range groups {
-		ids := slices.Clone(group)
+		ids := slices.Clone(group.IDs)
 		slices.Sort(ids)
 		ids = slices.Compact(ids)
 		for _, id := range ids {
 			grouped[id] = true
 		}
-		advisories = append(advisories, ids)
+		advisories = append(advisories, osvGroup{IDs: ids, Aliases: group.Aliases})
 	}
 	var alone []string
 	for id := range vulnerabilities {
@@ -371,9 +380,23 @@ func advisoryGroups(groups [][]string, vulnerabilities map[string]osvVulnerabili
 	}
 	slices.Sort(alone)
 	for _, id := range alone {
-		advisories = append(advisories, []string{id})
+		advisories = append(advisories, osvGroup{IDs: []string{id}})
 	}
 	return advisories
+}
+
+// advisoryAliases are the sorted IDs of group, the aliases osv-scanner
+// reports for the group and for each of its vulnerabilities, leaving out any
+// that is not shaped like an ID, and at most maxAdvisoryAliases of them.
+func advisoryAliases(group osvGroup, vulnerabilities map[string]osvVulnerability) []string {
+	aliases := slices.Concat(group.IDs, group.Aliases)
+	for _, id := range group.IDs {
+		aliases = append(aliases, vulnerabilities[id].Aliases...)
+	}
+	aliases = slices.DeleteFunc(aliases, func(alias string) bool { return !advisoryID.MatchString(alias) })
+	slices.Sort(aliases)
+	aliases = slices.Compact(aliases)
+	return aliases[:min(len(aliases), maxAdvisoryAliases)]
 }
 
 // fixedVersions are the first maxAdvisoryFixed versions, in report order,

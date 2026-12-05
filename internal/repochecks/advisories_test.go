@@ -152,7 +152,8 @@ func TestAdvisoryIntroducedByTheChange(t *testing.T) {
 	if !result.Ran || calls != 2 || result.Tests != 3 || !slices.Equal(result.NewFailures, wantIDs) || len(result.Regressions) != 0 {
 		t.Fatalf("calls %d, result %+v", calls, result)
 	}
-	want := Advisory{File: "package-lock.json", Ecosystem: "npm", Package: "minimist", Version: "1.2.5", IDs: []string{"GHSA-xvch-5gv4-984h"}, Fixed: []string{"0.2.4", "1.2.6"}}
+	want := Advisory{File: "package-lock.json", Ecosystem: "npm", Package: "minimist", Version: "1.2.5", IDs: []string{"GHSA-xvch-5gv4-984h"}, Fixed: []string{"0.2.4", "1.2.6"},
+		Aliases: []string{"CVE-2021-44906", "GHSA-xvch-5gv4-984h"}}
 	if len(result.Advisories) != 3 || !reflect.DeepEqual(result.Advisories[2], want) {
 		t.Fatalf("advisories %+v", result.Advisories)
 	}
@@ -237,7 +238,7 @@ func TestAdvisorySpecGrantsTheDatabaseReadOnly(t *testing.T) {
 		t.Fatalf("spec %+v", spec)
 	}
 	config := filepath.Join(folder, "empty-config.toml")
-	if got := spec.Args[1:]; !slices.Equal(got, []string{"scan", "source", "--offline", "--no-call-analysis=go", "--format=json", "--config=" + config, "--lockfile=:--help/package-lock.json"}) {
+	if got := spec.Args[1:]; !slices.Equal(got, []string{"scan", "source", "--offline", "--no-call-analysis=all", "--format=json", "--config=" + config, "--lockfile=:--help/package-lock.json"}) {
 		t.Fatalf("args %q", got)
 	}
 	if info, err := os.Stat(config); err != nil || info.Size() != 0 {

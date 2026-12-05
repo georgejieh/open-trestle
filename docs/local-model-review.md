@@ -544,13 +544,20 @@ When the review ran the [repository checks](repository-checks.md) and the change
 "dependency_advisories": {"source": "osv_scanner", "state": "ran", "database_age_days": 2, "count": 1, "introduced": [{"file": "package-lock.json", "ecosystem": "npm", "package": "lodash", "version": "4.17.20", "ids": ["GHSA-35jh-r3h4-6jhm"], "fixed_versions": ["4.17.21"]}]}
 ```
 
-`state` is `ran` or `could_not_run`, with `reason` saying why. `database_age_days` is the age in whole days of the oldest database the check read, and `database_stale` is `true` when that database is more than 7 days old. `introduced` lists at most 16 advisories, and `not_listed` counts the rest. `ids` are the IDs that alias each other, and `fixed_versions` up to 3 versions that fix the package, empty when the advisory lists none. File, package and version names are repository text, so they are cut and their control characters replaced, as in the walkthrough. The block never changes `status`, `ci_disposition` or the exit code. A review set reports it once for the set. SARIF does not carry it.
+`state` is `ran` or `could_not_run`, with `reason` saying why. `database_age_days` is the age in whole days of the oldest database the check read, and `database_stale` is `true` when that database is more than 7 days old. `introduced` lists at most 16 advisories, and `not_listed` counts the rest. `ids` are the IDs that alias each other, and `fixed_versions` up to 3 versions that fix the package, empty when the advisory lists none. `ignored` lists at most 16 advisories the change brings in that an `osv-scanner.toml` at the base commit [ignores](repository-checks.md#ignoring-advisories), each with `until` (`YYYY-MM-DD`) when it expires and that file's `reason`; `ignored_not_listed` counts the rest. They are not counted in `count`. `configs` names each such file that the change edits (`edited_by_change`) or that was not used, with `not_used` saying why. File, package and version names and reasons are repository text, so they are cut and their control characters replaced, as in the walkthrough. The block never changes `status`, `ci_disposition` or the exit code. A review set reports it once for the set. SARIF does not carry it.
 
 Text and Markdown put it after the walkthrough:
 
 ```text
 dependency advisories: 1 known advisory in the package versions this change brings in (osv-scanner, offline, database 2 days old)
 dependency advisory: package-lock.json: lodash 4.17.20 (npm): GHSA-35jh-r3h4-6jhm; fixed in 4.17.21
+```
+
+An ignored advisory, and an `osv-scanner.toml` the change edits or that was not used, each get a line:
+
+```text
+dependency advisory ignored: package-lock.json: lodash 4.17.20 (npm): GHSA-35jh-r3h4-6jhm; fixed in 4.17.21; ignored by osv-scanner.toml at the base commit until 2026-12-31, reason: template is never called
+dependency advisories: this change edits osv-scanner.toml; the version at the base commit was used
 ```
 
 When the database is more than 7 days old, a last line says so and asks you to run `trestle checks advisories update`.

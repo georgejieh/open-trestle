@@ -43,7 +43,7 @@ The checks are detected from the files of the head commit:
 | Shell scripts (`*.sh`, or a first line `#!` for `sh`, `bash`, `dash` or `ksh`, directly or through `env`) | `shellcheck --format=gcc --severity=warning` | the diagnostics |
 | SQL (`*.sql`, when `.sqlfluff`, or the sqlfluff section of `pyproject.toml`, `setup.cfg` or `tox.ini`, at the root sets a `dialect`) | `sqlfluff lint --format github-annotation-native --nocolor --disable-progress-bar` | the diagnostics |
 | Terraform (`*.tf`) | `tflint --format=compact --no-color`, in each folder that has a changed `.tf` file | the diagnostics |
-| Dependencies (a changed lock file or manifest, see [dependency advisories](#dependency-advisories)) | `osv-scanner scan source --offline --no-call-analysis=go --format=json` with the check's empty configuration and `--lockfile=:FILE` for each changed lock file | osv-scanner's JSON report; each known advisory of a package version is a failure |
+| Dependencies (a changed lock file or manifest, see [dependency advisories](#dependency-advisories)) | `osv-scanner scan source --offline --no-call-analysis=all --format=json` with the check's empty configuration and `--lockfile=:FILE` for each changed lock file | osv-scanner's JSON report; each known advisory of a package version is a failure |
 
 Linters that take files (ESLint, Biome, clang-tidy, cppcheck, `dotnet format`, PHPStan, Psalm, PHP_CodeSniffer, RuboCop, SwiftLint, HTMLHint and html-validate) check only the changed and dependent files of their language (for RuboCop, also `Gemfile`, `Rakefile`, `*.gemspec` and `*.rake` files), and each commit checks only those it has. When none of those files is in the change, as when only a linter's configuration changed, ESLint, Biome and html-validate check the whole tree, clang-tidy, cppcheck and `dotnet format` do not run, and the others check what their configuration or defaults name. RSpec likewise runs only the changed and dependent spec files when there are any, and the whole suite otherwise. The other test runners and linters run for the whole project.
 
@@ -108,9 +108,9 @@ When a change touches a lock file or manifest, the review reports the package ve
 | crates.io | `Cargo.lock` |
 | SwiftURL | `Package.resolved` |
 
-C and C++ have no ecosystem data, so they get no advisory check. `go.mod`, `pom.xml` and `requirements.txt` are manifests, not lock files: offline, osv-scanner reads the versions they state and does not resolve the dependencies they pull in.
+This check does not scan C or C++ dependencies. `go.mod`, `pom.xml` and `requirements.txt` are manifests, not lock files: osv-scanner reads the dependency versions they list and, without network, does not resolve the dependencies those pull in.
 
-The check runs [osv-scanner](https://google.github.io/osv-scanner/) from your `PATH`. Open Trestle never installs it; if it is missing, the check could not run and the reason says where to get it. It runs once on base and once on head, in the sandbox, offline, on the changed lock files of each side. Each file is passed as `--lockfile=:FILE`, so no file name is read as an option. osv-scanner reads `osv-scanner.toml` from the folder of each lock file, which would let a change ignore the advisories it brings in, so the check gives it an empty configuration instead (`empty-config.toml` in the database folder).
+The check runs [osv-scanner](https://google.github.io/osv-scanner/) from your `PATH`. Open Trestle never installs it; if it is missing, the check could not run and the reason says where to get it. It runs once on base and once on head, in the sandbox, which has no network. It is run on the changed lock files of each side, and may also read files they include, such as another requirements file named with `-r`. Each file is passed as `--lockfile=:FILE`, so no file name is read as an option. osv-scanner itself always runs with an empty configuration (`empty-config.toml` in the database folder), so it never reads the repository's `osv-scanner.toml`; the check applies that file's ignore entries itself, as described [below](#ignoring-advisories).
 
 The advisory databases are kept in `~/.local/state/open-trestle/advisories` (under `XDG_STATE_HOME` when that is set), shared by all your repositories. The sandbox reads that folder and cannot write to it. Only one command fills it:
 
@@ -124,8 +124,41 @@ The outcomes are read as follows:
 
 - An advisory is named by the lock file, the package, its version and the IDs that alias each other. One found only on head is new; one found on both sides is still failing; one found only on base was fixed by the change and is not reported. A package moved to another vulnerable version is new, because its version differs.
 - The new advisories are listed in the result's [`dependency_advisories`](local-model-review.md#dependency-advisories), with the versions that fix each one, and both models receive them as new failures of the `osv-scanner` check in `check_runs`. They never change the status, the CI disposition or the exit code.
+- An advisory that an `osv-scanner.toml` at the base commit ignores is not a failure and is not sent to the models. The result lists it with the file that ignores it, its expiry date and its reason (see [ignoring advisories](#ignoring-advisories)).
 - When a database the check read is more than 7 days old, the result and the terminal say so and ask you to run the update.
-- A run that exits with anything but 0 (no advisory), 1 (advisories found) or 128 (no packages), or whose report is not valid, is listed as could not run. The report is read strictly: it may be at most 8 MiB and hold at most 50,000 advisories, every file it names must be one the check gave, and every ID, name and version must be short and printable, or the whole report is refused.
+- With the flags the check passes, it reads exit status 0 with a report that lists no advisory, 1 with a report that lists some, and 128 as lock files that list no package. The check turns on no licence scanning. Any other status, a status that does not agree with the report, or a report that is not valid is listed as could not run. The report is read strictly: it may be at most 8 MiB and hold at most 50,000 advisories, every file it names must be one the check gave, and every ID, name and version must be short and printable, or the whole report is refused.
+
+### Ignoring advisories
+
+osv-scanner reads an `osv-scanner.toml` in the folder of each lock file it scans, and the file does not apply to subfolders. The check honours a subset of that file's ignore entries, from the same folder, and reads the file from the base commit only. The version on head is never read, so a change cannot ignore the advisories it brings in. When the change edits such a file, the result says so: `this change edits osv-scanner.toml; the version at the base commit was used`.
+
+The check honours these entries and nothing else in the file:
+
+```toml
+[[IgnoredVulns]]
+id = "GHSA-35jh-r3h4-6jhm"
+effectiveUntil = 2026-12-31   # optional
+reason = "template is never called"
+
+[[PackageOverrides]]
+name = "lodash"               # optional, the name as osv-scanner reports it
+version = "4.17.20"           # optional, exact version
+ecosystem = "npm"             # optional
+vulnerability.ignore = true   # ignore the package's advisories
+# or: ignore = true           # ignore the package
+effectiveUntil = 2026-12-31   # optional
+reason = "dev only"
+```
+
+- `[[IgnoredVulns]]` ignores an advisory whose ID or one of whose aliases, as osv-scanner reports them, equals `id`. Only the first entry with that ID counts. `ignoreUntil`, the older name of `effectiveUntil`, is read when `effectiveUntil` is not set.
+- `[[PackageOverrides]]` ignores the advisories of a package when every one of `name`, `version` and `ecosystem` that it sets matches. `name` is compared with the package name as osv-scanner reports it, which it normalises for some ecosystems, such as Python package names. `ecosystem` matches with or without a suffix such as `:12` in `Debian:12`. For each of the two actions, `ignore` and `vulnerability.ignore`, the first matching entry that turns that action on counts; if it has expired, later entries for the same action are not considered. An entry that sets the action to `false` does not stop a later one.
+- An entry is in effect only while its `effectiveUntil` is later than now. A date without a time, such as `2026-12-31`, means midnight at the start of that day in this machine's time zone, so the entry stops applying when that day begins.
+
+The check does not honour `[[PackageOverrides]]` entries that set `group` or `nameIsRegex = true`, `license` settings, or any other key. Unlike osv-scanner, which refuses a file with keys it does not know, the check leaves keys it does not read alone.
+
+An ignored advisory is listed in the result as `ignored by osv-scanner.toml at the base commit`, with its expiry date when one is set and its `reason`. The reason is shown on one line, at most 200 characters, with control characters replaced. The models receive neither the ignored advisory nor the reason.
+
+The file is read strictly. It must be a regular file inside the tree, not a link, at most 64 KiB of UTF-8 without control characters, with at most 256 `[[...]]` entries. The reader understands comments, `[[Name]]` headers, and `key = value` lines whose values are one-line strings, `true` or `false`, dates and date-times, or one-line arrays of strings; local dates are read in this machine's time zone. A file with anything else, such as a `[table]` header, an inline table or a multi-line string, or with an honoured key of the wrong type, ignores nothing, and the result says the file was not used and why.
 
 ## What the sandbox allows
 

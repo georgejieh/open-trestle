@@ -321,14 +321,30 @@ func dependencyAdvisoriesOf(report repochecks.Report) *localreview.DependencyAdv
 	}
 	result := report.Results[index]
 	if !result.Ran {
-		return localreview.NewDependencyAdvisories(nil, 0, false, cmp.Or(withoutHomeFolder(result.Reason), "it could not run"))
+		return localreview.NewDependencyAdvisories(nil, nil, nil, 0, false, cmp.Or(withoutHomeFolder(result.Reason), "it could not run"))
 	}
 	advisories := make([]localreview.DependencyAdvisory, 0, len(result.Advisories))
 	for _, advisory := range result.Advisories {
-		advisories = append(advisories, localreview.DependencyAdvisory{File: advisory.File, Ecosystem: advisory.Ecosystem, Package: advisory.Package, Version: advisory.Version,
-			IDs: advisory.IDs, FixedVersions: advisory.Fixed})
+		advisories = append(advisories, dependencyAdvisoryOf(advisory))
 	}
-	return localreview.NewDependencyAdvisories(advisories, int(result.DatabaseAge/(24*time.Hour)), result.DatabaseAge > repochecks.AdvisoryDatabaseMaxAge, "")
+	var ignored []localreview.IgnoredDependencyAdvisory
+	for _, advisory := range result.IgnoredAdvisories {
+		until := ""
+		if !advisory.Until.IsZero() {
+			until = advisory.Until.Format(time.DateOnly)
+		}
+		ignored = append(ignored, localreview.IgnoredDependencyAdvisory{DependencyAdvisory: dependencyAdvisoryOf(advisory.Advisory), Until: until, Reason: advisory.Reason})
+	}
+	var configs []localreview.DependencyAdvisoryConfig
+	for _, config := range result.AdvisoryConfigs {
+		configs = append(configs, localreview.DependencyAdvisoryConfig{File: config.File, EditedByChange: config.Edited, NotUsed: config.NotUsed})
+	}
+	return localreview.NewDependencyAdvisories(advisories, ignored, configs, int(result.DatabaseAge/(24*time.Hour)), result.DatabaseAge > repochecks.AdvisoryDatabaseMaxAge, "")
+}
+
+func dependencyAdvisoryOf(advisory repochecks.Advisory) localreview.DependencyAdvisory {
+	return localreview.DependencyAdvisory{File: advisory.File, Ecosystem: advisory.Ecosystem, Package: advisory.Package, Version: advisory.Version,
+		IDs: advisory.IDs, FixedVersions: advisory.Fixed}
 }
 
 // checkRunsOf converts a report for the model requests. Test IDs and

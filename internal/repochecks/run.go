@@ -65,9 +65,13 @@ type Result struct {
 	Framework string
 	// Advisories are what the new failures of the dependency advisory check
 	// name, in their order, and DatabaseAge is how old the oldest advisory
-	// database it read is.
-	Advisories  []Advisory
-	DatabaseAge time.Duration
+	// database it read is. IgnoredAdvisories are the advisories only head
+	// has that a base osv-scanner.toml ignores, and AdvisoryConfigs the
+	// osv-scanner.toml files the change edits or that could not be used.
+	Advisories        []Advisory
+	DatabaseAge       time.Duration
+	IgnoredAdvisories []IgnoredAdvisory
+	AdvisoryConfigs   []AdvisoryConfig
 }
 
 // Report is the outcome of every detected check.
@@ -156,7 +160,7 @@ func runCheck(ctx context.Context, machine host, input Input, check Check, trees
 		result.Reason = reason
 		return result
 	}
-	base, _, problem := runSide(ctx, input.Runner, spec, check, trees, trees.base)
+	base, baseLast, problem := runSide(ctx, input.Runner, spec, check, trees, trees.base)
 	if problem != nil {
 		result.Reason = problem.reason("base")
 		return result
@@ -171,6 +175,9 @@ func runCheck(ctx context.Context, machine host, input Input, check Check, trees
 	case problem != nil:
 		result.Reason = problem.reason("head")
 		return result
+	}
+	if check.Format == FormatAdvisories {
+		withAdvisoryConfigs(&result, check, input.Scope, trees.base, [2]sideRun{{base, baseLast}, {head, last}})
 	}
 	result.Ran, result.Framework = true, check.AuthoredFramework()
 	compare(&result, [2][2]map[string]Outcome{base, head}, deletedTests(check, input.Scope, trees))
