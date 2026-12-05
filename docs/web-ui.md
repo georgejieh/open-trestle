@@ -42,9 +42,11 @@ setup may be missing.
   [kinds of review](commands.md#trestle-review) as `trestle review`:
   Automatic, which is what `trestle review` chooses without a flag, with the
   reason; This branch, against its merge base with the default branch; Last
-  commit, HEAD against its first parent; and Two commits, with a base and a
-  head you type (the head is HEAD when left empty). A kind that cannot run now
-  is disabled, with the reason. Uncommitted changes are never included.
+  commit, HEAD against its first parent; My uncommitted changes, your staged,
+  unstaged and untracked changes against HEAD, listed only when you have some;
+  and Two commits, with a base and a head you type (the head is HEAD when left
+  empty). A kind that cannot run now is disabled, with the reason. The other
+  kinds leave uncommitted changes out.
 - **Review in progress:** every step of the review from the start, with the
   time of each finished step and a bar of the steps done, each reviewer of a
   [specialist review](agent-profiles.md) with what it is doing, and the

@@ -385,6 +385,47 @@ func TestLooseObjectBounds(t *testing.T) {
 	}
 }
 
+// The overlay is read first and an object it does not hold comes from the
+// objects root; an overlay object is verified as strictly and never falls
+// back to the root's copy.
+func TestLocalGitObjectStoreReadsTheOverlayFirst(t *testing.T) {
+	directory, overlayDirectory := t.TempDir(), t.TempDir()
+	objects, err := os.OpenRoot(directory)
+	if err != nil {
+		t.Fatalf("OpenRoot() error = %v", err)
+	}
+	t.Cleanup(func() { _ = objects.Close() })
+	overlay, err := os.OpenRoot(overlayDirectory)
+	if err != nil {
+		t.Fatalf("OpenRoot() error = %v", err)
+	}
+	t.Cleanup(func() { _ = overlay.Close() })
+	for _, profile := range []LocalGitObjectStoreProfile{LocalGitObjectStoreProfileLooseOnly, LocalGitObjectStoreProfileLooseAndPackIndexV1} {
+		t.Run(string(profile), func(t *testing.T) {
+			store, err := NewLocalGitObjectStoreWithOptions(LocalGitObjectStoreOptions{ObjectsRoot: objects, Repository: mustRepositoryIdentity(t), Profile: profile, ObjectAlgorithm: evidence.RevisionAlgorithmSHA1, OverlayRoot: overlay})
+			if err != nil {
+				t.Fatalf("NewLocalGitObjectStoreWithOptions() error = %v", err)
+			}
+			t.Cleanup(func() { _ = store.Close(context.Background()) })
+			inRoot := writeLooseObject(t, directory, evidence.RevisionAlgorithmSHA1, "blob", []byte("repository"))
+			inOverlay := writeLooseObject(t, overlayDirectory, evidence.RevisionAlgorithmSHA1, "blob", []byte("overlay"))
+			for digest, want := range map[string]string{inRoot: "repository", inOverlay: "overlay"} {
+				if payload, err := store.ReadBlob(context.Background(), evidence.RevisionAlgorithmSHA1, digest); err != nil || string(payload) != want {
+					t.Fatalf("ReadBlob(%s) = (%q, %v), want %q", digest, payload, err, want)
+				}
+			}
+			if _, err := store.ReadBlob(context.Background(), evidence.RevisionAlgorithmSHA1, strings.Repeat("ab", 20)); err == nil {
+				t.Fatal("ReadBlob() of an object in neither folder succeeded")
+			}
+			shadow := writeLooseObject(t, directory, evidence.RevisionAlgorithmSHA1, "blob", []byte("shadowed"))
+			writeObjectFile(t, overlayDirectory, shadow, compressLooseBytes(t, []byte("blob 5\x00wrong")))
+			if _, err := store.ReadBlob(context.Background(), evidence.RevisionAlgorithmSHA1, shadow); err == nil {
+				t.Fatal("ReadBlob() accepted an overlay object that does not match its name")
+			}
+		})
+	}
+}
+
 func newLocalGitObjectStoreFixture(t *testing.T) (string, *LocalGitObjectStore) {
 	t.Helper()
 	directory := t.TempDir()

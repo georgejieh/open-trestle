@@ -52,12 +52,7 @@ func newCheckoutGit(execution context.Context, directory string) (checkoutGitRun
 	if err != nil {
 		return nil, "", err
 	}
-	environment := []string{
-		"PATH=" + filepath.Dir(git), "HOME=" + os.DevNull,
-		"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull,
-		"GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0", "GIT_NO_LAZY_FETCH=1",
-		"GIT_NO_REPLACE_OBJECTS=1", "GIT_PAGER=cat", "LC_ALL=C",
-	}
+	environment := append(gitEnvironment(git), uncommittedEnvironment(execution)...)
 	return func(args ...string) (string, error) {
 		prefix := []string{"--no-pager", "--no-lazy-fetch", "--no-replace-objects", "-c", "protocol.allow=never", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=" + os.DevNull, "-C", absolute}
 		command := exec.CommandContext(execution, git, append(prefix, args...)...)

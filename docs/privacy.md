@@ -35,7 +35,8 @@ reasons and the names of failing tests. When you give a
 `--note-file`, it is sent to the providers of both models, after the same
 secret scan as the rest of the request. A review sends no API key and no
 environment variable value. Open Trestle reads commits from the repository's
-stored objects and does not read uncommitted changes.
+stored objects and reads uncommitted changes only for
+[`trestle review --uncommitted` or `--staged`](commands.md#uncommitted-changes).
 
 Where the source goes depends on the route that your setup saved:
 

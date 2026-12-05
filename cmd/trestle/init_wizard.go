@@ -702,11 +702,13 @@ func (w *initWizard) printSelection(base, baseLabel, head string, source localCh
 		if summary.shortstat != "" {
 			changes += " · " + summary.shortstat
 		}
+	} else if summary.shortstat != "" {
+		changes = summary.shortstat
 	}
 	w.say("  Changes:    %s", changes)
 	w.say("  Open Trestle compares exactly these two commits; it does not fetch.")
 	if summary.uncommitted {
-		w.say("  Note: you have uncommitted changes, and they are not included: only committed work is reviewed. To include them, commit them first.")
+		w.say("  Note: you have uncommitted changes, which this review leaves out; trestle review --uncommitted reviews them.")
 	}
 }
 

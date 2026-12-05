@@ -136,7 +136,7 @@ func openIndexSessionAt(ctx context.Context, checkout, dir string) (*indexSessio
 	if err != nil {
 		return nil, errors.New("the checkout's Git objects cannot be found")
 	}
-	s, err := openIndexSessionForObjects(objectsPath, algorithm, dir)
+	s, err := openIndexSessionForObjects(ctx, objectsPath, algorithm, dir)
 	if err != nil {
 		return nil, err
 	}
@@ -145,8 +145,9 @@ func openIndexSessionAt(ctx context.Context, checkout, dir string) (*indexSessio
 }
 
 // openIndexSessionForObjects opens the index of a Git object store in a
-// setup folder.
-func openIndexSessionForObjects(objectsPath, algorithm, dir string) (*indexSession, error) {
+// setup folder. The store also reads the objects of a review of uncommitted
+// changes that ctx carries.
+func openIndexSessionForObjects(ctx context.Context, objectsPath, algorithm, dir string) (*indexSession, error) {
 	if dir == "" {
 		return nil, errors.New("the setup folder cannot be found (set HOME)")
 	}
@@ -163,7 +164,7 @@ func openIndexSessionForObjects(objectsPath, algorithm, dir string) (*indexSessi
 		return nil, errors.New("the checkout's Git objects cannot be opened")
 	}
 	repository, _ := evidence.NewRepositoryIdentity("local", []string{"checkout"}, "repository")
-	store, err := scm.NewLocalGitObjectStoreWithOptions(scm.LocalGitObjectStoreOptions{ObjectsRoot: objects, Repository: repository, Profile: scm.LocalGitObjectStoreProfileLooseAndPackIndexV1, ObjectAlgorithm: evidence.RevisionAlgorithm(algorithm)})
+	store, err := scm.NewLocalGitObjectStoreWithOptions(scm.LocalGitObjectStoreOptions{ObjectsRoot: objects, Repository: repository, Profile: scm.LocalGitObjectStoreProfileLooseAndPackIndexV1, ObjectAlgorithm: evidence.RevisionAlgorithm(algorithm), OverlayRoot: uncommittedObjectsRoot(ctx)})
 	if err != nil {
 		_ = objects.Close()
 		return nil, fmt.Errorf("the checkout's Git objects cannot be read: %v", err)

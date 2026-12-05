@@ -788,6 +788,12 @@ func memberSessionOptions(execution context.Context, options localModelReviewOpt
 	if options.objectStoreProfile == scm.LocalGitObjectStoreProfileLooseAndPackIndexV1 {
 		sessionOptions.ObjectAlgorithm = inputs.base.Algorithm()
 	}
+	if change := uncommittedChangeOf(execution); change != nil && options.checkout != "" {
+		sessionOptions.OverlayObjectsRoot = change.root
+		if inputs.head.Digest() == change.head {
+			sessionOptions.UncommittedHead = inputs.head
+		}
+	}
 	return sessionOptions, closeScan, ""
 }
 
