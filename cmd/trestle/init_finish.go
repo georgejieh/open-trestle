@@ -541,7 +541,7 @@ func (w *initWizard) reviewLatest(setup initSetup, first bool) (int, error) {
 	if allowed, _ := readChecksConsent(w.a.directory, checksRepository(w.ctx, w.checkout)); allowed {
 		command = append(command, "--repository-checks")
 	}
-	return w.review(withReviewConfig(w.ctx, config.record), command), nil
+	return w.review(withReviewConfig(w.ctx, config), command), nil
 }
 
 // The scanner check's label and advice, shared by the local and remote

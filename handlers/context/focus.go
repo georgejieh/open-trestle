@@ -257,6 +257,9 @@ func (h *Handler) focusedSources(ctx context.Context, scope audit.ReviewScope, a
 			return out, failure
 		}
 		cited, failure := h.focus.cited(plan, missing, contents, memoryScope)
+		if failure == 0 {
+			failure = h.markNotReviewed(cited.sources)
+		}
 		if failure != 0 {
 			return out, failure
 		}

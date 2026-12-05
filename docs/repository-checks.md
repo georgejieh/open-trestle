@@ -56,6 +56,8 @@ A Go, Python or Rust linter, cppcheck or RuboCop runs only when the repository u
 
 The files that depend on the change come from the [repository index](repository-index.md) that the review already builds. When the index is unavailable, the checks cover only the changed files. When the index does not cover the whole change (a build cut short by its time bound, or a closure cut by its limits), the checks cover only some of the dependents. The review says which applies. Only stacks with a changed file run, and the review says so when no check applies. Each test check runs twice on the base commit and twice on the head commit, and each linter runs once on each. Every run uses a fresh copy of the tree from the repository's Git objects, never your working tree.
 
+The checks are detected on the base commit too. A check that base has and head does not is reported as removed when the change edits, adds or deletes a file it is detected from: `package.json` for the Node test script, a module's `go.mod`, `Cargo.toml`, a runner or linter's configuration file, or the CI, task runner or configuration file that names a linter. It is listed first, as a check that did not run, with a reason such as `the change removes this check by editing package.json`, and it runs on neither commit. A check that head lacks only because the change deleted the code it checks, such as a Go package or a shell script, is not reported. When the change replaces one runner with another, for example by deleting `pytest.ini` so that `python -m unittest` runs in place of pytest, the old one is reported as removed and the new one runs on both commits.
+
 The outcomes are read as follows:
 
 - A test that passes on base and fails on head is a regression. So is a package, module or file that fails as a whole on head (a build failure, or a module that cannot be imported) while tests in it passed on base. A run on head is also a regression if it passes its time, output or scratch limit, or exits with a failure and no results, when base ran within the limits.
@@ -70,7 +72,7 @@ Results come only from the exit status and the runner output that Open Trestle a
 
 Both models receive the outcomes as the `check_runs` object. For each check it holds the name, whether it ran or why not (naming the base or head side where that matters), the regressions, new failing tests and new linter diagnostics, the tests that stopped running, the fixed and still-failing counts, the flaky tests dropped, and how many dependents were included. Test names and reasons come from the repository, so they are treated as untrusted data: kept short, shown with the home folder as `~`, and secret-scanned like other content before any remote request. The walkthrough shows one "what ran" line, for example `ran 3 of 4 checks in the sandbox: 1 regression, 2 tests stopped running, 0 flaky dropped, 1 could not run (npm test: missing dependency: jest on base)`.
 
-Regressions do not depend on the models. In every output format, the review reports each one as a [check regression](local-model-review.md#check-regressions) with source `repository_check`, naming the check and the test. The result is then `blocked` (exit 4 unless `--exit-code-policy always-zero`), even when the models found nothing or the model review failed, in which case the output says that the model review did not finish. New failing tests, new linter diagnostics and tests that stopped running remain hints for the models.
+Regressions do not depend on the models. In every output format, the review reports each one as a [check regression](local-model-review.md#check-regressions) with source `repository_check`, naming the check and the test. The result is then `blocked` (exit 4 unless `--exit-code-policy always-zero`), even when the models found nothing or the model review failed, in which case the output says that the model review did not finish. New failing tests, new linter diagnostics, tests that stopped running and checks the change removes remain hints for the models. A removed check does not block the review, because removing a runner can be intended.
 
 ## Model-written checks
 
@@ -136,6 +138,7 @@ A check that could not run is a gap in coverage, never a pass and never a findin
 - The run passed its time, output or scratch limit on base, or the review's time for checks ran out. The same failure on head after a clean base is a regression, not a gap.
 - The runner exited with an error and reported no results on base, or it reported more than 50,000 results.
 - The runner needs a separate setup command first, as Meson's tests do.
+- The change removes the check, as described under [What runs](#what-runs).
 
 Reasons that belong to one side end with "on base" or "on head".
 

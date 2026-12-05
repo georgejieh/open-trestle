@@ -155,6 +155,11 @@ type Review struct {
 	Regressions []Regression `json:"regressions,omitempty"`
 	ModelChecks []ModelCheck `json:"model_checks,omitempty"`
 	Omitted     uint32       `json:"omitted,omitempty"`
+	// Excluded lists the changed files the repository's review config left
+	// out of the review, with the glob that matched each; ExcludedNotListed
+	// counts the ones the review did not list.
+	Excluded          []ExcludedFile `json:"excluded,omitempty"`
+	ExcludedNotListed int            `json:"excluded_not_listed,omitempty"`
 	// CostMicroUSD is the cost the provider reported, when CostKnown.
 	CostMicroUSD uint64 `json:"cost_micro_usd"`
 	CostKnown    bool   `json:"cost_known"`
@@ -163,6 +168,12 @@ type Review struct {
 	// Strictness is the level the repository's config set as the default
 	// for listing the findings: serious or all, or empty for standard.
 	Strictness string `json:"strictness,omitempty"`
+}
+
+// ExcludedFile is a changed file a paths.exclude glob left out of a review.
+type ExcludedFile struct {
+	Path string `json:"path"`
+	Glob string `json:"glob"`
 }
 
 // Record is a review kept in the repository's review history, with the

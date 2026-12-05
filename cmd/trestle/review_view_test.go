@@ -23,7 +23,7 @@ const (
 		"verified: pattern hygiene: 0 added suppressions, 0 added workaround comments, 0 spreading anti-patterns\n" +
 		"verified: style detection: ran (1 recommendation, 0 withheld)\n" +
 		"verified: semantic impact: 1 changed declaration, 0 public API changes, 1 reference (0 from tests), 0 gaps\n" +
-		"verified: context used: 0 enclosing definitions, 1 caller, 0 tests, 0 map entries; budget 59904 tokens (route window), 7792 used\n" +
+		"verified: context used: 0 enclosing definitions, 1 caller, 0 tests, 0 map entries; budget 59904 tokens (route window), 7893 used\n" +
 		"verified: codebase facts: 1 module, 1 changed file, 0 added imports crossing a module boundary\n" +
 		"verified: independent verifier (distinct_model): 1 of 1 candidate confirmed, 0 rejected, 0 inconclusive\n" +
 		"stated intent (author-stated, unverified): \"change\"\n" +
@@ -43,7 +43,7 @@ const (
 		"verified: pattern hygiene: 0 added suppressions, 0 added workaround comments, 0 spreading anti-patterns\n" +
 		"verified: style detection: ran (1 recommendation, 0 withheld)\n" +
 		"verified: semantic impact: 1 changed declaration, 0 public API changes, 1 reference (0 from tests), 0 gaps\n" +
-		"verified: context used: 0 enclosing definitions, 1 caller, 0 tests, 0 map entries; budget 59904 tokens (route window), 7792 used\n" +
+		"verified: context used: 0 enclosing definitions, 1 caller, 0 tests, 0 map entries; budget 59904 tokens (route window), 7893 used\n" +
 		"verified: codebase facts: 1 module, 1 changed file, 0 added imports crossing a module boundary\n" +
 		"verified: independent verifier (distinct_model): 4 of 4 candidates from 4 reviewers confirmed, 0 rejected, 0 inconclusive\n" +
 		"stated intent (author-stated, unverified): \"change\"\n" +

@@ -188,7 +188,7 @@ func (p PreparedReviewRun) Validate() error {
 }
 
 // ValidatePreparedReviewPlanTaskInputs checks prepared non-source input recipes.
-// It does not validate pipeline shape, enrollment, or source artifact contents.
+// It does not validate the plan shape, enrollment, or source artifact contents.
 func ValidatePreparedReviewPlanTaskInputs(plan controlplane.ReviewRunPlan) error {
 	if plan.Validate() != nil || plan.Mode() != controlplane.ReviewRunLocal {
 		return ErrInvalidPreparedReview

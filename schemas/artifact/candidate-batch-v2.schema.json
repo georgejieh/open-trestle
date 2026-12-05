@@ -46,6 +46,12 @@
       "minimum": 1,
       "maximum": 16
     },
+    "not_reviewed_anchor_omitted": {
+      "description": "Proposals dropped at admission because their source_range named a not_reviewed source, from a file the review config excludes. Absent when zero.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 16
+    },
     "findings": {
       "type": "array",
       "maxItems": 16,

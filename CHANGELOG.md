@@ -6,6 +6,15 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Added
 
+- `trestle agent install claude|cursor|codex|gemini` adds a skill that has your coding agent run
+  `trestle review --uncommitted --format brief` when it finishes a task, read the exit status and
+  fix what the brief lists, for at most two rounds unless you ask for more. Claude Code gets
+  `~/.claude/skills/open-trestle-review/SKILL.md`, or the project's `.claude/skills` with
+  `--project`; Cursor gets `.cursor/rules/open-trestle.mdc`; Codex and Gemini CLI get a block to
+  paste into `AGENTS.md` or `GEMINI.md`. Install shows the file and asks first, never replaces a
+  file with other content (the new text goes beside it as `.new`), and
+  `trestle agent remove claude|cursor` deletes only a file with the text it wrote. See
+  [review skill for a coding agent](docs/agent-skill.md).
 - `trestle review --uncommitted` reviews your staged, unstaged and untracked changes against
   `HEAD`, and `--staged` only the staged ones. The changes are built into a commit in a private
   folder outside the repository, which is removed when the review ends; nothing is written into the
@@ -17,11 +26,26 @@ All notable changes to released versions of Open Trestle will be documented in t
   the head with the default branch. `review.strictness` sets the default level of the output, the
   terminal app and `trestle brief`; `--strictness` still wins. An invalid file stops the review with
   exit 2 and the file, line and reason, and so does a file that lists `checks`, which this version
-  does not run yet. `paths.exclude`, `instructions` and `intent.linked_issues` are checked but not
-  applied yet. `--ignore-config` runs with the defaults, and the result says so in text and in a
+  does not run yet. `instructions` and `intent.linked_issues` are checked but not applied yet.
+  `--ignore-config` runs with the defaults, and the result says so in text and in a
   `review_config` field of the JSON result, which also says which version was used when the change
   edits the file. `trestle config check [--file PATH | --ref REF]` checks a config and prints what it
   sets, with the changed files of the branch each glob matches. See [the review config](docs/config.md).
+- `paths.exclude` in `.trestle/config.yaml` leaves the changed files its globs match out of the
+  review, in every language: their changes and removed lines are not sent for review, and the
+  codebase facts do not list them among the changed files. A matched file, changed or not, can
+  still be sent as context of a reviewed change that depends on it, read at head. Findings are never
+  reported in an excluded file: such context is marked `not_reviewed`, and a candidate finding
+  located in it is dropped and counted in the walkthrough and in the JSON result as
+  `excluded_path_candidates_omitted`. Each excluded changed file is recorded as an omission with
+  the reason `path_filter`, and the review lists it on standard error, in the walkthrough as
+  `not reviewed: excluded by .trestle/config.yaml`, in the JSON result as `excluded_by` and
+  `walkthrough.files_excluded`, and in the terminal app and the web UI. CI and pre-commit
+  configuration, the files under `.github/` and `.trestle/`, instruction files, dependency manifests
+  and lock files, Dockerfiles and key and env files are always reviewed: a glob that covers one at
+  the root is an error, and a narrower glob that matches one is reported in the review and in
+  `trestle config check`. Generation contexts move to version 14 and verification contexts to
+  version 15. See [the review config](docs/config.md#excluded-files).
 - Repository checks lint the non-code files a change touches: actionlint for GitHub Actions
   workflows, hadolint for Dockerfiles, shellcheck for `*.sh` files and scripts with a `sh`, `bash`,
   `dash` or `ksh` shebang, sqlfluff for `*.sql` files when the sqlfluff configuration sets a dialect,
@@ -249,6 +273,11 @@ All notable changes to released versions of Open Trestle will be documented in t
   folder is protected too when `HOME` or `USERPROFILE` names another folder. A folder that cannot be
   identified, or a `HOME` that is a relative path, stops the check, which reports that it could not
   run. On Windows, grants recorded by 0.1.0-alpha.1 are taken back once before the next run.
+- A change that removes one of the repository's checks, for example by deleting the `test` script
+  from `package.json`, a module's `go.mod` or a linter's configuration, now says so. The checks are
+  detected on the base commit too, and one that head no longer has is listed first as a check that
+  did not run, with the file the change edited, added or deleted. It does not block the review. See
+  [repository checks](docs/repository-checks.md#what-runs).
 
 ## 0.1.0-alpha.1 - 2026-11-26
 
@@ -336,7 +365,8 @@ First pre-release, unsigned, for Linux and Windows (amd64).
 - A static-debug quality evaluation and a pending 37-case corpus for the model reviewer, whose
   results are not release evidence until a human adjudicates the labels. Fourteen of its cases
   check dead and deprecated code, unrequested scope, duplicate helpers and over-engineering
-  against a change's stated intent. See [quality evaluation](docs/quality-evaluation.md).
+  against a change's stated intent. The Python commands for this corpus need Linux or macOS and
+  exit with a message on Windows. See [quality evaluation](docs/quality-evaluation.md).
 - Reference documentation under `docs/`. See [docs/README.md](docs/README.md).
 - Linux and Windows amd64. macOS is not supported: its code builds as a starting point for a port,
   and repository checks are off there. See [platforms](docs/platforms.md).
