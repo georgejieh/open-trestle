@@ -344,7 +344,8 @@ First pre-release, unsigned, for Linux and Windows (amd64).
 - A static-debug quality evaluation and a pending 37-case corpus for the model reviewer, whose
   results are not release evidence until a human adjudicates the labels. Fourteen of its cases
   check dead and deprecated code, unrequested scope, duplicate helpers and over-engineering
-  against a change's stated intent. See [quality evaluation](docs/quality-evaluation.md).
+  against a change's stated intent. The Python commands for this corpus need Linux or macOS and
+  exit with a message on Windows. See [quality evaluation](docs/quality-evaluation.md).
 - Reference documentation under `docs/`. See [docs/README.md](docs/README.md).
 - Linux and Windows amd64. macOS is not supported: its code builds as a starting point for a port,
   and repository checks are off there. See [platforms](docs/platforms.md).

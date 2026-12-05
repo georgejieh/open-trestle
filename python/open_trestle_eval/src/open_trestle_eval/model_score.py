@@ -43,6 +43,7 @@ from .model_corpus import (
     plan_revisions,
 )
 from .model_runs import BUNDLE_CONTRACT, MAX_STDOUT_BYTES, read_token_usage
+from .platform_guard import require_supported_platform
 
 SCORER = "open_trestle_eval.model_score/1"
 SCORE_CONTRACT = "open-trestle/model-corpus-score"
@@ -548,6 +549,7 @@ def encode_score(value: dict[str, Any]) -> bytes:
 
 
 def main(arguments: Sequence[str] | None = None) -> int:
+    require_supported_platform()
     parser = argparse.ArgumentParser(
         description="Score a model-review corpus run bundle against the pending labels, or against the labels an imported human adjudication confirms."
     )

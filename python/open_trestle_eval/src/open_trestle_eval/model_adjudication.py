@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from .model_corpus import FIXTURE_AUTHOR, Corpus, CorpusError, decode_json, default_corpus_root, load_corpus, sha256
+from .platform_guard import require_supported_platform
 
 RECORD_CONTRACT = "open-trestle/model-corpus-human-adjudication"
 RECORD_SCHEMA = "urn:open-trestle:schema:evaluation:model-corpus-human-adjudication:v1"
@@ -198,6 +199,7 @@ def read_record(path: Path) -> bytes:
 
 
 def main(arguments: Sequence[str] | None = None) -> int:
+    require_supported_platform()
     parser = argparse.ArgumentParser(description="Check a human-authored model-corpus adjudication record against its pin and the corpus.")
     commands = parser.add_subparsers(dest="command", required=True)
     check = commands.add_parser("check", help="import the record and report its decisions; writes nothing")
