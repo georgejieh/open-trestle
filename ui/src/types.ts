@@ -64,9 +64,16 @@ export interface Review {
   regressions?: Regression[];
   model_checks?: ModelCheck[];
   omitted?: number;
+  excluded?: ExcludedFile[];
+  excluded_not_listed?: number;
   cost_micro_usd: number;
   cost_known: boolean;
   note?: string;
+}
+
+export interface ExcludedFile {
+  path: string;
+  glob: string;
 }
 
 export interface HistoryRecord {
@@ -135,7 +142,7 @@ export interface KeySpending {
   next: string;
 }
 
-export type ReviewKind = "branch" | "last_commit" | "commits";
+export type ReviewKind = "branch" | "last_commit" | "uncommitted" | "commits";
 
 // KindChoice is one kind of review; reason says why it cannot run now.
 export interface KindChoice {

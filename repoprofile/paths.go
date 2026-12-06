@@ -23,6 +23,16 @@ var rootSources = map[string]string{
 	"tsconfig.json": SourceConfig, "pyproject.toml": SourceConfig,
 }
 
+// CIFile reports whether a repository path is read as CI or pre-commit
+// configuration.
+func CIFile(p string) bool {
+	switch sourceOf(p) {
+	case SourceCI, SourceCIOther, SourcePreCommit:
+		return true
+	}
+	return false
+}
+
 // sourceOf returns how a repository path is read, or "" when it is not read.
 func sourceOf(p string) string {
 	dir, base := path.Split(p)

@@ -238,15 +238,15 @@ Without a broker descriptor, `OPEN_TRESTLE_GITHUB_API_TOKEN` keeps the legacy co
 
 Broker mode uses the protected `OPEN_TRESTLE_GITHUB_SOURCE_BROKER_CONFIG` descriptor and a common approval, `--approve-github-source-broker-authority-identity`, and the daemon rejects static credentials mixed in. Runtime source acquisition owns a separate broker for the runtime purpose, which grants and receipts from setup cannot authorize. The descriptor remains schema 1, with `single_host_exclusive` ownership and explicit consent to create tokens and to renew them on demand. It provides no recovery after an automatic restart and no authority to publish.
 
-## Policy-bound model pipeline
+## Policy-bound model review
 
-To run the complete advisory pipeline in `trestled`, set both `--runtime-route-inventory PATH` and `--runtime-policy PATH` together with `--github-local-deterministic-workers`. The files must conform to the published runtime schemas, and each path must resolve directly to a regular file that belongs to the daemon user or root and is not writable by group or world.
+To run the complete advisory review in `trestled`, set both `--runtime-route-inventory PATH` and `--runtime-policy PATH` together with `--github-local-deterministic-workers`. The files must conform to the published runtime schemas, and each path must resolve directly to a regular file that belongs to the daemon user or root and is not writable by group or world.
 
 Every ancestor must have trusted ownership and must prevent another local principal from replacing it. A writable ancestor is allowed only with sticky-directory protection for a child with a trusted owner. The daemon rejects symlinks, files with a foreign owner, unsafe ancestry and replacement during the open. On platforms where the ownership checks are not implemented, runtime configuration is rejected. These checks do not replace a setup approval of the runtime policy digest.
 
 The runtime policy must name the same review-policy identity that is supplied to GitHub planning, and it must bind the decoded identity of the inventory. The daemon rejects partial configuration, cross-wired identities and conflicting explicit handler identities.
 
-At startup the daemon builds one pipeline catalog containing source acquisition, change construction, deterministic evidence, memory retrieval, context assembly, candidate generation, verification and publication readiness. The same inventory snapshot drives the policy for generation and for verification. The policy refers to OpenAI credentials by environment variable name, and the daemon reads them only when it dispatches an authorized provider request. A credential that is missing or invalid at request time produces a closed provider failure, without changing the catalog identity or exposing the value.
+At startup the daemon builds one catalog of tasks containing source acquisition, change construction, deterministic evidence, memory retrieval, context assembly, candidate generation, verification and publication readiness. The same inventory snapshot drives the policy for generation and for verification. The policy refers to OpenAI credentials by environment variable name, and the daemon reads them only when it dispatches an authorized provider request. A credential that is missing or invalid at request time produces a closed provider failure, without changing the catalog identity or exposing the value.
 
 ## Local deterministic admission on the runs endpoint
 

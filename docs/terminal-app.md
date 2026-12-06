@@ -54,12 +54,15 @@ what to review, the same
   reason under it.
 - **This branch** is the branch against its merge base with the default branch.
 - **Last commit** is HEAD against its first parent.
+- **Uncommitted** is your staged, unstaged and untracked changes against HEAD,
+  as `trestle review --uncommitted` reviews them. It is listed only when you
+  have such changes.
 - **Two commits** is a base and a head you type. The head is HEAD when you leave
   it empty.
 
 A kind that cannot run now is dimmed with the reason, such as a branch with no
-commits since its merge base, and does not start. Uncommitted changes are never
-included.
+commits since its merge base, and does not start. The other kinds leave
+uncommitted changes out.
 
 | Key | Action |
 | --- | --- |
@@ -101,7 +104,8 @@ are listed by rank, with their severity, title and place. The selected finding
 shows its claim, where it comes from, the reviewers that found it, its code, the
 suggested fix and any model-written test that proves it. What else the review
 says follows: why it did not finish, reviewers that stopped, the test
-regressions that the repository's own checks found, and your note. An advisory
+regressions that the repository's own checks found, the changed files that the
+[review config](config.md#excluded-files) left out, and your note. An advisory
 finding and one withdrawn by its discussion are marked in the list.
 
 The code comes from the reviewed commit in the repository's objects, not from

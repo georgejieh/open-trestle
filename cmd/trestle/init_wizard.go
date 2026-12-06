@@ -27,12 +27,11 @@ import (
 	"github.com/georgejieh/open-trestle/spending"
 )
 
-// `trestle init` is a guided front end over the existing bootstrap. It collects
-// answers, then calls `setup bootstrap init` and `check` in-process with an
-// ordinary argument array, renders their results in plain language, and runs
-// the printed review command only after explicit consent. It adds no new
-// configuration format, default model, privacy claim or bypass: every fact the
-// bootstrap needs is still an explicit operator answer.
+// `trestle init` is the guided front end to the bootstrap. It collects answers,
+// calls `setup bootstrap init` and `check` in-process with an ordinary argument
+// array, shows their results in plain language, and runs the printed review
+// command only after explicit consent. Every fact the bootstrap needs comes
+// from an answer the operator gives.
 
 const (
 	initExitDone    = 0
@@ -702,11 +701,13 @@ func (w *initWizard) printSelection(base, baseLabel, head string, source localCh
 		if summary.shortstat != "" {
 			changes += " · " + summary.shortstat
 		}
+	} else if summary.shortstat != "" {
+		changes = summary.shortstat
 	}
 	w.say("  Changes:    %s", changes)
 	w.say("  Open Trestle compares exactly these two commits; it does not fetch.")
 	if summary.uncommitted {
-		w.say("  Note: you have uncommitted changes, and they are not included: only committed work is reviewed. To include them, commit them first.")
+		w.say("  Note: you have uncommitted changes, which this review leaves out; trestle review --uncommitted reviews them.")
 	}
 }
 

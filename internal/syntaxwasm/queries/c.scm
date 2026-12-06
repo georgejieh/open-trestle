@@ -97,3 +97,9 @@
 
 ; Includes. A system include keeps its angle brackets; a quoted one is the text inside the quotes.
 (preproc_include path: [(string_literal (string_content) @import.source) (system_lib_string) @import.source]) @import
+
+; Entry points: main, and the getopt calls that read its options.
+(function_definition declarator: (function_declarator declarator: (identifier) @match.main)) @entry.program_main.language
+(call_expression function: (identifier) @match.getopt) @entry.cli_command.getopt
+(call_expression function: (identifier) @match.getopt_long) @entry.cli_command.getopt
+(call_expression function: (identifier) @match.getopt_long_only) @entry.cli_command.getopt

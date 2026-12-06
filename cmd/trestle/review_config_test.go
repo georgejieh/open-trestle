@@ -114,14 +114,14 @@ func TestReviewRefusesANewerConfigAndChecks(t *testing.T) {
 // Keys that are checked but not applied yet are named on standard error, and
 // the kept review records the level for the terminal app and trestle brief.
 func TestReviewConfigStrictnessIsTheDefaultLevel(t *testing.T) {
-	config := "version: 1\nreview:\n  strictness: serious\npaths:\n  exclude: [\"docs/**\"]\n"
+	config := "version: 1\nreview:\n  strictness: serious\nintent:\n  linked_issues: off\n"
 	checkout := configCheckout(t, map[string]string{".trestle/config.yaml": config}, nil)
 	dir := latestChangeSetup(t, checkout)
 	transport := &remoteModelTransport{t: t, target: "https://ollama.com/v1/chat/completions", models: map[string]string{"gemma4:31b": "", "qwen3.5:397b": ""}, verificationSeverity: "low"}
 	remoteModelClient(t, transport)
 	const hidden = "hidden: 1 lower-severity finding not shown"
 	code, stdout, stderr := runReviewCommand(t, checkout, "--no-checks")
-	if code != 3 || !strings.Contains(stdout, hidden) || !initHas(stderr, ".trestle/config.yaml sets paths.exclude, which this version of Open Trestle checks but does not apply yet.") {
+	if code != 3 || !strings.Contains(stdout, hidden) || !initHas(stderr, ".trestle/config.yaml sets intent.linked_issues, which this version of Open Trestle checks but does not apply yet.") {
 		t.Fatalf("config strictness: exit=%d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
 	if records := readReviewHistory(dir); len(records) != 1 || records[0].Review.Strictness != "serious" {
@@ -164,6 +164,85 @@ func TestReviewReadsThePolicyTreeNotTheBase(t *testing.T) {
 	}
 	if code != 4 || json.Unmarshal([]byte(stdout), &result) != nil || result.ReviewConfig["change_edits"] != true || result.ReviewConfig["commit"] != mainCommit || len(result.ReviewConfig) != 2 {
 		t.Fatalf("branch review JSON: exit=%d %s", code, stdout)
+	}
+}
+
+// paths.exclude comes from the policy tree: the branch's own config, which
+// would leave out a.go, steers nothing, while the main config leaves out the
+// branch's docs edit. The left-out file is not sent and is shown in the text
+// and JSON results; a protected file the glob matches is still reviewed.
+func TestReviewLeavesOutExcludedFilesFromThePolicyTree(t *testing.T) {
+	checkout := configCheckout(t,
+		map[string]string{".trestle/config.yaml": "version: 1\npaths:\n  exclude: [\"docs/**\"]\n", "docs/guide.md": "Old guide.\n", "docs/package.json": "{}\n"},
+		map[string]string{".trestle/config.yaml": "version: 1\npaths:\n  exclude: [\"a.go\"]\n", "docs/guide.md": "Excluded guide text.\n", "docs/package.json": "{\"name\": \"docs\"}\n"})
+	latestChangeSetup(t, checkout)
+	transport := latestFixtureTransport(t)
+	code, stdout, stderr := runReviewCommand(t, checkout, "--no-checks", "--branch")
+	if code != 4 || len(transport.payloads) != 2 {
+		t.Fatalf("exit=%d requests=%v\nstdout:\n%s\nstderr:\n%s", code, transport.requests, stdout, stderr)
+	}
+	for _, payload := range transport.payloads {
+		if strings.Contains(payload, "Excluded guide text.") || !strings.Contains(payload, "return 10 / x") || !strings.Contains(payload, `\"docs\"`) {
+			t.Fatalf("the excluded file was sent, or a.go or the protected file was not:\n%s", payload)
+		}
+	}
+	for _, want := range []string{
+		"paths.exclude in .trestle/config.yaml leaves out 1 changed file: docs/guide.md.",
+		"paths.exclude in .trestle/config.yaml matches docs/package.json, which is always reviewed: protected files are never left out.",
+	} {
+		if !initHas(stderr, want) {
+			t.Fatalf("stderr lacks %q:\n%s", want, stderr)
+		}
+	}
+	for _, want := range []string{
+		"file: docs/guide.md modified +1 -1; not reviewed: excluded by .trestle/config.yaml (docs/**)\n",
+		"file: 1 changed file not reviewed: excluded by .trestle/config.yaml\n",
+	} {
+		if !strings.Contains(stdout, want) {
+			t.Fatalf("stdout lacks %q:\n%s", want, stdout)
+		}
+	}
+	if strings.Contains(stdout, "file: a.go modified +1 -1; not reviewed") {
+		t.Fatalf("the branch's config left out a.go:\n%s", stdout)
+	}
+	code, stdout, _ = runReviewCommand(t, checkout, "--no-checks", "--branch", "--format", "json")
+	var result struct {
+		Walkthrough struct {
+			Files []struct {
+				Path       string `json:"path"`
+				ExcludedBy string `json:"excluded_by"`
+			} `json:"files"`
+			FilesExcluded int `json:"files_excluded"`
+		} `json:"walkthrough"`
+	}
+	if code != 4 || json.Unmarshal([]byte(stdout), &result) != nil || result.Walkthrough.FilesExcluded != 1 {
+		t.Fatalf("JSON: exit=%d %s", code, stdout)
+	}
+	excluded := map[string]string{}
+	for _, file := range result.Walkthrough.Files {
+		excluded[file.Path] = file.ExcludedBy
+	}
+	if len(excluded) != 4 || excluded["docs/guide.md"] != "docs/**" || excluded["a.go"] != "" || excluded["docs/package.json"] != "" || excluded[".trestle/config.yaml"] != "" {
+		t.Fatalf("walkthrough files: %v", excluded)
+	}
+}
+
+// A changed file is left out only when a glob matches it and it is not
+// protected; config check and the review name the protected matches.
+func TestExcludedChangesSplitsProtectedMatches(t *testing.T) {
+	left, kept := excludedChanges([]string{"docs/**"}, []string{"a.go", "docs/a.md", "docs/package.json", "docs/Dockerfile"})
+	if strings.Join(left, ",") != "docs/a.md" || strings.Join(kept, ",") != "docs/package.json,docs/Dockerfile" {
+		t.Fatalf("left %v, kept %v", left, kept)
+	}
+	if left, kept := excludedChanges([]string{"**/*.snap"}, []string{"a.go"}); left != nil || kept != nil {
+		t.Fatalf("a glob that matches nothing: left %v, kept %v", left, kept)
+	}
+	var out bytes.Buffer
+	config := repoconfig.Default()
+	config.Paths.Exclude = []string{"docs/**"}
+	writeConfigSections(&out, ".trestle/config.yaml", config, []string{"docs/a.md", "docs/package.json"}, "")
+	if want := "  docs/**; matches 2 changed files: docs/a.md, docs/package.json; still reviews docs/package.json: protected files are never left out\n"; !strings.Contains(out.String(), want) {
+		t.Fatalf("config check lacks %q:\n%s", want, out.String())
 	}
 }
 
@@ -227,7 +306,7 @@ func TestConfigCheckPrintsTheConfigAsUnderstood(t *testing.T) {
 		"instructions:\n  line 9, 22 bytes of text, for internal/api/**; matches 1 changed file: internal/api/h.go\n",
 		"checks: none\n",
 		"intent.linked_issues: off\n",
-		".trestle/config.yaml sets paths.exclude, instructions, intent.linked_issues, which this version of Open Trestle checks but does not apply yet.\n",
+		".trestle/config.yaml sets instructions, intent.linked_issues, which this version of Open Trestle checks but does not apply yet.\n",
 		"Reviews of this branch read the version at " + mergeBase + " (merge base with main); your working copy differs, so edits apply once merged.\n",
 	} {
 		if code != 0 || stderr != "" || !strings.Contains(stdout, want) {

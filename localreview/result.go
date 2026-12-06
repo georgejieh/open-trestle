@@ -93,6 +93,10 @@ type resultWire struct {
 	// because they were located in repository instruction context rather than
 	// reviewed code. Omitted when zero.
 	RepositoryContextAnchorOmitted int `json:"repository_context_anchor_candidates_omitted,omitempty"`
+	// ExcludedPathAnchorOmitted counts model proposals dropped at admission
+	// because they were located in a file the review config excludes.
+	// Omitted when zero.
+	ExcludedPathAnchorOmitted int `json:"excluded_path_candidates_omitted,omitempty"`
 	// AgentConfigurationSources counts generation-context sources whose path
 	// names repository AI material (agent instruction files, skills, prompts,
 	// agent tool configuration). InstructionLikeSources counts sources whose
@@ -126,6 +130,10 @@ type resultWire struct {
 	// ReviewConfig says how the review used the repository's config file
 	// (see WithReviewConfig); it never changes the status or disposition.
 	ReviewConfig *ReviewConfig `json:"review_config,omitempty"`
+	// DependencyAdvisories are the known advisories of the package versions
+	// the change brings in (see WithDependencyAdvisories); they never change
+	// the status or disposition.
+	DependencyAdvisories *DependencyAdvisories `json:"dependency_advisories,omitempty"`
 	// StyleAdvice is the optional style advice of schema version 5, encoded
 	// inline as the last members.
 	StyleAdvice
@@ -135,6 +143,7 @@ type resultWire struct {
 const (
 	instructionContextOmittedLimitation      = "instruction_context_omitted"
 	repositoryContextAnchorOmittedLimitation = "repository_context_anchor_candidates_omitted"
+	excludedPathAnchorOmittedLimitation      = "excluded_path_candidates_omitted"
 )
 
 // findingGuidanceWire carries one verified finding's advisory category and
@@ -454,7 +463,7 @@ func (s *Session) readResult(ctx context.Context, p runtimecatalog.PreparedRevie
 			if accounted, err := s.changeLineAccounting(ctx, p.Plan().Scope(), recorded, s.options.Clock.Now()); err == nil {
 				lines = accounted
 			}
-			walk, hasWalk = walkthroughInputs{recorded: recorded, style: style}, true
+			walk, hasWalk = walkthroughInputs{recorded: recorded, style: style, filters: s.options.PathFilters}, true
 			if analysisID != "" {
 				if analysis, err := s.readAnalysis(ctx, p.Plan().Scope(), recorded, analysisID, s.options.Clock.Now()); err == nil {
 					walk.analysis = &analysis
@@ -710,6 +719,10 @@ func (s *Session) readResult(ctx context.Context, p runtimecatalog.PreparedRevie
 			if dropped := generation.Candidates().RepositoryContextAnchorOmittedCount(); dropped > 0 {
 				w.RepositoryContextAnchorOmitted = dropped
 				w.Limitations = append(w.Limitations, repositoryContextAnchorOmittedLimitation)
+			}
+			if dropped := generation.Candidates().NotReviewedAnchorOmittedCount(); dropped > 0 {
+				w.ExcludedPathAnchorOmitted, walk.excludedCandidates = dropped, dropped
+				w.Limitations = append(w.Limitations, excludedPathAnchorOmittedLimitation)
 			}
 			execution := generation.RouteExecution()
 			recorded[execution.Authorization().Identity()] = recordedAttempt{execution.Outcome().Usage(), execution.Reconciliation().ActualCost(), tokenStageGeneration}
@@ -995,6 +1008,9 @@ func RenderResultWithOptions(writer io.Writer, r Result, options RenderOptions) 
 	for _, line := range WalkthroughText(report.Walkthrough) {
 		buffer.WriteString(line)
 	}
+	for _, line := range DependencyAdvisoriesText(report.DependencyAdvisories) {
+		buffer.WriteString(line)
+	}
 	buffer.WriteString(FindingsText(report.Ranked, options, nil))
 	for _, line := range ModelWrittenChecksText(report.ModelWrittenChecks, FindingName(report.Findings)) {
 		buffer.WriteString(line)
@@ -1013,6 +1029,10 @@ func RenderResultWithOptions(writer io.Writer, r Result, options RenderOptions) 
 	}
 	if r.wire.RepositoryContextAnchorOmitted > 0 {
 		fmt.Fprintf(&buffer, "candidates omitted: %d located in repository instruction context\n", r.wire.RepositoryContextAnchorOmitted)
+	}
+	// The walkthrough shows this count when there is one.
+	if r.wire.ExcludedPathAnchorOmitted > 0 && report.Walkthrough == nil {
+		fmt.Fprintf(&buffer, "candidates omitted: %d located in files excluded by %s\n", r.wire.ExcludedPathAnchorOmitted, ReviewConfigPath)
 	}
 	if r.wire.AgentConfigurationSources > 0 || r.wire.InstructionLikeSources > 0 {
 		// Reviewed AI material is untrusted data and is reviewed as code.

@@ -75,14 +75,33 @@ func changeAccess(path string, entries ...windows.EXPLICIT_ACCESS) error {
 	return windows.SetNamedSecurityInfo(path, windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION, nil, nil, updated, nil)
 }
 
+// changeHandleAccess is changeAccess through an open handle, which needs
+// READ_CONTROL and WRITE_DAC. Windows propagates the entries below it too.
+func changeHandleAccess(handle windows.Handle, entries ...windows.EXPLICIT_ACCESS) error {
+	descriptor, err := windows.GetSecurityInfo(handle, windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION)
+	if err != nil {
+		return err
+	}
+	current, _, err := descriptor.DACL()
+	if err != nil {
+		return err
+	}
+	updated, err := windows.ACLFromEntries(entries, current)
+	if err != nil {
+		return err
+	}
+	return windows.SetSecurityInfo(handle, windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION, nil, nil, updated, nil)
+}
+
 // ensureReadable makes path readable and executable by every sandbox.
 // Windows lets a sandbox read only what both its package side (all
 // application packages or the toolchain capability) and its token side (a
 // group its token keeps) may read. Each side path does not grant yet is
 // granted, once, to the capability or the logon session, and the grant is
 // recorded so that RemoveToolchainGrants can take it back. A logon session's
-// grant replaces those of earlier sessions.
-func ensureReadable(path string, capability, logon *windows.SID) error {
+// grant replaces those of earlier sessions. The permissions are read and
+// changed through handles to the folder whose identity was checked as want.
+func ensureReadable(path string, want fileID, capability, logon *windows.SID) error {
 	everyPackage, err := windows.StringToSid(allApplicationPackages)
 	if err != nil {
 		return err
@@ -91,7 +110,12 @@ func ensureReadable(path string, capability, logon *windows.SID) error {
 	if err != nil {
 		return err
 	}
-	descriptor, err := windows.GetNamedSecurityInfo(path, windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION)
+	reader, err := openChecked(path, windows.READ_CONTROL, want)
+	if err != nil {
+		return err
+	}
+	defer windows.CloseHandle(reader)
+	descriptor, err := windows.GetSecurityInfo(reader, windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION)
 	if err != nil {
 		return err
 	}
@@ -113,10 +137,15 @@ func ensureReadable(path string, capability, logon *windows.SID) error {
 	if len(entries) == 0 {
 		return nil
 	}
+	writer, err := openChecked(path, windows.READ_CONTROL|windows.WRITE_DAC, want)
+	if err != nil {
+		return err
+	}
+	defer windows.CloseHandle(writer)
 	if err := recordGrant(path); err != nil {
 		return err
 	}
-	err = changeAccess(path, entries...)
+	err = changeHandleAccess(writer, entries...)
 	// The earlier sessions' SIDs are inside descriptor.
 	runtime.KeepAlive(descriptor)
 	runtime.KeepAlive(capability)

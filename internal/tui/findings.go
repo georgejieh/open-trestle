@@ -327,7 +327,7 @@ func (a *app) reviewNotes(width int) []string {
 		lines = append(lines, a.paragraph("! "+unfinished, a.theme.warn, width)...)
 	}
 	if review.Omitted > 0 {
-		lines = append(lines, a.paragraph(fmt.Sprintf("! %d more findings are not listed.", review.Omitted), a.theme.warn, width)...)
+		lines = append(lines, a.paragraph(fmt.Sprintf("! %d source item%s left out of the review.", review.Omitted, map[bool]string{true: " was", false: "s were"}[review.Omitted == 1]), a.theme.warn, width)...)
 	}
 	if hidden := len(review.Findings) - len(a.findings.shown); hidden > 0 {
 		lines = append(lines, a.paragraph(fmt.Sprintf("! %d lower-severity finding%s not listed. Press v to list more.", hidden, map[bool]string{true: " is", false: "s are"}[hidden == 1]), a.theme.warn, width)...)
@@ -336,6 +336,15 @@ func (a *app) reviewNotes(width int) []string {
 		section("Tests that passed on base and fail on head")
 		for _, regression := range review.Regressions {
 			lines = append(lines, a.theme.fg(a.theme.high).Render("✗ ")+a.plain(truncateLeft(regression.Test, width-2)))
+		}
+	}
+	if len(review.Excluded) > 0 || review.ExcludedNotListed > 0 {
+		section("Not reviewed: excluded by .trestle/config.yaml")
+		for _, file := range review.Excluded {
+			lines = append(lines, a.plain(truncateLeft(file.Path+" ("+file.Glob+")", width)))
+		}
+		if review.ExcludedNotListed > 0 {
+			lines = append(lines, a.paragraph(fmt.Sprintf("%d more", review.ExcludedNotListed), a.theme.muted, width)...)
 		}
 	}
 	if review.Note != "" {

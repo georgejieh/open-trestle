@@ -1,0 +1,2 @@
+7 http_route koa GET "/"
+10 http_route koa DELETE "/items/:id"

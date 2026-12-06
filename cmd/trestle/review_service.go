@@ -49,6 +49,7 @@ func serviceReview(ctx context.Context, checkout string, request reviewapp.Revie
 	options.format, options.checks, options.noChecks, options.modelChecks, options.note = "json", request.Checks == "run", request.Checks == "skip", request.ModelChecks, note
 	var document bytes.Buffer
 	latest := runLatestChange(ctx, latestReviewPrinter(ctx, notices, checkout), repo, options, &document, notices)
+	latest.uncommitted.remove()
 	result := reviewapp.Result{Code: latest.code, RecordID: latest.recordID}
 	if latest.outcome.view == nil {
 		notices.flush()
@@ -71,6 +72,10 @@ func reviewKindOptions(request reviewapp.ReviewRequest) (latestReviewOptions, st
 		options.branch = true
 	case reviewKindLastCommit:
 		options.lastCommit = true
+	case reviewKindUncommitted:
+		options.uncommitted = true
+	case reviewKindStaged:
+		options.staged = true
 	case reviewKindCommits:
 		options.base, options.head = strings.TrimSpace(request.Base), strings.TrimSpace(request.Head)
 		if options.base == "" {
@@ -93,6 +98,14 @@ func appReview(view *reviewView, base, head string) *reviewapp.Review {
 	out := &reviewapp.Review{Status: view.status, CI: view.ci, Finished: view.finished, Failure: view.failure, FailureHint: view.hint, Base: base, Head: head, Reviewers: view.reviewers, Omitted: view.omitted, Findings: []reviewapp.Finding{}, CostMicroUSD: view.costMicroUSD, CostKnown: view.costKnown}
 	for _, member := range view.unfinished {
 		out.Unfinished = append(out.Unfinished, member.member+": "+member.text)
+	}
+	if walk := view.walkthrough; walk != nil {
+		for _, file := range walk.Files {
+			if file.ExcludedBy != "" {
+				out.Excluded = append(out.Excluded, reviewapp.ExcludedFile{Path: reviewViewText(file.Path), Glob: reviewViewText(file.ExcludedBy)})
+			}
+		}
+		out.ExcludedNotListed = walk.FilesExcluded - len(out.Excluded)
 	}
 	for _, group := range view.ranked {
 		finding := group.Finding

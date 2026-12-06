@@ -210,14 +210,19 @@ func importNames(file *ast.File) map[string]bool {
 		if err != nil {
 			continue
 		}
-		elements := strings.Split(path, "/")
-		name := elements[len(elements)-1]
-		if len(elements) > 1 && len(name) > 1 && name[0] == 'v' && strings.Trim(name[1:], "0123456789") == "" {
-			name = elements[len(elements)-2]
-		}
-		name, _, _ = strings.Cut(name, ".")
-		name = strings.TrimSuffix(strings.TrimPrefix(name, "go-"), "-go")
-		names[name] = true
+		names[defaultImportName(path)] = true
 	}
 	return names
+}
+
+// defaultImportName is the name an import of the path binds without an
+// alias, as importNames reads it.
+func defaultImportName(path string) string {
+	elements := strings.Split(path, "/")
+	name := elements[len(elements)-1]
+	if len(elements) > 1 && len(name) > 1 && name[0] == 'v' && strings.Trim(name[1:], "0123456789") == "" {
+		name = elements[len(elements)-2]
+	}
+	name, _, _ = strings.Cut(name, ".")
+	return strings.TrimSuffix(strings.TrimPrefix(name, "go-"), "-go")
 }

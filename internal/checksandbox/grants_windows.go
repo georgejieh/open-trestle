@@ -3,6 +3,7 @@ package checksandbox
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -26,8 +27,15 @@ func grantRecordPath() (string, error) {
 	return filepath.Join(home, ".local", "state", "open-trestle", "sandbox-grants"), nil
 }
 
+// checkedRecordMark is the first line of a record whose grants were all
+// checked against the home folders by file identity. A record without it
+// may hold grants made by comparing spellings alone, which can include a
+// home folder reached under another spelling.
+const checkedRecordMark = "# checked by file identity"
+
 // recordGrant adds path to the record before it is granted, so that a run
-// killed in between leaves nothing unrecorded.
+// killed in between leaves nothing unrecorded. A new record starts with
+// checkedRecordMark.
 func recordGrant(path string) error {
 	record, err := grantRecordPath()
 	if err != nil {
@@ -39,11 +47,15 @@ func recordGrant(path string) error {
 	if err := os.MkdirAll(filepath.Dir(record), 0o700); err != nil {
 		return err
 	}
+	line := path + "\n"
+	if _, err := os.Stat(record); errors.Is(err, fs.ErrNotExist) {
+		line = checkedRecordMark + "\n" + line
+	}
 	file, err := os.OpenFile(record, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
 	if err != nil {
 		return err
 	}
-	if _, err := file.WriteString(path + "\n"); err != nil {
+	if _, err := file.WriteString(line); err != nil {
 		file.Close()
 		return err
 	}
@@ -62,6 +74,23 @@ func recordedGrants(record string) []string {
 		}
 	}
 	return paths
+}
+
+// retireUncheckedGrants takes back every recorded grant when the record
+// does not start with checkedRecordMark. Runs grant again what they need.
+func retireUncheckedGrants() error {
+	record, err := grantRecordPath()
+	if err != nil {
+		return err
+	}
+	data, err := os.ReadFile(record)
+	if errors.Is(err, fs.ErrNotExist) || err == nil && strings.HasPrefix(string(data), checkedRecordMark+"\n") {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return removeToolchainGrants()
 }
 
 func removeToolchainGrants() error {

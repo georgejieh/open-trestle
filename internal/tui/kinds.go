@@ -17,9 +17,10 @@ type kindRow struct {
 
 // kindNames name the kinds of review the chooser offers.
 var kindNames = map[string]string{
-	reviewapp.KindBranch:     "This branch",
-	reviewapp.KindLastCommit: "Last commit",
-	reviewapp.KindCommits:    "Two commits",
+	reviewapp.KindBranch:      "This branch",
+	reviewapp.KindLastCommit:  "Last commit",
+	reviewapp.KindUncommitted: "Uncommitted",
+	reviewapp.KindCommits:     "Two commits",
 }
 
 // kindNameWidth is the column of the kinds' names.
@@ -59,7 +60,9 @@ func (a *app) commitsSelected(rows []kindRow) bool {
 func (a *app) kindLines(width int) (lines []string, selected int, caret *tea.Position) {
 	room := width - 2 - kindNameWidth
 	blank := strings.Repeat(" ", 2+kindNameWidth)
+	offered := false
 	for index, row := range a.kindRows() {
+		offered = offered || row.kind == reviewapp.KindUncommitted
 		text, name, detail := row.detail, a.theme.text, a.theme.muted
 		if !row.available {
 			text, name, detail = row.reason, a.theme.faint, a.theme.faint
@@ -96,7 +99,8 @@ func (a *app) kindLines(width int) (lines []string, selected int, caret *tea.Pos
 			}
 		}
 	}
-	if len(lines) > 0 {
+	// With uncommitted changes, their own row says how to include them.
+	if len(lines) > 0 && !offered {
 		lines = append(lines, a.muted("Uncommitted changes are not included."))
 	}
 	return lines, selected, caret

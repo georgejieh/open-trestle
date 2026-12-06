@@ -1,0 +1,2 @@
+2 http_route fastify GET "/health" in "routes"
+3 http_route fastify POST "/orders" in "routes"

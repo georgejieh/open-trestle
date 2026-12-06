@@ -1,0 +1,7 @@
+8 http_route spring "/api/users" in "UserController"
+10 http_route spring GET "/{id}" in "UserController.get"
+15 http_route spring POST "/batch" in "UserController.create"
+18 http_route spring GET "/active" in "UserController.active"
+18 http_route spring GET "/enabled" in "UserController.active"
+21 http_route spring POST in "UserController.save"
+24 http_route spring GET dynamic in "UserController.search"

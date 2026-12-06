@@ -33,7 +33,14 @@ func definitionRank(k DefinitionKind) int {
 //   - records beyond MaxRecords are dropped in source order with a records
 //     gap that starts at the first dropped record;
 //   - parse-error regions beyond MaxErrorRegions are replaced by one
-//     error_regions gap.
+//     error_regions gap;
+//   - an entry point whose kind, framework or method the language does
+//     not declare makes the result untrustworthy, as a span outside the
+//     source does;
+//   - an entry point name that holds a line break or another control
+//     character is dropped with an invalid_text gap;
+//   - entry points beyond MaxEntryPoints are dropped with an entry_points
+//     gap.
 //
 // Definitions that share a name span are one definition: the widest node,
 // the most specific kind and either export flag win. A function whose
@@ -42,7 +49,7 @@ func Assemble(source Source, analyzer string, raw RawFile, limits Limits) FileAn
 	if !limits.Valid() {
 		limits = DefaultLimits()
 	}
-	if !validRaw(raw, len(source.content)) {
+	if !validRaw(raw, source.language, len(source.content)) {
 		return WholeFileGap(source, analyzer, GapAnalysisFailed, "")
 	}
 	b := &builder{content: source.content, lines: NewLineIndex(source.content), limits: limits, budget: limits.MaxRecords, firstDropped: -1}
@@ -51,9 +58,10 @@ func Assemble(source Source, analyzer string, raw RawFile, limits Limits) FileAn
 	markExportList(b, definitions, raw.Exports)
 	imports := b.imports(raw.Imports, definitions)
 	references := b.references(raw.References, byName, definitions)
+	entries := b.entryPoints(raw.EntryPoints, definitions)
 	return FileAnalysis{
 		Path: source.path, Language: source.language, ContentSHA256: source.digest, Analyzer: analyzer,
-		Definitions: definitions, References: references, Imports: imports, Gaps: b.allGaps(raw.Gaps),
+		Definitions: definitions, References: references, Imports: imports, EntryPoints: entries, Gaps: b.allGaps(raw.Gaps),
 	}
 }
 
@@ -69,9 +77,11 @@ func ExportThroughOwners(a *FileAnalysis) {
 	}
 }
 
-// validRaw checks every span against the source and the name, alias and
-// container of a definition or import against its node.
-func validRaw(raw RawFile, size int) bool {
+// validRaw checks every span against the source, the name, alias and
+// container of a definition or import and the name of an entry point
+// against its node, and the kind, framework and method of each entry point
+// against the language.
+func validRaw(raw RawFile, language Language, size int) bool {
 	inBounds := func(s Span) bool { return s.Start >= 0 && s.End >= s.Start && s.End <= size }
 	part := func(node, s Span) bool { return inBounds(s) && (s.Empty() || node.Contains(s)) }
 	for _, d := range raw.Definitions {
@@ -87,6 +97,16 @@ func validRaw(raw RawFile, size int) bool {
 	for _, i := range raw.Imports {
 		if !inBounds(i.Node) || !part(i.Node, i.Name) || !part(i.Node, i.Alias) || !inBounds(i.Source) {
 			return false
+		}
+	}
+	for _, e := range raw.EntryPoints {
+		if !knownFramework(language, e.Kind, e.Framework) || !validMethod(e.Method) || !inBounds(e.Node) || e.Node.Empty() || e.Dynamic && len(e.Names) > 0 {
+			return false
+		}
+		for _, n := range e.Names {
+			if !part(e.Node, n) {
+				return false
+			}
 		}
 	}
 	for _, g := range raw.Gaps {

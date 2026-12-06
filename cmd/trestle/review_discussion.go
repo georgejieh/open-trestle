@@ -276,6 +276,14 @@ func discussFinding(ctx context.Context, checkout, dir string, request reviewapp
 	if missing := missingReviewKeys(repo.setup); len(missing) != 0 {
 		return refuse(3, fmt.Sprintf("no API key for %s: it is not set in this shell and no key is saved for it. Nothing was sent.", missing[0]), "trestle keys set "+missing[0])
 	}
+	// A review of uncommitted changes is discussed while its files are as
+	// they were: the commit built from them again is the same commit.
+	change, changed := reopenUncommittedReview(ctx, checkout, dir, record.Review)
+	if changed != "" {
+		return refuse(3, changed, reviewAgainCommand(record.Review.Kind))
+	}
+	defer change.remove()
+	ctx = change.context(ctx)
 	options, repository, base, head, err := parseLocalModelReview(latestReviewCommand(repo.template, record.Review.Base, record.Review.Head, latestReviewOptions{format: "json", note: record.Review.Note})[3:])
 	if err != nil || options.investigation != "" {
 		return refuse(3, "this setup's review cannot discuss a finding: it does not run as a direct review. Nothing was sent.", "trestle doctor")

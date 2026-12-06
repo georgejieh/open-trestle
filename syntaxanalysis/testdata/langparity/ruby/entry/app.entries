@@ -1,0 +1,3 @@
+3 http_route sinatra GET "/"
+7 http_route sinatra POST "/items/:id"
+11 http_route sinatra GET dynamic

@@ -19,6 +19,8 @@ import zlib
 from pathlib import Path
 from typing import Any, Sequence
 
+from .platform_guard import require_supported_platform
+
 MANIFEST_CONTRACT = "open-trestle/model-corpus-manifest"
 LABELS_CONTRACT = "open-trestle/model-corpus-labels"
 ADJUDICATION_CONTRACT = "open-trestle/model-corpus-adjudication"
@@ -736,6 +738,7 @@ def default_corpus_root() -> Path:
 
 
 def main(arguments: Sequence[str] | None = None) -> int:
+    require_supported_platform()
     parser = argparse.ArgumentParser(description="Verify or materialize the pending model-review corpus.")
     commands = parser.add_subparsers(dest="command", required=True)
     verify = commands.add_parser("verify", help="check every pin, bound and label")

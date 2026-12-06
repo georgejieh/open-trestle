@@ -306,6 +306,9 @@ func (v *reviewView) checked() []string {
 		if untested := len(v.walkthrough.MissingVerification) + v.walkthrough.MissingVerificationNotListed; untested > 0 {
 			parts = append(parts, fmt.Sprintf("%d changed function%s without a test", untested, initPlural(untested)))
 		}
+		if excluded := v.walkthrough.FilesExcluded; excluded > 0 {
+			parts = append(parts, fmt.Sprintf("%d changed file%s left out by %s", excluded, initPlural(excluded), localreview.ReviewConfigPath))
+		}
 	}
 	if v.omitted > 0 {
 		parts = append(parts, fmt.Sprintf("%d source item%s left out", v.omitted, initPlural(int(v.omitted))))

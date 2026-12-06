@@ -11,7 +11,7 @@ import (
 // Limits of schema version 1.
 const (
 	MaxBytes            = 64 << 10
-	maxExclude          = 32
+	MaxExclude          = 32
 	maxInstructions     = 16
 	maxChecks           = 16
 	maxGlobs            = 16
@@ -60,7 +60,8 @@ type Review struct {
 	Strictness Strictness
 }
 
-// Paths holds the globs of files a review leaves out.
+// Paths holds the globs of changed files a review leaves out. A protected
+// file is never left out; see Protected.
 type Paths struct {
 	Exclude []string
 }
@@ -106,16 +107,6 @@ func Default() Config {
 		Review:  Review{Strictness: StrictnessStandard},
 		Intent:  Intent{LinkedIssues: LinkedIssuesAuto},
 	}
-}
-
-// Excluded reports whether a repository path matches an exclude glob.
-func (c Config) Excluded(path string) bool {
-	for _, glob := range c.Paths.Exclude {
-		if pathglob.Match(glob, path) {
-			return true
-		}
-	}
-	return false
 }
 
 // InstructionsFor returns the instructions whose globs match a repository

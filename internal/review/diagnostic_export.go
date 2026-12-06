@@ -106,6 +106,8 @@ func diagnosticOmissionReason(value ContextSourceOmissionCategory) (diagnostics.
 		return diagnostics.OmissionDuplicate, nil
 	case ContextOmissionSelectionLimit:
 		return diagnostics.OmissionSelectionLimit, nil
+	case ContextOmissionConfigured:
+		return diagnostics.OmissionConfigured, nil
 	default:
 		return 0, ErrVerifiedFindingBindingMismatch
 	}
