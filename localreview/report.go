@@ -61,7 +61,7 @@ func (r Result) ExitCodeFor(policy ExitPolicy) int {
 }
 
 // hasBlockingFinding reports a verified high or critical finding that the
-// change introduced. Diagnostics map both to the error severity. A finding
+// change introduced. Both have the error diagnostic severity. A finding
 // this process classified pre-existing never blocks; a parsed result's
 // pre_existing list is untrusted and never relaxes this. A findings status
 // whose diagnostics are unavailable is treated as blocking rather than
@@ -93,6 +93,10 @@ type ReportFinding struct {
 	Title          string
 	Claim          string
 	Severity       diagnostics.Severity
+	// ReviewSeverity is the review's own level, derived from Severity for a
+	// diagnostic set that records none (see Level). Blocking and exit codes
+	// read Severity, which the level determines.
+	ReviewSeverity diagnostics.ReviewSeverity
 	Path           string
 	StartLine      uint32
 	EndLine        uint32
@@ -121,6 +125,13 @@ type ReportFinding struct {
 	// finding was merged into it, and is empty for a representative.
 	Rank        int
 	DuplicateOf string
+}
+
+// Level is the finding's review severity: the recorded level, or high for
+// error, medium for warning and low for information or hint when none is
+// recorded.
+func (f ReportFinding) Level() diagnostics.ReviewSeverity {
+	return reviewLevel(f.ReviewSeverity, f.Severity)
 }
 
 // SourceText renders a finding location for text output. Removed base lines
@@ -261,7 +272,7 @@ func (r Result) Report() (Report, error) {
 	for _, finding := range set.Findings() {
 		item := ReportFinding{
 			Identity: finding.Identity(), SourceIdentity: finding.SourceIdentity(), Fingerprint: finding.Fingerprint(),
-			Title: finding.Title(), Claim: finding.Message(), Severity: finding.Severity(), Path: finding.Path(),
+			Title: finding.Title(), Claim: finding.Message(), Severity: finding.Severity(), ReviewSeverity: finding.ReviewSeverity(), Path: finding.Path(),
 			StartLine: finding.StartLine(), EndLine: finding.EndLine(), EvidenceIDs: finding.EvidenceIDs(),
 			Side: finding.Side(), HeadLine: finding.HeadLine(),
 		}

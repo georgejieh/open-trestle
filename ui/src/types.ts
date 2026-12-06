@@ -19,7 +19,7 @@ export interface Section {
 export interface Finding {
   rank: number;
   identity: string;
-  severity: "high" | "medium" | "low" | "hint";
+  severity: "critical" | "high" | "medium" | "low" | "hint";
   title: string;
   claim: string;
   category?: string;

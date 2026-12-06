@@ -1138,6 +1138,11 @@ main[tabindex="-1"]:focus {
 .severity-hint {
   color: var(--lichen);
 }
+.severity-critical span {
+  padding: 0 4px;
+  background: var(--oxide);
+  color: var(--paper);
+}
 .finding-body h2 {
   margin: 0 0 8px;
   font-size: 1rem;

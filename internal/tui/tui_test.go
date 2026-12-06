@@ -355,12 +355,13 @@ func TestTheNoteGoesWithTheReview(t *testing.T) {
 
 // The v key cycles the findings screen through standard, serious and all, and
 // the list shows the findings at or above the level. Standard falls back to
-// the first lower-severity findings when no finding is high or medium.
+// the first lower-severity findings when no finding is critical, high or
+// medium.
 func TestVCyclesTheStrictnessLevel(t *testing.T) {
 	finding := func(rank int, severity string) reviewapp.Finding {
 		return reviewapp.Finding{Rank: rank, Identity: fmt.Sprintf("f%d", rank), Severity: severity, Title: fmt.Sprintf("Finding number %d", rank), Claim: "A claim.", Path: "a.go", Side: "head", StartLine: 1, EndLine: 1}
 	}
-	mixed := reviewapp.Review{Status: "findings", Findings: []reviewapp.Finding{finding(1, "high"), finding(2, "medium"), finding(3, "low"), finding(4, "hint")}}
+	mixed := reviewapp.Review{Status: "findings", Findings: []reviewapp.Finding{finding(1, "critical"), finding(2, "high"), finding(3, "medium"), finding(4, "low"), finding(5, "hint")}}
 	lowOnly := reviewapp.Review{Status: "findings"}
 	for rank := 1; rank <= maxLowerShown+2; rank++ {
 		lowOnly.Findings = append(lowOnly.Findings, finding(rank, "low"))
@@ -372,7 +373,7 @@ func TestVCyclesTheStrictnessLevel(t *testing.T) {
 		// moves through them: standard, serious, all, standard.
 		listed [4]int
 	}{
-		{"mixed", mixed, [4]int{2, 2, 4, 2}},
+		{"mixed", mixed, [4]int{3, 3, 5, 3}},
 		{"low only", lowOnly, [4]int{maxLowerShown, 0, maxLowerShown + 2, maxLowerShown}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -414,7 +415,7 @@ func TestVCyclesTheStrictnessLevel(t *testing.T) {
 	configured.Strictness = "all"
 	a = newTestApp(t, &fakeBackend{home: readyHome()})
 	a.openFindings(savedReview(configured))
-	if a.findings.level != diagnostics.StrictnessAll || len(a.findings.shown) != 4 {
-		t.Fatalf("level %s lists %d findings, want all 4", a.findings.level, len(a.findings.shown))
+	if a.findings.level != diagnostics.StrictnessAll || len(a.findings.shown) != 5 {
+		t.Fatalf("level %s lists %d findings, want all 5", a.findings.level, len(a.findings.shown))
 	}
 }

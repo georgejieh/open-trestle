@@ -125,7 +125,7 @@ It shows [progress](local-model-review.md#progress) on standard error and ends a
 | `--staged` | Review only your staged changes against `HEAD`. |
 | `--directory PATH` | The setup folder, when it is not the one `trestle init` proposes. |
 | `--format text\|json\|sarif\|markdown\|brief` | The result format. Default: the setup's. `brief` prints the [brief for a coding agent](brief.md) in place of the result. |
-| `--strictness serious\|standard\|all` | Which findings text and Markdown list. `standard` lists high and medium findings, and the first lower-severity ones when there are none of those. `serious` lists only high and medium findings. `all` lists every finding. The default is `review.strictness` in the [review config](config.md), else `standard`. JSON, SARIF, the review history and the exit status do not change. |
+| `--strictness serious\|standard\|all` | Which findings text and Markdown list. `standard` lists critical, high and medium findings, and the first lower-severity ones when there are none of those. `serious` lists only critical, high and medium findings. `all` lists every finding. The default is `review.strictness` in the [review config](config.md), else `standard`. JSON, SARIF, the review history and the exit status do not change. |
 | `--all` | The short form of `--strictness all`. It cannot be combined with another level. |
 | `--verbose` | Add internal fields to the text output. On a terminal, print the full text document instead of the [short view](local-model-review.md#the-result-on-a-terminal). |
 | `--timeout DURATION` | The time limit for the review. |

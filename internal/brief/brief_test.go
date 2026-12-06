@@ -74,6 +74,22 @@ func sessionFinding() reviewapp.Finding {
 		Claim: "The removed Close call leaves the session open.", Path: "internal/api/session.go", Side: "base", StartLine: 3, EndLine: 4, HeadLine: 3}
 }
 
+func criticalFinding() reviewapp.Finding {
+	finding := tokenFinding()
+	finding.Severity = "critical"
+	return finding
+}
+
+// The brief names critical apart from high.
+func TestHeadingNamesCritical(t *testing.T) {
+	if got := heading(criticalFinding()); got != "1. Critical, security: Token check skips expired tokens (F-3f9a2c71b0d4)" {
+		t.Fatalf("heading %q", got)
+	}
+	if got := heading(tokenFinding()); got != "1. High, security: Token check skips expired tokens (F-3f9a2c71b0d4)" {
+		t.Fatalf("heading %q", got)
+	}
+}
+
 func lowFinding() reviewapp.Finding {
 	return reviewapp.Finding{Rank: 3, Identity: "style", Severity: "low", Title: "Name is unclear", Claim: "valid says little.", Path: "internal/api/user.go", Side: "head", StartLine: 4, EndLine: 4}
 }
@@ -328,6 +344,7 @@ func TestListedMatchesTheTextOutput(t *testing.T) {
 		listed, hidden int
 	}{
 		{"high and low", []reviewapp.Finding{tokenFinding(), lowFinding()}, diagnostics.StrictnessStandard, 1, 1},
+		{"critical and low", []reviewapp.Finding{criticalFinding(), lowFinding()}, diagnostics.StrictnessSerious, 1, 1},
 		{"all", []reviewapp.Finding{tokenFinding(), lowFinding()}, diagnostics.StrictnessAll, 2, 0},
 		{"only low", lows, diagnostics.StrictnessStandard, 10, 2},
 		{"only low at serious", lows, diagnostics.StrictnessSerious, 0, 12},

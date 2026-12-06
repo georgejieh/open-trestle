@@ -40,7 +40,7 @@ var (
 	commitPattern = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 	recordPattern = regexp.MustCompile(`^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{12}$`)
 	labelPattern  = regexp.MustCompile(`^[a-z_]{0,32}$`)
-	severities    = []string{"high", "medium", "low", "hint"}
+	severities    = []string{"critical", "high", "medium", "low", "hint"}
 	states        = []string{StateOpen, StateGone, StateNotReported}
 )
 

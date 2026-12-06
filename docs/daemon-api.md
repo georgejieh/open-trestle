@@ -158,6 +158,7 @@ The diagnostic set comes in these versions:
 - Version 6 instead contains one deterministic check and observations, bound to an analysis-result identity, and has no verified-finding set.
 - Version 7 is a set for the end of a full review only. It has a final outcome and optional evidence: deterministic evidence in the version 6 form and verified evidence in the version 5 form. Its top-level snapshot identifies the physical head source, while the nested verified snapshot identifies the selected review snapshot, and the two need not be equal. An absent verified section means unknown, not zero findings.
 - Version 8 is version 5 plus findings on removed base lines, which are marked `"side":"base"` and carry an optional `head_line`. A final version 7 set may embed it in place of version 5.
+- Version 9 is version 8 plus `review_severity` (`critical`, `high`, `medium` or `low`) on every finding, bound to its `severity`: `error` for critical and high, `warning` for medium, `information` for low. The review writes it whenever it has a verified finding, and a final version 7 set may embed it. Versions 5 and 8 are still read.
 
 ### Read-only run progress
 
