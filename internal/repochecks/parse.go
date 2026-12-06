@@ -41,7 +41,16 @@ const (
 	// line (see diagnosticLines), or ESLint's JSON report; each diagnostic
 	// is a failure.
 	FormatDiagnostics Format = "diagnostics"
+	// FormatAdvisories reads osv-scanner's JSON report; each known advisory
+	// of a package version is a failure (see parseAdvisories).
+	FormatAdvisories Format = "osv_scanner_json"
 )
+
+// runsOnce reports whether a check of format gives the same results on every
+// run, so it runs once on each side.
+func runsOnce(format Format) bool {
+	return format == FormatDiagnostics || format == FormatAdvisories
+}
 
 // Bounds on what one run's output can make the host hold: a name part (a
 // subtest's or a test binary's) and a whole test ID are cut, subtests past
@@ -65,6 +74,8 @@ type parsed struct {
 	overflow bool
 	// located gives each diagnostic's ID its "path:line: message" form.
 	located map[string]string
+	// advisories gives each advisory's ID what it names.
+	advisories map[string]Advisory
 }
 
 func newParsed() *parsed { return &parsed{tests: map[string]Outcome{}} }

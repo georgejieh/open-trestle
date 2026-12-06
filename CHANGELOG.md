@@ -12,6 +12,19 @@ All notable changes to released versions of Open Trestle will be documented in t
   public Java and C# types declare, and those that files of other modules import and reference.
   Next.js, SvelteKit, Nuxt and Razor Pages routes are derived from the file paths of the commit. See
   [codebase](docs/codebase.md#what-it-shows).
+- Repository checks report the known advisories of the package versions a change brings into its
+  lock files: osv-scanner from the host's PATH runs in the sandbox, without network, on the changed lock files
+  of base and head, and the advisories found only on head are listed with their IDs and fixed
+  versions in a `dependency_advisories` field of the JSON result and after the walkthrough in text
+  and Markdown. They never change the status, the CI disposition or the exit code. The databases
+  live in `~/.local/state/open-trestle/advisories`, which the sandbox reads and cannot write, and
+  only `trestle checks advisories update [--yes]` fills them: it lists the ecosystems of the
+  checkout's lock files, asks, and downloads each whole ecosystem's database, sending nothing but
+  the ecosystem names. A missing tool or database, and a database more than 7 days old, are named
+  with how to fix them. The main ignore entries of an `osv-scanner.toml` beside a lock file are
+  honoured from the base commit only, so a change cannot ignore the advisories it adds; ignored advisories
+  are listed with their expiry and reason and are not sent to the models. See
+  [repository checks](docs/repository-checks.md#dependency-advisories).
 - The syntax analysis of each file records its entry points: HTTP routes, CLI commands, UI entries
   and program mains, with the framework, the HTTP method and the route or command name as written.
   A name built at run time is recorded as dynamic, with no name. Each language declares the

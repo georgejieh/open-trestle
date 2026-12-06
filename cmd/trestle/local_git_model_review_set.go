@@ -450,11 +450,14 @@ type modelReviewSetWire struct {
 	ModelWrittenChecks *localreview.ModelWrittenChecks `json:"model_written_checks,omitempty"`
 	// ReviewConfig says how the review used the repository's config file,
 	// when trestle review ignored it or the change edits it.
-	ReviewConfig           *localreview.ReviewConfig `json:"review_config,omitempty"`
-	Findings               []setFindingWire          `json:"findings"`
-	Bounds                 setBoundsWire             `json:"bounds"`
-	Limitations            []string                  `json:"limitations"`
-	ComprehensiveClearance bool                      `json:"comprehensive_clearance"`
+	ReviewConfig *localreview.ReviewConfig `json:"review_config,omitempty"`
+	// DependencyAdvisories are the known advisories of the package versions
+	// the change brings in, once for the set.
+	DependencyAdvisories   *localreview.DependencyAdvisories `json:"dependency_advisories,omitempty"`
+	Findings               []setFindingWire                  `json:"findings"`
+	Bounds                 setBoundsWire                     `json:"bounds"`
+	Limitations            []string                          `json:"limitations"`
+	ComprehensiveClearance bool                              `json:"comprehensive_clearance"`
 	// StyleAdvice repeats the general member's style advice once for the set,
 	// inline. Its fields are omitted when it has none, so a set without advice
 	// keeps its version 1 bytes.
@@ -605,7 +608,7 @@ func runLocalModelReviewSet(ctx, execution context.Context, options localModelRe
 	}
 	progress.finish()
 	set := buildModelReviewSet(selection, members, notLaunched, options, concurrency, sequentialReason)
-	set.ModelWrittenChecks, set.ReviewConfig = modelChecks, reviewConfigOf(ctx)
+	set.ModelWrittenChecks, set.ReviewConfig, set.DependencyAdvisories = modelChecks, reviewConfigOf(ctx), inputs.advisories
 	if regressions := localreview.NewCheckRegressions(inputs.checks); regressions != nil {
 		set.CheckRegressions, set.CI = regressions, "blocked"
 	}
@@ -1115,6 +1118,9 @@ func renderModelReviewSetText(set modelReviewSetWire, options localreview.Render
 	for _, line := range localreview.SetWalkthroughText(set.Walkthrough) {
 		buffer.WriteString(line)
 	}
+	for _, line := range localreview.DependencyAdvisoriesText(set.DependencyAdvisories) {
+		buffer.WriteString(line)
+	}
 	buffer.WriteString(localreview.FindingsText(set.rankedGroups(), options, setContributors))
 	if !set.Complete {
 		buffer.WriteString("incomplete: one or more reviewers did not finish; the findings come only from those that did, so this is not a clean result\n")
@@ -1248,6 +1254,9 @@ func renderModelReviewSetMarkdown(set modelReviewSetWire, options localreview.Re
 	}
 	if set.Walkthrough != nil {
 		buffer.WriteString("\n" + localreview.SetWalkthroughMarkdown(set.Walkthrough))
+	}
+	if set.DependencyAdvisories != nil {
+		buffer.WriteString("\n" + localreview.DependencyAdvisoriesMarkdown(set.DependencyAdvisories))
 	}
 	buffer.WriteString(localreview.FindingsMarkdown(set.rankedGroups(), options, setContributors))
 	if set.ModelWrittenChecks != nil {

@@ -7,21 +7,22 @@ type Capability string
 
 // Capabilities in table order.
 const (
-	CapabilitySyntax              Capability = "syntax_and_symbols"
-	CapabilityReferenceGraph      Capability = "reference_graph"
-	CapabilityValueUses           Capability = "value_use_references"
-	CapabilitySemanticImpact      Capability = "semantic_impact"
-	CapabilityTestRun             Capability = "repository_test_run"
-	CapabilityLinters             Capability = "linters"
-	CapabilityTestFrameworks      Capability = "test_framework_detection"
-	CapabilityModelWrittenTests   Capability = "model_written_tests"
-	CapabilityRemovedLines        Capability = "removed_lines_context"
-	CapabilityPatternHygiene      Capability = "pattern_hygiene"
-	CapabilityStyleGuidance       Capability = "style_guidance"
-	CapabilitySpecialistRouting   Capability = "specialist_routing"
-	CapabilityDependencyManifests Capability = "dependency_manifests"
-	CapabilityTestFileNaming      Capability = "test_file_naming"
-	CapabilityEntryPoints         Capability = "entry_points"
+	CapabilitySyntax               Capability = "syntax_and_symbols"
+	CapabilityReferenceGraph       Capability = "reference_graph"
+	CapabilityValueUses            Capability = "value_use_references"
+	CapabilitySemanticImpact       Capability = "semantic_impact"
+	CapabilityTestRun              Capability = "repository_test_run"
+	CapabilityLinters              Capability = "linters"
+	CapabilityTestFrameworks       Capability = "test_framework_detection"
+	CapabilityModelWrittenTests    Capability = "model_written_tests"
+	CapabilityRemovedLines         Capability = "removed_lines_context"
+	CapabilityPatternHygiene       Capability = "pattern_hygiene"
+	CapabilityStyleGuidance        Capability = "style_guidance"
+	CapabilitySpecialistRouting    Capability = "specialist_routing"
+	CapabilityDependencyManifests  Capability = "dependency_manifests"
+	CapabilityTestFileNaming       Capability = "test_file_naming"
+	CapabilityEntryPoints          Capability = "entry_points"
+	CapabilityDependencyAdvisories Capability = "dependency_advisories"
 )
 
 // Support says whether a capability works for a language.
@@ -58,6 +59,7 @@ var (
 	htmlNoRunner  = map[Language]string{LanguageHTML: "HTML has no test runner"}
 	htmlNoValues  = map[Language]string{LanguageHTML: "HTML declares no values to read"}
 	htmlNoManager = map[Language]string{LanguageHTML: "HTML has no package manager"}
+	noEcosystem   = map[Language]string{LanguageC: "no ecosystem data", LanguageCPP: "no ecosystem data", LanguageHTML: "HTML has no package manager"}
 
 	parityRows = []parityRow{
 		{capability: CapabilitySyntax, supported: allLaunch},
@@ -75,6 +77,7 @@ var (
 		{capability: CapabilityDependencyManifests, supported: withoutHTML(), notApplicable: htmlNoManager},
 		{capability: CapabilityTestFileNaming, supported: withoutHTML(), notApplicable: htmlNoTests},
 		{capability: CapabilityEntryPoints, supported: allLaunch},
+		{capability: CapabilityDependencyAdvisories, supported: withoutNoEcosystem(), notApplicable: noEcosystem},
 	}
 )
 
@@ -206,6 +209,12 @@ func LaunchLanguages() []Language {
 
 func withoutHTML() []Language {
 	return slices.DeleteFunc(LaunchLanguages(), func(l Language) bool { return l == LanguageHTML })
+}
+
+// withoutNoEcosystem are the launch languages whose packages have
+// advisory data.
+func withoutNoEcosystem() []Language {
+	return slices.DeleteFunc(LaunchLanguages(), func(l Language) bool { return l == LanguageC || l == LanguageCPP || l == LanguageHTML })
 }
 
 // Capabilities returns the capabilities in table order.
