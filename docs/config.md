@@ -38,7 +38,7 @@ When the config sets `instructions`, or `intent.linked_issues` other than
 
 A changed file that a `paths.exclude` glob matches is not reviewed: its changes
 are not sent to the models as changes to review, and the codebase facts do not
-list it among the changed files. When a
+list it among the changed files or list its features. When a
 reviewed change depends on it, for example by calling a function it defines,
 the review can send that part of it as context, read at the reviewed head, on
 the same terms as any other file: no priority and no extra budget. The same

@@ -25,9 +25,10 @@ import (
 // regression ID, new-failure ID and stopped-running ID is repository text,
 // scanned as check_run_text; its source, authority, commit IDs, scope,
 // states and counts are host-derived. Each codebase module root, owner
-// name, changed file path, root of a module the base lacks, and boundary
-// path and import is repository text, scanned as codebase_text; its IDs,
-// commit ID, levels, languages, counts, rules, kinds and lines are
+// name, changed file path, root of a module the base lacks, boundary path
+// and import, and feature path and name is repository text, scanned as
+// codebase_text; its IDs, commit ID, levels, languages, counts, rules,
+// kinds, feature changes, frameworks, methods, flags, reasons and lines are
 // host-derived. A discussion's message and each
 // earlier message and answer are scanned as discussion_text; its authority,
 // request, verdicts, risk flags and count are host-derived. A check
@@ -36,8 +37,8 @@ import (
 // severity, source IDs, line numbers, authorities and identities are
 // host-derived.
 const (
-	generationSanitizableWireShapeIdentity     = "e56cf8ce8caa696714870b72c583f67b7db2ba54eaf035a3a4cf112cc76d8733"
-	verificationSanitizableWireShapeIdentity   = "a7b823e7e5453d0b7c495f628ba548d1ff3ddd07cf9aab0638c8042a5d1b6893"
+	generationSanitizableWireShapeIdentity     = "4f453f81c85c04f3ff51126e7d55b317ba90b562cdbaabcd4646c94c1a2f7eae"
+	verificationSanitizableWireShapeIdentity   = "7cff96f6d977b19a93fb52b1a33607deaa80fbd3bbd0f506bb85c584efe5c761"
 	checkAuthoringSanitizableWireShapeIdentity = "e7071340dafd887136101e2c9a1ed9c36703cab349bb3cd6e89e7e83eda03e5d"
 )
 

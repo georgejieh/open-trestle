@@ -6,6 +6,14 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Added
 
+- The codebase facts of a review list the features the change touches: each route, command, UI
+  entry and program main of a changed file, marked added, removed or changed (the file has it
+  before and after), with its module. The facts list up to 8, the index passes up to 64, and the
+  rest are counted; they are left out before changed files when the facts do not fit. A feature
+  map that may be incomplete makes the facts incomplete and says why. Feature names are
+  secret-scanned and sent as data, and the walkthrough's `codebase facts:` line counts the
+  features. See
+  [codebase](docs/codebase.md#in-reviews).
 - `trestle codebase` shows the features of a commit, its HTTP routes, CLI commands, UI entries and
   program mains, each with its file and module, and its public API: the exported definitions that
   Go packages, `package.json` `main` and `exports`, Rust `src/lib.rs`, Python `__init__.py` and

@@ -57,6 +57,8 @@ type WalkthroughCodebase struct {
 	FilesOmitted      int      `json:"changed_files_omitted"`
 	Boundaries        int      `json:"boundaries"`
 	BoundariesOmitted int      `json:"boundaries_omitted"`
+	Features          int      `json:"features,omitempty"`
+	FeaturesOmitted   int      `json:"features_omitted,omitempty"`
 	OmittedFor        []string `json:"omitted_for,omitempty"`
 }
 
@@ -102,7 +104,8 @@ func contextWalkthrough(m review.ContextManifestSummary) *WalkthroughContext {
 	}
 	if c := m.Codebase; c != nil {
 		w.Codebase = &WalkthroughCodebase{Included: c.Included, Reason: c.Reason, Complete: c.Complete, Modules: c.Modules, ModulesOmitted: c.ModulesOmitted,
-			Files: c.Files, FilesOmitted: c.FilesOmitted, Boundaries: c.Boundaries, BoundariesOmitted: c.BoundariesOmitted, OmittedFor: c.OmittedFor()}
+			Files: c.Files, FilesOmitted: c.FilesOmitted, Boundaries: c.Boundaries, BoundariesOmitted: c.BoundariesOmitted, Features: c.Features, FeaturesOmitted: c.FeaturesOmitted,
+			OmittedFor: c.OmittedFor()}
 	}
 	return w
 }
@@ -127,7 +130,7 @@ func (c *WalkthroughCodebase) valid() bool {
 	if c == nil {
 		return true
 	}
-	for _, n := range []int{c.Modules, c.ModulesOmitted, c.Files, c.FilesOmitted, c.Boundaries, c.BoundariesOmitted} {
+	for _, n := range []int{c.Modules, c.ModulesOmitted, c.Files, c.FilesOmitted, c.Boundaries, c.BoundariesOmitted, c.Features, c.FeaturesOmitted} {
 		if n < 0 {
 			return false
 		}
@@ -373,6 +376,7 @@ var (
 	codebaseCauseWords = map[string]string{
 		review.CodebaseOmittedByteBudget:   "byte budget",
 		review.CodebaseOmittedEvidenceCap:  "evidence cap",
+		review.CodebaseOmittedFeatureCap:   "feature cap",
 		review.CodebaseOmittedFieldBound:   "secret scan's field bound",
 		review.CodebaseOmittedInconsistent: "inconsistent entries",
 	}
@@ -384,11 +388,14 @@ func codebaseText(c *WalkthroughCodebase) string {
 		return "codebase facts: left out (" + codebaseLeftOutWords[c.Reason] + ")"
 	}
 	line := fmt.Sprintf("codebase facts: %d module%s, %d changed file%s, %d added import%s crossing a module boundary", c.Modules, plural(c.Modules), c.Files, plural(c.Files), c.Boundaries, plural(c.Boundaries))
+	if c.Features+c.FeaturesOmitted > 0 {
+		line += fmt.Sprintf(", %d feature%s touched", c.Features, plural(c.Features))
+	}
 	left := []string{}
 	for _, part := range []struct {
 		count int
 		noun  string
-	}{{c.ModulesOmitted, "module"}, {c.FilesOmitted, "changed file"}, {c.BoundariesOmitted, "import"}} {
+	}{{c.ModulesOmitted, "module"}, {c.FilesOmitted, "changed file"}, {c.BoundariesOmitted, "import"}, {c.FeaturesOmitted, "feature"}} {
 		if part.count > 0 {
 			left = append(left, fmt.Sprintf("%d %s%s", part.count, part.noun, plural(part.count)))
 		}

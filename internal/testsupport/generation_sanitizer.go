@@ -90,6 +90,10 @@ func cleanSanitizedRequest(raw provider.Request, scopeIdentity string, expected 
 					Path   string `json:"path"`
 					Import string `json:"import"`
 				} `json:"boundaries"`
+				Features []struct {
+					Path string `json:"path"`
+					Name string `json:"name"`
+				} `json:"features"`
 			} `json:"change"`
 		} `json:"codebase"`
 		Candidates []struct {
@@ -174,6 +178,12 @@ func cleanSanitizedRequest(raw provider.Request, scopeIdentity string, expected 
 		for _, boundary := range codebase.Change.Boundaries {
 			appendField(review.FieldRoleCodebaseText, boundary.Path)
 			appendField(review.FieldRoleCodebaseText, boundary.Import)
+		}
+		for _, feature := range codebase.Change.Features {
+			appendField(review.FieldRoleCodebaseText, feature.Path)
+			if feature.Name != "" {
+				appendField(review.FieldRoleCodebaseText, feature.Name)
+			}
 		}
 	}
 	for _, candidate := range wire.Candidates {

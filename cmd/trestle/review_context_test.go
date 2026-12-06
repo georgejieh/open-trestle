@@ -246,8 +246,9 @@ func TestReviewContextChecksComeFromTheBase(t *testing.T) {
 	}
 }
 
-// The plan carries the codebase facts of the change: the modules of the base
-// and the boundary evidence of the import the head adds on line 3.
+// The plan carries the codebase facts of the change: the modules of the base,
+// the boundary evidence of the import the head adds on line 3, and the main
+// function of the changed file as a feature the change touches.
 func TestReviewContextPlanCarriesTheCodebaseFacts(t *testing.T) {
 	repo := newReviewContextRepo(t,
 		map[string]string{
@@ -272,6 +273,10 @@ func TestReviewContextPlanCarriesTheCodebaseFacts(t *testing.T) {
 	want := review.CodebaseBoundary{Path: "app/main.go", Line: 3, Import: "example.com/lib/internal/secret", From: 0, To: 1, Kind: review.CodebaseViolatesRule, Rule: "go_internal"}
 	if len(facts.Change.Files) != 1 || facts.Change.Files[0].Path != "app/main.go" || facts.Change.Files[0].Module != 0 || !slices.Contains(facts.Change.Boundaries, want) {
 		t.Fatalf("change = %+v", facts.Change)
+	}
+	feature := review.CodebaseFeature{Change: "changed", Kind: "program_main", Framework: "language", Path: "app/main.go", Line: 5, Module: 0}
+	if !reflect.DeepEqual(facts.Change.Features, []review.CodebaseFeature{feature}) || len(facts.Change.FeaturesIncomplete) != 0 {
+		t.Fatalf("features = %+v", facts.Change.Features)
 	}
 	if codebase := review.NewContextCodebase(facts, review.DefaultContextBudget().CodebaseBytes()); !codebase.Account().Included {
 		t.Fatalf("the facts do not fit the default budget: %+v", codebase.Account())
