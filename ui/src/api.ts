@@ -243,6 +243,28 @@ export function getBrief(recordId: string, finding = ""): Promise<string> {
   return request<string>(`/api/brief?${query}`, { text: true });
 }
 
+// maxIgnoreReasonBytes bounds the reason for ignoring a finding.
+export const maxIgnoreReasonBytes = 500;
+
+// ignoreFinding ignores the tracked finding with key in later reviews.
+export async function ignoreFinding(
+  key: string,
+  reason: string,
+): Promise<void> {
+  await request<unknown>("/api/findings/ignore", {
+    method: "POST",
+    body: { key, reason },
+  });
+}
+
+// reopenFinding lifts the ignore of the tracked finding with key.
+export async function reopenFinding(key: string): Promise<void> {
+  await request<unknown>("/api/findings/reopen", {
+    method: "POST",
+    body: { key },
+  });
+}
+
 interface SetupAnswer {
   setup: SetupState | null;
 }

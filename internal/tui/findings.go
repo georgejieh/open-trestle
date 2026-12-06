@@ -29,6 +29,10 @@ type findingsView struct {
 	offset   int
 	showTest bool
 	source   map[string]sourceLines
+	// ignoring is set while the reason for ignoring the selected finding is
+	// typed into reason.
+	ignoring bool
+	reason   textBox
 }
 
 type sourceLines struct {
@@ -46,20 +50,25 @@ type sourceMsg struct {
 const sourceContext = 3
 
 // maxLowerShown is how many lower-severity findings the standard level lists
-// when no finding is high or medium, as in text output.
+// when no finding is critical, high or medium, as in text output.
 const maxLowerShown = 10
 
+// severityColumn is the width of the severity column: the longest label and
+// two spaces.
+const severityColumn = len("CRITICAL") + 2
+
 // shownFindings is the positions of the findings the level lists. Standard
-// lists the high and medium ones, or the first maxLowerShown findings when
-// there are none of those; serious lists only the high and medium ones.
+// lists the critical, high and medium ones, or the first maxLowerShown
+// findings when there are none of those; serious lists only the critical,
+// high and medium ones. Only the all level lists the findings you ignored.
 func shownFindings(findings []reviewapp.Finding, level diagnostics.Strictness) []int {
 	serious := func(finding reviewapp.Finding) bool {
-		return finding.Severity == "high" || finding.Severity == "medium"
+		return !finding.Ignored && (finding.Severity == "critical" || finding.Severity == "high" || finding.Severity == "medium")
 	}
 	lowerOnly := level == diagnostics.StrictnessStandard && !slices.ContainsFunc(findings, serious)
 	var shown []int
 	for index, finding := range findings {
-		if level == diagnostics.StrictnessAll || serious(finding) || lowerOnly && len(shown) < maxLowerShown {
+		if level == diagnostics.StrictnessAll || serious(finding) || lowerOnly && !finding.Ignored && len(shown) < maxLowerShown {
 			shown = append(shown, index)
 		}
 	}
@@ -72,7 +81,7 @@ func (a *app) openFindings(record reviewapp.Record) {
 	// review, standard when it set none.
 	a.findings.level, _ = diagnostics.ParseStrictness(record.Review.Strictness)
 	a.findings.shown = shownFindings(record.Review.Findings, a.findings.level)
-	a.findings.cursor, a.findings.offset, a.findings.showTest = 0, 0, false
+	a.findings.cursor, a.findings.offset, a.findings.showTest, a.findings.ignoring = 0, 0, false, false
 	a.current = screenFindings
 }
 
@@ -155,6 +164,117 @@ func (a *app) briefCopied(msg briefMsg) tea.Cmd {
 	return tea.SetClipboard(msg.text)
 }
 
+// ignoreMsg is the end of an ignore, or of a reopen, of the finding with
+// key.
+type ignoreMsg struct {
+	key, reason string
+	reopen      bool
+	err         error
+}
+
+// changeIgnore ignores the finding with key for reason, or reopens it.
+func (a *app) changeIgnore(key, reason string, reopen bool) tea.Cmd {
+	return func() tea.Msg {
+		var err error
+		if reopen {
+			err = a.backend.Reopen(a.ctx, key)
+		} else {
+			err = a.backend.Ignore(a.ctx, reviewapp.IgnoreRequest{Key: key, Reason: reason})
+		}
+		return ignoreMsg{key: key, reason: reason, reopen: reopen, err: err}
+	}
+}
+
+// ignoreEnded marks the findings with the key as the ignore or the reopen
+// left them, in the review shown and the history, and keeps the selection
+// when the level still lists it.
+func (a *app) ignoreEnded(msg ignoreMsg) tea.Cmd {
+	if msg.err != nil {
+		a.status = "not changed: " + msg.err.Error()
+		return nil
+	}
+	reason := strings.Join(strings.Fields(msg.reason), " ")
+	mark := func(findings []reviewapp.Finding) {
+		for index := range findings {
+			if findings[index].Key == msg.key {
+				findings[index].Ignored, findings[index].IgnoreReason = !msg.reopen, reason
+			}
+		}
+	}
+	for index := range a.home.History {
+		mark(a.home.History[index].Review.Findings)
+	}
+	a.status = msg.key + " reopened; later reviews report it again"
+	if !msg.reopen {
+		a.status = msg.key + " ignored; later reviews list it apart and never block on it"
+	}
+	if a.findings.review == nil {
+		return nil
+	}
+	mark(a.findings.review.Findings)
+	previous := -1
+	if a.findings.cursor < len(a.findings.shown) {
+		previous = a.findings.shown[a.findings.cursor]
+	}
+	a.findings.shown = shownFindings(a.findings.review.Findings, a.findings.level)
+	if at := slices.Index(a.findings.shown, previous); at >= 0 {
+		a.findings.cursor = at
+	} else {
+		a.selectFinding(a.findings.cursor)
+	}
+	return a.loadSource()
+}
+
+// reasonKey types the reason for ignoring the selected finding: Enter
+// ignores it, and Esc leaves it as it is.
+func (a *app) reasonKey(msg tea.KeyPressMsg) tea.Cmd {
+	a.status = ""
+	switch msg.String() {
+	case "ctrl+c":
+		return a.quit()
+	case "esc":
+		a.findings.ignoring = false
+	case "enter":
+		if strings.TrimSpace(a.findings.reason.text) == "" {
+			a.status = "give a reason, or press esc"
+			return nil
+		}
+		a.findings.ignoring = false
+		finding, ok := a.selected()
+		if !ok {
+			return nil
+		}
+		a.status = "ignoring " + finding.Key
+		return a.changeIgnore(finding.Key, a.findings.reason.text, false)
+	default:
+		if !a.findings.reason.key(msg, a.inner()-4) {
+			a.addReason(msg.Key().Text)
+		}
+	}
+	return nil
+}
+
+// oneLine turns line breaks and tabs into spaces.
+var oneLine = strings.NewReplacer("\r\n", " ", "\r", " ", "\n", " ", "\t", " ")
+
+// addReason adds typed or pasted text to the reason, on one line, up to its
+// limit.
+func (a *app) addReason(text string) {
+	if !a.findings.reason.insert(oneLine.Replace(text)) {
+		a.status = fmt.Sprintf("a reason is at most %d bytes", reviewapp.MaxIgnoreReasonBytes)
+	}
+}
+
+// reasonBox is the one-line reason box at top lines into the body.
+func (a *app) reasonBox(top int) string {
+	width := a.inner()
+	finding, _ := a.selected()
+	lines, row, column := a.findings.reason.view(width - 4)
+	a.caret = &tea.Position{X: 3 + column, Y: 1 + top + 1}
+	note := fmt.Sprintf("%d of %d bytes", len(a.findings.reason.text), a.findings.reason.limit)
+	return a.box("Why ignore "+finding.Key+"? Kept on this computer only", note, lines[row:row+1], width, 3, true)
+}
+
 // selectFinding selects the finding at index, or the nearest one.
 func (a *app) selectFinding(index int) {
 	index = min(index, len(a.findings.shown)-1)
@@ -164,7 +284,13 @@ func (a *app) selectFinding(index int) {
 }
 
 func (a *app) findingsKey(pressed string) tea.Cmd {
+	if a.palette.open {
+		return a.paletteKey(pressed)
+	}
 	switch pressed {
+	case "/":
+		a.palette = paletteState{open: true}
+		return nil
 	case "esc", "q":
 		a.current = screenHome
 		return nil
@@ -200,6 +326,23 @@ func (a *app) findingsKey(pressed string) tea.Cmd {
 			return nil
 		}
 		return a.copyBrief(a.findings.recordID, finding.Identity)
+	case "i":
+		finding, ok := a.selected()
+		switch {
+		case !ok:
+			return nil
+		case finding.Side == "base":
+			a.status = "this finding is on removed lines, which later reviews cannot follow, so it cannot be ignored"
+			return nil
+		case finding.Key == "":
+			a.status = "this finding has no key, so it cannot be ignored; a review with the tracked findings gives it one"
+			return nil
+		case finding.Ignored:
+			a.status = "reopening " + finding.Key
+			return a.changeIgnore(finding.Key, "", true)
+		}
+		a.findings.ignoring, a.findings.reason = true, textBox{limit: reviewapp.MaxIgnoreReasonBytes}
+		return nil
 	case "o":
 		finding, ok := a.selected()
 		if !ok {
@@ -220,6 +363,9 @@ func (a *app) findingsKey(pressed string) tea.Cmd {
 }
 
 func (a *app) findingsView() string {
+	if a.palette.open {
+		return a.paletteView()
+	}
 	review := a.findings.review
 	if review == nil {
 		return a.screen(a.header("Findings", ""), "", a.footer([]key{{"esc", "back"}}, a.status))
@@ -230,11 +376,15 @@ func (a *app) findingsView() string {
 		title += " · " + review.Branch
 	}
 	header := a.header(title, a.theme.fg(color).Render(verdict)+a.muted(strings.TrimRight("  "+short(review.Base)+" → "+short(review.Head)+"  "+cost(*review), " ")))
-	keys := []key{{"↑↓", "finding"}, {"a", "discuss"}, {"o", "open"}, {"c", "copy fix"}, {"t", "test"}, {"v", "level"}, {"b/B", "brief"}, {"pgdn", "scroll"}, {"?", "help"}, {"esc", "back"}}
+	keys := []key{{"↑↓", "finding"}, {"a", "discuss"}, {"o", "open"}, {"c", "copy fix"}, {"t", "test"}, {"v", "level"}, {"b/B", "brief"}, {"i", "ignore"}, {"pgdn", "scroll"}, {"/", "commands"}, {"?", "help"}, {"esc", "back"}}
 	if len(review.Findings) == 0 {
 		keys = []key{{"pgdn", "scroll"}, {"?", "help"}, {"esc", "back"}}
 	}
 	inner, height := a.inner(), a.rows()
+	if a.findings.ignoring {
+		keys = []key{{"enter", "ignore"}, {"ctrl+u", "clear"}, {"esc", "cancel"}}
+		height -= 3
+	}
 	shown := len(a.findings.shown)
 	var body string
 	if inner >= wideColumns && shown > 0 {
@@ -257,6 +407,9 @@ func (a *app) findingsView() string {
 	} else {
 		listHeight := min(max(shown, 2), max(height/3-2, 2)) + 2
 		body = a.listBox(inner, listHeight, 1) + "\n" + a.detailBox(inner, height-listHeight, a.reviewNotes(inner-4))
+	}
+	if a.findings.ignoring {
+		body += "\n" + a.reasonBox(height)
 	}
 	return a.screen(header, body, a.footer(keys, a.status))
 }
@@ -281,15 +434,17 @@ func (a *app) listBox(width, height, each int) string {
 	for index := start; index < min(start+size, len(shown)); index++ {
 		finding := review.Findings[shown[index]]
 		selected := index == a.findings.cursor
-		severity := span{pad(strings.ToUpper(finding.Severity), 8), a.theme.severity(finding.Severity), true}
+		label := strings.ToUpper(finding.Severity)
+		severity := span{label, a.theme.severity(finding.Severity), true}
+		gap := span{strings.Repeat(" ", max(severityColumn-lipgloss.Width(label), 1)), a.theme.text, false}
 		if each == 2 {
-			lines = append(lines, a.row(selected, room, severity, span{finding.Title, a.theme.text, false}),
-				a.row(selected, room, span{strings.Repeat(" ", 8), a.theme.muted, false}, span{a.findingPlace(finding, room-10), a.theme.muted, false}))
+			lines = append(lines, a.row(selected, room, severity, gap, span{finding.Title, a.theme.text, false}),
+				a.row(selected, room, span{strings.Repeat(" ", severityColumn), a.theme.muted, false}, span{a.findingPlace(finding, room-2-severityColumn), a.theme.muted, false}))
 			continue
 		}
-		title := room - 2 - 8
+		title := room - 2 - severityColumn
 		place := a.findingPlace(finding, title/2-2)
-		lines = append(lines, a.row(selected, room, severity, span{fit(finding.Title, title-lipgloss.Width(place)-2) + "  ", a.theme.text, false}, span{place, a.theme.muted, false}))
+		lines = append(lines, a.row(selected, room, severity, gap, span{fit(finding.Title, title-lipgloss.Width(place)-2) + "  ", a.theme.text, false}, span{place, a.theme.muted, false}))
 	}
 	note := ""
 	if len(shown) > size {
@@ -320,15 +475,35 @@ func (a *app) reviewNotes(width int) []string {
 		lines = append(lines, a.paragraph("! "+unfinished, a.theme.warn, width)...)
 	}
 	if review.Omitted > 0 {
-		lines = append(lines, a.paragraph(fmt.Sprintf("! %d more findings are not listed.", review.Omitted), a.theme.warn, width)...)
+		lines = append(lines, a.paragraph(fmt.Sprintf("! %d source item%s left out of the review.", review.Omitted, map[bool]string{true: " was", false: "s were"}[review.Omitted == 1]), a.theme.warn, width)...)
 	}
-	if hidden := len(review.Findings) - len(a.findings.shown); hidden > 0 {
-		lines = append(lines, a.paragraph(fmt.Sprintf("! %d lower-severity finding%s not listed. Press v to list more.", hidden, map[bool]string{true: " is", false: "s are"}[hidden == 1]), a.theme.warn, width)...)
+	ignored := 0
+	for _, finding := range review.Findings {
+		if finding.Ignored {
+			ignored++
+		}
+	}
+	if a.findings.level != diagnostics.StrictnessAll {
+		if hidden := len(review.Findings) - ignored - len(a.findings.shown); hidden > 0 {
+			lines = append(lines, a.paragraph(fmt.Sprintf("! %d lower-severity finding%s not listed. Press v to list more.", hidden, map[bool]string{true: " is", false: "s are"}[hidden == 1]), a.theme.warn, width)...)
+		}
+		if ignored > 0 {
+			lines = append(lines, a.paragraph(fmt.Sprintf("Ignored by you: %d. Press v for the all level to list them; they never block CI.", ignored), a.theme.muted, width)...)
+		}
 	}
 	if len(review.Regressions) > 0 {
 		section("Tests that passed on base and fail on head")
 		for _, regression := range review.Regressions {
 			lines = append(lines, a.theme.fg(a.theme.high).Render("✗ ")+a.plain(truncateLeft(regression.Test, width-2)))
+		}
+	}
+	if len(review.Excluded) > 0 || review.ExcludedNotListed > 0 {
+		section("Not reviewed: excluded by .trestle/config.yaml")
+		for _, file := range review.Excluded {
+			lines = append(lines, a.plain(truncateLeft(file.Path+" ("+file.Glob+")", width)))
+		}
+		if review.ExcludedNotListed > 0 {
+			lines = append(lines, a.paragraph(fmt.Sprintf("%d more", review.ExcludedNotListed), a.theme.muted, width)...)
 		}
 	}
 	if review.Note != "" {
@@ -339,10 +514,14 @@ func (a *app) reviewNotes(width int) []string {
 }
 
 // findingPlace is a finding's location in width cells, marked when the finding
-// is advisory or its discussion withdrew it. The path gives way.
+// is advisory, you ignored it or its discussion withdrew it. The path gives
+// way.
 func (a *app) findingPlace(finding reviewapp.Finding, width int) string {
 	mark := ""
-	if !finding.Blocking {
+	switch {
+	case finding.Ignored:
+		mark = " · ignored"
+	case !finding.Blocking:
 		mark = " · advisory"
 	}
 	if _, withdrawn := a.discussed(finding); withdrawn {
@@ -411,10 +590,15 @@ func (a *app) detailLines(width int) []string {
 	if len(finding.Reviewers) > 0 {
 		meta = append(meta, "found by "+strings.Join(finding.Reviewers, ", "))
 	}
-	if !finding.Blocking {
+	if !finding.Blocking && !finding.Ignored {
 		meta = append(meta, "advisory")
 	}
 	lines = append(lines, a.paragraph(strings.Join(meta, " · "), a.theme.muted, width)...)
+	if finding.Ignored {
+		lines = append(lines, a.paragraph("Ignored by you: "+finding.IgnoreReason+". It never blocks CI; press i to reopen it.", a.theme.muted, width)...)
+	} else if finding.ResemblesIgnored != "" {
+		lines = append(lines, a.paragraph("Resembles the ignored finding "+finding.ResemblesIgnored+", but not closely enough for the ignore to hold, so it is reported.", a.theme.muted, width)...)
+	}
 	lines = append(append(lines, ""), a.paragraph(finding.Claim, a.theme.text, width)...)
 	lines = append(append(lines, ""), a.codeLines(finding, width)...)
 	if finding.Fix != "" {

@@ -1,0 +1,4 @@
+4 cli_command click in "cli"
+9 cli_command click "serve" in "serve"
+15 cli_command click dynamic in "sync"
+20 cli_command click in "status"

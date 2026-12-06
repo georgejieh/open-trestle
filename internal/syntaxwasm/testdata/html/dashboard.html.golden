@@ -147,4 +147,9 @@
 260:14-260:49 source="//cdn.example.test/guide.pdf"
 261:14-261:43 source="../shared/contact.html"
 272:11-272:27 source="js/boot.js"
+# entry points
+2:1-274:8 ui_entry language
+44:5-44:72 http_route language method="GET" name="/search" in "search-form"
+121:7-121:103 http_route language method="POST" name="settings/save.php" in "settings-form"
+232:5-232:67 http_route language method="POST" name="support/ticket" in "support-form"
 # gaps

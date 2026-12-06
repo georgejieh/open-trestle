@@ -7,9 +7,11 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/georgejieh/open-trestle/diagnostics"
+	"github.com/georgejieh/open-trestle/internal/pathglob"
 	"github.com/georgejieh/open-trestle/internal/repoconfig"
 	"github.com/georgejieh/open-trestle/localreview"
 )
@@ -40,18 +42,30 @@ func reviewPolicyTree(ctx context.Context, checkout, base, head string) (commit,
 
 type reviewConfigKey struct{}
 
-// withReviewConfig carries what the result of a review records about the
-// config file to the review command it runs.
-func withReviewConfig(ctx context.Context, config *localreview.ReviewConfig) context.Context {
+// withReviewConfig carries what a review takes from the config file to the
+// review command it runs.
+func withReviewConfig(ctx context.Context, config reviewConfigUse) context.Context {
 	return context.WithValue(ctx, reviewConfigKey{}, config)
 }
 
+// reviewConfigOf is what the result of a review records about the config
+// file, or nil.
 func reviewConfigOf(ctx context.Context) *localreview.ReviewConfig {
 	if ctx == nil {
 		return nil
 	}
-	config, _ := ctx.Value(reviewConfigKey{}).(*localreview.ReviewConfig)
-	return config
+	config, _ := ctx.Value(reviewConfigKey{}).(reviewConfigUse)
+	return config.record
+}
+
+// reviewPathFiltersOf is the paths.exclude globs of the config file a review
+// read, or nil.
+func reviewPathFiltersOf(ctx context.Context) []string {
+	if ctx == nil {
+		return nil
+	}
+	config, _ := ctx.Value(reviewConfigKey{}).(reviewConfigUse)
+	return config.exclude
 }
 
 // configOverBound is the refusal of a config file over repoconfig.MaxBytes.
@@ -130,9 +144,6 @@ const configChecksRefusal = "lists checks, and this version of Open Trestle does
 // intent.linked_issues counts as set when it is not the default.
 func configNotYetAppliedNote(config repoconfig.Config) string {
 	var keys []string
-	if len(config.Paths.Exclude) > 0 {
-		keys = append(keys, "paths.exclude")
-	}
 	if len(config.Instructions) > 0 {
 		keys = append(keys, "instructions")
 	}
@@ -143,6 +154,48 @@ func configNotYetAppliedNote(config repoconfig.Config) string {
 		return ""
 	}
 	return fmt.Sprintf("%s sets %s, which this version of Open Trestle checks but does not apply yet.", localreview.ReviewConfigPath, strings.Join(keys, ", "))
+}
+
+// excludedChanges splits the changed files that any of globs matches: left
+// are the files a review leaves out, and kept the protected files it still
+// reads.
+func excludedChanges(globs, changed []string) (left, kept []string) {
+	for _, name := range changed {
+		if _, ok := repoconfig.ExcludedBy(globs, name); ok {
+			left = append(left, name)
+		} else if slices.ContainsFunc(globs, func(glob string) bool { return pathglob.Match(glob, name) }) {
+			kept = append(kept, name)
+		}
+	}
+	return left, kept
+}
+
+// fileNames names files for a terminal, at most maxConfigCheckMatches of
+// them.
+func fileNames(names []string) string {
+	shown := make([]string, 0, maxConfigCheckMatches)
+	for _, name := range names[:min(len(names), maxConfigCheckMatches)] {
+		shown = append(shown, terminalText(name, 200))
+	}
+	text := strings.Join(shown, ", ")
+	if len(names) > maxConfigCheckMatches {
+		text += ", ..."
+	}
+	return text
+}
+
+// changedFiles lists the files base..head changes, or says why there is no
+// list.
+func changedFiles(ctx context.Context, checkout, base, head string) ([]string, string) {
+	names, truncated, err := initGitLimit(ctx, checkout, 1<<20, "diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--name-only", "-z", base, head, "--")
+	if err != nil {
+		return nil, "Git could not list them"
+	}
+	changed := strings.Split(names, "\x00")
+	if truncated {
+		changed = changed[:len(changed)-1]
+	}
+	return slices.DeleteFunc(changed, func(name string) bool { return name == "" }), ""
 }
 
 // changeEditsConfig reports whether base..head changes the config file.
@@ -161,9 +214,11 @@ func keptStrictness(level diagnostics.Strictness) string {
 }
 
 // reviewConfigUse is what a review takes from the config file: the default
-// strictness of its output, and what its result records about the file.
+// strictness of its output, the globs of the changed files it leaves out,
+// and what its result records about the file.
 type reviewConfigUse struct {
 	strictness diagnostics.Strictness
+	exclude    []string
 	record     *localreview.ReviewConfig
 }
 
@@ -205,6 +260,17 @@ func loadReviewConfig(ctx context.Context, w *initWizard, base, head string, ign
 		w.say("  %s %s", w.wait, note)
 	}
 	use.strictness, _ = diagnostics.ParseStrictness(string(config.Review.Strictness))
+	if len(config.Paths.Exclude) > 0 {
+		use.exclude = config.Paths.Exclude
+		changed, _ := changedFiles(ctx, w.checkout, base, head)
+		left, kept := excludedChanges(use.exclude, changed)
+		if len(left) > 0 {
+			w.say("  paths.exclude in %s leaves out %d changed file%s: %s.", localreview.ReviewConfigPath, len(left), initPlural(len(left)), fileNames(left))
+		}
+		if len(kept) > 0 {
+			w.say("  %s paths.exclude in %s matches %s, which %s always reviewed: protected files are never left out.", w.wait, localreview.ReviewConfigPath, fileNames(kept), map[bool]string{true: "is", false: "are"}[len(kept) == 1])
+		}
+	}
 	switch {
 	case edits && found:
 		w.say("  The change edits %s; it is reviewed as code, and this review uses the version at %s.", localreview.ReviewConfigPath, where)

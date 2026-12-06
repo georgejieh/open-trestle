@@ -9,20 +9,34 @@
 // it, or both sit in the same innermost declaration) and say related
 // things, or when anywhere in the same file they say near-identical things,
 // always with compatible categories. Every doubt gives a new key.
+//
+// An ignore follows a finding only by a stricter rule than the key: a later
+// finding keeps it when it matches the ignored finding with the same
+// category, a near-identical statement and cited lines whose text is
+// unchanged, at no higher severity than the finding had when you ignored it.
+// A report at a higher severity lifts the ignore. A finding that matches an
+// ignored finding only by the looser rule is reported, under a key of its
+// own, and said to resemble it.
 package findingtrack
 
 import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"slices"
+	"strings"
 	"time"
 
+	"github.com/georgejieh/open-trestle/internal/reviewapp"
 	"github.com/georgejieh/open-trestle/localreview"
 )
 
 // The states of a tracked finding.
 const (
 	StateOpen = "open"
+	// StateIgnored is a finding you ignored. A review that reports it again
+	// lists it apart, and it never blocks.
+	StateIgnored = "ignored"
 	// StateGone is a finding whose lines were all deleted.
 	StateGone = "gone"
 	// StateNotReported is a finding that a later review covering its file
@@ -53,7 +67,8 @@ type Seen struct {
 }
 
 // Tracked is a finding the store keeps, as the review that last reported
-// it saw it.
+// it saw it. LinesHash is the hash of the text of its cited lines, as
+// LinesHash works it out, when that review could read them.
 type Tracked struct {
 	Key         string       `json:"key"`
 	State       string       `json:"state"`
@@ -66,12 +81,111 @@ type Tracked struct {
 	StartLine   uint32       `json:"start_line"`
 	EndLine     uint32       `json:"end_line"`
 	Declaration *Declaration `json:"declaration,omitempty"`
+	LinesHash   string       `json:"lines_hash,omitempty"`
 	FirstSeen   Seen         `json:"first_seen"`
 	LastSeen    Seen         `json:"last_seen"`
+	// Ignore is set exactly when State is StateIgnored.
+	Ignore *Ignore `json:"ignore,omitempty"`
+}
+
+// Ignore is when and why you ignored a finding, and the severity and the
+// hash of the cited lines it had then.
+type Ignore struct {
+	At        time.Time `json:"at"`
+	Reason    string    `json:"reason"`
+	Severity  string    `json:"severity"`
+	LinesHash string    `json:"lines_hash"`
+}
+
+// LinesHash is the hash of the cited lines of a finding: each line without
+// the white space around it, so that code moved to another place or another
+// depth keeps its hash.
+func LinesHash(lines []string) string {
+	trimmed := make([]string, len(lines))
+	for index, line := range lines {
+		trimmed[index] = strings.TrimSpace(line)
+	}
+	encoded, _ := json.Marshal(append([]string{"open-trestle/finding-lines/v1"}, trimmed...))
+	digest := sha256.Sum256(encoded)
+	return hex.EncodeToString(digest[:])
+}
+
+// IgnoreFinding ignores the tracked finding with key, at at, for reason, up
+// to the severity it was last reported at and while its cited lines keep
+// their text. Ignoring it again replaces the reason. It fails with
+// reviewapp.ErrUnknownFinding when no finding has key, and with
+// reviewapp.ErrLinesUnknown when its last review did not record its lines.
+func IgnoreFinding(findings []Tracked, key, reason string, at time.Time) error {
+	index := slices.IndexFunc(findings, func(value Tracked) bool { return value.Key == key })
+	switch {
+	case index < 0:
+		return reviewapp.ErrUnknownFinding
+	case findings[index].LinesHash == "":
+		return reviewapp.ErrLinesUnknown
+	}
+	text, err := reviewapp.IgnoreReason(reason)
+	if err != nil {
+		return err
+	}
+	findings[index].State, findings[index].Ignore = StateIgnored, &Ignore{At: at, Reason: text, Severity: findings[index].Severity, LinesHash: findings[index].LinesHash}
+	return nil
+}
+
+// ReopenFinding lifts the ignore of the tracked finding with key, which is
+// open again. It fails with reviewapp.ErrUnknownFinding when no finding has
+// key and reviewapp.ErrNotIgnored when it is not ignored.
+func ReopenFinding(findings []Tracked, key string) error {
+	index := slices.IndexFunc(findings, func(value Tracked) bool { return value.Key == key })
+	switch {
+	case index < 0:
+		return reviewapp.ErrUnknownFinding
+	case findings[index].State != StateIgnored:
+		return reviewapp.ErrNotIgnored
+	}
+	findings[index].State, findings[index].Ignore = StateOpen, nil
+	return nil
+}
+
+// Holds reports whether the ignore covers a finding reported at severity: one
+// no higher than the severity it was ignored at. An unknown severity counts
+// as higher.
+func (i Ignore) Holds(severity string) bool {
+	at := slices.Index(severities, severity)
+	return at >= 0 && at >= slices.Index(severities, i.Severity)
+}
+
+// Ignores compares the tracked findings before a review with those Track
+// returned for it at at, with keys by identity. held maps each finding of the
+// review that matched an ignored finding at no higher severity to its
+// ignore; lifted maps each one whose higher severity lifted an ignore to the
+// ignore it lifted.
+func Ignores(before, after []Tracked, keys map[string]string, at time.Time) (held, lifted map[string]Ignore) {
+	held, lifted = map[string]Ignore{}, map[string]Ignore{}
+	previous, current := map[string]Tracked{}, map[string]Tracked{}
+	for _, value := range before {
+		previous[value.Key] = value
+	}
+	for _, value := range after {
+		if value.LastSeen.At.Equal(at) {
+			current[value.Key] = value
+		}
+	}
+	for identity, key := range keys {
+		now, ok := current[key]
+		switch {
+		case !ok:
+		case now.State == StateIgnored && now.Ignore != nil:
+			held[identity] = *now.Ignore
+		case previous[key].State == StateIgnored && previous[key].Ignore != nil:
+			lifted[identity] = *previous[key].Ignore
+		}
+	}
+	return held, lifted
 }
 
 // Finding is a confirmed finding of the review being tracked. Identity is
-// the review's own finding identity.
+// the review's own finding identity, and LinesHash the hash of its cited
+// lines in the head, empty when they could not be read.
 type Finding struct {
 	Identity  string
 	Severity  string
@@ -82,6 +196,7 @@ type Finding struct {
 	Side      string
 	StartLine uint32
 	EndLine   uint32
+	LinesHash string
 }
 
 // Location is where a tracked finding's lines are in the new head: Path
@@ -121,11 +236,15 @@ type candidate struct {
 
 // Track matches the review's findings to the tracked ones. It returns each
 // finding's key by identity, and the tracked findings after the review:
-// matched ones updated and open, new ones added, and open ones the review
-// covered but did not report closed. A finding the store could not read
-// back keeps its key for this review and is not tracked.
-func Track(tracked []Tracked, review Review) (map[string]string, []Tracked) {
-	updated := append([]Tracked(nil), tracked...)
+// matched ones updated and open, or still ignored when their ignore holds,
+// new ones added, and open ones the review covered but did not report
+// closed. A finding the store could not read back keeps its key for this
+// review and is not tracked. resembles maps the identity of each finding
+// that matches an ignored finding only by the looser rule to that finding's
+// key.
+func Track(tracked []Tracked, review Review) (keys map[string]string, updated []Tracked, resembles map[string]string) {
+	updated = append([]Tracked(nil), tracked...)
+	resembles = map[string]string{}
 	used := map[string]bool{}
 	paths := map[string]bool{}
 	for _, finding := range review.Findings {
@@ -163,18 +282,32 @@ func Track(tracked []Tracked, review Review) (map[string]string, []Tracked) {
 				continue
 			}
 			samePlace := overlap > 0 || value.Declaration != nil && declarations[found] != nil && *value.Declaration == *declarations[found]
-			if samePlace && localreview.RelatedStatements(statements[index], statement) || localreview.NearIdentical(statements[index], statement) {
-				candidates = append(candidates, candidate{tracked: index, found: found, overlap: int(overlap), shared: localreview.SharedWords(statements[index], statement)})
+			if !(samePlace && localreview.RelatedStatements(statements[index], statement) || localreview.NearIdentical(statements[index], statement)) {
+				continue
 			}
+			if value.State == StateIgnored && !sameIgnored(value, finding, statements[index], statement) {
+				if resembles[finding.Identity] == "" || value.Key < resembles[finding.Identity] {
+					resembles[finding.Identity] = value.Key
+				}
+				continue
+			}
+			candidates = append(candidates, candidate{tracked: index, found: found, overlap: int(overlap), shared: localreview.SharedWords(statements[index], statement)})
 		}
 	}
 	matches := pairUp(candidates)
-	keys := map[string]string{}
+	keys = map[string]string{}
 	matched := map[int]bool{}
 	for found, finding := range review.Findings {
-		next := Tracked{State: StateOpen, Severity: finding.Severity, Category: finding.Category, Title: finding.Title, Claim: finding.Claim, Path: finding.Path, Side: finding.Side, StartLine: finding.StartLine, EndLine: finding.EndLine, Declaration: declarations[found], LastSeen: Seen{At: review.At, Commit: review.Head}}
+		next := Tracked{State: StateOpen, Severity: finding.Severity, Category: finding.Category, Title: finding.Title, Claim: finding.Claim, Path: finding.Path, Side: finding.Side, StartLine: finding.StartLine, EndLine: finding.EndLine, Declaration: declarations[found], LinesHash: finding.LinesHash, LastSeen: Seen{At: review.At, Commit: review.Head}}
 		if index, ok := matches[found]; ok {
-			next.Key, next.FirstSeen = updated[index].Key, updated[index].FirstSeen
+			previous := updated[index]
+			next.Key, next.FirstSeen = previous.Key, previous.FirstSeen
+			if previous.State == StateIgnored && previous.Ignore != nil && previous.Ignore.Holds(finding.Severity) {
+				// The wording you ignored stays the one later reviews match.
+				next.State, next.Ignore = StateIgnored, previous.Ignore
+				next.Category, next.Title, next.Claim = previous.Category, previous.Title, previous.Claim
+				delete(resembles, finding.Identity)
+			}
 			keys[finding.Identity], matched[index] = next.Key, true
 			if next.valid() == nil {
 				updated[index] = next
@@ -203,7 +336,14 @@ func Track(tracked []Tracked, review Review) (map[string]string, []Tracked) {
 			}
 		}
 	}
-	return keys, updated
+	return keys, updated, resembles
+}
+
+// sameIgnored reports whether a finding matches an ignored finding by the
+// stricter rule an ignore needs: the same category, a near-identical
+// statement, and cited lines whose text is the text you ignored.
+func sameIgnored(ignored Tracked, finding Finding, ignoredStatement, statement localreview.DefectStatement) bool {
+	return ignored.Ignore != nil && ignored.Category == finding.Category && localreview.NearIdentical(ignoredStatement, statement) && finding.LinesHash != "" && finding.LinesHash == ignored.Ignore.LinesHash
 }
 
 // pairUp keeps the pairs in which each side is the other's single best:
@@ -211,13 +351,12 @@ func Track(tracked []Tracked, review Review) (map[string]string, []Tracked) {
 // two best candidates, or a new finding with two, matches nothing. It maps
 // a new finding to its tracked finding.
 func pairUp(candidates []candidate) map[int]int {
-	var preferred []candidate
-	for _, value := range singleBest(candidates, func(value candidate) int { return value.tracked }) {
-		preferred = append(preferred, value)
-	}
+	byTracked := singleBest(candidates, func(value candidate) int { return value.tracked })
 	matches := map[int]int{}
-	for found, value := range singleBest(preferred, func(value candidate) int { return value.found }) {
-		matches[found] = value.tracked
+	for found, value := range singleBest(candidates, func(value candidate) int { return value.found }) {
+		if best, ok := byTracked[value.tracked]; ok && best.found == found {
+			matches[found] = value.tracked
+		}
 	}
 	return matches
 }

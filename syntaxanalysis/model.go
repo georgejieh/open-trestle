@@ -334,8 +334,9 @@ const (
 	// GapParseError: the region did not parse; records inside it are
 	// missing or unreliable.
 	GapParseError GapReason = "parse_error"
-	// GapInvalidText: a name in the region is not valid UTF-8 and was left
-	// out.
+	// GapInvalidText: a name in the region is not valid UTF-8, or an entry
+	// point name there holds a line break or another control character, and
+	// was left out.
 	GapInvalidText GapReason = "invalid_text"
 	// GapLimitExceeded: a resource limit was reached; Limit says which.
 	GapLimitExceeded GapReason = "limit_exceeded"
@@ -353,6 +354,7 @@ const (
 	LimitErrorRegions Limit = "error_regions"
 	LimitMatches      Limit = "matches"
 	LimitMemory       Limit = "memory"
+	LimitEntryPoints  Limit = "entry_points"
 )
 
 // Gap is a coverage gap. A gap without a range covers the whole file, or,
@@ -375,6 +377,7 @@ type FileAnalysis struct {
 	Definitions   []Definition `json:"definitions"`
 	References    []Reference  `json:"references"`
 	Imports       []Import     `json:"imports"`
+	EntryPoints   []EntryPoint `json:"entry_points,omitempty"`
 	Gaps          []Gap        `json:"gaps"`
 }
 

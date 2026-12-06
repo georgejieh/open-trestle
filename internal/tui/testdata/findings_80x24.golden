@@ -1,7 +1,7 @@
  ◆ Open Trestle  Findings                 2 confirmed  1111111 → 2222222  $0.41
  ╭─ Findings by rank ─────────────────────────────────────────────────────────╮
- │ ▌ HIGH    Division by zero                                  calc/calc.go:4 │
- │   MEDIUM  Old guard removed                       calc/old.go:9 · advisory │
+ │ ▌ HIGH      Division by zero                                calc/calc.go:4 │
+ │   MEDIUM    Old guard removed                     calc/old.go:9 · advisory │
  ╰────────────────────────────────────────────────────────────────────────────╯
  ╭─ Finding 1 of 2 ───────────────────────────────────────────────────────────╮
  │ HIGH  Division by zero                                                     │

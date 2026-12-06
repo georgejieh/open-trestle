@@ -247,4 +247,6 @@
 9:1-10:1 source="<errno.h>"
 10:1-11:1 source="kvstore.h"
 11:1-12:1 source="util/hash.h"
+# entry points
+406:1-424:2 program_main language in "main"
 # gaps

@@ -5,10 +5,10 @@ package diagnostics
 type Strictness uint8
 
 const (
-	// StrictnessStandard lists the findings of the two highest severities, or
-	// the first lower ones when there are none of those.
+	// StrictnessStandard lists the critical, high and medium findings, or the
+	// first low ones when there are none of those.
 	StrictnessStandard Strictness = iota
-	// StrictnessSerious lists only the findings of the two highest severities.
+	// StrictnessSerious lists only the critical, high and medium findings.
 	StrictnessSerious
 	// StrictnessAll lists every finding.
 	StrictnessAll

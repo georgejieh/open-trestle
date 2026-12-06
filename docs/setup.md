@@ -13,7 +13,7 @@ The only profile is `local_single_node`: local storage, local models only, no ne
 | `state_storage_posture_validated` | The setup folder is private to you, and no other ordinary account can change its parent folders. Unix checks owners and modes; Windows checks the owner and the access control list. |
 | `local_administrator_validated` | The name given with `--approved-by` matches the plan's recovery owner. The identity of the running process is recorded. |
 | `policy_validated` | The saved route inventory and runtime policy match the local profile and your approval. |
-| `dry_run_validated` | A review pipeline run with fixed content and no model passes. |
+| `dry_run_validated` | A review run with fixed content and no model passes. |
 | `local_inference_validated` | Only with `--allow-local-probe`: both models answered one fixed test request. |
 | `observer_credential_posture_validated` | Daemon only: the operator and observer tokens differ, and each is 32 to 512 printable ASCII characters with no spaces. |
 | `backup_validated` | Daemon only, with `--backup-directory`: a protected backup of the plan exists. |

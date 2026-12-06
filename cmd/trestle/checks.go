@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -92,6 +93,8 @@ func writeChecksConsent(ctx context.Context, dir, repository string, allowed boo
 func writeChecksUsage(w io.Writer) {
 	fmt.Fprintln(w, "usage: trestle checks on|off|status [--directory PATH]")
 	fmt.Fprintln(w, "       allow or stop running this repository's own tests in a sandbox before each review; see docs/repository-checks.md")
+	fmt.Fprintln(w, "       trestle checks advisories update [--yes]")
+	fmt.Fprintln(w, "       download the advisory databases for this repository's lock files, which the dependency advisory check reads offline")
 }
 
 // runChecks is `trestle checks on|off|status`.
@@ -260,8 +263,9 @@ func (w *initWizard) saveChecksAnswer(repository string, allowed bool) {
 // one check that could not run; it never stops the review. A change that no
 // check applies to is an outcome too, so the walkthrough says so. With
 // authoring, it also returns the test frameworks whose checks ran, in which
-// the checker is asked for model-written checks; nil when none ran.
-func runRepositoryChecks(ctx context.Context, objectsPath string, base, head evidence.RevisionIdentity, index *reviewIndexContext, authoring bool, stderr io.Writer) (*review.CheckRuns, []string) {
+// the checker is asked for model-written checks; nil when none ran. The
+// outcome of the dependency advisory check comes back on its own as well.
+func runRepositoryChecks(ctx context.Context, objectsPath string, base, head evidence.RevisionIdentity, index *reviewIndexContext, authoring bool, stderr io.Writer) (*review.CheckRuns, []string, *localreview.DependencyAdvisories) {
 	fmt.Fprintln(stderr, "Running this repository's checks for the change in a sandbox (tests twice on each side, linters once)...")
 	progress := reviewProgressOf(ctx)
 	progress.begin("Repository checks", true)
@@ -282,13 +286,17 @@ func runRepositoryChecks(ctx context.Context, objectsPath string, base, head evi
 	for _, leftover := range report.Leftovers {
 		fmt.Fprintf(stderr, "A check's scratch folder could not be removed: %s. A later review removes it, or delete it yourself.\n", terminalText(withoutHomeFolder(leftover), 500))
 	}
+	advisories := dependencyAdvisoriesOf(report)
+	if advisories != nil && advisories.DatabaseStale {
+		fmt.Fprintf(stderr, "The advisory database is %d days old. Run trestle checks advisories update for newer advisories.\n", *advisories.DatabaseAgeDays)
+	}
 	value, err := review.NewCheckRuns(base.Digest(), head.Digest(), scope, checkRunsOf(report))
 	if err != nil {
 		fmt.Fprintln(stderr, "The check results could not be bound to the review; the review continues without them.")
-		return nil, nil
+		return nil, nil, advisories
 	}
 	if !authoring {
-		return &value, nil
+		return &value, nil, advisories
 	}
 	var ran []string
 	for _, result := range report.Results {
@@ -299,9 +307,44 @@ func runRepositoryChecks(ctx context.Context, objectsPath string, base, head evi
 	frameworks, err := review.CheckFrameworks(ran)
 	if err != nil {
 		fmt.Fprintln(stderr, "No Go or Python test check ran on head, so the checker is not asked to write tests.")
-		return &value, nil
+		return &value, nil, advisories
 	}
-	return &value, frameworks
+	return &value, frameworks, advisories
+}
+
+// dependencyAdvisoriesOf is the dependency advisory check's outcome for the
+// result, or nil when the change touches no lock file.
+func dependencyAdvisoriesOf(report repochecks.Report) *localreview.DependencyAdvisories {
+	index := slices.IndexFunc(report.Results, func(result repochecks.Result) bool { return result.Stack == repochecks.AdvisoryStack })
+	if index < 0 {
+		return nil
+	}
+	result := report.Results[index]
+	if !result.Ran {
+		return localreview.NewDependencyAdvisories(nil, nil, nil, 0, false, cmp.Or(withoutHomeFolder(result.Reason), "it could not run"))
+	}
+	advisories := make([]localreview.DependencyAdvisory, 0, len(result.Advisories))
+	for _, advisory := range result.Advisories {
+		advisories = append(advisories, dependencyAdvisoryOf(advisory))
+	}
+	var ignored []localreview.IgnoredDependencyAdvisory
+	for _, advisory := range result.IgnoredAdvisories {
+		until := ""
+		if !advisory.Until.IsZero() {
+			until = advisory.Until.Format(time.DateOnly)
+		}
+		ignored = append(ignored, localreview.IgnoredDependencyAdvisory{DependencyAdvisory: dependencyAdvisoryOf(advisory.Advisory), Until: until, Reason: advisory.Reason})
+	}
+	var configs []localreview.DependencyAdvisoryConfig
+	for _, config := range result.AdvisoryConfigs {
+		configs = append(configs, localreview.DependencyAdvisoryConfig{File: config.File, EditedByChange: config.Edited, NotUsed: config.NotUsed})
+	}
+	return localreview.NewDependencyAdvisories(advisories, ignored, configs, int(result.DatabaseAge/(24*time.Hour)), result.DatabaseAge > repochecks.AdvisoryDatabaseMaxAge, "")
+}
+
+func dependencyAdvisoryOf(advisory repochecks.Advisory) localreview.DependencyAdvisory {
+	return localreview.DependencyAdvisory{File: advisory.File, Ecosystem: advisory.Ecosystem, Package: advisory.Package, Version: advisory.Version,
+		IDs: advisory.IDs, FixedVersions: advisory.Fixed}
 }
 
 // checkRunsOf converts a report for the model requests. Test IDs and

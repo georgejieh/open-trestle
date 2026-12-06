@@ -33,6 +33,7 @@ import (
 	"net/http"
 	"os"
 	"reflect"
+	"slices"
 	"sync"
 	"time"
 )
@@ -87,7 +88,7 @@ type SessionOptions struct {
 	// CheckRuns are the outcomes of the repository's own checks for the
 	// reviewed change; the finder and the verifier receive them as the
 	// context's check_runs object. Nil means the checks did not run. An
-	// investigation session refuses them: its pipeline has its own context
+	// investigation session refuses them: it has its own context
 	// contract.
 	CheckRuns *review.CheckRuns
 	// ModelCheckFrameworks, when set, lets WriteChecks ask the checker for
@@ -122,6 +123,11 @@ type SessionOptions struct {
 	// when the base is a commit on the author's branch. The zero value reads
 	// them from the base. An investigation session refuses it.
 	PolicyTree evidence.RevisionIdentity
+	// PathFilters are the paths.exclude globs of the repository's review
+	// config, read from the policy tree. The changed files they match, other
+	// than protected ones, are left out of the review with the omission
+	// reason path_filter. An investigation session refuses them.
+	PathFilters []string
 	// OverlayObjectsRoot, when set, is a folder of loose objects read before
 	// ObjectsRoot: the objects of a head commit built from uncommitted
 	// changes. The caller owns it and closes it after Close.
@@ -241,6 +247,12 @@ func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolic
 		if canonical, err := evidence.NewRevisionIdentity(o.PolicyTree.Kind(), o.PolicyTree.Algorithm(), o.PolicyTree.Digest()); err != nil || canonical != o.PolicyTree || canonical.Kind() != evidence.RevisionKindGitCommit || investigationPolicy != nil {
 			return nil, ErrInvalidSession
 		}
+	}
+	if o.PathFilters != nil {
+		if investigationPolicy != nil {
+			return nil, ErrInvalidSession
+		}
+		o.PathFilters = slices.Clone(o.PathFilters)
 	}
 	if _, err := audit.NewReviewScope(o.TenantID, o.RepositoryID, "session-validation"); err != nil {
 		return nil, ErrInvalidSession
@@ -451,6 +463,11 @@ func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolic
 		// their own review.
 		if o.PolicyTree != (evidence.RevisionIdentity{}) {
 			if assembly, err = assembly.WithPolicyTree(policyTreeSource{objects: objects, repository: o.Repository, tree: o.PolicyTree}); err != nil {
+				return nil, ErrInvalidSession
+			}
+		}
+		if o.PathFilters != nil {
+			if assembly, err = assembly.WithPathFilters(o.PathFilters); err != nil {
 				return nil, ErrInvalidSession
 			}
 		}

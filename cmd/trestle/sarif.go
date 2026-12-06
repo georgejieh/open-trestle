@@ -73,8 +73,17 @@ type sarifResult struct {
 	Fingerprints     map[string]string `json:"fingerprints,omitempty"`
 	// PartialFingerprints carry cross-run dedup keys (GitHub code scanning reads
 	// this property); omitted for results that do not define any.
-	PartialFingerprints map[string]string     `json:"partialFingerprints,omitempty"`
-	Properties          sarifResultProperties `json:"properties"`
+	PartialFingerprints map[string]string `json:"partialFingerprints,omitempty"`
+	// Suppressions mark a finding you ignored, with your reason.
+	Suppressions []sarifSuppression    `json:"suppressions,omitempty"`
+	Properties   sarifResultProperties `json:"properties"`
+}
+
+// sarifSuppression is a SARIF suppression; kind external says it is kept
+// outside the source, in the review state.
+type sarifSuppression struct {
+	Kind          string `json:"kind"`
+	Justification string `json:"justification"`
 }
 
 type sarifMessage struct {
@@ -184,8 +193,12 @@ type sarifResultProperties struct {
 	AnalysisResultID    string   `json:"trestleAnalysisResultId,omitempty"`
 	CheckID             string   `json:"trestleCheckId,omitempty"`
 	// Model-review result properties. Fix text is unverified model guidance.
+	// Severity is the diagnostic severity (error, warning, information or
+	// hint) and ReviewSeverity the review's own level (low, medium, high or
+	// critical).
 	Category             string `json:"trestleCategory,omitempty"`
 	Severity             string `json:"trestleSeverity,omitempty"`
+	ReviewSeverity       string `json:"trestleReviewSeverity,omitempty"`
 	VerifierIndependence string `json:"trestleVerificationIndependence,omitempty"`
 	FixGuidance          string `json:"trestleFixGuidance,omitempty"`
 	FixAuthority         string `json:"trestleFixAuthority,omitempty"`
@@ -247,13 +260,15 @@ func verifiedDiagnosticSARIFResults(findings []diagnostics.Finding) ([]sarifResu
 		if err != nil {
 			return nil, nil, err
 		}
+		// The recorded level, or for an earlier set the derived one.
+		properties := sarifResultProperties{EvidenceIDs: finding.EvidenceIDs(), ReviewSeverity: string(finding.ReviewSeverity())}
 		result, notification := placeVerifiedFinding(finding.Path(), finding.Side(), finding.StartLine(), finding.EndLine(), finding.HeadLine(), finding.Title()+": "+finding.Message(), sarifResult{
 			RuleID: verifiedFindingSARIFRule, Level: level,
 			Fingerprints: map[string]string{
 				"openTrestleVerifiedFindingId/v1":  finding.Identity(),
 				"openTrestleFindingFingerprint/v1": finding.Fingerprint(),
 			},
-			Properties: sarifResultProperties{EvidenceIDs: finding.EvidenceIDs()},
+			Properties: properties,
 		})
 		if notification != nil {
 			notifications = append(notifications, *notification)
@@ -349,13 +364,13 @@ func buildSARIFLog(evaluation ciEvaluation) (sarifLog, error) {
 
 func buildDiagnosticSetSARIF(set diagnostics.Set) (sarifLog, error) {
 	version := set.SchemaVersion()
-	if version < 5 || version > 8 {
+	if version < 5 || version > 9 {
 		return sarifLog{}, fmt.Errorf("unsupported diagnostic SARIF schema version %d", version)
 	}
 	if err := set.Validate(); err != nil {
 		return sarifLog{}, fmt.Errorf("diagnostic set is invalid: %w", err)
 	}
-	if version == 5 || version == 8 {
+	if version == 5 || version == 8 || version == 9 {
 		return buildVerifiedDiagnosticSetSARIF(set)
 	}
 	if version == 7 {

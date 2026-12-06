@@ -79,7 +79,7 @@ type InvestigationCatalogOptions struct {
 	Tokens *gateway.TokenEstimator
 }
 
-// NewInvestigationPipelineCatalog creates actual inert handlers, not a parallel engine.
+// NewInvestigationPipelineCatalog creates the investigation catalog from inert handlers, not a parallel engine.
 func NewInvestigationPipelineCatalog(profile model.InvestigationPipelineProfile, o InvestigationCatalogOptions) (PipelineCatalog, *model.InvestigationPipeline, error) {
 	if profile.Validate() != nil || o.Dispatchers.Validate() != nil || o.Dispatchers.Identity() != profile.DispatcherCatalogIdentity() {
 		return PipelineCatalog{}, nil, ErrInvalidInvestigationCatalog

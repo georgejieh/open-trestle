@@ -43,6 +43,9 @@ func removeDefinitions(a *syntaxanalysis.FileAnalysis, drop []bool) {
 	for i := range a.Imports {
 		a.Imports[i].Enclosing = resolve(a.Imports[i].Enclosing)
 	}
+	for i := range a.EntryPoints {
+		a.EntryPoints[i].Enclosing = resolve(a.EntryPoints[i].Enclosing)
+	}
 	a.Definitions = out
 }
 
@@ -55,8 +58,9 @@ type fileScope struct {
 
 // extendToFileScopes stretches each scope's range to its end and makes it
 // the parent of the top-level definitions and the enclosing definition of
-// the top-level references and imports in that stretch. The scopes are in
-// source order and do not overlap; one ordered sweep assigns them.
+// the top-level references, imports and entry points in that stretch. The
+// scopes are in source order and do not overlap; one ordered sweep assigns
+// them.
 func extendToFileScopes(content []byte, a *syntaxanalysis.FileAnalysis, scopes []fileScope) {
 	if len(scopes) == 0 {
 		return
@@ -86,6 +90,11 @@ func extendToFileScopes(content []byte, a *syntaxanalysis.FileAnalysis, scopes [
 	for j := range a.Imports {
 		if m := &a.Imports[j]; m.Enclosing < 0 {
 			m.Enclosing = scopeAt(m.Range.StartByte)
+		}
+	}
+	for j := range a.EntryPoints {
+		if e := &a.EntryPoints[j]; e.Enclosing < 0 {
+			e.Enclosing = scopeAt(e.Range.StartByte)
 		}
 	}
 }

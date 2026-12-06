@@ -2,7 +2,7 @@
 // terminal: a home screen, a review with live progress, the findings with
 // their code, a discussion of a finding, and the doctor checks. The trestle command supplies the
 // Backend; this package draws and reads keys, and never touches the
-// network, keys or the review pipeline itself.
+// network, keys or the review itself.
 package tui
 
 import (
@@ -35,6 +35,10 @@ type Backend interface {
 	// recordID: of the finding with that identity, or of the whole review when
 	// finding is empty.
 	Brief(ctx context.Context, recordID, finding string) (string, error)
+	// Ignore ignores the tracked finding with the request's key in later
+	// reviews, and Reopen lifts the ignore.
+	Ignore(ctx context.Context, request reviewapp.IgnoreRequest) error
+	Reopen(ctx context.Context, key string) error
 	// Doctor runs the checks of `trestle doctor`.
 	Doctor(ctx context.Context) []reviewapp.Section
 	// Editor is the command that opens path at line in the user's editor.

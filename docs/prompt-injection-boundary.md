@@ -35,7 +35,7 @@ Every model request has two channels. The system channel is the Responses `instr
 
 The user message is one JSON document, the review context. Repository text appears in it only as JSON string values, such as `sources[].content`, `sources[].path`, `memory.items[].text`, `candidates[].claim` and the investigation `tool_results`.
 
-Generation context version 13 and verification context version 14 carry no instruction prose in the user message. Instead they bind the host contract with `instructions_identity`, the SHA-256 of the contract text, which the readback, routing, sanitized egress and verifier construction checks all validate. A context of any other version is refused.
+Generation context version 14 and verification context version 15 carry no instruction prose in the user message. Instead they bind the host contract with `instructions_identity`, the SHA-256 of the contract text, which the readback, routing, sanitized egress and verifier construction checks all validate. A context of any other version is refused.
 
 The `specialist` object holds only `profile_id`, `profile_identity` and `catalog_identity`. The request identity therefore still binds the profile, but the object carries no skill text and no authority label.
 

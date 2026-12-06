@@ -62,13 +62,14 @@ The runtime view shows the local storage and artifact protection posture for the
 
 The review view is a queue for human review, and how it presents a result depends on the diagnostic-set version.
 
-For versions 5 and 8, the verified finding totals stay separate from the outcomes of deterministic checks:
+For versions 5, 8 and 9, the verified finding totals stay separate from the outcomes of deterministic checks:
 
 - Version 2 also shows the exact counts of accepted, verified, rejected and inconclusive candidates. The console calls accepted candidates admitted candidates.
 - Version 3 ties in the validated verification-context identity and adds counts of analyzed, selected and omitted sources.
 - Version 4 adds sorted reasons for omissions, as aggregates that contain no content.
 - Version 5 adds one deterministic static-debug check that contains no content, with lineage to the analysis and the change.
 - Version 8 is version 5 plus findings on removed base lines. The console shows such a finding with its path and the removed base line range instead of head lines.
+- Version 9 is version 8 plus each finding's review severity. The console names a verified finding's [severity](local-model-review.md#severity-levels) as critical, high, medium or low, and sets critical in a filled label. For an earlier version it shows the level the diagnostic severity gives: `error` as high, `warning` as medium, and the others as low. A deterministic observation keeps its diagnostic severity.
 
 The check appears as a `Cleared gate`, `Failed check`, `Incomplete check` or `Abstention`. Only a pass with full coverage and zero matches counts as cleared, and only for that rule. Not applicable means that no changed Go range could be checked, so it does not clear the rule. The console does not present rejected candidates as cleared deterministic gates. It labels any inconclusive candidate or omitted source count as incomplete. Source counts and reasons do not claim coverage of the whole repository and do not expose paths.
 

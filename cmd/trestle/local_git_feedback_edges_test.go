@@ -140,14 +140,14 @@ func TestLocalGitFeedbackReviewAcceptsVersion5StyleAdviceShapes(t *testing.T) {
 				}
 				reviewOut = strings.TrimSuffix(reviewOut, recommended+"\n") + test.advice + "\n"
 			}
-			if !strings.Contains(reviewOut, `"schema_version":5,`) || !strings.HasSuffix(reviewOut, test.want+"\n") || strings.Count(reviewOut, `"style_`)-strings.Count(reviewOut, `"style_detection"`) != strings.Count(test.want, `"style_`) {
+			if !strings.HasPrefix(reviewOut, `{"contract":"open-trestle/local-git-model-review-result","schema_version":6,`) || !strings.HasSuffix(reviewOut, test.want+"\n") || strings.Count(reviewOut, `"style_`)-strings.Count(reviewOut, `"style_detection"`) != strings.Count(test.want, `"style_`) {
 				t.Fatalf("review result does not carry only the %s advice: %s", test.name, reviewOut)
 			}
 			feedback := rmiFeedbackFile(t, map[string]string{"a.go": "preference"})
 			reviewPath := feedbackJourneyProtectedFile(t, "review.json", []byte(reviewOut))
 			feedbackJourneyRun(t, feedbackJourneyArgs(f, reviewPath, feedback, rmiOutputPath(t)), 0)
 			for _, version := range []string{"1", "4"} {
-				earlier := strings.Replace(reviewOut, `"schema_version":5,`, `"schema_version":`+version+`,`, 1)
+				earlier := strings.Replace(reviewOut, `"schema_version":6,`, `"schema_version":`+version+`,`, 1)
 				earlierPath := feedbackJourneyProtectedFile(t, "review.json", []byte(earlier))
 				feedbackJourneyRun(t, feedbackJourneyArgs(f, earlierPath, feedback, rmiOutputPath(t)), 4)
 			}
@@ -237,6 +237,9 @@ func TestLocalGitFeedbackRejectsAmbiguousCanonicalFindingSelection(t *testing.T)
 	}
 	first := set.Findings()[0]
 	second, err := diagnostics.NewFinding(first.SourceIdentity(), strings.Repeat("b", 64), "Second finding", first.Message(), first.Severity(), first.Path(), first.StartLine(), first.EndLine(), first.EvidenceIDs())
+	if err == nil {
+		second, err = second.WithReviewSeverity(first.ReviewSeverity())
+	}
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -57,13 +57,24 @@ setup may be missing.
   with a severity filter. The selected finding shows its claim, its code from
   the reviewed commit with its lines highlighted, the suggested fix with a Copy
   button, and any model-written test that proves it, with its result on base and
-  on head. The test regressions of the repository's own checks are listed too.
+  on head. The test regressions of the repository's own checks are listed too,
+  and so are the changed files that the [review config](config.md#excluded-files)
+  left out.
   Copy for coding agent copies the finding as a [brief](brief.md); Copy brief
   and Download .md, under the verdict, copy or save the whole review as one,
   named `open-trestle-brief-<record id>.md`. J and K move between findings. An advisory finding and one withdrawn by its
-  [discussion](#discussing-a-finding) are marked in the list.
+  [discussion](#discussing-a-finding) are marked in the list. Ignore, under a
+  finding with a key, asks for a one-line reason and
+  [ignores the finding](review-state.md#ignoring-a-finding) in later reviews;
+  Ignored (n) lists the findings you ignored, each with its reason and Reopen.
+  A finding you ignored never blocks, and the verdict does not count it. A
+  finding on removed lines says that it cannot be ignored, and one that
+  resembles a finding you ignored names it.
 - **Doctor:** the checks of [`trestle doctor`](commands.md#trestle-doctor),
   without the live network checks.
+- **Settings:** the findings you ignore in this repository, newest first, each
+  with where a review last reported it, when you ignored it, at what severity,
+  your reason and Reopen.
 - **Setup:** the setup rows, and the [setup](#setup) itself.
 
 In a narrow window the places move to a tab bar at the bottom, and a

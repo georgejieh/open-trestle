@@ -6,7 +6,7 @@ The daemon and the surfaces that depend on it are frozen: no new work is planned
 
 The server returns only verified findings, and it handles each diagnostic-set version as follows:
 
-- Versions 5 and 8 return their verified findings.
+- Versions 5, 8 and 9 return their verified findings.
 - Version 6 holds deterministic observations, which are not verified findings, so it produces an empty item list with the result identity of the diagnostic set.
 - Final version 7 returns the verified portion of its findings. If it has no verified findings, the list is empty, which is not a clean bill of health for the repository.
 
@@ -52,18 +52,19 @@ If a client sends a `previousResultId` that matches the current set identity, th
 
 ## Diagnostic-set versions
 
-The public transport contracts are the schemas `schemas/diagnostics/verified-diagnostic-set-v5.schema.json`, `schemas/diagnostics/deterministic-diagnostic-set-v6.schema.json`, `schemas/diagnostics/full-review-diagnostic-set-v7.schema.json` and `schemas/diagnostics/verified-diagnostic-set-v8.schema.json`.
+The public transport contracts are the schemas `schemas/diagnostics/verified-diagnostic-set-v5.schema.json`, `schemas/diagnostics/deterministic-diagnostic-set-v6.schema.json`, `schemas/diagnostics/full-review-diagnostic-set-v7.schema.json`, `schemas/diagnostics/verified-diagnostic-set-v8.schema.json` and `schemas/diagnostics/verified-diagnostic-set-v9.schema.json`.
 
 - Version 5 holds the verified findings, the candidate outcomes, the verification-context identity, the source counts, the aggregate omission reasons and one deterministic check, tied to its source check, its analysis result and the change.
 - Version 6 replaces the verified-finding fields with an analysis-result identity and the deterministic observations.
 - Version 7 is the final result. It keeps the terminal outcome and any verified portion.
 - Version 8 is version 5 plus findings on removed base lines, described below.
+- Version 9 is version 8 plus each finding's review severity (`critical`, `high`, `medium` or `low`). The review writes it whenever it has a verified finding. The server still sends the protocol severity, `Error` for both critical and high.
 
-The internal review adapter creates version 5 only when the verification receipt, the verified finding set, the snapshot and the review scope all match. The deterministic analysis path creates version 6 without verification.
+The internal review adapter creates version 9, or version 5 when there is no verified finding, only when the verification receipt, the verified finding set, the snapshot and the review scope all match. The deterministic analysis path creates version 6 without verification.
 
 The server shows nothing about the run as a whole. It does not report the terminal outcome, a refusal to route context, or a result recorded after its evidence expired (`evidence_expired`, which has no verified portion and so gives an empty item list). Use `trestle runs status` or the web console to see the run-level result.
 
-In version 8, a finding on removed base lines is marked `"side":"base"` and has an optional `head_line`. Open Trestle uses version 8 when such a finding exists, and final version 7 may embed it in place of version 5. Because the open document in the editor holds head lines, the server does not place base lines on it. A finding on the base side becomes a file-level diagnostic (range 0:0) with these properties:
+In versions 8 and 9, a finding on removed base lines is marked `"side":"base"` and has an optional `head_line`. A set with such a finding is version 9, or version 8 when its findings record no review severity, and final version 7 may embed either in place of version 5. Because the open document in the editor holds head lines, the server does not place base lines on it. A finding on the base side becomes a file-level diagnostic (range 0:0) with these properties:
 
 - Its message starts with `Base lines a-b (removed code):`.
 - The warning stays last in the message.

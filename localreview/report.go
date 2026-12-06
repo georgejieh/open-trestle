@@ -11,7 +11,7 @@ import (
 // default policy preserves the historical mapping (see ExitCode). The other
 // policies exist for headless CI steps and never change the result itself: the
 // result still reports comprehensive_clearance=false, its limitations and its
-// coverage, so exit 0 is a pipeline decision and never a repository clearance.
+// coverage, so exit 0 is a decision about the CI step and never a repository clearance.
 type ExitPolicy string
 
 const (
@@ -53,7 +53,7 @@ func (r Result) ExitCodeFor(policy ExitPolicy) int {
 			return 0
 		}
 	case ExitPolicyStrict:
-		if completed && r.wire.Status == "no_candidates" && r.wire.CheckRegressions == nil {
+		if completed && (r.wire.Status == "no_candidates" || r.onlyIgnored()) && r.wire.CheckRegressions == nil {
 			return 0
 		}
 	}
@@ -61,11 +61,12 @@ func (r Result) ExitCodeFor(policy ExitPolicy) int {
 }
 
 // hasBlockingFinding reports a verified high or critical finding that the
-// change introduced. Diagnostics map both to the error severity. A finding
+// change introduced. Both have the error diagnostic severity. A finding
 // this process classified pre-existing never blocks; a parsed result's
-// pre_existing list is untrusted and never relaxes this. A findings status
-// whose diagnostics are unavailable is treated as blocking rather than
-// guessed to be minor.
+// pre_existing list is untrusted and never relaxes this, and neither does its
+// ignored_findings list; a finding this process marked ignored never blocks.
+// A findings status whose diagnostics are unavailable is treated as blocking
+// rather than guessed to be minor.
 func (r Result) hasBlockingFinding() bool {
 	if r.wire.Status != "findings" {
 		return false
@@ -74,12 +75,24 @@ func (r Result) hasBlockingFinding() bool {
 	if len(findings) == 0 {
 		return true
 	}
+	ignored := r.ignoredIdentities()
 	for _, finding := range findings {
-		if finding.Severity() == diagnostics.SeverityError && !(r.judged && slices.Contains(r.wire.PreExisting, finding.Identity())) {
+		if finding.Severity() == diagnostics.SeverityError && !(r.judged && slices.Contains(r.wire.PreExisting, finding.Identity())) && !ignored[finding.Identity()] {
 			return true
 		}
 	}
 	return false
+}
+
+// onlyIgnored reports a findings result whose every finding this process
+// marked ignored.
+func (r Result) onlyIgnored() bool {
+	if r.wire.Status != "findings" {
+		return false
+	}
+	findings := r.diagnostics.Findings()
+	ignored := r.ignoredIdentities()
+	return len(findings) > 0 && !slices.ContainsFunc(findings, func(finding diagnostics.Finding) bool { return !ignored[finding.Identity()] })
 }
 
 // ReportFinding is one independently verified finding. Title, Claim, location and
@@ -93,6 +106,10 @@ type ReportFinding struct {
 	Title          string
 	Claim          string
 	Severity       diagnostics.Severity
+	// ReviewSeverity is the review's own level, derived from Severity for a
+	// diagnostic set that records none (see Level). Blocking and exit codes
+	// read Severity, which the level determines.
+	ReviewSeverity diagnostics.ReviewSeverity
 	Path           string
 	StartLine      uint32
 	EndLine        uint32
@@ -121,6 +138,13 @@ type ReportFinding struct {
 	// finding was merged into it, and is empty for a representative.
 	Rank        int
 	DuplicateOf string
+}
+
+// Level is the finding's review severity: the recorded level, or high for
+// error, medium for warning and low for information or hint when none is
+// recorded.
+func (f ReportFinding) Level() diagnostics.ReviewSeverity {
+	return reviewLevel(f.ReviewSeverity, f.Severity)
 }
 
 // SourceText renders a finding location for text output. Removed base lines
@@ -204,6 +228,13 @@ type Report struct {
 	// ModelWrittenChecks are the checker's kept tests, or nil. They never
 	// change the status or the CI disposition.
 	ModelWrittenChecks *ModelWrittenChecks
+	// Ignored lists, in rank order, the distinct findings that match
+	// findings you ignored. They never block.
+	Ignored []IgnoredFinding
+	// DependencyAdvisories are the known advisories of the package versions
+	// the change brings in, or nil. They never change the status or the CI
+	// disposition.
+	DependencyAdvisories *DependencyAdvisories
 }
 
 // Report projects the result for an exporter such as SARIF. It fails for an
@@ -245,6 +276,10 @@ func (r Result) Report() (Report, error) {
 	}
 	report.CheckRegressions = r.wire.CheckRegressions.clone()
 	report.ModelWrittenChecks = r.wire.ModelWrittenChecks.clone()
+	if r.wire.Ignored != nil {
+		report.Ignored = append([]IgnoredFinding{}, r.wire.Ignored.Findings...)
+	}
+	report.DependencyAdvisories = r.wire.DependencyAdvisories.clone()
 	set := r.diagnostics
 	if set.Identity() != "" {
 		report.HeadRevision, report.DiagnosticSet = set.HeadRevision(), set.Identity()
@@ -256,7 +291,7 @@ func (r Result) Report() (Report, error) {
 	for _, finding := range set.Findings() {
 		item := ReportFinding{
 			Identity: finding.Identity(), SourceIdentity: finding.SourceIdentity(), Fingerprint: finding.Fingerprint(),
-			Title: finding.Title(), Claim: finding.Message(), Severity: finding.Severity(), Path: finding.Path(),
+			Title: finding.Title(), Claim: finding.Message(), Severity: finding.Severity(), ReviewSeverity: finding.ReviewSeverity(), Path: finding.Path(),
 			StartLine: finding.StartLine(), EndLine: finding.EndLine(), EvidenceIDs: finding.EvidenceIDs(),
 			Side: finding.Side(), HeadLine: finding.HeadLine(),
 		}

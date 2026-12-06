@@ -288,8 +288,56 @@ const finished = [
 
 const runId = "0123456789abcdef";
 const turnId = "fedcba9876543210";
+// keyedReview is the review with tracked keys, and its second finding
+// ignored.
+const keyedReview = {
+  ...review,
+  findings: review.findings.map((finding, index) => ({
+    ...finding,
+    key: `F-3f9a2c71b0d${index}`,
+    ...(finding.identity === "f2"
+      ? {
+          ignored: true,
+          ignore_reason: "The last page is added by the caller, see Close.",
+        }
+      : {}),
+  })),
+};
+
+// ignores are two findings you ignore, as Settings lists them.
+const ignores = [
+  {
+    key: "F-3f9a2c71b0d1",
+    severity: "medium",
+    title: "Totals skip the last page of entries",
+    path: "ledger/totals.go",
+    start_line: 3,
+    end_line: 3,
+    ignored_at: "2026-11-28T10:20:00Z",
+    ignored_severity: "medium",
+    reason: "The last page is added by the caller, see Close.",
+  },
+  {
+    key: "F-9c41d07e5a22",
+    severity: "low",
+    title: "Hard-coded password in a <b>fixture</b>",
+    path: "testdata/seed.go",
+    start_line: 10,
+    end_line: 14,
+    ignored_at: "2026-11-20T08:05:00Z",
+    ignored_severity: "low",
+    reason: "Test fixture, never deployed.",
+  },
+];
+
 const scenarios = {
   standard: { home: home(history) },
+  ignored: {
+    home: {
+      ...home([{ ...history[0], review: keyedReview }, ...history.slice(1)]),
+      ignores,
+    },
+  },
   first: { home: home([]) },
   "no-spending": {
     home: home(history, [key({ ...unlimited, spent: "$0.00", percent: 0 })]),

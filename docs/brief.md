@@ -2,7 +2,9 @@
 
 A brief is a review's findings written as Markdown for a coding agent to work
 from. You copy it into the agent's prompt or save it to a file. Open Trestle
-only prints it: nothing is sent anywhere, and nothing is run.
+only prints it: nothing is sent anywhere, and nothing is run. To have your
+coding agent run reviews and read the brief itself, see
+[review skill for a coding agent](agent-skill.md).
 
 ## Usage
 
@@ -32,7 +34,10 @@ another usage error, `3` when there is no setup or no saved review yet, `4`
 when the setup cannot be used, and `1` when the brief cannot be written.
 
 A finding that a [discussion](local-model-review.md#discussing-a-finding)
-withdrew is left out, unless you ask for it with `--finding`.
+withdrew is left out, unless you ask for it with `--finding`. So is a finding
+you [ignore](review-state.md#ignoring-a-finding) now, also in a review saved
+before you ignored it; the brief says how many it left out. A brief of an
+ignored finding, with `--finding`, says that you ignored it and why.
 
 The [terminal app](terminal-app.md) and the [web UI](web-ui.md) copy
 the same brief of a saved review: `b` and `B` in the terminal app, and Copy for
@@ -78,8 +83,8 @@ and fails on the head commit. It names each check and test in a code span. A
 saved review keeps up to 16 of them.
 
 The brief lists the same findings as the text output: at the `standard` level,
-the high and medium ones, or up to 10 lower-severity ones when there are none
-of those. A last line counts the rest; `--all` lists them.
+the critical, high and medium ones, or up to 10 lower-severity ones when there
+are none of those. A last line counts the rest; `--all` lists them.
 
 Each finding has:
 

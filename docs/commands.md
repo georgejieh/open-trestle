@@ -125,7 +125,7 @@ It shows [progress](local-model-review.md#progress) on standard error and ends a
 | `--staged` | Review only your staged changes against `HEAD`. |
 | `--directory PATH` | The setup folder, when it is not the one `trestle init` proposes. |
 | `--format text\|json\|sarif\|markdown\|brief` | The result format. Default: the setup's. `brief` prints the [brief for a coding agent](brief.md) in place of the result. |
-| `--strictness serious\|standard\|all` | Which findings text and Markdown list. `standard` lists high and medium findings, and the first lower-severity ones when there are none of those. `serious` lists only high and medium findings. `all` lists every finding. The default is `review.strictness` in the [review config](config.md), else `standard`. JSON, SARIF, the review history and the exit status do not change. |
+| `--strictness serious\|standard\|all` | Which findings text and Markdown list. `standard` lists critical, high and medium findings, and the first lower-severity ones when there are none of those. `serious` lists only critical, high and medium findings. `all` lists every finding. The default is `review.strictness` in the [review config](config.md), else `standard`. JSON, SARIF, the review history and the exit status do not change. |
 | `--all` | The short form of `--strictness all`. It cannot be combined with another level. |
 | `--verbose` | Add internal fields to the text output. On a terminal, print the full text document instead of the [short view](local-model-review.md#the-result-on-a-terminal). |
 | `--timeout DURATION` | The time limit for the review. |
@@ -264,11 +264,41 @@ nothing.
 
 ```text
 Review state: /home/you/.local/state/open-trestle/repositories/app-0123456789abcdef
-Tracked findings: 3 open, 1 gone, 2 not reported (6 in all)
+Tracked findings: 3 open, 1 ignored, 1 gone, 2 not reported (7 in all)
 ```
 
 It exits `0`, or `1` when `findings.json` cannot be read, `2` outside a Git
 checkout, `3` without a setup and `4` with a setup that cannot be used.
+
+### `trestle findings`
+
+```text
+trestle findings
+trestle findings ignore KEY --reason TEXT
+trestle findings reopen KEY
+```
+
+Without a subcommand, lists this repository's tracked findings by state: key,
+severity, last location and title, and for each one you ignored, when, at what
+severity and why. `ignore` ignores the finding with that key in later reviews,
+up to the severity it has now; `reopen` ends the ignore. See
+[ignoring a finding](review-state.md#ignoring-a-finding). It reads and writes
+local files only and sends nothing; the secret scanner masks the reason before
+it is kept.
+
+```text
+Open:
+  F-3f9a2c71b0d4  high    internal/api/user.go:42-48  SQL query built from request input
+Ignored by you:
+  F-9c41d07e5a22  medium  testdata/seed.go:10-14  Hard-coded password in a fixture
+                  ignored 2026-11-30 at medium: test fixture, never deployed
+```
+
+It exits `0`; `1` when `findings.json` cannot be read or written, or the secret
+scanner is not installed; `2` for a usage error, a key no tracked finding has, a
+finding on removed lines, a finding whose last review did not record its lines,
+or reopening a finding that is not ignored; `3` without a setup; and `4` with a
+setup that cannot be used.
 
 ### `trestle update`
 
@@ -362,8 +392,9 @@ review. See [repository checks](repository-checks.md).
 | `trestle checks on` | Run the checks before every review of this repository. |
 | `trestle checks off` | Never run them, and stop asking. |
 | `trestle checks status` | Show the saved answer and whether this machine has what the sandbox needs. |
+| `trestle checks advisories update [--yes]` | Download the advisory databases for the ecosystems of this repository's lock files, which the [dependency advisory check](repository-checks.md#dependency-advisories) reads offline. It lists the ecosystems and asks first; `--yes` skips the question. |
 
-Each takes `--directory PATH` for a setup in another folder.
+`on`, `off` and `status` take `--directory PATH` for a setup in another folder.
 
 ### `trestle doctor`
 
@@ -415,6 +446,24 @@ Without a terminal the output is the same text without color. The command
 exits `0` when nothing needs fixing and `1` when something does.
 
 ## Integrations
+
+### `trestle agent`
+
+```text
+trestle agent install claude|cursor|codex|gemini [--project] [--yes]
+trestle agent remove claude|cursor [--project]
+```
+
+Installs a skill that has your coding agent run
+`trestle review --uncommitted --format brief` and act on the brief. `claude`
+writes `~/.claude/skills/open-trestle-review/SKILL.md`, or the same path under
+`.claude` in the repository with `--project`; `cursor` writes
+`.cursor/rules/open-trestle.mdc` in the repository; `codex` and `gemini` print a
+block to paste into `AGENTS.md` or `GEMINI.md` and write nothing. Install shows
+the file and asks first, or writes at once with `--yes`. It never replaces a
+file with other content: the new text goes beside it as `NAME.new`. `remove`
+deletes only a file with the text Open Trestle wrote. See
+[review skill for a coding agent](agent-skill.md).
 
 ### `trestle local-git model-review`
 

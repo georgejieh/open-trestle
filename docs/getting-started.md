@@ -486,7 +486,7 @@ verified: independent verifier (distinct_provider): 3 of 3 candidates from 3 rev
 file: a.go modified +1 -1; changed function Changed
 missing verification: no test file references the changed function Changed (a.go)
 confirmed findings (ranked): 1
-finding: error Zero-valued caller now panics
+finding: high Zero-valued caller now panics
 rank: 1
 source: a.go:2-2
 key: F-3f9a2c71b0d4

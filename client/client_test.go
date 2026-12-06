@@ -155,6 +155,32 @@ func TestClientReadsScopedReviewDiagnostics(t *testing.T) {
 	}
 }
 
+func TestClientReadsAVersion9SetWithItsReviewSeverity(t *testing.T) {
+	scope, _ := audit.NewReviewScope("tenant-a", "repo-a", "run-a")
+	plain, _ := diagnostics.NewFinding(strings.Repeat("a", 64), strings.Repeat("b", 64), "Nil access", "The value may be nil.", diagnostics.SeverityError, "internal/example.go", 3, 4, []string{"evidence-1"})
+	finding, err := plain.WithReviewSeverity(diagnostics.ReviewSeverityCritical)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check, _ := diagnostics.NewDeterministicCheck("3f01f93e51003eb3a0deca04719a3957d6e367c97c33bdfea105174d95698092", strings.Repeat("8", 64), strings.Repeat("7", 64), diagnostics.CheckPassed, 1, 2, 1, 2, 0)
+	set, err := diagnostics.NewSetWithDeterministicChecks(scope, strings.Repeat("d", 64), strings.Repeat("1", 40), strings.Repeat("e", 64), strings.Repeat("f", 64), 1, 0, 0, 1, 1, 0, nil, []diagnostics.DeterministicCheck{check}, []diagnostics.Finding{finding})
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, _ := diagnostics.EncodeSet(set)
+	body, _ := json.Marshal(map[string]any{"contract": "open-trestle/api-response", "schema_version": 1, "request_id": "request-1", "diagnostics": json.RawMessage(encoded)})
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		writer.Header().Set("Content-Type", "application/json")
+		_, _ = writer.Write(body)
+	}))
+	defer server.Close()
+	client, _ := New(server.URL, clientTestToken, server.Client())
+	got, err := client.GetDiagnosticSet(context.Background(), scope)
+	if err != nil || got.Identity() != set.Identity() || got.SchemaVersion() != 9 || got.Findings()[0].ReviewSeverity() != diagnostics.ReviewSeverityCritical {
+		t.Fatalf("set=(%#v,%v)", got, err)
+	}
+}
+
 func TestClientPreservesDeterministicObservationAuthority(t *testing.T) {
 	scope, _ := audit.NewReviewScope("tenant-a", "repo-a", "run-v6")
 	analysisIdentity := strings.Repeat("8", 64)

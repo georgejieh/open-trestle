@@ -37,15 +37,16 @@ const (
 type initTone int
 
 const (
-	initToneBody    initTone = iota // the terminal's own color
-	initToneHeading                 // cyan, bold: titles and the active step
-	initTonePrompt                  // cyan: questions and the mark's span
-	initToneRule                    // ink: rules and frames
-	initToneSuccess                 // green: ✓
-	initToneWarning                 // amber: …
-	initToneDanger                  // red: ✗
-	initToneRun                     // magenta: work in progress and the mark's right pier
-	initToneDim                     // faint: hints and not-yet steps
+	initToneBody     initTone = iota // the terminal's own color
+	initToneHeading                  // cyan, bold: titles and the active step
+	initTonePrompt                   // cyan: questions and the mark's span
+	initToneRule                     // ink: rules and frames
+	initToneSuccess                  // green: ✓
+	initToneWarning                  // amber: …
+	initToneDanger                   // red: ✗
+	initToneRun                      // magenta: work in progress and the mark's right pier
+	initToneDim                      // faint: hints and not-yet steps
+	initToneCritical                 // red, bold: critical findings
 )
 
 // The output cannot tell a light terminal from a dark one, so each color lies
@@ -53,14 +54,15 @@ const (
 // --medium, --high, --run), where it reads at about 4.3:1 on both a black and
 // a white background. Each has an xterm-256 color that reads on both too.
 var initToneCodes = map[initTone][2]string{
-	initToneHeading: {"1;38;2;8;133;123", "1;38;5;30"},
-	initTonePrompt:  {"38;2;8;133;123", "38;5;30"},
-	initToneRule:    {"38;2;110;116;154", "38;5;60"},
-	initToneSuccess: {"38;2;40;134;83", "38;5;29"},
-	initToneWarning: {"38;2;150;112;14", "38;5;130"},
-	initToneDanger:  {"38;2;207;72;57", "38;5;160"},
-	initToneRun:     {"38;2;207;51;159", "38;5;163"},
-	initToneDim:     {"2", "2"},
+	initToneHeading:  {"1;38;2;8;133;123", "1;38;5;30"},
+	initTonePrompt:   {"38;2;8;133;123", "38;5;30"},
+	initToneRule:     {"38;2;110;116;154", "38;5;60"},
+	initToneSuccess:  {"38;2;40;134;83", "38;5;29"},
+	initToneWarning:  {"38;2;150;112;14", "38;5;130"},
+	initToneDanger:   {"38;2;207;72;57", "38;5;160"},
+	initToneRun:      {"38;2;207;51;159", "38;5;163"},
+	initToneDim:      {"2", "2"},
+	initToneCritical: {"1;38;2;207;72;57", "1;38;5;160"},
 }
 
 type initStyle struct {
