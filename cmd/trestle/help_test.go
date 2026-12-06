@@ -84,7 +84,7 @@ func TestHelpIsShortAndEveryCommandHasItsOwn(t *testing.T) {
 	var usage bytes.Buffer
 	writeUsage(&usage)
 	text := usage.String()
-	if lines := strings.Count(text, "\n"); lines > 49 || !strings.HasPrefix(text, "usage: trestle <command> [flags]\n") || !strings.HasSuffix(text, "\nRun trestle <command> --help for flags.\n") {
+	if lines := strings.Count(text, "\n"); lines > 50 || !strings.HasPrefix(text, "usage: trestle <command> [flags]\n") || !strings.HasSuffix(text, "\nRun trestle <command> --help for flags.\n") {
 		t.Fatalf("%d lines:\n%s", lines, text)
 	}
 	initAssertWidth(t, strings.ReplaceAll(text, homeDocs, "docs/"))

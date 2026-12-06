@@ -67,6 +67,7 @@ No JSON Schema is published for the `open-trestle/local-git-model-review-result`
   - `check_regressions` lists the tests that the repository checks proved broken. A result that carries it must be `blocked` on import, and the evaluation reader does not relax that.
   - `dependency_advisories` lists the known advisories of the package versions the change brings in, or why the advisory check could not run (see [local model review](local-model-review.md#dependency-advisories)). It never changes the status or the disposition.
 - Any version may carry `review_config`, added in place by `trestle review` when the review ran with `--ignore-config` or the reviewed change edits `.trestle/config.yaml`. It says how the review used that file (see [the review config](config.md)) and never changes the status or the disposition.
+- Version 6 may carry `ignored_findings`, added in place by `trestle review` when a ranked finding matches a finding you ignored (see [ignoring a finding](review-state.md#ignoring-a-finding)). It has `count` and `findings`, each with the ranked `finding_identity`, the tracked `key` and your `reason`. When no other finding blocks and no check regression was found, the review relaxes `ci_disposition` from `blocked` to `inconclusive`; the import still requires the readiness disposition, so it refuses that relaxed result, and it never applies the list.
 
 Control-plane schemas:
 
@@ -101,7 +102,7 @@ The `run` member of the API response v1 envelope is the canonical receipt v1, v2
 
 The run-progress response v1 is a separate read-only HTTP envelope with exactly `contract`, `schema_version`, `request_id`, `run` and `progress`. It references the canonical receipt v1, v2 or v3. Its four axes are `change`, `deterministic`, `context` and `verification`. Each axis has a bounded state, an optional immutable artifact identity and only its declared count fields.
 
-The schema inventory contains 113 documents. The native client also validates the scope, the completed-task binding, the output identities other than context, the count equations and the checked-versus-applicable bounds. Schema validation cannot establish artifact lineage or consistency with the receipt head.
+The schema inventory contains 114 documents. The native client also validates the scope, the completed-task binding, the output identities other than context, the count equations and the checked-versus-applicable bounds. Schema validation cannot establish artifact lineage or consistency with the receipt head.
 
 The delivery-refusal response v1 is another read-only envelope, with exactly `contract`, `schema_version`, `request_id` and `refusal`. The `refusal` member is the canonical `open-trestle/webhook-delivery-refusal` v1 record, which describes an accepted webhook delivery that intake refused instead of opening its run. It holds the tenant, repository, source, deduplication key, delivery and planner identities, the reason token and the refusal time, but no delivery content. Errors use the api-response envelope.
 
@@ -338,6 +339,7 @@ Diagnostic schemas:
 - `schemas/diagnostics/deterministic-diagnostic-set-v6.schema.json`
 - `schemas/diagnostics/full-review-diagnostic-set-v7.schema.json`
 - `schemas/diagnostics/verified-diagnostic-set-v8.schema.json`
+- `schemas/diagnostics/verified-diagnostic-set-v9.schema.json`
 
 Webhook schemas:
 
@@ -346,11 +348,12 @@ Webhook schemas:
 
 The daemon API response carries exactly one of these: a run receipt, an immutable run plan, a task lease, a task-notification lease, a diagnostic set or a sanitized error. The diagnostic versions differ as follows.
 
-- Version 5 contains independently verified finding contracts.
-- Version 8 is version 5 plus a recorded line side on each finding. It is written exactly when a verified finding is on removed base lines.
-- Versions 5 and 8 accept the source omission category `configured`, added in place, which counts changed files the review config left out.
+- Version 5 contains independently verified finding contracts. The review writes it when there is no verified finding.
+- Version 8 is version 5 plus a recorded line side on each finding. It is used when a verified finding is on removed base lines and the findings record no review severity. The review writes version 9 for such findings, and version 8 is still read.
+- Version 9 is version 8 plus the review severity (`critical`, `high`, `medium` or `low`) on every finding, bound to the diagnostic severity. The review writes it whenever it has a verified finding.
+- Versions 5, 8 and 9 accept the source omission category `configured`, added in place, which counts changed files the review config left out.
 - Version 6 contains deterministic observations and does not present them as verified findings.
-- Version 7 is a final-only full-review result with a terminal outcome and optional exact records: a version 6 deterministic record and a version 5 verified record (or version 8, with a base-side finding). Absent verified evidence does not mean zero verified findings.
+- Version 7 is a final-only full-review result with a terminal outcome and optional exact records: a version 6 deterministic record and a version 5, 8 or 9 verified record. Absent verified evidence does not mean zero verified findings.
 
 A failed version 7 result without verified evidence also carries `context_refusal` when its context task recorded a route refusal. It holds the `reason` (`route_context_insufficient` or `no_eligible_route`) and, for the former, the same `context_shortfall` counts as the task, all bound into the set identity.
 

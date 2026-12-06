@@ -6,8 +6,14 @@ package reviewapp
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"regexp"
+	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 // EventKind names one kind of review event.
@@ -251,7 +257,9 @@ type Finding struct {
 	// Key is the tracked finding key, which later reviews of the repository
 	// keep for the same defect. It is empty in records kept before keys, and
 	// when the review assigned none.
-	Key      string `json:"key,omitempty"`
+	Key string `json:"key,omitempty"`
+	// Severity is the review severity: critical, high, medium or low. A
+	// saved record may also hold hint.
 	Severity string `json:"severity"`
 	Title    string `json:"title"`
 	Claim    string `json:"claim"`
@@ -260,20 +268,83 @@ type Finding struct {
 	Path     string `json:"path"`
 	// Side is "head" for lines of the change, "base" for removed lines;
 	// HeadLine is then the head line beside the removal, or 0.
-	Side           string   `json:"side"`
-	StartLine      uint32   `json:"start_line"`
-	EndLine        uint32   `json:"end_line"`
-	HeadLine       uint32   `json:"head_line,omitempty"`
-	PreExisting    bool     `json:"pre_existing,omitempty"`
-	UnprovenOrigin bool     `json:"unproven_origin,omitempty"`
-	Blocking       bool     `json:"blocking"`
-	Reviewers      []string `json:"reviewers,omitempty"`
-	AlsoReportedAs []string `json:"also_reported_as,omitempty"`
+	Side           string `json:"side"`
+	StartLine      uint32 `json:"start_line"`
+	EndLine        uint32 `json:"end_line"`
+	HeadLine       uint32 `json:"head_line,omitempty"`
+	PreExisting    bool   `json:"pre_existing,omitempty"`
+	UnprovenOrigin bool   `json:"unproven_origin,omitempty"`
+	// Blocking is whether the finding blocks CI by its severity and origin.
+	// An ignored finding never blocks, whatever Blocking says.
+	Blocking bool `json:"blocking"`
+	// Ignored is set while the finding matches a finding you ignored, for
+	// IgnoreReason, which is your text: a front end shows it as plain text.
+	Ignored      bool   `json:"ignored,omitempty"`
+	IgnoreReason string `json:"ignore_reason,omitempty"`
+	// ResemblesIgnored is the key of a finding you ignored that this one is
+	// close to, but not close enough for the ignore to hold; it is reported.
+	ResemblesIgnored string   `json:"resembles_ignored,omitempty"`
+	Reviewers        []string `json:"reviewers,omitempty"`
+	AlsoReportedAs   []string `json:"also_reported_as,omitempty"`
 	// Finders are the routes whose models proposed the finding, and Evidence
 	// the IDs of the sources its verdict cites. A discussion needs both; a
 	// review saved without them keeps neither.
 	Finders  []Route  `json:"finders,omitempty"`
 	Evidence []string `json:"evidence,omitempty"`
+}
+
+// MaxIgnoreReasonBytes bounds the reason for ignoring a finding.
+const MaxIgnoreReasonBytes = 500
+
+// ErrUnknownFinding is the error of an ignore or a reopen whose key names no
+// tracked finding of the repository.
+var ErrUnknownFinding = errors.New("no tracked finding of this repository has that key")
+
+// ErrNotIgnored is the error of reopening a finding that is not ignored.
+var ErrNotIgnored = errors.New("the finding is not ignored")
+
+// ErrBaseSideFinding is the error of ignoring a finding on removed base
+// lines: later reviews cannot follow those lines, so it cannot be ignored.
+var ErrBaseSideFinding = errors.New("a finding on removed lines cannot be ignored, because later reviews cannot follow those lines")
+
+// ErrLinesUnknown is the error of ignoring a finding whose cited lines its
+// last review did not record, so a later review could not tell whether they
+// changed.
+var ErrLinesUnknown = errors.New("the last review of this finding did not record its lines; review the change again, then ignore it")
+
+var findingKey = regexp.MustCompile(`^F-[0-9a-f]{12}$`)
+
+// ValidFindingKey reports whether key is a tracked finding key: F- and 12
+// lowercase hex digits.
+func ValidFindingKey(key string) bool { return findingKey.MatchString(key) }
+
+// IgnoreReason is the reason an ignore keeps: the words of raw joined by
+// single spaces. It fails for a reason that is empty, holds a control or
+// format character, or is longer than MaxIgnoreReasonBytes.
+func IgnoreReason(raw string) (string, error) {
+	if !utf8.ValidString(raw) {
+		return "", errors.New("the reason is not text")
+	}
+	text := strings.Join(strings.Fields(raw), " ")
+	for _, character := range text {
+		if unicode.IsControl(character) || unicode.In(character, unicode.Cf) {
+			return "", errors.New("the reason holds a control character")
+		}
+	}
+	switch {
+	case text == "":
+		return "", errors.New("give a reason")
+	case len(text) > MaxIgnoreReasonBytes:
+		return "", fmt.Errorf("the reason is longer than %d bytes", MaxIgnoreReasonBytes)
+	}
+	return text, nil
+}
+
+// IgnoreRequest asks to ignore the tracked finding Key in later reviews, for
+// Reason.
+type IgnoreRequest struct {
+	Key    string `json:"key"`
+	Reason string `json:"reason"`
 }
 
 // Route names a model route a review used, as the setup declared it. Record
@@ -412,4 +483,26 @@ type Home struct {
 	Rows     []Row         `json:"rows"`
 	Spending []KeySpending `json:"spending,omitempty"`
 	History  []Record      `json:"history"`
+	// Ignores are the findings you ignore now, newest ignore first, at most
+	// MaxListedIgnores; IgnoresNotListed counts the rest.
+	Ignores          []TrackedIgnore `json:"ignores,omitempty"`
+	IgnoresNotListed int             `json:"ignores_not_listed,omitempty"`
+}
+
+// MaxListedIgnores bounds the ignored findings a home lists.
+const MaxListedIgnores = 200
+
+// TrackedIgnore is a finding you ignored, as the review state keeps it: where
+// a review last reported it, when you ignored it, the severity it had then
+// and your reason, which a front end shows as plain text.
+type TrackedIgnore struct {
+	Key             string `json:"key"`
+	Severity        string `json:"severity"`
+	Title           string `json:"title"`
+	Path            string `json:"path"`
+	StartLine       uint32 `json:"start_line"`
+	EndLine         uint32 `json:"end_line"`
+	IgnoredAt       string `json:"ignored_at"`
+	IgnoredSeverity string `json:"ignored_severity"`
+	Reason          string `json:"reason"`
 }

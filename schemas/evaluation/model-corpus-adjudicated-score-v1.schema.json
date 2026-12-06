@@ -925,11 +925,12 @@
                 ]
               },
               "observed_severity": {
+                "description": "The review severity a diagnostic set version 9 records, or the one an earlier set's diagnostic severity derives: high for error, medium for warning, low for information and hint.",
                 "enum": [
-                  "error",
-                  "warning",
-                  "information",
-                  "hint"
+                  "critical",
+                  "high",
+                  "medium",
+                  "low"
                 ]
               }
             }
@@ -999,11 +1000,12 @@
                 ]
               },
               "severity": {
+                "description": "The review severity a diagnostic set version 9 records, or the one an earlier set's diagnostic severity derives: high for error, medium for warning, low for information and hint.",
                 "enum": [
-                  "error",
-                  "warning",
-                  "information",
-                  "hint"
+                  "critical",
+                  "high",
+                  "medium",
+                  "low"
                 ]
               },
               "class": {

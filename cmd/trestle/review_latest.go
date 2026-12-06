@@ -700,7 +700,9 @@ func runLatestReview(ctx context.Context, args []string, stdout, stderr io.Write
 	if briefed && run.outcome.view != nil {
 		kept := appReview(run.outcome.view, run.base, run.head)
 		kept.Note, kept.Branch, kept.Kind = options.note, run.branch, run.kind
-		if err := writeBrief(run.uncommitted.context(ctx), checkout, repo, *kept, run.strictness, false, stdout, stderr); err != nil {
+		var ignored int
+		kept.Findings, ignored = withoutIgnored(kept.Findings)
+		if err := writeBrief(run.uncommitted.context(ctx), checkout, repo, *kept, run.strictness, ignored, false, stdout, stderr); err != nil {
 			code = commandFail(stderr, 1, "review", "the brief could not be written.")
 		}
 	}
@@ -835,14 +837,22 @@ func runLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, o
 	tracker := newFindingTracker(repository, w.checkout, repo.directory)
 	defer tracker.close()
 	var outcome modelReviewOutcome
-	code = runLocalGitModelReviewObserved(ctx, command[3:], out, stderr, func(result modelReviewOutcome) map[string]string {
+	code = runLocalGitModelReviewObserved(ctx, command[3:], out, stderr, func(result modelReviewOutcome) findingMarks {
 		outcome = result
 		if result.view == nil {
-			return nil
+			return findingMarks{}
 		}
 		result.view.keys = tracker.assign(ctx, result.view, source.head)
-		return result.view.keys
+		result.view.resembles = tracker.resembles
+		return findingMarks{keys: result.view.keys, ignored: tracker.ignored, resembles: tracker.resembles}
 	})
+	if outcome.view != nil {
+		// Ignored findings may have lifted the blocked disposition.
+		outcome.advisory = outcome.status == "findings" && outcome.view.ci == "inconclusive"
+		if len(tracker.ignored) > 0 && len(outcome.view.ignored) == 0 {
+			w.say("  %s This review's findings match findings you ignored, but the result had no room to mark them, so they are reported and count as usual.", w.wait)
+		}
+	}
 	run.outcome, run.base, run.head = outcome, source.base, source.head
 	if viewed {
 		if outcome.view == nil {
@@ -867,6 +877,9 @@ func runLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, o
 			}
 		}
 		if line := tracker.unusableLine(); line != "" {
+			w.say("  %s %s", w.wait, line)
+		}
+		for _, line := range tracker.lifted {
 			w.say("  %s %s", w.wait, line)
 		}
 		if viewed && outcome.view != nil {
@@ -900,11 +913,17 @@ func latestReviewFormat(command []string) string {
 func latestOutcomeLine(w *initWizard, outcome modelReviewOutcome) string {
 	switch outcome.status {
 	case "findings":
-		note := ""
-		if outcome.advisory {
+		// The view counts distinct findings, as its ignored findings are.
+		note, count := "", outcome.findings
+		if outcome.view != nil {
+			count = len(outcome.view.ranked)
+		}
+		if outcome.view != nil && len(outcome.view.ignored) > 0 {
+			note = fmt.Sprintf(" %d of them match findings you ignored and never block.", len(outcome.view.ignored))
+		} else if outcome.advisory {
 			note = advisoryOutcomeNote
 		}
-		return fmt.Sprintf("  %s Review finished: %d confirmed finding%s. Each was proposed by the finder and confirmed by the checker; the review is not a complete audit (comprehensive clearance: false).%s", w.ok, outcome.findings, initPlural(outcome.findings), note)
+		return fmt.Sprintf("  %s Review finished: %d confirmed finding%s. Each was proposed by the finder and confirmed by the checker; the review is not a complete audit (comprehensive clearance: false).%s", w.ok, count, initPlural(count), note)
 	case "no_candidates":
 		if outcome.regressions > 0 {
 			return fmt.Sprintf("  %s Review finished: the models confirmed no problem beyond the regressions above. It is not a complete audit.", w.wait)

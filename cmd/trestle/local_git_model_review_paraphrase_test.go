@@ -52,9 +52,9 @@ func TestReviewSetMergesAParaphraseInTheSameDeclaration(t *testing.T) {
 		t.Fatalf("merged wording = %+v", merged)
 	}
 	text := runModelReviewOutput(t, f, []string{"--specialists", "bug_hunter", "--format", "text"}, 4)
-	requireInOrder(t, text, "confirmed findings (ranked): 1\n", "finding: error Zero-valued caller now panics\n", "also reported as: Changed panics on a zero divisor (bug_hunter)\n")
+	requireInOrder(t, text, "confirmed findings (ranked): 1\n", "finding: high Zero-valued caller now panics\n", "also reported as: Changed panics on a zero divisor (bug_hunter)\n")
 	markdown := runModelReviewOutput(t, f, []string{"--specialists", "bug_hunter", "--format", "markdown"}, 4)
-	requireInOrder(t, markdown, "1. **High or critical: Zero-valued caller now panics**", "   Also reported as: Changed panics on a zero divisor (`bug_hunter`)\n")
+	requireInOrder(t, markdown, "1. **High: Zero-valued caller now panics**", "   Also reported as: Changed panics on a zero divisor (`bug_hunter`)\n")
 }
 
 // A specialist's different defect at the same lines, in the same changed

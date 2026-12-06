@@ -126,6 +126,9 @@ type Finding struct {
 	// headLine is, for a base-side finding at a deletion point, the head line
 	// beside which its base lines were removed; 0 otherwise.
 	headLine uint32
+	// reviewSeverity is the review's own level, or empty for a finding
+	// recorded without one.
+	reviewSeverity ReviewSeverity
 }
 
 // NewFinding creates a verified diagnostic on head lines.
@@ -135,24 +138,25 @@ func NewFinding(sourceIdentity, fingerprint, title, message string, severity Sev
 
 // NewFindingOnSide creates a verified diagnostic whose lines are on the given
 // side. A base-side diagnostic's path and lines name removed base lines; only
-// set version 8, and a final set that carries it, can record one.
+// set versions 8 and 9, and a final set that carries one, can record one.
 func NewFindingOnSide(sourceIdentity, fingerprint, title, message string, severity Severity, sourcePath string, side LineSide, startLine, endLine uint32, evidenceIDs []string) (Finding, error) {
-	return newFinding(sourceIdentity, fingerprint, title, message, severity, sourcePath, side, startLine, endLine, 0, evidenceIDs)
+	return newFinding(sourceIdentity, fingerprint, title, message, severity, "", sourcePath, side, startLine, endLine, 0, evidenceIDs)
 }
 
 // NewBaseSideFinding creates a verified diagnostic on removed base lines.
 // headLine is the head line beside which they were removed, or 0 when no head
 // line remains beside them, such as for a removed file.
 func NewBaseSideFinding(sourceIdentity, fingerprint, title, message string, severity Severity, sourcePath string, startLine, endLine, headLine uint32, evidenceIDs []string) (Finding, error) {
-	return newFinding(sourceIdentity, fingerprint, title, message, severity, sourcePath, LineSideBase, startLine, endLine, headLine, evidenceIDs)
+	return newFinding(sourceIdentity, fingerprint, title, message, severity, "", sourcePath, LineSideBase, startLine, endLine, headLine, evidenceIDs)
 }
 
-func newFinding(sourceIdentity, fingerprint, title, message string, severity Severity, sourcePath string, side LineSide, startLine, endLine, headLine uint32, evidenceIDs []string) (Finding, error) {
+func newFinding(sourceIdentity, fingerprint, title, message string, severity Severity, reviewSeverity ReviewSeverity, sourcePath string, side LineSide, startLine, endLine, headLine uint32, evidenceIDs []string) (Finding, error) {
 	evidence := append([]string(nil), evidenceIDs...)
 	sort.Strings(evidence)
 	validIdentity := validDigest(sourceIdentity) && validDigest(fingerprint)
 	validContent := validText(title, 256) && validText(message, maxDiagnosticTextBytes)
-	validLocation := severity.String() != "" && side.String() != "" && validPath(sourcePath) && startLine > 0 && endLine >= startLine && endLine <= maxDiagnosticLine &&
+	validSeverity := severity.String() != "" && (reviewSeverity == "" || reviewSeverity.Allows(severity))
+	validLocation := validSeverity && side.String() != "" && validPath(sourcePath) && startLine > 0 && endLine >= startLine && endLine <= maxDiagnosticLine &&
 		headLine <= maxDiagnosticLine && (headLine == 0 || side == LineSideBase)
 	validEvidence := len(evidence) > 0 && len(evidence) <= 16
 	if !validIdentity || !validContent || !validLocation || !validEvidence {
@@ -165,7 +169,7 @@ func newFinding(sourceIdentity, fingerprint, title, message string, severity Sev
 	}
 	finding := Finding{
 		sourceIdentity: sourceIdentity, fingerprint: fingerprint,
-		title: strings.Clone(title), message: strings.Clone(message), severity: severity,
+		title: strings.Clone(title), message: strings.Clone(message), severity: severity, reviewSeverity: reviewSeverity,
 		path: strings.Clone(sourcePath), startLine: startLine, endLine: endLine, evidenceIDs: evidence, side: side, headLine: headLine,
 	}
 	finding.identity = hashValue(struct {
@@ -178,11 +182,13 @@ func newFinding(sourceIdentity, fingerprint, title, message string, severity Sev
 		StartLine      uint32   `json:"start_line"`
 		EndLine        uint32   `json:"end_line"`
 		Evidence       []string `json:"evidence"`
-		// Side and HeadLine are present only for base lines, so head
-		// diagnostics keep their historical identities.
-		Side     string `json:"side,omitempty"`
-		HeadLine uint32 `json:"head_line,omitempty"`
-	}{sourceIdentity, fingerprint, title, message, severity.String(), sourcePath, startLine, endLine, evidence, recordedSide(side), headLine})
+		// Side and HeadLine are present only for base lines, and
+		// ReviewSeverity only when recorded, so other diagnostics keep their
+		// historical identities.
+		Side           string `json:"side,omitempty"`
+		HeadLine       uint32 `json:"head_line,omitempty"`
+		ReviewSeverity string `json:"review_severity,omitempty"`
+	}{sourceIdentity, fingerprint, title, message, severity.String(), sourcePath, startLine, endLine, evidence, recordedSide(side), headLine, string(reviewSeverity)})
 	return finding, nil
 }
 func (f Finding) Identity() string       { return f.identity }
@@ -204,7 +210,7 @@ func (f Finding) Side() LineSide { return f.side }
 func (f Finding) HeadLine() uint32      { return f.headLine }
 func (f Finding) EvidenceIDs() []string { return append([]string(nil), f.evidenceIDs...) }
 func (f Finding) Validate() error {
-	rebuilt, err := newFinding(f.sourceIdentity, f.fingerprint, f.title, f.message, f.severity, f.path, f.side, f.startLine, f.endLine, f.headLine, f.evidenceIDs)
+	rebuilt, err := newFinding(f.sourceIdentity, f.fingerprint, f.title, f.message, f.severity, f.reviewSeverity, f.path, f.side, f.startLine, f.endLine, f.headLine, f.evidenceIDs)
 	if err != nil {
 		return err
 	}
@@ -298,15 +304,15 @@ type Set struct {
 	evidenceExpired bool
 }
 
-// NewSetWithDeterministicChecks constructs version 5 with one exact
-// content-free check, or version 8 exactly when at least one finding is on
-// base lines. Version 8 is version 5 plus a recorded side on such findings, so
-// a set of head findings keeps its version 5 bytes and identity.
+// NewSetWithDeterministicChecks constructs a verified set with one exact
+// content-free check: version 9 exactly when the findings record the review's
+// own severity, which then every finding must; otherwise version 8 exactly
+// when at least one finding is on base lines; otherwise version 5. Version 8
+// is version 5 plus a recorded side on such findings, and version 9 is
+// version 8 plus a review severity on every finding, so a set without them
+// keeps its earlier bytes and identity.
 func NewSetWithDeterministicChecks(scope audit.ReviewScope, snapshotIdentity, headRevision, verifiedSetIdentity, sourceContextIdentity string, candidateCount, rejectedCount, inconclusiveCount uint16, sourceAnalyzedCount, sourceSelectedCount, sourceOmittedCount uint32, omissionSummaries []OmissionSummary, deterministicChecks []DeterministicCheck, findings []Finding) (Set, error) {
-	schemaVersion := 5
-	if hasBaseFinding(findings) {
-		schemaVersion = 8
-	}
+	schemaVersion, validLevels := verifiedSchemaVersion(findings)
 	verifiedCount := uint16(len(findings))
 	totalCount := uint32(verifiedCount) + uint32(rejectedCount) + uint32(inconclusiveCount)
 	validCandidateCoverage := candidateCount <= maxDiagnostics && totalCount == uint32(candidateCount)
@@ -326,16 +332,18 @@ func NewSetWithDeterministicChecks(scope audit.ReviewScope, snapshotIdentity, he
 	validOmissions = validOmissions && omissionTotal == uint64(sourceOmittedCount) && (sourceOmittedCount == 0) == (len(canonicalOmissions) == 0)
 	canonicalChecks := append([]DeterministicCheck(nil), deterministicChecks...)
 	validChecks := len(canonicalChecks) == 1 && canonicalChecks[0].Validate() == nil
-	validCoverage := validCandidateCoverage && validDigest(sourceContextIdentity) && validSourceCoverage && validOmissions && validChecks
+	validCoverage := validCandidateCoverage && validDigest(sourceContextIdentity) && validSourceCoverage && validOmissions && validChecks && validLevels
 	if scope.Validate() != nil || !validDigest(snapshotIdentity) || !validRevision(headRevision) || !validDigest(verifiedSetIdentity) || len(findings) > maxDiagnostics || !validCoverage {
 		return Set{}, ErrInvalidSet
 	}
 	canonical := append([]Finding(nil), findings...)
 	sort.SliceStable(canonical, func(i, j int) bool { return findingLess(canonical[i], canonical[j]) })
-	for index, finding := range canonical {
-		if finding.Validate() != nil || index > 0 && canonical[index-1].Identity() == finding.Identity() {
+	identities := make(map[string]bool, len(canonical))
+	for _, finding := range canonical {
+		if finding.Validate() != nil || identities[finding.Identity()] {
 			return Set{}, ErrInvalidSet
 		}
+		identities[finding.Identity()] = true
 	}
 	set := Set{scope: scope, snapshotIdentity: snapshotIdentity, headRevision: headRevision, verifiedSetIdentity: verifiedSetIdentity, findings: canonical, schemaVersion: schemaVersion, candidateCount: candidateCount, rejectedCount: rejectedCount, inconclusiveCount: inconclusiveCount, sourceAnalyzedCount: sourceAnalyzedCount, sourceSelectedCount: sourceSelectedCount, sourceContextIdentity: sourceContextIdentity, sourceOmittedCount: sourceOmittedCount, omissionSummaries: canonicalOmissions, deterministicChecks: canonicalChecks}
 	set.identity = deriveSetIdentity(set)
@@ -343,18 +351,29 @@ func NewSetWithDeterministicChecks(scope audit.ReviewScope, snapshotIdentity, he
 }
 
 // verifiedVersion reports a verified set version that carries one
-// deterministic check: 5, or 8 with base-side findings.
+// deterministic check: 5, 8 with base-side findings, or 9 with review
+// severities.
 func verifiedVersion(version int) bool {
-	return version == 5 || version == 8
+	return version == 5 || version == 8 || version == 9
 }
 
-func hasBaseFinding(findings []Finding) bool {
+// verifiedSchemaVersion selects the version of a verified set and reports
+// whether the findings record a review severity on all of them or on none.
+func verifiedSchemaVersion(findings []Finding) (int, bool) {
+	recorded, base := 0, false
 	for _, finding := range findings {
-		if finding.side == LineSideBase {
-			return true
+		if finding.reviewSeverity != "" {
+			recorded++
 		}
+		base = base || finding.side == LineSideBase
 	}
-	return false
+	switch {
+	case recorded > 0:
+		return 9, recorded == len(findings)
+	case base:
+		return 8, true
+	}
+	return 5, true
 }
 
 // NewSetWithDeterministicObservations constructs version 6 without implying independent verification.
@@ -475,11 +494,14 @@ type findingRecord struct {
 	Title          string `json:"title"`
 	Message        string `json:"message"`
 	Severity       string `json:"severity"`
+	// ReviewSeverity is the review's own level, present on every finding of
+	// version 9 and on none of an earlier version.
+	ReviewSeverity string `json:"review_severity,omitempty"`
 	Path           string `json:"path"`
 	StartLine      uint32 `json:"start_line"`
 	EndLine        uint32 `json:"end_line"`
-	// Side is "base" only in version 8, for a finding on removed base lines,
-	// and HeadLine is then the head line of its deletion point, if any.
+	// Side is "base" only in versions 8 and 9, for a finding on removed base
+	// lines, and HeadLine is then the head line of its deletion point, if any.
 	Side        string   `json:"side,omitempty"`
 	HeadLine    uint32   `json:"head_line,omitempty"`
 	EvidenceIDs []string `json:"evidence_ids"`
@@ -566,7 +588,7 @@ func EncodeSet(set Set) ([]byte, error) {
 	var encoded []byte
 	var err error
 	switch set.schemaVersion {
-	case 5, 8:
+	case 5, 8, 9:
 		encoded, err = json.Marshal(setToRecordV5(set))
 	case 6:
 		encoded, err = json.Marshal(setToRecordV6(set))
@@ -592,7 +614,7 @@ func ParseSet(encoded []byte) (Set, error) {
 		return Set{}, ErrInvalidSetEncoding
 	}
 	switch header.SchemaVersion {
-	case 5, 8:
+	case 5, 8, 9:
 		return parseSetV5(encoded)
 	case 6:
 		return parseSetV6(encoded)
@@ -709,7 +731,11 @@ func parseSetContents(tenantID, repositoryID, reviewRunID string, records []find
 		if sideErr != nil {
 			return audit.ReviewScope{}, nil, sideErr
 		}
-		finding, createErr := newFinding(value.SourceIdentity, value.Fingerprint, value.Title, value.Message, severity, value.Path, side, value.StartLine, value.EndLine, value.HeadLine, value.EvidenceIDs)
+		level, known := ParseReviewSeverity(value.ReviewSeverity)
+		if value.ReviewSeverity != "" && !known {
+			return audit.ReviewScope{}, nil, ErrInvalidFinding
+		}
+		finding, createErr := newFinding(value.SourceIdentity, value.Fingerprint, value.Title, value.Message, severity, level, value.Path, side, value.StartLine, value.EndLine, value.HeadLine, value.EvidenceIDs)
 		if createErr != nil {
 			return audit.ReviewScope{}, nil, createErr
 		}
@@ -730,7 +756,7 @@ func setToFindingRecords(set Set) []findingRecord {
 	for index, value := range set.findings {
 		findings[index] = findingRecord{
 			Identity: value.identity, SourceIdentity: value.sourceIdentity, Fingerprint: value.fingerprint,
-			Title: value.title, Message: value.message, Severity: value.severity.String(), Path: value.path,
+			Title: value.title, Message: value.message, Severity: value.severity.String(), ReviewSeverity: string(value.reviewSeverity), Path: value.path,
 			StartLine: value.startLine, EndLine: value.endLine, Side: recordedSide(value.side), HeadLine: value.headLine, EvidenceIDs: value.EvidenceIDs(),
 		}
 	}

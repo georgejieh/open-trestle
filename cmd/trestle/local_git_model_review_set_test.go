@@ -67,6 +67,7 @@ type localModelSetReceipt struct {
 		Findings         int            `json:"findings"`
 		DuplicatesMerged int            `json:"duplicates_merged"`
 		BySeverity       map[string]int `json:"by_severity"`
+		ByReviewSeverity map[string]int `json:"by_review_severity"`
 		ByCategory       map[string]int `json:"by_category"`
 	} `json:"summary"`
 	Findings []struct {
@@ -380,7 +381,7 @@ func TestRunLocalGitModelReviewAutoSpecialistsRunsAndMerges(t *testing.T) {
 		}
 		runs[member.ReviewRunID] = true
 	}
-	if len(receipt.Findings) != 1 || receipt.Summary.DuplicatesMerged != 3 || receipt.Summary.BySeverity["error"] != 1 || receipt.Summary.ByCategory["correctness"] != 1 {
+	if len(receipt.Findings) != 1 || receipt.Summary.DuplicatesMerged != 3 || receipt.Summary.BySeverity["error"] != 1 || len(receipt.Summary.ByReviewSeverity) != 1 || receipt.Summary.ByReviewSeverity["high"] != 1 || receipt.Summary.ByCategory["correctness"] != 1 {
 		t.Fatalf("merged findings=%+v summary=%+v", receipt.Findings, receipt.Summary)
 	}
 	merged := receipt.Findings[0]
@@ -510,7 +511,7 @@ func TestRunLocalGitModelReviewMaxSpecialistsAndExplicitList(t *testing.T) {
 		}
 		// --verbose keeps every internal line.
 		_, verbose := runLocalModelSet(t, f, []string{"--specialists", "backend", "--format", "text", "--verbose"}, 4)
-		for _, want := range []string{"status: findings\nci: blocked\nreviewers: general, backend (2 of 2 ran)\ncomplete: true\n", "members run: 2 of 2\n", "selected: backend\n", "route assignment: not_applied: ", "member: general status=findings run=succeeded verified_findings=1\n", "findings: 1 (merged duplicates: 1) severity: error=1 category: correctness=1\n", "files covered: analyzed=2 selected=2 omitted=0\n", "confirmed by: general, backend\n", "limitations: per_profile_route_assignment_not_applied, ", "token budget (general): finder ", "token budget (backend): specialist backend ", "; cited evidence sent for 1 of 1 confirmed finding\n", "comprehensive clearance: false\n"} {
+		for _, want := range []string{"status: findings\nci: blocked\nreviewers: general, backend (2 of 2 ran)\ncomplete: true\n", "members run: 2 of 2\n", "selected: backend\n", "route assignment: not_applied: ", "member: general status=findings run=succeeded verified_findings=1\n", "findings: 1 (merged duplicates: 1) severity: high=1 category: correctness=1\n", "files covered: analyzed=2 selected=2 omitted=0\n", "confirmed by: general, backend\n", "limitations: per_profile_route_assignment_not_applied, ", "token budget (general): finder ", "token budget (backend): specialist backend ", "; cited evidence sent for 1 of 1 confirmed finding\n", "comprehensive clearance: false\n"} {
 			if !strings.Contains(verbose, want) {
 				t.Fatalf("verbose text output missing %q: %q", want, verbose)
 			}
@@ -637,7 +638,7 @@ func TestRunLocalGitModelReviewSetSARIFAndExitPolicy(t *testing.T) {
 		observed := newLocalModelFixture(t, localModelFixtureOptions{generationMode: "malformed_specialist", verificationMode: "medium"})
 		var outcome modelReviewOutcome
 		var stdout, stderr bytes.Buffer
-		runLocalGitModelReviewObserved(context.Background(), append(append([]string{}, observed.args[2:]...), "--specialists", "bug_hunter"), &stdout, &stderr, func(value modelReviewOutcome) map[string]string { outcome = value; return nil })
+		runLocalGitModelReviewObserved(context.Background(), append(append([]string{}, observed.args[2:]...), "--specialists", "bug_hunter"), &stdout, &stderr, func(value modelReviewOutcome) findingMarks { outcome = value; return findingMarks{} })
 		if outcome.status != "findings" || strings.Join(outcome.unfinished, "|") != "bug_hunter (failed: internal (task candidates): model_output_invalid)" {
 			t.Fatalf("outcome=%+v", outcome)
 		}

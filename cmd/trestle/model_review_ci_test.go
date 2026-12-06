@@ -115,7 +115,7 @@ func TestModelReviewSARIFCarriesVerifiedFindingGuidanceAndFingerprints(t *testin
 		t.Fatal("unverified fix text leaked into the verified message")
 	}
 	properties := result.Properties
-	if properties["trestleCategory"] != "correctness" || properties["trestleSeverity"] != "error" || properties["trestleVerificationIndependence"] != "distinct_provider" ||
+	if properties["trestleCategory"] != "correctness" || properties["trestleSeverity"] != "error" || properties["trestleReviewSeverity"] != "high" || properties["trestleVerificationIndependence"] != "distinct_provider" ||
 		properties["trestleFixGuidance"] != "Restore the zero guard before dividing." || properties["trestleFixAuthority"] != "unverified_model_guidance" {
 		t.Fatalf("result properties wrong: %v", properties)
 	}
@@ -144,7 +144,7 @@ func TestModelReviewSARIFCarriesVerifiedFindingGuidanceAndFingerprints(t *testin
 func TestModelReviewSARIFMapsSeverityToLevel(t *testing.T) {
 	f := newLocalModelFixture(t, localModelFixtureOptions{verificationMode: "medium"})
 	log, _ := modelReviewSARIFRun(t, f, 4)
-	if got := log.Runs[0].Results[0]; got.Level != "warning" || got.Properties["trestleSeverity"] != "warning" {
+	if got := log.Runs[0].Results[0]; got.Level != "warning" || got.Properties["trestleSeverity"] != "warning" || got.Properties["trestleReviewSeverity"] != "medium" {
 		t.Fatalf("medium finding level=%q properties=%v", got.Level, got.Properties)
 	}
 }

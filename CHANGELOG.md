@@ -12,6 +12,19 @@ All notable changes to released versions of Open Trestle will be documented in t
   public Java and C# types declare, and those that files of other modules import and reference.
   Next.js, SvelteKit, Nuxt and Razor Pages routes are derived from the file paths of the commit. See
   [codebase](docs/codebase.md#what-it-shows).
+- You can ignore a finding that does not apply: `trestle findings ignore KEY --reason TEXT`, `i` on
+  the findings screen of the terminal app, or Ignore in the web UI. Later reviews list it apart,
+  under "Ignored by you", never block on it under any exit-code policy, mark it in the JSON result
+  (`ignored_findings`) and give it a SARIF suppression of kind `external` with the reason. An ignore
+  holds up to the severity it was made at; a higher severity reopens the finding with a note. It
+  follows a finding only with the same category, a nearly identical statement and unchanged cited
+  lines; a finding that is only close to it is reported with a note that names it. Findings on
+  removed lines cannot be ignored. Briefs of a whole review leave ignored findings out, and the web
+  UI lists the findings you ignore under Settings. The terminal app's findings screen gets a `/`
+  commands list.
+  `trestle findings` lists the tracked findings by state, and `trestle findings reopen KEY` ends an
+  ignore. Ignores are kept in the repository's local review state only. See
+  [ignoring a finding](docs/review-state.md#ignoring-a-finding).
 - Repository checks report the known advisories of the package versions a change brings into its
   lock files: osv-scanner from the host's PATH runs in the sandbox, without network, on the changed lock files
   of base and head, and the advisories found only on head are listed with their IDs and fixed
@@ -209,6 +222,15 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Changed
 
+- Findings keep the review's own severity, critical, high, medium or low, in every output. Text,
+  Markdown, the terminal view, the terminal app, the web UI, the web console, the brief, the review
+  history and the finding store name critical apart from high, and critical ranks above high and
+  wins a merge. The review writes diagnostic set version 9, which adds `review_severity` to each
+  finding; versions 5 and 8 are still read and show `error` as high, `warning` as medium and the
+  others as low. SARIF adds `trestleReviewSeverity` beside `trestleSeverity`, and the set JSON adds
+  `review_severity` and `summary.by_review_severity`. Blocking, exit codes, strictness and the SARIF
+  `level` do not change, and editor diagnostics still send `Error` for critical. See
+  [severity levels](docs/local-model-review.md#severity-levels).
 - A review whose base is a commit on the reviewed branch, such as `trestle review --base A` on a
   feature branch, reads the repository instruction files, the project intent documents, the checks
   the repository's CI enforces and the style configuration from the merge base of the head with the

@@ -64,7 +64,7 @@ func TestModelReviewTextShowsWalkthroughThenRankedFindings(t *testing.T) {
 		"file: a.go modified +1 -1; changed function Changed\n",
 		"missing verification: no test file references the changed function Changed (a.go)\n",
 		"confirmed findings (ranked): 1\n",
-		"finding: error Zero-valued caller now panics\nrank: 1\nsource: a.go:2-2\n",
+		"finding: high Zero-valued caller now panics\nrank: 1\nsource: a.go:2-2\n",
 		"coverage: candidates=1 verified=1 rejected=0 inconclusive=0\n",
 		"source coverage: analyzed=2 selected=2 omitted=0\n",
 		"tokens: input=200 output=200 cached_input=0 over 2 route attempts\n",
@@ -111,7 +111,7 @@ func TestModelReviewTextShowsWalkthroughThenRankedFindings(t *testing.T) {
 func TestModelReviewListsLowSeverityWhenNothingOutranksIt(t *testing.T) {
 	f := newLocalModelFixture(t, localModelFixtureOptions{chatCompletions: true, verificationMode: "low"})
 	text := runModelReviewOutput(t, f, []string{"--format", "text"}, 3)
-	requireInOrder(t, text, "walkthrough:\n", "confirmed findings (ranked): 1\n", "finding: information Zero-valued caller now panics\nrank: 1\n")
+	requireInOrder(t, text, "walkthrough:\n", "confirmed findings (ranked): 1\n", "finding: low Zero-valued caller now panics\nrank: 1\n")
 	if strings.Contains(text, "hidden:") {
 		t.Fatalf("default text hid the only finding:\n%s", text)
 	}
@@ -121,12 +121,12 @@ func TestModelReviewListsLowSeverityWhenNothingOutranksIt(t *testing.T) {
 		t.Fatalf("default Markdown hid the only finding:\n%s", markdown)
 	}
 	set := runModelReviewOutput(t, f, []string{"--specialists", "bug_hunter", "--format", "text"}, 3)
-	requireInOrder(t, set, "confirmed findings (ranked): 1\n", "finding: information Zero-valued caller now panics\n")
+	requireInOrder(t, set, "confirmed findings (ranked): 1\n", "finding: low Zero-valued caller now panics\n")
 	if strings.Contains(set, "hidden:") {
 		t.Fatalf("default set text hid the only finding:\n%s", set)
 	}
 	all := runModelReviewOutput(t, f, []string{"--format", "text", "--all"}, 3)
-	requireInOrder(t, all, "confirmed findings (ranked): 1\n", "finding: information Zero-valued caller now panics\nrank: 1\n")
+	requireInOrder(t, all, "confirmed findings (ranked): 1\n", "finding: low Zero-valued caller now panics\nrank: 1\n")
 	var receipt judgementReceipt
 	if err := json.Unmarshal([]byte(runModelReviewOutput(t, f, nil, 3)), &receipt); err != nil || len(receipt.Rank) != 1 || len(receipt.Diagnostics.Findings) != 1 {
 		t.Fatalf("JSON lost the low finding or its rank: %+v %v", receipt, err)
@@ -143,12 +143,12 @@ func TestModelReviewListsLowSeverityWhenNothingOutranksIt(t *testing.T) {
 func TestModelReviewOutputMarksUnprovenOrigin(t *testing.T) {
 	f := oldFunctionFixture(t, "pre_existing")
 	text := runModelReviewOutput(t, f, []string{"--format", "text"}, 4)
-	requireInOrder(t, text, "status: findings\n", "ci: blocked\n", "walkthrough:\n", "confirmed findings (ranked): 1\n", "finding: error Consume always passes a literal zero\nrank: 1\nsource: caller.go:2-2\n", "origin: unproven (on unchanged lines that the change may affect, so it blocks like a new finding)\n")
+	requireInOrder(t, text, "status: findings\n", "ci: blocked\n", "walkthrough:\n", "confirmed findings (ranked): 1\n", "finding: high Consume always passes a literal zero\nrank: 1\nsource: caller.go:2-2\n", "origin: unproven (on unchanged lines that the change may affect, so it blocks like a new finding)\n")
 	if strings.Contains(text, "pre-existing findings") {
 		t.Fatalf("a finding of unproven origin was listed as pre-existing:\n%s", text)
 	}
 	markdown := runModelReviewOutput(t, f, []string{"--format", "markdown"}, 4)
-	requireInOrder(t, markdown, "### Confirmed findings\n\n1. **High or critical: Consume always passes a literal zero**", "   Origin: unproven (on unchanged lines that the change may affect, so it blocks like a new finding)\n")
+	requireInOrder(t, markdown, "### Confirmed findings\n\n1. **High: Consume always passes a literal zero**", "   Origin: unproven (on unchanged lines that the change may affect, so it blocks like a new finding)\n")
 	if strings.Contains(markdown, "### Pre-existing findings") {
 		t.Fatalf("a finding of unproven origin was listed as pre-existing:\n%s", markdown)
 	}
@@ -170,10 +170,10 @@ func TestModelReviewMarkdownRenderer(t *testing.T) {
 		"- Independent verifier (distinct_provider): 1 of 1 candidate confirmed, 0 rejected, 0 inconclusive.\n",
 		"### Changes\n\n- `a.go` modified +1 -1; changed function `Changed`\n",
 		"### Missing verification\n\nInformational, not a defect.\n\n- No test file references the changed function `Changed` (`a.go`).\n",
-		"### Confirmed findings\n\n1. **High or critical: Zero-valued caller now panics** (`a.go:2-2`, correctness)\n   Consume passes zero to Changed after removal of the division guard.\n   Fix (unverified model guidance): Restore the zero guard before dividing.\n",
+		"### Confirmed findings\n\n1. **High: Zero-valued caller now panics** (`a.go:2-2`, correctness)\n   Consume passes zero to Changed after removal of the division guard.\n   Fix (unverified model guidance): Restore the zero guard before dividing.\n",
 		"<sub>Open Trestle. Comprehensive clearance: false.")
 	set := runModelReviewOutput(t, f, []string{"--specialists", "bug_hunter", "--format", "markdown"}, 4)
-	requireInOrder(t, set, "## Open Trestle review\n\n**Status:** findings · **CI:** blocked · **Complete:** true\n", "Reviewers: `general`, `bug_hunter` (2 of 2 ran; specialists explicit).\n", "### What was verified\n", "### Confirmed findings\n\n1. **High or critical: Zero-valued caller now panics**", "   Confirmed by: `general`, `bug_hunter`\n", "<sub>Open Trestle.")
+	requireInOrder(t, set, "## Open Trestle review\n\n**Status:** findings · **CI:** blocked · **Complete:** true\n", "Reviewers: `general`, `bug_hunter` (2 of 2 ran; specialists explicit).\n", "### What was verified\n", "### Confirmed findings\n\n1. **High: Zero-valued caller now panics**", "   Confirmed by: `general`, `bug_hunter`\n", "<sub>Open Trestle.")
 }
 
 // Markdown escapes untrusted model and repository text: no HTML, link,

@@ -135,7 +135,7 @@ None of these planned items has code in the tree, and none is on the [roadmap](r
 
 An integration counts as supported only after it passes common conformance checks for identity, immutable revision selection, cancellation, retry, deduplication, evidence parity, privacy behavior and safe degradation.
 
-The embedded web console is a read-only, same-origin client. It reads exact run receipts, canonical review diagnostics and content-free runtime status for one repository. It shows diagnostic set versions 5 and 8 as verified-finding state, and version 6 as deterministic observations that need human review, not as verified findings. Whether a run ended successfully in the terminal sense stays secondary to the review disposition.
+The embedded web console is a read-only, same-origin client. It reads exact run receipts, canonical review diagnostics and content-free runtime status for one repository. It shows diagnostic set versions 5, 8 and 9 as verified-finding state, and version 6 as deterministic observations that need human review, not as verified findings. Whether a run ended successfully in the terminal sense stays secondary to the review disposition.
 
 The console keeps bearer credentials only in page memory, rejects malformed responses and responses from another scope, and renders repository-controlled text without interpreting markup. It offers no cancellation, worker, model, source, policy change or publication capability. Runtime inspection uses a separate capability, which exposes only configuration identities, storage posture, exact handler bindings, publication-fence verification and supervisor readiness.
 

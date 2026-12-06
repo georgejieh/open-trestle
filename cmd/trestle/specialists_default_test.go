@@ -258,7 +258,7 @@ func TestInitFirstReviewListsLowSeverityFindings(t *testing.T) {
 	if setup.code != initExitDone || !initHas(output, "Review finished: 1 confirmed finding") {
 		t.Fatalf("first review: exit=%d\n%s", setup.code, output)
 	}
-	if !initHas(output, "│ confirmed findings (ranked): 1") || !initHas(output, "│ finding: information Zero-valued caller now panics") || initHas(output, "lower-severity finding not shown") {
+	if !initHas(output, "│ confirmed findings (ranked): 1") || !initHas(output, "│ finding: low Zero-valued caller now panics") || initHas(output, "lower-severity finding not shown") {
 		t.Fatalf("the first review box hid the only (low-severity) finding:\n%s", output)
 	}
 	// The review is advisory, and the closing line says so.
