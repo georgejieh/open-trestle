@@ -11,10 +11,11 @@ All notable changes to released versions of Open Trestle will be documented in t
   manifests and lock files, a changed definition with more than 50 dependents, more than 500 changed
   lines or more than 30 changed files. Findings you ignored do not count. It also notes source
   changed with no test changed, and says when the rating rests on a partial review. It never says a
-  change is safe, and it does not change the exit status or which findings block. Then it lists the changed files in reading order: code
-  before its users, then tests, then configuration, then docs. JSON has them as `walkthrough.risk`
-  and `walkthrough.reading_order`, the review history keeps them, and the terminal app and the web
-  UI show them. Older results and saved reviews still load. See
+  change is safe, and it does not change the exit status or which findings block. Then it lists the
+  changed files in reading order: code before its users, then tests, then configuration, then docs.
+  JSON has them as `walkthrough.risk` and `walkthrough.reading_order`, the review history keeps
+  them, and the terminal app and the web UI show them. Older results and saved reviews still load.
+  See
   [risk rating](docs/local-model-review.md#risk-rating).
 - `trestle codebase` shows the features of a commit, its HTTP routes, CLI commands, UI entries and
   program mains, each with its file and module, and its public API: the exported definitions that
