@@ -35,6 +35,22 @@ func TestAnIgnoredFindingNeverBlocks(t *testing.T) {
 	if result.CIDisposition() != "inconclusive" {
 		t.Fatalf("ci=%s", result.CIDisposition())
 	}
+	// The ignored finding raises the risk rating of the plain result only.
+	for _, test := range []struct {
+		result Result
+		level  string
+		counts bool
+	}{{plain, RiskHigh, true}, {result, RiskLow, false}} {
+		report, err := test.result.Report()
+		if err != nil || report.Walkthrough == nil || report.Walkthrough.Risk == nil {
+			t.Fatalf("report: %v", err)
+		}
+		risk := report.Walkthrough.Risk
+		counted := len(risk.Reasons) > 0 && risk.Reasons[0].Kind == RiskBlockingFinding
+		if risk.Level != test.level || counted != test.counts {
+			t.Fatalf("risk %+v, want level %s", risk, test.level)
+		}
+	}
 	for policy, want := range map[ExitPolicy]int{ExitPolicyDefault: 3, ExitPolicyFindings: 0, ExitPolicyStrict: 0, ExitPolicyAlwaysZero: 0} {
 		if code := result.ExitCodeFor(policy); code != want {
 			t.Errorf("ignored, %s: exit %d, want %d", policy, code, want)
@@ -105,7 +121,7 @@ func TestAParsedIgnoredListRelaxesNothing(t *testing.T) {
 		t.Fatal("a parsed ignored list relaxed an exit policy")
 	}
 	for name, change := range map[string][2]string{
-		"count":    {`"count":1`, `"count":2`},
+		"count":    {`"ignored_findings":{"count":1`, `"ignored_findings":{"count":2`},
 		"key":      {`"key":"F-3f9a2c71b0d4"`, `"key":"F-3F9A2C71B0D4"`},
 		"identity": {`"finding_identity":"` + identity + `","key"`, `"finding_identity":"` + strings.Repeat("0", len(identity)) + `","key"`},
 	} {

@@ -53,11 +53,13 @@ setup may be missing.
   lines `trestle review` prints, under Log. Stop asks before it stops the
   review. While a review runs, the sidebar shows it above the other places.
 - **Reviews:** the reviewed branch (or the time of a review that kept none) and
-  the verdict, such as Blocked: 2 confirmed problems, then the findings by rank,
+  the verdict, such as Blocked: 2 confirmed problems, the
+  [risk rating](local-model-review.md#risk-rating), then the findings by rank,
   with a severity filter. The selected finding shows its claim, its code from
   the reviewed commit with its lines highlighted, the suggested fix with a Copy
   button, and any model-written test that proves it, with its result on base and
-  on head. The test regressions of the repository's own checks are listed too,
+  on head. The order to read the changed files in and the test regressions of
+  the repository's own checks are listed too,
   and so are the changed files that the [review config](config.md#excluded-files)
   left out.
   Copy for coding agent copies the finding as a [brief](brief.md); Copy brief

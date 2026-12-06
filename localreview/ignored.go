@@ -58,11 +58,13 @@ func WithIgnoredFindings(result Result, keys, reasons map[string]string) Result 
 	}
 	list := IgnoredFindings{Findings: []IgnoredFinding{}}
 	blocking := false
+	var reported []MergedFinding
 	for _, group := range report.Ranked {
 		identity := group.Finding.Identity
 		reason, err := reviewapp.IgnoreReason(reasons[identity])
 		if _, ok := reasons[identity]; !ok || err != nil || !reviewapp.ValidFindingKey(keys[identity]) {
 			blocking = blocking || group.Blocking()
+			reported = append(reported, group)
 			continue
 		}
 		list.Findings = append(list.Findings, IgnoredFinding{FindingIdentity: identity, Key: keys[identity], Reason: reason})
@@ -74,6 +76,10 @@ func WithIgnoredFindings(result Result, keys, reasons map[string]string) Result 
 	with := result
 	with.sealedJSON, with.sealedText = nil, nil
 	with.wire.Ignored, with.ignored = &list, true
+	if walkthrough := with.wire.Walkthrough.clone(); walkthrough != nil {
+		walkthrough.Risk = walkthrough.Risk.ForReported(reported)
+		with.wire.Walkthrough = walkthrough
+	}
 	if with.wire.Status == "findings" && with.wire.CI == "blocked" && with.wire.CheckRegressions == nil && !blocking {
 		with.wire.CI = "inconclusive"
 	}

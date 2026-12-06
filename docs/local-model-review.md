@@ -600,7 +600,10 @@ Non-Go hunks that are valid UTF-8 are sent as changed hunks, with semantic analy
 
 ### Walkthrough
 
-The walkthrough is built from the artifacts that the run recorded. It has four parts:
+The walkthrough is built from the artifacts that the run recorded. It opens with a risk rating and a reading order, then has four parts:
+
+- Risk (`walkthrough.risk`): one of `low`, `medium`, `high` or `critical`, with every reason in `reasons`. It says how carefully to read the change, never that the change is safe, and it does not change the status, the CI disposition or the exit code. See [risk rating](#risk-rating).
+- Reading order (`walkthrough.reading_order`): the listed files in the order to read them. Code comes first, then tests, then configuration and generated files such as lock files, then docs. Within each group a file comes after the files it imports, from the repository index of the head. Ties and import cycles go by path, and files the index does not know keep path order.
 
 1. What was verified (`walkthrough.verified`): the secret scan (requests, bytes and matches), the static checks, style detection, the semantic-impact summary, the context the review saw, the codebase facts it sent, the repository check outcomes, [pattern hygiene](#pattern-hygiene), the verifier counts and independence, and the [token summary](#token-usage) (`walkthrough.verified.tokens`).
 2. A summary of the change for each file (`walkthrough.files`): the change kind, the added and removed line counts and, for Go files, the added, removed and changed declarations. A file that a `paths.exclude` glob of the [review config](config.md) left out of the review has `excluded_by`, the glob that matched it, and `walkthrough.files_excluded` counts those files. The text output marks such a file `not reviewed: excluded by .trestle/config.yaml`. `walkthrough.candidates_excluded` counts the model's candidate findings dropped because they were located in a file the globs match.
@@ -614,6 +617,8 @@ status: findings
 ci: blocked
 run: succeeded
 walkthrough:
+risk: high, because 1 blocking finding is high; also source changed with no test changed
+reading order: a.go
 verified: secret scan: 2 model requests scanned before sending (292 bytes, 0 secret matches)
 verified: static check static_debug_output: passed (1 file checked, 0 matches)
 verified: pattern hygiene: 0 added suppressions, 0 added workaround comments, 0 spreading anti-patterns
@@ -638,6 +643,25 @@ comprehensive clearance: false
 ```
 
 If the policy of a run did not require zero data retention on an OpenRouter route, the output says so on a `zero data retention:` line.
+
+### Risk rating
+
+The host rates every direct review; no model is involved. The rating starts at `low`, and each rule below can raise it. Each reason in `walkthrough.risk.reasons` has a `kind`, the `level` it raises the rating to, and a `count`:
+
+| Kind | Level | When |
+| --- | --- | --- |
+| `blocking_finding` | `critical`, `high` or `medium` | A confirmed finding blocks CI. The level is that of the most severe blocking finding, and `count` is how many blocking findings have that level. Pre-existing findings, low findings and findings you [ignored](review-state.md#ignoring-a-finding) do not count. |
+| `security_files` | `medium` | A changed path would start the `security_probe` specialist, such as a path with `auth`, `crypto`, `token` or `api` in it, or a key file. `areas` names what it touches. |
+| `ci_files` | `medium` | A CI workflow or build file changed. |
+| `dependency_files` | `medium` | A dependency manifest or lock file changed. |
+| `many_dependents` | `medium` | A changed definition has more than 50 direct dependents in the repository index. |
+| `many_changed_lines` | `medium` | More than 500 lines changed. |
+| `many_changed_files` | `medium` | More than 30 files changed. |
+| `no_test_changed` | none | Source changed and no test file did. This reason does not raise the rating. |
+
+`partial` is set when the review did not finish, left out source, or did not have a complete repository index. Text output then ends the line with "rating based on a partial review". A review set takes the highest rating of its reviewers.
+
+The text line reads, for example, `risk: medium, because it touches authentication and a changed definition has 63 direct dependents`. Markdown puts it in bold before the walkthrough sections, the terminal app shows it beside the findings, and the web UI shows it under the verdict.
 
 ### Commit messages as stated intent
 

@@ -71,7 +71,10 @@ func TestServiceReviewReportsEventsAndTheFindings(t *testing.T) {
 			t.Fatalf("events %q lack %q", kinds, want)
 		}
 	}
-	if records := readReviewHistory(defaultSetupDirectory(resolved)); result.RecordID == "" || len(records) != 1 || records[0].ID != result.RecordID || len(records[0].Review.Findings) != 1 || records[0].Review.Branch != "review" {
+	if risk := review.Risk; risk == nil || risk.Level != "high" || !strings.HasPrefix(risk.Summary, "Risk: high, because 1 blocking finding is high") || !slices.Equal(review.ReadingOrder, []string{"a.go"}) {
+		t.Fatalf("risk %+v, reading order %q", review.Risk, review.ReadingOrder)
+	}
+	if records := readReviewHistory(defaultSetupDirectory(resolved)); result.RecordID == "" || len(records) != 1 || records[0].ID != result.RecordID || len(records[0].Review.Findings) != 1 || records[0].Review.Branch != "review" || records[0].Review.Risk == nil || *records[0].Review.Risk != *review.Risk {
 		t.Fatalf("history %+v, record %q", records, result.RecordID)
 	}
 	joined := strings.Join(notices, "\n")
@@ -153,7 +156,7 @@ func TestARecordWithoutABranchLoads(t *testing.T) {
 		t.Fatal(err)
 	}
 	records := readReviewHistory(dir)
-	if len(records) != 2 || records[1].ID != id || records[1].Review.Branch != "" {
+	if len(records) != 2 || records[1].ID != id || records[1].Review.Branch != "" || records[1].Review.Risk != nil || records[1].Review.ReadingOrder != nil {
 		t.Fatalf("records %+v", records)
 	}
 }

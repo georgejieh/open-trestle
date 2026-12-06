@@ -135,6 +135,17 @@ func appReview(view *reviewView, base, head string) *reviewapp.Review {
 			out.ModelChecks = append(out.ModelChecks, reviewapp.ModelCheck{Finding: check.FindingIdentity, Status: check.Status, Path: check.Path, Content: appText(check.Content), Tests: check.Tests})
 		}
 	}
+	if walk := view.walkthrough; walk != nil {
+		if walk.Risk != nil {
+			out.Risk = &reviewapp.Risk{Level: walk.Risk.Level, Summary: localreview.RiskText(walk.Risk)}
+		}
+		for _, filePath := range walk.ReadingOrder {
+			out.ReadingOrder = append(out.ReadingOrder, reviewViewText(filePath))
+		}
+		if len(walk.ReadingOrder) > 0 {
+			out.ReadingOrderMore = walk.FilesNotListed
+		}
+	}
 	return out
 }
 

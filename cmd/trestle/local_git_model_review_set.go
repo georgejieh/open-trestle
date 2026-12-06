@@ -1058,12 +1058,14 @@ func (s modelReviewSetWire) onlyIgnored() bool {
 func (s *modelReviewSetWire) ignore(keys, reasons map[string]string) {
 	list := localreview.IgnoredFindings{Findings: []localreview.IgnoredFinding{}}
 	blocking := false
+	var reported []localreview.MergedFinding
 	for index := range s.Findings {
 		finding := &s.Findings[index]
 		identity := finding.FindingIdentity
 		reason, err := reviewapp.IgnoreReason(reasons[identity])
 		if _, ok := reasons[identity]; !ok || err != nil || !reviewapp.ValidFindingKey(keys[identity]) {
 			blocking = blocking || finding.merged.Blocking()
+			reported = append(reported, finding.merged)
 			continue
 		}
 		finding.Ignored, finding.IgnoreReason = true, reason
@@ -1074,6 +1076,11 @@ func (s *modelReviewSetWire) ignore(keys, reasons map[string]string) {
 	}
 	list.Count = len(list.Findings)
 	s.Ignored = &list
+	if s.Walkthrough != nil {
+		walkthrough := *s.Walkthrough
+		walkthrough.Risk = walkthrough.Risk.ForReported(reported)
+		s.Walkthrough = &walkthrough
+	}
 	if s.Status == "findings" && s.CI == "blocked" && s.CheckRegressions == nil && !blocking {
 		s.CI = "inconclusive"
 	}
