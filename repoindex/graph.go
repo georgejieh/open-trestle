@@ -21,6 +21,7 @@ type Graph struct {
 	defs     []graphDef
 	refs     []graphRef
 	imports  []graphImport
+	entries  []graphEntry
 	// defsByName lists definitions by name and refsByName references by
 	// name; refsByUnit lists the references of each unit sorted by name.
 	defsByName, refsByName, refsByUnit postings
@@ -179,6 +180,9 @@ func (g *Graph) add(f FileEntry, a *syntaxanalysis.FileAnalysis) {
 		}
 		for _, i := range a.Imports {
 			g.imports = append(g.imports, graphImport{file: id, enclosing: global(i.Enclosing), source: g.intern(i.Source), name: g.intern(i.Name), alias: g.intern(i.Alias), rng: toRange32(i.Range)})
+		}
+		for _, e := range a.EntryPoints {
+			g.entries = append(g.entries, graphEntry{file: id, kind: e.Kind, framework: e.Framework, method: g.intern(e.Method), name: g.intern(e.Name), dynamic: e.Dynamic, line: int32(e.Range.Start.Line)})
 		}
 	}
 	gf.defs.end, gf.refs.end, gf.imports.end = int32(len(g.defs)), int32(len(g.refs)), int32(len(g.imports))

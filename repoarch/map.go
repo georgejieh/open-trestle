@@ -1,9 +1,9 @@
 // Package repoarch describes the structure of a repository at one commit
 // from its index: its modules and their packages, the imports between them
 // with their levels and cycles, the imports that cross a boundary their
-// language defines, its generated, vendored and ignored areas, and its
-// owners. Nothing is run. Paths, patterns and owner names come from
-// the repository and are untrusted text.
+// language defines, its generated, vendored and ignored areas, its owners,
+// its features and its public API. Nothing is run. Paths, patterns, names
+// and owner names come from the repository and are untrusted text.
 package repoarch
 
 import (
@@ -37,6 +37,17 @@ type Map struct {
 	// Breaches are the imports that cross a boundary their language
 	// defines, in tree order.
 	Breaches []Breach `json:"breaches"`
+	// Features are the routes, commands, UI entries and program mains of
+	// the commit's modules, in the order of syntaxanalysis.EntryKinds and
+	// then in tree order.
+	Features []Feature `json:"features"`
+	// PublicAPI are the definitions other code can use, in module and tree
+	// order.
+	PublicAPI []APISymbol `json:"public_api"`
+	// FeaturesIncomplete names what a limit or an unread file left out of
+	// Features and PublicAPI. These reasons are not in Incomplete, which
+	// covers the rest of the map.
+	FeaturesIncomplete []string `json:"features_incomplete"`
 }
 
 // Module is a directory holding a dependency manifest, or, for files under
@@ -128,12 +139,17 @@ type Limits struct {
 	// MaxFileBytes bounds each file Build reads; a larger one is not used.
 	MaxFileBytes int
 	MaxBreaches  int
+	// MaxFeatures and MaxPublicAPI bound the features and the public API
+	// definitions listed.
+	MaxFeatures  int
+	MaxPublicAPI int
 }
 
 // DefaultLimits returns the limits used unless configured.
 func DefaultLimits() Limits {
 	return Limits{MaxModules: 1_000, MaxPackages: 20_000, MaxEdges: 50_000, MaxCycles: 100, MaxAreas: 500,
-		MaxOwnerRules: 2_000, MaxIgnoreRules: 1_000, MaxPatternWork: 20_000_000, MaxFileBytes: 256 << 10, MaxBreaches: 1_000}
+		MaxOwnerRules: 2_000, MaxIgnoreRules: 1_000, MaxPatternWork: 20_000_000, MaxFileBytes: 256 << 10, MaxBreaches: 1_000,
+		MaxFeatures: 5_000, MaxPublicAPI: 5_000}
 }
 
 // withDefaults replaces each limit that is not positive by its default.
@@ -141,7 +157,8 @@ func (l Limits) withDefaults() Limits {
 	d := DefaultLimits()
 	for _, pair := range []struct{ value, fallback *int }{{&l.MaxModules, &d.MaxModules}, {&l.MaxPackages, &d.MaxPackages}, {&l.MaxEdges, &d.MaxEdges},
 		{&l.MaxCycles, &d.MaxCycles}, {&l.MaxAreas, &d.MaxAreas}, {&l.MaxOwnerRules, &d.MaxOwnerRules}, {&l.MaxIgnoreRules, &d.MaxIgnoreRules},
-		{&l.MaxPatternWork, &d.MaxPatternWork}, {&l.MaxFileBytes, &d.MaxFileBytes}, {&l.MaxBreaches, &d.MaxBreaches}} {
+		{&l.MaxPatternWork, &d.MaxPatternWork}, {&l.MaxFileBytes, &d.MaxFileBytes}, {&l.MaxBreaches, &d.MaxBreaches},
+		{&l.MaxFeatures, &d.MaxFeatures}, {&l.MaxPublicAPI, &d.MaxPublicAPI}} {
 		if *pair.value <= 0 {
 			*pair.value = *pair.fallback
 		}
@@ -168,6 +185,16 @@ const (
 	ReasonModuleInfo    = "module_info_not_read"
 )
 
+// Reasons the features or the public API of a map are incomplete.
+const (
+	ReasonFeatures    = "feature_limit"
+	ReasonPublicAPI   = "public_api_limit"
+	ReasonPackageJSON = "package_json_not_read"
+	ReasonRazorPage   = "razor_page_not_read"
+)
+
+var featureReasons = map[string]bool{ReasonFeatures: true, ReasonPublicAPI: true, ReasonPackageJSON: true, ReasonRazorPage: true}
+
 // Input is what a map is built from.
 type Input struct {
 	Commit string
@@ -183,17 +210,28 @@ type Input struct {
 	// Contents holds the files ContentPaths names, read from the commit; a
 	// file missing here could not be read.
 	Contents map[string][]byte
+	// EntryPoints calls visit with every entry point of the commit, as
+	// repoindex.Graph.EachEntryPoint does.
+	EntryPoints func(visit func(repoindex.FileEntryPoint) bool)
+	// Definitions calls visit with every top-level definition of the
+	// commit, as repoindex.Graph.EachTopLevelDefinition does.
+	Definitions func(visit func(repoindex.Symbol) bool)
+	// ReferencingFiles returns the files that reference a name, as
+	// repoindex.Graph.ReferencingFiles does.
+	ReferencingFiles func(name string) []string
 }
 
 // GraphInput is the input of a commit's graph.
 func GraphInput(g *repoindex.Graph, contents map[string][]byte) Input {
 	coverage := g.Coverage()
-	return Input{Commit: coverage.Commit, Files: g.Files(), Imports: g.EachImport, IndexComplete: coverage.Complete, GoModules: g.GoModules(), Contents: contents}
+	return Input{Commit: coverage.Commit, Files: g.Files(), Imports: g.EachImport, IndexComplete: coverage.Complete, GoModules: g.GoModules(), Contents: contents,
+		EntryPoints: g.EachEntryPoint, Definitions: g.EachTopLevelDefinition, ReferencingFiles: g.ReferencingFiles}
 }
 
 // ContentPaths returns the files of a commit that Build reads: the first
-// CODEOWNERS file in the order GitHub looks for one, the ignore file, and
-// the Java module declarations of source files.
+// CODEOWNERS file in the order GitHub looks for one, the ignore file, the
+// Java module declarations of source files, the package.json files and
+// the Razor pages of ASP.NET projects.
 func ContentPaths(files []repoindex.FileEntry) []string {
 	present := regularFiles(files)
 	var out []string
@@ -207,7 +245,13 @@ func ContentPaths(files []repoindex.FileEntry) []string {
 		out = append(out, IgnorePath)
 	}
 	infos, _ := moduleInfoPaths(files, present)
-	return append(out, infos...)
+	packages, _ := packagePaths(files, present)
+	out = append(append(out, infos...), packages...)
+	pages, _ := razorPages(files, present)
+	for _, page := range pages {
+		out = append(out, page.path)
+	}
+	return out
 }
 
 func regularFiles(files []repoindex.FileEntry) map[string]bool {
@@ -244,14 +288,23 @@ type builder struct {
 	work    *work
 	edges   int
 	cycles  int
+	// present holds the regular files of the commit, and members the
+	// module of each file of a module.
+	present map[string]bool
+	members map[string]member
+	// imported records each file's imports of other modules, and named the
+	// modules that import a name from a module, for the public API.
+	imported map[fileModule]bool
+	named    map[nameModule][]int
 }
 
 func (b *builder) cut(reason string) { b.reasons[reason] = true }
 
 // Build describes the commit of an input.
 func Build(in Input, limits Limits) Map {
-	b := &builder{in: in, limits: limits.withDefaults(), reasons: map[string]bool{},
-		m: Map{Commit: in.Commit, Modules: []Module{}, Edges: []Edge{}, Cycles: [][]string{}, Areas: []Area{}, Owners: Owners{Rules: []OwnerRule{}}, Rules: []string{}, Breaches: []Breach{}}}
+	b := &builder{in: in, limits: limits.withDefaults(), reasons: map[string]bool{}, imported: map[fileModule]bool{}, named: map[nameModule][]int{},
+		m: Map{Commit: in.Commit, Modules: []Module{}, Edges: []Edge{}, Cycles: [][]string{}, Areas: []Area{}, Owners: Owners{Rules: []OwnerRule{}}, Rules: []string{}, Breaches: []Breach{},
+			Features: []Feature{}, PublicAPI: []APISymbol{}}}
 	b.work = &work{left: b.limits.MaxPatternWork}
 	if !in.IndexComplete {
 		b.cut(ReasonIndex)
@@ -263,14 +316,20 @@ func Build(in Input, limits Limits) Map {
 	kinds := b.kinds(b.readIgnore(slices.Contains(paths, IgnorePath)))
 	b.m.Areas = b.areas(kinds)
 	b.modules(kinds)
+	b.featureMap()
 	if b.work.cut {
 		b.cut(ReasonPatternWork)
 	}
-	b.m.Incomplete = []string{}
+	b.m.Incomplete, b.m.FeaturesIncomplete = []string{}, []string{}
 	for reason := range b.reasons {
-		b.m.Incomplete = append(b.m.Incomplete, reason)
+		if featureReasons[reason] {
+			b.m.FeaturesIncomplete = append(b.m.FeaturesIncomplete, reason)
+		} else {
+			b.m.Incomplete = append(b.m.Incomplete, reason)
+		}
 	}
 	slices.Sort(b.m.Incomplete)
+	slices.Sort(b.m.FeaturesIncomplete)
 	b.m.Complete = len(b.m.Incomplete) == 0
 	return b.m
 }
@@ -409,6 +468,7 @@ type member struct {
 	module   int
 	pkg      *packageState
 	source   bool
+	role     repoindex.Role
 	language syntaxanalysis.Language
 }
 
@@ -476,7 +536,7 @@ func (b *builder) modules(kinds []string) {
 			s.owners[owner.Untrusted()] = owner
 		}
 		code := f.Language != "" && (f.Role == repoindex.RoleSource || f.Role == repoindex.RoleTest || f.Role == repoindex.RoleGenerated)
-		entry := member{module: m, source: code && f.Role != repoindex.RoleTest, language: f.Language}
+		entry := member{module: m, source: code && f.Role != repoindex.RoleTest, role: f.Role, language: f.Language}
 		if code {
 			s.languages[string(f.Language)]++
 			dir := path.Dir(f.Path)
@@ -498,6 +558,7 @@ func (b *builder) modules(kinds []string) {
 		}
 		members[f.Path] = entry
 	}
+	b.present, b.members = regular, members
 	java := b.javaModules(members, regular)
 	if slices.ContainsFunc(b.in.Files, func(f repoindex.FileEntry) bool { return f.Language == syntaxanalysis.LanguageGo }) {
 		b.m.Rules = append(b.m.Rules, RuleGoInternal)
@@ -537,6 +598,7 @@ func (b *builder) addImports(states []*moduleState, members map[string]member, j
 			return true
 		}
 		b.addBreaches(i, from, states, members, java)
+		b.noteImport(i, from, members)
 		if !from.source {
 			return true
 		}

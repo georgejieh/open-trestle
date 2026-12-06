@@ -59,6 +59,8 @@ An entry point has a kind (`http_route`, `cli_command`, `ui_entry` or `program_m
 | C, C++ | none | `getopt`, `getopt_long` and `getopt_long_only` | none | `main` |
 | HTML | a `form` with an `action`, and its `method` | none | each page | none |
 
+Routes and pages that a framework derives from file paths, such as Next.js, SvelteKit and Nuxt routes and Razor Pages, are not in a file's record, which depends on its content alone. The [codebase map](codebase.md#what-it-shows) derives them from the paths of the commit.
+
 A framework whose shapes are common, such as `app.get(path, handler)`, counts only when the file imports it: the entry point takes the first framework of that shape the file imports, and is dropped when it imports none. A call on a receiver named `fastify` is a Fastify route without the import. A route is kept only when its method word names an HTTP method or a route for any method. A literal Express, Koa or Fastify pattern must start with `/` or `*`, and one that is not a literal counts only when a function follows it.
 
 ## Limits per language
@@ -70,7 +72,7 @@ A framework whose shapes are common, such as `app.get(path, handler)`, counts on
 - PHP: the HTML around the PHP code is not analyzed. `self`, `static` and `parent` are not references.
 - Ruby: a bare identifier is not a call, because it may be a local variable. An `attr_writer` method is recorded without its `=`. A method name built by interpolation is not recorded.
 - HTML: a script of another type, such as JSON, an import map or a template, is not analyzed, whatever its `lang` says, and neither is `style` text. Elements are not nested, so an id is recorded on its start tag only. `srcset`, `formaction` and `poster` are not imports, and neither are fragment-only values or the `javascript:`, `data:`, `mailto:`, `tel:`, `sms:`, `blob:` and `about:` schemes. A form action of those kinds is not a route either, and one holding a template marker such as `{{` is a dynamic route.
-- Entry points: a record belongs to a file's content, not its path, so routes and pages that a framework derives from file paths, such as files under a `pages/` directory, are not entry points of a file. A route file that never imports its framework, such as an Express router module that receives the app as a parameter, gives no routes. An actix route and a clap command are the attributes before their item, so their enclosing definition is the item's parent. Entry points in an HTML inline script are not recorded, and a C# program of top-level statements has no `Main` to record. Rails `root`, nested routes deeper than one block in `routes.draw`, and an actix route registered with `.route` are not read.
+- Entry points: a route file that never imports its framework, such as an Express router module that receives the app as a parameter, gives no routes. An actix route and a clap command are the attributes before their item, so their enclosing definition is the item's parent. Entry points in an HTML inline script are not recorded, and a C# program of top-level statements has no `Main` to record. Rails `root`, nested routes deeper than one block in `routes.draw`, and an actix route registered with `.route` are not read.
 
 ## Resource limits
 

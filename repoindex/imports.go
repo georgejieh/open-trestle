@@ -101,12 +101,14 @@ func (g *Graph) Imports(filePath string) ([]string, int, bool) {
 }
 
 // ResolvedImport is one import: the file it is in, its first line, the
-// import as written, and the other files of the repository it resolves to,
-// none when it names nothing in the repository.
+// import as written, the member it imports by name, if any, and the other
+// files of the repository it resolves to, none when it names nothing in the
+// repository.
 type ResolvedImport struct {
 	Path   string
 	Line   int
 	Source syntaxanalysis.Text
+	Name   syntaxanalysis.Text
 	Files  []string
 }
 
@@ -119,7 +121,7 @@ func (g *Graph) EachImport(visit func(ResolvedImport) bool) {
 		file := int32(i)
 		for k := f.imports.start; k < f.imports.end; k++ {
 			found := r.resolve(file, g.imports[k])
-			out := ResolvedImport{Path: f.entry.Path, Line: int(g.imports[k].rng.startLine), Source: g.names[g.imports[k].source]}
+			out := ResolvedImport{Path: f.entry.Path, Line: int(g.imports[k].rng.startLine), Source: g.names[g.imports[k].source], Name: g.names[g.imports[k].name]}
 			for _, t := range found.files {
 				target := g.files[t]
 				if t == file || target.family.name != f.family.name || found.unit && target.entry.Role == RoleTest && f.entry.Role != RoleTest {
