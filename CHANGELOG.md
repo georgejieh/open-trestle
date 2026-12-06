@@ -6,6 +6,12 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Added
 
+- `trestle codebase` shows the features of a commit, its HTTP routes, CLI commands, UI entries and
+  program mains, each with its file and module, and its public API: the exported definitions that
+  Go packages, `package.json` `main` and `exports`, Rust `src/lib.rs`, Python `__init__.py` and
+  public Java and C# types declare, and those that files of other modules import and reference.
+  Next.js, SvelteKit, Nuxt and Razor Pages routes are derived from the file paths of the commit. See
+  [codebase](docs/codebase.md#what-it-shows).
 - The syntax analysis of each file records its entry points: HTTP routes, CLI commands, UI entries
   and program mains, with the framework, the HTTP method and the route or command name as written.
   A name built at run time is recorded as dynamic, with no name. Each language declares the

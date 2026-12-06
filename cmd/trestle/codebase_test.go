@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/georgejieh/open-trestle/repoarch"
 )
 
 func TestCodebaseDescribesTheCheckout(t *testing.T) {
@@ -110,6 +112,72 @@ func TestCodebaseDescribesTheCheckout(t *testing.T) {
 			t.Errorf("%v was accepted: exit=%d", args, code)
 		}
 	}
+}
+
+// A Go program with a library package, and Next.js pages routed by their
+// paths, which the package.json read from the commit selects.
+func TestCodebaseShowsFeaturesAndPublicAPI(t *testing.T) {
+	checkout := t.TempDir()
+	checkoutGit(t, checkout, "init", "-q", "-b", "main")
+	write := func(name, content string) {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(checkout, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(checkout, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("go.mod", "module example.com/app\n")
+	write("main.go", "package main\n\nimport \"example.com/app/lib\"\n\nfunc main() { lib.Run() }\n")
+	write("lib/lib.go", "package lib\n\nfunc Run() {}\n\nfunc helper() {}\n")
+	write("web/package.json", `{"dependencies": {"next": "15.0.0"}}`+"\n")
+	write("web/pages/index.tsx", "export default function Home() { return null }\n")
+	write("web/pages/blog/[slug].tsx", "export default function Post() { return null }\n")
+	checkoutGit(t, checkout, "add", ".")
+	checkoutGit(t, checkout, "commit", "-q", "-m", "base")
+	t.Chdir(checkout)
+	directory := filepath.Join(t.TempDir(), "setup")
+
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"codebase", "--format", "json", "--directory", directory}, &stdout, &stderr); code != 0 {
+		t.Fatalf("codebase --format json: exit=%d\n%s\n%s", code, stdout.String(), stderr.String())
+	}
+	var report codebaseReport
+	if err := json.Unmarshal(stdout.Bytes(), &report); err != nil {
+		t.Fatalf("%v\n%s", err, stdout.String())
+	}
+	var features []string
+	for _, f := range report.Features {
+		features = append(features, fmt.Sprintf("%s %q %s %s:%d %s %t", f.Kind, f.Name.Untrusted(), f.Framework, f.At.Path, f.At.Line, f.Module, f.FromPath))
+	}
+	want := `[ui_entry "/blog/[slug]" nextjs web/pages/blog/[slug].tsx:1 web true ui_entry "/" nextjs web/pages/index.tsx:1 web true program_main "" language main.go:5 . false]`
+	if fmt.Sprint(features) != want {
+		t.Fatalf("features = %v\nwant %s", features, want)
+	}
+	if len(report.PublicAPI) != 1 || report.PublicAPI[0].Name.Untrusted() != "Run" || report.PublicAPI[0].Declared != "go_package" || report.PublicAPI[0].At != (repoarch.Location{Path: "lib/lib.go", Line: 3}) {
+		t.Fatalf("public API = %+v", report.PublicAPI)
+	}
+	if len(report.FeaturesIncomplete) != 0 || !bytes.Contains(stdout.Bytes(), []byte(`"features_incomplete": []`)) {
+		t.Fatalf("features incomplete: %s", stdout.String())
+	}
+
+	stdout.Reset()
+	if code := run([]string{"codebase", "--directory", directory}, &stdout, &stderr); code != 0 {
+		t.Fatalf("codebase: exit=%d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, line := range []string{
+		"Features (3)",
+		"  ui_entry /: nextjs by path, web/pages/index.tsx:1",
+		"  program_main: language, main.go:5",
+		"Public API (1)",
+		"  Run (function) at lib/lib.go:3, go_package",
+	} {
+		if !strings.Contains(text, line+"\n") {
+			t.Errorf("output lacks %q:\n%s", line, text)
+		}
+	}
+	initAssertWidth(t, text)
 }
 
 // Two Go modules: the head imports an internal package of the other
