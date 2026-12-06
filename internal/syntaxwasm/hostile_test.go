@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"math"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -264,8 +266,9 @@ func TestVeryLongLines(t *testing.T) {
 
 // TestWideInputsScaleLinearly checks that the host's work after the guest
 // call grows in proportion to the number of records. It compares the
-// fastest of three runs at n and at 4n units: linear work takes about four
-// times as long, quadratic work sixteen times.
+// cheapest of three runs at n and at 4n units, in CPU work rather than wall
+// time, which other load on the machine stretches: linear work costs about
+// four times as much, quadratic work sixteen times.
 func TestWideInputsScaleLinearly(t *testing.T) {
 	if testing.Short() {
 		t.Skip("measures the host's work over large inputs")
@@ -276,7 +279,7 @@ func TestWideInputsScaleLinearly(t *testing.T) {
 	const n = 2500
 	for extension, input := range hostileInputs {
 		path := "wide." + extension
-		cost := func(units int) time.Duration {
+		cost := func(units int) uint64 {
 			content := []byte(input.wide(units))
 			language, _ := syntaxanalysis.LanguageForPath(path)
 			source, err := syntaxanalysis.NewSource(path, language, content)
@@ -289,15 +292,17 @@ func TestWideInputsScaleLinearly(t *testing.T) {
 				t.Fatalf("%s: %+v", path, fail)
 			}
 			raw := p.raw
-			best := time.Duration(1 << 62)
+			best := uint64(math.MaxUint64)
 			for range 3 {
 				copied := raw
 				copied.Definitions = append([]syntaxanalysis.RawDefinition(nil), raw.Definitions...)
 				copied.References = append([]syntaxanalysis.RawReference(nil), raw.References...)
 				copied.Imports = append([]syntaxanalysis.RawImport(nil), raw.Imports...)
-				started := time.Now()
+				// Collection owed for earlier allocations would otherwise count as this run's work.
+				runtime.GC()
+				started := processWork(t)
 				analysis, err := a.finishFile(context.Background(), source, entry, content, copied, p.embedded, time.Now().Add(time.Minute))
-				elapsed := time.Since(started)
+				elapsed := processWork(t) - started
 				if err != nil || hasGap(analysis, syntaxanalysis.GapAnalysisFailed) || hasGap(analysis, syntaxanalysis.GapDeadlineExceeded) {
 					t.Fatalf("%s: %v %+v", path, err, analysis.Gaps)
 				}
@@ -306,8 +311,8 @@ func TestWideInputsScaleLinearly(t *testing.T) {
 			return best
 		}
 		small, large := cost(n), cost(4*n)
-		if ratio := float64(large) / float64(max(small, time.Millisecond)); ratio > 10 {
-			t.Errorf("%s: %v for %d units, %v for %d", path, small, n, large, 4*n)
+		if ratio := float64(large) / float64(max(small, 1)); ratio > 10 {
+			t.Errorf("%s: work %d for %d units, %d for %d", path, small, n, large, 4*n)
 		}
 	}
 }
