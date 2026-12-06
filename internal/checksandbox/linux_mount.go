@@ -3,7 +3,9 @@
 package checksandbox
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -49,8 +51,12 @@ func buildRoot(config childConfig) error {
 			return err
 		}
 	}
+	checked := map[string]fileID{}
+	for index, path := range config.ReadOnly {
+		checked[filepath.Clean(path)] = config.ReadOnlyIDs[index]
+	}
 	for _, path := range toolchainMounts(config.ReadOnly) {
-		if err := bindReadOnly(path, filepath.Join(root, path)); err != nil {
+		if err := bindChecked(path, checked[path], filepath.Join(root, path)); err != nil {
 			return err
 		}
 	}
@@ -119,6 +125,74 @@ func toolchainMounts(paths []string) []string {
 		}
 	}
 	return kept
+}
+
+// bindChecked shows the folder at path read-only at target, from a
+// descriptor of it whose identity is want, the identity checked before the
+// run, so a folder swapped in since is never mounted.
+func bindChecked(path string, want fileID, target string) error {
+	descriptor, err := unix.Open(path, unix.O_PATH|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return fmt.Errorf("a toolchain folder: %w", err)
+	}
+	defer unix.Close(descriptor)
+	var stat unix.Stat_t
+	if err := unix.Fstat(descriptor, &stat); err != nil {
+		return fmt.Errorf("a toolchain folder: %w", err)
+	}
+	if statID(&stat) != want {
+		return errors.New("a toolchain folder changed after it was checked")
+	}
+	return bindReadOnly("/proc/self/fd/"+strconv.Itoa(descriptor), target)
+}
+
+// otherLocations lists the other places in this mount namespace where a
+// mount shows the folder at path: each mount of its filesystem whose root
+// holds it, such as the source of a bind mount or a btrfs top level.
+func otherLocations(path string) ([]string, error) {
+	resolved, err := filepath.EvalSymlinks(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	data, err := os.ReadFile("/proc/self/mountinfo")
+	if err != nil {
+		return nil, errors.New("the mounts could not be read")
+	}
+	type mount struct{ device, root, point string }
+	var mounts []mount
+	var holding mount
+	for _, line := range strings.Split(string(data), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 5 {
+			continue
+		}
+		each := mount{device: fields[2], root: unescapeMountPoint(fields[3]), point: unescapeMountPoint(fields[4])}
+		mounts = append(mounts, each)
+		// The deepest mount point above the folder shows it; of two at one
+		// point, the later one is on top.
+		if within(each.point, resolved) && len(each.point) >= len(holding.point) {
+			holding = each
+		}
+	}
+	if holding.point == "" {
+		return nil, errors.New("the mount that shows the home folder was not found")
+	}
+	inside, _ := filepath.Rel(holding.point, resolved)
+	stored := filepath.Join(holding.root, inside)
+	var locations []string
+	for _, each := range mounts {
+		if each.device != holding.device || !within(each.root, stored) {
+			continue
+		}
+		rest, _ := filepath.Rel(each.root, stored)
+		if location := filepath.Join(each.point, rest); location != resolved && !slices.Contains(locations, location) {
+			locations = append(locations, location)
+		}
+	}
+	return locations, nil
 }
 
 // bindReadOnly shows source and the mounts below it read-only at target.

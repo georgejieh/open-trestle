@@ -119,7 +119,7 @@ export const screens: Record<string, Screen> = {
     open: async (page) => {
       await expect(page.getByText("Recent reviews")).toBeVisible();
       const dialog = await openSearch(page, "");
-      await expect(dialog.getByRole("option")).toHaveCount(8);
+      await expect(dialog.getByRole("option")).toHaveCount(9);
       await page.keyboard.press("Escape");
       await expect(dialog).toHaveCount(0);
       const button = page.getByRole("button", { name: /^Search reviews/ });
@@ -243,6 +243,48 @@ export const screens: Record<string, Screen> = {
     open: async (page) => {
       await nav(page, "Reviews");
       await expect(page.getByText("No findings to show")).toBeVisible();
+    },
+  },
+  "findings-ignored": {
+    scenario: "ignored",
+    open: async (page) => {
+      await nav(page, "Reviews");
+      await page.getByRole("button", { name: "Ignored (1)" }).click();
+      await page.locator(".finding-item").first().click();
+      await expect(page.getByText(/^Ignored by you: /)).toBeVisible();
+      await expect(page.getByRole("button", { name: "Reopen" })).toBeVisible();
+    },
+  },
+  "finding-ignore-reason": {
+    scenario: "ignored",
+    open: async (page) => {
+      await nav(page, "Reviews");
+      await page.locator(".finding-item").first().click();
+      await page.getByRole("button", { name: "Ignore", exact: true }).click();
+      const form = page.getByRole("form", { name: "Ignore this finding" });
+      await form
+        .getByRole("textbox", { name: "Why ignore it?" })
+        .fill("Rounding follows the bank's rule here.");
+      await expect(
+        form.getByRole("button", { name: "Ignore", exact: true }),
+      ).toBeEnabled();
+    },
+  },
+  settings: {
+    scenario: "ignored",
+    open: async (page) => {
+      await nav(page, "Settings");
+      const section = page.getByRole("region", { name: "Ignored findings" });
+      await expect(
+        section.getByRole("button", { name: /^Reopen F-/ }),
+      ).toHaveCount(2);
+    },
+  },
+  "settings-empty": {
+    scenario: "standard",
+    open: async (page) => {
+      await nav(page, "Settings");
+      await expect(page.getByText(/^You ignore no finding/)).toBeVisible();
     },
   },
   doctor: {

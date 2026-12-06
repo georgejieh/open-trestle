@@ -113,7 +113,7 @@ func TestActionEscapesUntrustedText(t *testing.T) {
 			"results": []any{
 				map[string]any{"ruleId": "open-trestle/correctness", "level": "error", "message": map[string]any{"text": message, "markdown": "**unescaped** @owner"},
 					"locations":  []any{map[string]any{"physicalLocation": map[string]any{"artifactLocation": map[string]any{"uri": path}, "region": map[string]any{"startLine": 3, "endLine": 4}}}},
-					"properties": map[string]any{"trestleFixGuidance": fix}},
+					"properties": map[string]any{"trestleFixGuidance": fix, "trestleReviewSeverity": "critical"}},
 				map[string]any{"ruleId": "open-trestle/style", "level": "note", "message": map[string]any{"text": "Plain wording."},
 					"locations": []any{map[string]any{"physicalLocation": map[string]any{"artifactLocation": map[string]any{"uri": "a.go"}, "region": map[string]any{"startLine": 9, "endLine": 9}}}}},
 			},
@@ -158,7 +158,8 @@ func TestActionEscapesUntrustedText(t *testing.T) {
 	for _, want := range []string{
 		"## Open Trestle review\n\nStatus: **findings** (run: succeeded, CI disposition: blocked); verified findings: 2.\n\n",
 		"> note: " + localreview.MarkdownText("Limitations: no_publication <i>x</i> @here") + "\n",
-		"- **error** " + localreview.MarkdownCode(path+":3") + " " + localreview.MarkdownText(message) + "\n  - Unverified model guidance: " + localreview.MarkdownText(fix) + "\n",
+		// The review severity when the result names one, else the SARIF level.
+		"- **critical** " + localreview.MarkdownCode(path+":3") + " " + localreview.MarkdownText(message) + "\n  - Unverified model guidance: " + localreview.MarkdownText(fix) + "\n",
 		"- **note** `a.go:9` Plain wording.\n",
 		"_The review is bounded and is not a clearance.",
 	} {

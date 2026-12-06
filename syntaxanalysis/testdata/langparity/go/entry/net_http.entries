@@ -1,0 +1,5 @@
+8 program_main language in "main"
+10 cli_command flag in "main"
+12 http_route net_http GET "/items/{id}" in "main"
+13 http_route net_http "/static/" in "main"
+14 http_route net_http dynamic in "main"

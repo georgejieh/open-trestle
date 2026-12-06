@@ -36,6 +36,9 @@ func appHome(ctx context.Context) reviewapp.Home {
 	if ready {
 		dir := discoverSetupDirectory(ctx, checkout)
 		home.History = readReviewHistory(dir)
+		tracked := storedTracked(ctx, checkout)
+		markIgnored(home.History, ignoresOf(tracked))
+		home.Ignores, home.IgnoresNotListed = appIgnores(tracked)
 		if repo, err := loadRepositorySetup(ctx, checkout, dir); err == nil {
 			home.Spending = appSpending(repo.setup)
 		}
@@ -89,6 +92,15 @@ func appReviewChoice(ctx context.Context, checkout string) *reviewapp.ReviewChoi
 		}
 		if kind.Available {
 			kind.Summary = reviewKindSummary(ctx, checkout, choice)
+		}
+		out.Kinds = append(out.Kinds, kind)
+	}
+	// Uncommitted changes are offered only when there are some; the
+	// automatic choice never picks them.
+	if hasUncommittedChanges(ctx, checkout) {
+		kind := reviewapp.KindChoice{Kind: reviewKindUncommitted, Available: true, Summary: reviewKindSummary(ctx, checkout, latestSelection{kind: reviewKindUncommitted})}
+		if _, _, err := initGit(ctx, checkout, "rev-parse", "--verify", "--quiet", "--end-of-options", "HEAD^{commit}"); err != nil {
+			kind = reviewapp.KindChoice{Kind: reviewKindUncommitted, Reason: "This repository has no commits yet, so there is nothing to compare the changes with."}
 		}
 		out.Kinds = append(out.Kinds, kind)
 	}
@@ -180,7 +192,25 @@ func (b terminalBackend) StartReview(ctx context.Context, request reviewapp.Revi
 }
 
 func (b terminalBackend) Source(ctx context.Context, commit, path string) ([]string, error) {
-	return gitFileLines(ctx, b.checkout, commit, path)
+	lines, err := gitFileLines(ctx, b.checkout, commit, path)
+	if err == nil || b.checkout == "" {
+		return lines, err
+	}
+	// The head of a review of uncommitted changes is removed when the review
+	// ends; it is built again, and read while it is the same commit.
+	dir := discoverSetupDirectory(ctx, b.checkout)
+	for _, record := range readReviewHistory(dir) {
+		if record.Review.Head != commit || (record.Review.Kind != reviewKindUncommitted && record.Review.Kind != reviewKindStaged) {
+			continue
+		}
+		change, problem := reopenUncommittedReview(ctx, b.checkout, dir, record.Review)
+		if problem != "" {
+			return nil, errors.New("the files changed since that review")
+		}
+		defer change.remove()
+		return gitFileLines(change.context(ctx), b.checkout, commit, path)
+	}
+	return lines, err
 }
 
 func (b terminalBackend) Discuss(ctx context.Context, request reviewapp.DiscussionRequest) reviewapp.DiscussionResult {
@@ -206,6 +236,14 @@ func appTurns(turns []reviewapp.DiscussionTurn) {
 
 func (b terminalBackend) Brief(ctx context.Context, recordID, finding string) (string, error) {
 	return serviceBrief(ctx, b.checkout, recordID, finding)
+}
+
+func (b terminalBackend) Ignore(ctx context.Context, request reviewapp.IgnoreRequest) error {
+	return serviceIgnore(ctx, b.checkout, request.Key, request.Reason)
+}
+
+func (b terminalBackend) Reopen(ctx context.Context, key string) error {
+	return serviceReopen(ctx, b.checkout, key)
 }
 
 func (b terminalBackend) Doctor(ctx context.Context) []reviewapp.Section {

@@ -44,13 +44,24 @@ func newTheme(dark, basic bool) theme {
 	}
 }
 
-func (t theme) fg(c color.Color) lipgloss.Style { return lipgloss.NewStyle().Foreground(c) }
+// reversed is a color drawn as the background, behind the text.
+type reversed struct{ color.Color }
+
+func (t theme) fg(c color.Color) lipgloss.Style {
+	if r, ok := c.(reversed); ok {
+		return lipgloss.NewStyle().Foreground(r.Color).Reverse(true)
+	}
+	return lipgloss.NewStyle().Foreground(c)
+}
 
 func (t theme) bold(c color.Color) lipgloss.Style { return t.fg(c).Bold(true) }
 
-// severity colors a finding's severity.
+// severity colors a finding's severity: critical in the high color reversed,
+// so it differs from high without color too.
 func (t theme) severity(level string) color.Color {
 	switch level {
+	case "critical":
+		return reversed{t.high}
 	case "high":
 		return t.high
 	case "medium":

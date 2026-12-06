@@ -39,12 +39,51 @@ func TestExportDiagnosticSetPreservesVerifiedLineage(t *testing.T) {
 	receipt, set := verifiedSetFixture(t, "verified", gateway.RouteIndependenceDistinctProvider)
 	scope, _ := audit.NewReviewScope("tenant", "repository", "review-run")
 	exported, err := ExportDiagnosticSetWithDeterministicChecks(scope, strings.Repeat("1", 40), receipt, set, exportTestCoverage(t, scope, receipt), []diagnostics.DeterministicCheck{exportTestCheck(t)})
-	if err != nil || exported.Validate() != nil || exported.SchemaVersion() != 5 || exported.VerifiedSetIdentity() != set.Identity() || exported.CandidateCount() != 1 || exported.VerifiedCount() != 1 || exported.RejectedCount() != 0 || exported.InconclusiveCount() != 0 || len(exported.Findings()) != 1 {
+	if err != nil || exported.Validate() != nil || exported.SchemaVersion() != 9 || exported.VerifiedSetIdentity() != set.Identity() || exported.CandidateCount() != 1 || exported.VerifiedCount() != 1 || exported.RejectedCount() != 0 || exported.InconclusiveCount() != 0 || len(exported.Findings()) != 1 {
 		t.Fatalf("export=(%#v,%v)", exported, err)
 	}
 	finding := exported.Findings()[0]
-	if finding.SourceIdentity() != set.Findings()[0].Identity() || finding.Severity() != diagnostics.SeverityError {
+	if finding.SourceIdentity() != set.Findings()[0].Identity() || finding.Severity() != diagnostics.SeverityError || !finding.RecordsReviewSeverity() || string(finding.ReviewSeverity()) != string(set.Findings()[0].Severity()) {
 		t.Fatalf("finding=%#v", finding)
+	}
+}
+
+func TestExportDiagnosticSetKeepsEveryReviewSeverity(t *testing.T) {
+	for _, test := range []struct {
+		severity   Severity
+		diagnostic diagnostics.Severity
+	}{
+		{SeverityCritical, diagnostics.SeverityError},
+		{SeverityHigh, diagnostics.SeverityError},
+		{SeverityMedium, diagnostics.SeverityWarning},
+		{SeverityLow, diagnostics.SeverityInformation},
+	} {
+		receipt, verified := verifiedSetFixture(t, "verified", gateway.RouteIndependenceDistinctProvider)
+		finding := verified.findings[0]
+		finding.severity = test.severity
+		finding.identity = deriveVerifiedFindingIdentity(finding)
+		verified.findings = []VerifiedFinding{finding}
+		verified.identity = deriveVerifiedFindingSetIdentity(verified)
+		if err := verified.Validate(); err != nil {
+			t.Fatal(err)
+		}
+		scope, _ := audit.NewReviewScope("tenant", "repository", "review-run")
+		exported, err := ExportDiagnosticSetWithDeterministicChecks(scope, strings.Repeat("1", 40), receipt, verified, exportTestCoverage(t, scope, receipt), []diagnostics.DeterministicCheck{exportTestCheck(t)})
+		if err != nil || exported.SchemaVersion() != 9 {
+			t.Fatalf("%s export=%v", test.severity, err)
+		}
+		encoded, err := diagnostics.EncodeSet(exported)
+		if err != nil {
+			t.Fatal(err)
+		}
+		parsed, err := diagnostics.ParseSet(encoded)
+		if err != nil || parsed.Identity() != exported.Identity() {
+			t.Fatalf("%s readback=%v", test.severity, err)
+		}
+		got := parsed.Findings()[0]
+		if got.ReviewSeverity() != diagnostics.ReviewSeverity(test.severity) || got.Severity() != test.diagnostic {
+			t.Fatalf("%s became %s (%s)", test.severity, got.ReviewSeverity(), got.Severity())
+		}
 	}
 }
 
@@ -110,6 +149,41 @@ func TestMaterializeDiagnosticSetRejectsUnavailableOrConflictingStore(t *testing
 	}
 }
 
+// A retry of a run whose first attempt stored its findings as version 5,
+// before levels were recorded, keeps that set; a set of other evidence in the
+// slot still conflicts.
+func TestMaterializeDiagnosticSetKeepsTheSetAnEarlierAttemptStored(t *testing.T) {
+	receipt, verified := verifiedSetFixture(t, "verified", gateway.RouteIndependenceDistinctProvider)
+	scope, _ := audit.NewReviewScope("tenant", "repository", "review-run")
+	coverage := exportTestCoverage(t, scope, receipt)
+	checks := []diagnostics.DeterministicCheck{exportTestCheck(t)}
+	earlier, err := exportDiagnosticSet(scope, strings.Repeat("1", 40), receipt, verified, coverage, checks, false)
+	if err != nil || earlier.SchemaVersion() != 5 || earlier.Findings()[0].RecordsReviewSeverity() {
+		t.Fatalf("earlier=(%d,%v)", earlier.SchemaVersion(), err)
+	}
+	store := diagnostics.NewMemoryStore()
+	if _, err := store.PutDiagnosticSet(context.Background(), earlier); err != nil {
+		t.Fatal(err)
+	}
+	kept, created, err := materializeTestSet(context.Background(), t, store, scope, receipt, verified)
+	if err != nil || created || kept.Identity() != earlier.Identity() || kept.SchemaVersion() != 5 {
+		t.Fatalf("retry=(%d,%t,%v)", kept.SchemaVersion(), created, err)
+	}
+
+	otherReceipt, otherVerified := verifiedSetFixture(t, "rejected", gateway.RouteIndependenceDistinctProvider)
+	other, err := exportDiagnosticSet(scope, strings.Repeat("1", 40), otherReceipt, otherVerified, exportTestCoverage(t, scope, otherReceipt), checks, false)
+	if err != nil || other.Identity() == earlier.Identity() {
+		t.Fatalf("other=%v", err)
+	}
+	conflicting := diagnostics.NewMemoryStore()
+	if _, err := conflicting.PutDiagnosticSet(context.Background(), other); err != nil {
+		t.Fatal(err)
+	}
+	if _, created, err := materializeTestSet(context.Background(), t, conflicting, scope, receipt, verified); !errors.Is(err, diagnostics.ErrSetConflict) || created {
+		t.Fatalf("set of other evidence=(%t,%v)", created, err)
+	}
+}
+
 func TestExportDiagnosticSetPreservesSourceCoverage(t *testing.T) {
 	receipt, verified := verifiedSetFixture(t, "verified", gateway.RouteIndependenceDistinctProvider)
 	scope, _ := audit.NewReviewScope("tenant", "repository", "review-run")
@@ -145,7 +219,7 @@ func TestExportDiagnosticSetPreservesDeterministicCheck(t *testing.T) {
 	coverage, _ := newContextSourceCoverage(receipt.VerificationContextIdentity(), scope.Identity(), receipt.SnapshotIdentity(), receipt.CandidateBatchIdentity(), 173, 1, 172, []ContextSourceOmissionSummary{selection})
 	check, _ := diagnostics.NewDeterministicCheck("7d14e06842bbf9ba2db3c600f146d2e497bcaacd1664a1bdcb02b52e7b3d1a96", strings.Repeat("8", 64), strings.Repeat("a", 64), diagnostics.CheckPassed, 2, 3, 2, 3, 0)
 	exported, err := ExportDiagnosticSetWithDeterministicChecks(scope, strings.Repeat("1", 40), receipt, verified, coverage, []diagnostics.DeterministicCheck{check})
-	if err != nil || exported.Validate() != nil || exported.SchemaVersion() != 5 || len(exported.DeterministicChecks()) != 1 || exported.DeterministicChecks()[0].Identity() != check.Identity() {
+	if err != nil || exported.Validate() != nil || exported.SchemaVersion() != 9 || len(exported.DeterministicChecks()) != 1 || exported.DeterministicChecks()[0].Identity() != check.Identity() {
 		t.Fatalf("exported=(%#v,%v)", exported, err)
 	}
 	store := diagnostics.NewMemoryStore()
@@ -155,7 +229,7 @@ func TestExportDiagnosticSetPreservesDeterministicCheck(t *testing.T) {
 	}
 }
 
-func TestExportDiagnosticSetRecordsABaseSideFindingOnlyInVersion8(t *testing.T) {
+func TestExportDiagnosticSetRecordsABaseSideFindingInVersion9(t *testing.T) {
 	receipt, verified := verifiedSetFixture(t, "verified", gateway.RouteIndependenceDistinctProvider)
 	// Relabel the fixture finding as a categorized finding on removed base
 	// lines, with its covering evidence on the same side.
@@ -177,7 +251,7 @@ func TestExportDiagnosticSetRecordsABaseSideFindingOnlyInVersion8(t *testing.T) 
 	coverage, _ := newContextSourceCoverage(receipt.VerificationContextIdentity(), scope.Identity(), receipt.SnapshotIdentity(), receipt.CandidateBatchIdentity(), 173, 1, 172, []ContextSourceOmissionSummary{selection})
 	check, _ := diagnostics.NewDeterministicCheck("7d14e06842bbf9ba2db3c600f146d2e497bcaacd1664a1bdcb02b52e7b3d1a96", strings.Repeat("8", 64), strings.Repeat("a", 64), diagnostics.CheckPassed, 2, 3, 2, 3, 0)
 	exported, err := ExportDiagnosticSetWithDeterministicChecks(scope, strings.Repeat("1", 40), receipt, verified, coverage, []diagnostics.DeterministicCheck{check})
-	if err != nil || exported.SchemaVersion() != 8 || len(exported.Findings()) != 1 || exported.Findings()[0].Side() != diagnostics.LineSideBase || exported.Findings()[0].SourceIdentity() != finding.Identity() {
+	if err != nil || exported.SchemaVersion() != 9 || len(exported.Findings()) != 1 || exported.Findings()[0].Side() != diagnostics.LineSideBase || exported.Findings()[0].SourceIdentity() != finding.Identity() {
 		t.Fatalf("exported=(%#v,%v)", exported, err)
 	}
 }

@@ -1,0 +1,4 @@
+6 http_route jax_rs "/orders" in "OrderResource"
+8 http_route jax_rs GET "/{id}" in "OrderResource.find"
+14 http_route jax_rs GET "/export" in "OrderResource.export"
+20 http_route jax_rs POST in "OrderResource.place"

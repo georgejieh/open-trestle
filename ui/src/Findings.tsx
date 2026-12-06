@@ -1,11 +1,20 @@
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
   type RefObject,
 } from "react";
-import { getBrief, getSource, isUnauthorized } from "./api";
+import {
+  errorText,
+  getBrief,
+  getSource,
+  ignoreFinding,
+  isUnauthorized,
+  maxIgnoreReasonBytes,
+  reopenFinding,
+} from "./api";
 import { Chat } from "./Chat";
 import {
   commitOf,
@@ -40,8 +49,10 @@ const drillQuery = "(max-width: 1023px)";
 // Below this width the discussion takes the place of the finding.
 const chatQuery = "(max-width: 1199px)";
 
-const severities = ["high", "medium", "low", "hint"] as const;
-type Filter = "all" | (typeof severities)[number];
+const severities = ["critical", "high", "medium", "low", "hint"] as const;
+// The all and severity filters list the findings you did not ignore; the
+// ignored filter lists the ones you did.
+type Filter = "all" | "ignored" | (typeof severities)[number];
 
 interface SourceEntry {
   lines?: string[];
@@ -72,6 +83,8 @@ interface Props {
   onOpenTurn: (turn: Turn) => void;
   onHome: () => void;
   onUnauthorized: () => void;
+  // onIgnored follows an ignore or a reopen, so the history reads it.
+  onIgnored: () => void;
 }
 
 export function typing(target: EventTarget | null): boolean {
@@ -94,8 +107,9 @@ export function Findings({
   onOpenTurn,
   onHome,
   onUnauthorized,
+  onIgnored,
 }: Props) {
-  const review = opened?.review ?? null;
+  const openedReview = opened?.review ?? null;
   const title = opened?.title ?? "";
   const when = opened?.when ?? "";
   const recordId = opened?.recordId ?? "";
@@ -104,11 +118,36 @@ export function Findings({
   const [drilled, setDrilled] = useState(false);
   const [chatting, setChatting] = useState(false);
   const [sources, setSources] = useState<Record<string, SourceEntry>>({});
+  // changed holds the ignores made on this screen, by key: the reason, or
+  // null for a finding reopened.
+  const [changed, setChanged] = useState<Record<string, string | null>>({});
+  const [notice, setNotice] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   const list = useRef<HTMLUListElement>(null);
 
+  const review = useMemo(
+    () =>
+      openedReview === null
+        ? null
+        : {
+            ...openedReview,
+            findings: openedReview.findings.map((item) => {
+              const reason = item.key ? changed[item.key] : undefined;
+              return reason === undefined
+                ? item
+                : {
+                    ...item,
+                    ignored: reason !== null,
+                    ignore_reason: reason ?? undefined,
+                  };
+            }),
+          },
+    [openedReview, changed],
+  );
+
   useEffect(() => {
     setFilter("all");
+    setNotice("");
     setSelected(target?.finding ?? "");
     setDrilled(target !== null);
     setChatting(target?.chat ?? false);
@@ -119,12 +158,18 @@ export function Findings({
         focusItem(target.finding);
       }
     }
-  }, [review, target]);
+  }, [openedReview, target]);
 
+  const ignored = review?.findings.filter((item) => item.ignored) ?? [];
+  const active = filter === "ignored" && ignored.length === 0 ? "all" : filter;
   const shown =
-    review?.findings.filter(
-      (finding) => filter === "all" || finding.severity === filter,
-    ) ?? [];
+    active === "ignored"
+      ? ignored
+      : (review?.findings.filter(
+          (finding) =>
+            !finding.ignored &&
+            (active === "all" || finding.severity === active),
+        ) ?? []);
   const finding = shown.find((item) => item.identity === selected) ?? shown[0];
   const sourceKey =
     review && finding ? `${commitOf(review, finding)}:${finding.path}` : "";
@@ -184,6 +229,33 @@ export function Findings({
       }
       throw error;
     }
+  };
+
+  // changeIgnore ignores a finding for reason, or reopens it for null.
+  const changeIgnore = async (item: Finding, reason: string | null) => {
+    const key = item.key ?? "";
+    try {
+      if (reason === null) {
+        await reopenFinding(key);
+      } else {
+        await ignoreFinding(key, reason);
+      }
+    } catch (error) {
+      if (isUnauthorized(error)) {
+        onUnauthorized();
+      }
+      throw error;
+    }
+    setChanged((all) => ({
+      ...all,
+      [key]: reason === null ? null : reason.trim().split(/\s+/).join(" "),
+    }));
+    setNotice(
+      reason === null
+        ? `${key} reopened. Later reviews report it again.`
+        : `${key} ignored. Later reviews list it apart and never block on it.`,
+    );
+    onIgnored();
   };
 
   const select = (item: Finding) => {
@@ -281,9 +353,23 @@ export function Findings({
 
   const regressions = review.regressions ?? [];
   const unfinished = review.unfinished ?? [];
+  const reported = review.findings.filter((item) => !item.ignored);
+  const excluded = review.excluded ?? [];
   const present = severities.filter((severity) =>
-    review.findings.some((item) => item.severity === severity),
+    reported.some((item) => item.severity === severity),
   );
+  // A finding you ignored never blocks; with no other finding blocking the
+  // verdict is advisory, as a review that ran with the ignores is.
+  const blocked =
+    review.ci === "blocked" &&
+    (regressions.length > 0 || reported.some((item) => item.blocking));
+  const verdictOf = {
+    ...review,
+    findings: review.findings.map((item) =>
+      item.ignored ? { ...item, blocking: false } : item,
+    ),
+    ci: review.ci === "blocked" && !blocked ? "inconclusive" : review.ci,
+  };
   const meta = [title !== "" ? when : "", cost(review)].filter(
     (part) => part !== "",
   );
@@ -339,9 +425,29 @@ export function Findings({
       )}
       {(review.omitted ?? 0) > 0 && (
         <p className="caption muted list-section">
-          {plural(review.omitted ?? 0, "more finding is", "more findings are")}{" "}
-          not listed.
+          {plural(review.omitted ?? 0, "source item was", "source items were")}{" "}
+          left out of the review.
         </p>
+      )}
+      {(excluded.length > 0 || (review.excluded_not_listed ?? 0) > 0) && (
+        <section className="list-section" aria-labelledby="excluded-title">
+          <h2 id="excluded-title" className="label muted" data-align="findings">
+            Not reviewed: excluded by .trestle/config.yaml
+          </h2>
+          <ul>
+            {excluded.map((file) => (
+              <li key={file.path} className="caption">
+                <span className="mono-small">{file.path}</span>{" "}
+                <span className="muted">({file.glob})</span>
+              </li>
+            ))}
+            {(review.excluded_not_listed ?? 0) > 0 && (
+              <li className="caption muted">
+                {review.excluded_not_listed} more
+              </li>
+            )}
+          </ul>
+        </section>
       )}
     </>
   );
@@ -360,7 +466,7 @@ export function Findings({
             {meta.length > 0 && <span> · {meta.join(" · ")}</span>}
           </p>
         </div>
-        <VerdictBanner review={review} align="findings" />
+        <VerdictBanner review={verdictOf} align="findings" />
         {recordId !== "" && (
           <div className="pills" data-align="findings">
             <BriefButtons
@@ -400,20 +506,35 @@ export function Findings({
       ) : (
         <div className={layout.filter((name) => name !== "").join(" ")}>
           <div className="findings-list">
-            {present.length > 1 && (
+            {(present.length > 1 || ignored.length > 0) && (
               <div className="segmented" role="group" aria-label="Severity">
-                {(["all", ...present] as Filter[]).map((value) => (
+                {(
+                  [
+                    "all",
+                    ...(present.length > 1 ? present : []),
+                    ...(ignored.length > 0 ? ["ignored"] : []),
+                  ] as Filter[]
+                ).map((value) => (
                   <button
                     key={value}
                     type="button"
                     className="segment"
-                    aria-pressed={filter === value}
+                    aria-pressed={active === value}
                     onClick={() => setFilter(value)}
                   >
-                    {value === "all" ? "All" : severityName(value)}
+                    {value === "all"
+                      ? "All"
+                      : value === "ignored"
+                        ? `Ignored (${ignored.length})`
+                        : severityName(value)}
                   </button>
                 ))}
               </div>
+            )}
+            {notice !== "" && (
+              <p className="caption muted" role="status">
+                {notice}
+              </p>
             )}
             <ul
               className="finding-items"
@@ -472,6 +593,7 @@ export function Findings({
               onBrief={
                 recordId !== "" ? () => brief(finding.identity) : undefined
               }
+              onIgnore={(reason) => changeIgnore(finding, reason)}
               onBack={back}
             />
           )}
@@ -549,6 +671,8 @@ interface DetailProps {
   // onBrief reads the finding's brief, and is unset for a review that was
   // not saved.
   onBrief: (() => Promise<string>) | undefined;
+  // onIgnore ignores the finding for reason, or reopens it for null.
+  onIgnore: (reason: string | null) => Promise<void>;
   onBack: () => void;
 }
 
@@ -560,6 +684,7 @@ function Detail({
   source,
   heading,
   onBrief,
+  onIgnore,
   onBack,
 }: DetailProps) {
   const [showTest, setShowTest] = useState("");
@@ -592,6 +717,13 @@ function Detail({
           </div>
         )}
       </div>
+      {finding.resembles_ignored && !finding.ignored && (
+        <p className="caption muted" data-align="detail">
+          Resembles the ignored finding {finding.resembles_ignored}, but not
+          closely enough for the ignore to hold, so it is reported.
+        </p>
+      )}
+      <IgnoreControl finding={finding} onIgnore={onIgnore} />
       <p className="claim prewrap" data-align="detail">
         {finding.claim}
       </p>
@@ -678,6 +810,133 @@ function Detail({
         edits your files.
       </p>
     </article>
+  );
+}
+
+// IgnoreControl ignores a finding with a reason, or reopens one you ignored.
+// A finding without a key cannot be ignored.
+function IgnoreControl({
+  finding,
+  onIgnore,
+}: {
+  finding: Finding;
+  onIgnore: (reason: string | null) => Promise<void>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  if (!finding.key) {
+    return null;
+  }
+  if (finding.side === "base") {
+    return (
+      <p className="caption muted" data-align="detail">
+        This finding is on removed lines, which later reviews cannot follow, so
+        it cannot be ignored.
+      </p>
+    );
+  }
+  const change = async (value: string | null) => {
+    setBusy(true);
+    setError("");
+    try {
+      await onIgnore(value);
+      setOpen(false);
+      setReason("");
+    } catch (failure) {
+      setError(errorText(failure));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const problem = error !== "" && (
+    <p className="caption tone-high" role="alert">
+      {error}
+    </p>
+  );
+  if (finding.ignored) {
+    return (
+      <section
+        className="detail-section"
+        aria-label="Ignored by you"
+        data-align="detail"
+      >
+        <p className="prewrap">Ignored by you: {finding.ignore_reason}</p>
+        <p className="caption muted">
+          It never blocks CI. Reopen it and later reviews report it again.
+        </p>
+        <div>
+          <button
+            type="button"
+            className="button"
+            disabled={busy}
+            onClick={() => void change(null)}
+          >
+            Reopen
+          </button>
+        </div>
+        {problem}
+      </section>
+    );
+  }
+  if (!open) {
+    return (
+      <div className="pills" data-align="detail">
+        <button type="button" className="button" onClick={() => setOpen(true)}>
+          Ignore
+        </button>
+      </div>
+    );
+  }
+  const bytes = new TextEncoder().encode(reason).length;
+  const ready = reason.trim() !== "" && bytes <= maxIgnoreReasonBytes;
+  return (
+    <form
+      className="detail-section"
+      aria-label="Ignore this finding"
+      data-align="detail"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (ready) {
+          void change(reason);
+        }
+      }}
+    >
+      <label htmlFor="ignore-reason" className="label">
+        Why ignore it?
+      </label>
+      <input
+        id="ignore-reason"
+        className="input"
+        type="text"
+        autoComplete="off"
+        value={reason}
+        aria-describedby="ignore-reason-help"
+        onChange={(event) => setReason(event.target.value)}
+      />
+      <p id="ignore-reason-help" className="caption muted">
+        {bytes} of {maxIgnoreReasonBytes} bytes. Kept on this computer only and
+        never sent to a model. Later reviews list the finding apart and never
+        block on it, unless it is reported at a higher severity.
+      </p>
+      <div className="pills">
+        <button type="submit" className="button" disabled={busy || !ready}>
+          Ignore
+        </button>
+        <button
+          type="button"
+          className="link-button"
+          onClick={() => {
+            setOpen(false);
+            setReason("");
+          }}
+        >
+          Cancel
+        </button>
+      </div>
+      {problem}
+    </form>
   );
 }
 

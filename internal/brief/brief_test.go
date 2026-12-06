@@ -74,6 +74,22 @@ func sessionFinding() reviewapp.Finding {
 		Claim: "The removed Close call leaves the session open.", Path: "internal/api/session.go", Side: "base", StartLine: 3, EndLine: 4, HeadLine: 3}
 }
 
+func criticalFinding() reviewapp.Finding {
+	finding := tokenFinding()
+	finding.Severity = "critical"
+	return finding
+}
+
+// The brief names critical apart from high.
+func TestHeadingNamesCritical(t *testing.T) {
+	if got := heading(criticalFinding()); got != "1. Critical, security: Token check skips expired tokens (F-3f9a2c71b0d4)" {
+		t.Fatalf("heading %q", got)
+	}
+	if got := heading(tokenFinding()); got != "1. High, security: Token check skips expired tokens (F-3f9a2c71b0d4)" {
+		t.Fatalf("heading %q", got)
+	}
+}
+
 func lowFinding() reviewapp.Finding {
 	return reviewapp.Finding{Rank: 3, Identity: "style", Severity: "low", Title: "Name is unclear", Claim: "valid says little.", Path: "internal/api/user.go", Side: "head", StartLine: 4, EndLine: 4}
 }
@@ -328,6 +344,7 @@ func TestListedMatchesTheTextOutput(t *testing.T) {
 		listed, hidden int
 	}{
 		{"high and low", []reviewapp.Finding{tokenFinding(), lowFinding()}, diagnostics.StrictnessStandard, 1, 1},
+		{"critical and low", []reviewapp.Finding{criticalFinding(), lowFinding()}, diagnostics.StrictnessSerious, 1, 1},
 		{"all", []reviewapp.Finding{tokenFinding(), lowFinding()}, diagnostics.StrictnessAll, 2, 0},
 		{"only low", lows, diagnostics.StrictnessStandard, 10, 2},
 		{"only low at serious", lows, diagnostics.StrictnessSerious, 0, 12},
@@ -356,5 +373,26 @@ func TestRenderListsCheckRegressionsAfterTheRules(t *testing.T) {
 	want = "# Open Trestle review: no findings to address\n" + wantCommit + wantSection
 	if got := string(Render(t.Context(), none, testOptions())); got != want {
 		t.Fatalf("got:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+// A brief says how many findings you ignored its caller left out, and the
+// brief of one ignored finding says that you ignored it and why.
+func TestRenderSaysWhatYouIgnored(t *testing.T) {
+	options := testOptions()
+	options.Ignored = 2
+	got := string(Render(t.Context(), testReview(tokenFinding()), options))
+	if !strings.HasSuffix(got, "\n2 findings you ignored are left out; `trestle findings` lists them.\n") {
+		t.Fatalf("a brief that left out two ignored findings:\n%s", got)
+	}
+	options.Ignored = 1
+	if got := string(Render(t.Context(), testReview(), options)); !strings.HasPrefix(got, "# Open Trestle review: no findings to address\n") || !strings.HasSuffix(got, "\n1 finding you ignored is left out; `trestle findings` lists it.\n") {
+		t.Fatalf("a brief whose every finding is ignored:\n%s", got)
+	}
+	ignored := tokenFinding()
+	ignored.Ignored, ignored.IgnoreReason = true, "test fixture, never deployed"
+	got = string(Render(t.Context(), testReview(ignored), testOptions()))
+	if !strings.Contains(got, "\nYou ignored this finding, so later reviews never block on it. Your reason:\n> test fixture, never deployed\n") || strings.Contains(got, "left out") {
+		t.Fatalf("the brief of an ignored finding:\n%s", got)
 	}
 }

@@ -1,0 +1,2 @@
+9 cli_command cobra "serve" in "serveCmd"
+17 cli_command cobra dynamic in "rootCmd"

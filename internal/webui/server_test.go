@@ -21,6 +21,8 @@ type fakeBackend struct {
 	doctors  int
 	setups   func(context.Context) reviewapp.SetupSession
 	discuss  func(context.Context, reviewapp.DiscussionRequest) reviewapp.DiscussionResult
+	// ignored holds the keys ignored, with their reasons.
+	ignored map[string]string
 }
 
 func (f *fakeBackend) Home(context.Context) reviewapp.Home {
@@ -55,6 +57,40 @@ func (f *fakeBackend) Brief(_ context.Context, recordID, finding string) (string
 		return "", errors.New("no saved review " + recordID)
 	}
 	return "# brief of " + finding, nil
+}
+
+// testFinding is the one tracked finding the fake backend knows.
+// testFinding is the key of a tracked finding, and testBaseSideFinding the
+// key a review gave a finding on removed lines.
+const (
+	testFinding         = "F-3f9a2c71b0d4"
+	testBaseSideFinding = "F-0b1c2d3e4f50"
+)
+
+func (f *fakeBackend) Ignore(_ context.Context, request reviewapp.IgnoreRequest) error {
+	switch request.Key {
+	case testBaseSideFinding:
+		return reviewapp.ErrBaseSideFinding
+	case testFinding:
+	default:
+		return reviewapp.ErrUnknownFinding
+	}
+	if f.ignored == nil {
+		f.ignored = map[string]string{}
+	}
+	f.ignored[request.Key] = request.Reason
+	return nil
+}
+
+func (f *fakeBackend) Reopen(_ context.Context, key string) error {
+	if _, ok := f.ignored[key]; !ok {
+		if key == testFinding {
+			return reviewapp.ErrNotIgnored
+		}
+		return reviewapp.ErrUnknownFinding
+	}
+	delete(f.ignored, key)
+	return nil
 }
 
 func (f *fakeBackend) OpenSetup(ctx context.Context) reviewapp.SetupSession {
@@ -180,8 +216,8 @@ func TestAReviewRequestCarriesItsKind(t *testing.T) {
 	if got := do(t, server, http.MethodPost, "/api/reviews", token, `{"kind":"everything"}`, nil); got.Code != http.StatusBadRequest || len(backend.requests) != 0 {
 		t.Fatalf("an unknown kind: %d", got.Code)
 	}
-	bodies := []string{`{"kind":"branch"}`, `{"kind":"last_commit","checks":"skip"}`, `{"kind":"commits","base":"main","head":"feature"}`}
-	want := []reviewapp.ReviewRequest{{Kind: reviewapp.KindBranch}, {Kind: reviewapp.KindLastCommit, Checks: "skip"}, {Kind: reviewapp.KindCommits, Base: "main", Head: "feature"}}
+	bodies := []string{`{"kind":"branch"}`, `{"kind":"last_commit","checks":"skip"}`, `{"kind":"commits","base":"main","head":"feature"}`, `{"kind":"uncommitted"}`}
+	want := []reviewapp.ReviewRequest{{Kind: reviewapp.KindBranch}, {Kind: reviewapp.KindLastCommit, Checks: "skip"}, {Kind: reviewapp.KindCommits, Base: "main", Head: "feature"}, {Kind: reviewapp.KindUncommitted}}
 	for index, body := range bodies {
 		if got := do(t, server, http.MethodPost, "/api/reviews", token, body, nil); got.Code != http.StatusCreated {
 			t.Fatalf("%s: %d %s", body, got.Code, got.Body.String())
@@ -220,6 +256,65 @@ func TestABriefIsServedAsMarkdownForSavedReviewsOnly(t *testing.T) {
 	}
 	if got := do(t, server, http.MethodPost, path, token, "", nil); got.Code != http.StatusNotFound {
 		t.Fatalf("a POST: %d", got.Code)
+	}
+}
+
+// Ignoring and reopening a finding take the token and the UI's own page,
+// a bounded body with a key and a one-line reason, and POST only.
+func TestAFindingIsIgnoredAndReopenedFromTheUIsOwnPageOnly(t *testing.T) {
+	server, backend, token := newTestServer(t)
+	ignore := `{"key":"` + testFinding + `","reason":"test fixture"}`
+	if got := do(t, server, http.MethodPost, "/api/findings/ignore", "", ignore, nil); got.Code != http.StatusUnauthorized {
+		t.Fatalf("without a token: %d", got.Code)
+	}
+	foreign := do(t, server, http.MethodPost, "/api/findings/ignore", token, ignore, func(r *http.Request) { r.Header.Set("Origin", "https://attacker.example") })
+	if foreign.Code != http.StatusUnauthorized || len(backend.ignored) != 0 {
+		t.Fatalf("a request from another origin: %d", foreign.Code)
+	}
+	for _, method := range []string{http.MethodGet, http.MethodPut, http.MethodDelete} {
+		for _, path := range []string{"/api/findings/ignore", "/api/findings/reopen"} {
+			if got := do(t, server, method, path, token, ignore, nil); got.Code != http.StatusMethodNotAllowed {
+				t.Fatalf("%s %s: %d", method, path, got.Code)
+			}
+		}
+	}
+	for _, body := range []string{
+		`not json`,
+		`{"key":"` + testFinding + `"}`,
+		`{"key":"` + testFinding + `","reason":"   "}`,
+		`{"key":"` + testFinding + `","reason":"a\u0007bell"}`,
+		`{"key":"` + testFinding + `","reason":"` + strings.Repeat("a", reviewapp.MaxIgnoreReasonBytes+1) + `"}`,
+		`{"key":"F-3F9A2C71B0D4","reason":"test fixture"}`,
+		`{"key":"../findings","reason":"test fixture"}`,
+		`{"key":"` + testFinding + `","reason":"test fixture","extra":1}`,
+		`{"key":"` + testFinding + `","reason":"` + strings.Repeat(" ", maxIgnoreRequestBytes) + `a"}`,
+	} {
+		if got := do(t, server, http.MethodPost, "/api/findings/ignore", token, body, nil); got.Code != http.StatusBadRequest {
+			t.Fatalf("%.80s: %d %s", body, got.Code, got.Body.String())
+		}
+	}
+	if got := do(t, server, http.MethodPost, "/api/findings/reopen", token, ignore, nil); got.Code != http.StatusBadRequest {
+		t.Fatalf("a reopen with a reason: %d", got.Code)
+	}
+	if len(backend.ignored) != 0 {
+		t.Fatalf("a bad request reached the backend: %v", backend.ignored)
+	}
+	if got := do(t, server, http.MethodPost, "/api/findings/ignore", token, `{"key":"F-000000000000","reason":"test fixture"}`, nil); got.Code != http.StatusNotFound || !strings.Contains(got.Body.String(), "no tracked finding") {
+		t.Fatalf("an unknown key: %d %s", got.Code, got.Body.String())
+	}
+	if got := do(t, server, http.MethodPost, "/api/findings/ignore", token, `{"key":"`+testBaseSideFinding+`","reason":"test fixture"}`, nil); got.Code != http.StatusConflict || !strings.Contains(got.Body.String(), "removed lines") {
+		t.Fatalf("a finding on removed lines: %d %s", got.Code, got.Body.String())
+	}
+	reopen := `{"key":"` + testFinding + `"}`
+	if got := do(t, server, http.MethodPost, "/api/findings/reopen", token, reopen, nil); got.Code != http.StatusConflict {
+		t.Fatalf("reopening a finding that is not ignored: %d", got.Code)
+	}
+	ignored := do(t, server, http.MethodPost, "/api/findings/ignore", token, ignore, func(r *http.Request) { r.Header.Set("Origin", "http://"+server.host) })
+	if ignored.Code != http.StatusOK || backend.ignored[testFinding] != "test fixture" {
+		t.Fatalf("ignore: %d %s %v", ignored.Code, ignored.Body.String(), backend.ignored)
+	}
+	if got := do(t, server, http.MethodPost, "/api/findings/reopen", token, reopen, nil); got.Code != http.StatusOK || len(backend.ignored) != 0 {
+		t.Fatalf("reopen: %d %v", got.Code, backend.ignored)
 	}
 }
 

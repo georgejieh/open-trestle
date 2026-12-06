@@ -16,6 +16,7 @@ import (
 	"github.com/georgejieh/open-trestle/internal/brief"
 	"github.com/georgejieh/open-trestle/internal/checksandbox"
 	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/open-trestle/internal/findingtrack"
 	"github.com/georgejieh/open-trestle/internal/repochecks"
 	"github.com/georgejieh/open-trestle/internal/reviewapp"
 	"github.com/georgejieh/open-trestle/internal/secretscan"
@@ -107,32 +108,41 @@ func runBrief(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 		}
 		record = history[0]
 	}
-	review, level, ok := briefReview(record, key, level, strictnessSet, all)
+	review, level, ignored, ok := briefReview(record, key, level, strictnessSet, all, storedIgnores(ctx, checkout))
 	if !ok {
 		return commandFail(stderr, 2, "brief", fmt.Sprintf("review %s has no finding with the key %q.", record.ID, key))
 	}
-	if err := writeBrief(ctx, checkout, repo, review, level, noMask, stdout, stderr); err != nil {
+	// The head of a review of uncommitted changes is built again; while the
+	// files are as they were, the excerpts are read from it.
+	change, _ := reopenUncommittedReview(ctx, checkout, dir, record.Review)
+	defer change.remove()
+	if err := writeBrief(change.context(ctx), checkout, repo, review, level, ignored, noMask, stdout, stderr); err != nil {
 		return commandFail(stderr, 1, "brief", "the brief could not be written.")
 	}
 	return 0
 }
 
-// briefReview is the part of a saved review that a brief covers, and the
-// level it lists at. A key selects the one finding with that key or identity,
-// listed at every level and without the review's check regressions, and ok is
-// false when there is none. Without a key the brief covers the findings no
-// discussion withdrew, at level when levelSet and otherwise at the level the
-// repository's config set for the review; all lists every finding.
-func briefReview(record reviewapp.Record, key string, level diagnostics.Strictness, levelSet, all bool) (review reviewapp.Review, listed diagnostics.Strictness, ok bool) {
+// briefReview is the part of a saved review that a brief covers, the level
+// it lists at, and how many findings you ignored it leaves out. ignores, the
+// ignores in the review state now, mark the record's findings as the home
+// history marks them. A key selects the one finding with that key or
+// identity, ignored or not, listed at every level and without the review's
+// check regressions, and ok is false when there is none. Without a key the
+// brief covers the findings no discussion withdrew and you did not ignore, at
+// level when levelSet and otherwise at the level the repository's config set
+// for the review; all lists every such finding.
+func briefReview(record reviewapp.Record, key string, level diagnostics.Strictness, levelSet, all bool, ignores map[string]findingtrack.Ignore) (review reviewapp.Review, listed diagnostics.Strictness, ignored int, ok bool) {
+	record.Review.Findings = slices.Clone(record.Review.Findings)
+	markIgnored([]reviewapp.Record{record}, ignores)
 	review = record.Review
 	if key != "" {
 		index := slices.IndexFunc(review.Findings, func(finding reviewapp.Finding) bool { return finding.Key == key || finding.Identity == key })
 		if index < 0 {
-			return review, level, false
+			return review, level, 0, false
 		}
 		review.Findings, review.Regressions, all = review.Findings[index:index+1], nil, true
 	} else {
-		review.Findings = standingFindings(record)
+		review.Findings, ignored = withoutIgnored(standingFindings(record))
 	}
 	if !levelSet {
 		level, _ = diagnostics.ParseStrictness(record.Review.Strictness)
@@ -140,7 +150,18 @@ func briefReview(record reviewapp.Record, key string, level diagnostics.Strictne
 	if all {
 		level = diagnostics.StrictnessAll
 	}
-	return review, level, true
+	return review, level, ignored, true
+}
+
+// withoutIgnored are the findings you did not ignore, and how many you did.
+func withoutIgnored(findings []reviewapp.Finding) ([]reviewapp.Finding, int) {
+	kept := []reviewapp.Finding{}
+	for _, finding := range findings {
+		if !finding.Ignored {
+			kept = append(kept, finding)
+		}
+	}
+	return kept, len(findings) - len(kept)
 }
 
 // serviceBrief is the brief of the saved review recordID for the terminal app
@@ -159,12 +180,12 @@ func serviceBrief(ctx context.Context, checkout, recordID, finding string) (stri
 	if !ok {
 		return "", fmt.Errorf("no saved review %q is in this repository's review history", recordID)
 	}
-	review, level, ok := briefReview(record, finding, diagnostics.StrictnessStandard, false, false)
+	review, level, ignored, ok := briefReview(record, finding, diagnostics.StrictnessStandard, false, false, storedIgnores(ctx, checkout))
 	if !ok {
 		return "", fmt.Errorf("review %s has no finding %q", record.ID, finding)
 	}
 	var out bytes.Buffer
-	if err := writeBrief(ctx, checkout, repo, review, level, false, &out, io.Discard); err != nil {
+	if err := writeBrief(ctx, checkout, repo, review, level, ignored, false, &out, io.Discard); err != nil {
 		return "", errors.New("the brief could not be written")
 	}
 	return out.String(), nil
@@ -187,11 +208,12 @@ func standingFindings(record reviewapp.Record) []reviewapp.Finding {
 }
 
 // writeBrief prints review as a brief, with excerpts read from the checkout's
-// objects and the checks of its head commit.
-func writeBrief(ctx context.Context, checkout string, repo repositorySetup, review reviewapp.Review, level diagnostics.Strictness, unmasked bool, stdout, stderr io.Writer) error {
+// objects and the checks of its head commit; ignored counts the findings you
+// ignored that review leaves out.
+func writeBrief(ctx context.Context, checkout string, repo repositorySetup, review reviewapp.Review, level diagnostics.Strictness, ignored int, unmasked bool, stdout, stderr io.Writer) error {
 	checks := &briefChecks{checkout: checkout, head: review.Head, covering: map[string][]brief.Check{}}
 	defer checks.close()
-	options := brief.Options{Repository: briefRepositoryName(repo), Strictness: level, Source: briefSource{checkout}, Unmasked: unmasked, Checks: checks}
+	options := brief.Options{Repository: briefRepositoryName(repo), Strictness: level, Source: briefSource{checkout}, Unmasked: unmasked, Checks: checks, Ignored: ignored}
 	if !unmasked {
 		options.Masker = briefMasker(stderr)
 	}
@@ -300,7 +322,7 @@ func writeHeadTree(ctx context.Context, checkout, head string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	objects, store, err := openCheckoutObjectStore(objectsPath, commit.Algorithm())
+	objects, store, err := openCheckoutObjectStore(ctx, objectsPath, commit.Algorithm())
 	if err != nil {
 		return "", err
 	}

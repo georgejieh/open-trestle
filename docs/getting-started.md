@@ -35,9 +35,9 @@ shows you anything it fills in before you agree to it.
 
 You need three things.
 
-1. A Git checkout with committed changes. Only committed work is reviewed, and
-   uncommitted edits are ignored. The review compares exactly two commits and
-   never fetches. By default, the base is the merge base of your default branch
+1. A Git checkout with committed changes. A review compares exactly two
+   commits and never fetches; `trestle review --uncommitted` reviews your
+   uncommitted edits instead. By default, the base is the merge base of your default branch
    and `HEAD`, which is the commit a pull request is compared against.
 2. Somewhere to run two models. One model looks for problems, and a different
    model double-checks them. You can use any of these:
@@ -486,7 +486,7 @@ verified: independent verifier (distinct_provider): 3 of 3 candidates from 3 rev
 file: a.go modified +1 -1; changed function Changed
 missing verification: no test file references the changed function Changed (a.go)
 confirmed findings (ranked): 1
-finding: error Zero-valued caller now panics
+finding: high Zero-valued caller now panics
 rank: 1
 source: a.go:2-2
 key: F-3f9a2c71b0d4
@@ -574,9 +574,11 @@ it sends anything.
 - `--branch` and `--last-commit` pick the kind yourself. `--base REF` and
   `--head REF` pick exact commits, and with `--head REF` alone the base is the
   newest commit that REF shares with the default branch.
-- When you have uncommitted changes or untracked files, the review says that
-  they are not included and that committing them will include them. It writes
-  nothing into your repository and does not fetch.
+- When you have uncommitted changes or untracked files, the review leaves them
+  out and says that `--uncommitted` reviews them. `--uncommitted` reviews your
+  staged, unstaged and untracked changes against `HEAD`, and `--staged` only
+  the staged ones. Either way it writes nothing into your repository and does
+  not fetch.
 - The result goes to standard output in the setup's text format, or as JSON,
   SARIF or a pull request summary with `--format`. Every other line goes to
   standard error. [`trestle review`](commands.md#trestle-review) lists the

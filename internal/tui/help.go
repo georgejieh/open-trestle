@@ -38,8 +38,10 @@ var screenKeys = map[screenID][]key{
 		{"c", "copy the suggested fix"},
 		{"b", "copy the finding as a brief for a coding agent"},
 		{"B", "copy the whole review as a brief"},
+		{"i", "ignore the finding in later reviews, with a reason, or reopen it"},
 		{"t", "show or hide the model-written test"},
 		{"v", "list standard, serious or all findings"},
+		{"/", "list every action; type to filter, enter runs one"},
 		{"esc", "go back"},
 	},
 	screenDoctor: {

@@ -9,8 +9,8 @@ import (
 	"sync"
 	"unicode"
 
-	"github.com/georgejieh/open-trestle/diagnostics"
 	"github.com/georgejieh/open-trestle/internal/reviewapp"
+	"github.com/georgejieh/open-trestle/localreview"
 )
 
 // Reviews for the terminal app and the local web UI run the same path as
@@ -49,6 +49,7 @@ func serviceReview(ctx context.Context, checkout string, request reviewapp.Revie
 	options.format, options.checks, options.noChecks, options.modelChecks, options.note = "json", request.Checks == "run", request.Checks == "skip", request.ModelChecks, note
 	var document bytes.Buffer
 	latest := runLatestChange(ctx, latestReviewPrinter(ctx, notices, checkout), repo, options, &document, notices)
+	latest.uncommitted.remove()
 	result := reviewapp.Result{Code: latest.code, RecordID: latest.recordID}
 	if latest.outcome.view == nil {
 		notices.flush()
@@ -71,6 +72,10 @@ func reviewKindOptions(request reviewapp.ReviewRequest) (latestReviewOptions, st
 		options.branch = true
 	case reviewKindLastCommit:
 		options.lastCommit = true
+	case reviewKindUncommitted:
+		options.uncommitted = true
+	case reviewKindStaged:
+		options.staged = true
 	case reviewKindCommits:
 		options.base, options.head = strings.TrimSpace(request.Base), strings.TrimSpace(request.Head)
 		if options.base == "" {
@@ -94,14 +99,26 @@ func appReview(view *reviewView, base, head string) *reviewapp.Review {
 	for _, member := range view.unfinished {
 		out.Unfinished = append(out.Unfinished, member.member+": "+member.text)
 	}
+	if walk := view.walkthrough; walk != nil {
+		for _, file := range walk.Files {
+			if file.ExcludedBy != "" {
+				out.Excluded = append(out.Excluded, reviewapp.ExcludedFile{Path: reviewViewText(file.Path), Glob: reviewViewText(file.ExcludedBy)})
+			}
+		}
+		out.ExcludedNotListed = walk.FilesExcluded - len(out.Excluded)
+	}
 	for _, group := range view.ranked {
 		finding := group.Finding
 		item := reviewapp.Finding{
-			Rank: group.Rank, Identity: finding.Identity, Key: view.keys[finding.Identity], Severity: appSeverity(finding.Severity),
+			Rank: group.Rank, Identity: finding.Identity, Key: view.keys[finding.Identity], Severity: appSeverity(finding),
 			Title: reviewViewText(finding.Title), Claim: appText(finding.Claim), Category: finding.Category, Fix: appText(finding.Fix),
 			Path: reviewViewText(finding.Path), Side: finding.Side.String(), StartLine: finding.StartLine, EndLine: finding.EndLine, HeadLine: finding.HeadLine,
 			PreExisting: group.PreExisting(), UnprovenOrigin: group.UnprovenOrigin(), Blocking: group.Blocking(), Reviewers: group.OriginLabels(),
 			Finders: view.finders(group), Evidence: finding.EvidenceIDs,
+		}
+		item.IgnoreReason, item.Ignored = view.ignored[finding.Identity]
+		if !item.Ignored {
+			item.ResemblesIgnored = view.resembles[finding.Identity]
 		}
 		for _, other := range group.AlsoReportedAs() {
 			item.AlsoReportedAs = append(item.AlsoReportedAs, reviewViewText(other.Title))
@@ -135,18 +152,11 @@ func appText(text string) string {
 	return out.String()
 }
 
-// appSeverity names a finding's severity. Diagnostics keep high and
-// critical as one level, so "high" covers both.
-func appSeverity(severity diagnostics.Severity) string {
-	switch severity {
-	case diagnostics.SeverityError:
-		return "high"
-	case diagnostics.SeverityWarning:
-		return "medium"
-	case diagnostics.SeverityInformation:
-		return "low"
-	}
-	return "hint"
+// appSeverity names a finding's review severity: critical, high, medium or
+// low. A finding of a diagnostic set that records none shows the level its
+// diagnostic severity derives (localreview.ReportFinding.Level).
+func appSeverity(finding localreview.ReportFinding) string {
+	return string(finding.Level())
 }
 
 // noticeWriter turns the lines a review prints into notice events.

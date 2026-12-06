@@ -18,8 +18,9 @@ import (
 // `trestle codebase` describes the structure of a commit of the checkout in
 // the current directory: its modules and their packages, the imports
 // between them with levels and cycles, the imports that cross a boundary
-// their language defines, its generated, vendored and ignored areas, and
-// its owners. It reads the commit through the repository index
+// their language defines, its generated, vendored and ignored areas, its
+// owners, its features and its public API. It reads the commit through the
+// repository index
 // from the Git object store, never from the working tree, and runs nothing.
 
 const codebaseContract = "open-trestle/codebase"
@@ -32,7 +33,7 @@ type codebaseReport struct {
 }
 
 func writeCodebaseUsage(w io.Writer) {
-	fmt.Fprintln(w, "usage: trestle codebase [--commit REF] [--format text|json] [--directory PATH]   (modules, the imports between them, generated, vendored and ignored areas, and owners; see docs/codebase.md)")
+	fmt.Fprintln(w, "usage: trestle codebase [--commit REF] [--format text|json] [--directory PATH]   (modules, the imports between them, generated, vendored and ignored areas, owners, features and public API; see docs/codebase.md)")
 }
 
 func runCodebase(ctx context.Context, args []string, stdout, stderr io.Writer) int {
@@ -104,6 +105,9 @@ func writeCodebaseText(p outPrinter, m repoarch.Map) {
 	p.aside("From the repository index; nothing was run.")
 	if !m.Complete {
 		p.note(p.style.markOf(healthAttention), "Incomplete: "+strings.Join(m.Incomplete, ", ")+". See docs/codebase.md.")
+	}
+	if len(m.FeaturesIncomplete) > 0 {
+		p.note(p.style.markOf(healthAttention), "Features incomplete: "+strings.Join(m.FeaturesIncomplete, ", ")+". See docs/codebase.md.")
 	}
 
 	p.sayVerbatim("")
@@ -177,6 +181,24 @@ func writeCodebaseText(p outPrinter, m repoarch.Map) {
 	}
 
 	p.sayVerbatim("")
+	p.heading(fmt.Sprintf("Features (%d)", len(m.Features)))
+	for _, f := range m.Features {
+		line("  " + codebaseFeature(f))
+	}
+	if len(m.Features) == 0 {
+		line("  none")
+	}
+
+	p.sayVerbatim("")
+	p.heading(fmt.Sprintf("Public API (%d)", len(m.PublicAPI)))
+	for _, s := range m.PublicAPI {
+		line(fmt.Sprintf("  %s (%s) at %s:%d, %s", codebaseText(s.Name.Untrusted()), s.Kind, codebaseText(s.At.Path), s.At.Line, codebaseAPIReason(s)))
+	}
+	if len(m.PublicAPI) == 0 {
+		line("  none")
+	}
+
+	p.sayVerbatim("")
 	p.heading("Owners")
 	if m.Owners.File == "" {
 		line("  no CODEOWNERS file")
@@ -190,6 +212,43 @@ func writeCodebaseText(p outPrinter, m repoarch.Map) {
 		}
 		line(fmt.Sprintf("  line %d: %s %s", rule.Line, codebaseText(rule.Pattern.Untrusted()), owners))
 	}
+}
+
+// codebaseFeature is a feature as one line: its kind, method and name, its
+// framework and where it is.
+func codebaseFeature(f repoarch.Feature) string {
+	parts := []string{string(f.Kind)}
+	if !f.Method.Empty() {
+		parts = append(parts, codebaseText(f.Method.Untrusted()))
+	}
+	switch {
+	case f.Dynamic:
+		parts = append(parts, "(name built at run time)")
+	case !f.Name.Empty():
+		parts = append(parts, codebaseText(f.Name.Untrusted()))
+	}
+	framework := f.Framework
+	if f.FromPath {
+		framework += " by path"
+	}
+	return fmt.Sprintf("%s: %s, %s:%d", strings.Join(parts, " "), framework, codebaseText(f.At.Path), f.At.Line)
+}
+
+// codebaseAPIReason says why a definition is public API: the rule that
+// declares it and the modules that use it.
+func codebaseAPIReason(s repoarch.APISymbol) string {
+	var reasons []string
+	if s.Declared != "" {
+		reasons = append(reasons, s.Declared)
+	}
+	if s.Users > 0 {
+		used := "used from " + codebaseList(s.UsedBy)
+		if s.Users > len(s.UsedBy) {
+			used += fmt.Sprintf(" and %d more", s.Users-len(s.UsedBy))
+		}
+		reasons = append(reasons, used)
+	}
+	return strings.Join(reasons, "; ")
 }
 
 // codebaseText is repository text as a terminal may show it: as written

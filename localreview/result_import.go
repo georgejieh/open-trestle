@@ -128,7 +128,16 @@ func parseCompletedResult(encoded []byte, observe bool) (Result, error) {
 	})) {
 		return Result{}, ErrInvalidResult
 	}
-	if wire.TokenUsage != nil && !validCompletedTokenUsage(*wire.TokenUsage, wire.UsageKnown) || !wire.ReviewConfig.valid() {
+	if wire.TokenUsage != nil && !validCompletedTokenUsage(*wire.TokenUsage, wire.UsageKnown) || !wire.ReviewConfig.valid() ||
+		wire.DependencyAdvisories != nil && (wire.Version != tokenUsageResultVersion || !wire.DependencyAdvisories.valid()) {
+		return Result{}, ErrInvalidResult
+	}
+	// An ignored_findings list names ranked findings; it never relaxes the
+	// disposition checked above, so a result whose disposition it relaxed is
+	// refused.
+	if wire.Ignored != nil && (wire.Version != tokenUsageResultVersion || !wire.Ignored.valid(func(id string) bool {
+		return slices.ContainsFunc(wire.Rank, func(entry rankWire) bool { return entry.FindingIdentity == id })
+	})) {
 		return Result{}, ErrInvalidResult
 	}
 	ids := make(map[string]bool, len(wire.CandidateIDs))

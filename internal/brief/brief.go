@@ -67,6 +67,9 @@ type Options struct {
 	// Checks finds the checks of each finding's file; without one none is
 	// found.
 	Checks Checks
+	// Ignored counts the findings you ignored that the caller left out of
+	// the review; the brief says so.
+	Ignored int
 }
 
 const rules = `Rules for the agent:
@@ -85,6 +88,7 @@ func Render(ctx context.Context, review reviewapp.Review, options Options) []byt
 		out.WriteString("# Open Trestle review: no findings to address\n")
 		out.WriteString(commitLine(review, options.Repository))
 		out.WriteString(regressionSection(review.Regressions))
+		out.WriteString(ignoredNote(options.Ignored))
 		return out.Bytes()
 	}
 	listed, hidden := Listed(review.Findings, options.Strictness)
@@ -104,6 +108,7 @@ func Render(ctx context.Context, review reviewapp.Review, options Options) []byt
 		}
 		tail = fmt.Sprintf("\n%d more finding%s %s not listed; `trestle brief --all` lists every finding.\n", hidden, plural(hidden), verb)
 	}
+	tail += ignoredNote(options.Ignored)
 	summaries := make([]string, len(listed))
 	after := make([]int, len(listed)+1)
 	for index := len(listed) - 1; index >= 0; index-- {
@@ -135,6 +140,18 @@ func Render(ctx context.Context, review reviewapp.Review, options Options) []byt
 	return out.Bytes()
 }
 
+// ignoredNote says how many findings you ignored the brief leaves out, or
+// is empty.
+func ignoredNote(count int) string {
+	switch count {
+	case 0:
+		return ""
+	case 1:
+		return "\n1 finding you ignored is left out; `trestle findings` lists it.\n"
+	}
+	return fmt.Sprintf("\n%d findings you ignored are left out; `trestle findings` lists them.\n", count)
+}
+
 // regressionSection lists the tests that passed on the base commit and fail on
 // the head commit when the review ran the repository's checks, or is empty
 // when there are none. Check and test names are repository text, so they are
@@ -151,9 +168,9 @@ func regressionSection(regressions []reviewapp.Regression) string {
 }
 
 // Listed are the findings a brief lists, in rank order, and the number it
-// leaves out, by level as text output does: every finding at all, the high
-// and medium ones at serious, and at standard those or, when there is none,
-// the first localreview.MaxLowerSeverityShown.
+// leaves out, by level as text output does: every finding at all, the
+// critical, high and medium ones at serious, and at standard those or, when
+// there is none, the first localreview.MaxLowerSeverityShown.
 func Listed(findings []reviewapp.Finding, level diagnostics.Strictness) ([]reviewapp.Finding, int) {
 	lowerOnly := level == diagnostics.StrictnessStandard
 	for _, finding := range findings {
@@ -174,7 +191,7 @@ func Listed(findings []reviewapp.Finding, level diagnostics.Strictness) ([]revie
 }
 
 func shownByDefault(finding reviewapp.Finding) bool {
-	return finding.Severity == "high" || finding.Severity == "medium"
+	return finding.Severity == "critical" || finding.Severity == "high" || finding.Severity == "medium"
 }
 
 // commitLine names the repository, the branch and the two commits.
@@ -212,6 +229,9 @@ func heading(finding reviewapp.Finding) string {
 func findingSection(ctx context.Context, finding reviewapp.Finding, head string, code *excerpt, checks Checks, kept []reviewapp.ModelCheck) string {
 	first := "## " + heading(finding) + "\n" + where(finding) + "\n" + quoted(finding.Claim)
 	blocks := []string{first}
+	if finding.Ignored {
+		blocks = append(blocks, "You ignored this finding, so later reviews never block on it. Your reason:\n"+quoted(finding.IgnoreReason))
+	}
 	switch {
 	case code == nil:
 	case code.missing:

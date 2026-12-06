@@ -340,4 +340,6 @@
 268:5-268:32 source="super" name="Ledger" in "report"
 269:5-269:42 source="crate::storage::backend" name="Backend" in "report"
 326:5-326:18 source="super" name="*" in "tests"
+# entry points
+347:1-356:2 program_main language in "main"
 # gaps

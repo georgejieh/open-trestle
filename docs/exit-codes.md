@@ -18,7 +18,7 @@ the saved setup, and returns its code.
 | --- | --- |
 | `0` | Never by default, even when the review finds nothing, because a completed review is not a clearance. Only an [exit-code policy](#exit-code-policy) returns `0`. |
 | `4` | The result is blocked: a confirmed medium, high or critical finding, a test regression the [repository checks](repository-checks.md) proved (also when the model review failed), or a policy or resource refusal (a provider refused the request, a limit was reached, or a spending limit stopped the review). |
-| `3` | The result is inconclusive: only low-severity or pre-existing findings (advisory), no candidates, incomplete coverage, an unsupported source, or a canceled review. For `trestle review` alone, also when nothing was sent because there is no setup (run `trestle init`), no earlier commit to compare with, or no API key (run `trestle keys set NAME`). |
+| `3` | The result is inconclusive: only low-severity or pre-existing findings, or findings you [ignored](review-state.md#ignoring-a-finding) (advisory), no candidates, incomplete coverage, an unsupported source, or a canceled review. For `trestle review` alone, also when nothing was sent because there is no setup (run `trestle init`), no earlier commit to compare with, or no API key (run `trestle keys set NAME`). |
 | `2` | Invalid usage, for example an unknown `--format` or a `--base` that is not a commit. For `trestle review`, also an invalid [review config](config.md), or one that lists `checks`; nothing is sent. |
 | `1` | The run failed (for example, a model reply could not be accepted or a provider failed temporarily), or the result could not be written. |
 
@@ -33,13 +33,13 @@ refused, or when the repository checks proved a test regression. See
 
 `--exit-code-policy` changes only the process exit status. The result, its
 `status`, its `ci_disposition` and `comprehensive_clearance: false` are the same
-under every policy, so exit `0` is only a pipeline decision.
+under every policy, so exit `0` is only a decision about the CI step.
 
 | Policy | Exit `0` when | Otherwise |
 | --- | --- | --- |
 | `default` (when the flag is absent) | never | `4`, `3`, `2` or `1` as above |
-| `findings` | the run succeeded, no verified finding that is not pre-existing has high or critical severity, and there is no check regression | the default code |
-| `strict` | the run succeeded with status `no_candidates` (nothing proposed, or every proposal rejected) and no check regression | the default code, so any verified finding or check regression fails the step |
+| `findings` | the run succeeded, no verified finding that is not pre-existing or ignored has high or critical severity, and there is no check regression | the default code |
+| `strict` | the run succeeded with status `no_candidates` (nothing proposed, or every proposal rejected), or with findings you all ignored, and no check regression | the default code, so any other verified finding or check regression fails the step |
 | `always-zero` | a valid result was written, including a refused or failed run (for a review set, the general review must have succeeded) | `1` if the result could not be written, `2` for invalid usage |
 
 Under `findings`, a run with no candidates, with only medium or low findings, or
@@ -95,11 +95,13 @@ The first review inside `trestle init` uses these codes, not the table for
 | --- | --- |
 | `trestle keys`, `list` | `0`; `1` when the credential folder cannot be found. |
 | `trestle keys set` | `0` saved; `4` OpenRouter refused the key, nothing saved; `2` no usable key was given or the name is not an `OPEN_TRESTLE_PROVIDER_` variable; `1` hidden input is unavailable, or the key could not be saved. |
+| `trestle agent install`, `remove` | `0` written, printed, removed or nothing to change, also when you answered no or a changed file was left; `2` a usage error, no Git checkout where one is needed, or no terminal to confirm and no `--yes`; `1` a file cannot be read, written or removed. |
 | `trestle keys remove` | `0`; `2` for a bad name; `1` when the key could not be removed. |
 | `trestle usage`, `set`, `clear` | `0`; `2` for a bad flag or value; `1` when the usage folder cannot be found or used. |
 | `trestle doctor` | `0` when nothing needs fixing (rows marked `…` or `–` do not count); `1` when a row is marked `✗`; `2` for a bad flag. |
 | `trestle status` | `0` with a usable setup, also when a row needs action; `1` outside a Git checkout or without a usable setup; `2` for a bad flag. |
 | `trestle state` | `0`; `1` when `findings.json` cannot be read or the state folder cannot be found; `2` outside a Git checkout or for an argument; `3` without a setup; `4` with a setup that cannot be used. |
+| `trestle findings` | `0`; `1` when `findings.json` cannot be read or written, or the secret scanner is not installed; `2` for a usage error, outside a Git checkout, a key no tracked finding has, a finding on removed lines, a finding whose last review did not record its lines, or reopening a finding that is not ignored; `3` without a setup; `4` with a setup that cannot be used. |
 | `trestle` | In a terminal, `0` after you quit the terminal app, and `1` when it cannot run. Without a terminal, `2`, with the usage on standard error. |
 | `--help`, `-h`, `help` | `0`, usage on standard output. |
 | `trestle COMMAND --help` | `0`, that command's usage on standard output. |
@@ -113,6 +115,7 @@ The first review inside `trestle init` uses these codes, not the table for
 | --- | --- |
 | `trestle config check` | `0` for a valid config or none; `2` for an invalid config, one that lists `checks`, or a bad usage; `1` when the file cannot be read. See [the review config](config.md#trestle-config-check). |
 | `trestle checks on`, `off`, `status` | `0`; `2` for a bad usage or when the folder is not inside a Git checkout; `3` when the repository has no setup yet; `4` when the answer could not be saved. |
+| `trestle checks advisories update` | `0` when every database was downloaded, nothing needed downloading, or you answered no; `1` when a download failed or the checkout's files or the database folder could not be read; `2` for a bad usage, when the folder is not inside a Git checkout, or when it needs your confirmation and has no terminal and no `--yes`. |
 | `trestle index build`, `status`, `query` | `0`; `1` for a failure; `2` for a bad usage or a `--commit` that does not resolve. |
 | `trestle profile`, `trestle codebase` | The same as `trestle index`. |
 | `trestle build-info` | `0`; `1` when the build identity cannot be written; `2` for a bad usage. |

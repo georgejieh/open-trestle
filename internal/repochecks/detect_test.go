@@ -2,10 +2,13 @@ package repochecks
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"testing"
+
+	"github.com/georgejieh/open-trestle/internal/checksandbox"
 )
 
 func writeTree(t *testing.T, files map[string]string) string {
@@ -56,7 +59,7 @@ func TestDetectGoVendoredModule(t *testing.T) {
 	if len(checks) != 2 || !checks[0].Vendored {
 		t.Fatalf("checks %+v", checks)
 	}
-	machine := host{home: t.TempDir(), getenv: func(string) string { return "" }, lookPath: func(string) (string, error) { return filepath.Join(root, "go"), nil }}
+	machine := host{homes: []string{t.TempDir()}, getenv: func(string) string { return "" }, lookPath: func(string) (string, error) { return filepath.Join(root, "go"), nil }}
 	for _, vendored := range []bool{true, false} {
 		_, chain, err := machine.resolve(Check{Tool: "go", Stack: "go", Vendored: vendored})
 		if err != nil || slices.Contains(chain.env, "GOFLAGS=-mod=mod") == vendored {
@@ -186,7 +189,7 @@ func TestResolvePutsTheGoCommandBeforeAGoLinter(t *testing.T) {
 		os.MkdirAll(filepath.Dir(program), 0o755)
 		os.WriteFile(program, nil, 0o755)
 	}
-	machine := host{home: t.TempDir(), getenv: func(string) string { return "" }, lookPath: func(name string) (string, error) { return programs[name], nil }}
+	machine := host{homes: []string{t.TempDir()}, getenv: func(string) string { return "" }, lookPath: func(name string) (string, error) { return programs[name], nil }}
 	program, chain, err := machine.resolve(Check{Tool: "staticcheck", Stack: "go"})
 	if err != nil || program != "staticcheck" || !slices.Equal(chain.path, []string{filepath.Dir(programs["go"]), filepath.Dir(programs["staticcheck"])}) ||
 		!slices.Equal(chain.readOnly, []string{filepath.Join(root, "sdk", "go"), filepath.Join(root, "tools")}) {
@@ -212,7 +215,7 @@ func TestResolveRunsALinkedLauncherFromItsOwnFolder(t *testing.T) {
 	if err := os.Symlink("../lib/node_modules/npm/bin/npm-cli.js", launcher); err != nil {
 		t.Fatal(err)
 	}
-	machine := host{home: t.TempDir(), getenv: func(string) string { return "" }, lookPath: func(string) (string, error) { return launcher, nil }}
+	machine := host{homes: []string{t.TempDir()}, getenv: func(string) string { return "" }, lookPath: func(string) (string, error) { return launcher, nil }}
 	program, chain, err := machine.resolve(Check{Tool: "npm", Stack: "node"})
 	if err != nil {
 		t.Fatal(err)
@@ -224,7 +227,7 @@ func TestResolveRunsALinkedLauncherFromItsOwnFolder(t *testing.T) {
 }
 
 func TestResolveNeverShowsTheHomeFolder(t *testing.T) {
-	home := t.TempDir()
+	home := resolvedTempDir(t)
 	for _, located := range []string{filepath.Join(home, ".local", "bin", "node"), filepath.Join(home, "bin", "node")} {
 		if err := os.MkdirAll(filepath.Dir(located), 0o755); err != nil {
 			t.Fatal(err)
@@ -232,7 +235,7 @@ func TestResolveNeverShowsTheHomeFolder(t *testing.T) {
 		if err := os.WriteFile(located, nil, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		machine := host{home: home, getenv: func(string) string { return "" }, lookPath: func(string) (string, error) { return located, nil }}
+		machine := host{homes: []string{home}, getenv: func(string) string { return "" }, lookPath: func(string) (string, error) { return located, nil }}
 		_, chain, err := machine.resolve(Check{Tool: "node", Stack: "node"})
 		if err != nil {
 			t.Fatal(err)
@@ -244,8 +247,149 @@ func TestResolveNeverShowsTheHomeFolder(t *testing.T) {
 	deep := filepath.Join(home, "sdk", "go1.26", "bin", "go")
 	os.MkdirAll(filepath.Dir(deep), 0o755)
 	os.WriteFile(deep, nil, 0o755)
-	machine := host{home: home, getenv: func(string) string { return "" }, lookPath: func(string) (string, error) { return deep, nil }}
+	machine := host{homes: []string{home}, getenv: func(string) string { return "" }, lookPath: func(string) (string, error) { return deep, nil }}
 	if _, chain, _ := machine.resolve(Check{Tool: "go", Stack: "go"}); !slices.Equal(chain.readOnly, []string{filepath.Join(home, "sdk", "go1.26")}) {
 		t.Fatalf("read-only %v", chain.readOnly)
 	}
+}
+
+// A tool in the home folder's bin folder, found through a link to the
+// home folder or with the home folder named through one, shows only that
+// bin folder: once on Windows, and at each path it was found at elsewhere.
+func TestResolveNeverShowsTheHomeFolderThroughALink(t *testing.T) {
+	link, target := linkedFolder(t)
+	for _, spellings := range [][2]string{{link, target}, {target, link}} {
+		home, alias := spellings[0], spellings[1]
+		requireOnlyBin(t, home, filepath.Join(alias, "bin", "node"))
+	}
+}
+
+func TestResolveNeverShowsTheHomeFolderUnderItsShortName(t *testing.T) {
+	short, long := shortAndLongNames(t)
+	for _, spellings := range [][2]string{{short, long}, {long, short}} {
+		home, alias := spellings[0], spellings[1]
+		requireOnlyBin(t, home, filepath.Join(alias, "bin", "node"))
+	}
+}
+
+// A tool in a bin folder inside a folder directly inside the home folder
+// shows only that bin folder, whichever spelling either is found under.
+func TestResolveShowsOnlyTheBinFolderOfADirectChildThroughALink(t *testing.T) {
+	link, target := linkedFolder(t)
+	for _, spellings := range [][2]string{{link, target}, {target, link}} {
+		home, alias := spellings[0], spellings[1]
+		requireOnlyBin(t, home, filepath.Join(alias, ".local", "bin", "node"))
+	}
+}
+
+// A toolchain reached through a link is shown at both paths outside
+// Windows, since a link inside it may name either, and once on Windows.
+func TestResolveKeepsEachPathOfALinkedToolchain(t *testing.T) {
+	link, target := linkedFolder(t)
+	located := filepath.Join(link, "bin", "node")
+	writeProgram(t, located)
+	machine := host{homes: []string{t.TempDir()}, getenv: func(string) string { return "" }, lookPath: func(string) (string, error) { return located, nil }}
+	_, chain, err := machine.resolve(Check{Tool: "node", Stack: "node"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{link, target}
+	if runtime.GOOS == "windows" {
+		want = want[:1]
+	}
+	if !slices.Equal(chain.readOnly, want) {
+		t.Fatalf("read-only %v, want %v", chain.readOnly, want)
+	}
+}
+
+// requireOnlyBin resolves the tool at located with the home folder home
+// and fails unless what is shown is the tool's bin folder, first at the
+// path it was found at, and on Windows only there.
+func requireOnlyBin(t *testing.T, home, located string) {
+	t.Helper()
+	writeProgram(t, located)
+	machine := host{homes: []string{home}, getenv: func(string) string { return "" }, lookPath: func(string) (string, error) { return located, nil }}
+	_, chain, err := machine.resolve(Check{Tool: "node", Stack: "node"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Dir(located)
+	if len(chain.readOnly) == 0 || chain.readOnly[0] != bin || runtime.GOOS == "windows" && len(chain.readOnly) != 1 {
+		t.Fatalf("home %s: read-only %v, want only %s", home, chain.readOnly, bin)
+	}
+	for _, shown := range chain.readOnly {
+		if !sameFolderForTest(t, shown, bin) {
+			t.Fatalf("home %s: read-only %v shows %s, which is not %s", home, chain.readOnly, shown, bin)
+		}
+	}
+}
+
+func writeProgram(t *testing.T, path string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, nil, 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func sameFolderForTest(t *testing.T, a, b string) bool {
+	t.Helper()
+	forward, err := checksandbox.Encloses(a, b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, err := checksandbox.Encloses(b, a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return forward && back
+}
+
+// linkedFolder returns a new folder, target, and a link to it in another
+// folder: a junction on Windows, which needs no privilege, and a symbolic
+// link elsewhere.
+func linkedFolder(t *testing.T) (string, string) {
+	t.Helper()
+	target, link := filepath.Join(resolvedTempDir(t), "target"), filepath.Join(resolvedTempDir(t), "link")
+	if err := os.Mkdir(target, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS == "windows" {
+		if output, err := exec.Command("cmd", "/c", "mklink", "/J", link, target).CombinedOutput(); err != nil {
+			t.Fatalf("mklink: %v\n%s", err, output)
+		}
+	} else if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	return link, target
+}
+
+// shortAndLongNames returns the short and long names of a new folder, and
+// skips where there is no short name: outside Windows, or on a volume or
+// temporary folder without one.
+func shortAndLongNames(t *testing.T) (string, string) {
+	t.Helper()
+	if runtime.GOOS != "windows" {
+		t.Skip("short names are a Windows feature")
+	}
+	folder := t.TempDir()
+	long, err := filepath.EvalSymlinks(folder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if long == folder {
+		t.Skip("the temporary folder has no short name here")
+	}
+	return folder, long
+}
+
+func resolvedTempDir(t *testing.T) string {
+	t.Helper()
+	folder, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return folder
 }

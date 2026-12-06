@@ -131,6 +131,89 @@ func reaches(i repoindex.ResolvedImport, b Breach, modules []repoindex.GoModule)
 	return false
 }
 
+// How a change touches a feature.
+const (
+	FeatureAdded   = "added"
+	FeatureChanged = "changed"
+	FeatureRemoved = "removed"
+)
+
+// TouchedFeature is a feature of a file a change adds, edits, moves or
+// deletes. Feature is the head's feature, or the base's for a removed one.
+type TouchedFeature struct {
+	Change  string  `json:"change"`
+	Feature Feature `json:"feature"`
+}
+
+// featureKey identifies a feature within its file.
+type featureKey struct {
+	kind         syntaxanalysis.EntryKind
+	framework    string
+	method, name string
+	dynamic      bool
+}
+
+func keyOf(f Feature) featureKey {
+	return featureKey{f.Kind, f.Framework, f.Method.Untrusted(), f.Name.Untrusted(), f.Dynamic}
+}
+
+// TouchedFeatures returns the features of the files a change touches, from
+// the maps of its base and head. Each head feature of a changed head file is
+// added when the file's base version has no feature of the same kind,
+// framework, method and name, and changed when it has one; then each
+// feature of a changed base file that the head version lacks is removed,
+// as is every feature of a file the change deletes. Added and changed
+// features are in the head map's order, removed ones in the base map's. At
+// most limit are returned; the second result counts the rest. A map whose
+// FeaturesIncomplete is not empty may lack features a change touches.
+func TouchedFeatures(base, head Map, changes []repoindex.Change, limit int) ([]TouchedFeature, int) {
+	basePathOf, headPathOf := map[string]string{}, map[string]string{}
+	for _, c := range changes {
+		if c.Path != "" {
+			basePathOf[c.Path] = c.BasePath
+		}
+		if c.BasePath != "" {
+			headPathOf[c.BasePath] = c.Path
+		}
+	}
+	keys := func(m Map, files map[string]string) map[string]map[featureKey]bool {
+		out := map[string]map[featureKey]bool{}
+		for _, f := range m.Features {
+			if _, ok := files[f.At.Path]; ok {
+				if out[f.At.Path] == nil {
+					out[f.At.Path] = map[featureKey]bool{}
+				}
+				out[f.At.Path][keyOf(f)] = true
+			}
+		}
+		return out
+	}
+	baseKeys, headKeys := keys(base, headPathOf), keys(head, basePathOf)
+	out := []TouchedFeature{}
+	for _, f := range head.Features {
+		basePath, ok := basePathOf[f.At.Path]
+		if !ok {
+			continue
+		}
+		change := FeatureAdded
+		if baseKeys[basePath][keyOf(f)] {
+			change = FeatureChanged
+		}
+		out = append(out, TouchedFeature{Change: change, Feature: f})
+	}
+	for _, f := range base.Features {
+		headPath, ok := headPathOf[f.At.Path]
+		if ok && !headKeys[headPath][keyOf(f)] {
+			out = append(out, TouchedFeature{Change: FeatureRemoved, Feature: f})
+		}
+	}
+	limit = max(limit, 0)
+	if len(out) <= limit {
+		return out, 0
+	}
+	return out[:limit], len(out) - limit
+}
+
 // ModuleOf returns the root of the module of the map that holds a file, or
 // false for a file of a vendored or ignored area or of no listed module.
 func (m Map) ModuleOf(filePath string) (string, bool) {

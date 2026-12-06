@@ -157,7 +157,7 @@ Start the daemon with `launch_command`, with the operator and observer tokens in
 
 ### Submit the review
 
-Execute `review_command` only after you approve the use of your source, and with the operator token in its environment. This is the step where repository source goes to the model. It requests the review pipeline on the pinned commits: nine tasks over eight stage kinds, because source is acquired once for the base and once for the head.
+Execute `review_command` only after you approve the use of your source, and with the operator token in its environment. This is the step where repository source goes to the model. It requests the review of the pinned commits: nine tasks over eight stage kinds, because source is acquired once for the base and once for the head.
 
 This command enables no publication task and no forge credentials. The runtime still needs its secret scan helper next to the program, which bootstrap does not install.
 

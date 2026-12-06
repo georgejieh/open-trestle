@@ -233,9 +233,9 @@ instructions:
 	if err != nil {
 		t.Fatal(err)
 	}
-	for path, want := range map[string]bool{"docs/generated/a.md": true, "x/y.pb.go": true, "docs/a.md": false} {
-		if got := c.Excluded(path); got != want {
-			t.Errorf("Excluded(%q) = %t", path, got)
+	for path, want := range map[string]string{"docs/generated/a.md": "docs/generated/**", "x/y.pb.go": "**/*.pb.go", "docs/a.md": "", "docs/generated/package.json": ""} {
+		if got, ok := ExcludedBy(c.Paths.Exclude, path); got != want || ok != (want != "") {
+			t.Errorf("ExcludedBy(%q) = %q, %t", path, got, ok)
 		}
 	}
 	for path, want := range map[string][]string{

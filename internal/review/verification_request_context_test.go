@@ -120,6 +120,7 @@ func TestContextSourceOmissionCategoriesCoverCanonicalReasons(t *testing.T) {
 		ContextOmissionUnsupported:     {"analysis_removed_file", "analysis_unsupported_content", "analysis_empty_added_file", "analysis_no_changed_head_lines", "semantic_unsupported_language", "excluded_path", "non_text_content"},
 		ContextOmissionAnalysisFailure: {"semantic_parse_failure", "semantic_source_unavailable"},
 		ContextOmissionDuplicate:       {"semantic_duplicate_source"},
+		ContextOmissionConfigured:      {"path_filter"},
 	}
 	for want, reasons := range tests {
 		for _, reason := range reasons {

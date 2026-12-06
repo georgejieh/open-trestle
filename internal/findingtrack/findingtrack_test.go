@@ -1,9 +1,13 @@
 package findingtrack
 
 import (
+	"errors"
+	"maps"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/georgejieh/open-trestle/internal/reviewapp"
 )
 
 var (
@@ -12,6 +16,8 @@ var (
 	firstAt    = time.Date(2026, 11, 30, 10, 0, 0, 0, time.UTC)
 	secondAt   = firstAt.Add(time.Hour)
 	divide     = Declaration{Kind: "function", Name: "Divide"}
+	// divideLines is the hash of the lines the Divide findings cite.
+	divideLines = LinesHash([]string{"\treturn a / b"})
 )
 
 // The statements: the original, a paraphrase that shares more than half of
@@ -26,11 +32,11 @@ const (
 )
 
 func trackedDivide() Tracked {
-	return Tracked{Key: "F-aaaaaaaaaaaa", State: StateOpen, Severity: "high", Category: "correctness", Title: divideTitle, Claim: divideClaim, Path: "calc.go", Side: SideHead, StartLine: 10, EndLine: 12, Declaration: &divide, FirstSeen: Seen{At: firstAt, Commit: firstHead}, LastSeen: Seen{At: firstAt, Commit: firstHead}}
+	return Tracked{Key: "F-aaaaaaaaaaaa", State: StateOpen, Severity: "high", Category: "correctness", Title: divideTitle, Claim: divideClaim, Path: "calc.go", Side: SideHead, StartLine: 10, EndLine: 12, Declaration: &divide, LinesHash: divideLines, FirstSeen: Seen{At: firstAt, Commit: firstHead}, LastSeen: Seen{At: firstAt, Commit: firstHead}}
 }
 
 func reported(identity, title, claim string, start, end uint32) Finding {
-	return Finding{Identity: identity, Severity: "high", Category: "correctness", Title: title, Claim: claim, Path: "calc.go", Side: SideHead, StartLine: start, EndLine: end}
+	return Finding{Identity: identity, Severity: "high", Category: "correctness", Title: title, Claim: claim, Path: "calc.go", Side: SideHead, StartLine: start, EndLine: end, LinesHash: divideLines}
 }
 
 func TestTrackMatchesAFindingOnlyWhenItIsTheSameDefect(t *testing.T) {
@@ -78,13 +84,13 @@ func TestTrackMatchesAFindingOnlyWhenItIsTheSameDefect(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			stored := trackedDivide()
-			keys, updated := Track([]Tracked{stored}, Review{Repository: "app-0123456789abcdef", Head: secondHead, At: secondAt, Findings: test.findings, Locate: test.locate, Declaration: test.declared, Covered: func(Tracked, string) bool { return true }})
+			keys, updated, _ := Track([]Tracked{stored}, Review{Repository: "app-0123456789abcdef", Head: secondHead, At: secondAt, Findings: test.findings, Locate: test.locate, Declaration: test.declared, Covered: func(Tracked, string) bool { return true }})
 			if len(keys) != len(test.findings) {
 				t.Fatalf("keys %v for %d findings", keys, len(test.findings))
 			}
 			for _, finding := range test.findings {
 				key := keys[finding.Identity]
-				if (key == stored.Key) != (finding.Identity == test.matched) || !keyPattern.MatchString(key) {
+				if (key == stored.Key) != (finding.Identity == test.matched) || !reviewapp.ValidFindingKey(key) {
 					t.Fatalf("%s has key %q; the tracked key %s goes to %q", finding.Identity, key, stored.Key, test.matched)
 				}
 			}
@@ -107,12 +113,12 @@ func TestTrackMatchesAFindingOnlyWhenItIsTheSameDefect(t *testing.T) {
 // closed one that is reported again opens.
 func TestTrackClosesOnlyWhatTheReviewCovered(t *testing.T) {
 	stored := trackedDivide()
-	_, updated := Track([]Tracked{stored}, Review{Repository: "app", Head: secondHead, At: secondAt, Covered: func(Tracked, string) bool { return false }})
+	_, updated, _ := Track([]Tracked{stored}, Review{Repository: "app", Head: secondHead, At: secondAt, Covered: func(Tracked, string) bool { return false }})
 	if updated[0].State != StateOpen {
 		t.Fatalf("not covered: %+v", updated[0])
 	}
 	stored.State = StateNotReported
-	keys, updated := Track([]Tracked{stored}, Review{Repository: "app", Head: secondHead, At: secondAt, Findings: []Finding{reported("n1", divideTitle, divideClaim, 10, 12)}})
+	keys, updated, _ := Track([]Tracked{stored}, Review{Repository: "app", Head: secondHead, At: secondAt, Findings: []Finding{reported("n1", divideTitle, divideClaim, 10, 12)}})
 	if keys["n1"] != stored.Key || updated[0].State != StateOpen || len(updated) != 1 {
 		t.Fatalf("reported again: %v %+v", keys, updated)
 	}
@@ -122,7 +128,7 @@ func TestTrackClosesOnlyWhatTheReviewCovered(t *testing.T) {
 // each review names its findings with its own identities.
 func TestKeysStayTheSameAcrossTwoReviewsOfTheSameCode(t *testing.T) {
 	first := []Finding{reported("run1-a", divideTitle, divideClaim, 10, 12), reported("run1-b", overflowTitle, overflowClaim, 20, 22)}
-	keys, tracked := Track(nil, Review{Repository: "app", Head: firstHead, At: firstAt, Findings: first})
+	keys, tracked, _ := Track(nil, Review{Repository: "app", Head: firstHead, At: firstAt, Findings: first})
 	if len(tracked) != 2 || keys["run1-a"] == keys["run1-b"] {
 		t.Fatalf("first review: %v %+v", keys, tracked)
 	}
@@ -130,7 +136,7 @@ func TestKeysStayTheSameAcrossTwoReviewsOfTheSameCode(t *testing.T) {
 		return Location{Path: value.Path, StartLine: value.StartLine, EndLine: value.EndLine}, true
 	}
 	second := []Finding{reported("run2-b", overflowTitle, overflowClaim, 20, 22), reported("run2-a", divideTitle, divideClaim, 10, 12)}
-	again, retracked := Track(tracked, Review{Repository: "app", Head: firstHead, At: secondAt, Findings: second, Locate: same})
+	again, retracked, _ := Track(tracked, Review{Repository: "app", Head: firstHead, At: secondAt, Findings: second, Locate: same})
 	if again["run2-a"] != keys["run1-a"] || again["run2-b"] != keys["run1-b"] || len(retracked) != 2 {
 		t.Fatalf("second review: %v, first %v, tracked %+v", again, keys, retracked)
 	}
@@ -141,13 +147,152 @@ func TestKeysStayTheSameAcrossTwoReviewsOfTheSameCode(t *testing.T) {
 func TestNewKeysAreUniqueAndFollowTheFirstIdentity(t *testing.T) {
 	used := map[string]bool{}
 	first := newKey("app", "identity", used)
-	if !keyPattern.MatchString(first) || newKey("app", "identity", map[string]bool{}) != first {
+	if !reviewapp.ValidFindingKey(first) || newKey("app", "identity", map[string]bool{}) != first {
 		t.Fatalf("key %q is not stable", first)
 	}
-	if again := newKey("app", "identity", used); again == first || !keyPattern.MatchString(again) {
+	if again := newKey("app", "identity", used); again == first || !reviewapp.ValidFindingKey(again) {
 		t.Fatalf("a used key was given again: %q", again)
 	}
 	if newKey("other", "identity", map[string]bool{}) == first {
 		t.Fatal("two repositories share a key")
+	}
+}
+
+func ignoredDivide(severity string) Tracked {
+	value := trackedDivide()
+	value.State, value.Ignore = StateIgnored, &Ignore{At: firstAt, Reason: "Divide is only called with a checked divisor", Severity: severity, LinesHash: divideLines}
+	return value
+}
+
+// An ignore holds through moved code and a lower severity; a higher
+// severity lifts it, and Ignores tells the two apart.
+func TestAnIgnoreHoldsUpToItsSeverity(t *testing.T) {
+	moved := func(Tracked) (Location, bool) { return Location{Path: "calc.go", Gone: true}, true }
+	for _, test := range []struct {
+		name, ignoredAt, reportedAt string
+		held                        bool
+	}{
+		{"same severity, moved code", "high", "high", true},
+		{"lower severity", "high", "medium", true},
+		{"higher severity", "medium", "high", false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			before := []Tracked{ignoredDivide(test.ignoredAt)}
+			finding := reported("n1", divideTitle, divideClaim, 40, 42)
+			finding.Severity = test.reportedAt
+			keys, after, resembles := Track(before, Review{Repository: "app", Head: secondHead, At: secondAt, Findings: []Finding{finding}, Locate: moved})
+			if keys["n1"] != before[0].Key || len(resembles) != 0 {
+				t.Fatalf("keys %v resembles %v", keys, resembles)
+			}
+			held, lifted := Ignores(before, after, keys, secondAt)
+			if test.held {
+				if after[0].State != StateIgnored || *after[0].Ignore != *before[0].Ignore || held["n1"] != *before[0].Ignore || len(lifted) != 0 {
+					t.Fatalf("the ignore did not hold: %+v held %v lifted %v", after[0], held, lifted)
+				}
+				return
+			}
+			if after[0].State != StateOpen || after[0].Ignore != nil || len(held) != 0 || lifted["n1"] != *before[0].Ignore {
+				t.Fatalf("the ignore was not lifted: %+v held %v lifted %v", after[0], held, lifted)
+			}
+		})
+	}
+}
+
+// An ignore never follows the looser key match alone: a finding at the
+// ignored finding's place that differs in category, wording or cited lines
+// is reported under a new key and said to resemble it, and the ignore stays.
+func TestAnIgnoreNeedsTheSameDefect(t *testing.T) {
+	untouched := func(Tracked) (Location, bool) { return Location{Path: "calc.go", StartLine: 10, EndLine: 12}, true }
+	inDivide := func(string, uint32) (Declaration, bool) { return divide, true }
+	for _, test := range []struct {
+		name   string
+		change func(*Finding)
+	}{
+		{"cited lines changed", func(value *Finding) { value.LinesHash = LinesHash([]string{"return a / c"}) }},
+		{"cited lines unread", func(value *Finding) { value.LinesHash = "" }},
+		{"another category", func(value *Finding) { value.Category = "security" }},
+		{"related wording only", func(value *Finding) { value.Title, value.Claim = paraphraseTitle, paraphraseClaim }},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			before := []Tracked{ignoredDivide("high")}
+			finding := reported("n1", divideTitle, divideClaim, 10, 12)
+			test.change(&finding)
+			keys, after, resembles := Track(before, Review{Repository: "app", Head: secondHead, At: secondAt, Findings: []Finding{finding}, Locate: untouched, Declaration: inDivide, Covered: func(Tracked, string) bool { return true }})
+			if keys["n1"] == before[0].Key || !reviewapp.ValidFindingKey(keys["n1"]) || resembles["n1"] != before[0].Key {
+				t.Fatalf("keys %v resembles %v", keys, resembles)
+			}
+			if len(after) != 2 || after[0].State != StateIgnored || after[0].Title != divideTitle || after[0].LastSeen != before[0].LastSeen || after[1].State != StateOpen {
+				t.Fatalf("after the review: %+v", after)
+			}
+			if held, lifted := Ignores(before, after, keys, secondAt); len(held) != 0 || len(lifted) != 0 {
+				t.Fatalf("held %v lifted %v", held, lifted)
+			}
+		})
+	}
+}
+
+// The hash of cited lines ignores the white space around each line, so code
+// moved to another depth keeps it.
+func TestLinesHashFollowsMovedCode(t *testing.T) {
+	if LinesHash([]string{"\treturn a / b"}) != LinesHash([]string{"        return a / b  "}) || LinesHash([]string{"return a / b"}) == LinesHash([]string{"return a / c"}) || LinesHash([]string{"a", "b"}) == LinesHash([]string{"a b"}) {
+		t.Fatal("LinesHash does not follow the text of the lines")
+	}
+}
+
+// An ignored finding the review covered but did not report stays ignored.
+func TestAnIgnoredFindingIsNotClosed(t *testing.T) {
+	_, after, _ := Track([]Tracked{ignoredDivide("high")}, Review{Repository: "app", Head: secondHead, At: secondAt, Covered: func(Tracked, string) bool { return true }})
+	if after[0].State != StateIgnored {
+		t.Fatalf("after the review: %+v", after[0])
+	}
+}
+
+func TestIgnoreAndReopenAFinding(t *testing.T) {
+	findings := []Tracked{trackedDivide()}
+	if err := IgnoreFinding(findings, "F-000000000000", "a reason", secondAt); !errors.Is(err, reviewapp.ErrUnknownFinding) {
+		t.Fatalf("an unknown key: %v", err)
+	}
+	for _, reason := range []string{"", " \t ", "a\x00b", "a\u200eb", strings.Repeat("a", reviewapp.MaxIgnoreReasonBytes+1)} {
+		if err := IgnoreFinding(findings, findings[0].Key, reason, secondAt); err == nil || findings[0].State != StateOpen {
+			t.Fatalf("the reason %q was taken", reason)
+		}
+	}
+	unread := []Tracked{trackedDivide()}
+	unread[0].LinesHash = ""
+	if err := IgnoreFinding(unread, unread[0].Key, "a reason", secondAt); !errors.Is(err, reviewapp.ErrLinesUnknown) || unread[0].State != StateOpen {
+		t.Fatalf("a finding without its lines: %v", err)
+	}
+	if err := ReopenFinding(findings, findings[0].Key); !errors.Is(err, reviewapp.ErrNotIgnored) {
+		t.Fatalf("reopening an open finding: %v", err)
+	}
+	if err := IgnoreFinding(findings, findings[0].Key, "  checked\n by  the caller ", secondAt); err != nil {
+		t.Fatal(err)
+	}
+	if findings[0].State != StateIgnored || *findings[0].Ignore != (Ignore{At: secondAt, Reason: "checked by the caller", Severity: "high", LinesHash: divideLines}) || findings[0].valid() != nil {
+		t.Fatalf("ignored: %+v", findings[0])
+	}
+	if err := ReopenFinding(findings, findings[0].Key); err != nil || findings[0].State != StateOpen || findings[0].Ignore != nil {
+		t.Fatalf("reopened: %+v %v", findings[0], err)
+	}
+}
+
+// A pair is kept only when each side's best choice among all candidates is
+// the other.
+func TestPairUpKeepsOnlyPairsThatChooseEachOther(t *testing.T) {
+	for _, test := range []struct {
+		name       string
+		candidates []candidate
+		want       map[int]int
+	}{
+		{"each prefers the other", []candidate{{0, 0, 10, 1}, {1, 1, 8, 1}}, map[int]int{0: 0, 1: 1}},
+		{"a new finding that prefers a taken tracked finding", []candidate{{0, 0, 10, 1}, {0, 1, 9, 1}, {1, 1, 8, 1}}, map[int]int{0: 0}},
+		{"a tracked finding that prefers a taken new finding", []candidate{{0, 0, 10, 1}, {1, 0, 9, 1}, {1, 1, 8, 1}}, map[int]int{0: 0}},
+		{"a tracked finding with two equal best", []candidate{{0, 0, 10, 1}, {0, 1, 10, 1}, {1, 1, 8, 1}}, map[int]int{}},
+		{"a new finding with two equal best", []candidate{{0, 0, 10, 1}, {1, 0, 10, 1}, {1, 1, 8, 1}}, map[int]int{}},
+		{"shared words break an equal overlap", []candidate{{0, 0, 10, 2}, {0, 1, 10, 1}, {1, 1, 8, 1}}, map[int]int{0: 0}},
+	} {
+		if got := pairUp(test.candidates); !maps.Equal(got, test.want) {
+			t.Errorf("%s: pairs %v, want %v", test.name, got, test.want)
+		}
 	}
 }

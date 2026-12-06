@@ -1,0 +1,5 @@
+2 http_route rails GET "/about"
+3 http_route rails "articles"
+5 http_route rails POST "reports"
+7 http_route rails "/search"
+8 http_route rails GET dynamic

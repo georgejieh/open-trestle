@@ -142,11 +142,17 @@ export const retryDelay = 2000;
 
 export function wait(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
-    const timer = window.setTimeout(resolve, ms);
-    signal.addEventListener("abort", () => {
-      window.clearTimeout(timer);
+    if (signal.aborted) {
       resolve();
-    });
+      return;
+    }
+    const done = () => {
+      window.clearTimeout(timer);
+      signal.removeEventListener("abort", done);
+      resolve();
+    };
+    const timer = window.setTimeout(done, ms);
+    signal.addEventListener("abort", done);
   });
 }
 
@@ -235,6 +241,28 @@ export function getBrief(recordId: string, finding = ""): Promise<string> {
     query.set("finding", finding);
   }
   return request<string>(`/api/brief?${query}`, { text: true });
+}
+
+// maxIgnoreReasonBytes bounds the reason for ignoring a finding.
+export const maxIgnoreReasonBytes = 500;
+
+// ignoreFinding ignores the tracked finding with key in later reviews.
+export async function ignoreFinding(
+  key: string,
+  reason: string,
+): Promise<void> {
+  await request<unknown>("/api/findings/ignore", {
+    method: "POST",
+    body: { key, reason },
+  });
+}
+
+// reopenFinding lifts the ignore of the tracked finding with key.
+export async function reopenFinding(key: string): Promise<void> {
+  await request<unknown>("/api/findings/reopen", {
+    method: "POST",
+    body: { key },
+  });
 }
 
 interface SetupAnswer {

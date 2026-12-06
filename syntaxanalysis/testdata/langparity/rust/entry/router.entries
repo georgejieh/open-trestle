@@ -1,0 +1,3 @@
+5 http_route axum GET "/" in "app"
+6 http_route axum "/users/:id" in "app"
+7 http_route axum dynamic in "app"

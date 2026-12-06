@@ -240,6 +240,11 @@ func testScreens() map[string]func(t *testing.T) *app {
 			return a
 		},
 		"findings": func(t *testing.T) *app { return atFindings(t, talkedAbout()) },
+		"findings-critical": func(t *testing.T) *app {
+			out := review()
+			out.Findings[0].Severity = "critical"
+			return atFindings(t, savedReview(out))
+		},
 		"findings-none": func(t *testing.T) *app {
 			out := review()
 			out.Status, out.CI, out.Findings = "no_candidates", "neutral", nil
@@ -466,11 +471,31 @@ func TestATerminalThatIsTooSmall(t *testing.T) {
 // color.
 func TestSelectionShowsWithoutColor(t *testing.T) {
 	a := testScreens()["findings"](t)
-	wantAll(t, ansi.Strip(frameOf(t, a, 140, 40)), "▌ HIGH    Division by zero", "▌    4      return a / b", "     3  func Divide")
+	wantAll(t, ansi.Strip(frameOf(t, a, 140, 40)), "▌ HIGH      Division by zero", "▌    4      return a / b", "     3  func Divide")
 	a = testScreens()["home"](t)
 	if strings.Count(ansi.Strip(frameOf(t, a, 140, 40)), "▌") != 1 {
 		t.Fatalf("not one row is selected:\n%s", view(a))
 	}
+}
+
+// A critical label is the high color reversed, so it differs from high also
+// in a terminal without color.
+func TestCriticalDiffersFromHigh(t *testing.T) {
+	for _, dark := range []bool{true, false} {
+		for _, basic := range []bool{true, false} {
+			palette := newTheme(dark, basic)
+			critical := palette.severityLabel(reviewapp.Finding{Severity: "critical"})
+			high := palette.severityLabel(reviewapp.Finding{Severity: "high"})
+			if ansi.Strip(critical) != "CRITICAL" || ansi.Strip(high) != "HIGH" {
+				t.Fatalf("labels %q and %q", critical, high)
+			}
+			if !palette.fg(palette.severity("critical")).GetReverse() || palette.fg(palette.severity("high")).GetReverse() {
+				t.Fatalf("dark %t basic %t: critical is not the high color reversed", dark, basic)
+			}
+		}
+	}
+	a := testScreens()["findings-critical"](t)
+	wantAll(t, ansi.Strip(frameOf(t, a, 140, 40)), "▌ CRITICAL  Division by zero", "  MEDIUM    Old guard removed")
 }
 
 // The steps of a review show as one segment each, in a different character

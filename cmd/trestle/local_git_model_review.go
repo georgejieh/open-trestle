@@ -253,7 +253,7 @@ func parseLocalModelReview(args []string) (localModelReviewOptions, evidence.Rep
 	var specialist review.ContextSpecialist
 	if profileID := values["--profile"]; profileID != "" {
 		// A specialist applies to the direct generation request only; the
-		// investigation pipeline has its own context contract.
+		// investigation has its own context contract.
 		if values["--investigation-policy"] != "" {
 			return fail()
 		}
@@ -279,7 +279,7 @@ func parseLocalModelReview(args []string) (localModelReviewOptions, evidence.Rep
 		}
 	}
 	// The note travels in the direct context's stated intent; the
-	// investigation pipeline has its own context contract.
+	// investigation has its own context contract.
 	note, err := review.ReviewerNoteText(values["--note"])
 	if err != nil || note != "" && values["--investigation-policy"] != "" {
 		return fail()
@@ -324,9 +324,16 @@ func runLocalGitModelReview(ctx context.Context, args []string, stdout, stderr i
 }
 
 // modelReviewObserver receives a finished review's outcome just before the
-// result is written, and returns the tracked finding key of each finding by
-// identity, which the result shows, or nil.
-type modelReviewObserver func(modelReviewOutcome) map[string]string
+// result is written, and returns the marks the result shows.
+type modelReviewObserver func(modelReviewOutcome) findingMarks
+
+// findingMarks are what the review state says of a review's findings, by
+// identity: keys is each tracked finding key, ignored the reason of each
+// finding that matches a finding you ignored, and resembles the key of the
+// ignored finding each reported finding resembles. Any may be nil.
+type findingMarks struct {
+	keys, ignored, resembles map[string]string
+}
 
 // modelReviewOutcome is what a finished review tells an in-process caller,
 // such as `trestle review`: the result status and the number of confirmed
@@ -351,21 +358,29 @@ type modelReviewOutcome struct {
 const advisoryOutcomeNote = " None of them blocks CI: each is low severity or on lines the change did not touch."
 
 // observeModelResult reports a single run's result, made with the routes of
-// inventory, to observe, when set, and returns the render options of the
-// result with the keys observe returned.
-func observeModelResult(observe modelReviewObserver, result localreview.Result, inventory runtimeconfig.RouteInventory, render localreview.RenderOptions) localreview.RenderOptions {
+// inventory, to observe, when set, and returns the result with the findings
+// observe ignored marked, and its render options with the keys observe
+// returned. The outcome's view follows the marked result.
+func observeModelResult(observe modelReviewObserver, result localreview.Result, inventory runtimeconfig.RouteInventory, render localreview.RenderOptions) (localreview.Result, localreview.RenderOptions) {
 	if observe == nil {
-		return render
+		return result, render
 	}
+	report, err := result.Report()
+	if err != nil {
+		return result, render
+	}
+	outcome := modelReviewOutcome{status: report.Status, findings: len(report.Findings), advisory: report.Status == "findings" && report.CIDisposition == "inconclusive", view: singleReviewView(report)}
+	outcome.view.routes = inventoryRoutes(inventory)
+	if report.CheckRegressions != nil {
+		outcome.regressions = report.CheckRegressions.Count
+	}
+	marks := observe(outcome)
+	render.Keys, render.Resembles = marks.keys, marks.resembles
+	result = localreview.WithIgnoredFindings(result, marks.keys, marks.ignored)
 	if report, err := result.Report(); err == nil {
-		outcome := modelReviewOutcome{status: report.Status, findings: len(report.Findings), advisory: report.Status == "findings" && report.CIDisposition == "inconclusive", view: singleReviewView(report)}
-		outcome.view.routes = inventoryRoutes(inventory)
-		if report.CheckRegressions != nil {
-			outcome.regressions = report.CheckRegressions.Count
-		}
-		render.Keys = observe(outcome)
+		outcome.view.ci, outcome.view.ignored = report.CIDisposition, report.IgnoredReasons()
 	}
-	return render
+	return result, render
 }
 
 // runLocalGitModelReviewObserved is `trestle local-git model-review`; observe,
@@ -386,13 +401,14 @@ func runLocalGitModelReviewObserved(ctx context.Context, args []string, stdout, 
 	// Check regressions are reported whatever the model review did, so every
 	// result takes the ones that ran.
 	var checks *review.CheckRuns
+	var advisories *localreview.DependencyAdvisories
 	unstarted := func(status string) int {
 		result, err := localreview.NewUnstartedSpecialistResult(status, options.objectStoreProfile, options.specialist)
 		if err != nil {
 			return 1
 		}
-		result = localreview.WithReviewConfig(localreview.WithCheckRegressions(result, checks), reviewConfigOf(ctx))
-		render := observeModelResult(observe, result, runtimeconfig.RouteInventory{}, options.renderOptions())
+		result = localreview.WithDependencyAdvisories(localreview.WithReviewConfig(localreview.WithCheckRegressions(result, checks), reviewConfigOf(ctx)), advisories)
+		result, render := observeModelResult(observe, result, runtimeconfig.RouteInventory{}, options.renderOptions())
 		return writeLocalModelResultWithOptions(options.format, options.exitPolicy, render, result, stdout, stderr)
 	}
 	if ctx == nil {
@@ -421,7 +437,7 @@ func runLocalGitModelReviewObserved(ctx context.Context, args []string, stdout, 
 	inputs, status := prepareLocalModelReview(execution, &options, repository, base, head, stderr)
 	defer inputs.index.close()
 	defer saveTokenRatios(ctx, inputs.tokensPath, inputs.tokens)
-	checks = inputs.checks
+	checks, advisories = inputs.checks, inputs.advisories
 	if status == "" {
 		inputs.spending = newReviewSpending(inputs, options, stderr)
 		inputs.chatGPT = newPlanReview(inputs, stderr)
@@ -445,13 +461,13 @@ func runLocalGitModelReviewObserved(ctx context.Context, args []string, stdout, 
 		modelChecks = writeModelChecks(execution, options, inputs, members, report.Ranked, stderr)
 		member = members[0]
 	}
-	result := localreview.WithReviewConfig(localreview.WithModelWrittenChecks(localreview.WithCheckRegressions(member.result, checks), modelChecks), reviewConfigOf(ctx))
+	result := localreview.WithDependencyAdvisories(localreview.WithReviewConfig(localreview.WithModelWrittenChecks(localreview.WithCheckRegressions(member.result, checks), modelChecks), reviewConfigOf(ctx)), inputs.advisories)
 	reviewProgressOf(ctx).finish()
 	if member.partialCheckout {
 		fmt.Fprintln(stderr, partialCheckoutHint)
 	}
 	inputs.spending.finish()
-	render := observeModelResult(observe, result, inputs.inventory, options.renderOptions())
+	result, render := observeModelResult(observe, result, inputs.inventory, options.renderOptions())
 	return writeLocalModelResultWithOptions(options.format, options.exitPolicy, render, result, stdout, stderr)
 }
 
@@ -468,6 +484,9 @@ type localModelReviewInputs struct {
 	// enforced checks and style configuration from when it is not the base
 	// (see reviewPolicyTree), or zero.
 	policyTree evidence.RevisionIdentity
+	// pathFilters are the paths.exclude globs of the review config that
+	// trestle review read from the policy tree; nil without one.
+	pathFilters []string
 	// spending checks and records the spend of each member run; nil when no
 	// route uses an API key.
 	spending *reviewSpending
@@ -479,6 +498,9 @@ type localModelReviewInputs struct {
 	index *reviewIndexContext
 	// checks are the repository's check runs, or nil when none ran.
 	checks *review.CheckRuns
+	// advisories are the dependency advisory check's outcome, or nil when the
+	// change touches no lock file or no check ran.
+	advisories *localreview.DependencyAdvisories
 	// checkFrameworks are the test frameworks whose checks ran, in which the
 	// checker is asked for model-written checks; nil when none are asked for.
 	checkFrameworks []string
@@ -553,10 +575,11 @@ func prepareLocalModelReview(execution context.Context, options *localModelRevie
 	}
 	inputs.base, inputs.head = base, head
 	if options.investigation == "" {
+		inputs.pathFilters = reviewPathFiltersOf(execution)
 		inputs.index = prepareReviewIndex(execution, openReviewIndexSession(execution, *options, base), base, head, inputs.policyTree, stderr)
 	}
 	if options.repositoryChecks && options.objects != "" {
-		inputs.checks, inputs.checkFrameworks = runRepositoryChecks(execution, options.objects, base, head, inputs.index, options.modelChecks, stderr)
+		inputs.checks, inputs.checkFrameworks, inputs.advisories = runRepositoryChecks(execution, options.objects, base, head, inputs.index, options.modelChecks, stderr)
 		if execution.Err() != nil {
 			return inputs, "canceled"
 		}
@@ -783,10 +806,16 @@ func memberSessionOptions(execution context.Context, options localModelReviewOpt
 		sessionOptions.IndexContext = inputs.index
 	}
 	if options.investigation == "" {
-		sessionOptions.PolicyTree = inputs.policyTree
+		sessionOptions.PolicyTree, sessionOptions.PathFilters = inputs.policyTree, inputs.pathFilters
 	}
 	if options.objectStoreProfile == scm.LocalGitObjectStoreProfileLooseAndPackIndexV1 {
 		sessionOptions.ObjectAlgorithm = inputs.base.Algorithm()
+	}
+	if change := uncommittedChangeOf(execution); change != nil && options.checkout != "" {
+		sessionOptions.OverlayObjectsRoot = change.root
+		if inputs.head.Digest() == change.head {
+			sessionOptions.UncommittedHead = inputs.head
+		}
 	}
 	return sessionOptions, closeScan, ""
 }

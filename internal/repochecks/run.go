@@ -39,7 +39,8 @@ type Input struct {
 type Result struct {
 	Name  string
 	Stack string
-	// Ran is false when the check could not run; Reason then says why.
+	// Ran is false when the check could not run or the change removes it;
+	// Reason then says why.
 	Ran    bool
 	Reason string
 	// Tests counts the results with a stable outcome on head.
@@ -63,6 +64,15 @@ type Result struct {
 	// Framework is the test framework a model-written check can use when
 	// this check's tests ran on both sides, or "".
 	Framework string
+	// Advisories are what the new failures of the dependency advisory check
+	// name, in their order, and DatabaseAge is how old the oldest advisory
+	// database it read is. IgnoredAdvisories are the advisories only head
+	// has that a base osv-scanner.toml ignores, and AdvisoryConfigs the
+	// osv-scanner.toml files the change edits or that could not be used.
+	Advisories        []Advisory
+	DatabaseAge       time.Duration
+	IgnoredAdvisories []IgnoredAdvisory
+	AdvisoryConfigs   []AdvisoryConfig
 }
 
 // Report is the outcome of every detected check.
@@ -76,15 +86,20 @@ type Report struct {
 // DefaultBudget bounds all checks of one review.
 const DefaultBudget = 10 * time.Minute
 
-// Run detects the checks for the change and runs each on base and head.
+// Run detects the checks for the change and runs each on base and head. The
+// checks that the change removes come first, as results that did not run.
 func Run(ctx context.Context, input Input) (Report, error) {
 	return runWith(ctx, input, realHost())
 }
 
 func runWith(ctx context.Context, input Input, machine host) (Report, error) {
-	checks, err := Detect(input.HeadTree, input.Scope)
+	checks, err := detect(input.HeadTree, input.Scope)
 	if err != nil {
 		return Report{}, fmt.Errorf("the head tree cannot be read: %w", err)
+	}
+	before, err := detect(input.BaseTree, input.Scope)
+	if err != nil {
+		return Report{}, fmt.Errorf("the base tree cannot be read: %w", err)
 	}
 	if input.Runner == nil {
 		input.Runner = checksandbox.Run
@@ -95,12 +110,12 @@ func runWith(ctx context.Context, input Input, machine host) (Report, error) {
 	ctx, cancel := context.WithTimeout(ctx, input.Budget)
 	defer cancel()
 	trees := newTrees(input.BaseTree, input.HeadTree)
-	report := Report{}
+	report := Report{Results: removedChecks(before, checks, input)}
 	input.Runner = collectLeftovers(input.Runner, &report.Leftovers)
 	seeds := &goSeeds{homes: map[string]string{}}
 	defer seeds.close()
 	for _, check := range checks {
-		report.Results = append(report.Results, runCheck(ctx, machine, input, check, trees, seeds))
+		report.Results = append(report.Results, runCheck(ctx, machine, input, check.check, trees, seeds))
 	}
 	return report, nil
 }
@@ -144,18 +159,21 @@ func sandboxSpec(ctx context.Context, machine host, limits checksandbox.Limits, 
 func runCheck(ctx context.Context, machine host, input Input, check Check, trees trees, seeds *goSeeds) Result {
 	result := Result{Name: check.Name, Stack: check.Stack}
 	spec, reason := sandboxSpec(ctx, machine, input.Limits, check, trees, seeds)
+	if reason == "" && check.Format == FormatAdvisories {
+		reason = withAdvisoryDatabase(machine, &check, &spec, &result)
+	}
 	if reason != "" {
 		result.Reason = reason
 		return result
 	}
-	base, _, problem := runSide(ctx, input.Runner, spec, check, trees, trees.base)
+	base, baseLast, problem := runSide(ctx, input.Runner, spec, check, trees, trees.base)
 	if problem != nil {
 		result.Reason = problem.reason("base")
 		return result
 	}
-	head, located, problem := runSide(ctx, input.Runner, spec, check, trees, trees.head)
+	head, last, problem := runSide(ctx, input.Runner, spec, check, trees, trees.head)
 	switch {
-	case problem != nil && problem.headFailure != "":
+	case problem != nil && problem.headFailure != "" && check.Format != FormatAdvisories:
 		// Base ran within its limits; head did not.
 		result.Ran, result.Tests = true, 1
 		result.Regressions = []string{check.Name + " (" + problem.headFailure + " on head)"}
@@ -164,11 +182,18 @@ func runCheck(ctx context.Context, machine host, input Input, check Check, trees
 		result.Reason = problem.reason("head")
 		return result
 	}
+	if check.Format == FormatAdvisories {
+		withAdvisoryConfigs(&result, check, input.Scope, trees.base, [2]sideRun{{base, baseLast}, {head, last}})
+	}
 	result.Ran, result.Framework = true, check.AuthoredFramework()
 	compare(&result, [2][2]map[string]Outcome{base, head}, deletedTests(check, input.Scope, trees))
-	// A new diagnostic is shown with its head line.
+	// A new advisory keeps what it names, and a new diagnostic is shown with
+	// its head line.
 	for index, id := range result.NewFailures {
-		if line, ok := located[id]; ok {
+		if advisory, ok := last.advisories[id]; ok {
+			result.Advisories = append(result.Advisories, advisory)
+		}
+		if line, ok := last.located[id]; ok {
 			result.NewFailures[index] = line
 		}
 	}
@@ -177,30 +202,31 @@ func runCheck(ctx context.Context, machine host, input Input, check Check, trees
 }
 
 // runSide runs the check twice on tree and returns both runs' results, with
-// the located form of any diagnostics, or the problem that stopped it.
-// Diagnostics do not change between runs, so a diagnostics check runs once
-// and its results stand for both. A tree without the check's folder or any
-// of its Go packages has no results: the check is new there.
-func runSide(ctx context.Context, runner Runner, spec checksandbox.Spec, check Check, trees trees, tree string) ([2]map[string]Outcome, map[string]string, *problem) {
+// what the last run's output says, or the problem that stopped it.
+// Diagnostics and advisories do not change between runs, so such a check
+// runs once and its results stand for both. A tree without the check's
+// folder or any of its Go packages or files has no results: the check is new
+// there.
+func runSide(ctx context.Context, runner Runner, spec checksandbox.Spec, check Check, trees trees, tree string) ([2]map[string]Outcome, *parsed, *problem) {
 	runs := [2]map[string]Outcome{{}, {}}
+	last := newParsed()
 	args, present := sideArgs(check, tree)
 	if !present {
-		return runs, nil, nil
+		return runs, last, nil
 	}
 	spec.Tree, spec.Args = tree, append(slices.Clip(spec.Args), args...)
-	var located map[string]string
 	for attempt := range runs {
-		if attempt > 0 && check.Format == FormatDiagnostics {
+		if attempt > 0 && runsOnce(check.Format) {
 			runs[attempt] = runs[0]
 			continue
 		}
 		parsed, problem := runOnce(ctx, runner, spec, check, trees)
 		if problem != nil {
-			return runs, nil, problem
+			return runs, last, problem
 		}
-		runs[attempt], located = parsed.tests, parsed.located
+		runs[attempt], last = parsed.tests, parsed
 	}
-	return runs, located, nil
+	return runs, last, nil
 }
 
 // sideArgs are the check's arguments on tree, and false when the check has
@@ -217,7 +243,7 @@ func sideArgs(check Check, tree string) ([]string, bool) {
 	args := slices.Clone(check.Args)
 	for _, pattern := range check.Packages {
 		if target := filepath.Join(dir, filepath.FromSlash(pattern)); pattern == "./..." || hasGoFiles(target) || isFile(target) {
-			args = append(args, pattern)
+			args = append(args, check.FileFlag+pattern)
 		}
 	}
 	return args, len(args) > len(check.Args)
@@ -297,6 +323,9 @@ func runOnce(ctx context.Context, runner Runner, spec checksandbox.Spec, check C
 		return nil, &problem{text: "its output passed the limit", sided: true, headFailure: "output past the limit"}
 	case outcome.DiskExceeded:
 		return nil, &problem{text: "it filled its scratch space", sided: true, headFailure: "scratch space filled"}
+	}
+	if check.Format == FormatAdvisories {
+		return advisoryRun(outcome, check)
 	}
 	format := check.Format
 	// A runner other than pytest that wrote no JUnit report, as a ctest

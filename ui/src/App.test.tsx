@@ -12,6 +12,7 @@ import { App } from "./App";
 import type {
   DiscussionTurn,
   EventsPage,
+  Finding,
   Home,
   KeySpending,
   Review,
@@ -714,6 +715,60 @@ describe("starting a review", () => {
     });
   });
 
+  it("offers the uncommitted changes when there are some and sends that kind", async () => {
+    const fetchMock = mockServer({
+      ...defaults(),
+      "GET /api/home": () => ({
+        ...home(),
+        review_choice: {
+          auto: "branch",
+          summary: "the commits on fix/rounding since its merge base with main",
+          kinds: [
+            { kind: "branch", available: true },
+            { kind: "last_commit", available: true },
+            {
+              kind: "uncommitted",
+              available: true,
+              summary:
+                "your staged, unstaged and untracked changes against HEAD",
+            },
+            { kind: "commits", available: true },
+          ],
+        },
+      }),
+      "POST /api/reviews": () => ({
+        status: 201,
+        body: { id: "0123456789abcdef" },
+      }),
+      "GET /api/reviews/0123456789abcdef/events": neverEnding,
+    });
+    render(<App hasToken />);
+    const startButton = await openStart();
+    const group = screen.getByRole("group", { name: "What to review" });
+    const radios = within(group).getAllByRole("radio");
+    expect(radios.map((radio) => radio.closest("label")?.textContent)).toEqual([
+      expect.stringMatching(/^Automatic/),
+      expect.stringMatching(/^This branch/),
+      expect.stringMatching(/^Last commit/),
+      expect.stringMatching(/^My uncommitted changes/),
+      expect.stringMatching(/^Two commits/),
+    ]);
+    expect(radios[3]).toHaveAccessibleDescription(
+      "Your staged, unstaged and untracked changes against HEAD",
+    );
+    expect(
+      screen.queryByText(/^Only committed changes are reviewed/),
+    ).not.toBeInTheDocument();
+    fireEvent.click(radios[3]!);
+    fireEvent.click(startButton);
+    await screen.findByText(/^Reviewing/);
+    expect(bodyOf(fetchMock, "POST /api/reviews")).toEqual({
+      kind: "uncommitted",
+      checks: "run",
+      model_checks: false,
+    });
+  });
+
   it("offers to watch the review that is already running", async () => {
     mockServer({
       ...defaults(),
@@ -1025,6 +1080,46 @@ describe("findings", () => {
     ).toBeInTheDocument();
   });
 
+  it("names critical apart from high and filters by it", async () => {
+    const three = review();
+    three.findings.unshift({
+      ...three.findings[0]!,
+      identity: "f0",
+      severity: "critical",
+      title: "Ledger drops a payment",
+    });
+    three.findings[1]!.rank = 2;
+    mockServer({
+      ...defaults(),
+      "GET /api/home": () => ({
+        ...home(),
+        history: [
+          { id: "r1", recorded_at: new Date().toISOString(), review: three },
+        ],
+      }),
+    });
+    render(<App hasToken />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Blocked/ }));
+    const list = await screen.findByRole("list", { name: "Findings, by rank" });
+    const critical = within(list).getByText("Critical");
+    expect(critical).toHaveClass("badge", "badge-critical");
+    expect(within(list).getByText("High")).toHaveClass("badge-high");
+
+    const filters = screen.getByRole("group", { name: "Severity" });
+    expect(
+      within(filters)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["All", "Critical", "High"]);
+    fireEvent.click(within(filters).getByRole("button", { name: "Critical" }));
+    expect(
+      within(list).getByText("Ledger drops a payment"),
+    ).toBeInTheDocument();
+    expect(
+      within(list).queryByText("Rounding <script>alert(1)</script> truncates"),
+    ).toBeNull();
+  });
+
   it("copies a fix and never applies it", async () => {
     const writeText = vi.fn(async () => undefined);
     Object.defineProperty(navigator, "clipboard", {
@@ -1143,6 +1238,200 @@ describe("findings", () => {
       });
       expect(await screen.findByText("Copy failed")).toBeInTheDocument();
     });
+  });
+});
+
+describe("ignoring a finding", () => {
+  const key = "F-3f9a2c71b0d4";
+
+  // keyedHome is the home whose newest review's finding has a key, with
+  // overrides.
+  function keyedHome(overrides: Partial<Finding> = {}): Home {
+    const value = home();
+    const findings = review().findings.map((item) => ({
+      ...item,
+      key,
+      ...overrides,
+    }));
+    value.history = [
+      {
+        id: "r1",
+        recorded_at: new Date().toISOString(),
+        review: review({ findings }),
+      },
+    ];
+    return value;
+  }
+
+  it("ignores a finding with a reason and lists it under Ignored", async () => {
+    const fetchMock = mockServer({
+      ...defaults(),
+      "GET /api/home": () => keyedHome(),
+      "POST /api/findings/ignore": () => ({ ignored: true }),
+    });
+    render(<App hasToken />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Blocked/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Ignore" }));
+    const form = screen.getByRole("form", { name: "Ignore this finding" });
+    const submit = within(form).getByRole("button", { name: "Ignore" });
+    expect(submit).toBeDisabled();
+    const reason = within(form).getByRole("textbox", {
+      name: "Why ignore it?",
+    });
+    fireEvent.change(reason, {
+      target: { value: "  test fixture,   never deployed " },
+    });
+    await act(async () => {
+      fireEvent.click(submit);
+    });
+    expect(bodyOf(fetchMock, "POST /api/findings/ignore")).toEqual({
+      key,
+      reason: "  test fixture,   never deployed ",
+    });
+    expect(
+      await screen.findByText(
+        `${key} ignored. Later reviews list it apart and never block on it.`,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Verdict" })).toHaveTextContent(
+      "Advisory",
+    );
+    expect(screen.queryByRole("button", { name: "Reopen" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Ignored (1)" }));
+    expect(
+      await screen.findByText("Ignored by you: test fixture, never deployed"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reopen" })).toBeInTheDocument();
+  });
+
+  it("reopens a finding you ignored", async () => {
+    const fetchMock = mockServer({
+      ...defaults(),
+      "GET /api/home": () =>
+        keyedHome({ ignored: true, ignore_reason: "<b>test fixture</b>" }),
+      "POST /api/findings/reopen": () => ({ ignored: false }),
+    });
+    render(<App hasToken />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Blocked/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Ignored (1)" }));
+    expect(
+      await screen.findByText("Ignored by you: <b>test fixture</b>"),
+    ).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Reopen" }));
+    });
+    expect(bodyOf(fetchMock, "POST /api/findings/reopen")).toEqual({ key });
+    expect(
+      await screen.findByText(
+        `${key} reopened. Later reviews report it again.`,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ignored (1)" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Ignore" })).toBeInTheDocument();
+  });
+
+  it("says why an ignore failed, and offers none without a key", async () => {
+    mockServer({
+      ...defaults(),
+      "GET /api/home": () => keyedHome(),
+      "POST /api/findings/ignore": () => ({
+        status: 404,
+        body: { error: "no tracked finding of this repository has that key" },
+      }),
+    });
+    render(<App hasToken />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Blocked/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Ignore" }));
+    const form = screen.getByRole("form", { name: "Ignore this finding" });
+    const reason = within(form).getByRole("textbox", {
+      name: "Why ignore it?",
+    });
+    fireEvent.change(reason, { target: { value: "test fixture" } });
+    await act(async () => {
+      fireEvent.click(within(form).getByRole("button", { name: "Ignore" }));
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "no tracked finding of this repository has that key",
+    );
+    expect(screen.queryByRole("button", { name: "Ignored (1)" })).toBeNull();
+  });
+
+  it("refuses a finding on removed lines", async () => {
+    mockServer({
+      ...defaults(),
+      "GET /api/home": () => keyedHome({ side: "base" }),
+    });
+    render(<App hasToken />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Blocked/ }));
+    expect(
+      await screen.findByText(/is on removed lines, which later reviews/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ignore" })).toBeNull();
+  });
+
+  it("says when a finding resembles one you ignored", async () => {
+    mockServer({
+      ...defaults(),
+      "GET /api/home": () => keyedHome({ resembles_ignored: "F-0b1c2d3e4f50" }),
+    });
+    render(<App hasToken />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Blocked/ }));
+    expect(
+      await screen.findByText(/Resembles the ignored finding F-0b1c2d3e4f50/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ignore" })).toBeInTheDocument();
+  });
+
+  it("lists what you ignore under Settings and reopens it", async () => {
+    let ignores = [
+      {
+        key,
+        severity: "medium" as const,
+        title: "Hard-coded <b>password</b>",
+        path: "testdata/seed.go",
+        start_line: 10,
+        end_line: 14,
+        ignored_at: "2026-11-30T10:20:00Z",
+        ignored_severity: "medium" as const,
+        reason: "test fixture, never deployed",
+      },
+    ];
+    const fetchMock = mockServer({
+      ...defaults(),
+      "GET /api/home": () => ({ ...home(), ignores }),
+      "POST /api/findings/reopen": () => {
+        ignores = [];
+        return { ignored: false };
+      },
+    });
+    render(<App hasToken />);
+    fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
+    const section = await screen.findByRole("region", {
+      name: "Ignored findings",
+    });
+    expect(
+      within(section).getByText(/^Hard-coded <b>password<\/b>/),
+    ).toBeInTheDocument();
+    expect(section).toHaveTextContent(
+      "Ignored 2026-11-30 at Medium: test fixture, never deployed",
+    );
+    await act(async () => {
+      fireEvent.click(
+        within(section).getByRole("button", { name: `Reopen ${key}` }),
+      );
+    });
+    expect(bodyOf(fetchMock, "POST /api/findings/reopen")).toEqual({ key });
+    expect(
+      await within(section).findByText(/You ignore no finding/),
+    ).toBeInTheDocument();
+  });
+
+  it("offers no ignore for a finding without a key", async () => {
+    mockServer(defaults());
+    render(<App hasToken />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Blocked/ }));
+    await screen.findByRole("button", { name: "Copy for coding agent" });
+    expect(screen.queryByRole("button", { name: "Ignore" })).toBeNull();
   });
 });
 

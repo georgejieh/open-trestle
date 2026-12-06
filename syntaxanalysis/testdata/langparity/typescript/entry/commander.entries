@@ -1,0 +1,2 @@
+5 cli_command commander "build"
+6 cli_command commander "deploy"

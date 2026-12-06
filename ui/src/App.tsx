@@ -40,12 +40,14 @@ import {
   ReviewsIcon,
   RunningIcon,
   SearchIcon,
+  SettingsIcon,
   SetupIcon,
 } from "./Icons";
 import { Skeleton } from "./parts";
 import { readEvents, type Plan } from "./progress";
 import { endOf, ReviewProgress, type RunState } from "./ReviewProgress";
 import { isSearchKey, SearchDialog, type SearchCommand } from "./Search";
+import { Settings } from "./Settings";
 import { SetupFlow, SetupScreen } from "./Setup";
 import { useSetup } from "./useSetup";
 import { StartReview } from "./StartReview";
@@ -59,7 +61,8 @@ import type {
   Turn,
 } from "./types";
 
-type Screen = "home" | "start" | "review" | "findings" | "doctor" | "setup";
+type Screen =
+  "home" | "start" | "review" | "findings" | "doctor" | "setup" | "settings";
 
 export function NoToken() {
   return (
@@ -348,7 +351,7 @@ export function App({ hasToken }: { hasToken: boolean }) {
     if (next === "doctor") {
       loadDoctor();
     }
-    if (next === "home") {
+    if (next === "home" || next === "settings") {
       loadHome();
     }
     if (next === "start") {
@@ -558,6 +561,12 @@ export function App({ hasToken }: { hasToken: boolean }) {
       icon: <DoctorIcon />,
       action: () => go("doctor"),
     },
+    {
+      screen: "settings",
+      label: "Settings",
+      icon: <SettingsIcon />,
+      action: () => go("settings"),
+    },
   ];
 
   const commands: SearchCommand[] = nav.map((item) => ({
@@ -700,6 +709,7 @@ export function App({ hasToken }: { hasToken: boolean }) {
             onOpenTurn={openTurn}
             onHome={() => go("home")}
             onUnauthorized={onUnauthorized}
+            onIgnored={loadHome}
           />
         );
       break;
@@ -715,6 +725,15 @@ export function App({ hasToken }: { hasToken: boolean }) {
       break;
     case "setup":
       body = setupBody;
+      break;
+    case "settings":
+      body = (
+        <Settings
+          home={home}
+          onChanged={loadHome}
+          onUnauthorized={onUnauthorized}
+        />
+      );
       break;
     default:
       body = (

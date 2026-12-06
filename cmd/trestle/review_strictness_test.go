@@ -80,7 +80,7 @@ func TestModelReviewStrictnessChangesOnlyTheListing(t *testing.T) {
 		{[]string{"--all"}, true, false},
 	} {
 		text := runModelReviewOutput(t, f, append([]string{"--format", "text"}, test.extra...), 3)
-		if listed := strings.Contains(text, "finding: information Zero-valued caller now panics\n"); listed != test.listed || strings.Contains(text, hidden) != test.hiddenIs {
+		if listed := strings.Contains(text, "finding: low Zero-valued caller now panics\n"); listed != test.listed || strings.Contains(text, hidden) != test.hiddenIs {
 			t.Fatalf("%v text:\n%s", test.extra, text)
 		}
 		markdown := runModelReviewOutput(t, f, append([]string{"--format", "markdown"}, test.extra...), 3)

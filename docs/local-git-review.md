@@ -78,7 +78,7 @@ The records state the identities and the behavior of the rule: the acquisition, 
 
 ## Durable local daemon mode
 
-This mode is not in any release. It lets you submit the same two commits to a daemon that runs the deterministic pipeline and keeps the result. It extends the existing command and the existing `POST /api/v1/runs` endpoint, and adds no source-control adapter, provider route, publication effect or endpoint.
+This mode is not in any release. It lets you submit the same two commits to a daemon that runs the deterministic review steps and keeps the result. It extends the existing command and the existing `POST /api/v1/runs` endpoint, and adds no source-control adapter, provider route, publication effect or endpoint.
 
 ```text
 trestle local-git review \

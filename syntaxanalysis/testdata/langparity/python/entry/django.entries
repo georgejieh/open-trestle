@@ -1,0 +1,3 @@
+6 http_route django "articles/<int:year>/" in "urlpatterns"
+7 http_route django "^archive/(?P<slug>[-\\w]+)/$" in "urlpatterns"
+8 http_route django dynamic in "urlpatterns"

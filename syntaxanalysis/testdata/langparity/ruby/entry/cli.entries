@@ -1,0 +1,2 @@
+4 cli_command thor "hello" in "App"
+9 cli_command thor dynamic in "App"
