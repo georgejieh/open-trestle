@@ -13,6 +13,7 @@ import (
 	"github.com/georgejieh/open-trestle/controlplane"
 	"github.com/georgejieh/open-trestle/internal/evidence"
 	"github.com/georgejieh/open-trestle/internal/scm"
+	"github.com/georgejieh/open-trestle/internal/wallclock"
 	"github.com/georgejieh/open-trestle/runtimeconfig"
 )
 
@@ -47,10 +48,10 @@ func testGenerationRejectionPhysical(t *testing.T, fact controlplane.HistoricalC
 	check := func(handler string, now time.Time) error {
 		return observeGenerationRejectionPhysical(ctx, stateRoot, artifactRoot, fact, policy, inventory, handler, daemonTestGenerationSanitizer().ExpectedBinaryDigests(), binding, now)
 	}
-	if err := check(handler, time.Now().UTC()); err != nil {
+	if err := check(handler, wallclock.Now()); err != nil {
 		t.Fatalf("physical rejection proof: %v", err)
 	}
-	if err := check(strings.Repeat("f", 64), time.Now().UTC()); err == nil {
+	if err := check(strings.Repeat("f", 64), wallclock.Now()); err == nil {
 		t.Fatal("wrong enrolled handler admitted")
 	}
 	if err := check(handler, time.UnixMilli(fact.PreparedEvent().PacketDescriptor().ExpiresAtMilliseconds)); err == nil {
@@ -60,13 +61,13 @@ func testGenerationRejectionPhysical(t *testing.T, fact controlplane.HistoricalC
 	if err := os.WriteFile(extra, []byte("orphan"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := check(handler, time.Now().UTC()); err == nil {
+	if err := check(handler, wallclock.Now()); err == nil {
 		t.Fatal("extra scope artifact admitted")
 	}
 	if err := os.Remove(extra); err != nil {
 		t.Fatal(err)
 	}
-	if err := check(handler, time.Now().UTC()); err != nil {
+	if err := check(handler, wallclock.Now()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -80,14 +81,14 @@ func testGenerationRejectionPhysical(t *testing.T, fact controlplane.HistoricalC
 		if err := os.WriteFile(path, []byte("malformed\n"), 0600); err != nil {
 			t.Fatal(err)
 		}
-		refused := check(handler, time.Now().UTC())
+		refused := check(handler, wallclock.Now())
 		if err := os.WriteFile(path, raw, 0600); err != nil {
 			t.Fatal(err)
 		}
 		if refused == nil {
 			t.Fatal("malformed physical record admitted")
 		}
-		if err := check(handler, time.Now().UTC()); err != nil {
+		if err := check(handler, wallclock.Now()); err != nil {
 			t.Fatal(err)
 		}
 	}

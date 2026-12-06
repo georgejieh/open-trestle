@@ -167,10 +167,20 @@ func (b Builder) build(ctx context.Context, tree Tree) (Snapshot, error) {
 	if err := sess.installSegment(segment); err != nil {
 		return Snapshot{}, err
 	}
+	stored, err := sess.allSnapshots()
+	if err != nil {
+		return Snapshot{}, err
+	}
+	// Eviction keeps the newest BuiltAt, so a build is stamped after every
+	// stored one even when the clock has not moved or has stepped back.
+	if len(stored) > 0 && !s.BuiltAt.After(stored[0].BuiltAt) {
+		s.BuiltAt = stored[0].BuiltAt.Add(time.Nanosecond)
+	}
 	if err := sess.writeSnapshot(s); err != nil {
 		return Snapshot{}, err
 	}
-	return s, sess.evict()
+	stored = slices.DeleteFunc(stored, func(o Snapshot) bool { return o.Algorithm == s.Algorithm && o.Commit == s.Commit })
+	return s, sess.evict(append([]Snapshot{s}, stored...))
 }
 
 // newFileEntry classifies a tree entry. A file to be analysed is left
