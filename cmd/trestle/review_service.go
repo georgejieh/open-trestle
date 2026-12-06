@@ -116,6 +116,10 @@ func appReview(view *reviewView, base, head string) *reviewapp.Review {
 			PreExisting: group.PreExisting(), UnprovenOrigin: group.UnprovenOrigin(), Blocking: group.Blocking(), Reviewers: group.OriginLabels(),
 			Finders: view.finders(group), Evidence: finding.EvidenceIDs,
 		}
+		item.IgnoreReason, item.Ignored = view.ignored[finding.Identity]
+		if !item.Ignored {
+			item.ResemblesIgnored = view.resembles[finding.Identity]
+		}
 		for _, other := range group.AlsoReportedAs() {
 			item.AlsoReportedAs = append(item.AlsoReportedAs, reviewViewText(other.Title))
 		}

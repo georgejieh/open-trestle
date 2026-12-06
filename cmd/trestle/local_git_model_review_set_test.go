@@ -638,7 +638,7 @@ func TestRunLocalGitModelReviewSetSARIFAndExitPolicy(t *testing.T) {
 		observed := newLocalModelFixture(t, localModelFixtureOptions{generationMode: "malformed_specialist", verificationMode: "medium"})
 		var outcome modelReviewOutcome
 		var stdout, stderr bytes.Buffer
-		runLocalGitModelReviewObserved(context.Background(), append(append([]string{}, observed.args[2:]...), "--specialists", "bug_hunter"), &stdout, &stderr, func(value modelReviewOutcome) map[string]string { outcome = value; return nil })
+		runLocalGitModelReviewObserved(context.Background(), append(append([]string{}, observed.args[2:]...), "--specialists", "bug_hunter"), &stdout, &stderr, func(value modelReviewOutcome) findingMarks { outcome = value; return findingMarks{} })
 		if outcome.status != "findings" || strings.Join(outcome.unfinished, "|") != "bug_hunter (failed: internal (task candidates): model_output_invalid)" {
 			t.Fatalf("outcome=%+v", outcome)
 		}

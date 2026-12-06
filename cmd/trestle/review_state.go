@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -83,6 +84,14 @@ type findingTracker struct {
 	at       time.Time
 	// updated is the store to save, nil when there is nothing to save.
 	updated []findingtrack.Tracked
+	// ignored is your reason for each finding of the review, by identity,
+	// that matches a finding you ignored, and lifted says of each ignore the
+	// review lifted why.
+	ignored map[string]string
+	lifted  []string
+	// resembles is, by identity, the key of the finding you ignored that a
+	// reported finding resembles without meeting the rule an ignore needs.
+	resembles map[string]string
 }
 
 func newFindingTracker(repository evidence.RepositoryIdentity, checkout, setup string) *findingTracker {
@@ -90,7 +99,8 @@ func newFindingTracker(repository evidence.RepositoryIdentity, checkout, setup s
 	return &findingTracker{folder: folder, id: id, checkout: checkout, setup: setup, unusable: err}
 }
 
-// assign gives the view's findings their keys by identity.
+// assign gives the view's findings their keys by identity, and finds the
+// ones you ignored.
 func (t *findingTracker) assign(ctx context.Context, view *reviewView, head string) map[string]string {
 	t.at = spendingNow().UTC().Truncate(time.Second)
 	stored, err := t.load(ctx)
@@ -103,17 +113,34 @@ func (t *findingTracker) assign(ctx context.Context, view *reviewView, head stri
 		defer source.close()
 	}
 	files := reviewedFiles(view)
-	keys, updated := findingtrack.Track(stored, findingtrack.Review{
-		Repository: t.id, Head: head, At: t.at, Findings: trackedFindings(view),
+	keys, updated, resembles := findingtrack.Track(stored, findingtrack.Review{
+		Repository: t.id, Head: head, At: t.at, Findings: trackedFindings(view, source),
 		Locate: source.locate, Declaration: source.declaration,
 		Covered: func(tracked findingtrack.Tracked, path string) bool {
 			return files[path] && source.descends(tracked.LastSeen.Commit)
 		},
 	})
 	if err == nil {
-		t.updated = updated
+		t.updated, t.resembles = updated, resembles
+		t.ignores(stored, keys)
 	}
 	return keys
+}
+
+// ignores keeps the reasons of the ignores the review held and a line for
+// each one it lifted.
+func (t *findingTracker) ignores(stored []findingtrack.Tracked, keys map[string]string) {
+	held, lifted := findingtrack.Ignores(stored, t.updated, keys, t.at)
+	t.ignored = map[string]string{}
+	for identity, ignore := range held {
+		t.ignored[identity] = ignore.Reason
+	}
+	for identity, ignore := range lifted {
+		key := keys[identity]
+		index := slices.IndexFunc(t.updated, func(value findingtrack.Tracked) bool { return value.Key == key })
+		t.lifted = append(t.lifted, fmt.Sprintf("%s is reported at %s severity, above the %s you ignored it at, so it is open again; trestle findings ignore %s ignores it again.", key, t.updated[index].Severity, ignore.Severity, key))
+	}
+	slices.Sort(t.lifted)
 }
 
 // load takes the store's lock and reads it; a missing file is an empty
@@ -177,7 +204,7 @@ func (t *findingTracker) unusableLine() string {
 	if t.folder != "" {
 		where = initDisplayPath(filepath.Join(t.folder, findingsFileName))
 	}
-	return fmt.Sprintf("The tracked findings in %s could not be used (%v), so this review's finding keys are its own; trestle state shows the file.", where, t.unusable)
+	return fmt.Sprintf("The tracked findings in %s could not be used (%v), so this review's finding keys are its own and none of its findings is ignored; trestle state shows the file.", where, t.unusable)
 }
 
 func acquireReviewStateLock(ctx context.Context, folder string) (*filelock.Lock, error) {
@@ -207,12 +234,16 @@ func readTrackedFindings(path string) ([]findingtrack.Tracked, error) {
 }
 
 // trackedFindings are the view's findings with their title and claim as the
-// review history keeps them.
-func trackedFindings(view *reviewView) []findingtrack.Finding {
+// review history keeps them, and the hash of the head lines each cites.
+func trackedFindings(view *reviewView, source *trackingSource) []findingtrack.Finding {
 	findings := []findingtrack.Finding{}
 	for _, group := range view.ranked {
 		finding := group.Finding
-		findings = append(findings, findingtrack.Finding{Identity: finding.Identity, Severity: appSeverity(finding), Category: finding.Category, Title: reviewViewText(finding.Title), Claim: appText(finding.Claim), Path: finding.Path, Side: finding.Side.String(), StartLine: finding.StartLine, EndLine: finding.EndLine})
+		value := findingtrack.Finding{Identity: finding.Identity, Severity: appSeverity(finding), Category: finding.Category, Title: reviewViewText(finding.Title), Claim: appText(finding.Claim), Path: finding.Path, Side: finding.Side.String(), StartLine: finding.StartLine, EndLine: finding.EndLine}
+		if value.Side == findingtrack.SideHead {
+			value.LinesHash = source.linesHash(finding.Path, finding.StartLine, finding.EndLine)
+		}
+		findings = append(findings, value)
 	}
 	return findings
 }
@@ -242,6 +273,9 @@ type trackingSource struct {
 	trees    map[string]*trackedTree
 	lineMaps map[[2]string]*evidence.LineMap
 	ancestor map[string]bool
+	// lines are the head's files by path, split into lines, nil for one that
+	// cannot be read.
+	lines map[string][]string
 }
 
 // trackedTree is a commit's files by path, and the paths of each blob.
@@ -258,7 +292,7 @@ func openTrackingSource(ctx context.Context, checkout, setup, head string) *trac
 	if err != nil {
 		return nil
 	}
-	s := &trackingSource{ctx: ctx, checkout: checkout, session: session, head: head, trees: map[string]*trackedTree{}, lineMaps: map[[2]string]*evidence.LineMap{}, ancestor: map[string]bool{}}
+	s := &trackingSource{ctx: ctx, checkout: checkout, session: session, head: head, trees: map[string]*trackedTree{}, lineMaps: map[[2]string]*evidence.LineMap{}, ancestor: map[string]bool{}, lines: map[string][]string{}}
 	if graph, err := session.index.Load(ctx, session.algorithm, head); err == nil {
 		s.graph = graph
 	}
@@ -396,6 +430,27 @@ func mapTrackedLines(lines evidence.LineMap, start, end uint32) (uint32, uint32,
 	return uint32(low), uint32(high), true
 }
 
+// linesHash is the hash of the head's lines start to end of path, or empty
+// when they cannot be read.
+func (s *trackingSource) linesHash(path string, start, end uint32) string {
+	if s == nil || start < 1 || end < start || end-start >= maxMappedLines {
+		return ""
+	}
+	lines, ok := s.lines[path]
+	if !ok {
+		if tree := s.tree(s.head); tree != nil && tree.objects[path] != "" {
+			if content, err := s.session.store.ReadBlob(s.ctx, evidence.RevisionAlgorithm(s.session.algorithm), tree.objects[path]); err == nil {
+				lines = strings.Split(string(content), "\n")
+			}
+		}
+		s.lines[path] = lines
+	}
+	if int(end) > len(lines) {
+		return ""
+	}
+	return findingtrack.LinesHash(lines[start-1 : end])
+}
+
 // declaration is the innermost declaration of the head that holds a line.
 func (s *trackingSource) declaration(path string, line uint32) (findingtrack.Declaration, bool) {
 	if s == nil || s.graph == nil {
@@ -475,6 +530,6 @@ func runState(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 	for _, value := range tracked {
 		counts[value.State]++
 	}
-	fmt.Fprintf(stdout, "Tracked findings: %d open, %d gone, %d not reported (%d in all)\n", counts[findingtrack.StateOpen], counts[findingtrack.StateGone], counts[findingtrack.StateNotReported], len(tracked))
+	fmt.Fprintf(stdout, "Tracked findings: %d open, %d ignored, %d gone, %d not reported (%d in all)\n", counts[findingtrack.StateOpen], counts[findingtrack.StateIgnored], counts[findingtrack.StateGone], counts[findingtrack.StateNotReported], len(tracked))
 	return 0
 }

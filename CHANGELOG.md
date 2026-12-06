@@ -6,6 +6,19 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Added
 
+- You can ignore a finding that does not apply: `trestle findings ignore KEY --reason TEXT`, `i` on
+  the findings screen of the terminal app, or Ignore in the web UI. Later reviews list it apart,
+  under "Ignored by you", never block on it under any exit-code policy, mark it in the JSON result
+  (`ignored_findings`) and give it a SARIF suppression of kind `external` with the reason. An ignore
+  holds up to the severity it was made at; a higher severity reopens the finding with a note. It
+  follows a finding only with the same category, a nearly identical statement and unchanged cited
+  lines; a finding that is only close to it is reported with a note that names it. Findings on
+  removed lines cannot be ignored. Briefs of a whole review leave ignored findings out, and the web
+  UI lists the findings you ignore under Settings. The terminal app's findings screen gets a `/`
+  commands list.
+  `trestle findings` lists the tracked findings by state, and `trestle findings reopen KEY` ends an
+  ignore. Ignores are kept in the repository's local review state only. See
+  [ignoring a finding](docs/review-state.md#ignoring-a-finding).
 - Repository checks report the known advisories of the package versions a change brings into its
   lock files: osv-scanner from the host's PATH runs in the sandbox, without network, on the changed lock files
   of base and head, and the advisories found only on head are listed with their IDs and fixed

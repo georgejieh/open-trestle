@@ -34,7 +34,10 @@ another usage error, `3` when there is no setup or no saved review yet, `4`
 when the setup cannot be used, and `1` when the brief cannot be written.
 
 A finding that a [discussion](local-model-review.md#discussing-a-finding)
-withdrew is left out, unless you ask for it with `--finding`.
+withdrew is left out, unless you ask for it with `--finding`. So is a finding
+you [ignore](review-state.md#ignoring-a-finding) now, also in a review saved
+before you ignored it; the brief says how many it left out. A brief of an
+ignored finding, with `--finding`, says that you ignored it and why.
 
 The [terminal app](terminal-app.md) and the [web UI](web-ui.md) copy
 the same brief of a saved review: `b` and `B` in the terminal app, and Copy for

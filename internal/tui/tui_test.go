@@ -31,6 +31,18 @@ type fakeBackend struct {
 	discuss  func(context.Context, reviewapp.DiscussionRequest) reviewapp.DiscussionResult
 	briefs   [][2]string
 	briefErr error
+	ignores  []reviewapp.IgnoreRequest
+	reopened []string
+}
+
+func (f *fakeBackend) Ignore(_ context.Context, request reviewapp.IgnoreRequest) error {
+	f.ignores = append(f.ignores, request)
+	return nil
+}
+
+func (f *fakeBackend) Reopen(_ context.Context, key string) error {
+	f.reopened = append(f.reopened, key)
+	return nil
 }
 
 func (f *fakeBackend) Brief(_ context.Context, recordID, finding string) (string, error) {
@@ -299,6 +311,90 @@ func TestFindingsCopyTheirBrief(t *testing.T) {
 	}
 	if id := readyHome().History[0].ID; backend.briefs[0] != [2]string{id, "f1"} || backend.briefs[1] != [2]string{id, ""} {
 		t.Fatalf("asked %v", backend.briefs)
+	}
+}
+
+// i asks for a one-line reason and ignores the selected finding, which then
+// is listed only at the all level, where i reopens it.
+func TestIIgnoresTheSelectedFindingAndReopensIt(t *testing.T) {
+	home := readyHome()
+	home.History[0].Review.Findings[0].Key = "F-3f9a2c71b0d4"
+	backend := &fakeBackend{home: home}
+	a := newTestApp(t, backend)
+	a.Update(press("f"))
+	a.Update(press("i"))
+	if !a.findings.ignoring || !strings.Contains(view(a), "Why ignore F-3f9a2c71b0d4?") || !strings.Contains(view(a), "enter ignore") {
+		t.Fatalf("no reason box:\n%s", view(a))
+	}
+	if a.Update(press("enter")); !a.findings.ignoring || a.status != "give a reason, or press esc" {
+		t.Fatalf("an empty reason: %q", a.status)
+	}
+	for _, character := range "test fixture" {
+		a.Update(press(string(character)))
+	}
+	a.Update(tea.PasteMsg{Content: "\nnever deployed"})
+	_, cmd := a.Update(press("enter"))
+	run(a, cmd)
+	if len(backend.ignores) != 1 || backend.ignores[0] != (reviewapp.IgnoreRequest{Key: "F-3f9a2c71b0d4", Reason: "test fixture never deployed"}) {
+		t.Fatalf("asked %+v", backend.ignores)
+	}
+	if finding := a.findings.review.Findings[0]; !finding.Ignored || finding.IgnoreReason != "test fixture never deployed" || a.findings.ignoring {
+		t.Fatalf("finding %+v", finding)
+	}
+	if len(a.findings.shown) != 1 || !strings.Contains(view(a), "Ignored by you: 1.") || !strings.Contains(a.status, "F-3f9a2c71b0d4 ignored") {
+		t.Fatalf("shown %v, status %q:\n%s", a.findings.shown, a.status, view(a))
+	}
+	a.findings.level = diagnostics.StrictnessAll
+	a.findings.shown, a.findings.cursor = shownFindings(a.findings.review.Findings, a.findings.level), 0
+	if !strings.Contains(view(a), "Ignored by you: test fixture never deployed.") {
+		t.Fatalf("the all level:\n%s", view(a))
+	}
+	run(a, a.key("i"))
+	if len(backend.reopened) != 1 || backend.reopened[0] != "F-3f9a2c71b0d4" || a.findings.review.Findings[0].Ignored || len(backend.ignores) != 1 {
+		t.Fatalf("reopen: %v %+v", backend.reopened, a.findings.review.Findings[0])
+	}
+	a.selectFinding(1)
+	if run(a, a.key("i")); a.findings.ignoring || !strings.Contains(a.status, "cannot be ignored") {
+		t.Fatalf("a finding that cannot be ignored: %q", a.status)
+	}
+	a.findings.cursor = 0
+	a.Update(press("i"))
+	if a.Update(press("esc")); a.findings.ignoring || len(backend.ignores) != 1 {
+		t.Fatal("esc did not leave the reason")
+	}
+	a.findings.review.Findings[0].Side = "base"
+	if run(a, a.key("i")); a.findings.ignoring || len(backend.ignores) != 1 || !strings.Contains(a.status, "on removed lines") {
+		t.Fatalf("a finding on removed lines: %q", a.status)
+	}
+}
+
+// The findings screen lists its actions under /, and a row runs its key.
+func TestTheFindingsScreenListsItsCommands(t *testing.T) {
+	home := readyHome()
+	home.History[0].Review.Findings[0].Key = "F-3f9a2c71b0d4"
+	a := newTestApp(t, &fakeBackend{home: home})
+	a.Update(press("f"))
+	a.Update(press("/"))
+	if screen := view(a); !a.palette.open || !strings.Contains(screen, "Ignore the finding in later reviews, or reopen it") || strings.Contains(screen, "Review this branch") {
+		t.Fatalf("the commands of the findings screen:\n%s", screen)
+	}
+	for _, character := range "ignore" {
+		a.Update(press(string(character)))
+	}
+	if a.Update(press("enter")); a.palette.open || a.current != screenFindings || !a.findings.ignoring {
+		t.Fatalf("the ignore row did not ask for a reason:\n%s", view(a))
+	}
+}
+
+// A finding that resembles one you ignored says so, and is reported.
+func TestAFindingThatResemblesAnIgnoredOneSaysSo(t *testing.T) {
+	home := readyHome()
+	home.History[0].Review.Findings[0].Key = "F-3f9a2c71b0d5"
+	home.History[0].Review.Findings[0].ResemblesIgnored = "F-3f9a2c71b0d4"
+	a := newTestApp(t, &fakeBackend{home: home})
+	a.Update(press("f"))
+	if screen := view(a); !strings.Contains(screen, "Resembles the ignored finding F-3f9a2c71b0d4") || len(a.findings.shown) == 0 {
+		t.Fatalf("the finding:\n%s", screen)
 	}
 }
 

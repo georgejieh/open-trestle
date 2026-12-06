@@ -17,6 +17,7 @@ import (
 	"github.com/georgejieh/open-trestle/diagnostics"
 	"github.com/georgejieh/open-trestle/internal/provider"
 	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/open-trestle/internal/reviewapp"
 	"github.com/georgejieh/open-trestle/localreview"
 	"github.com/georgejieh/open-trestle/runtimeconfig"
 )
@@ -393,8 +394,15 @@ type setFindingWire struct {
 	// same_declaration or same_lines), in contributor order; omitted when
 	// nothing was merged.
 	Merged []setMergedWire `json:"merged,omitempty"`
-	report localreview.ReportFinding
-	merged localreview.MergedFinding
+	// Ignored is set when the finding matches a finding you ignored, for
+	// IgnoreReason. Such a finding never blocks CI. ResemblesIgnored is the
+	// key of a finding you ignored that this one resembles without meeting
+	// the rule an ignore needs; it is reported as usual.
+	Ignored          bool   `json:"ignored,omitempty"`
+	IgnoreReason     string `json:"ignore_reason,omitempty"`
+	ResemblesIgnored string `json:"resembles_ignored,omitempty"`
+	report           localreview.ReportFinding
+	merged           localreview.MergedFinding
 }
 
 // setMergedWire is one wording merged into a set finding.
@@ -458,6 +466,9 @@ type modelReviewSetWire struct {
 	// ReviewConfig says how the review used the repository's config file,
 	// when trestle review ignored it or the change edits it.
 	ReviewConfig *localreview.ReviewConfig `json:"review_config,omitempty"`
+	// Ignored lists the findings that match findings you ignored, when
+	// trestle review found any.
+	Ignored *localreview.IgnoredFindings `json:"ignored_findings,omitempty"`
 	// DependencyAdvisories are the known advisories of the package versions
 	// the change brings in, once for the set.
 	DependencyAdvisories   *localreview.DependencyAdvisories `json:"dependency_advisories,omitempty"`
@@ -636,7 +647,16 @@ func runLocalModelReviewSet(ctx, execution context.Context, options localModelRe
 				outcome.unfinished = append(outcome.unfinished, member.Member+" ("+text+")")
 			}
 		}
-		render.Keys = observe(outcome)
+		marks := observe(outcome)
+		render.Keys, render.Resembles = marks.keys, marks.resembles
+		unmarked := set
+		unmarked.Findings = slices.Clone(set.Findings)
+		set.ignore(marks.keys, marks.ignored)
+		set.resemble(marks.resembles)
+		if !set.fits() {
+			set = unmarked
+		}
+		outcome.view.ci, outcome.view.ignored = set.CI, set.ignoredReasons()
 	}
 	return writeModelReviewSet(options.format, options.exitPolicy, render, set, stdout, stderr)
 }
@@ -891,10 +911,10 @@ func buildModelReviewSet(selection specialistSelectionWire, members []localModel
 }
 
 // hasErrorSeverityFinding reports whether a merged finding is a verified high or
-// critical (error-severity) finding that is not pre-existing.
+// critical (error-severity) finding that is not pre-existing or ignored.
 func hasErrorSeverityFinding(findings []setFindingWire) bool {
 	for _, finding := range findings {
-		if finding.report.Severity == diagnostics.SeverityError && !finding.PreExisting {
+		if finding.report.Severity == diagnostics.SeverityError && !finding.PreExisting && !finding.Ignored {
 			return true
 		}
 	}
@@ -994,7 +1014,8 @@ func (f setFindingWire) contributorLabels() []string {
 //     severity (verified high/critical) and no check regression exists;
 //     otherwise the default code.
 //   - strict: 0 only when every member completed as no_candidates (nothing
-//     proposed, or every proposal rejected) and no check regression exists.
+//     proposed, or every proposal rejected), or with findings you all
+//     ignored, and no check regression exists.
 //   - always-zero: 0 when the general review completed, even if a specialist
 //     member was refused or failed; when the general review did not complete,
 //     the default code (so a refused general review exits 4).
@@ -1016,11 +1037,81 @@ func (s modelReviewSetWire) exitCode(policy localreview.ExitPolicy) int {
 			return 0
 		}
 	case localreview.ExitPolicyStrict:
-		if s.Complete && s.Status == "no_candidates" && s.CheckRegressions == nil {
+		if s.Complete && (s.Status == "no_candidates" || s.onlyIgnored()) && s.CheckRegressions == nil {
 			return 0
 		}
 	}
 	return code
+}
+
+// onlyIgnored reports a set with findings that all match findings you
+// ignored and nothing else that blocks.
+func (s modelReviewSetWire) onlyIgnored() bool {
+	return s.Status == "findings" && len(s.Findings) > 0 && !slices.ContainsFunc(s.Findings, func(finding setFindingWire) bool { return !finding.Ignored }) && !s.hasBlockingFinding()
+}
+
+// ignore marks the findings that match findings you ignored: reasons maps a
+// finding identity to your reason and keys to its tracked key. A finding
+// without a key or a valid reason stays reported. When no finding that is
+// not ignored blocks and the checks found no regression, a blocked set with
+// findings becomes inconclusive.
+func (s *modelReviewSetWire) ignore(keys, reasons map[string]string) {
+	list := localreview.IgnoredFindings{Findings: []localreview.IgnoredFinding{}}
+	blocking := false
+	for index := range s.Findings {
+		finding := &s.Findings[index]
+		identity := finding.FindingIdentity
+		reason, err := reviewapp.IgnoreReason(reasons[identity])
+		if _, ok := reasons[identity]; !ok || err != nil || !reviewapp.ValidFindingKey(keys[identity]) {
+			blocking = blocking || finding.merged.Blocking()
+			continue
+		}
+		finding.Ignored, finding.IgnoreReason = true, reason
+		list.Findings = append(list.Findings, localreview.IgnoredFinding{FindingIdentity: identity, Key: keys[identity], Reason: reason})
+	}
+	if len(list.Findings) == 0 {
+		return
+	}
+	list.Count = len(list.Findings)
+	s.Ignored = &list
+	if s.Status == "findings" && s.CI == "blocked" && s.CheckRegressions == nil && !blocking {
+		s.CI = "inconclusive"
+	}
+}
+
+// fits reports whether the set's JSON, and its text and Markdown at every
+// option, stay within their bounds.
+func (s modelReviewSetWire) fits() bool {
+	encoded, err := json.Marshal(s)
+	if err != nil || len(encoded)+1 > maxModelReviewSetJSONBytes {
+		return false
+	}
+	maximal := localreview.RenderOptions{Strictness: diagnostics.StrictnessAll, Verbose: true}
+	_, textErr := renderModelReviewSetText(s, maximal)
+	_, markdownErr := renderModelReviewSetMarkdown(s, maximal)
+	return textErr == nil && markdownErr == nil
+}
+
+// resemble marks each finding that is not ignored with the key of the
+// ignored finding resembles names for it.
+func (s *modelReviewSetWire) resemble(resembles map[string]string) {
+	for index := range s.Findings {
+		finding := &s.Findings[index]
+		if key := resembles[finding.FindingIdentity]; !finding.Ignored && reviewapp.ValidFindingKey(key) {
+			finding.ResemblesIgnored = key
+		}
+	}
+}
+
+// ignoredReasons maps the identity of each ignored finding to your reason.
+func (s modelReviewSetWire) ignoredReasons() map[string]string {
+	reasons := map[string]string{}
+	for _, finding := range s.Findings {
+		if finding.Ignored {
+			reasons[finding.FindingIdentity] = finding.IgnoreReason
+		}
+	}
+	return reasons
 }
 
 func (s modelReviewSetWire) hasBlockingFinding() bool {
@@ -1126,6 +1217,7 @@ func renderModelReviewSetText(set modelReviewSetWire, options localreview.Render
 	for _, line := range localreview.SetWalkthroughText(set.Walkthrough) {
 		buffer.WriteString(line)
 	}
+	options.Ignored = set.ignoredReasons()
 	for _, line := range localreview.DependencyAdvisoriesText(set.DependencyAdvisories) {
 		buffer.WriteString(line)
 	}
@@ -1263,6 +1355,7 @@ func renderModelReviewSetMarkdown(set modelReviewSetWire, options localreview.Re
 	if set.Walkthrough != nil {
 		buffer.WriteString("\n" + localreview.SetWalkthroughMarkdown(set.Walkthrough))
 	}
+	options.Ignored = set.ignoredReasons()
 	if set.DependencyAdvisories != nil {
 		buffer.WriteString("\n" + localreview.DependencyAdvisoriesMarkdown(set.DependencyAdvisories))
 	}
@@ -1304,6 +1397,9 @@ func encodeModelReviewSetSARIF(set modelReviewSetWire, keys map[string]string) (
 		Status: set.Status, CIDisposition: set.CI, RunStatus: set.runStatus, Failure: set.failure, Independence: set.independence,
 		Limitations: append([]string{}, set.Limitations...), HeadRevision: set.headRevision, Findings: []localreview.ReportFinding{}, Omissions: []localreview.ReportOmission{},
 		StyleAdvice: set.StyleAdvice, CheckRegressions: set.CheckRegressions,
+	}
+	if set.Ignored != nil {
+		report.Ignored = append([]localreview.IgnoredFinding{}, set.Ignored.Findings...)
 	}
 	if set.report != nil && set.report.HasSourceCoverage {
 		report.HasSourceCoverage = true

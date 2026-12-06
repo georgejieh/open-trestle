@@ -67,6 +67,7 @@ No JSON Schema is published for the `open-trestle/local-git-model-review-result`
   - `check_regressions` lists the tests that the repository checks proved broken. A result that carries it must be `blocked` on import, and the evaluation reader does not relax that.
   - `dependency_advisories` lists the known advisories of the package versions the change brings in, or why the advisory check could not run (see [local model review](local-model-review.md#dependency-advisories)). It never changes the status or the disposition.
 - Any version may carry `review_config`, added in place by `trestle review` when the review ran with `--ignore-config` or the reviewed change edits `.trestle/config.yaml`. It says how the review used that file (see [the review config](config.md)) and never changes the status or the disposition.
+- Version 6 may carry `ignored_findings`, added in place by `trestle review` when a ranked finding matches a finding you ignored (see [ignoring a finding](review-state.md#ignoring-a-finding)). It has `count` and `findings`, each with the ranked `finding_identity`, the tracked `key` and your `reason`. When no other finding blocks and no check regression was found, the review relaxes `ci_disposition` from `blocked` to `inconclusive`; the import still requires the readiness disposition, so it refuses that relaxed result, and it never applies the list.
 
 Control-plane schemas:
 

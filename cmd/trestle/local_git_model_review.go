@@ -324,9 +324,16 @@ func runLocalGitModelReview(ctx context.Context, args []string, stdout, stderr i
 }
 
 // modelReviewObserver receives a finished review's outcome just before the
-// result is written, and returns the tracked finding key of each finding by
-// identity, which the result shows, or nil.
-type modelReviewObserver func(modelReviewOutcome) map[string]string
+// result is written, and returns the marks the result shows.
+type modelReviewObserver func(modelReviewOutcome) findingMarks
+
+// findingMarks are what the review state says of a review's findings, by
+// identity: keys is each tracked finding key, ignored the reason of each
+// finding that matches a finding you ignored, and resembles the key of the
+// ignored finding each reported finding resembles. Any may be nil.
+type findingMarks struct {
+	keys, ignored, resembles map[string]string
+}
 
 // modelReviewOutcome is what a finished review tells an in-process caller,
 // such as `trestle review`: the result status and the number of confirmed
@@ -351,21 +358,29 @@ type modelReviewOutcome struct {
 const advisoryOutcomeNote = " None of them blocks CI: each is low severity or on lines the change did not touch."
 
 // observeModelResult reports a single run's result, made with the routes of
-// inventory, to observe, when set, and returns the render options of the
-// result with the keys observe returned.
-func observeModelResult(observe modelReviewObserver, result localreview.Result, inventory runtimeconfig.RouteInventory, render localreview.RenderOptions) localreview.RenderOptions {
+// inventory, to observe, when set, and returns the result with the findings
+// observe ignored marked, and its render options with the keys observe
+// returned. The outcome's view follows the marked result.
+func observeModelResult(observe modelReviewObserver, result localreview.Result, inventory runtimeconfig.RouteInventory, render localreview.RenderOptions) (localreview.Result, localreview.RenderOptions) {
 	if observe == nil {
-		return render
+		return result, render
 	}
+	report, err := result.Report()
+	if err != nil {
+		return result, render
+	}
+	outcome := modelReviewOutcome{status: report.Status, findings: len(report.Findings), advisory: report.Status == "findings" && report.CIDisposition == "inconclusive", view: singleReviewView(report)}
+	outcome.view.routes = inventoryRoutes(inventory)
+	if report.CheckRegressions != nil {
+		outcome.regressions = report.CheckRegressions.Count
+	}
+	marks := observe(outcome)
+	render.Keys, render.Resembles = marks.keys, marks.resembles
+	result = localreview.WithIgnoredFindings(result, marks.keys, marks.ignored)
 	if report, err := result.Report(); err == nil {
-		outcome := modelReviewOutcome{status: report.Status, findings: len(report.Findings), advisory: report.Status == "findings" && report.CIDisposition == "inconclusive", view: singleReviewView(report)}
-		outcome.view.routes = inventoryRoutes(inventory)
-		if report.CheckRegressions != nil {
-			outcome.regressions = report.CheckRegressions.Count
-		}
-		render.Keys = observe(outcome)
+		outcome.view.ci, outcome.view.ignored = report.CIDisposition, report.IgnoredReasons()
 	}
-	return render
+	return result, render
 }
 
 // runLocalGitModelReviewObserved is `trestle local-git model-review`; observe,
@@ -393,7 +408,7 @@ func runLocalGitModelReviewObserved(ctx context.Context, args []string, stdout, 
 			return 1
 		}
 		result = localreview.WithDependencyAdvisories(localreview.WithReviewConfig(localreview.WithCheckRegressions(result, checks), reviewConfigOf(ctx)), advisories)
-		render := observeModelResult(observe, result, runtimeconfig.RouteInventory{}, options.renderOptions())
+		result, render := observeModelResult(observe, result, runtimeconfig.RouteInventory{}, options.renderOptions())
 		return writeLocalModelResultWithOptions(options.format, options.exitPolicy, render, result, stdout, stderr)
 	}
 	if ctx == nil {
@@ -452,7 +467,7 @@ func runLocalGitModelReviewObserved(ctx context.Context, args []string, stdout, 
 		fmt.Fprintln(stderr, partialCheckoutHint)
 	}
 	inputs.spending.finish()
-	render := observeModelResult(observe, result, inputs.inventory, options.renderOptions())
+	result, render := observeModelResult(observe, result, inputs.inventory, options.renderOptions())
 	return writeLocalModelResultWithOptions(options.format, options.exitPolicy, render, result, stdout, stderr)
 }
 

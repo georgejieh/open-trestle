@@ -171,6 +171,9 @@ func runWithContext(ctx context.Context, args []string, stdout, stderr io.Writer
 	if len(args) >= 1 && args[0] == "state" {
 		return runState(ctx, args[1:], stdout, stderr)
 	}
+	if len(args) >= 1 && args[0] == "findings" {
+		return runFindings(ctx, args[1:], stdout, stderr)
+	}
 	if len(args) >= 1 && args[0] == "ui" {
 		return runUI(ctx, args[1:], stdout, stderr)
 	}
@@ -317,6 +320,7 @@ var trestleCommandGroups = []struct {
 		{"brief", "A review as a brief for a coding agent", writeBriefUsage},
 		{"status", "Setup, key, spending and last review", writeStatusUsage},
 		{"state", "Tracked findings by state", writeStateUsage},
+		{"findings", "List, ignore and reopen tracked findings", writeFindingsUsage},
 		{"ui", "The local web UI in your browser", writeUIUsage},
 		{"update", "Install a newer verified build", writeUpdateUsage},
 		{"usage", "Spending against each API key's limit", writeUsageUsage},

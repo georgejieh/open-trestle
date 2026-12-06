@@ -40,8 +40,10 @@ type reviewView struct {
 	generationRoutes map[string]string
 	routes           []reviewapp.Route
 	// keys are the tracked finding keys by finding identity, when the review
-	// assigned them.
-	keys map[string]string
+	// assigned them, and ignored your reason for each finding that matches a
+	// finding you ignored, and resembles the key of the ignored finding each
+	// reported finding resembles without meeting the rule an ignore needs.
+	keys, ignored, resembles map[string]string
 }
 
 // reviewViewMember is a reviewer of a set that did not finish or did not run.
@@ -155,6 +157,7 @@ func (v *reviewView) render(p outPrinter, code int, options localreview.RenderOp
 		p.detail("The findings come only from the reviewers that finished, so this is not a clean result.", initToneBody)
 	}
 	v.renderRegressions(p)
+	options.Ignored = v.ignored
 	confirmed, preExisting, hidden := localreview.FindingSections(v.ranked, options)
 	for _, group := range confirmed {
 		v.renderFinding(p, group)
@@ -170,6 +173,16 @@ func (v *reviewView) render(p outPrinter, code int, options localreview.RenderOp
 		p.sayVerbatim("")
 		p.aside(strings.ToUpper(note[:1]) + note[1:] + ".")
 	}
+	if ignored := localreview.IgnoredSection(v.ranked, options); options.Strictness == diagnostics.StrictnessAll && len(ignored) > 0 {
+		p.sayVerbatim("")
+		p.heading("  Ignored by you (they never block CI)")
+		for _, group := range ignored {
+			v.renderFinding(p, group)
+		}
+	} else if note := localreview.IgnoredNote(len(ignored), false); note != "" {
+		p.sayVerbatim("")
+		p.aside(note + ".")
+	}
 	p.sayVerbatim("")
 	if checked := v.checked(); len(checked) > 0 {
 		p.say("%s", "  Checked:  "+strings.Join(checked, " · "))
@@ -184,6 +197,9 @@ func (v *reviewView) render(p outPrinter, code int, options localreview.RenderOp
 func (v *reviewView) verdict(p outPrinter, code int) outRow {
 	row := outRow{mark: p.bad}
 	findings := fmt.Sprintf("%d confirmed finding%s", len(v.ranked), initPlural(len(v.ranked)))
+	if len(v.ignored) > 0 {
+		findings += fmt.Sprintf(" (%d ignored by you)", len(v.ignored))
+	}
 	switch {
 	case v.status == "findings" && v.ci == "inconclusive":
 		row.mark, row.value = p.wait, findings+", none blocking"
@@ -277,6 +293,12 @@ func (v *reviewView) renderFinding(p outPrinter, group localreview.MergedFinding
 	}
 	if group.UnprovenOrigin() {
 		say("Origin: unproven: on unchanged lines the change may affect, so it blocks like a new finding.", initToneDim)
+	}
+	if reason, ok := v.ignored[finding.Identity]; ok {
+		say("Ignored by you: "+reviewViewText(reason), initToneDim)
+	} else if key := v.resembles[finding.Identity]; key != "" {
+		note := localreview.ResemblesNote(key)
+		say(strings.ToUpper(note[:1])+note[1:]+".", initToneDim)
 	}
 	also := []string{}
 	for _, contributor := range group.AlsoReportedAs() {
