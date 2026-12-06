@@ -596,7 +596,7 @@ Prints the repository profile of a commit (default `HEAD`) of the checkout in th
 
 ### `trestle codebase`
 
-Prints the structure of a commit (default `HEAD`) of the checkout in the current directory, from the [repository index](repository-index.md): its modules and their packages, the imports between them with levels and cycles, its generated, vendored and ignored areas, and its CODEOWNERS owners. It builds the index first when the commit is not indexed. Nothing is run. Flags: `--commit REF`, `--format text|json` (default `text`), `--directory PATH`. The JSON document is described in [codebase](codebase.md).
+Prints the structure of a commit (default `HEAD`) of the checkout in the current directory, from the [repository index](repository-index.md): its modules and their packages, the imports between them with levels and cycles, its generated, vendored and ignored areas, its CODEOWNERS owners, its features (HTTP routes, CLI commands, UI entries and program mains) and its public API. It builds the index first when the commit is not indexed. Nothing is run. Flags: `--commit REF`, `--format text|json` (default `text`), `--directory PATH`. The JSON document is described in [codebase](codebase.md).
 
 ### `trestle version`
 

@@ -6,6 +6,12 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Added
 
+- `trestle codebase` shows the features of a commit, its HTTP routes, CLI commands, UI entries and
+  program mains, each with its file and module, and its public API: the exported definitions that
+  Go packages, `package.json` `main` and `exports`, Rust `src/lib.rs`, Python `__init__.py` and
+  public Java and C# types declare, and those that files of other modules import and reference.
+  Next.js, SvelteKit, Nuxt and Razor Pages routes are derived from the file paths of the commit. See
+  [codebase](docs/codebase.md#what-it-shows).
 - You can ignore a finding that does not apply: `trestle findings ignore KEY --reason TEXT`, `i` on
   the findings screen of the terminal app, or Ignore in the web UI. Later reviews list it apart,
   under "Ignored by you", never block on it under any exit-code policy, mark it in the JSON result
