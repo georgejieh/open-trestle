@@ -149,8 +149,10 @@ type Review struct {
 	// Branch is the branch that held Head when the review ran, as text safe
 	// to show. It is empty for a review of no branch, and in older records.
 	Branch string `json:"branch,omitempty"`
-	// Kind is the kind of review: branch, last_commit or commits. It is
-	// empty in older records.
+	// Kind is the kind of review: branch, last_commit, commits, uncommitted
+	// or staged. It is empty in older records. For uncommitted and staged,
+	// Head is the commit built from the changes, which exists only while a
+	// step reads it.
 	Kind      string   `json:"review_kind,omitempty"`
 	Reviewers []string `json:"reviewers,omitempty"`
 	// Unfinished names reviewers that did not finish, with why.
@@ -159,6 +161,11 @@ type Review struct {
 	Regressions []Regression `json:"regressions,omitempty"`
 	ModelChecks []ModelCheck `json:"model_checks,omitempty"`
 	Omitted     uint32       `json:"omitted,omitempty"`
+	// Excluded lists the changed files the repository's review config left
+	// out of the review, with the glob that matched each; ExcludedNotListed
+	// counts the ones the review did not list.
+	Excluded          []ExcludedFile `json:"excluded,omitempty"`
+	ExcludedNotListed int            `json:"excluded_not_listed,omitempty"`
 	// CostMicroUSD is the cost the provider reported, when CostKnown.
 	CostMicroUSD uint64 `json:"cost_micro_usd"`
 	CostKnown    bool   `json:"cost_known"`
@@ -167,6 +174,12 @@ type Review struct {
 	// Strictness is the level the repository's config set as the default
 	// for listing the findings: serious or all, or empty for standard.
 	Strictness string `json:"strictness,omitempty"`
+}
+
+// ExcludedFile is a changed file a paths.exclude glob left out of a review.
+type ExcludedFile struct {
+	Path string `json:"path"`
+	Glob string `json:"glob"`
 }
 
 // Record is a review kept in the repository's review history, with the
@@ -244,7 +257,9 @@ type Finding struct {
 	// Key is the tracked finding key, which later reviews of the repository
 	// keep for the same defect. It is empty in records kept before keys, and
 	// when the review assigned none.
-	Key      string `json:"key,omitempty"`
+	Key string `json:"key,omitempty"`
+	// Severity is the review severity: critical, high, medium or low. A
+	// saved record may also hold hint.
 	Severity string `json:"severity"`
 	Title    string `json:"title"`
 	Claim    string `json:"claim"`
@@ -367,6 +382,11 @@ const (
 	KindLastCommit = "last_commit"
 	// KindCommits is Base against Head.
 	KindCommits = "commits"
+	// KindUncommitted is HEAD against a commit built from the staged,
+	// unstaged and untracked changes, and KindStaged against one built from
+	// the staged changes only.
+	KindUncommitted = "uncommitted"
+	KindStaged      = "staged"
 )
 
 // ReviewRequest is what a front end asks for. Kind is the kind of review,

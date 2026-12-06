@@ -150,6 +150,9 @@ func runWithContext(ctx context.Context, args []string, stdout, stderr io.Writer
 	if len(args) >= 1 && args[0] == "index" {
 		return runIndex(ctx, args[1:], stdout, stderr)
 	}
+	if len(args) >= 2 && args[0] == "checks" && args[1] == "advisories" {
+		return runChecksAdvisories(ctx, args[2:], os.Stdin, stdout, stderr)
+	}
 	if len(args) >= 1 && args[0] == "checks" {
 		return runChecks(ctx, args[1:], stdout, stderr)
 	}
@@ -179,6 +182,9 @@ func runWithContext(ctx context.Context, args []string, stdout, stderr io.Writer
 	}
 	if len(args) >= 1 && args[0] == "brief" {
 		return runBrief(ctx, args[1:], stdout, stderr)
+	}
+	if len(args) >= 1 && args[0] == "agent" {
+		return runAgent(ctx, args[1:], os.Stdin, stdout, stderr)
 	}
 	// `trestle review <path>` reviews a fixture file, as before; any other
 	// form reviews the latest change with the repository's setup.
@@ -329,6 +335,7 @@ var trestleCommandGroups = []struct {
 	{"Integrations", []trestleCommand{
 		{"local-git", "The direct review for CI, and Git tools", writeLocalGitUsage},
 		{"runs", "Submit, follow and cancel daemon runs", writeRunsUsage},
+		{"agent", "Add a review skill to your coding agent", writeAgentUsage},
 		{"mcp", "Serve reviews to an MCP client", writeMCPUsage},
 		{"lsp", "Serve findings to an editor", writeLSPUsage},
 	}},

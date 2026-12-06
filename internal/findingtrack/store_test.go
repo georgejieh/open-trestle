@@ -28,6 +28,41 @@ func TestStoreRoundTrip(t *testing.T) {
 	}
 }
 
+// Every review severity round-trips, and a later review of the same defect
+// at another level records the new level under the same key.
+func TestStoreKeepsEveryReviewSeverity(t *testing.T) {
+	for _, severity := range []string{"critical", "high", "medium", "low", "hint"} {
+		value := trackedDivide()
+		value.Severity = severity
+		encoded, err := Encode([]Tracked{value}, secondAt)
+		if err != nil {
+			t.Fatalf("%s: %v", severity, err)
+		}
+		decoded, err := Decode(encoded)
+		if err != nil || len(decoded) != 1 || decoded[0].Severity != severity {
+			t.Fatalf("%s decoded as %+v %v", severity, decoded, err)
+		}
+	}
+	raised := reported("r2", divideTitle, divideClaim, 10, 12)
+	raised.Severity = "critical"
+	keys, updated, _ := Track([]Tracked{trackedDivide()}, Review{Repository: "calc", Head: secondHead, At: secondAt, Findings: []Finding{raised}})
+	if keys["r2"] != "F-aaaaaaaaaaaa" || len(updated) != 1 || updated[0].Severity != "critical" || updated[0].State != StateOpen {
+		t.Fatalf("keys=%v updated=%+v", keys, updated)
+	}
+	if _, err := Decode([]byte(strings.Replace(string(mustEncode(t, trackedDivide())), `"severity": "high"`, `"severity": "severe"`, 1))); err == nil || !strings.Contains(err.Error(), "unknown severity") {
+		t.Fatalf("an unknown severity was read: %v", err)
+	}
+}
+
+func mustEncode(t *testing.T, value Tracked) []byte {
+	t.Helper()
+	encoded, err := Encode([]Tracked{value}, secondAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return encoded
+}
+
 // Closed findings go after 90 days, and past the bound the closed ones go
 // first, each oldest first.
 func TestStoreBoundsAndPruning(t *testing.T) {

@@ -2,7 +2,9 @@
 
 A brief is a review's findings written as Markdown for a coding agent to work
 from. You copy it into the agent's prompt or save it to a file. Open Trestle
-only prints it: nothing is sent anywhere, and nothing is run.
+only prints it: nothing is sent anywhere, and nothing is run. To have your
+coding agent run reviews and read the brief itself, see
+[review skill for a coding agent](agent-skill.md).
 
 ## Usage
 
@@ -81,8 +83,8 @@ and fails on the head commit. It names each check and test in a code span. A
 saved review keeps up to 16 of them.
 
 The brief lists the same findings as the text output: at the `standard` level,
-the high and medium ones, or up to 10 lower-severity ones when there are none
-of those. A last line counts the rest; `--all` lists them.
+the critical, high and medium ones, or up to 10 lower-severity ones when there
+are none of those. A last line counts the rest; `--all` lists them.
 
 Each finding has:
 

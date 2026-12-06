@@ -1,0 +1,5 @@
+4 cli_command picocli "checksum" in "CheckSum"
+6 cli_command picocli "verify" in "CheckSum.verify"
+11 cli_command picocli dynamic in "CheckSum.export"
+16 cli_command picocli in "CheckSum.list"
+23 program_main language in "CheckSum.main"

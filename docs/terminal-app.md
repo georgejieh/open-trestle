@@ -54,12 +54,15 @@ what to review, the same
   reason under it.
 - **This branch** is the branch against its merge base with the default branch.
 - **Last commit** is HEAD against its first parent.
+- **Uncommitted** is your staged, unstaged and untracked changes against HEAD,
+  as `trestle review --uncommitted` reviews them. It is listed only when you
+  have such changes.
 - **Two commits** is a base and a head you type. The head is HEAD when you leave
   it empty.
 
 A kind that cannot run now is dimmed with the reason, such as a branch with no
-commits since its merge base, and does not start. Uncommitted changes are never
-included.
+commits since its merge base, and does not start. The other kinds leave
+uncommitted changes out.
 
 | Key | Action |
 | --- | --- |
@@ -101,7 +104,8 @@ are listed by rank, with their severity, title and place. The selected finding
 shows its claim, where it comes from, the reviewers that found it, its code, the
 suggested fix and any model-written test that proves it. What else the review
 says follows: why it did not finish, reviewers that stopped, the test
-regressions that the repository's own checks found, and your note. An advisory
+regressions that the repository's own checks found, the changed files that the
+[review config](config.md#excluded-files) left out, and your note. An advisory
 finding and one withdrawn by its discussion are marked in the list.
 
 The code comes from the reviewed commit in the repository's objects, not from
@@ -129,9 +133,11 @@ level the review config set, without those a discussion withdrew.
 
 The list starts at the level that `review.strictness` in the
 [review config](config.md) set for the review, else at the standard level,
-which shows the high and medium findings, or the first 10 findings when there
-are none of those. Serious shows
-only the high and medium findings, and all shows every finding. A line beside
+which shows the critical, high and medium findings, or the first 10 findings
+when there are none of those. Serious shows
+only the critical, high and medium findings, and all shows every finding.
+Critical shows in reversed color, so it stands apart from high also without
+color. A line beside
 the findings counts those the level leaves out.
 
 `o` uses `VISUAL`, then `EDITOR`, and otherwise the first of `nano`, `vi` and

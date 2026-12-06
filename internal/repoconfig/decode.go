@@ -127,8 +127,13 @@ func decodePaths(n *node, paths *Paths) error {
 		if entry.Key != "exclude" {
 			return unknown(entry)
 		}
-		if paths.Exclude, err = globs(entry.Value, entry.Key, 0, maxExclude); err != nil {
+		if paths.Exclude, err = globs(entry.Value, entry.Key, 0, MaxExclude); err != nil {
 			return err
+		}
+		for index, glob := range paths.Exclude {
+			if covered := coveredProtected(glob); covered != "" {
+				return refuse(entry.Value.Items[index].Line, "exclude glob %q covers %s, which reviews always read; narrow the glob to the files to leave out", glob, covered)
+			}
 		}
 	}
 	return nil

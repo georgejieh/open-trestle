@@ -239,7 +239,7 @@ func trackedFindings(view *reviewView, source *trackingSource) []findingtrack.Fi
 	findings := []findingtrack.Finding{}
 	for _, group := range view.ranked {
 		finding := group.Finding
-		value := findingtrack.Finding{Identity: finding.Identity, Severity: appSeverity(finding.Severity), Category: finding.Category, Title: reviewViewText(finding.Title), Claim: appText(finding.Claim), Path: finding.Path, Side: finding.Side.String(), StartLine: finding.StartLine, EndLine: finding.EndLine}
+		value := findingtrack.Finding{Identity: finding.Identity, Severity: appSeverity(finding), Category: finding.Category, Title: reviewViewText(finding.Title), Claim: appText(finding.Claim), Path: finding.Path, Side: finding.Side.String(), StartLine: finding.StartLine, EndLine: finding.EndLine}
 		if value.Side == findingtrack.SideHead {
 			value.LinesHash = source.linesHash(finding.Path, finding.StartLine, finding.EndLine)
 		}

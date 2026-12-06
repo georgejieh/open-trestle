@@ -58,7 +58,7 @@ func TestAnIgnoredFindingNeverBlocks(t *testing.T) {
 	if RenderResultWithOptions(&all, result, options) != nil || RenderResultMarkdown(&allMarkdown, result, options) != nil {
 		t.Fatal("render failed")
 	}
-	if !strings.Contains(all.String(), "ignored by you: 1\nfinding: error Zero-valued caller now panics\n") || !strings.Contains(all.String(), "key: F-3f9a2c71b0d4\n") || !strings.Contains(all.String(), "ignore reason: test fixture, never deployed\n") {
+	if !strings.Contains(all.String(), "ignored by you: 1\nfinding: high Zero-valued caller now panics\n") || !strings.Contains(all.String(), "key: F-3f9a2c71b0d4\n") || !strings.Contains(all.String(), "ignore reason: test fixture, never deployed\n") {
 		t.Fatalf("text with --all:\n%s", all.String())
 	}
 	if !strings.Contains(allMarkdown.String(), "### Ignored by you") || !strings.Contains(allMarkdown.String(), "Ignored: test fixture, never deployed") {

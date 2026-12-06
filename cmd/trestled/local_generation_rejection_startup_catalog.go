@@ -9,7 +9,7 @@ import (
 	"github.com/georgejieh/open-trestle/runtimecatalog"
 )
 
-// The real current pipeline exists only after store and handler construction.
+// The current catalog exists only after store and handler construction.
 // Reobserve rejected histories before any recovery, admission or supervisor.
 func verifyOwnerRejectedGenerationCatalog(ctx context.Context, owner *localPacketOwner, gitRoot *os.Root, catalog runtimecatalog.PipelineCatalog, policy string) error {
 	if ctx == nil || owner == nil || owner.clock == nil || gitRoot == nil || catalog.Validate() != nil {

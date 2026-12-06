@@ -26,8 +26,8 @@ func (o FinalOutcome) valid() bool {
 }
 
 // NewFinalReviewSet creates a terminal full-review set from independently validated
-// V6 observations and V5 verification, or V8 verification when a verified
-// finding is on removed base lines. Zero parts mean evidence was not available;
+// V6 observations and V5, V8 or V9 verification (see
+// NewSetWithDeterministicChecks). Zero parts mean evidence was not available;
 // absence of a check must not be interpreted as a passed check.
 func NewFinalReviewSet(scope audit.ReviewScope, snapshotIdentity, headRevision string, outcome FinalOutcome, deterministic, verified Set) (Set, error) {
 	hasDeterministic := deterministic.schemaVersion != 0

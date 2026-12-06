@@ -22,19 +22,31 @@ import (
 // Windows version.
 func available() error { return nil }
 
+// fixedGrants is empty: the folders every AppContainer reads are Windows'
+// own, which Open Trestle does not grant.
+func fixedGrants() []string { return nil }
+
+// otherLocations is empty: GetFinalPathNameByHandle, which identify uses,
+// already gives the folder behind a junction or substituted drive.
+func otherLocations(string) ([]string, error) { return nil, nil }
+
 // run starts the command in a fresh AppContainer with no capability but
 // the toolchain one, so it has no network and reaches only its scratch and
 // the folders granted to every sandbox, under a token that no longer
 // matches the user (see restrictedToken), inside a job object that bounds
-// and kills the whole tree.
-func run(ctx context.Context, spec Spec) (result Result, err error) {
+// and kills the whole tree. readOnly holds the identities that
+// spec.ReadOnly had when they were checked.
+func run(ctx context.Context, spec Spec, readOnly []fileID) (result Result, err error) {
+	if err := retireUncheckedGrants(); err != nil {
+		return Result{}, unavailable("toolchain folders that an earlier version granted could not all be taken back")
+	}
 	container, err := newAppContainer()
 	if err != nil {
 		return Result{}, unavailable("an AppContainer could not be created (%v)", err)
 	}
 	defer container.close()
-	for _, path := range spec.ReadOnly {
-		if err := ensureReadable(path, container.capability, container.logon); err != nil {
+	for index, path := range spec.ReadOnly {
+		if err := ensureReadable(path, readOnly[index], container.capability, container.logon); err != nil {
 			return Result{}, unavailable("the sandbox could not be given read access to %s (%v)", path, err)
 		}
 	}

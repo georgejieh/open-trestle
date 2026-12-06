@@ -59,6 +59,7 @@ describe("verdict", () => {
   });
 
   it("names severities once, without the advisory marker", () => {
+    expect(severityName("critical")).toBe("Critical");
     expect(severityName("high")).toBe("High");
     expect(severityName("hint")).toBe("Hint");
   });

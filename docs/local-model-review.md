@@ -54,7 +54,7 @@ Write each flag and its value as two separate words. The command refuses repeate
 
 The result is a single document on standard output. Read its `status`, `ci_disposition`, `run_status`, `limitations` and `diagnostics` fields together:
 
-- A successful run means that the pipeline finished, not that the repository is clear.
+- A successful run means that the review finished, not that the repository is clear.
 - Verified findings give `ci_disposition: blocked`, except in an [advisory](#advisory-results) run, which gives `inconclusive`.
 - No candidates, incomplete evidence and an abstention all give `inconclusive`.
 - A test regression proved by the [repository checks](repository-checks.md) gives `blocked`, whatever the models did (see [check regressions](#check-regressions)).
@@ -86,8 +86,9 @@ When standard output is a terminal and the format is `text`, `trestle review`
 prints a short view instead of the text document. The view starts with the
 verdict and the exit status. Then come the reviewers that ran, any reviewer that
 did not finish with its hint, the check regressions, and the findings. Each
-finding is numbered by rank and shows its severity in color (`error` red,
-`warning` amber, the others dim), its location and category, the reviewers that
+finding is numbered by rank and shows its [severity](#severity-levels) in color
+(`critical` bold red, `high` red, `medium` amber, `low` dim), its location and
+category, the reviewers that
 confirmed it, the claim and the fix text. A short "Checked" line and the
 reminder that the review is not a complete audit close the view. The verdict
 appears once, at the top, and is not repeated on standard error.
@@ -97,7 +98,7 @@ appears once, at the top, and is not repeated on standard error.
     4 of 4 reviewers ran: general, bug_hunter, backend,
     drift_auditor
 
-  1. error  Zero-valued caller now panics
+  1. high  Zero-valued caller now panics
      a.go:2-2 · correctness · confirmed by general,
      bug_hunter, backend, drift_auditor
      Consume passes zero to Changed after removal of the
@@ -196,7 +197,7 @@ For a pull request, pin the commits with `github.event.pull_request.base.sha` an
 | `locations[0].physicalLocation` | repository-relative path and start and end line |
 | `fingerprints` | `openTrestleVerifiedFindingId/v1`, the run-specific finding identity |
 | `partialFingerprints` | `openTrestleFindingFingerprint/v1` and `openTrestleContentHash/v1` (path, category, title and claim, plus `side=base` for a finding on a removed base line); from `trestle review`, also `openTrestleFindingKey/v1`, the finding's [key](review-state.md#the-key) |
-| `properties` | category, severity, verification independence, evidence IDs, `trestleRank`, `trestlePreExisting` and `trestleUnprovenOrigin` (the last two only when true), and `trestleFixGuidance` with `trestleFixAuthority: unverified_model_guidance` |
+| `properties` | category, severity (`trestleSeverity`, on the `level` scale), `trestleReviewSeverity` (`critical`, `high`, `medium` or `low`; for a diagnostic set before version 9, the level the severity derives), verification independence, evidence IDs, `trestleRank`, `trestlePreExisting` and `trestleUnprovenOrigin` (the last two only when true), and `trestleFixGuidance` with `trestleFixAuthority: unverified_model_guidance` |
 | run `properties` | status, CI disposition, run status, failure, sorted limitations, counts, source coverage and omissions, `trestleComprehensiveClearance: false`, and the [style advice](#style-recommendations) |
 
 A group of findings that the review merged into one defect is one result, under the group's category and severity (a group with a security finding reports `open-trestle/security`), the same as in the other formats. The other members' regions are `relatedLocations`, and the rule IDs that any member was reported under, when they differ from the result's own, are in `trestleMergedRuleIds`. The result keeps the representative's identity and `openTrestleFindingFingerprint/v1`. When the group's category differs from the representative's own, `openTrestleContentHash/v1` and the rule change with it, so code scanning treats that result as a new alert. Findings that are not merged keep their results and identities unchanged.
@@ -272,7 +273,7 @@ Dispatch refuses an approved reservation that is below the larger of two values,
 
 Route planning counts the same `response_format` bytes, which are deterministic from the pinned schema, whenever the candidate routes of a planning step include a connection with this option. The generation and verification route authorizers, the local generation route plan and each investigation turn reserve the payload, the system channel and the schema framing, so `estimated_input_tokens` does not need to include that margin. A step reserves once for all of its candidate routes, so a route without the option that is planned in the same step is reserved the same way. An investigation decides per role, from the pinned generation route and from the verification routes.
 
-Such an authorizer binds `input_transport: local_structured_output` into its identity, and such an investigation binds the transports of its roles into the route owner and pipeline profile identities. The estimate is conservative byte accounting, not exact tokenization, so set a justified reservation that fits the approved context capacity of the route. No budget is increased after authorization.
+Such an authorizer binds `input_transport: local_structured_output` into its identity, and such an investigation binds the transports of its two roles into its investigation profile identity, and its route owner records the bytes each turn reserved. The estimate is conservative byte accounting, not exact tokenization, so set a justified reservation that fits the approved context capacity of the route. No budget is increased after authorization.
 
 The command does not assume that a server supports these schema keywords. When a server rejects a request that carries the schema (HTTP 400 or 422), the command sends the request once more without `response_format`. It does not simplify the schema. The checks on candidate coverage, evidence, usage, tool calls and authorization are unchanged.
 
@@ -384,9 +385,10 @@ The JSON output is `open-trestle/local-git-model-review-set` schema version 1. I
 - `walkthrough`: the [walkthrough](#walkthrough) of the general member.
 - `check_regressions`: the [check regressions](#check-regressions) of the change, once for the set.
 - `model_written_checks`: the [model-written checks](#model-written-checks) of all members, once for the set.
+- `dependency_advisories`: the [dependency advisories](#dependency-advisories) of the change, once for the set.
 - `review_config`: how the review used `.trestle/config.yaml`, when `trestle review` ran with `--ignore-config` or the change edits that file; see [the review config](config.md).
 - `ignored_findings`: the `count` and the `findings` (`finding_identity`, `key`, `reason`) that match findings you [ignored](review-state.md#ignoring-a-finding), when `trestle review` found any. Each such finding in `findings` also has `ignored: true` and its `ignore_reason`, and a finding that resembles one you ignored without meeting the rule an ignore needs has `resembles_ignored` with that finding's key. They never block: a finding you ignored counts for no exit code under any policy.
-- `findings`: the merged verified findings in [rank order](#rank). Each has its `rank`, the location of the representative, and every contributor with its own finding identity, severity and range. Only members whose run succeeded contribute. Merging uses the [duplicate rule](#duplicates), so findings that a person would merge can stay apart (`deduplication_is_heuristic`).
+- `findings`: the merged verified findings in [rank order](#rank). Each has its `rank`, the location of the representative, `severity` on the diagnostic scale (`error`, `warning`, `information` or `hint`), `review_severity` (see [Severity levels](#severity-levels)), and every contributor with its own finding identity, `severity`, `review_severity` and range. `summary.by_severity` counts findings on the diagnostic scale and `summary.by_review_severity` on the review scale, so a critical finding counts under `critical` there. Only members whose run succeeded contribute. Merging uses the [duplicate rule](#duplicates), so findings that a person would merge can stay apart (`deduplication_is_heuristic`).
 - `summary`, `bounds`, `limitations` and `comprehensive_clearance: false`.
 - `style_recommendations` and related fields: the [style advice](#style-recommendations) of the general review, once for the set.
 
@@ -474,9 +476,22 @@ A second pass merges paraphrases of one defect at one place. Both findings must 
 
 The representative of a merged finding is the most severe one, and then the one that cites the most distinct evidence. When a security finding merges with a finding of another category, the merged finding keeps the `security` category and the higher severity. A merge never hides another wording. Text and Markdown list the other titles on an `also reported as:` line, and the JSON of a set finding has a `merged[]` list with each contributor and the rule that merged it (`near_identical`, `same_declaration` or `same_lines`). A merge never relaxes a CI disposition or an exit code.
 
+### Severity levels
+
+Each verified finding has one of four review severities. This is what Open Trestle does with each:
+
+| Severity | Listed by default and by `--strictness serious` | Blocks CI when introduced | Fails `--exit-code-policy findings` | SARIF `level` |
+| --- | --- | --- | --- | --- |
+| `critical` | yes | yes | yes | `error` |
+| `high` | yes | yes | yes | `error` |
+| `medium` | yes | yes | no | `warning` |
+| `low` | no, only as a count or when nothing higher is listed | no | no | `note` |
+
+Critical ranks above high, both in the [rank](#rank) and when a merge picks the representative. Text, Markdown, the terminal view, the [terminal app](terminal-app.md), the [web UI](web-ui.md), the [web console](web-console.md), the [brief](brief.md), the review history and the [finding store](review-state.md) name the four levels. The JSON of a single review carries the diagnostic set, whose findings record `review_severity` from diagnostic set version 9 on. A set of an earlier version shows the level its diagnostic severity gives: `error` as high, `warning` as medium, and `information` and `hint` as low. The diagnostic `severity` and SARIF `level` keep their scale, and the editor (LSP) diagnostics send `Error` for both critical and high.
+
 ### Rank
 
-Findings are ordered by final severity, then by verification confidence (how many origins confirmed the defect, and the strongest verification independence), then by the strength of the evidence (distinct evidence items, then a narrower range), and finally by location, category and identity. Text and Markdown show hidden lower-severity findings as a count, for example `hidden: 1 lower-severity finding not shown; add --all to list every finding (the JSON output lists all)`.
+Findings are ordered by final severity (critical, high, medium, low), with an information finding above a hint among the low ones, then by verification confidence (how many origins confirmed the defect, and the strongest verification independence), then by the strength of the evidence (distinct evidence items, then a narrower range), and finally by location, category and identity. Text and Markdown show hidden lower-severity findings as a count, for example `hidden: 1 lower-severity finding not shown; add --all to list every finding (the JSON output lists all)`.
 
 ### Pre-existing findings
 
@@ -536,6 +551,32 @@ With `--model-checks`, the result lists the tests that the checker wrote and the
 
 `finding_identity` is the diagnostic finding that the test demonstrates. In a review set, it is the member's finding, as `contributors` name it. `status` is `regression` or `fails_on_head`, `tests` are the names, as the test file declares them, of the tests that failed on head, and `discarded` counts every other check the checker wrote, and every check whose request failed, was refused or got an answer that was not a valid test. Standard error names each finding whose test was not written and why. The block never changes `status`, `ci_disposition` or the exit code. Text and Markdown name the finding and the test's path and point to the JSON for the test's content, and the terminal view shows one line per kept test under its finding. SARIF does not carry the block.
 
+### Dependency advisories
+
+When the review ran the [repository checks](repository-checks.md) and the change touches a lock file, the result reports the package versions with a known advisory that the change brings in (see [dependency advisories](repository-checks.md#dependency-advisories)):
+
+```json
+"dependency_advisories": {"source": "osv_scanner", "state": "ran", "database_age_days": 2, "count": 1, "introduced": [{"file": "package-lock.json", "ecosystem": "npm", "package": "lodash", "version": "4.17.20", "ids": ["GHSA-35jh-r3h4-6jhm"], "fixed_versions": ["4.17.21"]}]}
+```
+
+`state` is `ran` or `could_not_run`, with `reason` saying why. `database_age_days` is the age in whole days of the oldest database the check read, and `database_stale` is `true` when that database is more than 7 days old. `introduced` lists at most 16 advisories, and `not_listed` counts the rest. `ids` are the IDs that alias each other, and `fixed_versions` up to 3 versions that fix the package, empty when the advisory lists none. `ignored` lists at most 16 advisories the change brings in that an `osv-scanner.toml` at the base commit [ignores](repository-checks.md#ignoring-advisories), each with `until` (`YYYY-MM-DD`) when it expires and that file's `reason`; `ignored_not_listed` counts the rest. They are not counted in `count`. `configs` names each such file that the change edits (`edited_by_change`) or that was not used, with `not_used` saying why. File, package and version names and reasons are repository text, so they are cut and their control characters replaced, as in the walkthrough. The block never changes `status`, `ci_disposition` or the exit code. A review set reports it once for the set. SARIF does not carry it.
+
+Text and Markdown put it after the walkthrough:
+
+```text
+dependency advisories: 1 known advisory in the package versions this change brings in (osv-scanner, offline, database 2 days old)
+dependency advisory: package-lock.json: lodash 4.17.20 (npm): GHSA-35jh-r3h4-6jhm; fixed in 4.17.21
+```
+
+An ignored advisory, and an `osv-scanner.toml` the change edits or that was not used, each get a line:
+
+```text
+dependency advisory ignored: package-lock.json: lodash 4.17.20 (npm): GHSA-35jh-r3h4-6jhm; fixed in 4.17.21; ignored by osv-scanner.toml at the base commit until 2026-12-31, reason: template is never called
+dependency advisories: this change edits osv-scanner.toml; the version at the base commit was used
+```
+
+When the database is more than 7 days old, a last line says so and asks you to run `trestle checks advisories update`.
+
 ### Review context
 
 The model sees, under one budget and in this order, the changed hunks and removed lines, the repository instruction files and project intent documents, the stated intent, and then context from the [repository index](repository-index.md):
@@ -562,7 +603,7 @@ Non-Go hunks that are valid UTF-8 are sent as changed hunks, with semantic analy
 The walkthrough is built from the artifacts that the run recorded. It has four parts:
 
 1. What was verified (`walkthrough.verified`): the secret scan (requests, bytes and matches), the static checks, style detection, the semantic-impact summary, the context the review saw, the codebase facts it sent, the repository check outcomes, [pattern hygiene](#pattern-hygiene), the verifier counts and independence, and the [token summary](#token-usage) (`walkthrough.verified.tokens`).
-2. A summary of the change for each file (`walkthrough.files`): the change kind, the added and removed line counts and, for Go files, the added, removed and changed declarations.
+2. A summary of the change for each file (`walkthrough.files`): the change kind, the added and removed line counts and, for Go files, the added, removed and changed declarations. A file that a `paths.exclude` glob of the [review config](config.md) left out of the review has `excluded_by`, the glob that matched it, and `walkthrough.files_excluded` counts those files. The text output marks such a file `not reviewed: excluded by .trestle/config.yaml`. `walkthrough.candidates_excluded` counts the model's candidate findings dropped because they were located in a file the globs match.
 3. Missing verification (`walkthrough.missing_verification`): the added or changed functions outside test files that no test file references, with dependents matched by name. This part is informational and does not change the status, the CI disposition or the exit code.
 4. The stated intent (`walkthrough.stated_intent`): the commit subjects of the range, labeled `author_stated_unverified`, and the [reviewer note](#the-reviewer-note) as `note` when you gave one, on one line. Text output quotes each subject and the note (`your note (unverified): "..."`), and Markdown puts each in a code span.
 
@@ -582,7 +623,7 @@ verified: independent verifier (distinct_provider): 1 of 1 candidate confirmed, 
 file: a.go modified +1 -1; changed function Changed
 missing verification: no test file references the changed function Changed (a.go)
 confirmed findings (ranked): 1
-finding: error Zero-valued caller now panics
+finding: high Zero-valued caller now panics
 rank: 1
 source: a.go:2-2
 message: Consume passes zero to Changed after removal of the division guard.
@@ -760,7 +801,7 @@ status: refused
 ci: blocked
 run: failed
 failure: policy (task context)
-hint: usually no changed source could be supplied to the model (every source was omitted, unsupported, or not authorized); see the context task's source omissions
+hint: usually no changed source could be supplied to the model (every source was omitted, unsupported, not authorized, or left out by the paths.exclude globs of .trestle/config.yaml); see the context task's source omissions
 ```
 
 `failure:` gives the failure class of the run, the first plan task that failed and, when one was observed, a detail. `hint:` is a fixed one-line explanation of what the class usually means, not a diagnosis. A successful run prints neither line. [Failure details](failure-details.md) lists every class and detail.
@@ -862,4 +903,5 @@ Other optional counts give advisory accounting of the repository context without
 
 - `instruction_context_omitted`: base-tree instruction files and project intent documents that were not supplied.
 - `repository_context_anchor_candidates_omitted`: model candidates dropped because they were located in an instruction file or intent document instead of in reviewed code.
+- `excluded_path_candidates_omitted`: model candidates dropped because they were located in a file that a `paths.exclude` glob of the [review config](config.md#excluded-files) matches.
 - `agent_configuration_sources` and `instruction_like_sources`: generation context sources flagged as repository AI material or instruction-like text.

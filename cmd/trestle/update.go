@@ -362,7 +362,7 @@ func installUpdate(ctx context.Context, w *initWizard, client update.Client, rin
 	command = append(command, copied.Archive, "upgrade")
 	w.say("  Installing needs administrator rights. This command runs:")
 	w.sayVerbatim("    " + updateShellLine(command))
-	if !options.yes && !updateConfirm(ctx, w, stdin, copied.Version) {
+	if !options.yes && !updateConfirm(ctx, w, stdin, "Install "+copied.Version.String()+" now?") {
 		w.say("  Nothing was installed.")
 		return 0
 	}
@@ -392,10 +392,11 @@ func installUpdate(ctx context.Context, w *initWizard, client update.Client, rin
 	return 0
 }
 
-// updateConfirm asks before installing. Only y or yes installs.
-func updateConfirm(ctx context.Context, w *initWizard, stdin io.Reader, version update.Version) bool {
+// updateConfirm asks question before an install or a download. Only y or
+// yes goes ahead.
+func updateConfirm(ctx context.Context, w *initWizard, stdin io.Reader, question string) bool {
 	for range initMaxTries {
-		fmt.Fprint(w.out, w.style.paint(initTonePrompt, "  Install "+version.String()+" now? (y/N): "))
+		fmt.Fprint(w.out, w.style.paint(initTonePrompt, "  "+question+" (y/N): "))
 		answer := strings.ToLower(homeReadChoice(ctx, stdin))
 		fmt.Fprintln(w.out)
 		switch answer {

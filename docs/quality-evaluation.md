@@ -99,6 +99,8 @@ This command records only a human confirmation of the existing deterministic lab
 
 `evaluation/testdata/model-corpus-v1/` is an evaluation set for the model-backed reviewer, `trestle local-git model-review`. Its 37 small cases, 24 in Go and 13 in other launch languages, are original synthetic material, and no one has adjudicated its labels.
 
+The Python commands in this section, `model_corpus`, `model_adjudication`, `model_runs` and `model_score`, need Linux or macOS. They open files without following symbolic links, and on Windows they exit with an error before doing any work. On Windows, run them inside WSL.
+
 | Kind | Cases | What a correct review does |
 |---|---|---|
 | `defect` | 19 | Reports the defect the head adds. Twelve are Go bugs: an off-by-one, a nil map write, an ignored error, a lock left held on an early return, a data race on a shared slice, a uint32 size overflow, a path traversal, string-built SQL, a non-constant-time token comparison, `%v` breaking `errors.Is`, an unclosed HTTP body, or slice aliasing through `append`. Seven are residue and intent cases, described below. |

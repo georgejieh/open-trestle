@@ -128,7 +128,8 @@ func parseCompletedResult(encoded []byte, observe bool) (Result, error) {
 	})) {
 		return Result{}, ErrInvalidResult
 	}
-	if wire.TokenUsage != nil && !validCompletedTokenUsage(*wire.TokenUsage, wire.UsageKnown) || !wire.ReviewConfig.valid() {
+	if wire.TokenUsage != nil && !validCompletedTokenUsage(*wire.TokenUsage, wire.UsageKnown) || !wire.ReviewConfig.valid() ||
+		wire.DependencyAdvisories != nil && (wire.Version != tokenUsageResultVersion || !wire.DependencyAdvisories.valid()) {
 		return Result{}, ErrInvalidResult
 	}
 	// An ignored_findings list names ranked findings; it never relaxes the

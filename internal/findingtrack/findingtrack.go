@@ -351,13 +351,12 @@ func sameIgnored(ignored Tracked, finding Finding, ignoredStatement, statement l
 // two best candidates, or a new finding with two, matches nothing. It maps
 // a new finding to its tracked finding.
 func pairUp(candidates []candidate) map[int]int {
-	var preferred []candidate
-	for _, value := range singleBest(candidates, func(value candidate) int { return value.tracked }) {
-		preferred = append(preferred, value)
-	}
+	byTracked := singleBest(candidates, func(value candidate) int { return value.tracked })
 	matches := map[int]int{}
-	for found, value := range singleBest(preferred, func(value candidate) int { return value.found }) {
-		matches[found] = value.tracked
+	for found, value := range singleBest(candidates, func(value candidate) int { return value.found }) {
+		if best, ok := byTracked[value.tracked]; ok && best.found == found {
+			matches[found] = value.tracked
+		}
 	}
 	return matches
 }

@@ -241,19 +241,19 @@ func (v *reviewView) renderRegressions(p outPrinter) {
 	}
 }
 
-// reviewSeverityTones colors a severity: danger for high and critical
-// (error), the warning tone for medium, dim for the rest.
-var reviewSeverityTones = map[diagnostics.Severity]initTone{diagnostics.SeverityError: initToneDanger, diagnostics.SeverityWarning: initToneWarning}
+// reviewSeverityTones colors a review severity: bold danger for critical,
+// danger for high, the warning tone for medium, dim for low.
+var reviewSeverityTones = map[diagnostics.ReviewSeverity]initTone{diagnostics.ReviewSeverityCritical: initToneCritical, diagnostics.ReviewSeverityHigh: initToneDanger, diagnostics.ReviewSeverityMedium: initToneWarning}
 
 func (v *reviewView) renderFinding(p outPrinter, group localreview.MergedFinding) {
 	finding := group.Finding
 	number := fmt.Sprintf("  %d. ", group.Rank)
 	hang := strings.Repeat(" ", len(number))
-	tone, ok := reviewSeverityTones[finding.Severity]
+	tone, ok := reviewSeverityTones[finding.Level()]
 	if !ok {
 		tone = initToneDim
 	}
-	severity := finding.Severity.String()
+	severity := string(finding.Level())
 	p.sayVerbatim("")
 	for i, part := range initFit(hang+severity+"  "+reviewViewText(finding.Title), initWidth) {
 		if i == 0 {
@@ -327,6 +327,9 @@ func (v *reviewView) checked() []string {
 		}
 		if untested := len(v.walkthrough.MissingVerification) + v.walkthrough.MissingVerificationNotListed; untested > 0 {
 			parts = append(parts, fmt.Sprintf("%d changed function%s without a test", untested, initPlural(untested)))
+		}
+		if excluded := v.walkthrough.FilesExcluded; excluded > 0 {
+			parts = append(parts, fmt.Sprintf("%d changed file%s left out by %s", excluded, initPlural(excluded), localreview.ReviewConfigPath))
 		}
 	}
 	if v.omitted > 0 {

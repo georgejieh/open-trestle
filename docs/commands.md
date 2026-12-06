@@ -95,7 +95,8 @@ bad flag and `1` when it cannot listen. It can also
 
 ### `trestle review`
 
-Reviews the latest committed change with the setup that `trestle init` made.
+Reviews the latest committed change, or with `--uncommitted` your uncommitted
+changes, with the setup that `trestle init` made.
 
 Before it sends anything, it says on standard error what it reviews. When no
 flag picks the kind of review, it chooses one and says why:
@@ -110,7 +111,8 @@ flag picks the kind of review, it chooses one and says why:
 It reviews the branch when `HEAD` has commits since its merge base with the
 default branch, and otherwise the last commit. When `HEAD` is the first commit
 in the repository there is nothing to compare it with, so nothing is sent and
-it exits `3`.
+it exits `3`. It never picks your uncommitted changes; when you have some, it
+says `You also have uncommitted changes; add --uncommitted to review them.`
 
 It shows [progress](local-model-review.md#progress) on standard error and ends a finished review with `Review took 2m 14s.`.
 
@@ -119,9 +121,11 @@ It shows [progress](local-model-review.md#progress) on standard error and ends a
 | `--branch` | Review `HEAD`, or `--head REF`, against its merge base with the default branch. |
 | `--last-commit` | Review `HEAD` against its first parent. |
 | `--base REF`, `--head REF` | Review exactly these two commits. `--head` defaults to `HEAD`. With `--head` alone, that head against its merge base with the default branch. |
+| `--uncommitted` | Review your staged, unstaged and untracked changes against `HEAD`. Ignored files are left out. |
+| `--staged` | Review only your staged changes against `HEAD`. |
 | `--directory PATH` | The setup folder, when it is not the one `trestle init` proposes. |
 | `--format text\|json\|sarif\|markdown\|brief` | The result format. Default: the setup's. `brief` prints the [brief for a coding agent](brief.md) in place of the result. |
-| `--strictness serious\|standard\|all` | Which findings text and Markdown list. `standard` lists high and medium findings, and the first lower-severity ones when there are none of those. `serious` lists only high and medium findings. `all` lists every finding. The default is `review.strictness` in the [review config](config.md), else `standard`. JSON, SARIF, the review history and the exit status do not change. |
+| `--strictness serious\|standard\|all` | Which findings text and Markdown list. `standard` lists critical, high and medium findings, and the first lower-severity ones when there are none of those. `serious` lists only critical, high and medium findings. `all` lists every finding. The default is `review.strictness` in the [review config](config.md), else `standard`. JSON, SARIF, the review history and the exit status do not change. |
 | `--all` | The short form of `--strictness all`. It cannot be combined with another level. |
 | `--verbose` | Add internal fields to the text output. On a terminal, print the full text document instead of the [short view](local-model-review.md#the-result-on-a-terminal). |
 | `--timeout DURATION` | The time limit for the review. |
@@ -139,11 +143,29 @@ A review reads `.trestle/config.yaml` from the merge base of the head with the
 default branch. An invalid file, or one that lists `checks`, stops the review
 with exit `2` before anything is sent. See [the review config](config.md).
 
-You cannot combine `--branch`, `--last-commit` and `--base`, `--last-commit`
-and `--head`, `--profile` and `--specialists`, or `--note` and `--note-file`.
+You cannot combine `--branch`, `--last-commit`, `--base`, `--uncommitted` and
+`--staged`, any of `--last-commit`, `--uncommitted` and `--staged` with
+`--head`, `--profile` and `--specialists`, or `--note` and `--note-file`.
 The review history keeps the kind of each review as `review_kind`: `branch`,
-`last_commit` or `commits`. `trestle review PATH` reviews a local fixture file
-instead.
+`last_commit`, `commits`, `uncommitted` or `staged`. `trestle review PATH`
+reviews a local fixture file instead.
+
+#### Uncommitted changes
+
+`--uncommitted` and `--staged` write nothing into the repository. Open Trestle
+copies the index into a private folder in the setup folder, adds your changes
+to the copy (only the staged ones for `--staged`), and builds a commit of them
+on top of `HEAD` there, with objects of its own. The commit has a fixed author,
+message and time, so the same files always give the same commit. No Git hook
+and no filter of the repository runs: files go into the review as they are on
+disk. The folder is removed when the review ends. With no changes, or nothing
+staged for `--staged`, nothing is sent and it exits `3`. The usual limits
+apply: at most 4,096 changed files and 256 MiB of changed files.
+
+A later `trestle discuss` or `trestle brief` of such a review builds the
+commit again. When your files or `HEAD` have changed since, the discussion
+says `the files changed since that review; review again.`, and the brief
+leaves out the code around each finding.
 
 Each confirmed finding gets a key, such as `F-3f9a2c71b0d4`, that later
 reviews keep for the same defect. Text and Markdown print it after the
@@ -370,8 +392,9 @@ review. See [repository checks](repository-checks.md).
 | `trestle checks on` | Run the checks before every review of this repository. |
 | `trestle checks off` | Never run them, and stop asking. |
 | `trestle checks status` | Show the saved answer and whether this machine has what the sandbox needs. |
+| `trestle checks advisories update [--yes]` | Download the advisory databases for the ecosystems of this repository's lock files, which the [dependency advisory check](repository-checks.md#dependency-advisories) reads offline. It lists the ecosystems and asks first; `--yes` skips the question. |
 
-Each takes `--directory PATH` for a setup in another folder.
+`on`, `off` and `status` take `--directory PATH` for a setup in another folder.
 
 ### `trestle doctor`
 
@@ -423,6 +446,24 @@ Without a terminal the output is the same text without color. The command
 exits `0` when nothing needs fixing and `1` when something does.
 
 ## Integrations
+
+### `trestle agent`
+
+```text
+trestle agent install claude|cursor|codex|gemini [--project] [--yes]
+trestle agent remove claude|cursor [--project]
+```
+
+Installs a skill that has your coding agent run
+`trestle review --uncommitted --format brief` and act on the brief. `claude`
+writes `~/.claude/skills/open-trestle-review/SKILL.md`, or the same path under
+`.claude` in the repository with `--project`; `cursor` writes
+`.cursor/rules/open-trestle.mdc` in the repository; `codex` and `gemini` print a
+block to paste into `AGENTS.md` or `GEMINI.md` and write nothing. Install shows
+the file and asks first, or writes at once with `--yes`. It never replaces a
+file with other content: the new text goes beside it as `NAME.new`. `remove`
+deletes only a file with the text Open Trestle wrote. See
+[review skill for a coding agent](agent-skill.md).
 
 ### `trestle local-git model-review`
 

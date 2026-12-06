@@ -715,6 +715,60 @@ describe("starting a review", () => {
     });
   });
 
+  it("offers the uncommitted changes when there are some and sends that kind", async () => {
+    const fetchMock = mockServer({
+      ...defaults(),
+      "GET /api/home": () => ({
+        ...home(),
+        review_choice: {
+          auto: "branch",
+          summary: "the commits on fix/rounding since its merge base with main",
+          kinds: [
+            { kind: "branch", available: true },
+            { kind: "last_commit", available: true },
+            {
+              kind: "uncommitted",
+              available: true,
+              summary:
+                "your staged, unstaged and untracked changes against HEAD",
+            },
+            { kind: "commits", available: true },
+          ],
+        },
+      }),
+      "POST /api/reviews": () => ({
+        status: 201,
+        body: { id: "0123456789abcdef" },
+      }),
+      "GET /api/reviews/0123456789abcdef/events": neverEnding,
+    });
+    render(<App hasToken />);
+    const startButton = await openStart();
+    const group = screen.getByRole("group", { name: "What to review" });
+    const radios = within(group).getAllByRole("radio");
+    expect(radios.map((radio) => radio.closest("label")?.textContent)).toEqual([
+      expect.stringMatching(/^Automatic/),
+      expect.stringMatching(/^This branch/),
+      expect.stringMatching(/^Last commit/),
+      expect.stringMatching(/^My uncommitted changes/),
+      expect.stringMatching(/^Two commits/),
+    ]);
+    expect(radios[3]).toHaveAccessibleDescription(
+      "Your staged, unstaged and untracked changes against HEAD",
+    );
+    expect(
+      screen.queryByText(/^Only committed changes are reviewed/),
+    ).not.toBeInTheDocument();
+    fireEvent.click(radios[3]!);
+    fireEvent.click(startButton);
+    await screen.findByText(/^Reviewing/);
+    expect(bodyOf(fetchMock, "POST /api/reviews")).toEqual({
+      kind: "uncommitted",
+      checks: "run",
+      model_checks: false,
+    });
+  });
+
   it("offers to watch the review that is already running", async () => {
     mockServer({
       ...defaults(),
@@ -1024,6 +1078,46 @@ describe("findings", () => {
         name: "Rounding <script>alert(1)</script> truncates",
       }),
     ).toBeInTheDocument();
+  });
+
+  it("names critical apart from high and filters by it", async () => {
+    const three = review();
+    three.findings.unshift({
+      ...three.findings[0]!,
+      identity: "f0",
+      severity: "critical",
+      title: "Ledger drops a payment",
+    });
+    three.findings[1]!.rank = 2;
+    mockServer({
+      ...defaults(),
+      "GET /api/home": () => ({
+        ...home(),
+        history: [
+          { id: "r1", recorded_at: new Date().toISOString(), review: three },
+        ],
+      }),
+    });
+    render(<App hasToken />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Blocked/ }));
+    const list = await screen.findByRole("list", { name: "Findings, by rank" });
+    const critical = within(list).getByText("Critical");
+    expect(critical).toHaveClass("badge", "badge-critical");
+    expect(within(list).getByText("High")).toHaveClass("badge-high");
+
+    const filters = screen.getByRole("group", { name: "Severity" });
+    expect(
+      within(filters)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["All", "Critical", "High"]);
+    fireEvent.click(within(filters).getByRole("button", { name: "Critical" }));
+    expect(
+      within(list).getByText("Ledger drops a payment"),
+    ).toBeInTheDocument();
+    expect(
+      within(list).queryByText("Rounding <script>alert(1)</script> truncates"),
+    ).toBeNull();
   });
 
   it("copies a fix and never applies it", async () => {

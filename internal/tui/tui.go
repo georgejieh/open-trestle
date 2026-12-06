@@ -2,7 +2,7 @@
 // terminal: a home screen, a review with live progress, the findings with
 // their code, a discussion of a finding, and the doctor checks. The trestle command supplies the
 // Backend; this package draws and reads keys, and never touches the
-// network, keys or the review pipeline itself.
+// network, keys or the review itself.
 package tui
 
 import (

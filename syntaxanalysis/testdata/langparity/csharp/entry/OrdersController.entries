@@ -1,0 +1,4 @@
+6 http_route aspnet "api/[controller]" in "Shop.Api.OrdersController"
+9 http_route aspnet GET "{id}" in "Shop.Api.OrdersController.Get"
+12 http_route aspnet POST in "Shop.Api.OrdersController.Create"
+15 http_route aspnet DELETE dynamic in "Shop.Api.OrdersController.Delete"

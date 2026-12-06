@@ -31,10 +31,19 @@ import type {
   RunReceipt,
   RunProgress,
   RunTask,
+  ReviewSeverity,
   RuntimeStatus,
   Scope,
 } from "./types";
 import "./styles.css";
+
+// reviewLevel is a verified finding's review severity: the recorded one, or
+// for a set before version 9 the one its diagnostic severity gives.
+function reviewLevel(finding: Diagnostic): ReviewSeverity {
+  if (finding.review_severity) return finding.review_severity;
+  if (finding.severity === "error") return "high";
+  return finding.severity === "warning" ? "medium" : "low";
+}
 
 type View = "overview" | "tasks" | "findings" | "runtime";
 const refusalReasonLabels: Record<string, string> = {
@@ -824,14 +833,17 @@ function Finding({
   finding: Diagnostic | DeterministicObservation;
   deterministic?: boolean;
 }) {
+  const level = deterministic ? finding.severity : reviewLevel(finding);
   return (
     <li className={`finding-row severity-edge-${finding.severity}`}>
-      <div className={`severity severity-${finding.severity}`}>
+      <div
+        className={`severity severity-${finding.severity}${level === "critical" ? " severity-critical" : ""}`}
+      >
         <StatusIcon
           value={finding.severity === "error" ? "failed" : "incomplete"}
         />
         <span>
-          {finding.severity}
+          {level}
           {deterministic && " · deterministic"}
         </span>
       </div>

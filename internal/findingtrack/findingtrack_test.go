@@ -2,6 +2,7 @@ package findingtrack
 
 import (
 	"errors"
+	"maps"
 	"strings"
 	"testing"
 	"time"
@@ -272,5 +273,26 @@ func TestIgnoreAndReopenAFinding(t *testing.T) {
 	}
 	if err := ReopenFinding(findings, findings[0].Key); err != nil || findings[0].State != StateOpen || findings[0].Ignore != nil {
 		t.Fatalf("reopened: %+v %v", findings[0], err)
+	}
+}
+
+// A pair is kept only when each side's best choice among all candidates is
+// the other.
+func TestPairUpKeepsOnlyPairsThatChooseEachOther(t *testing.T) {
+	for _, test := range []struct {
+		name       string
+		candidates []candidate
+		want       map[int]int
+	}{
+		{"each prefers the other", []candidate{{0, 0, 10, 1}, {1, 1, 8, 1}}, map[int]int{0: 0, 1: 1}},
+		{"a new finding that prefers a taken tracked finding", []candidate{{0, 0, 10, 1}, {0, 1, 9, 1}, {1, 1, 8, 1}}, map[int]int{0: 0}},
+		{"a tracked finding that prefers a taken new finding", []candidate{{0, 0, 10, 1}, {1, 0, 9, 1}, {1, 1, 8, 1}}, map[int]int{0: 0}},
+		{"a tracked finding with two equal best", []candidate{{0, 0, 10, 1}, {0, 1, 10, 1}, {1, 1, 8, 1}}, map[int]int{}},
+		{"a new finding with two equal best", []candidate{{0, 0, 10, 1}, {1, 0, 10, 1}, {1, 1, 8, 1}}, map[int]int{}},
+		{"shared words break an equal overlap", []candidate{{0, 0, 10, 2}, {0, 1, 10, 1}, {1, 1, 8, 1}}, map[int]int{0: 0}},
+	} {
+		if got := pairUp(test.candidates); !maps.Equal(got, test.want) {
+			t.Errorf("%s: pairs %v, want %v", test.name, got, test.want)
+		}
 	}
 }

@@ -1,0 +1,2 @@
+3 ui_entry react_router "/settings" in "router"
+8 ui_entry react_router "/" in "AppRoutes"

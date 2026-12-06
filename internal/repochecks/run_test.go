@@ -14,7 +14,14 @@ import (
 )
 
 func TestMain(m *testing.M) {
+	// A copy of the test binary named osv-scanner stands in for it in the
+	// sandbox; see fakeOSVScanner.
+	if strings.HasPrefix(filepath.Base(os.Args[0]), "osv-scanner") {
+		os.Exit(fakeOSVScanner())
+	}
 	checksandbox.RunChildIfRequested()
+	// The end-to-end advisory test reads the user's advisory databases.
+	userAdvisories, _ = AdvisoryDatabaseFolder(os.Getenv)
 	// Sandbox grants are recorded below the state folder; keep the tests'
 	// records out of the user's.
 	state, err := os.MkdirTemp("", "open-trestle-test-state-")
@@ -66,7 +73,7 @@ func fakeHost(t *testing.T) host {
 	if err := os.WriteFile(program, nil, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	return host{lookPath: func(string) (string, error) { return program, nil }, getenv: func(string) string { return "" }, home: t.TempDir()}
+	return host{lookPath: func(string) (string, error) { return program, nil }, getenv: func(string) string { return "" }, homes: []string{t.TempDir()}}
 }
 
 func goTrees(t *testing.T) (string, string) {

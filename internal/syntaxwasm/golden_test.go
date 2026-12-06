@@ -105,6 +105,22 @@ func renderGolden(a syntaxanalysis.FileAnalysis) string {
 		}
 		b.WriteString(line + enclosing(i.Enclosing) + "\n")
 	}
+	if len(a.EntryPoints) > 0 {
+		b.WriteString("# entry points\n")
+	}
+	for _, e := range a.EntryPoints {
+		line := fmt.Sprintf("%s %s %s", rangeText(e.Range), e.Kind, e.Framework)
+		if !e.Method.Empty() {
+			line += " method=" + q(e.Method)
+		}
+		if !e.Name.Empty() {
+			line += " name=" + q(e.Name)
+		}
+		if e.Dynamic {
+			line += " dynamic"
+		}
+		b.WriteString(line + enclosing(e.Enclosing) + "\n")
+	}
 	b.WriteString("# gaps\n")
 	for _, g := range a.Gaps {
 		line := string(g.Reason)

@@ -147,6 +147,11 @@ func checkAnswer(answer response, q request, source syntaxanalysis.Source) (synt
 			return syntaxanalysis.FileAnalysis{}, false
 		}
 	}
+	for _, e := range analysis.EntryPoints {
+		if !inside(e.Range) {
+			return syntaxanalysis.FileAnalysis{}, false
+		}
+	}
 	for _, g := range analysis.Gaps {
 		if g.HasRange && !inside(g.Range) {
 			return syntaxanalysis.FileAnalysis{}, false

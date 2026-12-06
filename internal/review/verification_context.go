@@ -223,7 +223,7 @@ func contextSourceWireValues(sources []ContextSource) []contextSourceWire {
 		values[index] = contextSourceWire{
 			SourceID: source.ReferenceID(), Stage: source.Stage().String(), Taint: source.Taint().String(),
 			EvidenceDigest: source.EvidenceItem().Digest(), Path: rangeValue.Path(),
-			StartLine: rangeValue.StartLine(), EndLine: rangeValue.EndLine(), HeadLine: source.headLine,
+			StartLine: rangeValue.StartLine(), EndLine: rangeValue.EndLine(), HeadLine: source.headLine, NotReviewed: source.notReviewed,
 			RiskFlags: contextRiskTokens(source.risks), Content: source.content,
 		}
 	}

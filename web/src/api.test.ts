@@ -726,6 +726,64 @@ describe("API client", () => {
         parseDiagnosticEnvelope({ ...envelope, diagnostics: forged }, scope),
       ).toThrow(ApiError);
     }
+
+    // Version 9 carries the review severity on every finding, on either
+    // side, and binds it to the diagnostic severity.
+    const critical = { ...finding, review_severity: "critical" };
+    const leveled = {
+      ...diagnostics,
+      schema_version: 9,
+      findings: [critical],
+    };
+    const v9 = parseDiagnosticEnvelope(
+      { ...envelope, diagnostics: leveled },
+      scope,
+    );
+    if (v9.schema_version !== 9) throw new Error("expected v9");
+    expect(v9.findings[0]?.review_severity).toBe("critical");
+    const headHigh = { ...head, review_severity: "high" };
+    delete headHigh.head_line;
+    expect(
+      parseDiagnosticEnvelope(
+        { ...envelope, diagnostics: { ...leveled, findings: [headHigh] } },
+        scope,
+      ).schema_version,
+    ).toBe(9);
+    // A low finding may be a hint; no other level takes one.
+    const lowHint = { ...critical, severity: "hint", review_severity: "low" };
+    expect(
+      parseDiagnosticEnvelope(
+        { ...envelope, diagnostics: { ...leveled, findings: [lowHint] } },
+        scope,
+      ).schema_version,
+    ).toBe(9);
+    for (const level of ["medium", "high", "critical"]) {
+      expect(() =>
+        parseDiagnosticEnvelope(
+          {
+            ...envelope,
+            diagnostics: {
+              ...leveled,
+              findings: [{ ...lowHint, review_severity: level }],
+            },
+          },
+          scope,
+        ),
+      ).toThrow(ApiError);
+    }
+    const none = { ...diagnostics.coverage, candidate_count: 0 };
+    for (const forged of [
+      { ...leveled, findings: [finding] },
+      { ...leveled, findings: [], coverage: { ...none, verified_count: 0 } },
+      { ...leveled, findings: [{ ...critical, review_severity: "severe" }] },
+      { ...leveled, findings: [{ ...critical, severity: "warning" }] },
+      { ...leveled, findings: [{ ...critical, review_severity: "medium" }] },
+      { ...diagnostics, findings: [critical] },
+    ]) {
+      expect(() =>
+        parseDiagnosticEnvelope({ ...envelope, diagnostics: forged }, scope),
+      ).toThrow(ApiError);
+    }
   });
 
   it("uses a bounded, no-store, no-redirect authenticated request", async () => {
@@ -1344,6 +1402,32 @@ describe("API client", () => {
     if (parsed.schema_version !== 7) throw new Error("unexpected schema");
     expect(parsed.deterministic?.observations).toHaveLength(1);
     expect(parsed.verified?.findings).toHaveLength(1);
+    // The final set embeds a version 9 verified part with its levels.
+    const leveled = {
+      ...verified,
+      schema_version: 9,
+      findings: verified.findings.map((finding) => ({
+        ...finding,
+        review_severity: "critical",
+      })),
+    };
+    const withV9 = parseDiagnosticEnvelope(
+      envelope({ ...root, deterministic, verified: leveled }),
+      scope,
+    );
+    if (withV9.schema_version !== 7) throw new Error("unexpected schema");
+    expect(withV9.verified?.schema_version).toBe(9);
+    expect(withV9.verified?.findings[0]?.review_severity).toBe("critical");
+    expect(() =>
+      parseDiagnosticEnvelope(
+        envelope({
+          ...root,
+          deterministic,
+          verified: { ...leveled, findings: verified.findings },
+        }),
+        scope,
+      ),
+    ).toThrow(ApiError);
     const selectedSnapshot = hex("f");
     const withDistinctV5Snapshot = parseDiagnosticEnvelope(
       envelope({

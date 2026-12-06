@@ -95,6 +95,15 @@ func appReviewChoice(ctx context.Context, checkout string) *reviewapp.ReviewChoi
 		}
 		out.Kinds = append(out.Kinds, kind)
 	}
+	// Uncommitted changes are offered only when there are some; the
+	// automatic choice never picks them.
+	if hasUncommittedChanges(ctx, checkout) {
+		kind := reviewapp.KindChoice{Kind: reviewKindUncommitted, Available: true, Summary: reviewKindSummary(ctx, checkout, latestSelection{kind: reviewKindUncommitted})}
+		if _, _, err := initGit(ctx, checkout, "rev-parse", "--verify", "--quiet", "--end-of-options", "HEAD^{commit}"); err != nil {
+			kind = reviewapp.KindChoice{Kind: reviewKindUncommitted, Reason: "This repository has no commits yet, so there is nothing to compare the changes with."}
+		}
+		out.Kinds = append(out.Kinds, kind)
+	}
 	out.Kinds = append(out.Kinds, reviewapp.KindChoice{Kind: reviewKindCommits, Available: true})
 	return out
 }
@@ -183,7 +192,25 @@ func (b terminalBackend) StartReview(ctx context.Context, request reviewapp.Revi
 }
 
 func (b terminalBackend) Source(ctx context.Context, commit, path string) ([]string, error) {
-	return gitFileLines(ctx, b.checkout, commit, path)
+	lines, err := gitFileLines(ctx, b.checkout, commit, path)
+	if err == nil || b.checkout == "" {
+		return lines, err
+	}
+	// The head of a review of uncommitted changes is removed when the review
+	// ends; it is built again, and read while it is the same commit.
+	dir := discoverSetupDirectory(ctx, b.checkout)
+	for _, record := range readReviewHistory(dir) {
+		if record.Review.Head != commit || (record.Review.Kind != reviewKindUncommitted && record.Review.Kind != reviewKindStaged) {
+			continue
+		}
+		change, problem := reopenUncommittedReview(ctx, b.checkout, dir, record.Review)
+		if problem != "" {
+			return nil, errors.New("the files changed since that review")
+		}
+		defer change.remove()
+		return gitFileLines(change.context(ctx), b.checkout, commit, path)
+	}
+	return lines, err
 }
 
 func (b terminalBackend) Discuss(ctx context.Context, request reviewapp.DiscussionRequest) reviewapp.DiscussionResult {

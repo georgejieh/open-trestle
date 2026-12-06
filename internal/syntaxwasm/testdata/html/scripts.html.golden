@@ -22,5 +22,7 @@
 # imports
 8:11-8:26 source="vendor.js"
 25:5-25:40 source="./mount.js" name="mount"
+# entry points
+2:1-37:8 ui_entry language
 # gaps
 33:5-33:23 parse_error

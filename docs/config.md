@@ -9,7 +9,7 @@ version: 1                       # required
 review:
   strictness: standard           # serious | standard | all
 paths:
-  exclude:                       # checked, not applied yet
+  exclude:                       # changed files left out of the review
     - "docs/generated/**"
     - "**/*.snap"
 instructions:                    # checked, not applied yet
@@ -26,14 +26,82 @@ intent:
 | --- | --- | --- |
 | `version` | `1` | Required. A higher number stops the review: this config needs a newer Open Trestle. |
 | `review.strictness` | `serious`, `standard`, `all` | The default level of the review's text and Markdown output, of the [terminal app](terminal-app.md) for that review, and of [`trestle brief`](brief.md). `--strictness` and `--all` win. Default: `standard`. |
-| `paths.exclude` | 0 to 32 globs | Checked, not applied. A later version leaves the changed files they match out of the review. |
+| `paths.exclude` | 0 to 32 globs | The review leaves out the changed files they match, in every language. [Protected files](#protected-files) are always reviewed. |
 | `instructions` | 0 to 16 items, each with `paths` (1 to 16 globs) and `text` (at most 1 KiB) | Checked, not applied. A later version gives the text to the models for the files the globs match. |
 | `checks` | 0 to 16 items with `name`, `paths`, `mode` (`error` or `warning`) and `text` (at most 2 KiB) | Refused. This version does not run custom checks yet, so a config that lists any stops the review with exit `2` instead of skipping a check that should block. |
 | `intent.linked_issues` | `auto`, `off` | Checked, not applied. |
 
-When the config sets `paths.exclude`, `instructions`, or `intent.linked_issues`
-other than `auto`, the review prints one line on standard error that names
-them.
+When the config sets `instructions`, or `intent.linked_issues` other than
+`auto`, the review prints one line on standard error that names them.
+
+## Excluded files
+
+A changed file that a `paths.exclude` glob matches is not reviewed: its changes
+are not sent to the models as changes to review, and the codebase facts do not
+list it among the changed files. When a
+reviewed change depends on it, for example by calling a function it defines,
+the review can send that part of it as context, read at the reviewed head, on
+the same terms as any other file: no priority and no extra budget. The same
+holds for an unchanged file that a glob matches.
+
+Findings are never reported in an excluded file, changed or not. Context from
+one is marked `not_reviewed`, the models are told not to report defects in it,
+and a candidate finding located in it is dropped. A finding in a reviewed file
+can still cite it as evidence. The review counts the dropped candidates:
+`file: 1 candidate finding dropped: located in files excluded by .trestle/config.yaml`
+in the walkthrough, and `walkthrough.candidates_excluded` and
+`excluded_path_candidates_omitted` in the JSON result.
+
+The review records an excluded changed file as left out, with the reason
+`path_filter`, and shows it wherever it shows what it left out:
+
+- On standard error before the review starts:
+  `paths.exclude in .trestle/config.yaml leaves out 2 changed files: docs/generated/api.md, docs/generated/cli.md.`
+- In the walkthrough of the text and Markdown output:
+  `file: docs/generated/api.md modified +3 -1; not reviewed: excluded by .trestle/config.yaml (docs/generated/**)`,
+  and a count, `file: 2 changed files not reviewed: excluded by .trestle/config.yaml`.
+- In the JSON result, as `excluded_by` on the file in `walkthrough.files` and
+  the count `walkthrough.files_excluded`.
+- In the [terminal app](terminal-app.md) and the [web UI](web-ui.md), under
+  "Not reviewed: excluded by .trestle/config.yaml".
+
+If the globs leave out every changed file, nothing is sent: the review stops
+and says that no changed source could be supplied to the model.
+
+### Protected files
+
+Some files steer the review or the build, so a review always reads them when
+they change, whatever `paths.exclude` says:
+
+- the files under `.github/`, `.trestle/`, `.circleci/`, `.buildkite/` and
+  `.husky/`, and the CI and pre-commit configuration the review reads
+  elsewhere, such as `.gitlab-ci.yml`, `Jenkinsfile` and
+  `.pre-commit-config.yaml`;
+- instruction and agent rule files, such as `AGENTS.md`, `CLAUDE.md` and
+  `.cursorrules`;
+- dependency manifests and lock files, such as `go.mod`, `package.json`,
+  `Cargo.lock` and `pnpm-lock.yaml`, in any folder;
+- `Dockerfile` and `Dockerfile.*` in any folder;
+- the files the security reviewer always reads: `*.key`, `*.pem`, `.env` and
+  `.env.*` in any folder.
+
+A glob that names a protected folder or matches a protected file at the root,
+such as `**`, `*.md` or `.github/**`, is an error:
+
+```text
+  ✗ .trestle/config.yaml line 5: exclude glob "**/*.json" covers package.json,
+    which reviews always read; narrow the glob to the files to leave out
+    (version at 8f39c8f2a1b4, the merge base with main). Nothing was sent. Fix
+    the file, or run trestle review --ignore-config.
+```
+
+A narrower glob can still match a protected file deeper in the tree, as
+`docs/generated/**` matches `docs/generated/package.json`. That file is
+reviewed, and the review and `trestle config check` say so:
+
+```text
+  … paths.exclude in .trestle/config.yaml matches docs/generated/package.json, which is always reviewed: protected files are never left out.
+```
 
 ## The file
 
@@ -107,13 +175,13 @@ it matches:
 review.strictness: standard
 Changed files of this branch: 4.
 paths.exclude:
-  docs/generated/**; matches 1 changed file: docs/generated/api.md
+  docs/generated/**; matches 2 changed files: docs/generated/api.md, docs/generated/package.json; still reviews docs/generated/package.json: protected files are never left out
   **/*.snap; matches no changed file
 instructions:
   line 9, 72 bytes of text, for internal/api/**; matches 1 changed file: internal/api/user.go
 checks: none
 intent.linked_issues: auto
-.trestle/config.yaml sets paths.exclude, instructions, which this version of Open Trestle checks but does not apply yet.
+.trestle/config.yaml sets instructions, which this version of Open Trestle checks but does not apply yet.
 Reviews of this branch read the version at 8f39c8f2a1b4 (merge base with main); your working copy differs, so edits apply once merged.
 ```
 

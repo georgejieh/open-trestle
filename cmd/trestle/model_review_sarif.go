@@ -73,7 +73,7 @@ func buildModelReviewSARIFWithContributors(report localreview.Report, contributo
 			description = "Independently verified " + finding.Category + " finding"
 		}
 		properties := sarifResultProperties{
-			EvidenceIDs: finding.EvidenceIDs, Category: finding.Category, Severity: finding.Severity.String(),
+			EvidenceIDs: finding.EvidenceIDs, Category: finding.Category, Severity: finding.Severity.String(), ReviewSeverity: string(finding.Level()),
 			VerifierIndependence: report.Independence,
 		}
 		if finding.Fix != "" {

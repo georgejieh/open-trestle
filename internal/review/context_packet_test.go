@@ -261,3 +261,20 @@ func TestContextPacketCountsAggregatedSourceOmissions(t *testing.T) {
 		t.Fatalf("omission=(%#v,%v)", omission, err)
 	}
 }
+
+// Only an index source can be marked not_reviewed. The mark is bound into the
+// source identity and leaves the source ID unchanged.
+func TestOnlyIndexSourcesAreMarkedNotReviewed(t *testing.T) {
+	changed := contextSourceForSelection(t, "source-a", "gen/a.go", "a\n", ContextStageChangedHunk)
+	if marked, err := changed.WithNotReviewed(); !errors.Is(err, ErrInvalidContextSource) || marked.Identity() != "" {
+		t.Fatalf("changed_hunk source marked not_reviewed: %v", err)
+	}
+	reference := contextSourceForSelection(t, "source-b", "gen/b.go", "b\n", ContextStageDirectReference)
+	marked, err := reference.WithNotReviewed()
+	if err != nil || !marked.NotReviewed() || reference.NotReviewed() || marked.Identity() == reference.Identity() || marked.ReferenceID() != reference.ReferenceID() || marked.Validate() != nil {
+		t.Fatalf("marked direct_reference source: %v", err)
+	}
+	if !strings.Contains(candidateOutputInstructions, notReviewedGenerationSentence) || strings.Contains(verificationOutputInstructions, "not_reviewed") {
+		t.Fatal("only the generation contract explains not_reviewed sources")
+	}
+}
