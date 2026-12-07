@@ -56,6 +56,12 @@ func PrivateDirectory(_ string, info os.FileInfo) bool {
 	return info != nil && info.IsDir() && info.Mode()&os.ModeSymlink == 0 && info.Mode().Perm() == 0o700
 }
 
+// OwnedPrivateDirectory is PrivateDirectory for a directory that must also be
+// owned by this account or root, as PrivateFile requires of a file.
+func OwnedPrivateDirectory(path string, info os.FileInfo) bool {
+	return PrivateDirectory(path, info) && TrustedOwner(info)
+}
+
 // PrivateDirectoryRequirement describes, for an error message, what
 // PrivateDirectory requires and what info has instead.
 func PrivateDirectoryRequirement(info os.FileInfo) string {

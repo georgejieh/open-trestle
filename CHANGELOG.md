@@ -347,6 +347,10 @@ All notable changes to released versions of Open Trestle will be documented in t
   detected on the base commit too, and one that head no longer has is listed first as a check that
   did not run, with the file the change edited, added or deleted. It does not block the review. See
   [repository checks](docs/repository-checks.md#what-runs).
+- On Windows, the artifact and diagnostic stores of `trestled` open instead of refusing every
+  folder. Like the other [protected files](docs/platforms.md#protected-files-on-windows), their
+  folders and files are created so that only your account and the system's own accounts can
+  access them, and an existing folder that gives another account access is refused.
 
 ## 0.1.0-alpha.1 - 2026-11-26
 

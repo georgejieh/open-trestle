@@ -411,6 +411,7 @@ jobs:
           ./internal/secretscan/
           ./internal/scm/
           ./localreview/
+          ./diagnostics/
           ./internal/jobobject/
           ./internal/repochecks/
       - name: Run check sandbox escape tests

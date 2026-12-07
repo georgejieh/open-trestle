@@ -85,17 +85,19 @@ func TestFileStorePersistsAndDetectsConflicts(t *testing.T) {
 	if err != nil || got.Identity() != set.Identity() {
 		t.Fatalf("get=(%#v,%v)", got, err)
 	}
-	information, err := os.Stat(reopened.setPath(set.Scope()))
-	if err != nil || information.Mode().Perm() != 0o600 {
-		t.Fatalf("file=(%v,%v)", information, err)
-	}
+	requirePrivateFile(t, reopened.setPath(set.Scope()))
 }
 func TestFileStoreDetectsCorruptRecord(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "diagnostics")
-	store, _ := NewFileStore(root)
+	store, err := NewFileStore(root)
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer store.Close()
 	set := diagnosticSetFixture(t)
-	_, _ = store.PutDiagnosticSet(context.Background(), set)
+	if created, err := store.PutDiagnosticSet(context.Background(), set); err != nil || !created {
+		t.Fatalf("put=(%t,%v)", created, err)
+	}
 	if err := os.WriteFile(store.setPath(set.Scope()), []byte(`{}`), 0o600); err != nil {
 		t.Fatal(err)
 	}

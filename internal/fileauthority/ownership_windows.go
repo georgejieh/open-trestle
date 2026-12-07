@@ -70,6 +70,9 @@ func PrivateDirectory(path string, info os.FileInfo) bool {
 	return info != nil && info.IsDir() && info.Mode()&os.ModeSymlink == 0 && trustedEntry(path, info, ownersonly.OthersNone)
 }
 
+// OwnedPrivateDirectory is PrivateDirectory, which checks the owner too.
+func OwnedPrivateDirectory(path string, info os.FileInfo) bool { return PrivateDirectory(path, info) }
+
 // PrivateDirectoryRequirement describes, for an error message, what
 // PrivateDirectory requires.
 func PrivateDirectoryRequirement(os.FileInfo) string {
