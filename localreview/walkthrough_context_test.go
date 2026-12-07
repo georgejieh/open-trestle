@@ -152,6 +152,30 @@ func TestContextTextWordsTheCodebaseFacts(t *testing.T) {
 	}
 }
 
+// The touched features are counted after the imports, only when the change
+// touches some, and those left out are counted with their causes.
+func TestContextTextWordsTheTouchedFeatures(t *testing.T) {
+	manifest := contextFixtureManifest()
+	manifest.Codebase = &review.ContextCodebaseAccount{Included: true, Modules: 1, Files: 1, Features: 1, FeaturesOmitted: 64, FeatureCap: true, FieldBound: true}
+	w := contextWalkthrough(manifest)
+	if !w.valid() || w.Codebase.Features != 1 || w.Codebase.FeaturesOmitted != 64 || !reflect.DeepEqual(w.Codebase.OmittedFor, []string{"feature_cap", "field_bound"}) {
+		t.Fatalf("codebase = %+v", w.Codebase)
+	}
+	want := "codebase facts: 1 module, 1 changed file, 0 added imports crossing a module boundary, 1 feature touched; left out: 64 features (feature cap, secret scan's field bound) (the map does not cover the whole repository)"
+	if lines := contextText(w); len(lines) != 3 || lines[1] != want {
+		t.Fatalf("lines = %q", lines)
+	}
+	manifest.Codebase = &review.ContextCodebaseAccount{Included: true, Complete: true, Modules: 1, Files: 1, Features: 2}
+	if lines := contextText(contextWalkthrough(manifest)); lines[1] != "codebase facts: 1 module, 1 changed file, 0 added imports crossing a module boundary, 2 features touched" {
+		t.Fatalf("lines = %q", lines)
+	}
+	value := w.clone()
+	value.Codebase.FeaturesOmitted = -1
+	if value.valid() {
+		t.Fatal("a negative feature count was accepted")
+	}
+}
+
 const twoFunctionBase = "package p\n\nfunc Avg(xs []int) int {\n\treturn 0\n}\n\nfunc Max(xs []int) int {\n\treturn 0\n}\n"
 const twoFunctionHead = "package p\n\nfunc Avg(xs []int) int {\n\treturn 1\n}\n\nfunc Max(xs []int) int {\n\treturn 1\n}\n"
 

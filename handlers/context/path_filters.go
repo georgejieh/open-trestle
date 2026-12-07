@@ -77,8 +77,9 @@ func (h *Handler) reviewedSeeds(kept ...[]analysiscodec.Item) (seeds []string, f
 }
 
 // filteredCodebase returns the codebase facts without the changed files the
-// bound filters leave out and the imports those files add. The modules and
-// the imports between them stay, as do the imports a reviewed file adds.
+// bound filters leave out and the imports and features of those files. The
+// modules and the imports between them stay, as do the imports and features
+// of a reviewed file.
 func (h *Handler) filteredCodebase(facts *review.CodebaseFacts) *review.CodebaseFacts {
 	if facts == nil || h.filters == nil {
 		return facts
@@ -86,6 +87,7 @@ func (h *Handler) filteredCodebase(facts *review.CodebaseFacts) *review.Codebase
 	value := *facts
 	value.Change.Files = slices.DeleteFunc(slices.Clone(facts.Change.Files), func(file review.CodebaseFile) bool { return h.filtered(file.Path) })
 	value.Change.Boundaries = slices.DeleteFunc(slices.Clone(facts.Change.Boundaries), func(boundary review.CodebaseBoundary) bool { return h.filtered(boundary.Path) })
+	value.Change.Features = slices.DeleteFunc(slices.Clone(facts.Change.Features), func(feature review.CodebaseFeature) bool { return h.filtered(feature.Path) })
 	return &value
 }
 

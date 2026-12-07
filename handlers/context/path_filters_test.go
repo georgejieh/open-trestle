@@ -198,9 +198,9 @@ func (s focusedIndexSource) FocusedContextPlan(_ context.Context, _ evidence.Rep
 // context, read at head and marked not_reviewed, while the filtered file's
 // own change is not reviewed: index context is planned for the reviewed files
 // alone, and the codebase facts list only the reviewed changed files and the
-// imports they add. A candidate located in a filtered file, changed or not,
-// is dropped and counted; one located in the reviewed change that cites them
-// is kept.
+// imports and features they touch. A candidate located in a filtered file,
+// changed or not, is dropped and counted; one located in the reviewed change
+// that cites them is kept.
 func TestPathFiltersKeepFilteredFilesAsContext(t *testing.T) {
 	const scaleBase = "package gen\n\n// Scale doubles.\nfunc Scale(x int) int {\n\treturn x * 2\n}\n"
 	const scaleHead = "package gen\n\n// Scale triples.\nfunc Scale(x int) int {\n\treturn x * 3\n}\n"
@@ -221,6 +221,10 @@ func TestPathFiltersKeepFilteredFilesAsContext(t *testing.T) {
 			Boundaries: []review.CodebaseBoundary{
 				{Path: "calc/div.go", Line: 4, Import: "example.com/gen/internal/scale", From: 0, To: 1, Kind: review.CodebaseViolatesRule, Rule: "go_internal"},
 				{Path: "gen/scale.go", Line: 5, Import: "example.com/calc/internal/round", From: 1, To: 0, Kind: review.CodebaseViolatesRule, Rule: "go_internal"},
+			},
+			Features: []review.CodebaseFeature{
+				{Change: "added", Kind: "http_route", Framework: "net_http", Name: "/divide", Path: "calc/div.go", Line: 4, Module: 0},
+				{Change: "added", Kind: "cli_command", Framework: "cobra", Name: "rescale", Path: "gen/scale.go", Line: 5, Module: 1},
 			},
 		},
 	}
@@ -266,7 +270,8 @@ func TestPathFiltersKeepFilteredFilesAsContext(t *testing.T) {
 		t.Fatal(err)
 	}
 	codebase := string(fields["codebase"])
-	if c := summary.Codebase; c == nil || !c.Included || c.Files != 1 || c.Boundaries != 1 || strings.Contains(codebase, "gen/scale.go") || strings.Contains(codebase, "example.com/calc/internal/round") || !strings.Contains(codebase, "example.com/gen/internal/scale") {
+	if c := summary.Codebase; c == nil || !c.Included || c.Files != 1 || c.Boundaries != 1 || c.Features != 1 || strings.Contains(codebase, "gen/scale.go") || strings.Contains(codebase, "example.com/calc/internal/round") ||
+		strings.Contains(codebase, "rescale") || !strings.Contains(codebase, "example.com/gen/internal/scale") || !strings.Contains(codebase, `"name":"/divide"`) {
 		t.Fatalf("codebase account %+v, object %s", summary.Codebase, codebase)
 	}
 	if fields := 2*len(packet.Sources()) + len(packet.SourceOmissions()); fields > 128 {

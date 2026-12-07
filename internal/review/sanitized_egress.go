@@ -51,8 +51,8 @@ const (
 	// of a finding discussion request's discussion object.
 	FieldRoleDiscussionText FieldRole = "discussion_text"
 	// FieldRoleCodebaseText is one module root, owner name, changed file
-	// path or import of a codebase object (generation version 13,
-	// verification version 14).
+	// path, import, or feature path or name of a codebase object (generation
+	// version 13, verification version 14).
 	FieldRoleCodebaseText FieldRole = "codebase_text"
 )
 

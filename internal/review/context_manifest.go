@@ -275,6 +275,8 @@ type contextManifestCodebaseWire struct {
 	FilesOmitted      int      `json:"changed_files_omitted"`
 	Boundaries        int      `json:"boundaries"`
 	BoundariesOmitted int      `json:"boundaries_omitted"`
+	Features          int      `json:"features,omitempty"`
+	FeaturesOmitted   int      `json:"features_omitted,omitempty"`
 	OmittedFor        []string `json:"omitted_for,omitempty"`
 }
 
@@ -553,38 +555,40 @@ func validContextManifestWire(wire *contextManifestWire, sources []contextSource
 
 func codebaseAccountWire(a ContextCodebaseAccount) contextManifestCodebaseWire {
 	return contextManifestCodebaseWire{Included: a.Included, Reason: a.Reason, Complete: a.Complete, Modules: a.Modules, ModulesOmitted: a.ModulesOmitted,
-		Files: a.Files, FilesOmitted: a.FilesOmitted, Boundaries: a.Boundaries, BoundariesOmitted: a.BoundariesOmitted, OmittedFor: a.OmittedFor()}
+		Files: a.Files, FilesOmitted: a.FilesOmitted, Boundaries: a.Boundaries, BoundariesOmitted: a.BoundariesOmitted, Features: a.Features, FeaturesOmitted: a.FeaturesOmitted,
+		OmittedFor: a.OmittedFor()}
 }
 
 func codebaseAccountOf(a contextManifestCodebaseWire) ContextCodebaseAccount {
 	return ContextCodebaseAccount{Included: a.Included, Reason: a.Reason, Complete: a.Complete, Modules: a.Modules, ModulesOmitted: a.ModulesOmitted,
-		Files: a.Files, FilesOmitted: a.FilesOmitted, Boundaries: a.Boundaries, BoundariesOmitted: a.BoundariesOmitted,
+		Files: a.Files, FilesOmitted: a.FilesOmitted, Boundaries: a.Boundaries, BoundariesOmitted: a.BoundariesOmitted, Features: a.Features, FeaturesOmitted: a.FeaturesOmitted,
 		ByteBudget: slices.Contains(a.OmittedFor, CodebaseOmittedByteBudget), FieldBound: slices.Contains(a.OmittedFor, CodebaseOmittedFieldBound),
-		EvidenceCap: slices.Contains(a.OmittedFor, CodebaseOmittedEvidenceCap), Inconsistent: slices.Contains(a.OmittedFor, CodebaseOmittedInconsistent)}
+		EvidenceCap: slices.Contains(a.OmittedFor, CodebaseOmittedEvidenceCap), FeatureCap: slices.Contains(a.OmittedFor, CodebaseOmittedFeatureCap),
+		Inconsistent: slices.Contains(a.OmittedFor, CodebaseOmittedInconsistent)}
 }
 
 // validCodebaseAccountWire checks a manifest's codebase account: an object
 // left out names its reason and counts nothing; an included one names no
-// reason, and names a cause for what it left out: a bound or the evidence
-// cap only for a count it left out.
+// reason, and names a cause for what it left out: a bound, the evidence cap
+// or the feature cap only for a count it left out.
 func validCodebaseAccountWire(a *contextManifestCodebaseWire) bool {
 	if a == nil {
 		return true
 	}
-	for _, n := range []int{a.Modules, a.ModulesOmitted, a.Files, a.FilesOmitted, a.Boundaries, a.BoundariesOmitted} {
+	for _, n := range []int{a.Modules, a.ModulesOmitted, a.Files, a.FilesOmitted, a.Boundaries, a.BoundariesOmitted, a.Features, a.FeaturesOmitted} {
 		if !validCodebaseCount(n) {
 			return false
 		}
 	}
-	omitted := a.ModulesOmitted + a.FilesOmitted + a.BoundariesOmitted
+	omitted := a.ModulesOmitted + a.FilesOmitted + a.BoundariesOmitted + a.FeaturesOmitted
 	if !a.Included {
-		return slices.Contains(codebaseLeftOutReasons, a.Reason) && !a.Complete && a.Modules+a.Files+a.Boundaries+omitted == 0 && a.OmittedFor == nil
+		return slices.Contains(codebaseLeftOutReasons, a.Reason) && !a.Complete && a.Modules+a.Files+a.Boundaries+a.Features+omitted == 0 && a.OmittedFor == nil
 	}
 	if a.Reason != "" || !validCodebaseSorted(a.OmittedFor, codebaseOmissionCauses) || omitted > 0 && len(a.OmittedFor) == 0 {
 		return false
 	}
 	account := codebaseAccountOf(*a)
-	return (!account.ByteBudget && !account.FieldBound || omitted > 0) && (!account.EvidenceCap || a.BoundariesOmitted > 0)
+	return (!account.ByteBudget && !account.FieldBound || omitted > 0) && (!account.EvidenceCap || a.BoundariesOmitted > 0) && (!account.FeatureCap || a.FeaturesOmitted > 0)
 }
 
 // validCodebaseManifest checks that a manifest's codebase account, when it
@@ -598,7 +602,7 @@ func validCodebaseManifest(manifest *contextManifestWire, codebase *codebaseWire
 		return !manifest.Codebase.Included
 	}
 	recorded, derived := codebaseAccountOf(*manifest.Codebase), codebaseAccount(codebase)
-	derived.ByteBudget, derived.FieldBound, derived.EvidenceCap, derived.Inconsistent = recorded.ByteBudget, recorded.FieldBound, recorded.EvidenceCap, recorded.Inconsistent
+	derived.ByteBudget, derived.FieldBound, derived.EvidenceCap, derived.FeatureCap, derived.Inconsistent = recorded.ByteBudget, recorded.FieldBound, recorded.EvidenceCap, recorded.FeatureCap, recorded.Inconsistent
 	return recorded == derived
 }
 

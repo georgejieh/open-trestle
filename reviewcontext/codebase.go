@@ -13,6 +13,10 @@ import (
 // review lists fewer and counts the rest.
 const maxBoundaryEvidence = 64
 
+// maxTouchedFeatures bounds the touched features the facts list; the review
+// lists fewer and counts the rest.
+const maxTouchedFeatures = 64
+
 // Codebase returns the codebase facts of a change from the maps of its base
 // and head, headInput being the input of the head map. The overview comes
 // from the base map alone. The first review.MaxCodebaseFiles changed files
@@ -20,8 +24,11 @@ const maxBoundaryEvidence = 64
 // deletes them, with their owners under the base CODEOWNERS rules; the rest
 // are counted. The boundary evidence is that of the imports on the changed
 // head lines; a file whose changed lines are approximate is counted as not
-// examined, and makes the change incomplete. Repository text leaves its
-// Text wrapper here, as data for the packet.
+// examined, and makes the change incomplete. The touched features are those
+// of the changed files in either map; a reason either map's features may be
+// incomplete, other than its public API limit, is named and makes the change
+// incomplete. Repository text leaves its Text wrapper here, as data for the
+// packet.
 func Codebase(base, head repoarch.Map, headInput repoarch.Input, changes []repoindex.Change) *review.CodebaseFacts {
 	facts := &review.CodebaseFacts{BaseCommit: base.Commit, Complete: base.Complete, Incomplete: slices.Clone(base.Incomplete), Rules: slices.Clone(base.Rules),
 		Change: review.CodebaseChange{Complete: head.Complete}}
@@ -94,5 +101,16 @@ func Codebase(base, head repoarch.Map, headInput repoarch.Input, changes []repoi
 			From: moduleIndex(e.From), To: moduleIndex(e.To), Kind: e.Kind, Rule: e.Rule})
 	}
 	facts.Change.BoundariesNotListed = omitted
+	touched, notListed := repoarch.TouchedFeatures(base, head, changes, maxTouchedFeatures)
+	for _, t := range touched {
+		f := t.Feature
+		facts.Change.Features = append(facts.Change.Features, review.CodebaseFeature{Change: t.Change, Kind: string(f.Kind), Framework: f.Framework,
+			Method: f.Method.Untrusted(), Name: f.Name.Untrusted(), Dynamic: f.Dynamic, FromPath: f.FromPath, Path: f.At.Path, Line: f.At.Line, Module: moduleIndex(f.Module)})
+	}
+	facts.Change.FeaturesNotListed = notListed
+	reasons := slices.DeleteFunc(slices.Concat(base.FeaturesIncomplete, head.FeaturesIncomplete), func(reason string) bool { return reason == repoarch.ReasonPublicAPI })
+	slices.Sort(reasons)
+	facts.Change.FeaturesIncomplete = slices.Compact(reasons)
+	facts.Change.Complete = facts.Change.Complete && len(facts.Change.FeaturesIncomplete) == 0
 	return facts
 }

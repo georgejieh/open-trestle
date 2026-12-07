@@ -20,8 +20,9 @@ func codebaseObject(t *testing.T, payload []byte) json.RawMessage {
 }
 
 // A review of a change that adds, in one Go module, an import of another
-// module's internal package carries the boundary evidence to the finder and
-// to the checker, which see the same facts.
+// module's internal package carries the boundary evidence, and the main
+// function it changes as a touched feature, to the finder and to the
+// checker, which see the same facts.
 func TestReviewCarriesTheBoundaryEvidenceOfAnAddedImport(t *testing.T) {
 	f := newCheckoutModelFixture(t, localModelFixtureOptions{})
 	checkout := f.args[slices.Index(f.args, "--checkout")+1]
@@ -82,6 +83,13 @@ func TestReviewCarriesTheBoundaryEvidenceOfAnAddedImport(t *testing.T) {
 				Kind   string `json:"kind"`
 				Rule   string `json:"rule"`
 			} `json:"boundaries"`
+			Features []struct {
+				Change string `json:"change"`
+				Kind   string `json:"kind"`
+				Path   string `json:"path"`
+				Line   int    `json:"line"`
+				Module string `json:"module"`
+			} `json:"features"`
 		} `json:"change"`
 	}
 	if err := json.Unmarshal(finder, &facts); err != nil {
@@ -107,5 +115,12 @@ func TestReviewCarriesTheBoundaryEvidenceOfAnAddedImport(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("the internal import is not boundary evidence: %s", finder)
+	}
+	touched := false
+	for _, f := range facts.Change.Features {
+		touched = touched || f.Change == "changed" && f.Kind == "program_main" && f.Path == "app/main.go" && f.Line == 5 && f.Module == ids["app"]
+	}
+	if !touched {
+		t.Fatalf("the changed main function is not a touched feature: %s", finder)
 	}
 }

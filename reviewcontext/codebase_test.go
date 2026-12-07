@@ -68,7 +68,7 @@ func codebaseMaps() (repoarch.Map, repoarch.Map, repoarch.Input) {
 		written("app/main.go", 5, "example.com/cli", "cli/c.go"),
 		written("app/main.go", 6, "", "cli/c.go"),
 		written("app/main_test.go", 3, "example.com/lib/internal/secret", "lib/internal/secret/secret.go"),
-	}, unchanged...), map[string]string{".github/CODEOWNERS": "* @intruder\n/app/ @intruder\n"})
+	}, unchanged...), map[string]string{".github/CODEOWNERS": "* @intruder\n/app/ @intruder\n", "web/package.json": `{"name":"web"}`})
 	return repoarch.Build(base, repoarch.Limits{}), repoarch.Build(head, repoarch.Limits{}), head
 }
 
@@ -168,6 +168,101 @@ func TestCodebaseDoesNotExamineAnApproximateDiff(t *testing.T) {
 	}
 }
 
+func entries(points ...repoindex.FileEntryPoint) func(func(repoindex.FileEntryPoint) bool) {
+	return func(visit func(repoindex.FileEntryPoint) bool) {
+		for _, p := range points {
+			if !visit(p) {
+				return
+			}
+		}
+	}
+}
+
+// featureMaps are the base and head of the Go modules app, cli and lib. The
+// head adds a route to app/main.go and moves its main, removes the command
+// of cli/c.go and keeps the route of lib/lib.go; app/main.go and cli/c.go
+// change.
+func featureMaps(headPoints ...repoindex.FileEntryPoint) (repoarch.Map, repoarch.Map, repoarch.Input, []repoindex.Change) {
+	paths := []string{"app/go.mod", "app/main.go", "cli/c.go", "cli/go.mod", "lib/go.mod", "lib/lib.go"}
+	health := repoindex.FileEntryPoint{Path: "lib/lib.go", Line: 2, Kind: syntaxanalysis.EntryHTTPRoute, Framework: "net_http", Name: syntaxanalysis.NewText("/health")}
+	base, head := codebaseInput(paths, nil, nil), codebaseInput(paths, nil, nil)
+	base.EntryPoints = entries(
+		repoindex.FileEntryPoint{Path: "app/main.go", Line: 3, Kind: syntaxanalysis.EntryProgramMain, Framework: syntaxanalysis.FrameworkLanguage},
+		repoindex.FileEntryPoint{Path: "cli/c.go", Line: 5, Kind: syntaxanalysis.EntryCLICommand, Framework: "cobra", Name: syntaxanalysis.NewText("serve")},
+		health)
+	if headPoints == nil {
+		headPoints = []repoindex.FileEntryPoint{
+			{Path: "app/main.go", Line: 5, Kind: syntaxanalysis.EntryHTTPRoute, Framework: "net_http", Method: syntaxanalysis.NewText("GET"), Name: syntaxanalysis.NewText("/users")},
+			{Path: "app/main.go", Line: 9, Kind: syntaxanalysis.EntryProgramMain, Framework: syntaxanalysis.FrameworkLanguage},
+			health,
+		}
+	}
+	head.EntryPoints = entries(headPoints...)
+	changes := []repoindex.Change{
+		{Path: "app/main.go", BasePath: "app/main.go", HeadLines: []repoindex.LineRange{{Start: 5, End: 9}}},
+		{Path: "cli/c.go", BasePath: "cli/c.go", HeadLines: []repoindex.LineRange{{Start: 5, End: 5}}},
+	}
+	return repoarch.Build(base, repoarch.Limits{}), repoarch.Build(head, repoarch.Limits{}), head, changes
+}
+
+// The features of the changed files reach the facts, each in its module: a
+// route the head adds, a main it keeps and a command it removes. The route
+// of an unchanged file does not.
+func TestCodebaseListsTheFeaturesAChangeTouches(t *testing.T) {
+	base, head, headInput, changes := featureMaps()
+	facts := Codebase(base, head, headInput, changes)
+	want := []review.CodebaseFeature{
+		{Change: repoarch.FeatureAdded, Kind: "http_route", Framework: "net_http", Method: "GET", Name: "/users", Path: "app/main.go", Line: 5, Module: 0},
+		{Change: repoarch.FeatureChanged, Kind: "program_main", Framework: "language", Path: "app/main.go", Line: 9, Module: 0},
+		{Change: repoarch.FeatureRemoved, Kind: "cli_command", Framework: "cobra", Name: "serve", Path: "cli/c.go", Line: 5, Module: 1},
+	}
+	if !reflect.DeepEqual(facts.Change.Features, want) || facts.Change.FeaturesNotListed != 0 || len(facts.Change.FeaturesIncomplete) != 0 || !facts.Change.Complete {
+		t.Fatalf("change = %+v", facts.Change)
+	}
+	if a := review.NewContextCodebase(facts, review.DefaultContextBudget().CodebaseBytes()).Account(); !a.Included || a.Features != 3 || a.FeaturesOmitted != 0 || a.Inconsistent {
+		t.Fatalf("account = %+v", a)
+	}
+}
+
+// Features past the cap of the index are counted, and the review lists
+// fewer still and counts the rest, naming both causes.
+func TestCodebaseCountsTheFeaturesItDoesNotList(t *testing.T) {
+	var points []repoindex.FileEntryPoint
+	for i := 0; i < maxTouchedFeatures+2; i++ {
+		points = append(points, repoindex.FileEntryPoint{Path: "app/main.go", Line: i + 1, Kind: syntaxanalysis.EntryCLICommand, Framework: "cobra", Name: syntaxanalysis.NewText(fmt.Sprintf("c%d", i))})
+	}
+	base, head, headInput, changes := featureMaps(points...)
+	facts := Codebase(base, head, headInput, changes)
+	// The main of app/main.go and the command of cli/c.go are removed, past
+	// the cap.
+	if len(facts.Change.Features) != maxTouchedFeatures || facts.Change.FeaturesNotListed != 4 {
+		t.Fatalf("%d features listed, %d not", len(facts.Change.Features), facts.Change.FeaturesNotListed)
+	}
+	a := review.NewContextCodebase(facts, review.DefaultContextBudget().CodebaseBytes()).Account()
+	if !a.Included || a.Features == 0 || a.Features+a.FeaturesOmitted != maxTouchedFeatures+4 || !a.FeatureCap || !a.FieldBound {
+		t.Fatalf("account = %+v", a)
+	}
+}
+
+// A reason either map's features may be incomplete is named and makes the
+// change incomplete; the public API limit leaves the features whole.
+func TestCodebaseSaysWhenTheFeaturesMayBeIncomplete(t *testing.T) {
+	base, head, headInput, changes := featureMaps()
+	base.FeaturesIncomplete = []string{repoarch.ReasonRazorPage, repoarch.ReasonPublicAPI}
+	head.FeaturesIncomplete = []string{repoarch.ReasonFeatures, repoarch.ReasonRazorPage}
+	facts := Codebase(base, head, headInput, changes)
+	if !reflect.DeepEqual(facts.Change.FeaturesIncomplete, []string{repoarch.ReasonFeatures, repoarch.ReasonRazorPage}) || facts.Change.Complete {
+		t.Fatalf("change = %+v", facts.Change)
+	}
+	if a := review.NewContextCodebase(facts, review.DefaultContextBudget().CodebaseBytes()).Account(); !a.Included || a.Complete || a.Inconsistent {
+		t.Fatalf("account = %+v", a)
+	}
+	base.FeaturesIncomplete, head.FeaturesIncomplete = []string{repoarch.ReasonPublicAPI}, nil
+	if facts := Codebase(base, head, headInput, changes); len(facts.Change.FeaturesIncomplete) != 0 || !facts.Change.Complete {
+		t.Fatalf("change = %+v", facts.Change)
+	}
+}
+
 // The review checks the facts against closed sets of its own; these are the
 // names the index gives, so a name added to one and not the other fails here.
 func TestCodebaseNamesAreThoseTheReviewAccepts(t *testing.T) {
@@ -196,4 +291,34 @@ func TestCodebaseNamesAreThoseTheReviewAccepts(t *testing.T) {
 		repoarch.ReasonOwnersPattern, repoarch.ReasonIgnorePattern, repoarch.ReasonBreaches, repoarch.ReasonModuleInfo}
 	slices.Sort(reasons)
 	accepted("every reason a map is incomplete", func(f *review.CodebaseFacts) { f.Complete, f.Incomplete = false, reasons })
+
+	feature := func(change string, kind syntaxanalysis.EntryKind, framework, method string) func(*review.CodebaseFacts) {
+		return func(f *review.CodebaseFacts) {
+			f.Change.Features = []review.CodebaseFeature{{Change: change, Kind: string(kind), Framework: framework, Method: method, Path: "app/main.go", Line: 1, Module: 1}}
+		}
+	}
+	for _, change := range []string{repoarch.FeatureAdded, repoarch.FeatureChanged, repoarch.FeatureRemoved} {
+		accepted(change, feature(change, syntaxanalysis.EntryProgramMain, syntaxanalysis.FrameworkLanguage, ""))
+	}
+	for _, kind := range syntaxanalysis.EntryKinds() {
+		accepted(string(kind), feature(repoarch.FeatureAdded, kind, syntaxanalysis.FrameworkLanguage, ""))
+	}
+	for _, kinds := range syntaxanalysis.EntryPointTable() {
+		for kind, cell := range kinds {
+			for _, framework := range cell.Frameworks {
+				accepted(framework, feature(repoarch.FeatureAdded, kind, framework, ""))
+			}
+		}
+	}
+	for _, framework := range []string{repoarch.FrameworkNextJS, repoarch.FrameworkSvelteKit, repoarch.FrameworkNuxt, repoarch.FrameworkRazorPages} {
+		accepted(framework, feature(repoarch.FeatureAdded, syntaxanalysis.EntryHTTPRoute, framework, ""))
+	}
+	for _, word := range []string{"get", "post", "put", "patch", "delete", "head", "options"} {
+		method, _ := syntaxanalysis.HTTPMethod(word)
+		accepted(method, feature(repoarch.FeatureAdded, syntaxanalysis.EntryHTTPRoute, "net_http", method))
+	}
+	accepted(repoarch.MethodFallback, feature(repoarch.FeatureAdded, syntaxanalysis.EntryHTTPRoute, repoarch.FrameworkSvelteKit, repoarch.MethodFallback))
+	featureReasons := []string{repoarch.ReasonFeatures, repoarch.ReasonPackageJSON, repoarch.ReasonRazorPage}
+	slices.Sort(featureReasons)
+	accepted("every reason the features are incomplete", func(f *review.CodebaseFacts) { f.Change.Complete, f.Change.FeaturesIncomplete = false, featureReasons })
 }
