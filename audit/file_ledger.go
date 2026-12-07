@@ -56,6 +56,9 @@ func NewFileLedger(root string) (*FileLedger, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrInvalidAuditLedgerRoot, err)
 	}
+	if existing, statErr := os.Lstat(absolute); statErr == nil && !existing.IsDir() {
+		return nil, ErrInvalidAuditLedgerRoot
+	}
 	if err := fileauthority.MkdirAllPrivate(absolute); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrAuditPersistence, err)
 	}

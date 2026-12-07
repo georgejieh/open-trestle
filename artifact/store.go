@@ -146,7 +146,7 @@ func OpenPendingFileStore(root string) (*PendingFileStore, error) {
 	if err != nil {
 		return nil, ErrInvalidStoreRoot
 	}
-	if information, statErr := os.Lstat(absolute); statErr == nil && information.Mode()&os.ModeSymlink != 0 {
+	if information, statErr := os.Lstat(absolute); statErr == nil && !information.IsDir() {
 		return nil, ErrInvalidStoreRoot
 	} else if statErr != nil && !errors.Is(statErr, os.ErrNotExist) {
 		return nil, ErrInvalidStoreRoot
