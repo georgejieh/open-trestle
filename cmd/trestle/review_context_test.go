@@ -17,6 +17,7 @@ import (
 
 	"github.com/georgejieh/open-trestle/internal/evidence"
 	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/open-trestle/localreview"
 	"github.com/georgejieh/open-trestle/repoarch"
 	"github.com/georgejieh/open-trestle/repoindex"
 	"github.com/georgejieh/open-trestle/syntaxanalysis"
@@ -138,6 +139,27 @@ func TestReviewIndexPartialBuildContinues(t *testing.T) {
 	plan, err = repo.plan(c)
 	if err != nil || plan.State != review.ContextIndexUsed || !plan.Complete {
 		t.Fatalf("plan = %+v, %v", plan, err)
+	}
+}
+
+// The walkthrough's reading order reads imports from the indexed head: each
+// path the index knows lists the files it imports, and others are left out.
+func TestReviewIndexChangedFileImports(t *testing.T) {
+	module := "module example.com/m\n\ngo 1.22\n"
+	repo := newReviewContextRepo(t,
+		map[string]string{"go.mod": module, "b/b.go": "package b\n\nfunc B() int { return 1 }\n", "a/a.go": "package a\n\nimport \"example.com/m/b\"\n\nfunc A() int { return b.B() }\n"},
+		map[string]string{"b/b.go": "package b\n\nfunc B() int { return 2 }\n", "a/a.go": "package a\n\nimport \"example.com/m/b\"\n\nfunc A() int { return b.B() + 1 }\n"})
+	c, _ := repo.prepare(t, repo.open(t), 10*time.Minute)
+	var source localreview.ChangedFileImports = c
+	imports := source.ChangedFileImports(context.Background(), []string{"a/a.go", "b/b.go", "gone.go"})
+	if !slices.Equal(imports["a/a.go"], []string{"b/b.go"}) || len(imports["b/b.go"]) != 0 {
+		t.Fatalf("imports = %v", imports)
+	}
+	if _, known := imports["gone.go"]; known {
+		t.Fatal("a path the index does not know has imports")
+	}
+	if (*reviewIndexContext)(nil).ChangedFileImports(context.Background(), []string{"a/a.go"}) != nil {
+		t.Fatal("a review without an index has imports")
 	}
 }
 

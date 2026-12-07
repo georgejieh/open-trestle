@@ -599,7 +599,13 @@ func ensureSetupBootstrapDirectories(ctx context.Context, dir string) error {
 
 func ensureSetupBootstrapFile(ctx context.Context, path string, content []byte) error {
 	if _, err := os.Lstat(path); os.IsNotExist(err) {
-		return fileauthority.WriteNewProtectedFile(ctx, path, content, 65536)
+		if err := fileauthority.WriteNewProtectedFile(ctx, path, content, 65536); err != nil {
+			return err
+		}
+		if filepath.Base(path) == "bootstrap.json" {
+			markNewestSetup(filepath.Dir(path))
+		}
+		return nil
 	}
 	existing, err := readSetupBootstrapFile(path)
 	if err != nil || !bytes.Equal(existing, content) {

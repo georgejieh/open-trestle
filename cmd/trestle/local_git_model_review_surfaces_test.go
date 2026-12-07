@@ -56,6 +56,8 @@ func TestModelReviewTextShowsWalkthroughThenRankedFindings(t *testing.T) {
 	requireInOrder(t, text,
 		"status: findings\n", "ci: blocked\n",
 		"walkthrough:\n",
+		"risk: high, because 1 blocking finding is high; also source changed with no test changed",
+		"reading order: a.go\n",
 		"verified: secret scan: 2 model requests scanned before sending (",
 		"verified: static check static_debug_output: passed (1 file checked, 0 matches)\n",
 		"verified: style detection: ran (1 recommendation, 0 withheld)\n",
@@ -165,6 +167,8 @@ func TestModelReviewMarkdownRenderer(t *testing.T) {
 	markdown := runModelReviewOutput(t, f, []string{"--format", "markdown"}, 4)
 	requireInOrder(t, markdown,
 		"## Open Trestle review\n\n**Status:** findings · **CI:** blocked · **Run:** succeeded\n",
+		"**Risk:** high, because 1 blocking finding is high; also source changed with no test changed",
+		"### Reading order\n\n1. `a.go`\n\n",
 		"### What was verified\n\n- Secret scan: 2 model requests scanned before sending (",
 		"- Static check `static_debug_output`: passed (1 file checked, 0 matches).\n",
 		"- Independent verifier (distinct_provider): 1 of 1 candidate confirmed, 0 rejected, 0 inconclusive.\n",

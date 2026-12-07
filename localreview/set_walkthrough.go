@@ -27,8 +27,9 @@ type WalkthroughMember struct {
 // independence among them. Files, the deterministic checks, style detection
 // and semantic impact are the first completed member's (the general review
 // when it completed); missing-verification notes are the completed members'
-// notes, deduplicated, and CandidatesExcluded sums the members' counts.
-// VerifiedByMember lists each completed member's own account in member order.
+// notes, deduplicated, and CandidatesExcluded sums the members' counts. Risk
+// merges the completed members' ratings (see mergeRisks). VerifiedByMember
+// lists each completed member's own account in member order.
 type SetWalkthrough struct {
 	Walkthrough
 	VerifiedByMember []WalkthroughMember `json:"verified_by_member"`
@@ -59,6 +60,7 @@ func AggregateWalkthroughs(members []MemberWalkthrough) *SetWalkthrough {
 	scan := WalkthroughSecretScan{State: SecretScanNotRun}
 	unavailable, scanned := false, false
 	var verifier *WalkthroughVerifier
+	var risks []*WalkthroughRisk
 	seen := map[MissingVerification]bool{}
 	set.MissingVerification = []MissingVerification{}
 	set.MissingVerificationNotListed = 0
@@ -69,6 +71,7 @@ func AggregateWalkthroughs(members []MemberWalkthrough) *SetWalkthrough {
 		if walk := member.Walkthrough; walk != nil {
 			entry.SecretScan = walk.Verified.SecretScan
 			entry.Tokens = walk.Verified.Tokens.clone()
+			risks = append(risks, walk.Risk)
 			if walk.Verified.Verifier != nil {
 				own := *walk.Verified.Verifier
 				entry.Verifier = &own
@@ -121,6 +124,7 @@ func AggregateWalkthroughs(members []MemberWalkthrough) *SetWalkthrough {
 	set.Verified.SecretScan = scan
 	set.Verified.Verifier = verifier
 	set.Verified.Tokens = nil
+	set.Risk = mergeRisks(risks)
 	return set
 }
 

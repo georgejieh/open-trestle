@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"path"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -73,6 +74,11 @@ type Walkthrough struct {
 	// its commit messages. It is author-stated and unverified, never evidence;
 	// absent when the run recorded no stated intent.
 	StatedIntent *WalkthroughStatedIntent `json:"stated_intent,omitempty"`
+	// Risk rates how carefully a person should read the change, and
+	// ReadingOrder lists the listed files in the order to read them. Both
+	// are absent in walkthroughs recorded before they existed.
+	Risk         *WalkthroughRisk `json:"risk,omitempty"`
+	ReadingOrder []string         `json:"reading_order,omitempty"`
 }
 
 // Stated-intent and pattern-hygiene listing bounds.
@@ -268,6 +274,12 @@ type walkthroughInputs struct {
 	tokens                     *TokenUsage
 	specialist                 string
 	confirmed, evidenceNotSent int
+	// ranked, finished and sourceOmitted come from the judged result, and
+	// imports from the session's index, for the risk rating and the reading
+	// order.
+	ranked                  []MergedFinding
+	finished, sourceOmitted bool
+	imports                 map[string][]string
 }
 
 // statedIntentWalkthrough lists a recorded stated intent's subjects.
@@ -379,6 +391,12 @@ func buildWalkthrough(in walkthroughInputs, readReceipt func(string) (review.Sca
 	w.Verified.PatternHygiene = patternHygieneWalkthrough(in.hygiene)
 	w.Verified.CheckRuns = checkRunsWalkthrough(in.checkRuns)
 	w.StatedIntent = statedIntentWalkthrough(in.intent)
+	w.Risk = walkthroughRisk(in, w)
+	paths := make([]string, 0, len(w.Files))
+	for _, file := range w.Files {
+		paths = append(paths, file.Path)
+	}
+	w.ReadingOrder = readingOrder(paths, in.imports)
 	return w
 }
 
@@ -577,6 +595,18 @@ func (s *Session) withWalkthrough(ctx context.Context, scope audit.ReviewScope, 
 	if result.wire.Specialist != nil {
 		walk.specialist = result.wire.Specialist.ProfileID
 	}
+	walk.finished = result.wire.RunStatus == "succeeded"
+	if report, err := result.Report(); err == nil {
+		walk.ranked = report.Ranked
+		walk.sourceOmitted = report.HasSourceCoverage && report.SourceOmitted > 0
+	}
+	if source, ok := s.options.IndexContext.(ChangedFileImports); ok {
+		paths := make([]string, 0, len(walk.recorded.change.Entries()))
+		for _, entry := range walk.recorded.change.Entries() {
+			paths = append(paths, entry.Path())
+		}
+		walk.imports = source.ChangedFileImports(ctx, paths)
+	}
 	with := result
 	with.wire.Walkthrough = buildWalkthrough(walk, readReceipt)
 	var text bytes.Buffer
@@ -627,6 +657,8 @@ func (w *Walkthrough) clone() *Walkthrough {
 	value.Verified.Context = w.Verified.Context.clone()
 	value.Verified.CheckRuns = w.Verified.CheckRuns.clone()
 	value.Verified.Tokens = w.Verified.Tokens.clone()
+	value.Risk = w.Risk.clone()
+	value.ReadingOrder = slices.Clone(w.ReadingOrder)
 	return &value
 }
 
@@ -674,7 +706,7 @@ func (w *Walkthrough) validate() error {
 			return errInvalidWalkthrough
 		}
 	}
-	if declarations > maxWalkthroughDeclarations || excluded > w.FilesExcluded || !validHygieneWalkthrough(w.Verified.PatternHygiene, text) || !validIntentWalkthrough(w.StatedIntent) {
+	if declarations > maxWalkthroughDeclarations || excluded > w.FilesExcluded || !validHygieneWalkthrough(w.Verified.PatternHygiene, text) || !validIntentWalkthrough(w.StatedIntent) || !w.Risk.valid() || !validReadingOrder(w.ReadingOrder, w.Files) {
 		return errInvalidWalkthrough
 	}
 	return nil

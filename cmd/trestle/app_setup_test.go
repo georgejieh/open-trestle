@@ -856,6 +856,24 @@ func TestWebSetupChangesASavedSetup(t *testing.T) {
 	}
 }
 
+// The setup saved last is the one reviews use, even when the clock stepped
+// back since the earlier one was saved.
+func TestDiscoveryPicksTheLastSavedSetupAfterTheClockStepsBack(t *testing.T) {
+	initFakeModelList(t, "gemma4:31b", "qwen3.5:397b")
+	page := setupPageFor(t, remoteBootstrapCheckout(t), systemSetupClock{})
+	dir := savedSetup(t, page)
+	if err := os.Chtimes(filepath.Join(dir, "bootstrap.json"), time.Time{}, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	later := runInitScriptAsIs(t, page.checkout, []string{"--directory", dir + "-2", "--no-input", "--provider", "ollama-cloud", "--generation-model", "gemma4:31b", "--verification-model", "qwen3.5:397b", "--context-tokens", "128000", "--output-tokens", "8192", "--input-micro-usd-per-million-tokens", "0", "--output-micro-usd-per-million-tokens", "0", "--max-cost-micro-usd", "0", "--declare-remote-route"})
+	if !setupExists(dir + "-2") {
+		t.Fatalf("exit=%d %s", later.code, later.stderr)
+	}
+	if discovered := discoverSetupDirectory(t.Context(), page.checkout); discovered != dir+"-2" {
+		t.Fatalf("reviews use %s", discovered)
+	}
+}
+
 // A setup that trestle init saved in a terminal meanwhile is not overwritten.
 func TestWebSetupDoesNotOverwriteASetupMadeMeanwhile(t *testing.T) {
 	t.Setenv("OPEN_TRESTLE_PROVIDER_OLLAMA_CLOUD", remoteTestKey)

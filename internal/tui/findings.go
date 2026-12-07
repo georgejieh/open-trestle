@@ -491,6 +491,29 @@ func (a *app) reviewNotes(width int) []string {
 			lines = append(lines, a.paragraph(fmt.Sprintf("Ignored by you: %d. Press v for the all level to list them; they never block CI.", ignored), a.theme.muted, width)...)
 		}
 	}
+	if risk := review.Risk; risk != nil {
+		tone := a.theme.muted
+		switch risk.Level {
+		case "high", "critical":
+			tone = a.theme.high
+		case "medium":
+			tone = a.theme.warn
+		}
+		if len(lines) > 0 {
+			lines = append(lines, "")
+		}
+		lines = append(lines, a.paragraph(risk.Summary, tone, width)...)
+	}
+	if len(review.ReadingOrder) > 0 {
+		section("Read the files in this order")
+		for index, filePath := range review.ReadingOrder {
+			number := fmt.Sprintf("%d. ", index+1)
+			lines = append(lines, a.muted(number)+a.plain(truncateLeft(filePath, width-lipgloss.Width(number))))
+		}
+		if more := review.ReadingOrderMore; more > 0 {
+			lines = append(lines, a.paragraph(fmt.Sprintf("then %d more file%s", more, map[bool]string{true: "", false: "s"}[more == 1]), a.theme.muted, width)...)
+		}
+	}
 	if len(review.Regressions) > 0 {
 		section("Tests that passed on base and fail on head")
 		for _, regression := range review.Regressions {

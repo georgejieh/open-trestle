@@ -7,6 +7,15 @@ export const shownMatches = 20;
 // recentReviews is how many reviews show before anything is typed.
 export const recentReviews = 5;
 
+// longDate is made once: making a date formatter costs far more than using
+// one, and the first one made loads the locale data.
+const longDate = new Intl.DateTimeFormat("en-US", { dateStyle: "long" });
+
+function longDateOf(at: string): string {
+  const when = new Date(at);
+  return Number.isNaN(when.getTime()) ? "" : longDate.format(when);
+}
+
 export interface FoundFinding {
   record: HistoryRecord;
   finding: Finding;
@@ -33,7 +42,7 @@ export function findReviews(
         review.base,
         review.head,
         recordedWhen(at),
-        new Date(at).toLocaleDateString("en-US", { dateStyle: "long" }),
+        longDateOf(at),
         verdictLine(verdict(review)),
       ].join(" "),
       query,

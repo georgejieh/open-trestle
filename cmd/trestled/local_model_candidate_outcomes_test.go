@@ -10,7 +10,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/georgejieh/open-trestle/audit"
 	"github.com/georgejieh/open-trestle/client"
@@ -19,6 +18,7 @@ import (
 	"github.com/georgejieh/open-trestle/diagnostics"
 	modelhandler "github.com/georgejieh/open-trestle/handlers/model"
 	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/open-trestle/internal/wallclock"
 	"github.com/georgejieh/open-trestle/runtimecatalog"
 	"github.com/georgejieh/open-trestle/worker"
 )
@@ -77,7 +77,7 @@ func TestDaemonLocalModelWorkersEmptyAndMalformedCandidates(t *testing.T) {
 				}
 			}
 			scope, _ := audit.NewReviewScope("tenant-a", "repo-a", "run-candidates-"+mode)
-			intent, err := runtimecatalog.NewLocalFullReviewIntent(scope, repository, base, head, policy.ReviewPolicyIdentity(), inventory.Identity(), policy.Identity(), time.Now().UTC())
+			intent, err := runtimecatalog.NewLocalFullReviewIntent(scope, repository, base, head, policy.ReviewPolicyIdentity(), inventory.Identity(), policy.Identity(), wallclock.Now())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -137,7 +137,7 @@ func TestDaemonLocalModelWorkersEmptyAndMalformedCandidates(t *testing.T) {
 					t.Fatal(err)
 				}
 				contextTask, _ := receipt.Task("context")
-				inputArtifact, err := d.artifactStore.Get(context.Background(), scope, contextTask.OutputIdentity(), time.Now().UTC())
+				inputArtifact, err := d.artifactStore.Get(context.Background(), scope, contextTask.OutputIdentity(), wallclock.Now())
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -145,7 +145,7 @@ func TestDaemonLocalModelWorkersEmptyAndMalformedCandidates(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				contextArtifact, err := d.artifactStore.Get(context.Background(), scope, input.ContextArtifactIdentity(), time.Now().UTC())
+				contextArtifact, err := d.artifactStore.Get(context.Background(), scope, input.ContextArtifactIdentity(), wallclock.Now())
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -155,7 +155,7 @@ func TestDaemonLocalModelWorkersEmptyAndMalformedCandidates(t *testing.T) {
 						continue
 					}
 					found++
-					value, err := d.artifactStore.Get(context.Background(), scope, event.SubjectIdentity(), time.Now().UTC())
+					value, err := d.artifactStore.Get(context.Background(), scope, event.SubjectIdentity(), wallclock.Now())
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -171,7 +171,7 @@ func TestDaemonLocalModelWorkersEmptyAndMalformedCandidates(t *testing.T) {
 					if !ok {
 						t.Fatal("rejection input link missing")
 					}
-					requestArtifact, err := d.artifactStore.Get(context.Background(), scope, input.SanitizedRequestArtifactIdentity(), time.Now().UTC())
+					requestArtifact, err := d.artifactStore.Get(context.Background(), scope, input.SanitizedRequestArtifactIdentity(), wallclock.Now())
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -191,12 +191,12 @@ func TestDaemonLocalModelWorkersEmptyAndMalformedCandidates(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					receiptArtifact, err := d.artifactStore.Get(context.Background(), scope, input.SanitizedEgressReceiptArtifactIdentity(), time.Now().UTC())
+					receiptArtifact, err := d.artifactStore.Get(context.Background(), scope, input.SanitizedEgressReceiptArtifactIdentity(), wallclock.Now())
 					if err != nil {
 						t.Fatal(err)
 					}
-					testGenerationRejectionAuditProof(t, events, value, inputArtifact, contextArtifact, requestArtifact, receiptArtifact, linked.InputDescriptor(), route, candidate.HandlerIdentity(), time.Now().UTC())
-					testGenerationRejectionJournal(t, facts[0], events, time.Now().UTC())
+					testGenerationRejectionAuditProof(t, events, value, inputArtifact, contextArtifact, requestArtifact, receiptArtifact, linked.InputDescriptor(), route, candidate.HandlerIdentity(), wallclock.Now())
+					testGenerationRejectionJournal(t, facts[0], events, wallclock.Now())
 					testGenerationRejectionPhysical(t, facts[0], inventory, policy, candidate.HandlerIdentity(), args, repository)
 					testGenerationRejectionLateClock(t, d, args, getenv, facts[0], repository)
 				}
@@ -223,7 +223,7 @@ func TestDaemonLocalModelWorkersEmptyAndMalformedCandidates(t *testing.T) {
 				assertParity(scope, after)
 				fake.generation.generationOutcome = "empty"
 				laterScope, _ := audit.NewReviewScope("tenant-a", "repo-a", "run-after-rejected-generation")
-				later, err := runtimecatalog.NewLocalFullReviewIntent(laterScope, repository, base, head, policy.ReviewPolicyIdentity(), inventory.Identity(), policy.Identity(), time.Now().UTC())
+				later, err := runtimecatalog.NewLocalFullReviewIntent(laterScope, repository, base, head, policy.ReviewPolicyIdentity(), inventory.Identity(), policy.Identity(), wallclock.Now())
 				if err != nil {
 					t.Fatal(err)
 				}

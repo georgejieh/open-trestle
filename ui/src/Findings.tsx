@@ -54,6 +54,13 @@ const severities = ["critical", "high", "medium", "low", "hint"] as const;
 // ignored filter lists the ones you did.
 type Filter = "all" | "ignored" | (typeof severities)[number];
 
+// riskTones colors a risk rating; low keeps the muted caption.
+const riskTones: Record<string, string> = {
+  critical: "tone-high",
+  high: "tone-high",
+  medium: "tone-medium",
+};
+
 interface SourceEntry {
   lines?: string[];
   error?: string;
@@ -355,6 +362,8 @@ export function Findings({
   const unfinished = review.unfinished ?? [];
   const reported = review.findings.filter((item) => !item.ignored);
   const excluded = review.excluded ?? [];
+  const readingOrder = review.reading_order ?? [];
+  const readingMore = review.reading_order_more ?? 0;
   const present = severities.filter((severity) =>
     reported.some((item) => item.severity === severity),
   );
@@ -387,6 +396,29 @@ export function Findings({
 
   const extras = (
     <>
+      {readingOrder.length > 0 && (
+        <section className="list-section" aria-labelledby="reading-order-title">
+          <h2
+            id="reading-order-title"
+            className="label muted"
+            data-align="findings"
+          >
+            Read the files in this order
+          </h2>
+          <ol>
+            {readingOrder.map((path, index) => (
+              <li key={index} className="mono-small">
+                <span className="muted">{index + 1}.</span> {path}
+              </li>
+            ))}
+          </ol>
+          {readingMore > 0 && (
+            <p className="caption muted">
+              Then {plural(readingMore, "more file", "more files")}.
+            </p>
+          )}
+        </section>
+      )}
       {regressions.length > 0 && (
         <section className="list-section" aria-labelledby="regressions-title">
           <h2
@@ -467,6 +499,16 @@ export function Findings({
           </p>
         </div>
         <VerdictBanner review={verdictOf} align="findings" />
+        {review.risk && (
+          <section aria-label="Risk">
+            <p
+              className={`caption ${riskTones[review.risk.level] ?? "muted"}`}
+              data-align="findings"
+            >
+              {review.risk.summary}
+            </p>
+          </section>
+        )}
         {recordId !== "" && (
           <div className="pills" data-align="findings">
             <BriefButtons

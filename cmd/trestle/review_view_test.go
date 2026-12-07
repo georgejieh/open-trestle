@@ -17,7 +17,8 @@ import (
 // its digits.
 const (
 	reviewPlainEvidence = "evidence: 8d0ff8ec7334f5ca6ce109719eb841cfdf1d435ccd4cb4e5fee4717000ccfe69, f84bfca8f400a5604197baaa59ed97fe16cd0fd11d90cec3a5eb683334594e75\n"
-	reviewPlainSingle   = "status: findings\nci: blocked\nrun: succeeded\nwalkthrough:\n" +
+	reviewPlainRisk     = "risk: high, because 1 blocking finding is high; also source changed with no test changed\nreading order: a.go\n"
+	reviewPlainSingle   = "status: findings\nci: blocked\nrun: succeeded\nwalkthrough:\n" + reviewPlainRisk +
 		"verified: secret scan: 2 model requests scanned before sending (316 bytes, 0 secret matches)\n" +
 		"verified: static check static_debug_output: passed (1 file checked, 0 matches)\n" +
 		"verified: pattern hygiene: 0 added suppressions, 0 added workaround comments, 0 spreading anti-patterns\n" +
@@ -37,7 +38,7 @@ const (
 		"tokens: input=240 output=160 cached_input=0 over 2 route attempts\n" +
 		"style: no declared Go style for 1 changed file; consider gofmt and Effective Go, and commit its configuration\n" +
 		"comprehensive clearance: false\n"
-	reviewPlainSet = "status: findings\nci: blocked\nreviewers: general, bug_hunter, backend, drift_auditor (4 of 4 ran)\nwalkthrough:\n" +
+	reviewPlainSet = "status: findings\nci: blocked\nreviewers: general, bug_hunter, backend, drift_auditor (4 of 4 ran)\nwalkthrough:\n" + reviewPlainRisk +
 		"verified: secret scan: 8 model requests from 4 reviewers scanned before sending (1264 bytes, 0 secret matches)\n" +
 		"verified: static check static_debug_output: passed (1 file checked, 0 matches)\n" +
 		"verified: pattern hygiene: 0 added suppressions, 0 added workaround comments, 0 spreading anti-patterns\n" +

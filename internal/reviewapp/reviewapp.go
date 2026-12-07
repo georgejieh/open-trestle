@@ -174,6 +174,21 @@ type Review struct {
 	// Strictness is the level the repository's config set as the default
 	// for listing the findings: serious or all, or empty for standard.
 	Strictness string `json:"strictness,omitempty"`
+	// Risk is how carefully to read the change, and ReadingOrder the
+	// changed files in the order to read them, with ReadingOrderMore files
+	// past the listed ones. They are empty in older records and for a review
+	// without a walkthrough.
+	Risk             *Risk    `json:"risk,omitempty"`
+	ReadingOrder     []string `json:"reading_order,omitempty"`
+	ReadingOrderMore int      `json:"reading_order_more,omitempty"`
+}
+
+// Risk is a review's risk rating: Level is low, medium, high or critical,
+// and Summary the one line that gives every reason, such as "Risk: high,
+// because it touches authentication". It never says a change is safe.
+type Risk struct {
+	Level   string `json:"level"`
+	Summary string `json:"summary"`
 }
 
 // ExcludedFile is a changed file a paths.exclude glob left out of a review.
