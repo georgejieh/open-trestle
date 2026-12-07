@@ -101,6 +101,7 @@ func TestFileFinalizerStaleObservationPreservesExistingIntent(t *testing.T) {
 }
 
 func TestFileFinalizerStaleObservationDoesNotExpireLease(t *testing.T) {
+	requireScopeIntentSupport(t)
 	journal, coordinator, finalizer, plan, lease := staleBoundaryFixture(t)
 	ctx := context.Background()
 	_, beforeState, err := coordinator.Resume(ctx, plan.Scope())
@@ -139,6 +140,7 @@ func TestFileFinalizerStaleObservationDoesNotExpireLease(t *testing.T) {
 }
 
 func TestFileFinalizerEqualMillisecondObservationCanFinalize(t *testing.T) {
+	requireScopeIntentSupport(t)
 	journal, coordinator, finalizer, plan, lease := staleBoundaryFixture(t)
 	completion, err := NewTaskSuccess("eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee")
 	if err != nil {

@@ -18,3 +18,7 @@ func IdentityFromInfo(info os.FileInfo) (DirectoryIdentity, error) {
 	}
 	return DirectoryIdentity{Device: uint64(stat.Dev), Inode: uint64(stat.Ino)}, nil
 }
+
+func directoryIdentity(_ string, info os.FileInfo) (DirectoryIdentity, error) {
+	return IdentityFromInfo(info)
+}

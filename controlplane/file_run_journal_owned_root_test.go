@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"testing"
 	"time"
@@ -36,9 +37,10 @@ func TestFileRunJournalOwnedRootFreshAndPrivate(t *testing.T) {
 	if err := j.WithOwnedRoot(context.Background(), func(r *os.Root) error {
 		borrowed = r
 		info, err := r.Stat(".")
-		if err != nil || info.Mode() != os.ModeDir|0700 {
+		if err != nil || !info.IsDir() {
 			t.Fatalf("root=(%v,%v)", info, err)
 		}
+		requirePrivateDirectory(t, root)
 		_, err = j.InspectStartupInventory(context.Background())
 		return err
 	}); err != nil {
@@ -58,7 +60,10 @@ func TestFileRunJournalOwnedRootFreshAndPrivate(t *testing.T) {
 	}
 }
 
-func TestFileRunJournalOwnedRootReplacementAndMode(t *testing.T) {
+func TestFileRunJournalOwnedRootReplacement(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows refuses to rename a directory that holds the journal's open lock file")
+	}
 	j, root := ownedJournal(t)
 	old := root + "-old"
 	if err := os.Rename(root, old); err != nil {
@@ -80,18 +85,24 @@ func TestFileRunJournalOwnedRootReplacementAndMode(t *testing.T) {
 	if err := j.WithOwnedRoot(context.Background(), func(*os.Root) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Chmod(root, 0755); err != nil {
+}
+
+func TestFileRunJournalOwnedRootMode(t *testing.T) {
+	j, root := ownedJournal(t)
+	if err := j.WithOwnedRoot(context.Background(), func(*os.Root) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
+	exposeToOthers(t, root)
 	if err := j.WithOwnedRoot(context.Background(), func(*os.Root) error { t.Fatal("called"); return nil }); err == nil {
 		t.Fatal("mode accepted")
 	}
-	if err := os.Chmod(root, 0700); err != nil {
-		t.Fatal(err)
-	}
+	restoreOwnerOnly(t, root)
 }
 
 func TestFileRunJournalOwnedRootAncestorChanges(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symbolic links need a privilege on Windows, and Windows refuses to rename a directory that holds the journal's open lock file")
+	}
 	parent := filepath.Join(t.TempDir(), "parent")
 	if err := os.Mkdir(parent, 0700); err != nil {
 		t.Fatal(err)
@@ -251,6 +262,9 @@ func TestFileRunJournalOwnedRootPanicClosesBeforeLeaseRelease(t *testing.T) {
 }
 
 func TestNewFileRunJournalRootCaptureRejectsPostSyncSwapAndReleasesOriginalLease(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows refuses to rename a directory that holds the journal's open lock file")
+	}
 	root := filepath.Join(t.TempDir(), "state")
 	if err := os.Mkdir(root, 0755); err != nil {
 		t.Fatal(err)
@@ -315,17 +329,13 @@ func TestFileRunJournalOwnedRootJoinsCallbackPostcheckAndClose(t *testing.T) {
 	closed := false
 	j.closeOwnedRoot = func(r *os.Root) error { closed = true; return errors.Join(r.Close(), closeFailure) }
 	err := j.WithOwnedRoot(context.Background(), func(*os.Root) error {
-		if err := os.Chmod(root, 0755); err != nil {
-			return err
-		}
+		exposeToOthers(t, root)
 		return callbackFailure
 	})
 	if !closed || !errors.Is(err, callbackFailure) || !errors.Is(err, errOwnedJournalRoot) || !errors.Is(err, closeFailure) {
 		t.Fatalf("postcheck and close: closed=%v err=%v", closed, err)
 	}
-	if err := os.Chmod(root, 0700); err != nil {
-		t.Fatal(err)
-	}
+	restoreOwnerOnly(t, root)
 	j.closeOwnedRoot = nil
 	if err := j.WithOwnedRoot(context.Background(), func(*os.Root) error { return nil }); err != nil {
 		t.Fatal(err)
@@ -333,6 +343,9 @@ func TestFileRunJournalOwnedRootJoinsCallbackPostcheckAndClose(t *testing.T) {
 }
 
 func TestFileRunJournalOwnedRootPostUseSymlinkAncestor(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symbolic links need a privilege on Windows, and Windows refuses to rename a directory that holds the journal's open lock file")
+	}
 	parent := filepath.Join(t.TempDir(), "parent")
 	if err := os.Mkdir(parent, 0700); err != nil {
 		t.Fatal(err)
@@ -364,16 +377,12 @@ func TestFileRunJournalOwnedRootPreUseCloseFailure(t *testing.T) {
 	j, root := ownedJournal(t)
 	closeFailure := errors.New("root close")
 	j.closeOwnedRoot = func(r *os.Root) error { return errors.Join(r.Close(), closeFailure) }
-	if err := os.Chmod(root, 0755); err != nil {
-		t.Fatal(err)
-	}
+	exposeToOthers(t, root)
 	invoked := false
 	err := j.WithOwnedRoot(context.Background(), func(*os.Root) error { invoked = true; return nil })
 	if invoked || !errors.Is(err, errOwnedJournalRoot) || !errors.Is(err, closeFailure) {
 		t.Fatalf("precheck cleanup: invoked=%v err=%v", invoked, err)
 	}
-	if err := os.Chmod(root, 0700); err != nil {
-		t.Fatal(err)
-	}
+	restoreOwnerOnly(t, root)
 	j.closeOwnedRoot = nil
 }

@@ -25,14 +25,19 @@ func unsafePath(policyErr error) error {
 	return policyErr
 }
 
+// ValidPath accepts a clean absolute path that starts at the file system
+// root on Unix or at a drive letter on Windows.
 func ValidPath(path string) bool {
-	return path != "" && len(path) <= 4096 && utf8.ValidString(path) && strings.IndexByte(path, 0) == -1 && filepath.IsAbs(path) && filepath.Clean(path) == path && path[0] == '/'
+	volume := filepath.VolumeName(path)
+	return path != "" && len(path) <= 4096 && utf8.ValidString(path) && strings.IndexByte(path, 0) == -1 && filepath.IsAbs(path) && filepath.Clean(path) == path &&
+		(volume == "" && path[0] == '/' || len(volume) == 2 && volume[1] == ':')
 }
 
 // ExistingRoot checks each component from a rooted parent in order. It
 // neither creates a missing component nor assumes an ENOENT masks other errors.
 func ExistingRoot(absolute string, policyErr error) (*os.Root, error) {
-	parent, err := os.OpenRoot(string(filepath.Separator))
+	path := filepath.VolumeName(absolute) + string(filepath.Separator)
+	parent, err := os.OpenRoot(path)
 	if err != nil {
 		return nil, err
 	}
@@ -41,8 +46,7 @@ func ExistingRoot(absolute string, policyErr error) (*os.Root, error) {
 			_ = parent.Close()
 		}
 	}()
-	path := string(filepath.Separator)
-	components := strings.Split(strings.TrimPrefix(absolute, path), path)
+	components := strings.Split(strings.TrimPrefix(absolute, path), string(filepath.Separator))
 	for _, component := range components {
 		if component == "" {
 			continue
@@ -79,7 +83,7 @@ func ExistingRoot(absolute string, policyErr error) (*os.Root, error) {
 		parent = child
 	}
 	info, err := parent.Stat(".")
-	if err != nil || info.Mode() != os.ModeDir|0o700 {
+	if err != nil || !DirectoryInfo(absolute, info) {
 		return nil, unsafePath(policyErr)
 	}
 	// The caller holds the observed leaf through the following constructors.
@@ -100,8 +104,10 @@ func Persistence(stage string, err error) error {
 	return fmt.Errorf("%w: %s: %w", ErrPersistence, stage, err)
 }
 
-func DirectoryInfo(info os.FileInfo) bool {
-	return info != nil && info.Mode() == os.ModeDir|0700 && fileauthority.TrustedOwner(info)
+// DirectoryInfo reports whether info, which describes the directory at path,
+// is private to this account as fileauthority.ExactPrivateDirectory decides.
+func DirectoryInfo(path string, info os.FileInfo) bool {
+	return fileauthority.ExactPrivateDirectory(path, info)
 }
 
 // The path observations check cooperative consistency with the caller's opened root.
@@ -122,10 +128,10 @@ func ObserveDirectory(path string, root *os.Root, policyErr error) (DirectoryIde
 	if err != nil {
 		return DirectoryIdentity{}, Persistence("directory chain after", err)
 	}
-	if !DirectoryInfo(before) || !DirectoryInfo(opened) || !DirectoryInfo(after) || !os.SameFile(before, opened) || !os.SameFile(opened, after) {
+	if !DirectoryInfo(path, before) || !DirectoryInfo(path, opened) || !DirectoryInfo(path, after) || !os.SameFile(before, opened) || !os.SameFile(opened, after) {
 		return DirectoryIdentity{}, Persistence("directory identity or private mode changed", nil)
 	}
-	return IdentityFromInfo(opened)
+	return directoryIdentity(path, opened)
 }
 
 func CheckedDirectoryInfo(path string, policyErr error) (os.FileInfo, error) {
@@ -161,7 +167,8 @@ func ObserveArtifactDirectoryWithHook(stateRoot, artifactRoot *os.Root, statePat
 	if hook != nil {
 		hook("after-child-before")
 	}
-	identity, err := ObserveDirectory(filepath.Join(statePath, "artifacts"), artifactRoot, policyErr)
+	artifactPath := filepath.Join(statePath, "artifacts")
+	identity, err := ObserveDirectory(artifactPath, artifactRoot, policyErr)
 	if err != nil {
 		return DirectoryIdentity{}, err
 	}
@@ -173,7 +180,7 @@ func ObserveArtifactDirectoryWithHook(stateRoot, artifactRoot *os.Root, statePat
 	if err != nil {
 		return DirectoryIdentity{}, Persistence("artifact child after", err)
 	}
-	if !DirectoryInfo(before) || !DirectoryInfo(after) || !os.SameFile(before, opened) || !os.SameFile(opened, after) {
+	if !DirectoryInfo(artifactPath, before) || !DirectoryInfo(artifactPath, after) || !os.SameFile(before, opened) || !os.SameFile(opened, after) {
 		return DirectoryIdentity{}, Persistence("artifact child changed", nil)
 	}
 	if _, err := ObserveDirectory(statePath, stateRoot, policyErr); err != nil {

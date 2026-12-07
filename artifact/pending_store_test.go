@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"testing"
 	"time"
@@ -190,6 +191,9 @@ func TestPendingFileStoreActivateCloseRaceHasAtMostOneOwner(t *testing.T) {
 }
 
 func TestPendingFileStoreActivationRejectsReplacedRoot(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows refuses to rename a directory that holds the open writer lock")
+	}
 	scope, _ := audit.NewReviewScope("tenant-a", "repo-a", "run-replaced")
 	root := filepath.Join(t.TempDir(), "artifacts")
 	original, err := NewFileStore(root)

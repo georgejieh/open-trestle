@@ -9,6 +9,7 @@ import (
 )
 
 func TestFileJournalFinalizerSharesScopeGate(t *testing.T) {
+	requireScopeIntentSupport(t)
 	journal, err := NewFileRunJournal(filepath.Join(t.TempDir(), "journal"))
 	if err != nil {
 		t.Fatal(err)

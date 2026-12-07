@@ -351,6 +351,11 @@ All notable changes to released versions of Open Trestle will be documented in t
   folder. Like the other [protected files](docs/platforms.md#protected-files-on-windows), their
   folders and files are created so that only your account and the system's own accounts can
   access them, and an existing folder that gives another account access is refused.
+- On Windows, `trestled` starts and serves with its default configuration. Its state folder, run
+  journal, audit ledger and webhook inbox are checked and created owner-only in the same way, and a
+  state folder that another account can read is refused before anything is written to it. Review of
+  a local Git repository and the GitHub source broker still run only on Linux. See
+  [platforms](docs/platforms.md#what-works-today).
 
 ## 0.1.0-alpha.1 - 2026-11-26
 

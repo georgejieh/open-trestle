@@ -132,9 +132,7 @@ func TestNewFileLedgerRejectsUnsafeRootAndClosedUse(t *testing.T) {
 		t.Fatal(err)
 	}
 	link := filepath.Join(parent, "link")
-	if err := os.Symlink(target, link); err != nil {
-		t.Fatal(err)
-	}
+	linkDirectory(t, link, target)
 	if ledger, err := NewFileLedger(link); !errors.Is(err, ErrInvalidAuditLedgerRoot) || ledger != nil {
 		t.Fatalf("symlink root = (%#v, %v)", ledger, err)
 	}

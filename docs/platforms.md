@@ -23,6 +23,8 @@ adds.
 | [Repository checks](repository-checks.md) sandbox | Yes, where unprivileged user namespaces are allowed | Same | Yes; Go checks cannot run unless an administrator opens the `NUL` device to sandboxed apps |
 | `trestle update` | Yes | Refused | Refused |
 | Terminal app | Yes | Yes | Untested |
+| Daemon `trestled` with its default configuration | Yes | Yes | Yes |
+| Daemon review of a local Git repository, GitHub source broker | Yes | Yes | No |
 
 The cells mean the following:
 
@@ -56,6 +58,11 @@ the packaged install, which has a receipt at
 says so without changing anything. In an install made by the install scripts,
 it prints the install command to run again instead. See [updates](updates.md).
 
+The daemon refuses to start on Windows when it is configured to review a local
+Git repository (`--local-git-objects-root`) or to use the GitHub source broker.
+Their state records rely on Unix file identity, link-count and owner checks
+that have no Windows counterpart yet.
+
 ## Paths
 
 The defaults use the XDG layout (`~/.config`, `~/.local/state`,
@@ -70,7 +77,8 @@ account and the system's own accounts (SYSTEM, Administrators and
 TrustedInstaller) may read or change them, and no other account may remove,
 rename or replace a folder above them. Open Trestle creates its folders and
 files that way. It refuses an existing folder or file that gives another
-account more access, and leaves it unchanged. See
+account more access, and leaves it unchanged. The daemon's state folder
+(`--state-dir`) and the folders in it are checked the same way. See
 [troubleshooting](troubleshooting.md#a-folder-is-refused-as-not-private).
 
 ## macOS

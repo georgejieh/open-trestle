@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/open-trestle/internal/fileauthority"
 )
 
 var ErrScopeIntentUnresolved = errors.New("run scope effect is unresolved")
@@ -84,7 +85,7 @@ func (j *FileRunJournal) WithScopeIntentPrepared(ctx context.Context, scope audi
 			j.mu.Unlock()
 			return errors.Join(ErrScopeIntentUnresolved, err)
 		}
-		file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		file, err := fileauthority.CreatePrivateFile(path)
 		if err != nil {
 			j.mu.Unlock()
 			return errors.Join(ErrScopeIntentUnresolved, err)

@@ -2,6 +2,8 @@ package webhook
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -12,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/georgejieh/open-trestle/internal/fileauthority"
 	"github.com/georgejieh/open-trestle/internal/filelock"
 )
 
@@ -63,14 +66,14 @@ func NewFileStore(root string) (*FileStore, error) {
 	} else if statErr != nil && !errors.Is(statErr, os.ErrNotExist) {
 		return nil, ErrInvalidInboxStoreRoot
 	}
-	if err := os.MkdirAll(absolute, 0o700); err != nil {
+	if err := fileauthority.MkdirAllPrivate(absolute); err != nil {
 		return nil, fmt.Errorf("%w: create root", ErrInboxStorePersistence)
 	}
 	if err := os.Chmod(absolute, 0o700); err != nil {
 		return nil, fmt.Errorf("%w: protect root", ErrInboxStorePersistence)
 	}
 	information, err := os.Lstat(absolute)
-	if err != nil || !information.IsDir() || information.Mode()&os.ModeSymlink != 0 || information.Mode().Perm() != 0o700 {
+	if err != nil || !fileauthority.PrivateDirectory(absolute, information) {
 		return nil, ErrInvalidInboxStoreRoot
 	}
 	lockPath := filepath.Join(absolute, inboxLockFileName)
@@ -298,11 +301,11 @@ func (s *FileStore) ensureOpen() error {
 		return ErrInboxStoreClosed
 	}
 	information, err := os.Lstat(s.root)
-	if err != nil || !information.IsDir() || information.Mode()&os.ModeSymlink != 0 || information.Mode().Perm() != 0o700 || !os.SameFile(information, s.rootInfo) {
+	if err != nil || !fileauthority.PrivateDirectory(s.root, information) || !os.SameFile(information, s.rootInfo) {
 		return ErrInvalidInboxStoreRoot
 	}
 	lockInformation, err := os.Lstat(s.lockPath)
-	if err != nil || !lockInformation.Mode().IsRegular() || lockInformation.Mode().Perm()&0o077 != 0 {
+	if err != nil || !lockInformation.Mode().IsRegular() || !fileauthority.Unshared(s.lockPath, lockInformation) {
 		return ErrInboxStoreLocked
 	}
 	return nil
@@ -327,7 +330,7 @@ func (s *FileStore) loadPath(path string) (StoredDelivery, bool, error) {
 	if err != nil {
 		return StoredDelivery{}, false, fmt.Errorf("%w: inspect delivery", ErrInboxStorePersistence)
 	}
-	if !information.Mode().IsRegular() || information.Mode().Perm()&0o077 != 0 || information.Size() <= 0 || information.Size() > maxEncodedStoredDeliveryBytes {
+	if !information.Mode().IsRegular() || !fileauthority.Unshared(path, information) || information.Size() <= 0 || information.Size() > maxEncodedStoredDeliveryBytes {
 		return StoredDelivery{}, false, ErrInvalidStoredDeliveryEncoding
 	}
 	file, err := os.Open(path)
@@ -351,11 +354,15 @@ func (s *FileStore) loadPath(path string) (StoredDelivery, bool, error) {
 	return stored, true, nil
 }
 func (s *FileStore) persist(path string, encoded []byte) error {
-	temporary, err := os.CreateTemp(s.root, ".inbox-*.tmp")
+	suffix := make([]byte, 8)
+	if _, err := rand.Read(suffix); err != nil {
+		return fmt.Errorf("%w: create temporary delivery", ErrInboxStorePersistence)
+	}
+	temporaryPath := filepath.Join(s.root, ".inbox-"+hex.EncodeToString(suffix)+".tmp")
+	temporary, err := fileauthority.CreatePrivateFile(temporaryPath)
 	if err != nil {
 		return fmt.Errorf("%w: create temporary delivery", ErrInboxStorePersistence)
 	}
-	temporaryPath := temporary.Name()
 	keep := false
 	defer func() {
 		if !keep {
@@ -387,13 +394,7 @@ func (s *FileStore) persist(path string, encoded []byte) error {
 	return nil
 }
 func (s *FileStore) syncRoot() error {
-	directory, err := os.Open(s.root)
-	if err != nil {
-		return fmt.Errorf("%w: open root", ErrInboxStorePersistence)
-	}
-	syncErr := directory.Sync()
-	closeErr := directory.Close()
-	if syncErr != nil || closeErr != nil {
+	if err := fileauthority.SyncDirectory(s.root); err != nil {
 		return fmt.Errorf("%w: sync root", ErrInboxStorePersistence)
 	}
 	return nil

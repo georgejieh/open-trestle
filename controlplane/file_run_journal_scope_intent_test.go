@@ -6,12 +6,23 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/georgejieh/open-trestle/audit"
 )
 
+// requireScopeIntentSupport skips the test where the scope intent marker
+// cannot be read back: its link count is read only on Linux and Windows.
+func requireScopeIntentSupport(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS != "linux" && runtime.GOOS != "windows" {
+		t.Skip("the scope intent marker link count is read only on Linux and Windows")
+	}
+}
+
 func TestJournalScopeIntentUncertainReopenRefusesWithoutExactResolution(t *testing.T) {
+	requireScopeIntentSupport(t)
 	root := filepath.Join(t.TempDir(), "journal")
 	journal, err := NewFileRunJournal(root)
 	if err != nil {
@@ -45,6 +56,7 @@ func TestJournalScopeIntentUncertainReopenRefusesWithoutExactResolution(t *testi
 }
 
 func TestJournalScopeIntentCleanVerificationAndInventory(t *testing.T) {
+	requireScopeIntentSupport(t)
 	journal, err := NewFileRunJournal(filepath.Join(t.TempDir(), "journal"))
 	if err != nil {
 		t.Fatal(err)
@@ -60,6 +72,7 @@ func TestJournalScopeIntentCleanVerificationAndInventory(t *testing.T) {
 }
 
 func TestJournalScopeIntentExactReconciliationAfterRestart(t *testing.T) {
+	requireScopeIntentSupport(t)
 	root := filepath.Join(t.TempDir(), "journal")
 	journal, err := NewFileRunJournal(root)
 	if err != nil {
@@ -96,6 +109,7 @@ func TestJournalScopeIntentExactReconciliationAfterRestart(t *testing.T) {
 }
 
 func TestJournalScopeIntentPlanRenameErrorRequiresReconciliation(t *testing.T) {
+	requireScopeIntentSupport(t)
 	root := filepath.Join(t.TempDir(), "journal")
 	journal, err := NewFileRunJournal(root)
 	if err != nil {
@@ -138,6 +152,7 @@ func TestJournalScopeIntentPlanRenameErrorRequiresReconciliation(t *testing.T) {
 }
 
 func TestJournalScopeIntentAppendRenameErrorRequiresReconciliation(t *testing.T) {
+	requireScopeIntentSupport(t)
 	root := filepath.Join(t.TempDir(), "journal")
 	journal, err := NewFileRunJournal(root)
 	if err != nil {
@@ -177,6 +192,7 @@ func TestJournalScopeIntentAppendRenameErrorRequiresReconciliation(t *testing.T)
 }
 
 func TestJournalScopeIntentPreparedPreflightRunsBeforeMarkerAndValidatesExpected(t *testing.T) {
+	requireScopeIntentSupport(t)
 	journal, err := NewFileRunJournal(filepath.Join(t.TempDir(), "journal"))
 	if err != nil {
 		t.Fatal(err)

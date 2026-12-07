@@ -44,10 +44,7 @@ func TestTerminalFinalizerDoesNotCreateIntent(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A terminal replay must not require writing a new intent.
-	if err := os.Chmod(journal.root, 0500); err != nil {
-		t.Fatal(err)
-	}
-	defer os.Chmod(journal.root, 0700)
+	defer denyWrites(t, journal.root)()
 	observed, changed, err := finalizer.ReconcileRun(context.Background(), plan.Scope(), time.UnixMilli(104))
 	if err != nil || changed || observed.HeadIdentity() != terminal.HeadIdentity() {
 		t.Fatalf("terminal read requires effect: changed=%v err=%v", changed, err)

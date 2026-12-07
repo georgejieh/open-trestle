@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/georgejieh/open-trestle/audit"
@@ -13,8 +14,12 @@ import (
 )
 
 func TestScopeIntentReconciliationRejectsMarkerReplacement(t *testing.T) {
+	requireScopeIntentSupport(t)
 	for _, variant := range []string{"same-bytes-inode", "same-bytes-symlink"} {
 		t.Run(variant, func(t *testing.T) {
+			if variant == "same-bytes-symlink" && runtime.GOOS == "windows" {
+				t.Skip("symbolic links need a privilege on Windows")
+			}
 			root := filepath.Join(t.TempDir(), "journal")
 			journal, err := NewFileRunJournal(root)
 			if err != nil {
@@ -58,6 +63,7 @@ func TestScopeIntentReconciliationRejectsMarkerReplacement(t *testing.T) {
 }
 
 func TestScopeGateFromOtherScopeCannotBypassUnresolvedIntent(t *testing.T) {
+	requireScopeIntentSupport(t)
 	journal, err := NewFileRunJournal(filepath.Join(t.TempDir(), "journal"))
 	if err != nil {
 		t.Fatal(err)

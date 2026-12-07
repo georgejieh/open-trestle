@@ -12,8 +12,18 @@ import (
 	"time"
 )
 
+// requireRestoredJournalSupport skips the test where restored journals cannot
+// be inspected.
+func requireRestoredJournalSupport(t *testing.T) {
+	t.Helper()
+	if !rootedScannerSupported() {
+		t.Skip("restored journal inspection is Linux-only")
+	}
+}
+
 // Offline replay must preserve closed bytes and refuse missing lock authority.
 func TestRestoredJournalInspectionDoesNotAcquireWriterAuthority(t *testing.T) {
+	requireRestoredJournalSupport(t)
 	root := filepath.Join(t.TempDir(), "journal")
 	journal, err := NewFileRunJournal(root)
 	if err != nil {
@@ -85,6 +95,7 @@ func restoredJournalLeaves(t *testing.T, root string) map[string]restoredLeaf {
 }
 
 func TestRestoredJournalRefusesActiveWriterAndUncertainOrCorruptHistory(t *testing.T) {
+	requireRestoredJournalSupport(t)
 	for _, testcase := range []string{"writer", "intent", "corrupt", "incomplete"} {
 		t.Run(testcase, func(t *testing.T) {
 			root := filepath.Join(t.TempDir(), "journal")
@@ -143,6 +154,7 @@ func TestRestoredJournalRefusesActiveWriterAndUncertainOrCorruptHistory(t *testi
 }
 
 func TestRestoredJournalRefusesReplacedLockedLeaf(t *testing.T) {
+	requireRestoredJournalSupport(t)
 	root := filepath.Join(t.TempDir(), "journal")
 	journal, err := NewFileRunJournal(root)
 	if err != nil {
@@ -166,6 +178,7 @@ func TestRestoredJournalRefusesReplacedLockedLeaf(t *testing.T) {
 }
 
 func TestRestoredJournalRefusesSymlinkAncestor(t *testing.T) {
+	requireRestoredJournalSupport(t)
 	parent := t.TempDir()
 	root := filepath.Join(parent, "journal")
 	journal, err := NewFileRunJournal(root)
@@ -190,6 +203,7 @@ func TestRestoredJournalRefusesSymlinkAncestor(t *testing.T) {
 }
 
 func TestRestoredJournalRetainsFenceAcrossObservation(t *testing.T) {
+	requireRestoredJournalSupport(t)
 	root := filepath.Join(t.TempDir(), "journal")
 	journal, err := NewFileRunJournal(root)
 	if err != nil {
@@ -218,6 +232,7 @@ func TestRestoredJournalRetainsFenceAcrossObservation(t *testing.T) {
 	}
 }
 func TestRestoredJournalRechecksAfterObservation(t *testing.T) {
+	requireRestoredJournalSupport(t)
 	root := filepath.Join(t.TempDir(), "journal")
 	journal, err := NewFileRunJournal(root)
 	if err != nil {
@@ -244,6 +259,7 @@ func TestRestoredJournalRechecksAfterObservation(t *testing.T) {
 }
 
 func TestRestoredJournalRetainsObservationAndWitnessErrors(t *testing.T) {
+	requireRestoredJournalSupport(t)
 	root := filepath.Join(t.TempDir(), "journal")
 	journal, err := NewFileRunJournal(root)
 	if err != nil {

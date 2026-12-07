@@ -1098,7 +1098,7 @@ func regularFile(path string, private bool) bool {
 	if err != nil || !information.Mode().IsRegular() {
 		return false
 	}
-	return !private || information.Mode().Perm()&0o077 == 0
+	return !private || fileauthority.Unshared(path, information)
 }
 
 func containsRepository(repositories []string, value string) bool {

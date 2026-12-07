@@ -449,7 +449,7 @@ func inspectLocalNoGitOwnerPreflight(ctx context.Context, statePath string) (res
 		return nil, errors.Join(errLocalNoGitPreflight, err)
 	}
 	s.stateInfo, err = s.stateRoot.Stat(".")
-	if err != nil || !ownerDirectoryInfo(s.stateInfo) {
+	if err != nil || !ownerPrivateDirectory(statePath, s.stateInfo) {
 		return nil, errors.Join(errLocalNoGitPreflight, err)
 	}
 	if err = noGitOwnerAbsent(s.stateRoot); err != nil {
@@ -472,7 +472,7 @@ func inspectLocalNoGitOwnerPreflight(ctx context.Context, statePath string) (res
 		}
 		s.artifactInfo, err = s.artifactRoot.Stat(".")
 		child, childErr := s.stateRoot.Lstat("artifacts")
-		if err != nil || childErr != nil || !ownerDirectoryInfo(s.artifactInfo) || !ownerDirectoryInfo(child) || !os.SameFile(s.artifactInfo, child) {
+		if err != nil || childErr != nil || !ownerPrivateDirectory(artifactPath, s.artifactInfo) || !ownerPrivateDirectory(artifactPath, child) || !os.SameFile(s.artifactInfo, child) {
 			return nil, errLocalNoGitPreflight
 		}
 	}
@@ -494,21 +494,22 @@ func (s *localNoGitOwnerPreflight) recheckBeforeConstructors(ctx context.Context
 	}
 	state, err := s.stateRoot.Stat(".")
 	named, namedErr := checkedLocalSourceDirectoryInfo(s.statePath)
-	if err != nil || namedErr != nil || !ownerDirectoryInfo(state) || !os.SameFile(s.stateInfo, state) || !os.SameFile(state, named) || state.Mode() != s.stateInfo.Mode() || noGitOwnerAbsent(s.stateRoot) != nil {
+	if err != nil || namedErr != nil || !ownerPrivateDirectory(s.statePath, state) || !os.SameFile(s.stateInfo, state) || !os.SameFile(state, named) || state.Mode() != s.stateInfo.Mode() || noGitOwnerAbsent(s.stateRoot) != nil {
 		return errLocalNoGitPreflight
 	}
+	artifactPath := filepath.Join(s.statePath, "artifacts")
 	child, childErr := s.stateRoot.Lstat("artifacts")
 	if s.missingArtifact {
 		if !errors.Is(childErr, os.ErrNotExist) {
 			return errLocalNoGitPreflight
 		}
 	} else {
-		if childErr != nil || s.artifactRoot == nil || s.artifactPin == nil || s.artifactPin.Recheck() != nil || !ownerDirectoryInfo(child) || !os.SameFile(s.artifactInfo, child) {
+		if childErr != nil || s.artifactRoot == nil || s.artifactPin == nil || s.artifactPin.Recheck() != nil || !ownerPrivateDirectory(artifactPath, child) || !os.SameFile(s.artifactInfo, child) {
 			return errLocalNoGitPreflight
 		}
 		artifact, artifactErr := s.artifactRoot.Stat(".")
-		namedArtifact, namedErr := checkedLocalSourceDirectoryInfo(filepath.Join(s.statePath, "artifacts"))
-		if artifactErr != nil || namedErr != nil || !ownerDirectoryInfo(artifact) || !os.SameFile(s.artifactInfo, artifact) || !os.SameFile(artifact, namedArtifact) {
+		namedArtifact, namedErr := checkedLocalSourceDirectoryInfo(artifactPath)
+		if artifactErr != nil || namedErr != nil || !ownerPrivateDirectory(artifactPath, artifact) || !os.SameFile(s.artifactInfo, artifact) || !os.SameFile(artifact, namedArtifact) {
 			return errLocalNoGitPreflight
 		}
 	}
@@ -532,7 +533,7 @@ func (s *localNoGitOwnerPreflight) recheckConstructed(ctx context.Context, state
 		}
 		original, err := s.stateRoot.Stat(".")
 		borrowed, borrowErr := stateRoot.Stat(".")
-		if err != nil || borrowErr != nil || !ownerDirectoryInfo(original) || !ownerDirectoryInfo(borrowed) || !os.SameFile(s.stateInfo, original) || !os.SameFile(original, borrowed) {
+		if err != nil || borrowErr != nil || !ownerPrivateDirectory(s.statePath, original) || !ownerPrivateDirectory(s.statePath, borrowed) || !os.SameFile(s.stateInfo, original) || !os.SameFile(original, borrowed) {
 			return errLocalNoGitPreflight
 		}
 		named, namedErr := checkedLocalSourceDirectoryInfo(s.statePath)
@@ -543,9 +544,10 @@ func (s *localNoGitOwnerPreflight) recheckConstructed(ctx context.Context, state
 	if err := noGitOwnerAbsent(stateRoot); err != nil {
 		return err
 	}
+	artifactPath := filepath.Join(s.statePath, "artifacts")
 	child, childErr := stateRoot.Lstat("artifacts")
 	borrowedArtifact, borrowErr := artifactRoot.Stat(".")
-	if childErr != nil || borrowErr != nil || !ownerDirectoryInfo(child) || !ownerDirectoryInfo(borrowedArtifact) || !os.SameFile(child, borrowedArtifact) {
+	if childErr != nil || borrowErr != nil || !ownerPrivateDirectory(artifactPath, child) || !ownerPrivateDirectory(artifactPath, borrowedArtifact) || !os.SameFile(child, borrowedArtifact) {
 		return errLocalNoGitPreflight
 	}
 	if !s.missingArtifact {
@@ -630,7 +632,7 @@ func captureLocalNoGitMissingBoundary(ctx context.Context, statePath string) (re
 		}
 		boundary.parentInfo, err = root.Stat(".")
 		named, namedErr := os.Lstat(parent)
-		if err != nil || namedErr != nil || boundary.parentInfo.Mode().Perm()&0022 != 0 || !fileauthority.TrustedOwner(boundary.parentInfo) || !os.SameFile(boundary.parentInfo, named) {
+		if err != nil || namedErr != nil || !fileauthority.UnwritableDirectory(parent, boundary.parentInfo) || !os.SameFile(boundary.parentInfo, named) {
 			return nil, errLocalNoGitPreflight
 		}
 		remainder, relErr := filepath.Rel(parent, statePath)
@@ -705,7 +707,7 @@ func (b *localNoGitMissingBoundary) RecheckConstructed(ctx context.Context, stat
 		path = filepath.Join(path, name)
 		named, namedErr := os.Lstat(path)
 		rooted, rootedErr := parent.Lstat(name)
-		if namedErr != nil || rootedErr != nil || !ownerDirectoryInfo(named) || !os.SameFile(named, rooted) {
+		if namedErr != nil || rootedErr != nil || !ownerPrivateDirectory(path, named) || !os.SameFile(named, rooted) {
 			return errLocalNoGitPreflight
 		}
 		child, err := parent.OpenRoot(name)
@@ -728,7 +730,7 @@ func (b *localNoGitMissingBoundary) RecheckConstructed(ctx context.Context, stat
 		parent = child
 	}
 	borrowed, borrowErr := stateRoot.Stat(".")
-	if borrowErr != nil || !ownerDirectoryInfo(borrowed) || !os.SameFile(final, borrowed) || b.recheckParent(ctx) != nil {
+	if borrowErr != nil || !ownerPrivateDirectory(b.statePath, borrowed) || !os.SameFile(final, borrowed) || b.recheckParent(ctx) != nil {
 		return errLocalNoGitPreflight
 	}
 	return nil

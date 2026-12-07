@@ -6,14 +6,12 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
 func TestObserveFileStreamBorrowsRootWithoutWriterOrMutation(t *testing.T) {
-	directory := t.TempDir()
-	if err := os.Chmod(directory, 0700); err != nil {
-		t.Fatal(err)
-	}
+	directory := privateTempDir(t)
 	ledger, err := NewFileLedger(directory)
 	if err != nil {
 		t.Fatal(err)
@@ -87,10 +85,7 @@ func TestObserveFileStreamRefusesUnsafeOrNoncanonicalFiles(t *testing.T) {
 		"noncanonical": append([]byte(" "), valid...),
 	} {
 		t.Run(name, func(t *testing.T) {
-			directory := t.TempDir()
-			if err := os.Chmod(directory, 0700); err != nil {
-				t.Fatal(err)
-			}
+			directory := privateTempDir(t)
 			if err := os.WriteFile(filepath.Join(directory, scope.Identity()+auditStreamFileSuffix), body, 0600); err != nil {
 				t.Fatal(err)
 			}
@@ -106,13 +101,13 @@ func TestObserveFileStreamRefusesUnsafeOrNoncanonicalFiles(t *testing.T) {
 	}
 	for _, kind := range []string{"symlink", "directory", "broad file", "broad root"} {
 		t.Run(kind, func(t *testing.T) {
-			directory := t.TempDir()
-			if err := os.Chmod(directory, 0700); err != nil {
-				t.Fatal(err)
-			}
+			directory := privateTempDir(t)
 			path := filepath.Join(directory, scope.Identity()+auditStreamFileSuffix)
 			switch kind {
 			case "symlink":
+				if runtime.GOOS == "windows" {
+					t.Skip("symbolic links need a privilege on Windows")
+				}
 				target := filepath.Join(directory, "target")
 				if err := os.WriteFile(target, valid, 0600); err != nil {
 					t.Fatal(err)
@@ -129,14 +124,10 @@ func TestObserveFileStreamRefusesUnsafeOrNoncanonicalFiles(t *testing.T) {
 					t.Fatal(err)
 				}
 				if kind == "broad file" {
-					if err := os.Chmod(path, 0644); err != nil {
-						t.Fatal(err)
-					}
+					exposeToOthers(t, path)
 				}
 				if kind == "broad root" {
-					if err := os.Chmod(directory, 0755); err != nil {
-						t.Fatal(err)
-					}
+					exposeToOthers(t, directory)
 				}
 			}
 			root, err := os.OpenRoot(directory)
@@ -152,10 +143,7 @@ func TestObserveFileStreamRefusesUnsafeOrNoncanonicalFiles(t *testing.T) {
 	if events, err := ObserveFileStream(context.Background(), nil, scope); err == nil || events != nil {
 		t.Fatal("nil root admitted")
 	}
-	directory := t.TempDir()
-	if err := os.Chmod(directory, 0700); err != nil {
-		t.Fatal(err)
-	}
+	directory := privateTempDir(t)
 	root, err := os.OpenRoot(directory)
 	if err != nil {
 		t.Fatal(err)
@@ -188,10 +176,7 @@ func TestObserveFileStreamRejectsChangedBytesAndUncertainClose(t *testing.T) {
 	sentinel := errors.New("injected observation failure")
 	for _, kind := range []string{"same inode changed", "replacement", "disappeared", "appeared", "root mode", "callback", "close"} {
 		t.Run(kind, func(t *testing.T) {
-			directory := t.TempDir()
-			if err := os.Chmod(directory, 0700); err != nil {
-				t.Fatal(err)
-			}
+			directory := privateTempDir(t)
 			path := filepath.Join(directory, scope.Identity()+auditStreamFileSuffix)
 			if kind != "appeared" {
 				if err := os.WriteFile(path, append(append([]byte(nil), encoded...), '\n'), 0600); err != nil {
@@ -215,7 +200,8 @@ func TestObserveFileStreamRejectsChangedBytesAndUncertainClose(t *testing.T) {
 						return os.WriteFile(path, append(append([]byte(nil), encoded...), '\n'), 0600)
 					}
 				case "root mode":
-					return os.Chmod(directory, 0755)
+					exposeToOthers(t, directory)
+					return nil
 				case "callback":
 					return sentinel
 				}
@@ -240,10 +226,7 @@ func TestObserveFileStreamKeepsExistingStreamBounds(t *testing.T) {
 	scope, _ := NewReviewScope("tenant", "repo", "bounded")
 	for _, kind := range []string{"bytes", "events"} {
 		t.Run(kind, func(t *testing.T) {
-			directory := t.TempDir()
-			if err := os.Chmod(directory, 0700); err != nil {
-				t.Fatal(err)
-			}
+			directory := privateTempDir(t)
 			path := filepath.Join(directory, scope.Identity()+auditStreamFileSuffix)
 			file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 			if err != nil {

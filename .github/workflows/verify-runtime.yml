@@ -412,8 +412,15 @@ jobs:
           ./internal/scm/
           ./localreview/
           ./diagnostics/
+          ./artifact/
+          ./audit/
+          ./webhook/
+          ./internal/localownerroot/
+          ./controlplane/
           ./internal/jobobject/
           ./internal/repochecks/
+      - name: Start the daemon with Windows owner checks
+        run: go test -count=1 -timeout=10m -run '^TestDaemonOnWindows' ./cmd/trestled/
       - name: Run check sandbox escape tests
         run: |
           go test -count=1 -v -run='Escape|Sandbox' ./internal/checksandbox/ | Tee-Object -FilePath "$env:RUNNER_TEMP\escape-tests.txt"

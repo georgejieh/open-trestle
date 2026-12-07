@@ -21,8 +21,16 @@ func ownerPersistence(stage string, err error) error {
 	return localownerroot.Persistence(stage, err)
 }
 
+// ownerDirectoryInfo checks a directory of the owner record path, which needs
+// Linux, from the mode and owner in info alone. On Windows it refuses.
 func ownerDirectoryInfo(info os.FileInfo) bool {
-	return localownerroot.DirectoryInfo(info)
+	return info != nil && info.Mode() == os.ModeDir|0700 && fileauthority.TrustedOwner(info)
+}
+
+// ownerPrivateDirectory checks the directory at path, which info describes,
+// as ownerDirectoryInfo does on Unix and through its owner and DACL on Windows.
+func ownerPrivateDirectory(path string, info os.FileInfo) bool {
+	return localownerroot.DirectoryInfo(path, info)
 }
 
 func observeLocalSourceDirectory(path string, root *os.Root) (localSourceDirectoryIdentity, error) {

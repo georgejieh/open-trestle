@@ -36,6 +36,12 @@ func PrivateFileRequirement() string { return "a private regular file, which thi
 // UnwritableFile fails closed where ownership authority is not implemented.
 func UnwritableFile(string, os.FileInfo) bool { return false }
 
+// UnwritableDirectory fails closed where ownership authority is not implemented.
+func UnwritableDirectory(string, os.FileInfo) bool { return false }
+
+// Unshared fails closed where ownership authority is not implemented.
+func Unshared(string, os.FileInfo) bool { return false }
+
 // MkdirAllPrivate creates path and any missing parent with mode 0700.
 func MkdirAllPrivate(path string) error { return os.MkdirAll(path, 0o700) }
 

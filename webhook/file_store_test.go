@@ -21,19 +21,13 @@ func TestFileStorePersistsDeduplicatesAndLists(t *testing.T) {
 	if err != nil || !created {
 		t.Fatalf("put=(%#v,%t,%v)", stored, created, err)
 	}
-	information, err := os.Stat(root)
-	if err != nil || information.Mode().Perm() != 0o700 {
-		t.Fatalf("root=(%v,%v)", information, err)
-	}
+	requirePrivateDirectory(t, root)
 	files, err := os.ReadDir(root)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, file := range files {
-		info, infoErr := file.Info()
-		if infoErr != nil || info.Mode().Perm()&0o077 != 0 {
-			t.Fatalf("file=%s info=%v err=%v", file.Name(), info, infoErr)
-		}
+		requireUnshared(t, filepath.Join(root, file.Name()))
 	}
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
@@ -83,9 +77,7 @@ func TestFileStoreRejectsSymlinkRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	link := filepath.Join(parent, "link")
-	if err := os.Symlink(target, link); err != nil {
-		t.Fatal(err)
-	}
+	linkToDirectory(t, link, target)
 	if store, err := NewFileStore(link); !errors.Is(err, ErrInvalidInboxStoreRoot) || store != nil {
 		t.Fatalf("store=(%#v,%v)", store, err)
 	}

@@ -108,6 +108,20 @@ func recheckChain(chain []pinnedPath) error {
 	return nil
 }
 
+// ExactPrivateDirectory is OwnedPrivateDirectory for a directory whose mode
+// must also carry no setuid, setgid or sticky bit. On Unix that is a mode of
+// exactly os.ModeDir|0700 and an owner that is this account or root.
+func ExactPrivateDirectory(path string, info os.FileInfo) bool {
+	return info != nil && info.Mode()&^os.ModePerm == os.ModeDir && OwnedPrivateDirectory(path, info)
+}
+
+// ExactPrivateFile is PrivateFile for a file whose mode must also carry no
+// setuid, setgid or sticky bit. On Unix that is a mode of exactly 0600 and an
+// owner that is this account or root.
+func ExactPrivateFile(path string, info os.FileInfo) bool {
+	return info != nil && info.Mode()&^os.ModePerm == 0 && PrivateFile(path, info)
+}
+
 // CheckDirectory refuses directories controlled by another local principal.
 func CheckDirectory(path string) error {
 	chain, err := pinChain(path, true)

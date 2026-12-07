@@ -69,10 +69,7 @@ func TestFileStorePersistsPrivateArtifactAndRejectsCorruption(t *testing.T) {
 	if err != nil || got.Identity() != value.Identity() {
 		t.Fatalf("get=(%#v,%v)", got, err)
 	}
-	information, err := os.Stat(reopened.artifactPath(scope, value.Identity()))
-	if err != nil || information.Mode().Perm() != 0o600 {
-		t.Fatalf("file=(%v,%v)", information, err)
-	}
+	requirePrivateFile(t, reopened.artifactPath(scope, value.Identity()))
 	if err := os.WriteFile(reopened.artifactPath(scope, value.Identity()), []byte(`{}`), 0o600); err != nil {
 		t.Fatal(err)
 	}

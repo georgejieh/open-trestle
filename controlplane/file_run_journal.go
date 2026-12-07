@@ -3,6 +3,8 @@ package controlplane
 import (
 	"bufio"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -91,7 +93,7 @@ func newFileRunJournal(root string, options fileRunJournalConstructorOptions) (*
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrInvalidRunJournalRoot, err)
 	}
-	if err := os.MkdirAll(absolute, 0o700); err != nil {
+	if err := fileauthority.MkdirAllPrivate(absolute); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrRunJournalPersistence, err)
 	}
 	information, err := os.Lstat(absolute)
@@ -100,6 +102,9 @@ func newFileRunJournal(root string, options fileRunJournalConstructorOptions) (*
 	}
 	if err := os.Chmod(absolute, 0o700); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrRunJournalPersistence, err)
+	}
+	if protected, err := os.Lstat(absolute); err != nil || !fileauthority.PrivateDirectory(absolute, protected) || !os.SameFile(information, protected) {
+		return nil, ErrInvalidRunJournalRoot
 	}
 	lockPath := filepath.Join(absolute, runJournalWriterLockName)
 	lockFile, err := filelock.Acquire(lockPath)
@@ -141,7 +146,7 @@ func newFileRunJournal(root string, options fileRunJournalConstructorOptions) (*
 			after, captureErr = os.Lstat(absolute)
 		}
 		if captureErr == nil {
-			captureErr = checkOwnedJournalInfo(information, before, opened, after)
+			captureErr = checkOwnedJournalInfo(absolute, information, before, opened, after)
 			if captureErr == nil {
 				journal.rootInfo = opened
 			}
@@ -157,12 +162,14 @@ func newFileRunJournal(root string, options fileRunJournalConstructorOptions) (*
 	return journal, nil
 }
 
-func checkOwnedJournalInfo(captured os.FileInfo, observations ...os.FileInfo) error {
+// checkOwnedJournalInfo requires each observation of the root at path to be
+// the captured directory and private to this account.
+func checkOwnedJournalInfo(path string, captured os.FileInfo, observations ...os.FileInfo) error {
 	if captured == nil {
 		return errOwnedJournalRoot
 	}
 	for _, info := range observations {
-		if info == nil || info.Mode() != os.ModeDir|0o700 || !fileauthority.TrustedOwner(info) || !os.SameFile(captured, info) {
+		if info == nil || !fileauthority.ExactPrivateDirectory(path, info) || !os.SameFile(captured, info) {
 			return errOwnedJournalRoot
 		}
 	}
@@ -204,7 +211,7 @@ func (j *FileRunJournal) WithOwnedRoot(ctx context.Context, use func(*os.Root) e
 				after, err = os.Lstat(root)
 			}
 			if err == nil {
-				err = checkOwnedJournalInfo(captured, before, inRoot, after)
+				err = checkOwnedJournalInfo(root, captured, before, inRoot, after)
 			}
 			if err == nil {
 				err = pin.Recheck()
@@ -231,7 +238,7 @@ func (j *FileRunJournal) WithOwnedRoot(ctx context.Context, use func(*os.Root) e
 				inRoot, rootErr := opened.Stat(".")
 				leaf, leafErr := os.Lstat(root)
 				if rootErr == nil && leafErr == nil {
-					rootErr = checkOwnedJournalInfo(captured, inRoot, leaf)
+					rootErr = checkOwnedJournalInfo(root, captured, inRoot, leaf)
 				}
 				// On normal return, join callback, postcheck, and close errors.
 				result = errors.Join(result, chainErr, rootErr, leafErr)
@@ -449,7 +456,7 @@ func (j *FileRunJournal) loadPlan(scope audit.ReviewScope) (ReviewRunPlan, bool,
 	if err != nil {
 		return ReviewRunPlan{}, false, fmt.Errorf("%w: %v", ErrRunJournalPersistence, err)
 	}
-	if information.Mode()&os.ModeSymlink != 0 || !information.Mode().IsRegular() || information.Mode().Perm()&0o077 != 0 || information.Size() <= 0 || information.Size() > maxEncodedReviewRunPlanBytes {
+	if information.Mode()&os.ModeSymlink != 0 || !information.Mode().IsRegular() || !fileauthority.Unshared(path, information) || information.Size() <= 0 || information.Size() > maxEncodedReviewRunPlanBytes {
 		return ReviewRunPlan{}, false, ErrInvalidReviewRunPlanEncoding
 	}
 	file, err := os.Open(path)
@@ -472,7 +479,7 @@ func (j *FileRunJournal) replacePlan(ctx context.Context, plan ReviewRunPlan) er
 	if err != nil {
 		return err
 	}
-	temporary, err := os.CreateTemp(j.root, ".plan-write-*")
+	temporary, err := j.createTemporary(".plan-write-")
 	if err != nil {
 		return fmt.Errorf("%w: %v", ErrRunJournalPersistence, err)
 	}
@@ -540,7 +547,7 @@ func (j *FileRunJournal) ListPlans(ctx context.Context, tenantID, repositoryID, 
 		}
 		path := filepath.Join(j.root, entry.Name())
 		information, err := entry.Info()
-		if err != nil || entry.Type()&os.ModeSymlink != 0 || !information.Mode().IsRegular() || information.Mode().Perm()&0o077 != 0 {
+		if err != nil || entry.Type()&os.ModeSymlink != 0 || !information.Mode().IsRegular() || !fileauthority.Unshared(path, information) {
 			return nil, ErrInvalidReviewRunPlanEncoding
 		}
 		content, err := os.ReadFile(path)
@@ -719,7 +726,7 @@ func (j *FileRunJournal) loadStream(scope audit.ReviewScope) ([]RunEvent, error)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrRunJournalPersistence, err)
 	}
-	if !information.Mode().IsRegular() || information.Mode().Perm()&0o077 != 0 {
+	if !information.Mode().IsRegular() || !fileauthority.Unshared(path, information) {
 		return nil, ErrCorruptRunJournalStream
 	}
 	if information.Size() <= 0 || information.Size() > maxRunJournalStreamBytes {
@@ -797,7 +804,7 @@ func (j *FileRunJournal) replaceStream(ctx context.Context, scope audit.ReviewSc
 		}
 		encodedEvents[index] = encoded
 	}
-	temporary, err := os.CreateTemp(j.root, ".run-write-*")
+	temporary, err := j.createTemporary(".run-write-")
 	if err != nil {
 		return fmt.Errorf("%w: %v", ErrRunJournalPersistence, err)
 	}
@@ -849,13 +856,18 @@ func (j *FileRunJournal) replaceStream(ctx context.Context, scope audit.ReviewSc
 	}
 	return j.syncRoot()
 }
-func (j *FileRunJournal) syncRoot() error {
-	directory, err := os.Open(j.root)
-	if err != nil {
-		return fmt.Errorf("%w: %v", ErrRunJournalPersistence, err)
+
+// createTemporary creates a new private file in the root whose name starts
+// with prefix.
+func (j *FileRunJournal) createTemporary(prefix string) (*os.File, error) {
+	suffix := make([]byte, 8)
+	if _, err := rand.Read(suffix); err != nil {
+		return nil, err
 	}
-	defer directory.Close()
-	if err := directory.Sync(); err != nil {
+	return fileauthority.CreatePrivateFile(filepath.Join(j.root, prefix+hex.EncodeToString(suffix)))
+}
+func (j *FileRunJournal) syncRoot() error {
+	if err := fileauthority.SyncDirectory(j.root); err != nil {
 		return fmt.Errorf("%w: %v", ErrRunJournalPersistence, err)
 	}
 	return nil
