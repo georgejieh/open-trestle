@@ -14,19 +14,24 @@ func TestProtectedPaths(t *testing.T) {
 		}
 	}
 	for path, want := range map[string]bool{
-		".github/dependabot.yml":          true,
-		".GitHub/CODEOWNERS":              true,
-		".trestle/review-instructions.md": true,
-		"docs/AGENTS.md":                  true,
-		"web/package.json":                true,
-		"services/api/Dockerfile":         true,
-		"deploy/dockerfile.prod":          true,
-		"certs/dev/server.pem":            true,
-		"app/.env.production":             true,
-		"docs/generated/api.md":           false,
-		"web/__snapshots__/a.snap":        false,
-		"internal/api/handler.go":         false,
-		"docs/github.md":                  false,
+		".github/dependabot.yml":                   true,
+		".GitHub/CODEOWNERS":                       true,
+		".trestle/review-instructions.md":          true,
+		"docs/AGENTS.md":                           true,
+		"web/package.json":                         true,
+		"services/api/pdm.lock":                    true,
+		"android/gradle.lockfile":                  true,
+		"android/gradle/verification-metadata.xml": true,
+		"bin/Release/App.deps.json":                true,
+		"docs/verification-metadata.xml":           false,
+		"services/api/Dockerfile":                  true,
+		"deploy/dockerfile.prod":                   true,
+		"certs/dev/server.pem":                     true,
+		"app/.env.production":                      true,
+		"docs/generated/api.md":                    false,
+		"web/__snapshots__/a.snap":                 false,
+		"internal/api/handler.go":                  false,
+		"docs/github.md":                           false,
 	} {
 		if got := Protected(path); got != want {
 			t.Errorf("Protected(%q) = %t", path, got)

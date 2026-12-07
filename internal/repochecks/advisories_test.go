@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/georgejieh/open-trestle/internal/checksandbox"
+	"github.com/georgejieh/open-trestle/internal/repoconfig"
 )
 
 // sandboxWork is the tree copy's path in the fixture report.
@@ -101,6 +102,28 @@ func TestDetectAdvisoriesReadsChangedLockFiles(t *testing.T) {
 	}
 	if checks, _ := Detect(writeTree(t, files), Scope{Changed: []string{"README.md"}}); len(checks) != 0 {
 		t.Fatalf("an unrelated change ran %+v", checks)
+	}
+}
+
+// A review reads every file the check reads, at the root or under a folder
+// that paths.exclude names.
+func TestAdvisoryFilesAreNeverExcluded(t *testing.T) {
+	names := []string{"App.deps.json", "gradle/verification-metadata.xml"}
+	for name := range advisoryLockFiles {
+		names = append(names, name)
+	}
+	for _, name := range names {
+		for _, file := range []string{name, "services/api/" + name} {
+			if _, ok := AdvisoryEcosystem(file); !ok {
+				t.Errorf("AdvisoryEcosystem(%q) = false", file)
+			}
+			if glob, excluded := repoconfig.ExcludedBy([]string{"services/**", name}, file); excluded {
+				t.Errorf("%s is excluded by %s", file, glob)
+			}
+		}
+		if _, err := repoconfig.Parse([]byte("version: 1\npaths:\n  exclude: [\"" + name + "\"]\n")); err == nil {
+			t.Errorf("an exclude glob may name %s", name)
+		}
 	}
 }
 

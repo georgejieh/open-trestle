@@ -80,7 +80,9 @@ they change, whatever `paths.exclude` says:
 - instruction and agent rule files, such as `AGENTS.md`, `CLAUDE.md` and
   `.cursorrules`;
 - dependency manifests and lock files, such as `go.mod`, `package.json`,
-  `Cargo.lock` and `pnpm-lock.yaml`, in any folder;
+  `Cargo.lock` and `pnpm-lock.yaml`, in any folder, including every file the
+  [dependency advisory check](repository-checks.md#dependency-advisories)
+  reads;
 - `Dockerfile` and `Dockerfile.*` in any folder;
 - the files the security reviewer always reads: `*.key`, `*.pem`, `.env` and
   `.env.*` in any folder.

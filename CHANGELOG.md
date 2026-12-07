@@ -308,6 +308,10 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Fixed
 
+- `paths.exclude` can no longer leave out `pdm.lock`, `pylock.toml`, `gradle.lockfile`,
+  `buildscript-gradle.lockfile`, `gems.locked`, `gems.rb`, `*.deps.json` or
+  `gradle/verification-metadata.xml`. Every file the dependency advisory check reads is a
+  [protected file](docs/config.md#protected-files).
 - SARIF output reports a group of merged findings once, under the group's category and severity,
   like the other formats. The other members' regions are `relatedLocations` and their rule IDs
   are in `trestleMergedRuleIds`. See [SARIF output](docs/local-model-review.md#sarif-output).
