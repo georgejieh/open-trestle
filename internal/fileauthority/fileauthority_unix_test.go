@@ -26,6 +26,29 @@ func TestTrustedOwnerRejectsForeignOwner(t *testing.T) {
 	}
 }
 
+func TestOwnedPrivateDirectoryRequiresTrustedOwner(t *testing.T) {
+	directory := t.TempDir()
+	if err := os.Chmod(directory, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Lstat(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !OwnedPrivateDirectory(directory, info) {
+		t.Fatal("private directory of this account refused")
+	}
+	if OwnedPrivateDirectory(directory, ownedInfo{FileInfo: info, owner: uint32(os.Geteuid()) + 1}) {
+		t.Fatal("directory of another account accepted")
+	}
+	if err := os.Chmod(directory, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if info, err = os.Lstat(directory); err != nil || OwnedPrivateDirectory(directory, info) {
+		t.Fatalf("directory of mode 0750 accepted: %v", err)
+	}
+}
+
 func TestProtectedFileRejectsUnsafeAncestryAndSymlinks(t *testing.T) {
 	root := t.TempDir()
 	parent := filepath.Join(root, "shared")

@@ -2,9 +2,12 @@ package diagnostics
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/open-trestle/internal/fileauthority"
 	"github.com/georgejieh/open-trestle/internal/filelock"
 	"io"
 	"os"
@@ -119,14 +122,14 @@ func NewFileStore(root string) (*FileStore, error) {
 	} else if statErr != nil && !errors.Is(statErr, os.ErrNotExist) {
 		return nil, ErrInvalidStoreRoot
 	}
-	if err := os.MkdirAll(absolute, 0o700); err != nil {
+	if err := fileauthority.MkdirAllPrivate(absolute); err != nil {
 		return nil, fmt.Errorf("%w: create root", ErrStorePersistence)
 	}
 	if err := os.Chmod(absolute, 0o700); err != nil {
 		return nil, fmt.Errorf("%w: protect root", ErrStorePersistence)
 	}
 	information, err := os.Lstat(absolute)
-	if err != nil || !information.IsDir() || information.Mode().Perm() != 0o700 {
+	if err != nil || !fileauthority.PrivateDirectory(absolute, information) {
 		return nil, ErrInvalidStoreRoot
 	}
 	lockPath := filepath.Join(absolute, diagnosticLockName)
@@ -235,7 +238,7 @@ func (s *FileStore) ensureOpen() error {
 		return ErrStoreClosed
 	}
 	information, err := os.Lstat(s.root)
-	if err != nil || !information.IsDir() || information.Mode()&os.ModeSymlink != 0 || information.Mode().Perm() != 0o700 || !os.SameFile(information, s.rootInfo) {
+	if err != nil || !fileauthority.PrivateDirectory(s.root, information) || !os.SameFile(information, s.rootInfo) {
 		return ErrInvalidStoreRoot
 	}
 	return nil
@@ -248,7 +251,7 @@ func (s *FileStore) load(filePath string, scope audit.ReviewScope) (Set, bool, e
 	if err != nil {
 		return Set{}, false, fmt.Errorf("%w: inspect record", ErrStorePersistence)
 	}
-	if !information.Mode().IsRegular() || information.Mode().Perm() != 0o600 || information.Size() <= 0 || information.Size() > maxEncodedSetBytes {
+	if !fileauthority.PrivateFile(filePath, information) || information.Size() <= 0 || information.Size() > maxEncodedSetBytes {
 		return Set{}, false, ErrCorruptStoreRecord
 	}
 	file, err := os.Open(filePath)
@@ -272,11 +275,15 @@ func (s *FileStore) load(filePath string, scope audit.ReviewScope) (Set, bool, e
 	return set, true, nil
 }
 func (s *FileStore) persist(destination string, encoded []byte) error {
-	temporary, err := os.CreateTemp(s.root, ".diagnostic-*.tmp")
+	suffix := make([]byte, 8)
+	if _, err := rand.Read(suffix); err != nil {
+		return ErrStorePersistence
+	}
+	temporaryPath := filepath.Join(s.root, ".diagnostic-"+hex.EncodeToString(suffix)+".tmp")
+	temporary, err := fileauthority.CreatePrivateFile(temporaryPath)
 	if err != nil {
 		return fmt.Errorf("%w: create temporary", ErrStorePersistence)
 	}
-	temporaryPath := temporary.Name()
 	renamed := false
 	defer func() {
 		if !renamed {
@@ -305,13 +312,7 @@ func (s *FileStore) persist(destination string, encoded []byte) error {
 	return s.syncRoot()
 }
 func (s *FileStore) syncRoot() error {
-	directory, err := os.Open(s.root)
-	if err != nil {
-		return ErrStorePersistence
-	}
-	syncErr := directory.Sync()
-	closeErr := directory.Close()
-	if syncErr != nil || closeErr != nil {
+	if err := fileauthority.SyncDirectory(s.root); err != nil {
 		return ErrStorePersistence
 	}
 	return nil

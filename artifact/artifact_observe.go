@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"path/filepath"
 
 	"github.com/georgejieh/open-trestle/audit"
 	"github.com/georgejieh/open-trestle/internal/fileauthority"
@@ -38,10 +39,11 @@ func observeFileArtifact(ctx context.Context, root *os.Root, scope audit.ReviewS
 		return Artifact{}, ErrInvalidStore
 	}
 	before, err := root.Stat(".")
-	if err != nil || !privateArtifactObserverRoot(before) {
+	if err != nil || !privateArtifactObserverRoot(root, before) {
 		return Artifact{}, ErrInvalidStoreRoot
 	}
 	name := artifactFileName(scope, identity)
+	path := filepath.Join(root.Name(), name)
 	first, firstInfo, present, err := readObservedArtifactFile(ctx, root, name, closeFile)
 	if err != nil {
 		return Artifact{}, err
@@ -65,11 +67,11 @@ func observeFileArtifact(ctx context.Context, root *os.Root, scope audit.ReviewS
 	if present != stillPresent {
 		return Artifact{}, ErrCorruptArtifact
 	}
-	if present && (!sameObservedArtifactFile(firstInfo, secondInfo) || !bytes.Equal(first, second)) {
+	if present && (!sameObservedArtifactFile(path, firstInfo, secondInfo) || !bytes.Equal(first, second)) {
 		return Artifact{}, ErrCorruptArtifact
 	}
 	after, err := root.Stat(".")
-	if err != nil || !privateArtifactObserverRoot(after) || !os.SameFile(before, after) || before.Mode() != after.Mode() {
+	if err != nil || !privateArtifactObserverRoot(root, after) || !os.SameFile(before, after) || before.Mode() != after.Mode() {
 		return Artifact{}, ErrInvalidStoreRoot
 	}
 	if err := validateContext(ctx); err != nil {
@@ -83,19 +85,22 @@ func observeFileArtifact(ctx context.Context, root *os.Root, scope audit.ReviewS
 	return value, nil
 }
 
-// privateArtifactObserverRoot accepts only a private trusted directory.
-func privateArtifactObserverRoot(info os.FileInfo) bool {
-	return info != nil && info.IsDir() && info.Mode().Perm() == 0700 && fileauthority.TrustedOwner(info)
+// privateArtifactObserverRoot accepts only a private trusted directory. On
+// Windows its access is read through the name root was opened with, which must
+// still lead to the directory info describes.
+func privateArtifactObserverRoot(root *os.Root, info os.FileInfo) bool {
+	return fileauthority.OwnedPrivateDirectory(root.Name(), info)
 }
 
-// privateArtifactObserverFile accepts only a private trusted regular leaf.
-func privateArtifactObserverFile(info os.FileInfo) bool {
-	return info != nil && info.Mode().IsRegular() && info.Mode().Perm() == 0600 && fileauthority.TrustedOwner(info)
+// privateArtifactObserverFile accepts only a private trusted regular leaf that
+// path leads to.
+func privateArtifactObserverFile(path string, info os.FileInfo) bool {
+	return fileauthority.PrivateFile(path, info)
 }
 
 // sameObservedArtifactFile compares the identity metadata of one leaf.
-func sameObservedArtifactFile(a, b os.FileInfo) bool {
-	return privateArtifactObserverFile(a) && privateArtifactObserverFile(b) && os.SameFile(a, b) &&
+func sameObservedArtifactFile(path string, a, b os.FileInfo) bool {
+	return privateArtifactObserverFile(path, a) && privateArtifactObserverFile(path, b) && os.SameFile(a, b) &&
 		a.Mode() == b.Mode() && a.Size() == b.Size() && a.ModTime().Equal(b.ModTime())
 }
 
@@ -115,7 +120,8 @@ func readObservedArtifactFileBounded(ctx context.Context, root *os.Root, name st
 	if err != nil {
 		return nil, nil, false, errors.Join(ErrStorePersistence, err)
 	}
-	if !privateArtifactObserverFile(before) {
+	path := filepath.Join(root.Name(), name)
+	if !privateArtifactObserverFile(path, before) {
 		return nil, nil, false, ErrCorruptArtifact
 	}
 	if before.Size() <= 0 || before.Size() > limit {
@@ -126,7 +132,7 @@ func readObservedArtifactFileBounded(ctx context.Context, root *os.Root, name st
 		return nil, nil, false, errors.Join(ErrStorePersistence, err)
 	}
 	opened, statErr := file.Stat()
-	if statErr != nil || !sameObservedArtifactFile(before, opened) {
+	if statErr != nil || !sameObservedArtifactFile(path, before, opened) {
 		return nil, nil, false, errors.Join(ErrCorruptArtifact, statErr, closeFile(file))
 	}
 	raw, readErr := io.ReadAll(io.LimitReader(file, before.Size()+1))
@@ -136,7 +142,7 @@ func readObservedArtifactFileBounded(ctx context.Context, root *os.Root, name st
 	if readErr != nil || statErr != nil || closeErr != nil || linkErr != nil {
 		return nil, nil, false, errors.Join(ErrStorePersistence, readErr, statErr, closeErr, linkErr)
 	}
-	if int64(len(raw)) != before.Size() || !sameObservedArtifactFile(before, after) || !sameObservedArtifactFile(before, linked) {
+	if int64(len(raw)) != before.Size() || !sameObservedArtifactFile(path, before, after) || !sameObservedArtifactFile(path, before, linked) {
 		return nil, nil, false, ErrCorruptArtifact
 	}
 	if err := validateContext(ctx); err != nil {

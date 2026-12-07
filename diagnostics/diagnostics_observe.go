@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"path/filepath"
 
 	"github.com/georgejieh/open-trestle/audit"
 	"github.com/georgejieh/open-trestle/internal/fileauthority"
@@ -34,10 +35,11 @@ func observeFileSet(ctx context.Context, root *os.Root, scope audit.ReviewScope,
 		return Set{}, ErrInvalidSet
 	}
 	before, err := root.Stat(".")
-	if err != nil || !privateDiagnosticsObserverRoot(before) {
+	if err != nil || !privateDiagnosticsObserverRoot(root, before) {
 		return Set{}, ErrInvalidStoreRoot
 	}
 	name := diagnosticSetFileName(scope)
+	path := filepath.Join(root.Name(), name)
 	first, firstInfo, present, err := readObservedDiagnosticSet(ctx, root, name, closeFile)
 	if err != nil {
 		return Set{}, err
@@ -61,11 +63,11 @@ func observeFileSet(ctx context.Context, root *os.Root, scope audit.ReviewScope,
 	if present != stillPresent {
 		return Set{}, ErrCorruptStoreRecord
 	}
-	if present && (!sameObservedDiagnosticSet(firstInfo, secondInfo) || !bytes.Equal(first, second)) {
+	if present && (!sameObservedDiagnosticSet(path, firstInfo, secondInfo) || !bytes.Equal(first, second)) {
 		return Set{}, ErrCorruptStoreRecord
 	}
 	after, err := root.Stat(".")
-	if err != nil || !privateDiagnosticsObserverRoot(after) || !os.SameFile(before, after) || before.Mode() != after.Mode() {
+	if err != nil || !privateDiagnosticsObserverRoot(root, after) || !os.SameFile(before, after) || before.Mode() != after.Mode() {
 		return Set{}, ErrInvalidStoreRoot
 	}
 	if err := validateStoreOperation(ctx); err != nil {
@@ -79,19 +81,22 @@ func observeFileSet(ctx context.Context, root *os.Root, scope audit.ReviewScope,
 	return value, nil
 }
 
-// privateDiagnosticsObserverRoot accepts only a private trusted directory.
-func privateDiagnosticsObserverRoot(info os.FileInfo) bool {
-	return info != nil && info.IsDir() && info.Mode().Perm() == 0700 && fileauthority.TrustedOwner(info)
+// privateDiagnosticsObserverRoot accepts only a private trusted directory. On
+// Windows its access is read through the name root was opened with, which must
+// still lead to the directory info describes.
+func privateDiagnosticsObserverRoot(root *os.Root, info os.FileInfo) bool {
+	return fileauthority.OwnedPrivateDirectory(root.Name(), info)
 }
 
-// privateDiagnosticsObserverFile accepts only a private trusted regular leaf.
-func privateDiagnosticsObserverFile(info os.FileInfo) bool {
-	return info != nil && info.Mode().IsRegular() && info.Mode().Perm() == 0600 && fileauthority.TrustedOwner(info)
+// privateDiagnosticsObserverFile accepts only a private trusted regular leaf
+// that path leads to.
+func privateDiagnosticsObserverFile(path string, info os.FileInfo) bool {
+	return fileauthority.PrivateFile(path, info)
 }
 
 // sameObservedDiagnosticSet compares the identity metadata of one leaf.
-func sameObservedDiagnosticSet(a, b os.FileInfo) bool {
-	return privateDiagnosticsObserverFile(a) && privateDiagnosticsObserverFile(b) && os.SameFile(a, b) &&
+func sameObservedDiagnosticSet(path string, a, b os.FileInfo) bool {
+	return privateDiagnosticsObserverFile(path, a) && privateDiagnosticsObserverFile(path, b) && os.SameFile(a, b) &&
 		a.Mode() == b.Mode() && a.Size() == b.Size() && a.ModTime().Equal(b.ModTime())
 }
 
@@ -108,7 +113,8 @@ func readObservedDiagnosticSet(ctx context.Context, root *os.Root, name string, 
 	if err != nil {
 		return nil, nil, false, errors.Join(ErrStorePersistence, err)
 	}
-	if !privateDiagnosticsObserverFile(before) {
+	path := filepath.Join(root.Name(), name)
+	if !privateDiagnosticsObserverFile(path, before) {
 		return nil, nil, false, ErrCorruptStoreRecord
 	}
 	if before.Size() <= 0 || before.Size() > maxEncodedSetBytes {
@@ -119,7 +125,7 @@ func readObservedDiagnosticSet(ctx context.Context, root *os.Root, name string, 
 		return nil, nil, false, errors.Join(ErrStorePersistence, err)
 	}
 	opened, statErr := file.Stat()
-	if statErr != nil || !sameObservedDiagnosticSet(before, opened) {
+	if statErr != nil || !sameObservedDiagnosticSet(path, before, opened) {
 		return nil, nil, false, errors.Join(ErrCorruptStoreRecord, statErr, closeFile(file))
 	}
 	raw, readErr := io.ReadAll(io.LimitReader(file, before.Size()+1))
@@ -129,7 +135,7 @@ func readObservedDiagnosticSet(ctx context.Context, root *os.Root, name string, 
 	if readErr != nil || statErr != nil || closeErr != nil || linkErr != nil {
 		return nil, nil, false, errors.Join(ErrStorePersistence, readErr, statErr, closeErr, linkErr)
 	}
-	if int64(len(raw)) != before.Size() || !sameObservedDiagnosticSet(before, after) || !sameObservedDiagnosticSet(before, linked) {
+	if int64(len(raw)) != before.Size() || !sameObservedDiagnosticSet(path, before, after) || !sameObservedDiagnosticSet(path, before, linked) {
 		return nil, nil, false, ErrCorruptStoreRecord
 	}
 	if err := validateStoreOperation(ctx); err != nil {

@@ -20,6 +20,9 @@ func PrivateOpenFile(*os.File, os.FileInfo) bool { return false }
 // PrivateDirectory fails closed where ownership authority is not implemented.
 func PrivateDirectory(string, os.FileInfo) bool { return false }
 
+// OwnedPrivateDirectory fails closed where ownership authority is not implemented.
+func OwnedPrivateDirectory(string, os.FileInfo) bool { return false }
+
 // PrivateDirectoryRequirement describes, for an error message, why
 // PrivateDirectory refused.
 func PrivateDirectoryRequirement(os.FileInfo) string {

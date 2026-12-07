@@ -2,6 +2,8 @@ package artifact
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -149,14 +151,14 @@ func OpenPendingFileStore(root string) (*PendingFileStore, error) {
 	} else if statErr != nil && !errors.Is(statErr, os.ErrNotExist) {
 		return nil, ErrInvalidStoreRoot
 	}
-	if err := os.MkdirAll(absolute, 0o700); err != nil {
+	if err := fileauthority.MkdirAllPrivate(absolute); err != nil {
 		return nil, ErrStorePersistence
 	}
 	if err := os.Chmod(absolute, 0o700); err != nil {
 		return nil, ErrStorePersistence
 	}
 	information, err := os.Lstat(absolute)
-	if err != nil || !information.IsDir() || information.Mode().Perm() != 0o700 {
+	if err != nil || !fileauthority.PrivateDirectory(absolute, information) {
 		return nil, ErrInvalidStoreRoot
 	}
 	lock, err := filelock.Acquire(filepath.Join(absolute, artifactLockName))
@@ -251,7 +253,7 @@ func (p *PendingFileStore) WithOwnedRoot(use func(*os.Root) error) (err error) {
 
 func validatePendingRootLeaf(path string, captured os.FileInfo) error {
 	info, err := os.Lstat(path)
-	if err != nil || captured == nil || info.Mode() != os.ModeDir|0700 || !fileauthority.TrustedOwner(info) || !os.SameFile(info, captured) {
+	if err != nil || captured == nil || !privateOwnedRoot(path, info) || !os.SameFile(info, captured) {
 		return errors.Join(ErrInvalidStoreRoot, err)
 	}
 	return nil
@@ -259,10 +261,16 @@ func validatePendingRootLeaf(path string, captured os.FileInfo) error {
 
 func validatePendingOpenedRoot(root *os.Root, captured os.FileInfo) error {
 	info, err := root.Stat(".")
-	if err != nil || captured == nil || info.Mode() != os.ModeDir|0700 || !fileauthority.TrustedOwner(info) || !os.SameFile(info, captured) {
+	if err != nil || captured == nil || !privateOwnedRoot(root.Name(), info) || !os.SameFile(info, captured) {
 		return errors.Join(ErrInvalidStoreRoot, err)
 	}
 	return nil
+}
+
+// privateOwnedRoot accepts only a private trusted directory at path without
+// special mode bits.
+func privateOwnedRoot(path string, info os.FileInfo) bool {
+	return info.Mode()&^os.ModePerm == os.ModeDir && fileauthority.OwnedPrivateDirectory(path, info)
 }
 
 // Activate transfers the lock to the returned store once. It does not attest ownership.
@@ -428,7 +436,7 @@ func (s *FileStore) ensureOpen() error {
 		return ErrStoreClosed
 	}
 	information, err := os.Lstat(s.root)
-	if err != nil || !information.IsDir() || information.Mode()&os.ModeSymlink != 0 || information.Mode().Perm() != 0o700 || !os.SameFile(information, s.rootInfo) {
+	if err != nil || !fileauthority.PrivateDirectory(s.root, information) || !os.SameFile(information, s.rootInfo) {
 		return ErrInvalidStoreRoot
 	}
 	return nil
@@ -441,7 +449,7 @@ func (s *FileStore) load(filePath string, scope audit.ReviewScope, identity stri
 	if err != nil {
 		return Artifact{}, false, ErrStorePersistence
 	}
-	if !information.Mode().IsRegular() || information.Mode().Perm() != 0o600 || information.Size() <= 0 || information.Size() > maxEncodedArtifactBytes {
+	if !fileauthority.PrivateFile(filePath, information) || information.Size() <= 0 || information.Size() > maxEncodedArtifactBytes {
 		return Artifact{}, false, ErrCorruptArtifact
 	}
 	file, err := os.Open(filePath)
@@ -465,11 +473,15 @@ func (s *FileStore) load(filePath string, scope audit.ReviewScope, identity stri
 	return value, true, nil
 }
 func (s *FileStore) persist(destination string, encoded []byte) error {
-	temporary, err := os.CreateTemp(s.root, ".artifact-*.tmp")
+	suffix := make([]byte, 8)
+	if _, err := rand.Read(suffix); err != nil {
+		return ErrStorePersistence
+	}
+	path := filepath.Join(s.root, ".artifact-"+hex.EncodeToString(suffix)+".tmp")
+	temporary, err := fileauthority.CreatePrivateFile(path)
 	if err != nil {
 		return ErrStorePersistence
 	}
-	path := temporary.Name()
 	renamed := false
 	defer func() {
 		if !renamed {
@@ -503,13 +515,7 @@ func (s *FileStore) persist(destination string, encoded []byte) error {
 	return s.syncRoot()
 }
 func (s *FileStore) syncRoot() error {
-	directory, err := os.Open(s.root)
-	if err != nil {
-		return ErrStorePersistence
-	}
-	syncErr := directory.Sync()
-	closeErr := directory.Close()
-	if syncErr != nil || closeErr != nil {
+	if err := fileauthority.SyncDirectory(s.root); err != nil {
 		return ErrStorePersistence
 	}
 	return nil
