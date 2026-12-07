@@ -35,7 +35,8 @@ it writes into the repository.
 - If the file already holds this text, install says so and changes nothing.
 - If the file exists with other content, install leaves it alone and writes the
   new text beside it with a `.new` suffix. Compare the two and keep the one you
-  want.
+  want. If the `.new` file is there already with other content, install writes
+  nothing and exits `1`; move or delete it and run the command again.
 - Files are written with mode `0644` and folders with `0755`.
 
 `trestle agent remove` deletes the file only when its text is exactly what

@@ -149,14 +149,13 @@ func readAgentFile(path string) (string, bool, error) {
 	return string(data), true, err
 }
 
-// writeAgentFile writes text to path through a temporary file in the same
-// folder, so a reader never sees half a file.
+// writeAgentFile creates path with text. It fails when something is already
+// at path, so it never replaces a file that appeared after the caller looked.
 func writeAgentFile(path, text string) error {
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	file, err := os.CreateTemp(dir, ".open-trestle-*")
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
 		return err
 	}
@@ -167,11 +166,8 @@ func writeAgentFile(path, text string) error {
 	if closeErr := file.Close(); err == nil {
 		err = closeErr
 	}
-	if err == nil {
-		err = os.Rename(file.Name(), path)
-	}
 	if err != nil {
-		_ = os.Remove(file.Name())
+		_ = os.Remove(path)
 	}
 	return err
 }
@@ -197,6 +193,18 @@ func agentInstall(ctx context.Context, agent string, project, yes bool, stdin io
 	target := path
 	if present {
 		target = path + ".new"
+		pending, taken, err := readAgentFile(target)
+		if err != nil {
+			return commandFail(stderr, 1, "agent", fmt.Sprintf("%s cannot be read (%v). Nothing was written.", initDisplayPath(target), err))
+		}
+		if taken && pending == text {
+			p.note(p.ok, initDisplayPath(path)+" exists with other content, and "+initDisplayPath(target)+" already holds this text; nothing was changed.")
+			p.note(p.optional, "Compare the two and keep the one you want.")
+			return 0
+		}
+		if taken {
+			return commandFail(stderr, 1, "agent", fmt.Sprintf("%s and %s both exist with other content, and trestle never replaces them. Move or delete %s, then run the command again. Nothing was written.", initDisplayPath(path), initDisplayPath(target), initDisplayPath(target)))
+		}
 		p.note(p.wait, initDisplayPath(path)+" exists with other content, and trestle never replaces it. The new text goes beside it in "+initDisplayPath(target)+".")
 	}
 	p.note(p.optional, "File: "+initDisplayPath(target))
