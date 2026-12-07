@@ -185,8 +185,8 @@ func TestCheckRunsTravelInVersionElevenAndReachTheVerifierUnchanged(t *testing.T
 	generation, payload := checkRunsPacket(t, runs)
 	_, _, snapshot, _, _ := contextPacketFixture(t, "line ten\n")
 	fields := modelContractFields(t, payload)
-	if string(fields["schema_version"]) != "14" || fields["check_runs"] == nil {
-		t.Fatal("the generation context is not version 14 with check_runs")
+	if string(fields["schema_version"]) != "15" || fields["check_runs"] == nil {
+		t.Fatal("the generation context is not version 15 with check_runs")
 	}
 	if err := ValidateContextPacketRequest(payload, generation.Identity(), generation.ReviewScopeIdentity(), generation.MemoryScopeIdentity(), generation.MemoryIdentity(), snapshot, generation.EvidenceItems()); err != nil {
 		t.Fatalf("a version 11 context with check runs is not admitted: %v", err)
@@ -229,12 +229,12 @@ func TestCheckRunsTravelInVersionElevenAndReachTheVerifierUnchanged(t *testing.T
 		t.Fatalf("packet and durable verifier constructors disagree: %v", err)
 	}
 	verifierFields := modelContractFields(t, request.Payload())
-	if string(verifierFields["schema_version"]) != "15" || !bytes.Equal(verifierFields["check_runs"], fields["check_runs"]) {
+	if string(verifierFields["schema_version"]) != "16" || !bytes.Equal(verifierFields["check_runs"], fields["check_runs"]) {
 		t.Fatal("the verifier does not receive the generation's check runs unchanged")
 	}
 	verifierSystem, err := TrustedModelRequestInstructions(request.Payload())
 	if err != nil || verifierSystem != verificationOutputInstructions || !strings.Contains(verifierSystem, checkRunsVerificationSentence) || !strings.Contains(verifierSystem, indexContextVerificationSentence) {
-		t.Fatal("the verifier system channel is not the pinned version 15 contract")
+		t.Fatal("the verifier system channel is not the pinned version 16 contract")
 	}
 	if err := ValidateVerificationModelRequest(request, generation.ReviewScopeIdentity()); err != nil {
 		t.Fatal(err)

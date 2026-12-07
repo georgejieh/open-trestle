@@ -231,23 +231,25 @@ func absoluteDirective(line string) bool {
 }
 
 // RuleFile reports a repository file whose added rules this package checks
-// for absolute directives: AGENTS.md, CLAUDE.md, GEMINI.md and SKILL.md at any
-// depth, files under .cursor/rules, .github/copilot-instructions.md,
-// .trestle/review-instructions.md, and Markdown files under a skills
-// directory. These are already treated as instruction-like repository content
-// and are reviewed as code, never followed.
+// for absolute directives: AGENTS.md, CLAUDE.md, GEMINI.md, SKILL.md,
+// .cursorrules, .windsurfrules and .clinerules at any depth, files under
+// .cursor/rules, .claude/rules and a .clinerules folder,
+// .github/copilot-instructions.md, .trestle/review-instructions.md, and
+// Markdown files under a skills directory. These are already treated as
+// instruction-like repository content and are reviewed as code, never
+// followed.
 func RuleFile(path string) bool {
 	segments := strings.Split(path, "/")
 	base := strings.ToLower(segments[len(segments)-1])
 	switch base {
-	case "agents.md", "claude.md", "gemini.md", "skill.md", ".cursorrules":
+	case "agents.md", "claude.md", "gemini.md", "skill.md", ".cursorrules", ".windsurfrules", ".clinerules":
 		return true
 	}
 	if path == ".github/copilot-instructions.md" || path == ".trestle/review-instructions.md" {
 		return true
 	}
 	for index, segment := range segments[:len(segments)-1] {
-		if segment == ".cursor" && index+1 < len(segments)-1 && segments[index+1] == "rules" {
+		if (segment == ".cursor" || segment == ".claude") && index+1 < len(segments)-1 && segments[index+1] == "rules" || segment == ".clinerules" {
 			return true
 		}
 		if strings.EqualFold(segment, "skills") && strings.HasSuffix(base, ".md") {

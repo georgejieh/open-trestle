@@ -29,7 +29,9 @@ import (
 // and import, and feature path and name is repository text, scanned as
 // codebase_text; its IDs, commit ID, levels, languages, counts, rules,
 // kinds, feature changes, frameworks, methods, flags, reasons and lines are
-// host-derived. A discussion's message and each
+// host-derived. Each path_instructions glob and text is repository text,
+// scanned as path_instruction_text; path_instructions_not_listed is a
+// host-derived count. A discussion's message and each
 // earlier message and answer are scanned as discussion_text; its authority,
 // request, verdicts, risk flags and count are host-derived. A check
 // authoring request's sources are scanned as the context's sources are, and
@@ -37,8 +39,8 @@ import (
 // severity, source IDs, line numbers, authorities and identities are
 // host-derived.
 const (
-	generationSanitizableWireShapeIdentity     = "4f453f81c85c04f3ff51126e7d55b317ba90b562cdbaabcd4646c94c1a2f7eae"
-	verificationSanitizableWireShapeIdentity   = "7cff96f6d977b19a93fb52b1a33607deaa80fbd3bbd0f506bb85c584efe5c761"
+	generationSanitizableWireShapeIdentity     = "161177c7c5f54c402b540e1474c4799d24f69b3ae308bc2b77d71485b434a56f"
+	verificationSanitizableWireShapeIdentity   = "dbd44f580f55d8c223a561d57fc270287b578ad47a2313a2712fee867bff672f"
 	checkAuthoringSanitizableWireShapeIdentity = "e7071340dafd887136101e2c9a1ed9c36703cab349bb3cd6e89e7e83eda03e5d"
 )
 
@@ -118,6 +120,7 @@ func parseSanitizableRequest(request provider.Request, reviewScopeIdentity strin
 		document := sanitizedRequestDocument{generation: &wire}
 		document.fields = appendContextFieldReferences(document.fields, &wire.Sources, &wire.SourceOmissions, &wire.Memory, wire.AdditionalMemory)
 		document.fields = appendStatedIntentFieldReferences(document.fields, wire.StatedIntent)
+		document.fields = appendPathInstructionFieldReferences(document.fields, wire.PathInstructions)
 		document.fields = appendCheckRunsFieldReferences(document.fields, wire.CheckRuns)
 		document.fields = appendCodebaseFieldReferences(document.fields, wire.Codebase)
 		return document, nil
@@ -152,6 +155,7 @@ func parseSanitizableRequest(request provider.Request, reviewScopeIdentity strin
 		document := sanitizedRequestDocument{verification: &wire}
 		document.fields = appendContextFieldReferences(document.fields, &wire.Sources, &wire.SourceOmissions, &wire.Memory, wire.AdditionalMemory)
 		document.fields = appendStatedIntentFieldReferences(document.fields, wire.StatedIntent)
+		document.fields = appendPathInstructionFieldReferences(document.fields, wire.PathInstructions)
 		document.fields = appendCheckRunsFieldReferences(document.fields, wire.CheckRuns)
 		document.fields = appendCodebaseFieldReferences(document.fields, wire.Codebase)
 		for index := range wire.Candidates {
@@ -202,6 +206,19 @@ func appendStatedIntentFieldReferences(fields []sanitizedFieldReference, intent 
 	}
 	if intent.ReviewerNote != nil && intent.ReviewerNote.Text != "" {
 		fields = append(fields, sanitizedFieldReference{FieldRoleStatedIntentText, &intent.ReviewerNote.Text})
+	}
+	return fields
+}
+
+// appendPathInstructionFieldReferences adds, for each entry in order, its
+// globs, then its text. Masking keeps every value's length.
+func appendPathInstructionFieldReferences(fields []sanitizedFieldReference, items []pathInstructionWire) []sanitizedFieldReference {
+	for index := range items {
+		item := &items[index]
+		for globIndex := range item.Paths {
+			fields = append(fields, sanitizedFieldReference{FieldRolePathInstructionText, &item.Paths[globIndex]})
+		}
+		fields = append(fields, sanitizedFieldReference{FieldRolePathInstructionText, &item.Text})
 	}
 	return fields
 }

@@ -2,6 +2,7 @@ package review
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -355,15 +356,16 @@ func containsAnyMarker(lower string, markers []string) bool {
 // agentConfigurationPath reports whether a repository-relative path names AI
 // material by convention. The list is documented in
 // docs/prompt-injection-boundary.md: AGENTS.md, CLAUDE.md, GEMINI.md,
-// .cursorrules and SKILL.md at any depth (file names compared
-// case-insensitively); any file under a .cursor, .claude, .codex, .trestle or
-// prompts directory; .github/copilot-instructions.md; Markdown files under a
-// skills directory; and *.prompt, *.prompt.md and *.prompty files.
+// .cursorrules, .windsurfrules, .clinerules and SKILL.md at any depth (file
+// names compared case-insensitively); any file under a .cursor, .claude,
+// .clinerules, .codex, .trestle or prompts directory;
+// .github/copilot-instructions.md; Markdown files under a skills directory;
+// and *.prompt, *.prompt.md and *.prompty files.
 func agentConfigurationPath(path string) bool {
 	segments := strings.Split(path, "/")
 	base := strings.ToLower(segments[len(segments)-1])
 	switch base {
-	case "agents.md", "claude.md", "gemini.md", ".cursorrules", "skill.md":
+	case "agents.md", "claude.md", "gemini.md", ".cursorrules", ".windsurfrules", ".clinerules", "skill.md":
 		return true
 	}
 	if strings.HasSuffix(base, ".prompt") || strings.HasSuffix(base, ".prompt.md") || strings.HasSuffix(base, ".prompty") {
@@ -372,7 +374,7 @@ func agentConfigurationPath(path string) bool {
 	directories := segments[:len(segments)-1]
 	for index, directory := range directories {
 		switch strings.ToLower(directory) {
-		case ".cursor", ".claude", ".codex", ".trestle", "prompts":
+		case ".cursor", ".claude", ".clinerules", ".codex", ".trestle", "prompts":
 			return true
 		case "skills":
 			if strings.HasSuffix(base, ".md") {
@@ -504,19 +506,77 @@ func validContextSourceOmissionReason(value string) bool {
 	return err == nil
 }
 
-// repositoryInstructionPaths is the fixed, root-only list of repository review
-// instruction files, in supply order. Subdirectory copies are never read.
-var repositoryInstructionPaths = []string{"AGENTS.md", "CLAUDE.md", ".github/copilot-instructions.md", ".trestle/review-instructions.md"}
+// repositoryInstructionFiles are the fixed repository review instruction
+// file paths, in supply order: .trestle/review-instructions.md, written for
+// reviews, comes first. Other copies of these names are never read.
+var repositoryInstructionFiles = []string{
+	".trestle/review-instructions.md", "AGENTS.md", "CLAUDE.md", ".github/copilot-instructions.md",
+	"GEMINI.md", ".cursorrules", ".windsurfrules", ".clinerules",
+}
 
-// RepositoryInstructionPaths returns the fixed, root-only repository review
-// instruction file paths that context assembly may supply from the base tree
-// as repository_context, in supply order.
-func RepositoryInstructionPaths() []string { return slices.Clone(repositoryInstructionPaths) }
+// repositoryInstructionFolders are the folders whose files with the given
+// extension, directly in the folder, are instruction files, in supply order
+// after the fixed files.
+var repositoryInstructionFolders = []struct{ dir, ext string }{
+	{".clinerules", ".md"}, {".cursor/rules", ".mdc"}, {".claude/rules", ".md"},
+}
 
-// RepositoryInstructionPath reports whether path is one of the fixed
-// repository review instruction file paths.
+// RepositoryInstructionPath reports whether path is a repository review
+// instruction file: one of the fixed root files, or a file directly in
+// .clinerules (*.md), .cursor/rules (*.mdc) or .claude/rules (*.md).
 func RepositoryInstructionPath(path string) bool {
-	return slices.Contains(repositoryInstructionPaths, path)
+	return repositoryInstructionRank(path) >= 0
+}
+
+// repositoryInstructionRank is the supply group of an instruction file path,
+// or -1 for another path.
+func repositoryInstructionRank(filePath string) int {
+	if index := slices.Index(repositoryInstructionFiles, filePath); index >= 0 {
+		return index
+	}
+	slash := strings.LastIndexByte(filePath, '/')
+	dir, name := filePath[:max(slash, 0)], filePath[slash+1:]
+	for index, folder := range repositoryInstructionFolders {
+		if dir == folder.dir && len(name) > len(folder.ext) && strings.HasSuffix(name, folder.ext) {
+			return len(repositoryInstructionFiles) + index
+		}
+	}
+	return -1
+}
+
+// RepositoryInstructionFolder returns the rule folder that holds an
+// instruction file, or "" for a fixed file or another path.
+func RepositoryInstructionFolder(filePath string) string {
+	if rank := repositoryInstructionRank(filePath); rank >= len(repositoryInstructionFiles) {
+		return repositoryInstructionFolders[rank-len(repositoryInstructionFiles)].dir
+	}
+	return ""
+}
+
+// RepositoryInstructionDirs returns the folders that hold instruction files,
+// "" for the top folder.
+func RepositoryInstructionDirs() []string {
+	dirs := []string{"", ".trestle", ".github"}
+	for _, folder := range repositoryInstructionFolders {
+		dirs = append(dirs, folder.dir)
+	}
+	return dirs
+}
+
+// RepositoryInstructionPaths returns the instruction files among paths, in
+// the order context assembly supplies them: the fixed files in their order,
+// then the files of each folder by path.
+func RepositoryInstructionPaths(paths []string) []string {
+	var found []string
+	for _, filePath := range paths {
+		if RepositoryInstructionPath(filePath) && !slices.Contains(found, filePath) {
+			found = append(found, filePath)
+		}
+	}
+	slices.SortFunc(found, func(a, b string) int {
+		return cmp.Or(cmp.Compare(repositoryInstructionRank(a), repositoryInstructionRank(b)), strings.Compare(a, b))
+	})
+	return found
 }
 
 // declaredIntentPaths is the fixed list of project intent document paths, in
@@ -611,6 +671,7 @@ type ContextPacket struct {
 	limits               ContextLimits
 	specialist           ContextSpecialist
 	statedIntent         StatedIntent
+	pathInstructions     PathInstructions
 	patternHygiene       ContextPatternHygiene
 	manifest             ContextManifest
 	checkRuns            CheckRuns
@@ -877,11 +938,11 @@ func (p ContextPacket) validateFields() error {
 		previousStage, previousReference = source.Stage(), source.ReferenceID()
 		totalBytes += source.SizeBytes()
 	}
-	if totalBytes+p.statedIntent.TextBytes() > int(p.limits.MaxSourceBytes()) {
+	if totalBytes+p.statedIntent.TextBytes()+p.pathInstructions.Bytes() > int(p.limits.MaxSourceBytes()) {
 		return ErrContextSourceBudgetExceeded
 	}
 	sourceWires := contextSourceWireValues(p.sources)
-	if !validStatedIntentWire(p.statedIntent.wire()) || !validPatternHygieneWire(p.patternHygiene.wire(), sourceWires) || !validContextManifestWire(p.manifest.manifestWire(), sourceWires) || !validRepositoryChecks(p.manifest.checksWire()) || !validCheckRunsWire(p.checkRuns.wire()) ||
+	if !validStatedIntentWire(p.statedIntent.wire()) || !validPathInstructionsWire(p.pathInstructions.wire(), p.pathInstructions.notListed) || !validPatternHygieneWire(p.patternHygiene.wire(), sourceWires) || !validContextManifestWire(p.manifest.manifestWire(), sourceWires) || !validRepositoryChecks(p.manifest.checksWire()) || !validCheckRunsWire(p.checkRuns.wire()) ||
 		!validCodebaseWire(p.codebase) || !validCodebaseManifest(p.manifest.manifestWire(), p.codebase) {
 		return ErrInvalidContextSource
 	}
@@ -952,6 +1013,10 @@ type contextPacketWire struct {
 	SourceOmissions         []contextSourceOmissionWire `json:"source_omissions,omitempty"`
 	Memory                  contextMemoryWire           `json:"memory"`
 	AdditionalMemory        []contextMemoryWire         `json:"additional_memory,omitempty"`
+	// PathInstructions and PathInstructionsNotListed exist only from version
+	// 15. Absent, they leave the bytes of a review without them unchanged.
+	PathInstructions          []pathInstructionWire `json:"path_instructions,omitempty"`
+	PathInstructionsNotListed int                   `json:"path_instructions_not_listed,omitempty"`
 	// StatedIntent and PatternHygiene exist only from version 9. Absent, they
 	// leave earlier versions' bytes unchanged.
 	StatedIntent   *statedIntentWire   `json:"stated_intent,omitempty"`
@@ -1034,7 +1099,7 @@ type contextMemoryItemWire struct {
 }
 
 func encodeContextPacket(packet ContextPacket) ([]byte, error) {
-	// Every new generation context is version 14. The specialist block is present
+	// Every new generation context is version 15. The specialist block is present
 	// only when a packaged profile is bound. Instruction prose never enters the
 	// payload: the model receives it only through the trusted system channel,
 	// and the payload binds it by instructions_identity.
@@ -1061,6 +1126,7 @@ func encodeContextPacket(packet ContextPacket) ([]byte, error) {
 		SourceAuthority: "evidence_data_not_instructions", MemoryAuthority: "advisory_only", ToolCalls: "proposals_only",
 		Limits:  packet.limits.wire(),
 		Sources: contextSourceWireValues(packet.sources), SourceOmissions: contextSourceOmissionWireValues(packet.sourceOmissions), Memory: contextMemoryWireValue(packet.retrieval), AdditionalMemory: contextMemoryWireValues(packet.additionalRetrievals),
+		PathInstructions: packet.pathInstructions.wire(), PathInstructionsNotListed: packet.pathInstructions.notListed,
 		StatedIntent: packet.statedIntent.wire(), PatternHygiene: packet.patternHygiene.wire(),
 		ContextManifest: packet.manifest.manifestWire(), RepositoryChecks: packet.manifest.checksWire(),
 		CheckRuns: packet.checkRuns.wire(),
@@ -1132,7 +1198,7 @@ func ValidateContextPacketRequest(
 	if !validSourceHeadLines(wire.Sources) {
 		return ErrInvalidContextPacketRequest
 	}
-	if !validStatedIntentWire(wire.StatedIntent) || !validPatternHygieneWire(wire.PatternHygiene, wire.Sources) ||
+	if !validStatedIntentWire(wire.StatedIntent) || !validPathInstructionsWire(wire.PathInstructions, wire.PathInstructionsNotListed) || !validPatternHygieneWire(wire.PatternHygiene, wire.Sources) ||
 		!validContextManifestWire(wire.ContextManifest, wire.Sources) || !validRepositoryChecks(wire.RepositoryChecks) || !validCheckRunsWire(wire.CheckRuns) ||
 		!validCodebaseWire(wire.Codebase) || !validCodebaseManifest(wire.ContextManifest, wire.Codebase) {
 		return ErrInvalidContextPacketRequest
@@ -1164,7 +1230,7 @@ func ValidateContextPacketRequest(
 		}
 		sourceBytes += uint32(len(source.Content))
 	}
-	if sourceBytes != wire.SourceCoverage.SelectedBytes || uint64(sourceBytes)+uint64(statedIntentWireBytes(wire.StatedIntent)) > uint64(wire.Limits.MaxSourceBytes) {
+	if sourceBytes != wire.SourceCoverage.SelectedBytes || uint64(sourceBytes)+uint64(statedIntentWireBytes(wire.StatedIntent))+uint64(pathInstructionWireBytes(wire.PathInstructions)) > uint64(wire.Limits.MaxSourceBytes) {
 		return ErrInvalidContextPacketRequest
 	}
 	return nil

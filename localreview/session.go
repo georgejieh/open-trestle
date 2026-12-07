@@ -128,6 +128,11 @@ type SessionOptions struct {
 	// than protected ones, are left out of the review with the omission
 	// reason path_filter. An investigation session refuses them.
 	PathFilters []string
+	// PathInstructions are the instructions of the repository's review
+	// config, read from the policy tree. Those whose globs match a reviewed
+	// changed file reach both models as path_instructions. An investigation
+	// session refuses them.
+	PathInstructions []review.PathInstruction
 	// OverlayObjectsRoot, when set, is a folder of loose objects read before
 	// ObjectsRoot: the objects of a head commit built from uncommitted
 	// changes. The caller owns it and closes it after Close.
@@ -253,6 +258,16 @@ func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolic
 			return nil, ErrInvalidSession
 		}
 		o.PathFilters = slices.Clone(o.PathFilters)
+	}
+	if o.PathInstructions != nil {
+		if investigationPolicy != nil {
+			return nil, ErrInvalidSession
+		}
+		instructions := make([]review.PathInstruction, len(o.PathInstructions))
+		for index, instruction := range o.PathInstructions {
+			instructions[index] = review.PathInstruction{Paths: slices.Clone(instruction.Paths), Text: instruction.Text}
+		}
+		o.PathInstructions = instructions
 	}
 	if _, err := audit.NewReviewScope(o.TenantID, o.RepositoryID, "session-validation"); err != nil {
 		return nil, ErrInvalidSession
@@ -468,6 +483,11 @@ func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolic
 		}
 		if o.PathFilters != nil {
 			if assembly, err = assembly.WithPathFilters(o.PathFilters); err != nil {
+				return nil, ErrInvalidSession
+			}
+		}
+		if o.PathInstructions != nil {
+			if assembly, err = assembly.WithPathInstructions(o.PathInstructions); err != nil {
 				return nil, ErrInvalidSession
 			}
 		}

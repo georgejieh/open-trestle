@@ -210,7 +210,8 @@
               "stated_intent_text",
               "check_run_text",
               "discussion_text",
-              "codebase_text"
+              "codebase_text",
+              "path_instruction_text"
             ]
           },
           "ordinal": {

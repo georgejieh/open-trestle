@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"maps"
+	"path"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -22,17 +25,27 @@ type policyTreeTestSource struct {
 
 func (s policyTreeTestSource) Identity() string { return s.identity }
 
-func (s policyTreeTestSource) PolicyFiles(_ context.Context, _ evidence.RepositoryIdentity, paths []string) (map[string][]byte, error) {
+func (s policyTreeTestSource) PolicyFiles(_ context.Context, _ evidence.RepositoryIdentity, dirs []string, selected func(string) bool, maxFileBytes int) (map[string][]byte, []string, error) {
 	if s.err != nil {
-		return nil, s.err
+		return nil, nil, s.err
 	}
 	out := map[string][]byte{}
-	for _, path := range paths {
-		if content, ok := s.files[path]; ok {
-			out[path] = bytes.Clone(content)
+	var oversized []string
+	// Like a Git tree, the files are offered in path order.
+	for _, filePath := range slices.Sorted(maps.Keys(s.files)) {
+		dir := path.Dir(filePath)
+		if dir == "." {
+			dir = ""
+		}
+		switch {
+		case !slices.Contains(dirs, dir) || !selected(filePath):
+		case len(s.files[filePath]) > maxFileBytes:
+			oversized = append(oversized, filePath)
+		default:
+			out[filePath] = bytes.Clone(s.files[filePath])
 		}
 	}
-	return out, nil
+	return out, oversized, nil
 }
 
 func assembleWithPolicyTree(t *testing.T, source PolicyTreeSource, base, head map[string][]byte) textFallbackResult {

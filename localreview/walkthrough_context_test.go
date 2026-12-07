@@ -104,6 +104,18 @@ func TestContextTextWordsTheIndexStateBudgetAndChecks(t *testing.T) {
 	}
 }
 
+func TestContextTextCountsThePathInstructions(t *testing.T) {
+	w := contextWalkthrough(contextFixtureManifest())
+	w.PathInstructions, w.PathInstructionsNotListed = 2, 1
+	if lines := contextText(w); len(lines) != 3 || lines[1] != "path instructions from .trestle/config.yaml: 2 applied, 1 left out to fit their bound" {
+		t.Fatalf("lines = %q", lines)
+	}
+	w.PathInstructionsNotListed = 0
+	if lines := contextText(w); len(lines) != 3 || lines[1] != "path instructions from .trestle/config.yaml: 2 applied" {
+		t.Fatalf("lines = %q", lines)
+	}
+}
+
 func TestContextTextWordsTheCodebaseFacts(t *testing.T) {
 	manifest := contextFixtureManifest()
 	manifest.Codebase = &review.ContextCodebaseAccount{Included: true, Modules: 4, ModulesOmitted: 3, Files: 2, Boundaries: 1, BoundariesOmitted: 2, ByteBudget: true, EvidenceCap: true}

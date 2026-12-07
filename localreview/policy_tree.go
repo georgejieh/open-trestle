@@ -3,8 +3,6 @@ package localreview
 import (
 	"context"
 	"errors"
-	"path"
-	"slices"
 
 	"github.com/georgejieh/open-trestle/internal/evidence"
 	"github.com/georgejieh/open-trestle/internal/scm"
@@ -27,19 +25,9 @@ func (s policyTreeSource) Identity() string {
 	return digest("open-trestle/local-git-policy-tree/v1:" + s.tree.Identity())
 }
 
-func (s policyTreeSource) PolicyFiles(ctx context.Context, repository evidence.RepositoryIdentity, paths []string) (map[string][]byte, error) {
+func (s policyTreeSource) PolicyFiles(ctx context.Context, repository evidence.RepositoryIdentity, dirs []string, selected func(path string) bool, maxFileBytes int) (map[string][]byte, []string, error) {
 	if s.objects == nil || repository.Identity() != s.repository.Identity() {
-		return nil, errPolicyTreeScope
+		return nil, nil, errPolicyTreeScope
 	}
-	var dirs []string
-	for _, filePath := range paths {
-		dir := path.Dir(filePath)
-		if dir == "." {
-			dir = ""
-		}
-		if !slices.Contains(dirs, dir) {
-			dirs = append(dirs, dir)
-		}
-	}
-	return s.objects.ReadTreeFiles(ctx, s.tree, dirs, func(filePath string) bool { return slices.Contains(paths, filePath) })
+	return s.objects.ReadTreeFiles(ctx, s.tree, dirs, selected, maxFileBytes)
 }

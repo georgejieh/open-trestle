@@ -6,6 +6,27 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Added
 
+- `instructions` in `.trestle/config.yaml` now reach both models. An entry whose `paths` globs match
+  a changed file the review reads, one that `paths.exclude` does not leave out, is sent with its
+  globs and text as `path_instructions`, read from the merge base like the rest of the config, so a
+  change that edits the config does not steer its own review. The models treat the entries as the
+  repository owners' review preferences, advisory like instruction files. The entries take at most 8
+  KiB, an entry that does not fit is counted, the text and globs are secret-scanned, and the
+  walkthrough says how many were applied. `--ignore-config` sends none. Generation contexts move to
+  version 15 and verification contexts to version 16. See [the review
+  config](docs/config.md#instructions).
+- Reviews read more agent rule files from the base tree as instruction files: `GEMINI.md`,
+  `.cursorrules`, `.windsurfrules` and `.clinerules` at the root, the `*.md` files of a
+  `.clinerules` folder, `.cursor/rules/*.mdc` and `.claude/rules/*.md`.
+  `.trestle/review-instructions.md` comes first. A Cursor or Claude rule file with front matter
+  is used only when `alwaysApply: true` or one of its `globs` or `paths` matches a reviewed changed
+  file, and one whose front matter cannot be read is left out and recorded. Up to 12 files and
+  24 KiB are sent, shared with the config's instructions. See
+  [context assembly](docs/runtime.md#context-assembly).
+- `.windsurfrules`, `.clinerules` and the files of a `.clinerules` folder and of `.claude/rules`
+  are now protected files: a review always reads them
+  when they change, and a `paths.exclude` glob that covers one, such as `.claude/**`, is refused.
+  See [protected files](docs/config.md#protected-files).
 - The codebase facts of a review list the features the change touches: each route, command, UI
   entry and program main of a changed file, marked added, removed or changed (the file has it
   before and after), with its module. The facts list up to 8, the index passes up to 64, and the
@@ -82,7 +103,7 @@ All notable changes to released versions of Open Trestle will be documented in t
   the head with the default branch. `review.strictness` sets the default level of the output, the
   terminal app and `trestle brief`; `--strictness` still wins. An invalid file stops the review with
   exit 2 and the file, line and reason, and so does a file that lists `checks`, which this version
-  does not run yet. `instructions` and `intent.linked_issues` are checked but not applied yet.
+  does not run yet. `intent.linked_issues` is checked but not applied yet.
   `--ignore-config` runs with the defaults, and the result says so in text and in a
   `review_config` field of the JSON result, which also says which version was used when the change
   edits the file. `trestle config check [--file PATH | --ref REF]` checks a config and prints what it

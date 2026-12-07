@@ -120,12 +120,17 @@ func writeConfigSections(w io.Writer, name string, config repoconfig.Config, cha
 	} else {
 		fmt.Fprintf(w, "Changed files of this branch: %d.\n", len(changed))
 	}
-	matches := func(globs []string) string {
+	// Instructions apply to the changed files the review reads: the ones
+	// paths.exclude does not leave out.
+	left, _ := excludedChanges(config.Paths.Exclude, changed)
+	reviewed := slices.DeleteFunc(slices.Clone(changed), func(name string) bool { return slices.Contains(left, name) })
+	matchesIn := func(globs, files []string) string {
 		if changedNote != "" {
 			return ""
 		}
-		return "; " + configMatches(globs, changed)
+		return "; " + configMatches(globs, files)
 	}
+	matches := func(globs []string) string { return matchesIn(globs, changed) }
 	globs := func(values []string) string {
 		quoted := make([]string, len(values))
 		for index, value := range values {
@@ -150,7 +155,7 @@ func writeConfigSections(w io.Writer, name string, config repoconfig.Config, cha
 	} else {
 		fmt.Fprintln(w, "instructions:")
 		for _, instruction := range config.Instructions {
-			fmt.Fprintf(w, "  line %d, %d bytes of text, for %s%s\n", instruction.Line, len(instruction.Text), globs(instruction.Paths), matches(instruction.Paths))
+			fmt.Fprintf(w, "  line %d, %d bytes of text, for %s%s\n", instruction.Line, len(instruction.Text), globs(instruction.Paths), matchesIn(instruction.Paths, reviewed))
 		}
 	}
 	if len(config.Checks) == 0 {

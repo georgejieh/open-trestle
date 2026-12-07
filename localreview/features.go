@@ -332,14 +332,15 @@ func (s *Session) styleConfigFiles(ctx context.Context, scope audit.ReviewScope,
 // policyStyleConfigFiles is styleConfigFiles for the policy tree, read from
 // the session's verified Git object store.
 func (s *Session) policyStyleConfigFiles(ctx context.Context) (files []agentprofile.ConfigFile, unread []string, err error) {
-	contents, err := s.objectStore.ReadTreeFiles(ctx, s.options.PolicyTree, []string{""}, agentprofile.IsStyleConfigFile)
+	contents, oversized, err := s.objectStore.ReadTreeFiles(ctx, s.options.PolicyTree, []string{""}, agentprofile.IsStyleConfigFile, agentprofile.MaxConfigFileBytes)
 	if err != nil {
 		return nil, nil, err
 	}
-	paths := slices.Sorted(maps.Keys(contents))
+	paths := append(slices.Collect(maps.Keys(contents)), oversized...)
+	slices.Sort(paths)
 	for _, filePath := range paths {
-		content := contents[filePath]
-		if len(files) == agentprofile.MaxConfigFiles || len(content) > agentprofile.MaxConfigFileBytes || !utf8.Valid(content) {
+		content, read := contents[filePath]
+		if !read || len(files) == agentprofile.MaxConfigFiles || len(content) > agentprofile.MaxConfigFileBytes || !utf8.Valid(content) {
 			unread = append(unread, filePath)
 		} else {
 			files = append(files, agentprofile.ConfigFile{Path: filePath, Content: string(content)})
