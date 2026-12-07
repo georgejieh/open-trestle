@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/georgejieh/open-trestle/diagnostics"
 	"github.com/georgejieh/open-trestle/localreview"
 )
 
@@ -24,7 +25,7 @@ const (
 		"verified: pattern hygiene: 0 added suppressions, 0 added workaround comments, 0 spreading anti-patterns\n" +
 		"verified: style detection: ran (1 recommendation, 0 withheld)\n" +
 		"verified: semantic impact: 1 changed declaration, 0 public API changes, 1 reference (0 from tests), 0 gaps\n" +
-		"verified: context used: 0 enclosing definitions, 1 caller, 0 tests, 0 map entries; budget 59904 tokens (route window), 8608 used\n" +
+		"verified: context used: 0 enclosing definitions, 1 caller, 0 tests, 0 map entries; budget 59904 tokens (route window), 8933 used\n" +
 		"verified: codebase facts: 1 module, 1 changed file, 0 added imports crossing a module boundary\n" +
 		"verified: independent verifier (distinct_model): 1 of 1 candidate confirmed, 0 rejected, 0 inconclusive\n" +
 		"stated intent (author-stated, unverified): \"change\"\n" +
@@ -44,7 +45,7 @@ const (
 		"verified: pattern hygiene: 0 added suppressions, 0 added workaround comments, 0 spreading anti-patterns\n" +
 		"verified: style detection: ran (1 recommendation, 0 withheld)\n" +
 		"verified: semantic impact: 1 changed declaration, 0 public API changes, 1 reference (0 from tests), 0 gaps\n" +
-		"verified: context used: 0 enclosing definitions, 1 caller, 0 tests, 0 map entries; budget 59904 tokens (route window), 8608 used\n" +
+		"verified: context used: 0 enclosing definitions, 1 caller, 0 tests, 0 map entries; budget 59904 tokens (route window), 8933 used\n" +
 		"verified: codebase facts: 1 module, 1 changed file, 0 added imports crossing a module boundary\n" +
 		"verified: independent verifier (distinct_model): 4 of 4 candidates from 4 reviewers confirmed, 0 rejected, 0 inconclusive\n" +
 		"stated intent (author-stated, unverified): \"change\"\n" +
@@ -196,5 +197,22 @@ func TestReviewViewShowsAModelWrittenCheckUnderItsFinding(t *testing.T) {
 		if strings.Count(strings.Join(strings.Fields(out.String()), " "), "Test: trestle_check_1_test.go shows it (passes on base, fails on head; written by the checker, so it does not change CI)") != 1 {
 			t.Fatalf("%s:\n%s", identity, out.String())
 		}
+	}
+}
+
+// A finding whose level the host lowered says so on a dim line after its fix.
+func TestReviewViewShowsTheSeverityNote(t *testing.T) {
+	initAsTerminal(t)
+	initColorEnv(t, "dumb", "")
+	finding := localreview.ReportFinding{Identity: "lowered", Title: "Zero-valued caller now panics", Claim: "Consume passes zero.", Fix: "Restore the guard.", Severity: diagnostics.SeverityWarning, ReviewSeverity: diagnostics.ReviewSeverityMedium, Path: "a_test.go", StartLine: 2, EndLine: 2,
+		SeverityNote: &localreview.SeverityNote{From: "high", To: "medium", Reason: string(diagnostics.SeverityBoundTestFiles)}}
+	view := &reviewView{status: "findings", ci: "blocked", finished: true, ranked: []localreview.MergedFinding{{Finding: finding, Rank: 1}}}
+	var out bytes.Buffer
+	view.render(newOutPrinter(context.Background(), &out), 4, localreview.RenderOptions{})
+	text := strings.Join(strings.Fields(out.String()), " ")
+	fix := strings.Index(text, "Fix: Restore the guard.")
+	note := strings.Index(text, "Severity: the host lowered the level from high to medium: the finding is in a test file.")
+	if fix < 0 || note < fix {
+		t.Fatalf("the note is not after the fix:\n%s", out.String())
 	}
 }

@@ -6,6 +6,39 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Added
 
+- The checker now sets each finding's severity itself, by one rubric that defines critical, high,
+  medium and low by impact and by how the defect is reached; the finder, the checker and finding
+  discussions all receive it. The checker gives a short reason tied to its cited evidence and says
+  whether that evidence shows a path to impact; without one, the level is at most medium. The
+  finder's level is kept as the proposed level. Verification contexts move to version 17 and ask for
+  `model-verification-batch-v3`; v1 and v2 answers are still read. See [severity](docs/severity.md).
+- The host lowers a finding's level where the file's name shows it is not hand-written production
+  code: at most medium in a Go `_test.go` file, a JavaScript or TypeScript `.test.` or `.spec.`
+  file or `conftest.py`; at most low in a documentation file under the top-level `docs`
+  directory, in a README, CHANGELOG or similar file, in a lock file or generator output such as
+  `service.pb.go`, and in `node_modules`, a root `vendor` directory or Go code under any `vendor`
+  directory. Any other file keeps the checker's level. These bounds apply only when the finding's
+  category is known and is not security, so a security finding, or a finding with no category,
+  keeps its level. Diagnostic set version 9 records the bound on a lowered finding as
+  `severity_bound` and `reported_severity`, beside the checker's `review_severity`; a finding
+  without one encodes as before. Every output reads the reported level and its note, which says
+  from what, to what and why: the JSON result, text, Markdown, the terminal view, SARIF
+  (`trestleSeverityNote`) from `trestle review` and `trestle runs status`, the LSP server, the
+  brief, the terminal app, the web UI, the web console and publication. The reported level is the
+  one that ranks, merges, blocks CI, sets the risk rating and decides whether an ignore holds. A
+  local result's `finding_severity` holds the finder's proposed level, the checker's reason and
+  the no-impact flag, against which an import checks each recorded bound, so a result written
+  under other file rules still imports.
+- A merged finding takes the highest level among its members, and a review set finding names the
+  member that gave it in `level_from`. CI and the exit code of a single review now read the merged
+  findings, as a review set does.
+- The publication readiness result records the bounds it applied in `severity_bounds`, the ones
+  the run's diagnostic set holds. A readiness stored before this change has none and is checked
+  again at the checker's levels. A retry that keeps a diagnostic set an earlier attempt stored with
+  other bounds or none publishes at that set's levels.
+- The model evaluation scorer reports `severity_agreement`: exact and within-one-level agreement
+  between the reported severity and the label's. Labels without a severity are skipped and counted.
+  See [quality evaluation](docs/quality-evaluation.md).
 - `instructions` in `.trestle/config.yaml` now reach both models. An entry whose `paths` globs match
   a changed file the review reads, one that `paths.exclude` does not leave out, is sent with its
   globs and text as `path_instructions`, read from the merge base like the rest of the config, so a

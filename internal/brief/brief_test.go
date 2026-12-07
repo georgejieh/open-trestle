@@ -396,3 +396,16 @@ func TestRenderSaysWhatYouIgnored(t *testing.T) {
 		t.Fatalf("the brief of an ignored finding:\n%s", got)
 	}
 }
+
+// The brief says when the host lowered the checker's level.
+func TestRenderShowsTheSeverityNote(t *testing.T) {
+	lowered := sessionFinding()
+	lowered.SeverityNote = "the host lowered the level from high to medium: the finding is in a test file"
+	got := string(Render(t.Context(), testReview(lowered), testOptions()))
+	if !strings.Contains(got, "\nSeverity: the host lowered the level from high to medium: the finding is in a test file.\n") {
+		t.Fatalf("the brief of a lowered finding:\n%s", got)
+	}
+	if got := string(Render(t.Context(), testReview(sessionFinding()), testOptions())); strings.Contains(got, "Severity: ") {
+		t.Fatalf("the brief of a finding at the checker's level:\n%s", got)
+	}
+}

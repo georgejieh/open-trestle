@@ -236,3 +236,58 @@ func TestFinalSetCarriesVersion9Verification(t *testing.T) {
 		t.Fatalf("final set does not read back: %v", err)
 	}
 }
+
+// A bound records the reported level beside the checker's under a new
+// identity, reads back, and is refused where it would not lower the level.
+func TestSeverityBoundRecordsTheReportedLevel(t *testing.T) {
+	critical := leveledFinding(t, LineSideHead, "calc_test.go", 4, "Unchecked divisor", ReviewSeverityCritical)
+	bounded, err := critical.WithSeverityBound(SeverityBoundTestFiles)
+	if err != nil || bounded.Identity() == critical.Identity() || bounded.ReviewSeverity() != ReviewSeverityCritical || bounded.Severity() != SeverityError ||
+		bounded.ReportedReviewSeverity() != ReviewSeverityMedium || bounded.ReportedSeverity() != SeverityWarning || bounded.SeverityBound() != SeverityBoundTestFiles {
+		t.Fatalf("bounded finding: %v", err)
+	}
+	if note := bounded.SeverityNote(); note != "the host lowered the level from critical to medium: the finding is in a test file" {
+		t.Fatalf("note = %q", note)
+	}
+	if critical.ReportedReviewSeverity() != ReviewSeverityCritical || critical.ReportedSeverity() != SeverityError || critical.SeverityNote() != "" {
+		t.Fatal("an unbounded finding does not report its own level")
+	}
+	high := leveledFinding(t, LineSideHead, "calc.go", 9, "Lost error", ReviewSeverityHigh)
+	set, err := verifiedSetWith(t, bounded, high)
+	if err != nil || set.SchemaVersion() != 9 {
+		t.Fatalf("set: %v", err)
+	}
+	encoded := mustEncodeSet(t, set)
+	if !bytes.Contains(encoded, []byte(`"review_severity":"critical","reported_severity":"medium","severity_bound":"test_files"`)) || bytes.Count(encoded, []byte(`"severity_bound"`)) != 1 {
+		t.Fatalf("encoded=%s", encoded)
+	}
+	parsed, err := ParseSet(encoded)
+	if err != nil || parsed.Identity() != set.Identity() {
+		t.Fatalf("the bound does not read back: %v", err)
+	}
+	for _, finding := range parsed.Findings() {
+		if finding.Identity() == bounded.Identity() && finding.SeverityBound() != SeverityBoundTestFiles {
+			t.Fatal("the bound does not read back")
+		}
+	}
+	for name, tampered := range map[string][]byte{
+		"reported level not the ceiling": bytes.Replace(encoded, []byte(`"reported_severity":"medium"`), []byte(`"reported_severity":"low"`), 1),
+		"no reported level":              bytes.Replace(encoded, []byte(`"reported_severity":"medium",`), nil, 1),
+		"unknown bound":                  bytes.Replace(encoded, []byte(`"severity_bound":"test_files"`), []byte(`"severity_bound":"style"`), 1),
+		"bound the identity omits":       bytes.Replace(encoded, []byte(`"review_severity":"high"`), []byte(`"review_severity":"high","reported_severity":"medium","severity_bound":"test_files"`), 1),
+	} {
+		if _, err := ParseSet(tampered); err == nil {
+			t.Fatalf("%s read back", name)
+		}
+	}
+	medium := leveledFinding(t, LineSideHead, "calc.go", 12, "Slow loop", ReviewSeverityMedium)
+	if _, err := medium.WithSeverityBound(SeverityBoundTestFiles); err == nil {
+		t.Fatal("a bound that does not lower the level was accepted")
+	}
+	if _, err := sidedFinding(t, LineSideHead, "calc.go", 4, "Head issue").WithSeverityBound(SeverityBoundDocumentationFiles); err == nil {
+		t.Fatal("a bound on a finding without a review severity was accepted")
+	}
+	if _, err := bounded.WithSeverityBound(SeverityBoundDocumentationFiles); err == nil {
+		t.Fatal("a second bound was accepted")
+	}
+}

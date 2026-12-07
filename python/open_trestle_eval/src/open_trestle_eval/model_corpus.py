@@ -98,7 +98,7 @@ class ExpectedFinding:
     id: str
     locations: tuple[Location, ...]
     categories: tuple[str, ...]
-    severity_hint: str
+    severity_hint: str | None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -375,7 +375,7 @@ def validate_labels(
             or any(category not in CATEGORIES for category in also)
             or len(set(also)) != len(also)
             or item["category"] in also
-            or item["severity_hint"] not in SEVERITIES
+            or (item["severity_hint"] is not None and item["severity_hint"] not in SEVERITIES)
         ):
             raise CorpusError("invalid expected finding classification")
         _text(item["defect"])

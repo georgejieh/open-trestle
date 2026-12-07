@@ -563,3 +563,32 @@ func TestActionManifestIsWellFormed(t *testing.T) {
 		t.Fatalf("action.yml does not parse or breaks the shell rules: %v", err)
 	}
 }
+
+// A finding whose level the host lowered carries the note as a property.
+func TestModelReviewSARIFCarriesTheSeverityNote(t *testing.T) {
+	report := modelReviewTestReport()
+	report.Findings[2].SeverityNote = &localreview.SeverityNote{From: "high", To: "medium", Reason: string(diagnostics.SeverityBoundTestFiles)}
+	built, err := buildModelReviewSARIF(report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, _ := json.Marshal(built)
+	var log modelSARIF
+	if err := json.Unmarshal(encoded, &log); err != nil {
+		t.Fatal(err)
+	}
+	notes := 0
+	for _, result := range log.Runs[0].Results {
+		note, ok := result.Properties["trestleSeverityNote"].(map[string]any)
+		if !ok {
+			continue
+		}
+		notes++
+		if result.Locations[0].PhysicalLocation.ArtifactLocation.URI != "a.go" || note["from"] != "high" || note["to"] != "medium" || note["reason"] != "test_files" {
+			t.Fatalf("note %v on %+v", note, result)
+		}
+	}
+	if notes != 1 {
+		t.Fatalf("%d results carry a note", notes)
+	}
+}

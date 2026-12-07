@@ -43,6 +43,13 @@ export interface Finding {
   resembles_ignored?: string;
   reviewers?: string[];
   also_reported_as?: string[];
+  // severity_note says that the host changed the checker's level, from what
+  // to what and why; severity is then the host's level. proposed_severity is
+  // the finder's level and severity_reason the checker's reason, model text
+  // that shows as plain text. All are absent in older records.
+  severity_note?: string;
+  proposed_severity?: "critical" | "high" | "medium" | "low";
+  severity_reason?: string;
 }
 
 export interface Regression {

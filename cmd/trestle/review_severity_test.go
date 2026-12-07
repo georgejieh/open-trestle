@@ -101,9 +101,20 @@ func TestDiagnosticSetSARIFNamesTheReviewSeverity(t *testing.T) {
 		want    string
 	}{{plain, "high"}, {critical, "critical"}} {
 		results, _, err := verifiedDiagnosticSARIFResults([]diagnostics.Finding{test.finding})
-		if err != nil || len(results) != 1 || results[0].Level != "error" || results[0].Properties.ReviewSeverity != test.want {
+		if err != nil || len(results) != 1 || results[0].Level != "error" || results[0].Properties.ReviewSeverity != test.want || results[0].Properties.SeverityNote != nil {
 			t.Fatalf("results=%+v err=%v, want %q", results, err, test.want)
 		}
+	}
+	// A level a bound lowered is the one `trestle runs status` reports, with
+	// the note.
+	bounded, err := critical.WithSeverityBound(diagnostics.SeverityBoundNoImpactPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	results, _, err := verifiedDiagnosticSARIFResults([]diagnostics.Finding{bounded})
+	if err != nil || len(results) != 1 || results[0].Level != "warning" || results[0].Properties.ReviewSeverity != "medium" ||
+		results[0].Properties.SeverityNote == nil || *results[0].Properties.SeverityNote != (localreview.SeverityNote{From: "critical", To: "medium", Reason: "no_impact_path"}) {
+		t.Fatalf("bounded results=%+v err=%v", results, err)
 	}
 }
 
@@ -183,5 +194,25 @@ func TestCriticalReachesTheAppThroughTheReport(t *testing.T) {
 	log, err := buildDiagnosticSetSARIF(parsed)
 	if err != nil || len(log.Runs) != 1 || len(log.Runs[0].Results) != 1 || log.Runs[0].Results[0].Level != "error" || log.Runs[0].Results[0].Properties.ReviewSeverity != "critical" {
 		t.Fatalf("SARIF of a version 9 set: %+v %v", log, err)
+	}
+}
+
+// A set merges a correctness finding in a test file, which the host lowered
+// from critical to medium, with a low security finding on the same lines.
+// The merged finding is security, so critical: it blocks CI and fails the
+// findings exit policy.
+func TestSetSecurityMergeBlocksAtItsMergedLevel(t *testing.T) {
+	lowered := severityTestFinding("a", "Seed token is never checked", diagnostics.ReviewSeverityMedium)
+	lowered.Path, lowered.SeverityNote = "seed_test.go", &localreview.SeverityNote{From: "critical", To: "medium", Reason: string(diagnostics.SeverityBoundTestFiles)}
+	security := severityTestFinding("b", "Seed token is never checked", diagnostics.ReviewSeverityLow)
+	security.Path, security.Category = "seed_test.go", "security"
+	merged, duplicates := mergeVerifiedFindings([]string{"general", "security"}, [][]localreview.ReportFinding{{lowered}, {security}})
+	if len(merged) != 1 || duplicates != 1 || merged[0].ReviewSeverity != "critical" || !merged[0].merged.Blocking() {
+		t.Fatalf("merged = %+v", merged)
+	}
+	set := modelReviewSetWire{Status: "findings", CI: "blocked", Complete: true, Findings: merged,
+		Members: []setMemberWire{{RunStatus: "succeeded", reportAvailable: true}, {RunStatus: "succeeded", reportAvailable: true}}}
+	if code := set.exitCode(localreview.ExitPolicyFindings); code != 4 {
+		t.Fatalf("findings exit = %d", code)
 	}
 }

@@ -178,12 +178,12 @@ func (m *rmModelEndpoint) serve(t *testing.T, w http.ResponseWriter, r *http.Req
 	var packet rmModelPacket
 	request, requestErr := provider.NewRequest(provider.CapabilityReviewV1, "application/json", payload)
 	decodeErr := json.Unmarshal(payload, &packet)
-	contextVersion := 16
+	contextVersion := 17
 	if packet.Task == "candidate_generation" {
 		contextVersion = 15
 	}
 	if decodeErr != nil || requestErr != nil || packet.Version != contextVersion {
-		t.Error("model did not receive the v15 generation or the v16 verification context")
+		t.Error("model did not receive the v15 generation or the v17 verification context")
 		http.Error(w, "invalid context", http.StatusBadRequest)
 		return
 	}
@@ -280,11 +280,22 @@ func (m *rmModelEndpoint) serve(t *testing.T, w http.ResponseWriter, r *http.Req
 			if m.mode == "check" {
 				verdict["check"] = map[string]any{"framework": "go_test", "content": "package calc\n"}
 			}
+			// The v3 modes answer with the checker's own level and reason:
+			// medium with a path to impact, or critical without one.
+			switch m.mode {
+			case "v3_impact":
+				verdict["severity"], verdict["severity_reason"], verdict["impact_shown"] = "medium", "Only a caller that passes zero reaches the division.", true
+			case "v3_no_impact":
+				verdict["severity"], verdict["severity_reason"], verdict["impact_shown"] = "critical", "The division panics, but no cited caller passes zero.", false
+			}
 			verdicts = append(verdicts, verdict)
 		}
 		version := 1
-		if m.mode == "check" {
+		switch m.mode {
+		case "check":
 			version = 2
+		case "v3_impact", "v3_no_impact":
+			version = 3
 		}
 		result = map[string]any{"schema_version": version, "verdicts": verdicts}
 		if packet.Task == "finding_discussion" {

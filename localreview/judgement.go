@@ -118,27 +118,29 @@ func judgeResult(result Result, lines changeLines, declarations []semanticimpact
 		}
 	}
 	result.wire.PreExisting, result.wire.UnprovenOrigin, result.wire.Anchors = preExisting, unproven, anchors
-	result.wire.Rank = rankEntries(report.Findings, singleRunOrigin(result.wire), report.Independence)
-	if result.wire.Status == "findings" && len(report.Findings) > 0 && !slices.ContainsFunc(report.Findings, func(finding ReportFinding) bool { return BlocksCI(finding.Severity, finding.PreExisting) }) {
+	groups := rankGroups(report.Findings, singleRunOrigin(result.wire), report.Independence, currentMerge)
+	result.wire.Rank = rankWires(groups)
+	if result.wire.Status == "findings" && len(groups) > 0 && !slices.ContainsFunc(groups, MergedFinding.Blocking) {
 		result.wire.CI = "inconclusive"
 	}
 	return result, nil
 }
 
 // expectedImportedCI is the CI disposition a parsed completed result must
-// carry, re-derived from what the result records: the readiness disposition,
-// except that a version 6 result with verified findings that are all low
-// severity is advisory (inconclusive). The pre-existing class cannot be
+// carry, re-derived from what the result records, given the diagnostic
+// severity of each merged finding (mergedSeverities): the readiness
+// disposition, except that a version 6 result whose merged findings are all
+// low severity is advisory (inconclusive). The pre-existing class cannot be
 // re-derived without the change, so it never relaxes the disposition here,
 // and a result whose disposition it relaxed is refused. Results before
 // version 6 were written before low-severity runs became advisory and keep
 // the readiness disposition.
-func expectedImportedCI(version int, findings []diagnostics.Finding, readinessCI string) string {
-	if version != tokenUsageResultVersion || readinessCI != "blocked" || len(findings) == 0 {
+func expectedImportedCI(version int, severities []diagnostics.Severity, readinessCI string) string {
+	if version != tokenUsageResultVersion || readinessCI != "blocked" || len(severities) == 0 {
 		return readinessCI
 	}
-	for _, finding := range findings {
-		if BlocksCI(finding.Severity(), false) {
+	for _, severity := range severities {
+		if BlocksCI(severity, false) {
 			return readinessCI
 		}
 	}
@@ -152,10 +154,32 @@ func rankEntries(findings []ReportFinding, origin, independence string) []rankWi
 
 // rankEntriesBy is rankEntries by the given merge rule.
 func rankEntriesBy(findings []ReportFinding, origin, independence string, rule mergeRule) []rankWire {
+	return rankWires(rankGroups(findings, origin, independence, rule))
+}
+
+// rankGroups merges and ranks one run's findings by the given merge rule.
+func rankGroups(findings []ReportFinding, origin, independence string, rule mergeRule) []MergedFinding {
 	if len(findings) == 0 {
 		return nil
 	}
-	ranked := RankFindings(deduplicateFindings([]FindingOrigin{{Label: origin, Independence: independence, Findings: findings}}, rule))
+	return RankFindings(deduplicateFindings([]FindingOrigin{{Label: origin, Independence: independence, Findings: findings}}, rule))
+}
+
+// mergedSeverities returns the diagnostic severity of each merged finding,
+// the level that CI and the exit code read.
+func mergedSeverities(groups []MergedFinding) []diagnostics.Severity {
+	severities := make([]diagnostics.Severity, len(groups))
+	for index, group := range groups {
+		severities[index] = group.Finding.Severity
+	}
+	return severities
+}
+
+// rankWires records ranked groups as rank wire entries.
+func rankWires(ranked []MergedFinding) []rankWire {
+	if len(ranked) == 0 {
+		return nil
+	}
 	entries := make([]rankWire, 0, len(ranked))
 	for _, group := range ranked {
 		entry := rankWire{Rank: group.Rank, FindingIdentity: group.Finding.Identity}
@@ -240,7 +264,7 @@ func (report *Report) applyJudgement(wire resultWire, trusted bool) error {
 		group.Finding = *representative
 		if security {
 			// The merged defect keeps the security label (see categoryFamilies).
-			group.Finding.Category = "security"
+			group.relabelSecurity()
 		}
 		covered += 1 + len(entry.Merged)
 		report.Ranked = append(report.Ranked, group)
@@ -252,7 +276,7 @@ func (report *Report) applyJudgement(wire resultWire, trusted bool) error {
 }
 
 func contributorOf(finding ReportFinding, origin string) FindingContributor {
-	return FindingContributor{Origin: origin, Identity: finding.Identity, Severity: finding.Severity, ReviewSeverity: finding.Level(), StartLine: finding.StartLine, EndLine: finding.EndLine, Side: finding.Side, PreExisting: finding.PreExisting, UnprovenOrigin: finding.UnprovenOrigin, Title: finding.Title, Claim: finding.Claim}
+	return FindingContributor{Origin: origin, Identity: finding.Identity, Severity: finding.Severity, ReviewSeverity: finding.Level(), SeverityNote: finding.SeverityNote, StartLine: finding.StartLine, EndLine: finding.EndLine, Side: finding.Side, PreExisting: finding.PreExisting, UnprovenOrigin: finding.UnprovenOrigin, Title: finding.Title, Claim: finding.Claim, noImpactPath: finding.noImpactPath}
 }
 
 // validRecordedJudgement checks a parsed version 6 result's rank,

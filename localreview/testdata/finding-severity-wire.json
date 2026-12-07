@@ -1,0 +1,73 @@
+{
+  "contract": "open-trestle/local-git-model-review-result",
+  "schema_version": 6,
+  "status": "findings",
+  "ci_disposition": "blocked",
+  "run_status": "succeeded",
+  "usage_known": true,
+  "actual_cost_micro_usd": 100,
+  "token_usage": {
+    "known": true,
+    "route_attempts": 2,
+    "input_tokens": 200,
+    "output_tokens": 200,
+    "cached_input_tokens": 0,
+    "generation": {
+      "known": true,
+      "route_attempts": 1,
+      "input_tokens": 100,
+      "output_tokens": 100,
+      "cached_input_tokens": 0
+    },
+    "verification": {
+      "known": true,
+      "route_attempts": 1,
+      "input_tokens": 100,
+      "output_tokens": 100,
+      "cached_input_tokens": 0
+    }
+  },
+  "diagnostics": {
+    "contract": "open-trestle/review-diagnostic-set",
+    "schema_version": 9,
+    "coverage": {
+      "candidate_count": 1,
+      "verified_count": 1,
+      "rejected_count": 0,
+      "inconclusive_count": 0
+    },
+    "findings": [
+      {
+        "identity": "1111111111111111111111111111111111111111111111111111111111111111",
+        "source_identity": "2222222222222222222222222222222222222222222222222222222222222222",
+        "fingerprint": "3333333333333333333333333333333333333333333333333333333333333333",
+        "title": "Zero-valued caller now panics",
+        "message": "Consume passes zero to Changed after removal of the division guard.",
+        "severity": "error",
+        "review_severity": "critical",
+        "reported_severity": "medium",
+        "severity_bound": "no_impact_path",
+        "path": "a.go",
+        "start_line": 2,
+        "end_line": 2,
+        "evidence_ids": [
+          "4444444444444444444444444444444444444444444444444444444444444444"
+        ]
+      }
+    ]
+  },
+  "finding_guidance": [
+    {
+      "finding_identity": "2222222222222222222222222222222222222222222222222222222222222222",
+      "category": "correctness"
+    }
+  ],
+  "finding_severity": [
+    {
+      "finding_identity": "2222222222222222222222222222222222222222222222222222222222222222",
+      "proposed": "high",
+      "reason": "The cited sources show no caller that passes zero.",
+      "no_impact_path": true
+    }
+  ]
+}

@@ -226,7 +226,8 @@ A run with verified findings has the outcome `findings`. A run with none and at 
 - precision, `TP / (TP + FP)`, and recall, `TP / (TP + FN)`;
 - the false-positive rate, which is the share of completed runs of `no_finding` cases with at least one false positive, and the same rate for near misses at their traps;
 - abstention correctness, which is the share of runs on abstention cases that abstained, with the overclaimed and silent runs beside it;
-- outcome agreement, and the mean, range and sample standard deviation across runs of latency, known cost, and known input, output and cached-input tokens.
+- outcome agreement, and severity agreement, which is the share of matched findings whose reported severity equals the label severity and the share within one level of it (labels without a severity are skipped and counted);
+- the mean, range and sample standard deviation across runs of latency, known cost, and known input, output and cached-input tokens.
 
 Ratios are integer numerator and denominator pairs, and `0/0` is not a success. Without an imported adjudication, every number carries `label_status: labels_pending_human_review`, `release_evidence_eligible` is false and `golden_status` is `prohibited_pending_human_review`, as in the deterministic corpus tooling. A report that was written exits 4, never 0.
 

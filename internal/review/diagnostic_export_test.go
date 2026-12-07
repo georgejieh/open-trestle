@@ -157,7 +157,7 @@ func TestMaterializeDiagnosticSetKeepsTheSetAnEarlierAttemptStored(t *testing.T)
 	scope, _ := audit.NewReviewScope("tenant", "repository", "review-run")
 	coverage := exportTestCoverage(t, scope, receipt)
 	checks := []diagnostics.DeterministicCheck{exportTestCheck(t)}
-	earlier, err := exportDiagnosticSet(scope, strings.Repeat("1", 40), receipt, verified, coverage, checks, false)
+	earlier, err := exportDiagnosticSet(scope, strings.Repeat("1", 40), receipt, verified, coverage, checks, unleveledDiagnostics)
 	if err != nil || earlier.SchemaVersion() != 5 || earlier.Findings()[0].RecordsReviewSeverity() {
 		t.Fatalf("earlier=(%d,%v)", earlier.SchemaVersion(), err)
 	}
@@ -171,7 +171,7 @@ func TestMaterializeDiagnosticSetKeepsTheSetAnEarlierAttemptStored(t *testing.T)
 	}
 
 	otherReceipt, otherVerified := verifiedSetFixture(t, "rejected", gateway.RouteIndependenceDistinctProvider)
-	other, err := exportDiagnosticSet(scope, strings.Repeat("1", 40), otherReceipt, otherVerified, exportTestCoverage(t, scope, otherReceipt), checks, false)
+	other, err := exportDiagnosticSet(scope, strings.Repeat("1", 40), otherReceipt, otherVerified, exportTestCoverage(t, scope, otherReceipt), checks, unleveledDiagnostics)
 	if err != nil || other.Identity() == earlier.Identity() {
 		t.Fatalf("other=%v", err)
 	}

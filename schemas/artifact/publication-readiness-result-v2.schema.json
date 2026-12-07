@@ -104,6 +104,26 @@
       "minimum": 0,
       "maximum": 50
     },
+    "severity_bounds": {
+      "description": "The host bound that lowered each verified finding's level for the selection, by verified finding identity. Absent in a result stored before bounds, whose selection reads the checker's levels.",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 16,
+      "propertyNames": {
+        "pattern": "^[0-9a-f]{64}$",
+        "not": {
+          "const": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      },
+      "additionalProperties": {
+        "enum": [
+          "no_impact_path",
+          "test_files",
+          "documentation_files",
+          "generated_or_vendored_files"
+        ]
+      }
+    },
     "content_scan": {
       "oneOf": [
         {

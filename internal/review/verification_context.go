@@ -13,8 +13,8 @@ import (
 )
 
 const (
-	// ModelVerificationBatchSchemaIdentity is the SHA-256 identity of canonical model-verification-batch-v1 JSON Schema.
-	ModelVerificationBatchSchemaIdentity = "687aed00eb76a52b24e8013f062806e23b5a0d875d4982460b93be6c81e1ade4"
+	// ModelVerificationBatchSchemaIdentity is the SHA-256 identity of canonical model-verification-batch-v3 JSON Schema.
+	ModelVerificationBatchSchemaIdentity = "c37967342d0aa494d67e812f17849b9d169d57c597dee85497406b8a37c66867"
 )
 
 var (

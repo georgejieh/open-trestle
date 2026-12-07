@@ -42,8 +42,8 @@ func TestPublishedProtocolSchemasHaveUniqueBoundedObjectContracts(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if count != 114 {
-		t.Fatalf("published schema count=%d, want 114", count)
+	if count != 115 {
+		t.Fatalf("published schema count=%d, want 115", count)
 	}
 	// The protocol contracts page states the same count, so it cannot drift.
 	contracts, err := os.ReadFile(filepath.Join("..", "..", "docs", "protocol-contracts.md"))

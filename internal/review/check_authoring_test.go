@@ -101,13 +101,13 @@ func topLevelKeys(t *testing.T, payload []byte) []string {
 }
 
 // The verification request only judges: it carries no test authoring member,
-// rule or schema, and asks for model-verification-batch-v1. An answer in the
+// rule or schema, and asks for model-verification-batch-v3. An answer in the
 // version 2 shape with a check is still read, and the check is ignored.
 func TestVerificationRequestOnlyJudges(t *testing.T) {
 	verification, _ := checkAuthoringFixture(t)
 	fields := modelContractFields(t, verification.Payload())
 	system, err := TrustedModelRequestInstructions(verification.Payload())
-	if err != nil || system != verificationOutputInstructions || string(fields["schema_version"]) != "16" || string(fields["output_schema_identity"]) != `"`+ModelVerificationBatchSchemaIdentity+`"` {
+	if err != nil || system != verificationOutputInstructions || string(fields["schema_version"]) != "17" || string(fields["output_schema_identity"]) != `"`+ModelVerificationBatchSchemaIdentity+`"` {
 		t.Fatalf("verification contract: %v", err)
 	}
 	for _, absent := range []string{"test_authoring", "check object", checkAuthoringTestSentence, "schema_version 2"} {

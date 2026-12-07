@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"sort"
 	"time"
@@ -142,6 +143,12 @@ type Result struct {
 	verified, rejected, inconclusive, belowThreshold                                                                 uint8
 	inline, summary                                                                                                  int
 	contentScan                                                                                                      review.PublicationContentScanReceipt
+
+	// severityBounds are the host bounds the selection applied, by verified
+	// finding identity: those the run's diagnostic set records. A result
+	// stored before bounds has none, so its selection reads the checker's
+	// levels again.
+	severityBounds map[string]diagnostics.SeverityBound
 }
 
 func (r Result) String() string   { return "publication readiness result" }
@@ -166,19 +173,25 @@ type resultWire struct {
 	Inline                       int             `json:"inline"`
 	SummaryOnly                  int             `json:"summary_only"`
 	ContentScan                  json.RawMessage `json:"content_scan"`
+
+	SeverityBounds map[string]diagnostics.SeverityBound `json:"severity_bounds,omitempty"`
 }
 
-func newResult(artifactID string, verification modelhandler.VerificationResult, readiness review.PublicationReadiness) Result {
-	r := Result{verificationArtifactIdentity: artifactID, verificationResultIdentity: verification.Identity(), publicationPolicyIdentity: readiness.PolicyIdentity(), readinessIdentity: readiness.Identity(), status: readiness.Status(), verified: readiness.VerifiedCount(), rejected: readiness.RejectedCount(), inconclusive: readiness.InconclusiveCount(), belowThreshold: readiness.BelowThresholdCount(), inline: len(readiness.InlineFindings()), summary: readiness.SummaryOnlyCount(), contentScan: readiness.ContentScanReceipt()}
+func newResult(artifactID string, verification modelhandler.VerificationResult, verified review.VerifiedFindingSet, readiness review.PublicationReadiness) Result {
+	r := Result{verificationArtifactIdentity: artifactID, verificationResultIdentity: verification.Identity(), publicationPolicyIdentity: readiness.PolicyIdentity(), readinessIdentity: readiness.Identity(), status: readiness.Status(), verified: readiness.VerifiedCount(), rejected: readiness.RejectedCount(), inconclusive: readiness.InconclusiveCount(), belowThreshold: readiness.BelowThresholdCount(), inline: len(readiness.InlineFindings()), summary: readiness.SummaryOnlyCount(), contentScan: readiness.ContentScanReceipt(), severityBounds: verified.SeverityBounds()}
 	r.identity = deriveResultIdentity(r)
 	return r
 }
 func (r Result) validate(verificationArtifact artifact.Artifact, verification modelhandler.VerificationResult, policy review.PublicationPolicy) error {
-	selection, err := review.SelectPublicationFindings(policy, verification.IndependentReceipt(), verification.VerifiedFindings())
+	verified, err := verification.VerifiedFindings().WithSeverityBounds(r.severityBounds)
 	if err != nil {
 		return ErrInvalidReadinessResult
 	}
-	readiness, err := review.EvaluatePublicationReadiness(policy, verification.IndependentReceipt(), verification.VerifiedFindings(), verification.VerificationContext(), selection, r.contentScan)
+	selection, err := review.SelectPublicationFindings(policy, verification.IndependentReceipt(), verified)
+	if err != nil {
+		return ErrInvalidReadinessResult
+	}
+	readiness, err := review.EvaluatePublicationReadiness(policy, verification.IndependentReceipt(), verified, verification.VerificationContext(), selection, r.contentScan)
 	if err != nil || r.verificationArtifactIdentity != verificationArtifact.Identity() || r.verificationResultIdentity != verification.Identity() || r.publicationPolicyIdentity != policy.Identity() || r.readinessIdentity != readiness.Identity() || r.status != readiness.Status() || r.verified != readiness.VerifiedCount() || r.rejected != readiness.RejectedCount() || r.inconclusive != readiness.InconclusiveCount() || r.belowThreshold != readiness.BelowThresholdCount() || r.inline != len(readiness.InlineFindings()) || r.summary != readiness.SummaryOnlyCount() || r.identity != deriveResultIdentity(r) {
 		return ErrInvalidReadinessResult
 	}
@@ -197,7 +210,7 @@ func toWire(r Result) resultWire {
 		VerificationArtifactIdentity: r.verificationArtifactIdentity, VerificationResultIdentity: r.verificationResultIdentity,
 		PublicationPolicyIdentity: r.publicationPolicyIdentity, ReadinessIdentity: r.readinessIdentity, Status: r.status.String(),
 		Verified: r.verified, Rejected: r.rejected, Inconclusive: r.inconclusive, BelowThreshold: r.belowThreshold,
-		Inline: r.inline, SummaryOnly: r.summary, ContentScan: contentScan}
+		Inline: r.inline, SummaryOnly: r.summary, ContentScan: contentScan, SeverityBounds: r.severityBounds}
 }
 func deriveResultIdentity(r Result) string {
 	wire := toWire(r)
@@ -324,39 +337,57 @@ func (h *ReadinessHandler) Execute(ctx context.Context, request controlplane.Tas
 			return failure(controlplane.RunFailureInvalidInput)
 		}
 	}
-	selection, err := review.SelectPublicationFindings(h.publicationPolicy, verification.IndependentReceipt(), verification.VerifiedFindings())
-	if err != nil {
-		return failure(controlplane.RunFailureInternal)
-	}
-	var contentScan review.PublicationContentScanReceipt
-	if selection.Status() == review.PublicationAdvisoryReady {
-		contentScan, err = h.contentScanner.Scan(ctx, verification.IndependentReceipt(), verification.VerifiedFindings(), verification.VerificationContext(), selection)
+	// selectAndScan selects the findings to publish from a set and scans
+	// them; it returns a failure code when the run cannot go on.
+	selectAndScan := func(verified review.VerifiedFindingSet) (review.PublicationSelection, review.PublicationContentScanReceipt, controlplane.RunFailure) {
+		var contentScan review.PublicationContentScanReceipt
+		selection, err := review.SelectPublicationFindings(h.publicationPolicy, verification.IndependentReceipt(), verified)
 		if err != nil {
-			if ctx.Err() != nil {
-				return failure(controlplane.RunFailureCanceled)
-			}
-			if review.SanitizedEgressFailure(err) == secretscan.FailureResourceLimit {
-				return failure(controlplane.RunFailureResourceLimit)
-			}
-			return failure(controlplane.RunFailurePolicy)
+			return selection, contentScan, controlplane.RunFailureInternal
 		}
-		if contentScan.ScannerAuthorityIdentity() != h.contentScanner.Identity() {
-			return failure(controlplane.RunFailurePolicy)
+		if selection.Status() != review.PublicationAdvisoryReady {
+			return selection, contentScan, 0
 		}
+		contentScan, err = h.contentScanner.Scan(ctx, verification.IndependentReceipt(), verified, verification.VerificationContext(), selection)
+		switch {
+		case err == nil && contentScan.ScannerAuthorityIdentity() == h.contentScanner.Identity():
+			return selection, contentScan, 0
+		case err != nil && ctx.Err() != nil:
+			return selection, contentScan, controlplane.RunFailureCanceled
+		case err != nil && review.SanitizedEgressFailure(err) == secretscan.FailureResourceLimit:
+			return selection, contentScan, controlplane.RunFailureResourceLimit
+		}
+		return selection, contentScan, controlplane.RunFailurePolicy
+	}
+	verified := verification.VerifiedFindings()
+	selection, contentScan, code := selectAndScan(verified)
+	if code != 0 {
+		return failure(code)
 	}
 	if !h.finalOnly {
-		if _, _, err := review.MaterializeDiagnosticSetWithDeterministicChecks(
+		stored, _, err := review.MaterializeDiagnosticSetWithDeterministicChecks(
 			ctx, h.diagnosticStore, request.Plan().Scope(), changeResult.HeadRevision().Digest(),
-			verification.IndependentReceipt(), verification.VerifiedFindings(), verification.VerificationContext().SourceCoverage(), deterministicChecks,
-		); err != nil {
+			verification.IndependentReceipt(), verified, verification.VerificationContext().SourceCoverage(), deterministicChecks,
+		)
+		if err != nil {
 			return failure(diagnosticWriteFailure(ctx, err))
 		}
+		// A retry can keep a set an earlier attempt stored with other bounds;
+		// readiness then selects again at the levels that set holds.
+		if !maps.Equal(stored.SeverityBounds(), verified.SeverityBounds()) {
+			if verified, err = verified.WithSeverityBounds(stored.SeverityBounds()); err != nil {
+				return failure(controlplane.RunFailureInternal)
+			}
+			if selection, contentScan, code = selectAndScan(verified); code != 0 {
+				return failure(code)
+			}
+		}
 	}
-	readiness, err := review.EvaluatePublicationReadiness(h.publicationPolicy, verification.IndependentReceipt(), verification.VerifiedFindings(), verification.VerificationContext(), selection, contentScan)
+	readiness, err := review.EvaluatePublicationReadiness(h.publicationPolicy, verification.IndependentReceipt(), verified, verification.VerificationContext(), selection, contentScan)
 	if err != nil {
 		return failure(controlplane.RunFailureInternal)
 	}
-	result := newResult(verificationArtifact.Identity(), verification, readiness)
+	result := newResult(verificationArtifact.Identity(), verification, verified, readiness)
 	if result.validate(verificationArtifact, verification, h.publicationPolicy) != nil {
 		return failure(controlplane.RunFailureInternal)
 	}

@@ -32,9 +32,13 @@ type encodedVerificationResultWire struct {
 	Outcome           string `json:"outcome"`
 	FinalSeverity     string `json:"final_severity"`
 	Rationale         string `json:"rationale"`
-	Path              string `json:"path"`
-	StartLine         int    `json:"start_line"`
-	EndLine           int    `json:"end_line"`
+	// SeverityReason and NoImpactPath are present only for a verified verdict
+	// of a model-verification-batch-v3 answer.
+	SeverityReason string `json:"severity_reason,omitempty"`
+	NoImpactPath   bool   `json:"no_impact_path,omitempty"`
+	Path           string `json:"path"`
+	StartLine      int    `json:"start_line"`
+	EndLine        int    `json:"end_line"`
 	// Side is "base" for a verdict on a base-line candidate location. It and
 	// any evidence side appear only in schema version 2.
 	Side     string                         `json:"side,omitempty"`
@@ -140,7 +144,7 @@ func parseEncodedVerificationResult(
 		identity: wire.Identity, responseIdentity: responseIdentity,
 		snapshotIdentity: snapshotIdentity, candidateIdentity: wire.CandidateIdentity,
 		outcome: outcome, finalSeverity: Severity(wire.FinalSeverity), rationale: wire.Rationale,
-		sourceRange: sourceRange, evidenceBindings: bindings, side: side,
+		severityReason: wire.SeverityReason, noImpactPath: wire.NoImpactPath, sourceRange: sourceRange, evidenceBindings: bindings, side: side,
 	}
 	if err := result.Validate(); err != nil {
 		return VerificationResult{}, err
@@ -158,7 +162,7 @@ func encodedVerificationBatchWireValue(batch VerificationBatch) encodedVerificat
 		results[index] = encodedVerificationResultWire{
 			Identity: result.Identity(), CandidateIdentity: result.CandidateIdentity(),
 			Outcome: result.Outcome().String(), FinalSeverity: string(result.FinalSeverity()),
-			Rationale: result.Rationale(), Path: result.sourceRange.Path(),
+			Rationale: result.Rationale(), SeverityReason: result.severityReason, NoImpactPath: result.noImpactPath, Path: result.sourceRange.Path(),
 			StartLine: result.sourceRange.StartLine(), EndLine: result.sourceRange.EndLine(),
 			Side: recordedLineSide(result.side), Evidence: encodedEvidenceBindings(result.evidenceBindings),
 		}

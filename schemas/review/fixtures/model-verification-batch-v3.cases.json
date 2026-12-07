@@ -1,0 +1,224 @@
+{
+  "manifest_version": "json-schema-cases-v1",
+  "target_schema": "../model-verification-batch-v3.schema.json",
+  "cases": [
+    {
+      "name": "valid_empty",
+      "expected_valid": true,
+      "instance": {
+        "schema_version": 3,
+        "verdicts": []
+      }
+    },
+    {
+      "name": "valid_verified",
+      "expected_valid": true,
+      "instance": {
+        "schema_version": 3,
+        "verdicts": [
+          {
+            "candidate_id": "c1",
+            "outcome": "verified",
+            "severity": "high",
+            "severity_reason": "The handler in evidence-1 calls this on every request and drops the write error.",
+            "impact_shown": true,
+            "rationale": "The cited control flow confirms the unchecked error.",
+            "evidence_ids": [
+              "evidence-1"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "valid_verified_without_impact_path",
+      "expected_valid": true,
+      "instance": {
+        "schema_version": 3,
+        "verdicts": [
+          {
+            "candidate_id": "c1",
+            "outcome": "verified",
+            "severity": "high",
+            "severity_reason": "The error is dropped, but no cited caller reaches it.",
+            "impact_shown": false,
+            "rationale": "The cited control flow confirms the unchecked error.",
+            "evidence_ids": [
+              "evidence-1"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "valid_rejected",
+      "expected_valid": true,
+      "instance": {
+        "schema_version": 3,
+        "verdicts": [
+          {
+            "candidate_id": "c1",
+            "outcome": "rejected",
+            "severity": "none",
+            "severity_reason": "",
+            "impact_shown": false,
+            "rationale": "The error is returned on the next line.",
+            "evidence_ids": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "invalid_missing_severity_reason",
+      "expected_valid": false,
+      "instance": {
+        "schema_version": 3,
+        "verdicts": [
+          {
+            "candidate_id": "c1",
+            "outcome": "verified",
+            "severity": "high",
+            "impact_shown": true,
+            "rationale": "The cited control flow confirms the unchecked error.",
+            "evidence_ids": [
+              "evidence-1"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "invalid_blank_severity_reason",
+      "expected_valid": false,
+      "instance": {
+        "schema_version": 3,
+        "verdicts": [
+          {
+            "candidate_id": "c1",
+            "outcome": "verified",
+            "severity": "high",
+            "severity_reason": "  ",
+            "impact_shown": true,
+            "rationale": "The cited control flow confirms the unchecked error.",
+            "evidence_ids": [
+              "evidence-1"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "invalid_impact_shown_type",
+      "expected_valid": false,
+      "instance": {
+        "schema_version": 3,
+        "verdicts": [
+          {
+            "candidate_id": "c1",
+            "outcome": "verified",
+            "severity": "high",
+            "severity_reason": "The handler calls this on every request.",
+            "impact_shown": "yes",
+            "rationale": "The cited control flow confirms the unchecked error.",
+            "evidence_ids": [
+              "evidence-1"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "invalid_null_impact_shown",
+      "expected_valid": false,
+      "instance": {
+        "schema_version": 3,
+        "verdicts": [
+          {
+            "candidate_id": "c1",
+            "outcome": "verified",
+            "severity": "high",
+            "severity_reason": "The handler calls this on every request.",
+            "impact_shown": null,
+            "rationale": "The cited control flow confirms the unchecked error.",
+            "evidence_ids": [
+              "evidence-1"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "invalid_null_severity_reason",
+      "expected_valid": false,
+      "instance": {
+        "schema_version": 3,
+        "verdicts": [
+          {
+            "candidate_id": "c1",
+            "outcome": "rejected",
+            "severity": "none",
+            "severity_reason": null,
+            "impact_shown": false,
+            "rationale": "The error is returned on the next line.",
+            "evidence_ids": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "invalid_missing_impact_shown",
+      "expected_valid": false,
+      "instance": {
+        "schema_version": 3,
+        "verdicts": [
+          {
+            "candidate_id": "c1",
+            "outcome": "rejected",
+            "severity": "none",
+            "severity_reason": "",
+            "rationale": "The error is returned on the next line.",
+            "evidence_ids": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "invalid_rejected_with_severity",
+      "expected_valid": false,
+      "instance": {
+        "schema_version": 3,
+        "verdicts": [
+          {
+            "candidate_id": "c1",
+            "outcome": "rejected",
+            "severity": "high",
+            "severity_reason": "",
+            "impact_shown": false,
+            "rationale": "The error is returned on the next line.",
+            "evidence_ids": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "invalid_severity_reason_too_long",
+      "expected_valid": false,
+      "instance": {
+        "schema_version": 3,
+        "verdicts": [
+          {
+            "candidate_id": "c1",
+            "outcome": "verified",
+            "severity": "low",
+            "severity_reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "impact_shown": true,
+            "rationale": "The cited control flow confirms the unchecked error.",
+            "evidence_ids": [
+              "evidence-1"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

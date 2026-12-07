@@ -1,11 +1,16 @@
 package config
 
 import (
+	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
+
+	"github.com/georgejieh/open-trestle/internal/schemacheck"
 )
 
 func readSchemaFixture(t *testing.T, parts ...string) map[string]any {
@@ -38,7 +43,7 @@ func TestVerifiedDiagnosticSetV9SchemaAddsReviewSeverity(t *testing.T) {
 	}
 	items, earlierItems := schemaFixtureMap(t, findings["items"]), schemaFixtureMap(t, earlier["items"])
 	fields, earlierFields := schemaFixtureMap(t, items["properties"]), schemaFixtureMap(t, earlierItems["properties"])
-	if len(fields) != len(earlierFields)+1 || items["additionalProperties"] != false || !slices.Contains(schemaFixtureStrings(t, items["required"]), "review_severity") {
+	if len(fields) != len(earlierFields)+3 || items["additionalProperties"] != false || !slices.Contains(schemaFixtureStrings(t, items["required"]), "review_severity") {
 		t.Fatal("v9 finding fields")
 	}
 	for name, value := range earlierFields {
@@ -50,9 +55,17 @@ func TestVerifiedDiagnosticSetV9SchemaAddsReviewSeverity(t *testing.T) {
 	if !reflect.DeepEqual(level["enum"], []any{"low", "medium", "high", "critical"}) {
 		t.Fatal("v9 review_severity values")
 	}
+	// A bound that lowered the level is optional, and comes with the
+	// reported level.
+	reported, bound := schemaFixtureMap(t, fields["reported_severity"]), schemaFixtureMap(t, fields["severity_bound"])
+	together := schemaFixtureMap(t, items["dependentRequired"])
+	if !reflect.DeepEqual(reported["enum"], []any{"low", "medium"}) || !reflect.DeepEqual(bound["enum"], []any{"no_impact_path", "test_files", "documentation_files", "generated_or_vendored_files"}) ||
+		slices.Contains(schemaFixtureStrings(t, items["required"]), "severity_bound") || !reflect.DeepEqual(together["severity_bound"], []any{"reported_severity"}) || !reflect.DeepEqual(together["reported_severity"], []any{"severity_bound"}) {
+		t.Fatal("v9 reported level and bound")
+	}
 	mapping, ok := items["allOf"].([]any)
-	if !ok || len(mapping) != 3 {
-		t.Fatal("v9 does not bind severity to review_severity")
+	if !ok || len(mapping) != 5 {
+		t.Fatal("v9 does not bind severity to review_severity and the reported level to the bound")
 	}
 	// A low finding may be a hint; no other level allows one.
 	want := map[string][]any{"critical": {"error"}, "high": {"error"}, "medium": {"warning"}, "low": {"information", "hint"}}
@@ -62,7 +75,7 @@ func TestVerifiedDiagnosticSetV9SchemaAddsReviewSeverity(t *testing.T) {
 		}
 		return []any{schema["const"]}
 	}
-	for _, rule := range mapping {
+	for _, rule := range mapping[:3] {
 		branch := schemaFixtureMap(t, rule)
 		levels := values(schemaFixtureMap(t, schemaFixtureMap(t, schemaFixtureMap(t, branch["if"])["properties"])["review_severity"]))
 		severities := values(schemaFixtureMap(t, schemaFixtureMap(t, schemaFixtureMap(t, branch["then"])["properties"])["severity"]))
@@ -76,6 +89,53 @@ func TestVerifiedDiagnosticSetV9SchemaAddsReviewSeverity(t *testing.T) {
 	}
 	if len(want) != 0 {
 		t.Fatalf("levels without a severity: %v", want)
+	}
+}
+
+// A bounded finding reports the bound's ceiling, and keeps the checker's
+// level above it, as diagnostics.Finding requires.
+func TestVerifiedDiagnosticSetV9SchemaTiesTheReportedLevelToTheBound(t *testing.T) {
+	registry, err := schemacheck.Load(filepath.Join("..", "..", "schemas"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	finding := func(severity, review, reported, bound string) []byte {
+		record := map[string]any{
+			"identity": strings.Repeat("1", 64), "source_identity": strings.Repeat("2", 64), "fingerprint": strings.Repeat("3", 64),
+			"title": "Title", "message": "Message", "severity": severity, "review_severity": review,
+			"path": "calc_test.go", "start_line": 1, "end_line": 1, "evidence_ids": []string{"e1"},
+		}
+		if bound != "" {
+			record["reported_severity"], record["severity_bound"] = reported, bound
+		}
+		encoded, err := json.Marshal(record)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return encoded
+	}
+	const items = "urn:open-trestle:schema:diagnostics:set:v9#/properties/findings/items"
+	for _, valid := range [][]byte{
+		finding("error", "high", "", ""),
+		finding("error", "critical", "medium", "no_impact_path"),
+		finding("error", "high", "medium", "test_files"),
+		finding("warning", "medium", "low", "documentation_files"),
+		finding("error", "critical", "low", "generated_or_vendored_files"),
+	} {
+		if err := registry.Validate(items, valid); err != nil {
+			t.Fatalf("%s: %v", valid, err)
+		}
+	}
+	for name, invalid := range map[string][]byte{
+		"raises the level":        finding("warning", "medium", "medium", "test_files"),
+		"raises a low level":      finding("information", "low", "low", "generated_or_vendored_files"),
+		"medium for a low bound":  finding("error", "high", "medium", "documentation_files"),
+		"low for a medium bound":  finding("error", "critical", "low", "no_impact_path"),
+		"bound without the level": bytes.Replace(finding("error", "high", "medium", "test_files"), []byte(`"reported_severity":"medium",`), nil, 1),
+	} {
+		if err := registry.Validate(items, invalid); err == nil {
+			t.Fatalf("%s: accepted %s", name, invalid)
+		}
 	}
 }
 

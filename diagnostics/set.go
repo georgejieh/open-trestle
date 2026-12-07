@@ -127,8 +127,10 @@ type Finding struct {
 	// beside which its base lines were removed; 0 otherwise.
 	headLine uint32
 	// reviewSeverity is the review's own level, or empty for a finding
-	// recorded without one.
+	// recorded without one. severityBound is the bound that lowered it for
+	// reporting, or empty.
 	reviewSeverity ReviewSeverity
+	severityBound  SeverityBound
 }
 
 // NewFinding creates a verified diagnostic on head lines.
@@ -140,22 +142,23 @@ func NewFinding(sourceIdentity, fingerprint, title, message string, severity Sev
 // side. A base-side diagnostic's path and lines name removed base lines; only
 // set versions 8 and 9, and a final set that carries one, can record one.
 func NewFindingOnSide(sourceIdentity, fingerprint, title, message string, severity Severity, sourcePath string, side LineSide, startLine, endLine uint32, evidenceIDs []string) (Finding, error) {
-	return newFinding(sourceIdentity, fingerprint, title, message, severity, "", sourcePath, side, startLine, endLine, 0, evidenceIDs)
+	return newFinding(sourceIdentity, fingerprint, title, message, severity, "", "", sourcePath, side, startLine, endLine, 0, evidenceIDs)
 }
 
 // NewBaseSideFinding creates a verified diagnostic on removed base lines.
 // headLine is the head line beside which they were removed, or 0 when no head
 // line remains beside them, such as for a removed file.
 func NewBaseSideFinding(sourceIdentity, fingerprint, title, message string, severity Severity, sourcePath string, startLine, endLine, headLine uint32, evidenceIDs []string) (Finding, error) {
-	return newFinding(sourceIdentity, fingerprint, title, message, severity, "", sourcePath, LineSideBase, startLine, endLine, headLine, evidenceIDs)
+	return newFinding(sourceIdentity, fingerprint, title, message, severity, "", "", sourcePath, LineSideBase, startLine, endLine, headLine, evidenceIDs)
 }
 
-func newFinding(sourceIdentity, fingerprint, title, message string, severity Severity, reviewSeverity ReviewSeverity, sourcePath string, side LineSide, startLine, endLine, headLine uint32, evidenceIDs []string) (Finding, error) {
+func newFinding(sourceIdentity, fingerprint, title, message string, severity Severity, reviewSeverity ReviewSeverity, bound SeverityBound, sourcePath string, side LineSide, startLine, endLine, headLine uint32, evidenceIDs []string) (Finding, error) {
 	evidence := append([]string(nil), evidenceIDs...)
 	sort.Strings(evidence)
 	validIdentity := validDigest(sourceIdentity) && validDigest(fingerprint)
 	validContent := validText(title, 256) && validText(message, maxDiagnosticTextBytes)
-	validSeverity := severity.String() != "" && (reviewSeverity == "" || reviewSeverity.Allows(severity))
+	validBound := bound == "" || reviewSeverity != "" && bound.Ceiling() != "" && reviewSeverity.Rank() > bound.Ceiling().Rank()
+	validSeverity := severity.String() != "" && (reviewSeverity == "" || reviewSeverity.Allows(severity)) && validBound
 	validLocation := validSeverity && side.String() != "" && validPath(sourcePath) && startLine > 0 && endLine >= startLine && endLine <= maxDiagnosticLine &&
 		headLine <= maxDiagnosticLine && (headLine == 0 || side == LineSideBase)
 	validEvidence := len(evidence) > 0 && len(evidence) <= 16
@@ -169,7 +172,7 @@ func newFinding(sourceIdentity, fingerprint, title, message string, severity Sev
 	}
 	finding := Finding{
 		sourceIdentity: sourceIdentity, fingerprint: fingerprint,
-		title: strings.Clone(title), message: strings.Clone(message), severity: severity, reviewSeverity: reviewSeverity,
+		title: strings.Clone(title), message: strings.Clone(message), severity: severity, reviewSeverity: reviewSeverity, severityBound: bound,
 		path: strings.Clone(sourcePath), startLine: startLine, endLine: endLine, evidenceIDs: evidence, side: side, headLine: headLine,
 	}
 	finding.identity = hashValue(struct {
@@ -182,13 +185,14 @@ func newFinding(sourceIdentity, fingerprint, title, message string, severity Sev
 		StartLine      uint32   `json:"start_line"`
 		EndLine        uint32   `json:"end_line"`
 		Evidence       []string `json:"evidence"`
-		// Side and HeadLine are present only for base lines, and
-		// ReviewSeverity only when recorded, so other diagnostics keep their
-		// historical identities.
+		// Side and HeadLine are present only for base lines, ReviewSeverity
+		// only when recorded and SeverityBound only when a bound lowered it,
+		// so other diagnostics keep their historical identities.
 		Side           string `json:"side,omitempty"`
 		HeadLine       uint32 `json:"head_line,omitempty"`
 		ReviewSeverity string `json:"review_severity,omitempty"`
-	}{sourceIdentity, fingerprint, title, message, severity.String(), sourcePath, startLine, endLine, evidence, recordedSide(side), headLine, string(reviewSeverity)})
+		SeverityBound  string `json:"severity_bound,omitempty"`
+	}{sourceIdentity, fingerprint, title, message, severity.String(), sourcePath, startLine, endLine, evidence, recordedSide(side), headLine, string(reviewSeverity), string(bound)})
 	return finding, nil
 }
 func (f Finding) Identity() string       { return f.identity }
@@ -210,7 +214,7 @@ func (f Finding) Side() LineSide { return f.side }
 func (f Finding) HeadLine() uint32      { return f.headLine }
 func (f Finding) EvidenceIDs() []string { return append([]string(nil), f.evidenceIDs...) }
 func (f Finding) Validate() error {
-	rebuilt, err := newFinding(f.sourceIdentity, f.fingerprint, f.title, f.message, f.severity, f.reviewSeverity, f.path, f.side, f.startLine, f.endLine, f.headLine, f.evidenceIDs)
+	rebuilt, err := newFinding(f.sourceIdentity, f.fingerprint, f.title, f.message, f.severity, f.reviewSeverity, f.severityBound, f.path, f.side, f.startLine, f.endLine, f.headLine, f.evidenceIDs)
 	if err != nil {
 		return err
 	}
@@ -495,11 +499,15 @@ type findingRecord struct {
 	Message        string `json:"message"`
 	Severity       string `json:"severity"`
 	// ReviewSeverity is the review's own level, present on every finding of
-	// version 9 and on none of an earlier version.
-	ReviewSeverity string `json:"review_severity,omitempty"`
-	Path           string `json:"path"`
-	StartLine      uint32 `json:"start_line"`
-	EndLine        uint32 `json:"end_line"`
+	// version 9 and on none of an earlier version. ReportedSeverity and
+	// SeverityBound are present together, only in version 9, when a bound
+	// lowered that level: the reported level and the bound.
+	ReviewSeverity   string `json:"review_severity,omitempty"`
+	ReportedSeverity string `json:"reported_severity,omitempty"`
+	SeverityBound    string `json:"severity_bound,omitempty"`
+	Path             string `json:"path"`
+	StartLine        uint32 `json:"start_line"`
+	EndLine          uint32 `json:"end_line"`
 	// Side is "base" only in versions 8 and 9, for a finding on removed base
 	// lines, and HeadLine is then the head line of its deletion point, if any.
 	Side        string   `json:"side,omitempty"`
@@ -735,7 +743,8 @@ func parseSetContents(tenantID, repositoryID, reviewRunID string, records []find
 		if value.ReviewSeverity != "" && !known {
 			return audit.ReviewScope{}, nil, ErrInvalidFinding
 		}
-		finding, createErr := newFinding(value.SourceIdentity, value.Fingerprint, value.Title, value.Message, severity, level, value.Path, side, value.StartLine, value.EndLine, value.HeadLine, value.EvidenceIDs)
+		// The encoding check refuses a reported level that is not the bound's.
+		finding, createErr := newFinding(value.SourceIdentity, value.Fingerprint, value.Title, value.Message, severity, level, SeverityBound(value.SeverityBound), value.Path, side, value.StartLine, value.EndLine, value.HeadLine, value.EvidenceIDs)
 		if createErr != nil {
 			return audit.ReviewScope{}, nil, createErr
 		}
@@ -757,7 +766,11 @@ func setToFindingRecords(set Set) []findingRecord {
 		findings[index] = findingRecord{
 			Identity: value.identity, SourceIdentity: value.sourceIdentity, Fingerprint: value.fingerprint,
 			Title: value.title, Message: value.message, Severity: value.severity.String(), ReviewSeverity: string(value.reviewSeverity), Path: value.path,
-			StartLine: value.startLine, EndLine: value.endLine, Side: recordedSide(value.side), HeadLine: value.headLine, EvidenceIDs: value.EvidenceIDs(),
+			SeverityBound: string(value.severityBound),
+			StartLine:     value.startLine, EndLine: value.endLine, Side: recordedSide(value.side), HeadLine: value.headLine, EvidenceIDs: value.EvidenceIDs(),
+		}
+		if value.severityBound != "" {
+			findings[index].ReportedSeverity = string(value.severityBound.Ceiling())
 		}
 	}
 	return findings

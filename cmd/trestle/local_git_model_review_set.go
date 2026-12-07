@@ -361,6 +361,12 @@ type setContributorWire struct {
 	Side string `json:"side,omitempty"`
 }
 
+// setLevelFromWire names one contributor of a merged finding.
+type setLevelFromWire struct {
+	Member          string `json:"member"`
+	FindingIdentity string `json:"finding_identity"`
+}
+
 type setFindingWire struct {
 	FindingIdentity string `json:"finding_identity"`
 	Title           string `json:"title"`
@@ -394,6 +400,12 @@ type setFindingWire struct {
 	// same_declaration or same_lines), in contributor order; omitted when
 	// nothing was merged.
 	Merged []setMergedWire `json:"merged,omitempty"`
+	// LevelFrom names the contributor whose verified level the finding
+	// reports, the highest among them (localreview.MergedFinding.LevelSource).
+	// SeverityNote is set when the host changed that contributor's level
+	// from the checker's.
+	LevelFrom    setLevelFromWire          `json:"level_from"`
+	SeverityNote *localreview.SeverityNote `json:"severity_note,omitempty"`
 	// Ignored is set when the finding matches a finding you ignored, for
 	// IgnoreReason. Such a finding never blocks CI. ResemblesIgnored is the
 	// key of a finding you ignored that this one resembles without meeting
@@ -961,6 +973,8 @@ func mergeVerifiedFindingsWithIndependence(labels, independence []string, findin
 	for _, group := range ranked {
 		value := setFindingFromReport(group.Finding)
 		value.Rank, value.PreExisting, value.UnprovenOrigin, value.merged = group.Rank, group.PreExisting(), group.UnprovenOrigin(), group
+		source := group.LevelSource()
+		value.LevelFrom = setLevelFromWire{Member: source.Origin, FindingIdentity: source.Identity}
 		value.Contributors = make([]setContributorWire, 0, len(group.Contributors))
 		for _, contributor := range group.Contributors {
 			value.Contributors = append(value.Contributors, setContributorWire{Member: contributor.Origin, FindingIdentity: contributor.Identity, Severity: contributor.Severity.String(), ReviewSeverity: string(contributor.Level()), StartLine: contributor.StartLine, EndLine: contributor.EndLine, Side: recordedSetSide(contributor.Side)})
@@ -986,7 +1000,7 @@ func setFindingFromReport(finding localreview.ReportFinding) setFindingWire {
 		FindingIdentity: finding.Identity, Title: finding.Title, Claim: finding.Claim, Severity: finding.Severity.String(), ReviewSeverity: string(finding.Level()), Path: finding.Path,
 		StartLine: finding.StartLine, EndLine: finding.EndLine, Side: recordedSetSide(finding.Side), HeadLine: finding.HeadLine,
 		Category: finding.Category, Fix: finding.Fix,
-		EvidenceIDs: append([]string{}, finding.EvidenceIDs...), report: finding,
+		EvidenceIDs: append([]string{}, finding.EvidenceIDs...), SeverityNote: finding.SeverityNote, report: finding,
 	}
 	if value.Fix != "" {
 		value.FixAuthority = localreview.FixAuthority

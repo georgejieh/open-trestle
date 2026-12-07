@@ -57,10 +57,10 @@ func LoadProtectedFeedbackReview(ctx context.Context, path, tenant, repositoryID
 	}
 	// A version 6 result may also carry the review's recorded judgement (rank,
 	// pre_existing and declaration_anchors), its walkthrough, its check
-	// regressions, its model-written checks and its dependency advisories.
-	// The feedback review does not use them; they appear only beside
-	// token_usage.
-	for _, key := range []string{"rank", "pre_existing", "declaration_anchors", "walkthrough", "check_regressions", "model_written_checks", "dependency_advisories"} {
+	// regressions, its model-written checks, its dependency advisories and
+	// its finding severity records. The feedback review does not use them;
+	// they appear only beside token_usage.
+	for _, key := range []string{"rank", "pre_existing", "declaration_anchors", "walkthrough", "check_regressions", "model_written_checks", "dependency_advisories", "finding_severity"} {
 		if _, ok := fields[key]; ok {
 			if !counted {
 				return fail()

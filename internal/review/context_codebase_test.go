@@ -114,7 +114,7 @@ func TestCodebaseOpensTheContextAndReachesTheVerifierUnchanged(t *testing.T) {
 	if err != nil || !bytes.Equal(reconstructed.Payload(), request.Payload()) {
 		t.Fatalf("packet and durable verifier constructors disagree: %v", err)
 	}
-	if !bytes.HasPrefix(request.Payload(), []byte(`{"contract":"open-trestle/verification-context-packet","schema_version":16,"codebase":`+want+`,"task":`)) {
+	if !bytes.HasPrefix(request.Payload(), []byte(`{"contract":"open-trestle/verification-context-packet","schema_version":17,"codebase":`+want+`,"task":`)) {
 		t.Fatalf("the verifier does not receive the codebase facts first and unchanged: %.200s", request.Payload())
 	}
 	verifierSystem, err := TrustedModelRequestInstructions(request.Payload())

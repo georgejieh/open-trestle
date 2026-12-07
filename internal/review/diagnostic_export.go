@@ -10,9 +10,9 @@ import (
 )
 
 // MaterializeDiagnosticSetWithDeterministicChecks exports and idempotently
-// persists version 5 or 9 diagnostics. When the run's slot already holds the
-// version 5 or 8 set that the same evidence exports without review severities,
-// which an earlier attempt of the run stored, that set is kept and returned.
+// persists version 5 or 9 diagnostics. When the run's slot already holds a set
+// an earlier attempt of the run stored from the same evidence (earlierAttempt),
+// that set is kept and returned.
 func MaterializeDiagnosticSetWithDeterministicChecks(
 	ctx context.Context,
 	store diagnostics.Store,
@@ -35,9 +35,7 @@ func MaterializeDiagnosticSetWithDeterministicChecks(
 	}
 	created, err := store.PutDiagnosticSet(ctx, exported)
 	if errors.Is(err, diagnostics.ErrSetConflict) && exported.SchemaVersion() == 9 {
-		unleveled, exportErr := exportDiagnosticSet(scope, headRevision, receipt, set, coverage, checks, false)
-		stored, getErr := store.GetDiagnosticSet(ctx, scope)
-		if exportErr == nil && getErr == nil && stored.Identity() == unleveled.Identity() {
+		if stored, getErr := store.GetDiagnosticSet(ctx, scope); getErr == nil && earlierAttempt(stored, scope, headRevision, receipt, set, coverage, checks) {
 			return stored, false, nil
 		}
 	}
@@ -47,17 +45,47 @@ func MaterializeDiagnosticSetWithDeterministicChecks(
 	return exported, created, nil
 }
 
-// ExportDiagnosticSetWithDeterministicChecks adds exact content-free checks to
-// the verified diagnostics: version 9, whose findings record the review's own
-// severity, or version 5 when there is no verified finding.
-func ExportDiagnosticSetWithDeterministicChecks(scope audit.ReviewScope, headRevision string, receipt IndependentVerificationReceipt, set VerifiedFindingSet, coverage ContextSourceCoverage, checks []diagnostics.DeterministicCheck) (diagnostics.Set, error) {
-	return exportDiagnosticSet(scope, headRevision, receipt, set, coverage, checks, true)
+// earlierAttempt reports a stored set an earlier attempt of the run exported
+// from the same evidence: without review severities (version 5 or 8), or with
+// other bounds or none, as file rules of another version give.
+func earlierAttempt(stored diagnostics.Set, scope audit.ReviewScope, headRevision string, receipt IndependentVerificationReceipt, set VerifiedFindingSet, coverage ContextSourceCoverage, checks []diagnostics.DeterministicCheck) bool {
+	unleveled, err := exportDiagnosticSet(scope, headRevision, receipt, set, coverage, checks, unleveledDiagnostics)
+	if err == nil && unleveled.Identity() == stored.Identity() {
+		return true
+	}
+	rebound, err := set.WithSeverityBounds(stored.SeverityBounds())
+	if err != nil {
+		return false
+	}
+	leveled, err := exportDiagnosticSet(scope, headRevision, receipt, rebound, coverage, checks, boundedDiagnostics)
+	return err == nil && leveled.Identity() == stored.Identity()
 }
 
-// exportDiagnosticSet exports the set, with the findings' review severities
-// when leveled, which selects version 9, and otherwise as version 5 or 8.
-func exportDiagnosticSet(scope audit.ReviewScope, headRevision string, receipt IndependentVerificationReceipt, set VerifiedFindingSet, coverage ContextSourceCoverage, checks []diagnostics.DeterministicCheck, leveled bool) (diagnostics.Set, error) {
-	findings, summaries, err := exportDiagnosticFindingsWithOmissions(scope, receipt, set, coverage, leveled)
+// ExportDiagnosticSetWithDeterministicChecks adds exact content-free checks to
+// the verified diagnostics: version 9, whose findings record the review's own
+// severity and, where a bound lowered it, the level the host reports
+// (VerifiedFinding.ReportedSeverity), or version 5 when there is no verified
+// finding.
+func ExportDiagnosticSetWithDeterministicChecks(scope audit.ReviewScope, headRevision string, receipt IndependentVerificationReceipt, set VerifiedFindingSet, coverage ContextSourceCoverage, checks []diagnostics.DeterministicCheck) (diagnostics.Set, error) {
+	return exportDiagnosticSet(scope, headRevision, receipt, set, coverage, checks, boundedDiagnostics)
+}
+
+// diagnosticForm is what an exported finding records beyond its diagnostic
+// severity. Only boundedDiagnostics is exported now; an earlier attempt of a
+// run may have stored unleveledDiagnostics.
+type diagnosticForm int
+
+const (
+	// unleveledDiagnostics records nothing more: version 5 or 8.
+	unleveledDiagnostics diagnosticForm = iota
+	// boundedDiagnostics is version 9: the review severity, and the bound
+	// that lowered a level.
+	boundedDiagnostics
+)
+
+// exportDiagnosticSet exports the set in the given form.
+func exportDiagnosticSet(scope audit.ReviewScope, headRevision string, receipt IndependentVerificationReceipt, set VerifiedFindingSet, coverage ContextSourceCoverage, checks []diagnostics.DeterministicCheck, form diagnosticForm) (diagnostics.Set, error) {
+	findings, summaries, err := exportDiagnosticFindingsWithOmissions(scope, receipt, set, coverage, form)
 	if err != nil {
 		return diagnostics.Set{}, err
 	}
@@ -66,8 +94,8 @@ func exportDiagnosticSet(scope audit.ReviewScope, headRevision string, receipt I
 
 // exportDiagnosticFindingsWithOmissions exports verified findings and the
 // exact aggregate omission reasons of a coverage bound to the same receipt.
-func exportDiagnosticFindingsWithOmissions(scope audit.ReviewScope, receipt IndependentVerificationReceipt, set VerifiedFindingSet, coverage ContextSourceCoverage, leveled bool) ([]diagnostics.Finding, []diagnostics.OmissionSummary, error) {
-	findings, err := exportDiagnosticFindings(scope, receipt, set, leveled)
+func exportDiagnosticFindingsWithOmissions(scope audit.ReviewScope, receipt IndependentVerificationReceipt, set VerifiedFindingSet, coverage ContextSourceCoverage, form diagnosticForm) ([]diagnostics.Finding, []diagnostics.OmissionSummary, error) {
+	findings, err := exportDiagnosticFindings(scope, receipt, set, form)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -113,7 +141,7 @@ func diagnosticOmissionReason(value ContextSourceOmissionCategory) (diagnostics.
 	}
 }
 
-func exportDiagnosticFindings(scope audit.ReviewScope, receipt IndependentVerificationReceipt, set VerifiedFindingSet, leveled bool) ([]diagnostics.Finding, error) {
+func exportDiagnosticFindings(scope audit.ReviewScope, receipt IndependentVerificationReceipt, set VerifiedFindingSet, form diagnosticForm) ([]diagnostics.Finding, error) {
 	if scope.Validate() != nil || receipt.Validate() != nil || set.Validate() != nil || receipt.ReviewScopeIdentity() != scope.Identity() || set.IndependentReceiptIdentity() != receipt.Identity() || set.SnapshotIdentity() != receipt.SnapshotIdentity() {
 		return nil, ErrVerifiedFindingBindingMismatch
 	}
@@ -125,8 +153,11 @@ func exportDiagnosticFindings(scope audit.ReviewScope, receipt IndependentVerifi
 		if finding.Side() == LineSideBase {
 			value, err = diagnostics.NewBaseSideFinding(finding.Identity(), finding.Fingerprint(), finding.Title(), finding.Claim(), diagnosticSeverity(finding.Severity()), sourceRange.Path(), uint32(sourceRange.StartLine()), uint32(sourceRange.EndLine()), uint32(finding.HeadLine()), finding.EvidenceIDs())
 		}
-		if err == nil && leveled {
+		if err == nil && form == boundedDiagnostics {
 			value, err = value.WithReviewSeverity(diagnostics.ReviewSeverity(finding.Severity()))
+		}
+		if _, bound := finding.ReportedSeverity(); err == nil && form == boundedDiagnostics && bound != "" {
+			value, err = value.WithSeverityBound(bound)
 		}
 		if err != nil {
 			return nil, err

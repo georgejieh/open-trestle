@@ -132,6 +132,11 @@ export interface RunProgress {
 }
 export type DiagnosticSeverity = "error" | "warning" | "information" | "hint";
 export type ReviewSeverity = "critical" | "high" | "medium" | "low";
+export type SeverityBound =
+  | "no_impact_path"
+  | "test_files"
+  | "documentation_files"
+  | "generated_or_vendored_files";
 export interface Diagnostic {
   identity: string;
   source_identity: string;
@@ -141,6 +146,9 @@ export interface Diagnostic {
   severity: DiagnosticSeverity;
   /** Present only in verified set v9: the review's own severity. */
   review_severity?: ReviewSeverity;
+  /** Present together, only in v9, when a host bound lowered the level. */
+  reported_severity?: "medium" | "low";
+  severity_bound?: SeverityBound;
   path: string;
   start_line: number;
   end_line: number;

@@ -416,6 +416,9 @@ func FindingText(group MergedFinding, contributors []string, key string) string 
 	if finding.Category != "" {
 		fmt.Fprintf(&buffer, "category: %s\n", finding.Category)
 	}
+	if note := SeverityNoteText(finding.SeverityNote); note != "" {
+		fmt.Fprintf(&buffer, "severity note: %s\n", note)
+	}
 	if finding.Fix != "" {
 		// Fix text is unverified model guidance; it is printed, never applied.
 		fmt.Fprintf(&buffer, "fix: %s\n", finding.Fix)
@@ -661,6 +664,9 @@ func findingMarkdown(group MergedFinding, contributors []string, key string) str
 	}
 	buffer.WriteString(")\n")
 	fmt.Fprintf(&buffer, "   %s\n", MarkdownText(finding.Claim))
+	if note := SeverityNoteText(finding.SeverityNote); note != "" {
+		fmt.Fprintf(&buffer, "   Severity: %s.\n", MarkdownText(note))
+	}
 	if finding.Fix != "" {
 		fmt.Fprintf(&buffer, "   Fix (unverified model guidance): %s\n", MarkdownText(finding.Fix))
 	}

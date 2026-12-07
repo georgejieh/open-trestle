@@ -67,7 +67,7 @@ var verifiedFindingStringFieldClasses = map[string]verifiedFindingStringFieldCla
 	"independentReceiptIdentity": verifiedFindingIdentityField, "snapshotIdentity": verifiedFindingIdentityField,
 	"candidateIdentity": verifiedFindingIdentityField, "verificationIdentity": verifiedFindingIdentityField,
 	"title": verifiedFindingPublishableField, "claim": verifiedFindingPublishableField, "severity": verifiedFindingStructuredField,
-	"category": verifiedFindingStructuredField, "fix": verifiedFindingLocalOnlyField,
+	"category": verifiedFindingStructuredField, "bound": verifiedFindingStructuredField, "fix": verifiedFindingLocalOnlyField,
 }
 
 func validateVerifiedFindingStringFieldFreeze() error {
@@ -158,7 +158,8 @@ func publishableFindings(findings []VerifiedFinding) ([]PublishableFinding, erro
 			return nil, ErrUnclassifiedPublishableField
 		}
 		source := finding.SourceRange()
-		values[index] = PublishableFinding{findingIdentity: finding.Identity(), title: finding.Title(), claim: finding.Claim(), path: source.Path(), severity: finding.Severity(), startLine: source.StartLine(), endLine: source.EndLine(), side: finding.Side()}
+		level, _ := finding.ReportedSeverity()
+		values[index] = PublishableFinding{findingIdentity: finding.Identity(), title: finding.Title(), claim: finding.Claim(), path: source.Path(), severity: level, startLine: source.StartLine(), endLine: source.EndLine(), side: finding.Side()}
 	}
 	return values, nil
 }

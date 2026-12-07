@@ -33,17 +33,33 @@ import type {
   RunTask,
   ReviewSeverity,
   RuntimeStatus,
+  SeverityBound,
   Scope,
 } from "./types";
 import "./styles.css";
 
-// reviewLevel is a verified finding's review severity: the recorded one, or
-// for a set before version 9 the one its diagnostic severity gives.
+// reviewLevel is the level a verified finding is reported at: the one a host
+// bound lowered it to, the recorded one, or for a set before version 9 the
+// one its diagnostic severity gives.
 function reviewLevel(finding: Diagnostic): ReviewSeverity {
+  if (finding.reported_severity) return finding.reported_severity;
   if (finding.review_severity) return finding.review_severity;
   if (finding.severity === "error") return "high";
   return finding.severity === "warning" ? "medium" : "low";
 }
+
+// reportedSeverity is the diagnostic severity of the reported level.
+function reportedSeverity(finding: Diagnostic): Diagnostic["severity"] {
+  if (finding.reported_severity === "medium") return "warning";
+  if (finding.reported_severity === "low") return "information";
+  return finding.severity;
+}
+const severityBoundText: Record<SeverityBound, string> = {
+  no_impact_path: "the checker showed no path to impact",
+  test_files: "the finding is in a test file",
+  documentation_files: "the finding is in a documentation file",
+  generated_or_vendored_files: "the finding is in a generated or vendored file",
+};
 
 type View = "overview" | "tasks" | "findings" | "runtime";
 const refusalReasonLabels: Record<string, string> = {
@@ -834,14 +850,13 @@ function Finding({
   deterministic?: boolean;
 }) {
   const level = deterministic ? finding.severity : reviewLevel(finding);
+  const severity = deterministic ? finding.severity : reportedSeverity(finding);
   return (
-    <li className={`finding-row severity-edge-${finding.severity}`}>
+    <li className={`finding-row severity-edge-${severity}`}>
       <div
-        className={`severity severity-${finding.severity}${level === "critical" ? " severity-critical" : ""}`}
+        className={`severity severity-${severity}${level === "critical" ? " severity-critical" : ""}`}
       >
-        <StatusIcon
-          value={finding.severity === "error" ? "failed" : "incomplete"}
-        />
+        <StatusIcon value={severity === "error" ? "failed" : "incomplete"} />
         <span>
           {level}
           {deterministic && " · deterministic"}
@@ -850,6 +865,11 @@ function Finding({
       <div className="finding-body">
         <h2>{finding.title}</h2>
         <p>{finding.message}</p>
+        {!deterministic && finding.severity_bound && (
+          <p className="finding-severity-note">
+            {`Severity: the host lowered the level from ${finding.review_severity} to ${finding.reported_severity}: ${severityBoundText[finding.severity_bound]}.`}
+          </p>
+        )}
         <div className="finding-meta">
           <span>
             {finding.side === "base"

@@ -585,6 +585,23 @@ func (a *app) detailBox(width, height int, more []string) string {
 	return a.box(title, note, shown, width, height, false)
 }
 
+// severityText says how a finding got its level: the host's note when it
+// changed the checker's level, the checker's reason and the finder's
+// proposal when it differs; "" when the record holds none of them.
+func severityText(finding reviewapp.Finding) string {
+	var parts []string
+	if finding.SeverityNote != "" {
+		parts = append(parts, strings.ToUpper(finding.SeverityNote[:1])+finding.SeverityNote[1:]+".")
+	}
+	if finding.SeverityReason != "" {
+		parts = append(parts, "Reason the checker gave for its level: "+finding.SeverityReason)
+	}
+	if finding.ProposedSeverity != "" && finding.ProposedSeverity != finding.Severity {
+		parts = append(parts, "The finder proposed "+finding.ProposedSeverity+".")
+	}
+	return strings.Join(parts, " ")
+}
+
 func (a *app) detailLines(width int) []string {
 	finding, ok := a.selected()
 	if !ok {
@@ -621,6 +638,9 @@ func (a *app) detailLines(width int) []string {
 		lines = append(lines, a.paragraph("Ignored by you: "+finding.IgnoreReason+". It never blocks CI; press i to reopen it.", a.theme.muted, width)...)
 	} else if finding.ResemblesIgnored != "" {
 		lines = append(lines, a.paragraph("Resembles the ignored finding "+finding.ResemblesIgnored+", but not closely enough for the ignore to hold, so it is reported.", a.theme.muted, width)...)
+	}
+	if text := severityText(finding); text != "" {
+		lines = append(lines, a.paragraph(text, a.theme.muted, width)...)
 	}
 	lines = append(append(lines, ""), a.paragraph(finding.Claim, a.theme.text, width)...)
 	lines = append(append(lines, ""), a.codeLines(finding, width)...)

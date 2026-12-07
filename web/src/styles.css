@@ -1156,6 +1156,10 @@ main[tabindex="-1"]:focus {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.finding-body .finding-severity-note {
+  margin-top: 8px;
+  color: var(--muted);
+}
 .finding-meta {
   display: flex;
   flex-wrap: wrap;
