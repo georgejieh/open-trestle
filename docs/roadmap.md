@@ -30,8 +30,10 @@ they are in the pre-release.
   [commands](commands.md#uncommitted-changes).
 - **Review config.** `.trestle/config.yaml` is read from the merge base.
   `review.strictness` and `--strictness` set which findings the output lists.
-  `paths.exclude`, `instructions` and `intent.linked_issues` are checked but not
-  applied yet, and a config that lists `checks` stops the review. See
+  `paths.exclude` leaves changed files out of the review, except protected
+  files such as CI configuration and dependency manifests, and the result lists
+  what was left out. `instructions` and `intent.linked_issues` are checked but
+  not applied yet, and a config that lists `checks` stops the review. See
   [the review config](config.md).
 - **Brief and discussion.** `trestle brief` prints a saved review as Markdown for
   a coding agent, and `trestle discuss` asks the checker about a finding. See
