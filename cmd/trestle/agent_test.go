@@ -3,7 +3,9 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -100,6 +102,41 @@ func TestAgentInstallNeverReplacesADifferentFile(t *testing.T) {
 	}
 	if !strings.Contains(out, "exists with other content") || !strings.Contains(out, initDisplayPath(path+".new")) {
 		t.Fatalf("the output does not say where the text went:\n%s", out)
+	}
+}
+
+func TestAgentInstallNeverReplacesAnExistingNewFile(t *testing.T) {
+	home, _ := agentFixture(t)
+	path := filepath.Join(home, ".claude", "skills", "open-trestle-review", "SKILL.md")
+	agentWrite(t, path, "my own skill\n")
+	agentWrite(t, path+".new", "my pending edits\n")
+	code, out, errOut := runAgentWith("y\n", "install", "claude", "--yes")
+	if code != 1 || agentRead(t, path) != "my own skill\n" || agentRead(t, path+".new") != "my pending edits\n" {
+		t.Fatalf("exit=%d stdout=%q stderr=%q", code, out, errOut)
+	}
+	if !strings.Contains(errOut, "both exist with other content") || !strings.Contains(errOut, "Nothing was written.") {
+		t.Fatalf("the error does not say why nothing was written:\n%s", errOut)
+	}
+}
+
+func TestAgentInstallTwiceBesideADifferentFileChangesNothing(t *testing.T) {
+	home, _ := agentFixture(t)
+	path := filepath.Join(home, ".claude", "skills", "open-trestle-review", "SKILL.md")
+	agentWrite(t, path, "my own skill\n")
+	want, _ := agentskill.Text("claude")
+	for range 2 {
+		code, out, errOut := runAgentWith("", "install", "claude", "--yes")
+		if code != 0 || errOut != "" || agentRead(t, path) != "my own skill\n" || agentRead(t, path+".new") != want {
+			t.Fatalf("exit=%d stdout=%q stderr=%q", code, out, errOut)
+		}
+	}
+}
+
+func TestWriteAgentFileNeverReplaces(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "SKILL.md")
+	agentWrite(t, path, "already here\n")
+	if err := writeAgentFile(path, "new text\n"); !errors.Is(err, fs.ErrExist) || agentRead(t, path) != "already here\n" {
+		t.Fatalf("err=%v content=%q", err, agentRead(t, path))
 	}
 }
 
