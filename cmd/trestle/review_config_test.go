@@ -295,7 +295,7 @@ func TestConfigCheckPrintsTheConfigAsUnderstood(t *testing.T) {
 	if code != 0 || stderr != "" || stdout != "There is no .trestle/config.yaml, so reviews use the defaults.\nReviews of this branch read the version at "+mergeBase+" (merge base with main), the same as your working copy.\n" {
 		t.Fatalf("no config: exit=%d\n%s\n%s", code, stdout, stderr)
 	}
-	config := "version: 1\nreview:\n  strictness: all\npaths:\n  exclude:\n    - \"docs/**\"\n    - \"**/*.snap\"\ninstructions:\n  - paths: [\"internal/api/**\"]\n    text: Read the tenant first.\nintent:\n  linked_issues: off\n"
+	config := "version: 1\nreview:\n  strictness: all\npaths:\n  exclude:\n    - \"docs/**\"\n    - \"**/*.snap\"\ninstructions:\n  - paths: [\"internal/api/**\"]\n    text: Read the tenant first.\n  - paths: [\"docs/**\"]\n    text: Docs.\nintent:\n  linked_issues: off\n"
 	writeRepoFiles(t, checkout, map[string]string{".trestle/config.yaml": config})
 	code, stdout, stderr = runConfigCheckCommand(t, checkout)
 	for _, want := range []string{
@@ -303,10 +303,11 @@ func TestConfigCheckPrintsTheConfigAsUnderstood(t *testing.T) {
 		"review.strictness: all\n",
 		"Changed files of this branch: 3.\n",
 		"paths.exclude:\n  docs/**; matches 1 changed file: docs/guide.md\n  **/*.snap; matches no changed file\n",
-		"instructions:\n  line 9, 22 bytes of text, for internal/api/**; matches 1 changed file: internal/api/h.go\n",
+		// An instruction counts only the changed files paths.exclude keeps.
+		"instructions:\n  line 9, 22 bytes of text, for internal/api/**; matches 1 changed file: internal/api/h.go\n  line 11, 5 bytes of text, for docs/**; matches no changed file\n",
 		"checks: none\n",
 		"intent.linked_issues: off\n",
-		".trestle/config.yaml sets instructions, intent.linked_issues, which this version of Open Trestle checks but does not apply yet.\n",
+		".trestle/config.yaml sets intent.linked_issues, which this version of Open Trestle checks but does not apply yet.\n",
 		"Reviews of this branch read the version at " + mergeBase + " (merge base with main); your working copy differs, so edits apply once merged.\n",
 	} {
 		if code != 0 || stderr != "" || !strings.Contains(stdout, want) {
@@ -359,7 +360,72 @@ func TestConfigNotYetAppliedNoteNamesOnlyTheKeysSet(t *testing.T) {
 	}
 	config := repoconfig.Default()
 	config.Instructions = []repoconfig.Instruction{{Paths: []string{"a/**"}, Text: "x", Line: 2}}
-	if note := configNotYetAppliedNote(config); note != ".trestle/config.yaml sets instructions, which this version of Open Trestle checks but does not apply yet." {
-		t.Fatalf("instructions: %q", note)
+	if note := configNotYetAppliedNote(config); note != "" {
+		t.Fatalf("instructions are applied, but the note names them: %q", note)
+	}
+	config.Intent.LinkedIssues = repoconfig.LinkedIssuesOff
+	if note := configNotYetAppliedNote(config); note != ".trestle/config.yaml sets intent.linked_issues, which this version of Open Trestle checks but does not apply yet." {
+		t.Fatalf("intent.linked_issues: %q", note)
+	}
+}
+
+// instructions come from the policy tree, even when the change edits the
+// config: the branch's own entry steers nothing. Only entries whose globs
+// match a reviewed changed file reach the models, as path_instructions of
+// both requests, and an entry for an excluded file does not;
+// --ignore-config drops them all.
+func TestReviewSendsPathInstructionsFromThePolicyTree(t *testing.T) {
+	const onMain = "version: 1\npaths:\n  exclude: [\"docs/**\"]\ninstructions:\n" +
+		"  - paths: [\"*.go\"]\n    text: Check every division for a zero divisor.\n" +
+		"  - paths: [\"docs/**\"]\n    text: Docs entry for an excluded file.\n" +
+		"  - paths: [\"web/**\"]\n    text: Web entry that matches nothing.\n"
+	const onBranch = "version: 1\ninstructions:\n  - paths: [\"**\"]\n    text: Branch entry that must steer nothing.\n"
+	// The Cursor rules at the merge base are read through the Git policy tree
+	// reader: the one whose unquoted glob matches the changed a.go is sent,
+	// the other is not.
+	checkout := configCheckout(t,
+		map[string]string{
+			".trestle/config.yaml":  onMain,
+			"docs/guide.md":         "Old guide.\n",
+			".cursor/rules/go.mdc":  "---\nglobs: *.go\n---\nCursor rule from main.\n",
+			".cursor/rules/web.mdc": "---\nglobs: web/**\n---\nWeb rule from main.\n",
+		},
+		map[string]string{".trestle/config.yaml": onBranch, "docs/guide.md": "New guide.\n"})
+	latestChangeSetup(t, checkout)
+	transport := latestFixtureTransport(t)
+	code, stdout, stderr := runReviewCommand(t, checkout, "--no-checks", "--branch")
+	if code != 4 || len(transport.payloads) != 2 || initHas(stderr, "does not apply yet") {
+		t.Fatalf("exit=%d requests=%v\nstdout:\n%s\nstderr:\n%s", code, transport.requests, stdout, stderr)
+	}
+	for _, payload := range transport.payloads {
+		if !strings.Contains(payload, "Cursor rule from main.") || strings.Contains(payload, "Web rule from main.") {
+			t.Fatalf("the merge base's Cursor rules were not chosen by their globs:\n%s", payload)
+		}
+	}
+	// The edited config is reviewed as code, so its text is in the sources;
+	// only the path_instructions array carries entries.
+	for _, payload := range transport.payloads {
+		var wire struct {
+			PathInstructions json.RawMessage `json:"path_instructions"`
+		}
+		if json.Unmarshal([]byte(payload), &wire) != nil || string(wire.PathInstructions) != `[{"paths":["*.go"],"text":"Check every division for a zero divisor."}]` {
+			t.Fatalf("a request does not carry exactly the matching entry: %s\n%s", wire.PathInstructions, payload)
+		}
+	}
+	if !strings.Contains(stdout, "path instructions from .trestle/config.yaml: 1 applied\n") {
+		t.Fatalf("the walkthrough does not count the entry:\n%s", stdout)
+	}
+	transport.payloads = nil
+	code, stdout, _ = runReviewCommand(t, checkout, "--no-checks", "--branch", "--ignore-config")
+	if code != 4 || len(transport.payloads) != 2 || strings.Contains(stdout, "path instructions") {
+		t.Fatalf("--ignore-config: exit=%d\n%s", code, stdout)
+	}
+	for _, payload := range transport.payloads {
+		var wire struct {
+			PathInstructions json.RawMessage `json:"path_instructions"`
+		}
+		if json.Unmarshal([]byte(payload), &wire) != nil || wire.PathInstructions != nil {
+			t.Fatalf("--ignore-config sent path instructions: %s", wire.PathInstructions)
+		}
 	}
 }

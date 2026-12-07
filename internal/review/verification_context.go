@@ -124,8 +124,9 @@ func (p VerificationContextPacket) validateFields() error {
 // verificationContextWire is encoded in field order, which from version 12
 // puts what the requests of one review share first, so that a provider's
 // prefix cache can reuse it: the contract, from version 14 the codebase
-// object, the output schema, the authorities, the sources, stated intent and
-// check runs, then the candidates, then what each run derives for itself
+// object, the output schema, the authorities, the sources, from version 16
+// the path instructions, the stated intent and check runs, then the
+// candidates, then what each run derives for itself
 // (the source coverage, the limits, which follow the route's token ratio,
 // the memory retrieval and the identities), then the discussion.
 type verificationContextWire struct {
@@ -145,6 +146,10 @@ type verificationContextWire struct {
 	ToolCalls            string                      `json:"tool_calls"`
 	Sources              []contextSourceWire         `json:"sources"`
 	SourceOmissions      []contextSourceOmissionWire `json:"source_omissions,omitempty"`
+	// PathInstructions and PathInstructionsNotListed exist only from version
+	// 16: the generation context's, unchanged.
+	PathInstructions          []pathInstructionWire `json:"path_instructions,omitempty"`
+	PathInstructionsNotListed int                   `json:"path_instructions_not_listed,omitempty"`
 	// StatedIntent exists only from version 8: the generation context's
 	// stated_intent, unchanged, so the verifier can check an intent claim.
 	StatedIntent *statedIntentWire `json:"stated_intent,omitempty"`
@@ -201,6 +206,7 @@ func encodeVerificationContext(packet VerificationContextPacket) ([]byte, error)
 		},
 		Limits:  generation.limits.wire(),
 		Sources: contextSourceWireValues(generation.sources), SourceOmissions: contextSourceOmissionWireValues(generation.sourceOmissions), Memory: contextMemoryWireValue(generation.retrieval), AdditionalMemory: contextMemoryWireValues(generation.additionalRetrievals),
+		PathInstructions: generation.pathInstructions.wire(), PathInstructionsNotListed: generation.pathInstructions.notListed,
 		StatedIntent: generation.statedIntent.wire(), CheckRuns: generation.checkRuns.wire(),
 		Candidates: make([]verificationCandidateWire, len(packet.candidates.findings)),
 	}

@@ -12,7 +12,7 @@ paths:
   exclude:                       # changed files left out of the review
     - "docs/generated/**"
     - "**/*.snap"
-instructions:                    # checked, not applied yet
+instructions:                    # review preferences for matching files
   - paths: ["internal/api/**"]
     text: |
       Handlers must read the tenant from the request context before any query.
@@ -27,12 +27,38 @@ intent:
 | `version` | `1` | Required. A higher number stops the review: this config needs a newer Open Trestle. |
 | `review.strictness` | `serious`, `standard`, `all` | The default level of the review's text and Markdown output, of the [terminal app](terminal-app.md) for that review, and of [`trestle brief`](brief.md). `--strictness` and `--all` win. Default: `standard`. |
 | `paths.exclude` | 0 to 32 globs | The review leaves out the changed files they match, in every language. [Protected files](#protected-files) are always reviewed. |
-| `instructions` | 0 to 16 items, each with `paths` (1 to 16 globs) and `text` (at most 1 KiB) | Checked, not applied. A later version gives the text to the models for the files the globs match. |
+| `instructions` | 0 to 16 items, each with `paths` (1 to 16 globs) and `text` (at most 1 KiB) | Sent to both models with the reviewed changed files the globs match. See [instructions](#instructions). |
 | `checks` | 0 to 16 items with `name`, `paths`, `mode` (`error` or `warning`) and `text` (at most 2 KiB) | Refused. This version does not run custom checks yet, so a config that lists any stops the review with exit `2` instead of skipping a check that should block. |
 | `intent.linked_issues` | `auto`, `off` | Checked, not applied. |
 
-When the config sets `instructions`, or `intent.linked_issues` other than
-`auto`, the review prints one line on standard error that names them.
+When the config sets `intent.linked_issues` other than `auto`, the review
+prints one line on standard error that names it.
+
+## Instructions
+
+Each entry of `instructions` gives review preferences for the files its
+`paths` globs match. When a glob matches a changed file that the review reads,
+one that no `paths.exclude` glob leaves out and that is not a lock, vendored or
+minified file the review skips, both models receive the entry's
+globs and text as `path_instructions`, in the order of the file. An entry that
+matches no reviewed file is not sent.
+
+The models treat the text like the repository's instruction files: as the
+repository owners' preferences for what to look at. It cannot change the
+review's rules, its output, severities or what counts as evidence, and it is
+never evidence by itself. The text and globs are scanned for secrets, and a
+match is masked, before anything is sent.
+
+The entries sent take at most 8 KiB, counted against the 24 KiB that the
+instruction files share, and against the review's source budget after the
+changed code. An entry that does not fit, and every matching entry after it,
+is left out and counted. The walkthrough says how many entries were sent:
+`path instructions from .trestle/config.yaml: 2 applied`, with `, 1 left out
+to fit their bound` added when one was left out.
+
+A discussion of a finding sends the same entries as the review it discusses.
+A setup whose review runs as an investigation sends no entries; the review
+says so on standard error before it starts.
 
 ## Excluded files
 
@@ -77,8 +103,9 @@ they change, whatever `paths.exclude` says:
   `.husky/`, and the CI and pre-commit configuration the review reads
   elsewhere, such as `.gitlab-ci.yml`, `Jenkinsfile` and
   `.pre-commit-config.yaml`;
-- instruction and agent rule files, such as `AGENTS.md`, `CLAUDE.md` and
-  `.cursorrules`;
+- instruction and agent rule files: `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`,
+  `.cursorrules`, `.windsurfrules`, `.clinerules` and the files of the
+  `.clinerules`, `.cursor/rules` and `.claude/rules` folders;
 - dependency manifests and lock files, such as `go.mod`, `package.json`,
   `Cargo.lock` and `pnpm-lock.yaml`, in any folder, including every file the
   [dependency advisory check](repository-checks.md#dependency-advisories)
@@ -88,7 +115,7 @@ they change, whatever `paths.exclude` says:
   `.env.*` in any folder.
 
 A glob that names a protected folder or matches a protected file at the root,
-such as `**`, `*.md` or `.github/**`, is an error:
+such as `**`, `*.md`, `.github/**` or `.claude/**`, is an error:
 
 ```text
   ✗ .trestle/config.yaml line 5: exclude glob "**/*.json" covers package.json,
@@ -131,8 +158,8 @@ commit of a branch cannot change the rules for the review of later commits.
 When the head is already on the default branch, the review reads it from its
 base instead. Without a default branch, it reads it from the base.
 
-The same commit gives the review its repository instruction files, such as
-`AGENTS.md`, its project intent documents, the checks the repository's CI
+The same commit gives the review its `instructions`, its repository
+instruction files, such as `AGENTS.md`, its project intent documents, the checks the repository's CI
 enforces, and its style configuration.
 
 So a change that edits `.trestle/config.yaml` does not apply to its own review.
@@ -156,9 +183,9 @@ names the file, the line and the reason:
 ## `--ignore-config`
 
 `trestle review --ignore-config` does not read or check the file and uses the
-defaults. The text output says `review config: ignored (--ignore-config); the
-review used the defaults`, and the JSON result has `"review_config":
-{"ignored": true}`.
+defaults, so no `instructions` are sent. The text output says `review config:
+ignored (--ignore-config); the review used the defaults`, and the JSON result
+has `"review_config": {"ignored": true}`.
 
 ## `trestle config check`
 
@@ -170,7 +197,8 @@ Checks the config and prints each setting as a review reads it. It reads the
 working copy's `.trestle/config.yaml`, the file at `--file PATH`, or the
 version in the commit `--ref REF`. Each glob is listed with the files that the
 current branch changes since its merge base with the default branch and that
-it matches:
+it matches. An `instructions` entry counts only the changed files that
+`paths.exclude` does not leave out, since only those reach the models:
 
 ```text
 .trestle/config.yaml is valid.
@@ -183,7 +211,6 @@ instructions:
   line 9, 72 bytes of text, for internal/api/**; matches 1 changed file: internal/api/user.go
 checks: none
 intent.linked_issues: auto
-.trestle/config.yaml sets instructions, which this version of Open Trestle checks but does not apply yet.
 Reviews of this branch read the version at 8f39c8f2a1b4 (merge base with main); your working copy differs, so edits apply once merged.
 ```
 

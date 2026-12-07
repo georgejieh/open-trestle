@@ -392,7 +392,7 @@ func parseCanonicalLooseObjectSize(text string, limit int64) (int64, error) {
 		}
 		digit := int64(text[i] - '0')
 		if digit > limit || size > (limit-digit)/10 {
-			return 0, fmt.Errorf("loose object payload exceeds %d bytes", limit)
+			return 0, payloadLimitError{fmt.Errorf("loose object payload exceeds %d bytes", limit)}
 		}
 		size = size*10 + digit
 	}

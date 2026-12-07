@@ -22,6 +22,7 @@ var protectedExamples = []string{
 	".github/workflows/ci.yml", ".trestle/config.yaml", ".circleci/config.yml", ".buildkite/pipeline.yml", ".husky/pre-commit",
 	".gitlab-ci.yml", "azure-pipelines.yml", "Jenkinsfile", ".pre-commit-config.yaml", "lefthook.yml",
 	"AGENTS.md", "CLAUDE.md", "GEMINI.md", "SKILL.md", ".cursorrules", ".cursor/rules/review.mdc", "skills/review.md",
+	".windsurfrules", ".clinerules", ".clinerules/review.md", ".claude/rules/review.md",
 	"go.mod", "package.json", "requirements.txt", "requirements-dev.txt", "Pipfile", "pyproject.toml", "Cargo.toml",
 	"Gemfile", "gems.rb", "pom.xml", "build.gradle", "build.gradle.kts", "composer.json", "CMakeLists.txt", "vcpkg.json",
 	"conanfile.txt", "packages.config", "Directory.Packages.props", "Package.swift", "app.csproj", "app.gemspec",

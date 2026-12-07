@@ -847,7 +847,10 @@ func runLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, o
 		code = 2
 		return
 	}
-	_, repository, _, _, err := parseLocalModelReview(command[3:])
+	parsed, repository, _, _, err := parseLocalModelReview(command[3:])
+	if err == nil && parsed.investigation != "" && len(config.instructions) > 0 {
+		w.say("  %s %s sets instructions, which this setup's review does not send: it runs as an investigation.", w.wait, localreview.ReviewConfigPath)
+	}
 	if err != nil {
 		var unknown errUnknownModelReviewProfile
 		if errors.As(err, &unknown) {

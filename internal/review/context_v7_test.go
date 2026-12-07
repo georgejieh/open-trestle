@@ -117,8 +117,8 @@ func categorizedVerificationContextFixture(t *testing.T) (ContextPacket, Candida
 func TestGenerationContextEncodesContractAndRefusesOtherVersions(t *testing.T) {
 	packet, snapshot, payload := v7InstructionFixture(t)
 	fields := modelContractFields(t, payload)
-	if string(fields["schema_version"]) != "14" || string(fields["output_schema_identity"]) != `"`+ModelCandidateBatchSchemaIdentity+`"` || fields["specialist"] != nil || packet.OutputSchemaIdentity() != ModelCandidateBatchSchemaIdentity {
-		t.Fatal("new generation context is not version 14 requesting candidate batch v2")
+	if string(fields["schema_version"]) != "15" || string(fields["output_schema_identity"]) != `"`+ModelCandidateBatchSchemaIdentity+`"` || fields["specialist"] != nil || packet.OutputSchemaIdentity() != ModelCandidateBatchSchemaIdentity {
+		t.Fatal("new generation context is not version 15 requesting candidate batch v2")
 	}
 	instructions, schema, err := modelOutputContract(false)
 	if err != nil || fields["instructions"] != nil || string(fields["instructions_identity"]) != string(mustJSON(modelInstructionsIdentity(instructions))) || !bytes.Equal(fields["output_schema"], schema) {
@@ -327,8 +327,8 @@ func TestCategorizedVerifierReceivesNoCategoryOrFix(t *testing.T) {
 	}
 	payload := []byte(durable.Payload())
 	fields := modelContractFields(t, payload)
-	if string(fields["schema_version"]) != "15" || fields["instructions"] != nil || string(fields["instructions_identity"]) != string(mustJSON(modelInstructionsIdentity(verificationOutputInstructions))) || bytes.Contains(payload, []byte("Return the checked value")) || bytes.Contains(payload, []byte(`"category"`)) || bytes.Contains(payload, []byte(`"fix"`)) {
-		t.Fatal("verifier request is not the version 15 contract without category or fix")
+	if string(fields["schema_version"]) != "16" || fields["instructions"] != nil || string(fields["instructions_identity"]) != string(mustJSON(modelInstructionsIdentity(verificationOutputInstructions))) || bytes.Contains(payload, []byte("Return the checked value")) || bytes.Contains(payload, []byte(`"category"`)) || bytes.Contains(payload, []byte(`"fix"`)) {
+		t.Fatal("verifier request is not the version 16 contract without category or fix")
 	}
 	// The candidates are bound by the batch identity and named by short labels.
 	if bytes.Contains(payload, []byte(candidates.Findings()[0].Identity())) || !bytes.Contains(payload, []byte(`"candidate_id":"c1"`)) || !bytes.Contains(payload, []byte(candidates.Identity())) {

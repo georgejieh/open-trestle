@@ -2,7 +2,6 @@ package context
 
 import (
 	"bytes"
-	"sort"
 	"unicode/utf8"
 
 	"github.com/georgejieh/open-trestle/controlplane"
@@ -13,18 +12,21 @@ import (
 
 const (
 	maximumInstructionFileBytes  = 8 << 10
-	maximumInstructionTotalBytes = 16 << 10
+	maximumInstructionTotalBytes = 24 << 10
+	maximumInstructionFiles      = 12
 	maximumIntentFileBytes       = 8 << 10
 	maximumIntentTotalBytes      = 16 << 10
 )
 
-// baseContextFiles is one fixed list of policy-tree files supplied as
+// baseContextFiles is one list of policy-tree files supplied as
 // repository_context, with its own bounds. Intent documents have a budget
-// separate from instruction files so neither crowds out the other.
+// separate from instruction files so neither crowds out the other. rules
+// marks instruction files, whose front matter may limit them to some paths.
 type baseContextFiles struct {
 	paths                 []string
 	fileBytes, totalBytes int
 	maxFiles              int
+	rules                 bool
 }
 
 // repositoryInstructionReason prefixes every instruction-file omission reason.
@@ -33,10 +35,16 @@ type baseContextFiles struct {
 func repositoryInstructionReason(reason string) string { return "repository_instruction_" + reason }
 
 // appendRepositoryInstructionCandidates adds the instruction files of the tree
-// they are read from (the policy tree, else the base tree), then its first
-// project intent documents (up to review.MaxDeclaredIntentDocuments), as
-// bounded repository_context sources. Both follow the same rules and omission
-// reasons. A pull request author controls the head tree, so a head edit to
+// they are read from (the policy tree, else the base tree), in supply order
+// and up to maximumInstructionFiles, then its first project intent documents
+// (up to review.MaxDeclaredIntentDocuments), as bounded repository_context
+// sources. Both follow the same rules and omission reasons. The instruction
+// files share maximumInstructionTotalBytes with the path instructions, which
+// take pathInstructionBytes of it. An instruction file whose front matter
+// limits it to paths that no file of reviewed matches is not supplied, and
+// one whose front matter cannot be read is recorded as
+// repository_instruction_unsupported_content (see ruleFileApplies). A pull
+// request author controls the head tree, so a head edit to
 // either must never steer review: the edit is already a changed_hunk source
 // and is reviewed as code. A tree file is used only when the head holds
 // byte-identical content (equal digest and size), so the source binds
@@ -48,7 +56,7 @@ func repositoryInstructionReason(reason string) string { return "repository_inst
 // are repository-controlled data and advisory only: the model contract still
 // treats all source content as untrusted data that cannot override
 // instructions.
-func appendRepositoryInstructionCandidates(tree []treeFile, contents map[string][]byte, scope memorycore.Scope, candidates []review.ContextSource, omissions []review.ContextSourceOmission) ([]review.ContextSource, []review.ContextSourceOmission, controlplane.RunFailure) {
+func appendRepositoryInstructionCandidates(tree []treeFile, contents map[string][]byte, scope memorycore.Scope, candidates []review.ContextSource, omissions []review.ContextSourceOmission, reviewed []string, pathInstructionBytes int) ([]review.ContextSource, []review.ContextSourceOmission, controlplane.RunFailure) {
 	omit := func(filePath string, start, end int, reason string) controlplane.RunFailure {
 		omission, err := review.NewContextSourceOmission(filePath, start, end, repositoryInstructionReason(reason))
 		if err != nil {
@@ -58,18 +66,19 @@ func appendRepositoryInstructionCandidates(tree []treeFile, contents map[string]
 		return 0
 	}
 	treeFiles := make(map[string]treeFile, len(tree))
+	treePaths := make([]string, 0, len(tree))
 	for _, file := range tree {
 		treeFiles[file.path] = file
+		treePaths = append(treePaths, file.path)
 	}
-	instructionPaths := review.RepositoryInstructionPaths()
 	for _, set := range []baseContextFiles{
-		{paths: instructionPaths, fileBytes: maximumInstructionFileBytes, totalBytes: maximumInstructionTotalBytes, maxFiles: len(instructionPaths)},
+		{paths: review.RepositoryInstructionPaths(treePaths), fileBytes: maximumInstructionFileBytes, totalBytes: maximumInstructionTotalBytes - pathInstructionBytes, maxFiles: maximumInstructionFiles, rules: true},
 		{paths: review.DeclaredIntentPaths(), fileBytes: maximumIntentFileBytes, totalBytes: maximumIntentTotalBytes, maxFiles: review.MaxDeclaredIntentDocuments},
 	} {
 		used, files := 0, 0
 		for _, filePath := range set.paths {
 			policyFile, inTree := treeFiles[filePath]
-			if !inTree || policyFile.size == 0 {
+			if !inTree || policyFile.size == 0 && !policyFile.oversized {
 				continue
 			}
 			content, inHead := contents[filePath]
@@ -77,20 +86,32 @@ func appendRepositoryInstructionCandidates(tree []treeFile, contents map[string]
 			switch {
 			case !scope.AllowsPath(filePath):
 				failure = omit(filePath, 0, 0, "path_not_authorized")
+			case policyFile.oversized:
+				failure = omit(filePath, 0, 0, "size_limit")
 			case !inHead || !sameTreeContent(policyFile, content):
 				failure = omit(filePath, 0, 0, "changed")
 			case !isFallbackText(content):
 				failure = omit(filePath, 0, 0, "unsupported_content")
-			case len(candidates) >= maximumContextCandidates || files >= set.maxFiles:
-				failure = omit(filePath, 0, 0, "candidate_limit")
 			default:
-				var source review.ContextSource
-				var added bool
-				source, added, failure = instructionSource(filePath, content, min(set.fileBytes, set.totalBytes-used), candidates, omit)
-				if added {
-					candidates = append(candidates, source)
-					used += source.SizeBytes()
-					files++
+				applies, readable := true, true
+				if set.rules {
+					applies, readable = ruleFileApplies(filePath, content, reviewed)
+				}
+				switch {
+				case !readable:
+					failure = omit(filePath, 0, 0, "unsupported_content")
+				case !applies:
+				case len(candidates) >= maximumContextCandidates || files >= set.maxFiles:
+					failure = omit(filePath, 0, 0, "candidate_limit")
+				default:
+					var source review.ContextSource
+					var added bool
+					source, added, failure = instructionSource(filePath, content, min(set.fileBytes, set.totalBytes-used), candidates, omit)
+					if added {
+						candidates = append(candidates, source)
+						used += source.SizeBytes()
+						files++
+					}
 				}
 			}
 			if failure != 0 {
@@ -111,18 +132,17 @@ func sameTreeContent(tree treeFile, content []byte) bool {
 	return err == nil && file.Digest() == tree.digest
 }
 
-// fitRepositoryInstructionCandidates keeps only the instruction sources that the
-// deterministic stage-first selection would select after every changed source,
-// and records the rest as repository_instruction_packet_budget. Instruction
-// context therefore never appears as a selection omission, which would count
-// against changed-source coverage. Selection order is stage first, then
-// reference ID, so earlier-stage results do not depend on these sources.
+// fitRepositoryInstructionCandidates keeps, in supply order, the instruction
+// sources that still fit after every changed source the baseline selected,
+// and records the rest as repository_instruction_packet_budget. The kept
+// sources all fit, so the stage-first selection selects every one of them, and
+// instruction context never appears as a selection omission, which would count
+// against changed-source coverage. Selection order is stage first, so
+// earlier-stage results do not depend on these sources.
 func fitRepositoryInstructionCandidates(baseline review.ContextSourceSelection, instructions []review.ContextSource, omissions []review.ContextSourceOmission, limits review.ContextLimits) ([]review.ContextSource, []review.ContextSourceOmission, controlplane.RunFailure) {
-	ordered := append([]review.ContextSource(nil), instructions...)
-	sort.Slice(ordered, func(i, j int) bool { return ordered[i].ReferenceID() < ordered[j].ReferenceID() })
 	count, used := baseline.SelectedCount(), baseline.SelectedBytes()
-	kept := make([]review.ContextSource, 0, len(ordered))
-	for _, source := range ordered {
+	kept := make([]review.ContextSource, 0, len(instructions))
+	for _, source := range instructions {
 		size := uint32(source.SizeBytes())
 		if count < review.MaxSelectedContextSources && size <= limits.MaxSourceBytes()-used {
 			kept = append(kept, source)

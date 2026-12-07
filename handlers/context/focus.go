@@ -172,7 +172,12 @@ func (f findingFocus) fit(candidates []review.ContextSource, limits review.Conte
 	if free < 0 || len(kept) > review.MaxSelectedContextSources {
 		return nil, nil, controlplane.RunFailureInvalidInput
 	}
-	slices.SortFunc(rest, func(a, b review.ContextSource) int {
+	// Repository context keeps its supply order, as in the review's packet;
+	// other sources go by reference ID.
+	slices.SortStableFunc(rest, func(a, b review.ContextSource) int {
+		if a.Stage() == review.ContextStageRepositoryContext && b.Stage() == review.ContextStageRepositoryContext {
+			return 0
+		}
 		return cmp.Or(cmp.Compare(a.Stage(), b.Stage()), strings.Compare(a.ReferenceID(), b.ReferenceID()))
 	})
 	for _, source := range rest {
@@ -226,17 +231,18 @@ type focusedSources struct {
 // context its finding cites. That context can belong to any changed file, so
 // it comes from the plan for the whole change, as in the review: the
 // repository index's, or the snapshots' when the review ran without the index.
-func (h *Handler) focusedSources(ctx context.Context, scope audit.ReviewScope, at time.Time, base sourceoutput.Snapshot, change changecodec.Result, removed []analysiscodec.Item, memoryScope memorycore.Scope, contents map[string][]byte, candidates []review.ContextSource, omissions []review.ContextSourceOmission, limits review.ContextLimits, expires *time.Time) (focusedSources, controlplane.RunFailure) {
+func (h *Handler) focusedSources(ctx context.Context, scope audit.ReviewScope, at time.Time, base sourceoutput.Snapshot, change changecodec.Result, removed []analysiscodec.Item, memoryScope memorycore.Scope, contents map[string][]byte, candidates []review.ContextSource, omissions []review.ContextSourceOmission, reviewed []string, pathInstructionBytes int, limits review.ContextLimits, expires *time.Time) (focusedSources, controlplane.RunFailure) {
 	out := focusedSources{}
 	candidates, omissions, failure := h.appendRemovedLinesCandidates(ctx, scope, at, base, removed, memoryScope, candidates, omissions, expires)
 	if failure != 0 {
 		return out, failure
 	}
-	tree, failure := h.instructionTreeFiles(ctx, change.Repository(), base)
+	tree, skipped, failure := h.instructionTreeFiles(ctx, change.Repository(), base)
 	if failure != 0 {
 		return out, failure
 	}
-	candidates, omissions, failure = appendRepositoryInstructionCandidates(tree, contents, memoryScope, candidates, omissions)
+	omissions = append(omissions, skipped...)
+	candidates, omissions, failure = appendRepositoryInstructionCandidates(tree, contents, memoryScope, candidates, omissions, reviewed, pathInstructionBytes)
 	if failure != 0 {
 		return out, failure
 	}

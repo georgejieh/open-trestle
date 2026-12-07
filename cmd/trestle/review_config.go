@@ -13,6 +13,7 @@ import (
 	"github.com/georgejieh/open-trestle/diagnostics"
 	"github.com/georgejieh/open-trestle/internal/pathglob"
 	"github.com/georgejieh/open-trestle/internal/repoconfig"
+	"github.com/georgejieh/open-trestle/internal/review"
 	"github.com/georgejieh/open-trestle/localreview"
 )
 
@@ -66,6 +67,16 @@ func reviewPathFiltersOf(ctx context.Context) []string {
 	}
 	config, _ := ctx.Value(reviewConfigKey{}).(reviewConfigUse)
 	return config.exclude
+}
+
+// reviewPathInstructionsOf is the instructions of the config file a review
+// read, or nil.
+func reviewPathInstructionsOf(ctx context.Context) []review.PathInstruction {
+	if ctx == nil {
+		return nil
+	}
+	config, _ := ctx.Value(reviewConfigKey{}).(reviewConfigUse)
+	return config.instructions
 }
 
 // configOverBound is the refusal of a config file over repoconfig.MaxBytes.
@@ -143,17 +154,10 @@ const configChecksRefusal = "lists checks, and this version of Open Trestle does
 // reads and checks but does not apply yet, in one line, or is empty.
 // intent.linked_issues counts as set when it is not the default.
 func configNotYetAppliedNote(config repoconfig.Config) string {
-	var keys []string
-	if len(config.Instructions) > 0 {
-		keys = append(keys, "instructions")
-	}
-	if config.Intent.LinkedIssues != repoconfig.Default().Intent.LinkedIssues {
-		keys = append(keys, "intent.linked_issues")
-	}
-	if len(keys) == 0 {
+	if config.Intent.LinkedIssues == repoconfig.Default().Intent.LinkedIssues {
 		return ""
 	}
-	return fmt.Sprintf("%s sets %s, which this version of Open Trestle checks but does not apply yet.", localreview.ReviewConfigPath, strings.Join(keys, ", "))
+	return fmt.Sprintf("%s sets intent.linked_issues, which this version of Open Trestle checks but does not apply yet.", localreview.ReviewConfigPath)
 }
 
 // excludedChanges splits the changed files that any of globs matches: left
@@ -215,11 +219,13 @@ func keptStrictness(level diagnostics.Strictness) string {
 
 // reviewConfigUse is what a review takes from the config file: the default
 // strictness of its output, the globs of the changed files it leaves out,
-// and what its result records about the file.
+// the path instructions it gives the models, and what its result records
+// about the file.
 type reviewConfigUse struct {
-	strictness diagnostics.Strictness
-	exclude    []string
-	record     *localreview.ReviewConfig
+	strictness   diagnostics.Strictness
+	exclude      []string
+	instructions []review.PathInstruction
+	record       *localreview.ReviewConfig
 }
 
 // loadReviewConfig reads the config file of the policy tree of base..head,
@@ -260,6 +266,9 @@ func loadReviewConfig(ctx context.Context, w *initWizard, base, head string, ign
 		w.say("  %s %s", w.wait, note)
 	}
 	use.strictness, _ = diagnostics.ParseStrictness(string(config.Review.Strictness))
+	for _, instruction := range config.Instructions {
+		use.instructions = append(use.instructions, review.PathInstruction{Paths: instruction.Paths, Text: instruction.Text})
+	}
 	if len(config.Paths.Exclude) > 0 {
 		use.exclude = config.Paths.Exclude
 		changed, _ := changedFiles(ctx, w.checkout, base, head)
@@ -281,4 +290,39 @@ func loadReviewConfig(ctx context.Context, w *initWizard, base, head string, ign
 		use.record = &localreview.ReviewConfig{ChangeEdits: true, Commit: commit, Absent: !found}
 	}
 	return use, 0
+}
+
+// discussionReviewConfig is what a discussion turn takes from the config file
+// of the policy tree of base..head, so that it rebuilds the context of the
+// review it discusses: the paths.exclude globs and the instructions. A saved
+// review does not record whether it ran with --ignore-config, so the file is
+// read as a review reads it. A file that is not valid, or that lists checks,
+// stops a review that reads it, so the review ran with the defaults and the
+// turn does too. A review that ignored a valid file has a context the turn
+// cannot rebuild when the file leaves out a cited file; the turn is then
+// refused, never sent with a file the config leaves out.
+func discussionReviewConfig(ctx context.Context, checkout, base, head string) (reviewConfigUse, error) {
+	commit, _ := reviewPolicyTree(ctx, checkout, base, head)
+	data, found, err := readCommitConfig(ctx, checkout, commit)
+	config := repoconfig.Default()
+	if err == nil && found {
+		config, err = repoconfig.Parse(data)
+	}
+	var refusal *repoconfig.Error
+	switch {
+	case errors.As(err, &refusal):
+		return reviewConfigUse{}, nil
+	case err != nil:
+		return reviewConfigUse{}, err
+	case len(config.Checks) > 0:
+		return reviewConfigUse{}, nil
+	}
+	var use reviewConfigUse
+	if len(config.Paths.Exclude) > 0 {
+		use.exclude = config.Paths.Exclude
+	}
+	for _, instruction := range config.Instructions {
+		use.instructions = append(use.instructions, review.PathInstruction{Paths: instruction.Paths, Text: instruction.Text})
+	}
+	return use, nil
 }

@@ -555,6 +555,7 @@ func TestAgentConfigurationPathAndExtendedMarkers(t *testing.T) {
 		".claude/settings.json", ".codex/config.toml", ".github/copilot-instructions.md", ".github/prompts/review.prompt.md",
 		"SKILL.md", "tools/x/SKILL.md", "agentprofile/skills/bug_hunter.md", "skills/a/b/c.md", "app/prompts/system.txt",
 		"review.prompt", "review.prompt.md", "chat.prompty", ".trestle/review-instructions.md",
+		".windsurfrules", ".clinerules", ".clinerules/go.md", "pkg/.windsurfrules", ".claude/rules/go.md",
 	} {
 		if !agentConfigurationPath(path) {
 			t.Errorf("%s is not classified as agent configuration", path)

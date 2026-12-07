@@ -261,7 +261,7 @@ func TestRepositoryInstructionFilesAreBoundedRepositoryContext(t *testing.T) {
 	if result.failure != 0 {
 		t.Fatalf("failure=%s", result.failure)
 	}
-	for _, name := range review.RepositoryInstructionPaths() {
+	for _, name := range []string{"AGENTS.md", "CLAUDE.md", ".github/copilot-instructions.md", ".trestle/review-instructions.md"} {
 		source, ok := result.sources[name+"|repository_context"]
 		if !ok {
 			t.Fatalf("%s missing from packet", name)
@@ -303,13 +303,13 @@ func TestRepositoryInstructionFilesAbsentFromHeadAreNotInvented(t *testing.T) {
 func TestRepositoryInstructionTruncationAndTotalCap(t *testing.T) {
 	line := strings.Repeat("x", 99) + "\n"
 	big := []byte(strings.Repeat(line, 200)) // 20,000 bytes, 200 lines
-	base, head := instructionHead(map[string][]byte{"AGENTS.md": big, "CLAUDE.md": big, ".github/copilot-instructions.md": big})
+	base, head := instructionHead(map[string][]byte{"AGENTS.md": big, "CLAUDE.md": big, ".github/copilot-instructions.md": big, "GEMINI.md": big})
 	result := assembleTextFallback(t, base, head)
 	if result.failure != 0 {
 		t.Fatalf("failure=%s", result.failure)
 	}
 	total := 0
-	for _, name := range []string{"AGENTS.md", "CLAUDE.md", ".github/copilot-instructions.md"} {
+	for _, name := range []string{"AGENTS.md", "CLAUDE.md", ".github/copilot-instructions.md", "GEMINI.md"} {
 		source, ok := result.sources[name+"|repository_context"]
 		if !ok {
 			t.Fatalf("%s missing", name)
@@ -325,13 +325,17 @@ func TestRepositoryInstructionTruncationAndTotalCap(t *testing.T) {
 	if total > maximumInstructionTotalBytes {
 		t.Fatalf("total instruction bytes %d exceed cap", total)
 	}
-	// 8 KiB file cap holds 81 whole 100-byte lines; the third file gets only the
-	// 16 KiB total remainder (16384-2*8100=184 bytes, one line).
+	// 8 KiB file cap holds 81 whole 100-byte lines; the fourth file in supply
+	// order gets only the 24 KiB total remainder (24576-3*8100=276 bytes, two
+	// lines).
 	if got := result.sources["AGENTS.md|repository_context"].SizeBytes(); got != 8100 {
 		t.Fatalf("first file bytes=%d, want 8100", got)
 	}
-	if got := result.sources[".github/copilot-instructions.md|repository_context"].SizeBytes(); got != 100 {
-		t.Fatalf("total cap remainder bytes=%d, want 100", got)
+	if got := result.sources[".github/copilot-instructions.md|repository_context"].SizeBytes(); got != 8100 {
+		t.Fatalf("third file bytes=%d, want 8100", got)
+	}
+	if got := result.sources["GEMINI.md|repository_context"].SizeBytes(); got != 200 {
+		t.Fatalf("total cap remainder bytes=%d, want 200", got)
 	}
 	truncated := false
 	for _, omission := range result.assembly.Packet.SourceOmissions() {

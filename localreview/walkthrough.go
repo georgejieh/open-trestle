@@ -262,12 +262,14 @@ type walkthroughInputs struct {
 	// the candidate findings dropped for being located in a file they match.
 	filters            []string
 	excludedCandidates int
-	// intent, hygiene, manifest and checkRuns are read from the recorded
-	// generation context.
+	// intent, hygiene, manifest, checkRuns and the path instruction counts
+	// are read from the recorded generation context.
 	intent    review.StatedIntentSummary
 	hygiene   review.PatternHygieneSummary
 	manifest  review.ContextManifestSummary
 	checkRuns review.CheckRuns
+
+	pathInstructions, pathInstructionsNotListed int
 	// tokens and specialist come from the result; confirmed counts its
 	// confirmed findings and evidenceNotSent those whose verdict cites a
 	// source the checker's request did not carry.
@@ -382,6 +384,9 @@ func buildWalkthrough(in walkthroughInputs, readReceipt func(string) (review.Sca
 		w.Verified.SemanticImpact = WalkthroughSemanticImpact{State: "ran", Declarations: len(profile.Declarations()), PublicAPIChanges: len(profile.PublicAPIChanges()), References: in.manifest.Dependents, TestReferences: tests, Gaps: len(profile.Gaps())}
 	}
 	w.Verified.Context = contextWalkthrough(in.manifest)
+	if w.Verified.Context != nil {
+		w.Verified.Context.PathInstructions, w.Verified.Context.PathInstructionsNotListed = in.pathInstructions, in.pathInstructionsNotListed
+	}
 	w.Verified.Tokens = tokensWalkthrough(in)
 	w.Files, w.FilesNotListed, w.FilesExcluded = walkthroughFiles(in.recorded, in.lines, profile, in.analysis != nil, in.filters)
 	w.CandidatesExcluded = in.excludedCandidates

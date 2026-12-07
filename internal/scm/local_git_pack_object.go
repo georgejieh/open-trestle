@@ -260,6 +260,9 @@ func readPackedObjectInflated(ctx context.Context, ref localGitPackObjectRef, he
 	if ref.nextOffset <= header.compressedOffset || ref.nextOffset > ref.pack.packDataEnd {
 		return nil, LocalGitRevisionInvalidGraph
 	}
+	if maxInflatedBytes < 0 || header.declaredSize > uint64(maxInflatedBytes) {
+		return nil, payloadLimitError{LocalGitRevisionResourceLimit}
+	}
 	objectRangeBytes := int64(ref.nextOffset - ref.offset)
 	if objectRangeBytes < 0 || objectRangeBytes > scope.catalog.limits.maxCompressedObjectBytes {
 		return nil, LocalGitRevisionResourceLimit
@@ -356,7 +359,7 @@ func readAllLocalGitPackInflated(ctx context.Context, reader io.Reader, limit in
 		read, err := reader.Read(buffer)
 		if read > 0 {
 			if int64(read) > limit-int64(output.Len()) {
-				return nil, LocalGitRevisionResourceLimit
+				return nil, payloadLimitError{LocalGitRevisionResourceLimit}
 			}
 			if err := scope.chargeDecompressedWork(int64(read)); err != nil {
 				return nil, err
@@ -382,8 +385,11 @@ func applyLocalGitPackDelta(ctx context.Context, base []byte, delta []byte, limi
 	if err != nil {
 		return nil, err
 	}
-	if sourceSize != uint64(len(base)) || resultSize > uint64(limit) {
+	if sourceSize != uint64(len(base)) {
 		return nil, LocalGitRevisionResourceLimit
+	}
+	if resultSize > uint64(limit) {
+		return nil, payloadLimitError{LocalGitRevisionResourceLimit}
 	}
 	if err := scope.chargeDecompressedWork(int64(resultSize)); err != nil {
 		return nil, err

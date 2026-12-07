@@ -39,6 +39,11 @@ type WalkthroughContext struct {
 	// Codebase is what the codebase facts carried and left out; absent for
 	// a context that did not record it.
 	Codebase *WalkthroughCodebase `json:"codebase,omitempty"`
+	// PathInstructions counts the review config instructions the context
+	// carried for the reviewed files, and PathInstructionsNotListed the
+	// matching ones left out to fit their bound.
+	PathInstructions          int `json:"path_instructions,omitempty"`
+	PathInstructionsNotListed int `json:"path_instructions_not_listed,omitempty"`
 }
 
 // WalkthroughCodebase is what a run's codebase facts carried. Included is
@@ -150,7 +155,8 @@ func (w *WalkthroughContext) valid() bool {
 	if w == nil {
 		return true
 	}
-	if w.Included == nil || w.Omitted == nil || w.Checks == nil || len(w.Included) > 64 || len(w.Omitted) > 64 || len(w.Checks) > len(review.RepositoryCheckClasses) || !w.Codebase.valid() {
+	if w.Included == nil || w.Omitted == nil || w.Checks == nil || len(w.Included) > 64 || len(w.Omitted) > 64 || len(w.Checks) > len(review.RepositoryCheckClasses) || !w.Codebase.valid() ||
+		w.PathInstructions < 0 || w.PathInstructionsNotListed < 0 || w.PathInstructions+w.PathInstructionsNotListed > 16 {
 		return false
 	}
 	switch w.Index {
@@ -357,6 +363,13 @@ func contextText(w *WalkthroughContext) []string {
 	lines := []string{line + fmt.Sprintf("; budget %d tokens (%s), %d used", w.CeilingTokens, strings.ReplaceAll(w.Budget, "_", " "), w.EstimatedTokens)}
 	if w.Codebase != nil {
 		lines = append(lines, codebaseText(w.Codebase))
+	}
+	if w.PathInstructions > 0 || w.PathInstructionsNotListed > 0 {
+		line := fmt.Sprintf("path instructions from %s: %d applied", ReviewConfigPath, w.PathInstructions)
+		if w.PathInstructionsNotListed > 0 {
+			line += fmt.Sprintf(", %d left out to fit their bound", w.PathInstructionsNotListed)
+		}
+		lines = append(lines, line)
 	}
 	if len(w.Checks) > 0 {
 		lines = append(lines, "checks the repository's CI enforces: "+strings.Join(w.Checks, ", "))

@@ -178,12 +178,12 @@ func (m *rmModelEndpoint) serve(t *testing.T, w http.ResponseWriter, r *http.Req
 	var packet rmModelPacket
 	request, requestErr := provider.NewRequest(provider.CapabilityReviewV1, "application/json", payload)
 	decodeErr := json.Unmarshal(payload, &packet)
-	contextVersion := 15
+	contextVersion := 16
 	if packet.Task == "candidate_generation" {
-		contextVersion = 14
+		contextVersion = 15
 	}
 	if decodeErr != nil || requestErr != nil || packet.Version != contextVersion {
-		t.Error("model did not receive the v14 generation or the v15 verification context")
+		t.Error("model did not receive the v15 generation or the v16 verification context")
 		http.Error(w, "invalid context", http.StatusBadRequest)
 		return
 	}

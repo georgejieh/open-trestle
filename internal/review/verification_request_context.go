@@ -88,7 +88,8 @@ func newVerificationRequestContext(
 	// them. The contract travels only in the
 	// trusted system channel. The verifier receives every generation source,
 	// so removed_lines sources and the index stages reach it unchanged, as do
-	// a stated_intent, the check_runs and the codebase facts; pattern_hygiene,
+	// the path_instructions, a stated_intent, the check_runs and the codebase
+	// facts; pattern_hygiene,
 	// context_manifest and repository_checks are finder evidence and are not
 	// forwarded.
 	wire := verificationContextWire{
@@ -101,6 +102,7 @@ func newVerificationRequestContext(
 		SourceSelectionIdentity: generationWire.SourceSelectionIdentity,
 		SourceCoverage:          generationWire.SourceCoverage, Limits: generationWire.Limits,
 		Sources: generationWire.Sources, SourceOmissions: generationWire.SourceOmissions, Memory: generationWire.Memory, AdditionalMemory: generationWire.AdditionalMemory,
+		PathInstructions: generationWire.PathInstructions, PathInstructionsNotListed: generationWire.PathInstructionsNotListed,
 		StatedIntent: generationWire.StatedIntent, CheckRuns: generationWire.CheckRuns,
 		Candidates: verificationCandidateWireValues(candidates),
 	}
@@ -302,7 +304,7 @@ func (c VerificationRequestContext) Validate() error {
 	if !verificationCandidateWiresEqual(wire.Candidates, verificationCandidateWireValues(c.candidates)) {
 		return ErrInvalidVerificationRequestContext
 	}
-	if !verificationSourcesMatch(wire, c.evidenceItems, c.snapshot) || !validStatedIntentWire(wire.StatedIntent) || !validCheckRunsWire(wire.CheckRuns) || !validCodebaseWire(wire.Codebase) || !validDiscussionWire(wire.Discussion) {
+	if !verificationSourcesMatch(wire, c.evidenceItems, c.snapshot) || !validStatedIntentWire(wire.StatedIntent) || !validPathInstructionsWire(wire.PathInstructions, wire.PathInstructionsNotListed) || !validCheckRunsWire(wire.CheckRuns) || !validCodebaseWire(wire.Codebase) || !validDiscussionWire(wire.Discussion) {
 		return ErrInvalidVerificationRequestContext
 	}
 	return nil

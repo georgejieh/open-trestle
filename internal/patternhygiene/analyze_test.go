@@ -160,7 +160,9 @@ func TestCommentDetectorsArePositiveAndConservative(t *testing.T) {
 	files := map[string]bool{
 		"AGENTS.md": true, "docs/CLAUDE.md": true, ".cursor/rules/go.mdc": true, ".github/copilot-instructions.md": true,
 		".trestle/review-instructions.md": true, "agentprofile/skills/bug_hunter.md": true, "tools/x/SKILL.md": true,
+		"GEMINI.md": true, ".windsurfrules": true, ".clinerules": true, ".clinerules/go.md": true, ".claude/rules/go.md": true,
 		"README.md": false, ".cursor/settings.json": false, "docs/skills.go": false, "copilot-instructions.md": false,
+		".claude/settings.json": false, "rules/go.md": false,
 	}
 	for file, want := range files {
 		if got := RuleFile(file); got != want {

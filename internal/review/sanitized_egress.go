@@ -54,6 +54,10 @@ const (
 	// path, import, or feature path or name of a codebase object (generation
 	// version 13, verification version 14).
 	FieldRoleCodebaseText FieldRole = "codebase_text"
+	// FieldRolePathInstructionText is one glob or the text of a
+	// path_instructions entry (generation version 15, verification version
+	// 16).
+	FieldRolePathInstructionText FieldRole = "path_instruction_text"
 )
 
 func (role FieldRole) valid() bool {
@@ -61,7 +65,7 @@ func (role FieldRole) valid() bool {
 	case FieldRoleSourcePath, FieldRoleSourceContent, FieldRoleSourceOmissionPath,
 		FieldRoleMemoryPath, FieldRoleMemorySymbol, FieldRoleMemoryText,
 		FieldRoleCandidateTitle, FieldRoleCandidateClaim, FieldRoleCandidatePath,
-		FieldRoleStatedIntentText, FieldRoleCheckRunText, FieldRoleDiscussionText, FieldRoleCodebaseText:
+		FieldRoleStatedIntentText, FieldRoleCheckRunText, FieldRoleDiscussionText, FieldRoleCodebaseText, FieldRolePathInstructionText:
 		return true
 	default:
 		return false

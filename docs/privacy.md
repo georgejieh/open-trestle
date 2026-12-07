@@ -27,7 +27,8 @@ pages linked from the [docs index](README.md#operate) describe.
 
 A review sends the model four things: the review instructions, the changed code
 of the two commits you compare, context from the repository around the change
-(including instruction files), and the commit messages of the compared range as
+(including instruction files and the
+[instructions](config.md#instructions) of the review config), and the commit messages of the compared range as
 the stated intent. When the review ran the repository's own
 [checks](repository-checks.md), it also sends their outcomes: check names,
 reasons and the names of failing tests. When you give a
@@ -68,8 +69,8 @@ commits:
   deletion;
 - the code around them in the head commit: enclosing definitions, and the direct
   references and related tests that use them, which can be in other files;
-- the instruction files and intent documents, the commit messages and the
-  review's note, as in the review.
+- the instruction files, the review config's instructions and intent
+  documents, the commit messages and the review's note, as in the review.
 
 It holds nothing else of the change. It also holds your message and the earlier
 messages and answers of that finding's discussion, at most 8 of them. The finder

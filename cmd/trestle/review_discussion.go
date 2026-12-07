@@ -284,6 +284,11 @@ func discussFinding(ctx context.Context, checkout, dir string, request reviewapp
 	}
 	defer change.remove()
 	ctx = change.context(ctx)
+	config, err := discussionReviewConfig(ctx, checkout, record.Review.Base, record.Review.Head)
+	if err != nil {
+		return refuse(1, fmt.Sprintf("%s cannot be read (%v). Nothing was sent.", localreview.ReviewConfigPath, err))
+	}
+	ctx = withReviewConfig(ctx, config)
 	options, repository, base, head, err := parseLocalModelReview(latestReviewCommand(repo.template, record.Review.Base, record.Review.Head, latestReviewOptions{format: "json", note: record.Review.Note})[3:])
 	if err != nil || options.investigation != "" {
 		return refuse(3, "this setup's review cannot discuss a finding: it does not run as a direct review. Nothing was sent.", "trestle doctor")

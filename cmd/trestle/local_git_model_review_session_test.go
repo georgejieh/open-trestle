@@ -374,7 +374,7 @@ func TestLocalModelSessionCapacityAndTimingRemainBounded(t *testing.T) {
 }
 
 func TestLocalModelSessionCannotReceiveForgeOrCustomHandlerCapabilities(t *testing.T) {
-	allowed := map[string]bool{"TenantID": true, "RepositoryID": true, "Repository": true, "ObjectsRoot": true, "OverlayObjectsRoot": true, "UncommittedHead": true, "ObjectStoreProfile": true, "ObjectAlgorithm": true, "Inventory": true, "Policy": true, "Egress": true, "Credentials": true, "Clock": true, "Timeout": true, "ArtifactCapacity": true, "RenewalInterval": true, "Retention": true, "RetainedMemoryInput": true, "GenerationSanitizer": true, "VerificationSanitizer": true, "ModelHTTPClient": true, "ModelHTTPClientIdentity": true, "IndexContext": true, "Scanner": true, "CheckRuns": true, "AnswerRetry": true, "Progress": true, "ReviewerNote": true, "Tokens": true, "BudgetTokens": true, "ModelCheckFrameworks": true, "PolicyTree": true, "PathFilters": true}
+	allowed := map[string]bool{"TenantID": true, "RepositoryID": true, "Repository": true, "ObjectsRoot": true, "OverlayObjectsRoot": true, "UncommittedHead": true, "ObjectStoreProfile": true, "ObjectAlgorithm": true, "Inventory": true, "Policy": true, "Egress": true, "Credentials": true, "Clock": true, "Timeout": true, "ArtifactCapacity": true, "RenewalInterval": true, "Retention": true, "RetainedMemoryInput": true, "GenerationSanitizer": true, "VerificationSanitizer": true, "ModelHTTPClient": true, "ModelHTTPClientIdentity": true, "IndexContext": true, "Scanner": true, "CheckRuns": true, "AnswerRetry": true, "Progress": true, "ReviewerNote": true, "Tokens": true, "BudgetTokens": true, "ModelCheckFrameworks": true, "PolicyTree": true, "PathFilters": true, "PathInstructions": true}
 	options := reflect.TypeOf(localreview.SessionOptions{})
 	// The policy-approved transport is a plain identity-bound HTTP client, not a handler.
 	if field, ok := options.FieldByName("ModelHTTPClient"); !ok || field.Type != reflect.TypeOf((*http.Client)(nil)) {
@@ -433,6 +433,10 @@ func TestLocalModelSessionCannotReceiveForgeOrCustomHandlerCapabilities(t *testi
 	// The path filters only name globs of changed files to leave out.
 	if filters, ok := options.FieldByName("PathFilters"); !ok || filters.Type != reflect.TypeOf([]string(nil)) {
 		t.Fatal("path filters option must remain a list of globs")
+	}
+	// The path instructions only carry globs and advisory text from the review config.
+	if instructions, ok := options.FieldByName("PathInstructions"); !ok || instructions.Type != reflect.TypeOf([]review.PathInstruction(nil)) {
+		t.Fatal("path instructions option must remain a list of globs and text")
 	}
 	// The overlay is a folder of loose objects that only the object store
 	// reads, and the uncommitted head only names the commit built from them.
