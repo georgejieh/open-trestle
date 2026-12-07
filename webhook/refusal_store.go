@@ -7,6 +7,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+
+	"github.com/georgejieh/open-trestle/internal/fileauthority"
 )
 
 const refusalFileSuffix = ".refusal.json"
@@ -240,7 +242,7 @@ func loadRefusalFile(path string) (RefusalRecord, bool, error) {
 	if err != nil {
 		return RefusalRecord{}, false, fmt.Errorf("%w: inspect refusal", ErrInboxStorePersistence)
 	}
-	if !information.Mode().IsRegular() || information.Mode().Perm()&0o077 != 0 || information.Size() <= 0 || information.Size() > 4096 {
+	if !information.Mode().IsRegular() || !fileauthority.Unshared(path, information) || information.Size() <= 0 || information.Size() > 4096 {
 		return RefusalRecord{}, false, ErrInvalidRefusalRecord
 	}
 	file, err := os.Open(path)

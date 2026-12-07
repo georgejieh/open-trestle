@@ -79,6 +79,19 @@ func UnwritableFile(_ string, info os.FileInfo) bool {
 	return info != nil && info.Mode().IsRegular() && info.Mode().Perm()&0o022 == 0 && TrustedOwner(info)
 }
 
+// UnwritableDirectory reports whether info, which describes the entry at
+// path, is a directory, not a symbolic link, owned by this account or root
+// without group or other write permission.
+func UnwritableDirectory(_ string, info os.FileInfo) bool {
+	return info != nil && info.IsDir() && info.Mode()&os.ModeSymlink == 0 && info.Mode().Perm()&0o022 == 0 && TrustedOwner(info)
+}
+
+// Unshared reports whether info, which describes the entry at path, grants
+// its group and others no permission at all. It does not check the owner.
+func Unshared(_ string, info os.FileInfo) bool {
+	return info != nil && info.Mode().Perm()&0o077 == 0
+}
+
 // MkdirAllPrivate creates path and any missing parent with mode 0700, as
 // os.MkdirAll does.
 func MkdirAllPrivate(path string) error { return os.MkdirAll(path, 0o700) }

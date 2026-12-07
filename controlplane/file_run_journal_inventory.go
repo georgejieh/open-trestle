@@ -92,7 +92,7 @@ func (j *FileRunJournal) inspectStartupInventory(ctx context.Context, historical
 	if err != nil {
 		return zero, fmt.Errorf("%w: %v", ErrRunJournalPersistence, err)
 	}
-	if !rootInfo.IsDir() || rootInfo.Mode().Perm()&0o077 != 0 {
+	if !rootInfo.IsDir() || !fileauthority.Unshared(j.root, rootInfo) {
 		return zero, ErrInvalidStartupInventoryEntry
 	}
 	directory, err := os.Open(j.root)
@@ -121,12 +121,13 @@ func (j *FileRunJournal) inspectStartupInventory(ctx context.Context, historical
 			return zero, fmt.Errorf("%w: %v", ErrRunJournalPersistence, err)
 		}
 		mode := info.Mode()
-		if mode.Perm()&0o077 != 0 || mode&os.ModeSymlink != 0 {
+		path := filepath.Join(j.root, name)
+		if mode&os.ModeSymlink != 0 || !fileauthority.Unshared(path, info) {
 			return zero, ErrInvalidStartupInventoryEntry
 		}
 		switch name {
 		case ".local-source-owner.json":
-			if mode != 0o600 || !mode.IsRegular() || !fileauthority.TrustedOwner(info) || info.Size() <= 0 || info.Size() > 16<<10 {
+			if !fileauthority.ExactPrivateFile(path, info) || info.Size() <= 0 || info.Size() > 16<<10 {
 				return zero, ErrInvalidStartupInventoryEntry
 			}
 			continue
@@ -143,7 +144,7 @@ func (j *FileRunJournal) inspectStartupInventory(ctx context.Context, historical
 		}
 		if strings.HasSuffix(name, scopeIntentSuffix) {
 			base := strings.TrimSuffix(name, scopeIntentSuffix)
-			if !inventoryDigest(base) || mode != 0o600 || !mode.IsRegular() || !fileauthority.TrustedOwner(info) || info.Size() <= 0 || info.Size() > 1024 {
+			if !inventoryDigest(base) || !fileauthority.ExactPrivateFile(path, info) || info.Size() <= 0 || info.Size() > 1024 {
 				return zero, ErrInvalidStartupInventoryEntry
 			}
 			return zero, ErrScopeIntentUnresolved
@@ -294,7 +295,7 @@ func (j *FileRunJournal) readInventoryPlan(base string) (ReviewRunPlan, error) {
 		file.Close()
 		return ReviewRunPlan{}, fmt.Errorf("%w: %v", ErrRunJournalPersistence, statErr)
 	}
-	if !info.Mode().IsRegular() || info.Mode().Perm()&0o077 != 0 || info.Size() <= 0 || info.Size() > maxEncodedReviewRunPlanBytes {
+	if !info.Mode().IsRegular() || !fileauthority.Unshared(path, info) || info.Size() <= 0 || info.Size() > maxEncodedReviewRunPlanBytes {
 		file.Close()
 		return ReviewRunPlan{}, ErrInvalidReviewRunPlanEncoding
 	}

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -54,7 +55,10 @@ func TestPendingFileStoreOwnedRootFreshMissingAndInvalid(t *testing.T) {
 	}
 }
 
-func TestPendingFileStoreOwnedRootReplacementAndMode(t *testing.T) {
+func TestPendingFileStoreOwnedRootReplacement(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows refuses to rename a directory that holds the open writer lock")
+	}
 	pending, root := pendingOwnedFixture(t)
 	original := root + "-old"
 	if err := os.Rename(root, original); err != nil {
@@ -76,21 +80,25 @@ func TestPendingFileStoreOwnedRootReplacementAndMode(t *testing.T) {
 	if err := pending.WithOwnedRoot(func(*os.Root) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Chmod(root, 0755); err != nil {
-		t.Fatal(err)
-	}
+}
+
+func TestPendingFileStoreOwnedRootRefusesExposedRoot(t *testing.T) {
+	pending, root := pendingOwnedFixture(t)
+	exposeToOthers(t, root)
+	called := false
 	if err := pending.WithOwnedRoot(func(*os.Root) error { called = true; return nil }); !errors.Is(err, ErrInvalidStoreRoot) || called {
 		t.Fatalf("mode=(%v,%t)", err, called)
 	}
-	if err := os.Chmod(root, 0700); err != nil {
-		t.Fatal(err)
-	}
+	makePrivate(t, root)
 	if err := pending.WithOwnedRoot(func(*os.Root) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestPendingFileStoreOwnedRootSymlinkParentAndRetainedPin(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows refuses to rename a directory that holds the open writer lock, and symbolic links need a privilege")
+	}
 	base := t.TempDir()
 	parent := filepath.Join(base, "parent")
 	if err := os.Mkdir(parent, 0700); err != nil {
@@ -189,9 +197,7 @@ func TestPendingFileStoreOwnedRootPanicStillPostchecksAndCloses(t *testing.T) {
 		}()
 		_ = pending.WithOwnedRoot(func(root *os.Root) error {
 			borrowed = root
-			if err := os.Chmod(path, 0755); err != nil {
-				t.Fatal(err)
-			}
+			changeRootAccess(t, path)
 			if err := root.Close(); err != nil { // Force cleanup Close failure.
 				t.Fatal(err)
 			}
@@ -211,9 +217,7 @@ func TestPendingFileStoreOwnedRootPanicStillPostchecksAndCloses(t *testing.T) {
 	if _, err := borrowed.Stat("."); !errors.Is(err, os.ErrClosed) {
 		t.Fatalf("borrowed root not closed: %v", err)
 	}
-	if err := os.Chmod(path, 0700); err != nil {
-		t.Fatal(err)
-	}
+	makePrivate(t, path)
 	pending.state.onOwnedRootPostcheck = nil
 	if err := pending.WithOwnedRoot(func(*os.Root) error { return nil }); err != nil {
 		t.Fatalf("pending lease not usable after panic: %v", err)
@@ -320,9 +324,7 @@ func TestPendingFileStoreOwnedRootJoinsCallbackPostcheckAndClose(t *testing.T) {
 	pending, path := pendingOwnedFixture(t)
 	sentinel := errors.New("callback failed")
 	err := pending.WithOwnedRoot(func(root *os.Root) error {
-		if err := os.Chmod(path, 0755); err != nil {
-			return err
-		}
+		exposeToOthers(t, path)
 		if err := root.Close(); err != nil {
 			return err
 		} // Force a cleanup error without an injection seam.
@@ -331,9 +333,7 @@ func TestPendingFileStoreOwnedRootJoinsCallbackPostcheckAndClose(t *testing.T) {
 	if !errors.Is(err, sentinel) || !errors.Is(err, ErrInvalidStoreRoot) || !errors.Is(err, os.ErrClosed) {
 		t.Fatalf("joined errors: %v", err)
 	}
-	if err := os.Chmod(path, 0700); err != nil {
-		t.Fatal(err)
-	}
+	makePrivate(t, path)
 	if err := pending.WithOwnedRoot(func(*os.Root) error { return nil }); err != nil {
 		t.Fatal(err)
 	}

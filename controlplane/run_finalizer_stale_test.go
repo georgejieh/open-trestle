@@ -10,6 +10,7 @@ import (
 )
 
 func TestFileFinalizerStaleObservationDefersBeforeIntent(t *testing.T) {
+	requireScopeIntentSupport(t)
 	ctx := context.Background()
 	journal, err := NewFileRunJournal(filepath.Join(t.TempDir(), "journal"))
 	if err != nil {

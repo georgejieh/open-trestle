@@ -24,6 +24,7 @@ func clockStepPlan(t *testing.T) ReviewRunPlan {
 }
 
 func TestRunCompletesAcrossBackwardClockStep(t *testing.T) {
+	requireScopeIntentSupport(t)
 	ctx := context.Background()
 	journal, err := NewFileRunJournal(t.TempDir())
 	if err != nil {

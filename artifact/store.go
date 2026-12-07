@@ -146,7 +146,7 @@ func OpenPendingFileStore(root string) (*PendingFileStore, error) {
 	if err != nil {
 		return nil, ErrInvalidStoreRoot
 	}
-	if information, statErr := os.Lstat(absolute); statErr == nil && information.Mode()&os.ModeSymlink != 0 {
+	if information, statErr := os.Lstat(absolute); statErr == nil && !information.IsDir() {
 		return nil, ErrInvalidStoreRoot
 	} else if statErr != nil && !errors.Is(statErr, os.ErrNotExist) {
 		return nil, ErrInvalidStoreRoot
@@ -253,7 +253,7 @@ func (p *PendingFileStore) WithOwnedRoot(use func(*os.Root) error) (err error) {
 
 func validatePendingRootLeaf(path string, captured os.FileInfo) error {
 	info, err := os.Lstat(path)
-	if err != nil || captured == nil || !privateOwnedRoot(path, info) || !os.SameFile(info, captured) {
+	if err != nil || captured == nil || !fileauthority.ExactPrivateDirectory(path, info) || !os.SameFile(info, captured) {
 		return errors.Join(ErrInvalidStoreRoot, err)
 	}
 	return nil
@@ -261,16 +261,10 @@ func validatePendingRootLeaf(path string, captured os.FileInfo) error {
 
 func validatePendingOpenedRoot(root *os.Root, captured os.FileInfo) error {
 	info, err := root.Stat(".")
-	if err != nil || captured == nil || !privateOwnedRoot(root.Name(), info) || !os.SameFile(info, captured) {
+	if err != nil || captured == nil || !fileauthority.ExactPrivateDirectory(root.Name(), info) || !os.SameFile(info, captured) {
 		return errors.Join(ErrInvalidStoreRoot, err)
 	}
 	return nil
-}
-
-// privateOwnedRoot accepts only a private trusted directory at path without
-// special mode bits.
-func privateOwnedRoot(path string, info os.FileInfo) bool {
-	return info.Mode()&^os.ModePerm == os.ModeDir && fileauthority.OwnedPrivateDirectory(path, info)
 }
 
 // Activate transfers the lock to the returned store once. It does not attest ownership.

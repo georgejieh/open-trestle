@@ -57,7 +57,7 @@ func inspectRestoredJournalWith(ctx context.Context, path string, afterLock func
 	if err != nil {
 		return nil, ErrInvalidRunJournalRoot
 	}
-	if err := checkOwnedJournalInfo(info, info); err != nil {
+	if err := checkOwnedJournalInfo(absolute, info, info); err != nil {
 		return nil, errors.Join(ErrInvalidRunJournalRoot, err)
 	}
 	lock, err := filelock.AcquireExisting(filepath.Join(absolute, runJournalWriterLockName))

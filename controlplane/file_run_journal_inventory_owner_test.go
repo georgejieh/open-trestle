@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -29,15 +30,16 @@ func TestStartupInventoryOwnerLeafAllowanceIsExactAndCounted(t *testing.T) {
 					t.Fatal(err)
 				}
 				if variant == "public-owner" {
-					if err := os.Chmod(owner, 0644); err != nil {
-						t.Fatal(err)
-					}
+					exposeToOthers(t, owner)
 				}
 			case "directory-owner":
 				if err := os.Mkdir(owner, 0700); err != nil {
 					t.Fatal(err)
 				}
 			case "symlink-owner":
+				if runtime.GOOS == "windows" {
+					t.Skip("symbolic links need a privilege on Windows")
+				}
 				if err := os.Symlink(".run-writer.lock", owner); err != nil {
 					t.Fatal(err)
 				}

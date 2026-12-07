@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"path/filepath"
 
 	"github.com/georgejieh/open-trestle/internal/fileauthority"
 )
@@ -28,10 +29,11 @@ func observeFileStream(ctx context.Context, root *os.Root, scope ReviewScope, af
 		return nil, err
 	}
 	before, err := root.Stat(".")
-	if err != nil || !privateAuditRoot(before) {
+	if err != nil || !privateAuditRoot(root, before) {
 		return nil, ErrInvalidAuditLedgerRoot
 	}
 	name := scope.Identity() + auditStreamFileSuffix
+	path := filepath.Join(root.Name(), name)
 	first, firstInfo, present, err := readObservedAuditFile(ctx, root, name, closeFile)
 	if err != nil {
 		return nil, err
@@ -55,11 +57,11 @@ func observeFileStream(ctx context.Context, root *os.Root, scope ReviewScope, af
 	if err != nil {
 		return nil, err
 	}
-	if present != stillPresent || present && (!sameObservedAuditFile(firstInfo, secondInfo) || !bytes.Equal(first, second)) {
+	if present != stillPresent || present && (!sameObservedAuditFile(path, firstInfo, secondInfo) || !bytes.Equal(first, second)) {
 		return nil, ErrCorruptAuditStream
 	}
 	after, err := root.Stat(".")
-	if err != nil || !privateAuditRoot(after) || !os.SameFile(before, after) || before.Mode() != after.Mode() {
+	if err != nil || !privateAuditRoot(root, after) || !os.SameFile(before, after) || before.Mode() != after.Mode() {
 		return nil, ErrInvalidAuditLedgerRoot
 	}
 	if err := auditContextDone(ctx); err != nil {
@@ -68,16 +70,21 @@ func observeFileStream(ctx context.Context, root *os.Root, scope ReviewScope, af
 	return events, nil
 }
 
-func privateAuditRoot(info os.FileInfo) bool {
-	return info != nil && info.IsDir() && info.Mode().Perm() == 0700 && fileauthority.TrustedOwner(info)
+// privateAuditRoot accepts only a private trusted directory. On Windows its
+// access is read through the name root was opened with, which must still lead
+// to the directory info describes.
+func privateAuditRoot(root *os.Root, info os.FileInfo) bool {
+	return fileauthority.OwnedPrivateDirectory(root.Name(), info)
 }
 
-func privateObservedAuditFile(info os.FileInfo) bool {
-	return info != nil && info.Mode().IsRegular() && info.Mode().Perm() == 0600 && fileauthority.TrustedOwner(info)
+// privateObservedAuditFile accepts only a private trusted regular leaf that
+// path leads to.
+func privateObservedAuditFile(path string, info os.FileInfo) bool {
+	return fileauthority.PrivateFile(path, info)
 }
 
-func sameObservedAuditFile(a, b os.FileInfo) bool {
-	return privateObservedAuditFile(a) && privateObservedAuditFile(b) && os.SameFile(a, b) && a.Mode() == b.Mode() && a.Size() == b.Size() && a.ModTime().Equal(b.ModTime())
+func sameObservedAuditFile(path string, a, b os.FileInfo) bool {
+	return privateObservedAuditFile(path, a) && privateObservedAuditFile(path, b) && os.SameFile(a, b) && a.Mode() == b.Mode() && a.Size() == b.Size() && a.ModTime().Equal(b.ModTime())
 }
 
 func readObservedAuditFile(ctx context.Context, root *os.Root, name string, closeFile func(*os.File) error) ([]byte, os.FileInfo, bool, error) {
@@ -91,7 +98,8 @@ func readObservedAuditFile(ctx context.Context, root *os.Root, name string, clos
 	if err != nil {
 		return nil, nil, false, errors.Join(ErrAuditPersistence, err)
 	}
-	if !privateObservedAuditFile(before) {
+	path := filepath.Join(root.Name(), name)
+	if !privateObservedAuditFile(path, before) {
 		return nil, nil, false, ErrCorruptAuditStream
 	}
 	if before.Size() <= 0 || before.Size() > maxAuditStreamBytes {
@@ -102,7 +110,7 @@ func readObservedAuditFile(ctx context.Context, root *os.Root, name string, clos
 		return nil, nil, false, errors.Join(ErrAuditPersistence, err)
 	}
 	opened, statErr := file.Stat()
-	if statErr != nil || !sameObservedAuditFile(before, opened) {
+	if statErr != nil || !sameObservedAuditFile(path, before, opened) {
 		return nil, nil, false, errors.Join(ErrCorruptAuditStream, statErr, closeFile(file))
 	}
 	raw, readErr := io.ReadAll(io.LimitReader(file, before.Size()+1))
@@ -112,7 +120,7 @@ func readObservedAuditFile(ctx context.Context, root *os.Root, name string, clos
 	if readErr != nil || statErr != nil || closeErr != nil || linkErr != nil {
 		return nil, nil, false, errors.Join(ErrAuditPersistence, readErr, statErr, closeErr, linkErr)
 	}
-	if int64(len(raw)) != before.Size() || !sameObservedAuditFile(before, after) || !sameObservedAuditFile(before, linked) {
+	if int64(len(raw)) != before.Size() || !sameObservedAuditFile(path, before, after) || !sameObservedAuditFile(path, before, linked) {
 		return nil, nil, false, ErrCorruptAuditStream
 	}
 	if err := auditContextDone(ctx); err != nil {

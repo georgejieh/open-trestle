@@ -94,6 +94,21 @@ func UnwritableFile(path string, info os.FileInfo) bool {
 	return info != nil && info.Mode().IsRegular() && trustedEntry(path, info, ownersonly.OthersRead)
 }
 
+// UnwritableDirectory reports whether info, which describes the entry at
+// path, is a directory, not a reparse point, owned by this account,
+// LocalSystem, Administrators or TrustedInstaller, whose DACL grants no other
+// principal write, DELETE or security-changing rights.
+func UnwritableDirectory(path string, info os.FileInfo) bool {
+	return info != nil && info.IsDir() && info.Mode()&os.ModeSymlink == 0 && trustedEntry(path, info, ownersonly.OthersRead)
+}
+
+// Unshared reports whether info, which describes the entry at path, is not a
+// reparse point and passes the owner and DACL checks of PrivateFile, whether
+// it is a file or a directory.
+func Unshared(path string, info os.FileInfo) bool {
+	return info != nil && info.Mode()&os.ModeSymlink == 0 && trustedEntry(path, info, ownersonly.OthersNone)
+}
+
 // MkdirAllPrivate creates path and any missing parent. Each directory it
 // creates is owner-only from the start, as ownersonly.Mkdir makes it; an
 // existing directory is left as it is.

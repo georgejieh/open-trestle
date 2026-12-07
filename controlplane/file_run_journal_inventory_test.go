@@ -7,6 +7,7 @@ import (
 	"github.com/georgejieh/open-trestle/audit"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -294,21 +295,23 @@ func TestStartupInventoryDirectRootModesAndNames(t *testing.T) {
 			inventoryOpen(t, j, plan)
 			switch variant {
 			case "symlink":
+				if runtime.GOOS == "windows" {
+					t.Skip("symbolic links need a privilege on Windows")
+				}
 				if err := os.Symlink("audit", filepath.Join(root, "setup")); err != nil {
 					t.Fatal(err)
 				}
 			case "public-directory":
-				if err := os.Mkdir(filepath.Join(root, "setup"), 0755); err != nil {
+				if err := os.Mkdir(filepath.Join(root, "setup"), 0700); err != nil {
 					t.Fatal(err)
 				}
+				exposeToOthers(t, filepath.Join(root, "setup"))
 			case "irregular-name":
 				if err := os.Mkdir(filepath.Join(root, "unowned"), 0700); err != nil {
 					t.Fatal(err)
 				}
 			case "public-lock":
-				if err := os.Chmod(filepath.Join(root, runJournalWriterLockName), 0644); err != nil {
-					t.Fatal(err)
-				}
+				exposeToOthers(t, filepath.Join(root, runJournalWriterLockName))
 			case "wrong-plan-name":
 				if err := os.Rename(j.planPath(plan.Scope()), filepath.Join(root, strings.Repeat("A", 64)+runJournalPlanSuffix)); err != nil {
 					t.Fatal(err)
@@ -332,13 +335,9 @@ func TestStartupInventoryDirectRootModesAndNames(t *testing.T) {
 					t.Fatal(err)
 				}
 			case "public-plan":
-				if err := os.Chmod(j.planPath(plan.Scope()), 0644); err != nil {
-					t.Fatal(err)
-				}
+				exposeToOthers(t, j.planPath(plan.Scope()))
 			case "public-root":
-				if err := os.Chmod(root, 0755); err != nil {
-					t.Fatal(err)
-				}
+				exposeToOthers(t, root)
 			}
 			got, err := j.InspectStartupInventory(context.Background())
 			if err == nil || got != (StartupInventory{}) {

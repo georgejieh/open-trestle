@@ -287,7 +287,7 @@ func (j *FileRunJournal) rootedJournalValid(opened *os.Root) error {
 	if e != nil {
 		return fmt.Errorf("%w: %v", ErrRunJournalPersistence, e)
 	}
-	return checkOwnedJournalInfo(j.rootInfo, inRoot, leaf)
+	return checkOwnedJournalInfo(j.root, j.rootInfo, inRoot, leaf)
 }
 func (j *FileRunJournal) rootedScanStatus(ctx context.Context) error {
 	select {

@@ -31,10 +31,7 @@ func observerArtifactFixture(t *testing.T) (string, audit.ReviewScope, Artifact,
 	if err != nil {
 		t.Fatal(err)
 	}
-	directory := t.TempDir()
-	if err := os.Chmod(directory, 0o700); err != nil {
-		t.Fatal(err)
-	}
+	directory := privateTempDir(t)
 	return directory, scope, value, encoded
 }
 
@@ -117,7 +114,8 @@ func TestObserveFileArtifactReportsRootFailureBeforeAbsentLeaf(t *testing.T) {
 	// The leaf is absent and the root mode changes inside the observation. The
 	// root failure must be reported instead of the expected absence.
 	observed, err := observeFileArtifact(context.Background(), root, scope, expected.Identity(), func() error {
-		return os.Chmod(directory, 0o755)
+		exposeToOthers(t, directory)
+		return nil
 	}, (*os.File).Close)
 	if !errors.Is(err, ErrInvalidStoreRoot) {
 		t.Fatalf("root failure reported as leaf absence: %v %v", observed.Identity(), err)

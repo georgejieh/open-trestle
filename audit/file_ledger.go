@@ -3,6 +3,8 @@ package audit
 import (
 	"bufio"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -10,6 +12,7 @@ import (
 	"path/filepath"
 	"sync"
 
+	"github.com/georgejieh/open-trestle/internal/fileauthority"
 	"github.com/georgejieh/open-trestle/internal/filelock"
 )
 
@@ -53,7 +56,10 @@ func NewFileLedger(root string) (*FileLedger, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrInvalidAuditLedgerRoot, err)
 	}
-	if err := os.MkdirAll(absolute, 0o700); err != nil {
+	if existing, statErr := os.Lstat(absolute); statErr == nil && !existing.IsDir() {
+		return nil, ErrInvalidAuditLedgerRoot
+	}
+	if err := fileauthority.MkdirAllPrivate(absolute); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrAuditPersistence, err)
 	}
 	information, err := os.Lstat(absolute)
@@ -62,6 +68,9 @@ func NewFileLedger(root string) (*FileLedger, error) {
 	}
 	if err := os.Chmod(absolute, 0o700); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrAuditPersistence, err)
+	}
+	if protected, err := os.Lstat(absolute); err != nil || !fileauthority.PrivateDirectory(absolute, protected) || !os.SameFile(information, protected) {
+		return nil, ErrInvalidAuditLedgerRoot
 	}
 	lock, err := filelock.Acquire(filepath.Join(absolute, auditWriterLockName))
 	if errors.Is(err, filelock.ErrLocked) {
@@ -232,7 +241,7 @@ func (l *FileLedger) loadStream(scope ReviewScope) ([]Event, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrAuditPersistence, err)
 	}
-	if !information.Mode().IsRegular() || information.Mode().Perm()&0o077 != 0 {
+	if !information.Mode().IsRegular() || !fileauthority.Unshared(path, information) {
 		return nil, ErrCorruptAuditStream
 	}
 	if information.Size() <= 0 || information.Size() > maxAuditStreamBytes {
@@ -290,11 +299,15 @@ func (l *FileLedger) replaceStream(ctx context.Context, scope ReviewScope, event
 		}
 		encodedEvents[index] = encoded
 	}
-	temporary, err := os.CreateTemp(l.root, ".audit-write-*")
+	suffix := make([]byte, 8)
+	if _, err := rand.Read(suffix); err != nil {
+		return fmt.Errorf("%w: %v", ErrAuditPersistence, err)
+	}
+	temporaryPath := filepath.Join(l.root, ".audit-write-"+hex.EncodeToString(suffix))
+	temporary, err := fileauthority.CreatePrivateFile(temporaryPath)
 	if err != nil {
 		return fmt.Errorf("%w: %v", ErrAuditPersistence, err)
 	}
-	temporaryPath := temporary.Name()
 	cleaned := false
 	defer func() {
 		_ = temporary.Close()
@@ -334,12 +347,7 @@ func (l *FileLedger) replaceStream(ctx context.Context, scope ReviewScope, event
 }
 
 func (l *FileLedger) syncRoot() error {
-	directory, err := os.Open(l.root)
-	if err != nil {
-		return fmt.Errorf("%w: %v", ErrAuditPersistence, err)
-	}
-	defer directory.Close()
-	if err := directory.Sync(); err != nil {
+	if err := fileauthority.SyncDirectory(l.root); err != nil {
 		return fmt.Errorf("%w: %v", ErrAuditPersistence, err)
 	}
 	return nil

@@ -86,8 +86,8 @@ they are in the pre-release.
   shows the findings in the Problems panel. See [VS Code](vscode.md).
 - **Daemon and observers.** `trestled` keeps durable runs and an authenticated
   API. The web console, MCP and LSP observe or submit daemon runs. They do not
-  start a direct review. They are frozen, with no new work planned, and may be
-  removed. See [architecture](architecture.md).
+  start a direct review. New review features land in `trestle review` first,
+  and these keep working. See [architecture](architecture.md).
 - **Evaluation corpus.** 37 synthetic cases, 24 in Go and 13 in other launch languages, with a run driver and a scorer. Fourteen check residue and drift against a change's stated intent.
   The labels await independent human adjudication, so no model quality has been
   measured. See [quality evaluation](quality-evaluation.md).

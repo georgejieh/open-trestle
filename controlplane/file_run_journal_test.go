@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -31,14 +32,8 @@ func TestFileRunJournalPersistsPrivateCanonicalStream(t *testing.T) {
 	if _, err := NewFileRunJournal(root); !errors.Is(err, ErrRunJournalLocked) {
 		t.Fatalf("second writer=%v", err)
 	}
-	information, _ := os.Stat(root)
-	if information.Mode().Perm() != 0o700 {
-		t.Fatalf("root mode=%o", information.Mode().Perm())
-	}
-	streamInformation, _ := os.Stat(journal.streamPath(plan.Scope()))
-	if streamInformation.Mode().Perm() != 0o600 {
-		t.Fatalf("stream mode=%o", streamInformation.Mode().Perm())
-	}
+	requirePrivateDirectory(t, root)
+	requirePrivateFile(t, journal.streamPath(plan.Scope()))
 	if err := journal.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -55,10 +50,7 @@ func TestFileRunJournalPersistsPrivateCanonicalStream(t *testing.T) {
 	if err != nil || len(plans) != 1 || plans[0].Identity() != plan.Identity() {
 		t.Fatalf("listed plans=(%#v,%v)", plans, err)
 	}
-	planInformation, _ := os.Stat(reopened.planPath(plan.Scope()))
-	if planInformation.Mode().Perm() != 0o600 {
-		t.Fatalf("plan mode=%o", planInformation.Mode().Perm())
-	}
+	requirePrivateFile(t, reopened.planPath(plan.Scope()))
 	events, err := reopened.Read(context.Background(), plan.Scope(), 0, 10)
 	if err != nil || len(events) != 2 || events[1].Identity() != available.Identity() {
 		t.Fatalf("events=(%#v,%v)", events, err)
@@ -96,6 +88,9 @@ func TestFileRunJournalRejectsConflictClosedAndCorruptStream(t *testing.T) {
 	}
 }
 func TestFileRunJournalRejectsSymlinkRootAndStream(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symbolic links need a privilege on Windows")
+	}
 	temporary := t.TempDir()
 	target := filepath.Join(temporary, "target")
 	_ = os.Mkdir(target, 0o700)

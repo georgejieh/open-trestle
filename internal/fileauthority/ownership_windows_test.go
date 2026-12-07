@@ -217,6 +217,48 @@ func TestPrivateAndUnwritableFiles(t *testing.T) {
 	}
 }
 
+func TestUnsharedExactAndUnwritableDirectoryReadTheDACL(t *testing.T) {
+	base := trustedTempDir(t)
+	directory := filepath.Join(base, "directory")
+	if err := MkdirPrivate(directory); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(base, "file")
+	writeFile(t, file)
+	for _, path := range []string{directory, file} {
+		if !Unshared(path, lstat(t, path)) {
+			t.Fatalf("%s that only this account can access was refused", path)
+		}
+	}
+	if !ExactPrivateDirectory(directory, lstat(t, directory)) || !ExactPrivateFile(file, lstat(t, file)) || !UnwritableDirectory(directory, lstat(t, directory)) {
+		t.Fatal("owner-only entries were refused")
+	}
+	if ExactPrivateDirectory(file, lstat(t, file)) || ExactPrivateFile(directory, lstat(t, directory)) || UnwritableDirectory(file, lstat(t, file)) {
+		t.Fatal("a file passed as a directory or a directory as a file")
+	}
+	grant(t, directory, users+":(RX)")
+	grant(t, file, users+":(R)")
+	for _, path := range []string{directory, file} {
+		if Unshared(path, lstat(t, path)) {
+			t.Fatalf("%s that others can read was accepted", path)
+		}
+	}
+	if ExactPrivateDirectory(directory, lstat(t, directory)) || ExactPrivateFile(file, lstat(t, file)) || !UnwritableDirectory(directory, lstat(t, directory)) {
+		t.Fatal("readable entries reported private or the readable directory reported writable")
+	}
+	grant(t, directory, everyone+":(W)")
+	if UnwritableDirectory(directory, lstat(t, directory)) {
+		t.Fatal("a directory others can write was accepted")
+	}
+	junction := filepath.Join(base, "junction")
+	if output, err := exec.Command("cmd", "/c", "mklink", "/J", junction, directory).CombinedOutput(); err != nil {
+		t.Fatalf("mklink: %v\n%s", err, output)
+	}
+	if Unshared(junction, lstat(t, junction)) || UnwritableDirectory(junction, lstat(t, junction)) {
+		t.Fatal("a junction was accepted")
+	}
+}
+
 func TestOpenReadOnlyRefusesFileOthersCanWrite(t *testing.T) {
 	base := trustedTempDir(t)
 	path := filepath.Join(base, "policy.json")
