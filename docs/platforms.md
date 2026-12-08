@@ -14,13 +14,13 @@ adds.
 | `go build` of `yu` (reviews refused, no scan helper) | Yes | Yes | Compiles |
 | Development build with the scan helper | Yes | Yes | Yes |
 | Review with a model server on this machine | Yes | Yes | Yes |
-| Remote providers (OpenRouter, Ollama Cloud, OpenCode Go, `ollama-signin`) | Yes | Yes | Yes |
+| Remote providers (OpenRouter, Ollama Cloud, OpenCode Go, `ollama-signin`, ChatGPT plan) | Yes | Yes | Yes |
 | Secret scan helper | Yes | Yes | Yes |
 | Hidden key entry | Yes | Yes | Code present, untested |
 | Saving a key with `yu keys set` | Yes | Yes | Yes |
 | Protected setup, credential and usage files | Yes | Yes | Yes |
 | Repository index (`yu index`) | Yes | Yes | Yes |
-| [Repository checks](repository-checks.md) sandbox | Yes, where unprivileged user namespaces are allowed | Same | Yes; Go checks cannot run unless an administrator opens the `NUL` device to sandboxed apps |
+| [Repository checks](repository-checks.md) sandbox | Yes, where unprivileged user namespaces are allowed | Same | Yes; Go checks cannot run on a system where the `NUL` device is closed to sandboxed apps, which only an administrator can change |
 | `yu update` | Yes | Refused | Refused |
 | Terminal app | Yes | Yes | Untested |
 | Daemon `wenming` with its default configuration | Yes | Yes | Yes |

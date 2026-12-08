@@ -1,38 +1,104 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 703" role="img" aria-labelledby="t d">
-<title id="t">A review in a terminal</title>
-<desc id="d">Abridged output of yu review on a change with a seeded defect: the stages it ran, two tests that regressed in the repository's own checks, and one confirmed finding with its file, line and suggested fix.</desc>
-<rect width="880" height="703" rx="14" fill="#1b2a30"/>
-<path d="M0 36h880" stroke="#2d454d"/>
-<circle cx="22" cy="18" r="6" fill="#496069"/><circle cx="42" cy="18" r="6" fill="#496069"/><circle cx="62" cy="18" r="6" fill="#496069"/>
-<text x="440.0" y="23" text-anchor="middle" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12.5" fill="#8fa3a8">yu review</text>
-<g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,Liberation Mono,monospace" font-size="13">
-<text x="24" y="58"><tspan fill="#8fa3a8">$ </tspan><tspan fill="#e8ece8">yu review</tspan></text>
-<text x="24" y="77"><tspan fill="#7fc7a6">✓</tspan><tspan fill="#e8ece8"> Indexing the repository · 0s</tspan></text>
-<text x="24" y="96"><tspan fill="#7fc7a6">✓</tspan><tspan fill="#e8ece8"> Repository checks · 2m 11s</tspan></text>
-<text x="24" y="115"><tspan fill="#e8ece8">ran 2 of 2 checks in the sandbox: 2 regressions, 0 flaky dropped</tspan></text>
-<text x="24" y="134"><tspan fill="#7fc7a6">✓</tspan><tspan fill="#e8ece8"> Preparing the review · 2s</tspan></text>
-<text x="24" y="153"><tspan fill="#7fc7a6">✓</tspan><tspan fill="#e8ece8"> Finding problems · 14s</tspan></text>
-<text x="24" y="172"><tspan fill="#7fc7a6">✓</tspan><tspan fill="#e8ece8"> Checking findings · 24s</tspan></text>
-<text x="24" y="191"><tspan fill="#e8ece8">Review took 2m 52s.</tspan></text>
-<text x="24" y="229"><tspan fill="#e8ece8">  </tspan><tspan fill="#e08a7b">✗</tspan><tspan fill="#e8ece8"> 1 confirmed finding · CI blocked (exit 4)</tspan></text>
-<text x="24" y="267"><tspan fill="#e8ece8">  </tspan><tspan fill="#e08a7b">✗</tspan><tspan fill="#e8ece8"> 2 check regressions: tests that passed on base fail on</tspan></text>
-<text x="24" y="286"><tspan fill="#e8ece8">    head</tspan></text>
-<text x="24" y="305"><tspan fill="#8fa3a8">    From the repository's own checks, not a model finding.</tspan></text>
-<text x="24" y="324"><tspan fill="#e8ece8">    go test ./middleware:</tspan></text>
-<text x="24" y="343"><tspan fill="#e8ece8">    github.com/go-chi/chi/v5/middleware.TestRequestSize</tspan></text>
-<text x="24" y="362"><tspan fill="#e8ece8">    go test ./middleware:</tspan></text>
-<text x="24" y="381"><tspan fill="#e8ece8">    github.com/go-chi/chi/v5/middleware.TestRequestSize/should_accept_a_body_exactly_at_the_limit</tspan></text>
-<text x="24" y="419"><tspan fill="#e8ece8">  1. </tspan><tspan fill="#e0b86a">warning</tspan><tspan fill="#e8ece8">  Early rejection condition incorrectly uses &gt;=</tspan></text>
-<text x="24" y="438"><tspan fill="#e8ece8">     instead of &gt;</tspan></text>
-<text x="24" y="457"><tspan fill="#8fa3a8">     middleware/request_size.go:16-16 · correctness</tspan></text>
-<text x="24" y="476"><tspan fill="#e8ece8">     The check r.ContentLength &gt;= bytes rejects requests</tspan></text>
-<text x="24" y="495"><tspan fill="#e8ece8">     when Content-Length exactly equals the limit, but the</tspan></text>
-<text x="24" y="514"><tspan fill="#e8ece8">     existing test expects acceptance at the limit while the</tspan></text>
-<text x="24" y="533"><tspan fill="#e8ece8">     commit message states rejection only when it exceeds</tspan></text>
-<text x="24" y="552"><tspan fill="#e8ece8">     the limit.</tspan></text>
-<text x="24" y="571"><tspan fill="#e8ece8">     Fix: Change &gt;= to &gt; to reject only when Content-Length</tspan></text>
-<text x="24" y="590"><tspan fill="#e8ece8">     exceeds the limit.</tspan></text>
-<text x="24" y="628"><tspan fill="#e8ece8">  Checked:  secret scan clean · checker confirmed 1 of 1</tspan></text>
-<text x="24" y="647"><tspan fill="#e8ece8">            candidate</tspan></text>
-<text x="24" y="666"><tspan fill="#8fa3a8">  Not a complete audit. Details: yu review --verbose</tspan></text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 848 602" role="img" aria-labelledby="t d">
+<title id="t">The Da Yu terminal app, findings screen</title>
+<desc id="d">The findings screen of the full-screen terminal app at 80 columns by 24 rows: a list of two confirmed findings ranked HIGH and MEDIUM, and the first finding open with its code, suggested fix and proof, above a line of key hints.</desc>
+<rect width="848" height="602" rx="14" fill="#0d1020"/>
+<path d="M0 36h848" stroke="#262b4d"/>
+<circle cx="22" cy="18" r="6" fill="#3a4073"/>
+<circle cx="42" cy="18" r="6" fill="#3a4073"/>
+<circle cx="62" cy="18" r="6" fill="#3a4073"/>
+<text x="424.0" y="23" text-anchor="middle" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12.5" fill="#9ea3bd">yu</text>
+<g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,Liberation Mono,monospace" font-size="16" xml:space="preserve">
+<rect x="44" y="79" width="760" height="22" fill="#10303a"/>
+<text x="34" y="52" fill="#3be4dc" font-weight="700" textLength="70" lengthAdjust="spacingAndGlyphs">◆ Da Yu</text>
+<text x="124" y="52" fill="#e6e8f5" font-weight="700" textLength="80" lengthAdjust="spacingAndGlyphs">Findings</text>
+<text x="374" y="52" fill="#ff8a73" textLength="110" lengthAdjust="spacingAndGlyphs">2 confirmed</text>
+<text x="504" y="52" fill="#9ea3bd" textLength="240" lengthAdjust="spacingAndGlyphs">1111111 → 2222222  $0.41</text>
+<text x="34" y="74" fill="#5f6699" textLength="20" lengthAdjust="spacingAndGlyphs">╭─</text>
+<text x="64" y="74" fill="#3be4dc" font-weight="700" textLength="160" lengthAdjust="spacingAndGlyphs">Findings by rank</text>
+<text x="234" y="74" fill="#5f6699" textLength="580" lengthAdjust="spacingAndGlyphs">─────────────────────────────────────────────────────────╮</text>
+<text x="34" y="96" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="54" y="96" fill="#3be4dc" textLength="10" lengthAdjust="spacingAndGlyphs">▌</text>
+<text x="74" y="96" fill="#ff8a73" font-weight="700" textLength="40" lengthAdjust="spacingAndGlyphs">HIGH</text>
+<text x="174" y="96" fill="#e6e8f5" textLength="160" lengthAdjust="spacingAndGlyphs">Division by zero</text>
+<text x="654" y="96" fill="#9ea3bd" textLength="140" lengthAdjust="spacingAndGlyphs">calc/calc.go:4</text>
+<text x="804" y="96" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="34" y="118" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="74" y="118" fill="#f2c94c" font-weight="700" textLength="60" lengthAdjust="spacingAndGlyphs">MEDIUM</text>
+<text x="174" y="118" fill="#e6e8f5" textLength="170" lengthAdjust="spacingAndGlyphs">Old guard removed</text>
+<text x="554" y="118" fill="#9ea3bd" textLength="240" lengthAdjust="spacingAndGlyphs">calc/old.go:9 · advisory</text>
+<text x="804" y="118" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="34" y="140" fill="#5f6699" textLength="780" lengthAdjust="spacingAndGlyphs">╰────────────────────────────────────────────────────────────────────────────╯</text>
+<text x="34" y="162" fill="#5f6699" textLength="20" lengthAdjust="spacingAndGlyphs">╭─</text>
+<text x="64" y="162" fill="#3be4dc" font-weight="700" textLength="140" lengthAdjust="spacingAndGlyphs">Finding 1 of 2</text>
+<text x="214" y="162" fill="#5f6699" textLength="600" lengthAdjust="spacingAndGlyphs">───────────────────────────────────────────────────────────╮</text>
+<text x="34" y="184" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="54" y="184" fill="#ff8a73" font-weight="700" textLength="40" lengthAdjust="spacingAndGlyphs">HIGH</text>
+<text x="114" y="184" fill="#e6e8f5" font-weight="700" textLength="160" lengthAdjust="spacingAndGlyphs">Division by zero</text>
+<text x="804" y="184" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="34" y="206" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="54" y="206" fill="#9ea3bd" textLength="610" lengthAdjust="spacingAndGlyphs">calc/calc.go:4 · introduced by this change · found by general</text>
+<text x="804" y="206" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="34" y="228" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="804" y="228" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="34" y="250" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="54" y="250" fill="#e6e8f5" textLength="260" lengthAdjust="spacingAndGlyphs">Divide no longer checks b.</text>
+<text x="804" y="250" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="34" y="272" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="804" y="272" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="34" y="294" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="104" y="294" fill="#9ea3bd" textLength="10" lengthAdjust="spacingAndGlyphs">1</text>
+<text x="134" y="294" fill="#e6e8f5" textLength="120" lengthAdjust="spacingAndGlyphs">package calc</text>
+<text x="804" y="294" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="34" y="316" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="104" y="316" fill="#9ea3bd" textLength="10" lengthAdjust="spacingAndGlyphs">2</text>
+<text x="804" y="316" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="34" y="338" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="104" y="338" fill="#9ea3bd" textLength="10" lengthAdjust="spacingAndGlyphs">3</text>
+<text x="134" y="338" fill="#e6e8f5" textLength="270" lengthAdjust="spacingAndGlyphs">func Divide(a, b int) int {</text>
+<text x="804" y="338" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="34" y="360" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="54" y="360" fill="#ff8a73" textLength="10" lengthAdjust="spacingAndGlyphs">▌</text>
+<text x="104" y="360" fill="#9ea3bd" font-weight="700" textLength="10" lengthAdjust="spacingAndGlyphs">4</text>
+<text x="174" y="360" fill="#e6e8f5" font-weight="700" textLength="120" lengthAdjust="spacingAndGlyphs">return a / b</text>
+<text x="804" y="360" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="34" y="382" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="104" y="382" fill="#9ea3bd" textLength="10" lengthAdjust="spacingAndGlyphs">5</text>
+<text x="134" y="382" fill="#e6e8f5" textLength="10" lengthAdjust="spacingAndGlyphs">}</text>
+<text x="804" y="382" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="34" y="404" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="804" y="404" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="34" y="426" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="54" y="426" fill="#9ea3bd" textLength="130" lengthAdjust="spacingAndGlyphs">Suggested fix</text>
+<text x="804" y="426" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="34" y="448" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="54" y="448" fill="#e6e8f5" textLength="310" lengthAdjust="spacingAndGlyphs">Return an error when b is zero.</text>
+<text x="804" y="448" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="34" y="470" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="804" y="470" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="34" y="492" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="54" y="492" fill="#9ea3bd" textLength="50" lengthAdjust="spacingAndGlyphs">Proof</text>
+<text x="804" y="492" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="34" y="514" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="54" y="514" fill="#5edc9a" textLength="10" lengthAdjust="spacingAndGlyphs">✓</text>
+<text x="74" y="514" fill="#e6e8f5" textLength="570" lengthAdjust="spacingAndGlyphs">calc/yu_check_1_test.go (TestYuDivide) passes on base and</text>
+<text x="704" y="514" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="34" y="536" fill="#5f6699" textLength="540" lengthAdjust="spacingAndGlyphs">╰─────────────────────────────────────────────────────</text>
+<text x="584" y="536" fill="#9ea3bd" textLength="220" lengthAdjust="spacingAndGlyphs">↓ 9 more · pgup pgdn ─</text>
+<text x="804" y="536" fill="#5f6699" textLength="10" lengthAdjust="spacingAndGlyphs">╯</text>
+<text x="34" y="558" fill="#e6e8f5" font-weight="700" textLength="20" lengthAdjust="spacingAndGlyphs">↑↓</text>
+<text x="64" y="558" fill="#9ea3bd" textLength="70" lengthAdjust="spacingAndGlyphs">finding</text>
+<text x="154" y="558" fill="#e6e8f5" font-weight="700" textLength="10" lengthAdjust="spacingAndGlyphs">a</text>
+<text x="174" y="558" fill="#9ea3bd" textLength="70" lengthAdjust="spacingAndGlyphs">discuss</text>
+<text x="264" y="558" fill="#e6e8f5" font-weight="700" textLength="10" lengthAdjust="spacingAndGlyphs">o</text>
+<text x="284" y="558" fill="#9ea3bd" textLength="40" lengthAdjust="spacingAndGlyphs">open</text>
+<text x="344" y="558" fill="#e6e8f5" font-weight="700" textLength="10" lengthAdjust="spacingAndGlyphs">c</text>
+<text x="364" y="558" fill="#9ea3bd" textLength="80" lengthAdjust="spacingAndGlyphs">copy fix</text>
+<text x="464" y="558" fill="#e6e8f5" font-weight="700" textLength="10" lengthAdjust="spacingAndGlyphs">t</text>
+<text x="484" y="558" fill="#9ea3bd" textLength="40" lengthAdjust="spacingAndGlyphs">test</text>
+<text x="544" y="558" fill="#e6e8f5" font-weight="700" textLength="10" lengthAdjust="spacingAndGlyphs">v</text>
+<text x="564" y="558" fill="#9ea3bd" textLength="50" lengthAdjust="spacingAndGlyphs">level</text>
+<text x="634" y="558" fill="#e6e8f5" font-weight="700" textLength="10" lengthAdjust="spacingAndGlyphs">?</text>
+<text x="654" y="558" fill="#9ea3bd" textLength="40" lengthAdjust="spacingAndGlyphs">help</text>
+<text x="714" y="558" fill="#e6e8f5" font-weight="700" textLength="30" lengthAdjust="spacingAndGlyphs">esc</text>
+<text x="754" y="558" fill="#9ea3bd" textLength="40" lengthAdjust="spacingAndGlyphs">back</text>
 </g></svg>
