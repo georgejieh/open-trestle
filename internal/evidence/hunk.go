@@ -85,7 +85,7 @@ func newHunkWithoutRangeCheck(change FileChange, baseStartLine, baseLineCount, h
 		HeadLineCount      int      `json:"head_line_count"`
 		Kind               HunkKind `json:"kind"`
 	}{
-		Contract:           "open-trestle/hunk",
+		Contract:           "da-yu/hunk",
 		SchemaVersion:      1,
 		FileChangeIdentity: change.Identity(),
 		Path:               change.Path(),

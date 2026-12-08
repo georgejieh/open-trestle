@@ -3,7 +3,7 @@ package review
 import (
 	"errors"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 // Outcome identifies the truth state of a local review.

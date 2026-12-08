@@ -1,10 +1,10 @@
 # Public architecture
 
-This page describes how Open Trestle is built and which rules its runtime enforces. It is for contributors, and for operators who want to know what the software will and will not do.
+This page describes how Da Yu is built and which rules its runtime enforces. It is for contributors, and for operators who want to know what the software will and will not do.
 
 ## Purpose
 
-Open Trestle is a code-review runtime. It reports a review result only when it can tie that result to an immutable change, the repository's policy, the tool or model route that was used, and the records that support it.
+Da Yu is a code-review runtime. It reports a review result only when it can tie that result to an immutable change, the repository's policy, the tool or model route that was used, and the records that support it.
 
 A review is an initial sweep, not a final human approval. The goal is a review that stays useful when no human is watching in real time and that finds the routine defects and relevant context a careful human reviewer would expect to see. This is a design target, not a claim of human-equivalent quality.
 
@@ -27,10 +27,10 @@ GitHub webhook, CLI daemon submission, MCP plan submission, or the CLI direct re
 
 The flow runs in one of two ways.
 
-- The direct path is `trestle local-git model-review`, which `trestle review`, the VS Code extension and the first review in `trestle init` also run. It executes the review task graph inside the `trestle` process with process-private stores. It keeps the repository index on disk for later reviews, and the `review` and `init` wrappers also keep last-review metadata.
-- The daemon path runs the same handlers inside `trestled`, with durable runs. The GitHub webhook planner, `trestle local-git submit-review`, `trestle runs submit` and the MCP `open_trestle.submit_run` tool submit reviews to it.
+- The direct path is `yu local-git model-review`, which `yu review`, the VS Code extension and the first review in `yu init` also run. It executes the review task graph inside the `yu` process with process-private stores. It keeps the repository index on disk for later reviews, and the `review` and `init` wrappers also keep last-review metadata.
+- The daemon path runs the same handlers inside `wenming`, with durable runs. The GitHub webhook planner, `yu local-git submit-review`, `yu runs submit` and the MCP `da_yu.submit_run` tool submit reviews to it.
 
-`trestle lsp` and the web console observe one daemon run and cannot start a review. On both paths the runtime, not the surface, owns authorization, policy, provider routing, execution safety, evidence retention and audit receipts.
+`yu lsp` and the web console observe one daemon run and cannot start a review. On both paths the runtime, not the surface, owns authorization, policy, provider routing, execution safety, evidence retention and audit receipts.
 
 A direct review prepares its context before any model call:
 
@@ -121,11 +121,11 @@ Results show a human-facing review disposition next to the coverage: verified bl
 
 The setup core turns the deployment posture and readiness checks into a versioned, resumable plan that holds no secrets, together with an immutable checker catalog and a replayable receipt ledger.
 
-The CLI initializes and inspects protected state, validates local storage and the posture of observer credentials, requires exact runtime policy identities and a named approval, and runs a bounded, provider-neutral dry run with no network authority. The setup surfaces are `trestle init` and `trestle setup bootstrap`. They use secure defaults, show the consequence of less safe choices, keep recovery state and remain usable over SSH.
+The CLI initializes and inspects protected state, validates local storage and the posture of observer credentials, requires exact runtime policy identities and a named approval, and runs a bounded, provider-neutral dry run with no network authority. The setup surfaces are `yu init` and `yu setup bootstrap`. They use secure defaults, show the consequence of less safe choices, keep recovery state and remain usable over SSH.
 
 ## Integration model
 
-Open Trestle has three integration paths:
+Da Yu has three integration paths:
 
 1. The event path uses authenticated GitHub webhooks. Webhooks and service hooks from other forges are planned.
 2. The command path covers local terminals, CI jobs and scripts that use a declared Git state or a local fixture file. Git-hook integration is planned.
@@ -160,7 +160,7 @@ OpenTelemetry observability, a Docker Compose profile for a single operator, and
 
 ## Non-goals
 
-Open Trestle does not aim to provide:
+Da Yu does not aim to provide:
 
 - hidden provider fallback for restricted repositories;
 - running repository commands other than the fixed test commands of the repository checks;

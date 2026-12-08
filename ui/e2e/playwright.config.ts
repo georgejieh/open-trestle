@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { chromium, defineConfig, devices } from "@playwright/test";
 
-const port = Number(process.env.OPEN_TRESTLE_E2E_PORT ?? 4174);
+const port = Number(process.env.DA_YU_E2E_PORT ?? 4174);
 
 // CI installs Playwright's Chromium. On a Windows machine without it, the
 // checks use the installed Microsoft Edge instead.

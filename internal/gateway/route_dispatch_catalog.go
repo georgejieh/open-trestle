@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 const maxRouteDispatchers = 64
@@ -129,7 +129,7 @@ func deriveRouteDispatcherCatalogIdentity(dispatchers map[string]RouteDispatcher
 		Contract      string  `json:"contract"`
 		SchemaVersion int     `json:"schema_version"`
 		Adapters      []entry `json:"adapters"`
-	}{"open-trestle/route-dispatcher-catalog", 2, entries})
+	}{"da-yu/route-dispatcher-catalog", 2, entries})
 	if err != nil {
 		return ""
 	}

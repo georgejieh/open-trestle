@@ -118,7 +118,7 @@ func NewRepositoryManifestDelta(base, head RepositoryManifest) (RepositoryManife
 		HeadManifestIdentity string      `json:"head_manifest_identity"`
 		Entries              []entryWire `json:"entries"`
 	}{
-		Contract:             "open-trestle/repository-manifest-delta",
+		Contract:             "da-yu/repository-manifest-delta",
 		SchemaVersion:        1,
 		BaseManifestIdentity: canonicalBase.Identity(),
 		HeadManifestIdentity: canonicalHead.Identity(),
@@ -180,7 +180,7 @@ func newRepositoryFileDelta(kind RepositoryFileDeltaKind, base, head RepositoryF
 		BaseRepositoryFileIdentity string                  `json:"base_repository_file_identity"`
 		HeadRepositoryFileIdentity string                  `json:"head_repository_file_identity"`
 	}{
-		Contract:                   "open-trestle/repository-file-delta",
+		Contract:                   "da-yu/repository-file-delta",
 		SchemaVersion:              1,
 		Kind:                       kind,
 		Path:                       path,

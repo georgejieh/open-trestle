@@ -1,11 +1,11 @@
- ◆ Open Trestle  Findings                                                                            1 regression  1111111 → 2222222  $0.41
+ ◆ Da Yu  Findings                                                                                   1 regression  1111111 → 2222222  $0.41
  ╭─ Findings ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
  │ No problem was found and confirmed.                                                                                                    │
  │ That does not prove the change correct.                                                                                                │
  ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
  ╭─ This review ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
  │ ✗ The review did not finish: the checker stopped answering                                                                             │
- │   → trestle doctor                                                                                                                     │
+ │   → yu doctor                                                                                                                          │
  │                                                                                                                                        │
  │ Tests that passed on base and fail on head                                                                                             │
  │ ✗ calc.TestDivide                                                                                                                      │

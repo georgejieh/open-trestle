@@ -7,8 +7,8 @@ import (
 	"os/exec"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/ownersonly"
-	"github.com/georgejieh/open-trestle/internal/ownersonly/ownersonlytest"
+	"github.com/georgejieh/da-yu/internal/ownersonly"
+	"github.com/georgejieh/da-yu/internal/ownersonly/ownersonlytest"
 )
 
 // private reports whether only this account, SYSTEM and Administrators can

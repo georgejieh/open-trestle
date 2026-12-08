@@ -12,18 +12,18 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/adapters/providers/openai"
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	modelhandler "github.com/georgejieh/open-trestle/handlers/model"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	memorycore "github.com/georgejieh/open-trestle/internal/memory"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/internal/testsupport"
-	"github.com/georgejieh/open-trestle/runtimecatalog"
-	"github.com/georgejieh/open-trestle/runtimeconfig"
+	"github.com/georgejieh/da-yu/adapters/providers/openai"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	modelhandler "github.com/georgejieh/da-yu/handlers/model"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	memorycore "github.com/georgejieh/da-yu/internal/memory"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/internal/testsupport"
+	"github.com/georgejieh/da-yu/runtimecatalog"
+	"github.com/georgejieh/da-yu/runtimeconfig"
 )
 
 type brokeredCountingCredentials struct {
@@ -116,7 +116,7 @@ func brokeredRuntimePolicyDocument(t *testing.T, now time.Time, mutateManifest f
 		requiredCheck(t, err)
 		manifest := []byte(`{"fixture":"direct verifier test evidence"}`)
 		if i == 0 {
-			witness := newBrokeredPrivacyFixture(brokeredPrivacyRouteFixture{zone.String(), providerID, id, connection, model, "", ""}, "OPEN_TRESTLE_PROVIDER_OPENROUTER", "tenant-a", "repo-a", "fixture-upstream/region", now.Add(-time.Minute).Format(time.RFC3339), now.Add(time.Second).Format(time.RFC3339))
+			witness := newBrokeredPrivacyFixture(brokeredPrivacyRouteFixture{zone.String(), providerID, id, connection, model, "", ""}, "DA_YU_PROVIDER_OPENROUTER", "tenant-a", "repo-a", "fixture-upstream/region", now.Add(-time.Minute).Format(time.RFC3339), now.Add(time.Second).Format(time.RFC3339))
 			manifest, accountIdentity = brokeredPrivacyManifest(t, witness)
 			if mutateManifest != nil {
 				manifest = mutateManifest(manifest)
@@ -141,8 +141,8 @@ func brokeredRuntimePolicyDocument(t *testing.T, now time.Time, mutateManifest f
 		"estimated_input_tokens": 1000, "max_output_tokens": 4096, "max_cost_micro_usd": 1000000, "pinned_route_record_identity": generation, "preferred_route_record_identities": []string{}, "verification_route_record_identity": verifier, "verification_independence": "distinct_provider",
 		"publication_minimum_severity": "medium", "publication_max_inline_findings": 20, "publication_minimum_independence": "distinct_provider", "publication_block_on_inconclusive": true,
 		"connections": []any{
-			map[string]any{"implementation": "openai_chat_completions", "adapter_id": "adapter-a", "endpoint": "https://openrouter.ai/api/v1", "credential_environment": "OPEN_TRESTLE_PROVIDER_OPENROUTER", "request_profile": "openrouter_zdr_chat_v1", "brokered_route_authority": map[string]any{"route_record_identity": generation, "evidence_manifest_digest": digest, "account_policy_identity": accountIdentity, "tenant_id": "tenant-a", "repository_id": "repo-a", "provider_slug": "fixture-upstream/region", "valid_from": now.Add(-time.Minute).Format(time.RFC3339), "valid_until": now.Add(time.Second).Format(time.RFC3339)}},
-			map[string]any{"implementation": "openai_responses", "adapter_id": "verifier", "endpoint": "https://direct.example/v1", "credential_environment": "OPEN_TRESTLE_PROVIDER_DIRECT"},
+			map[string]any{"implementation": "openai_chat_completions", "adapter_id": "adapter-a", "endpoint": "https://openrouter.ai/api/v1", "credential_environment": "DA_YU_PROVIDER_OPENROUTER", "request_profile": "openrouter_zdr_chat_v1", "brokered_route_authority": map[string]any{"route_record_identity": generation, "evidence_manifest_digest": digest, "account_policy_identity": accountIdentity, "tenant_id": "tenant-a", "repository_id": "repo-a", "provider_slug": "fixture-upstream/region", "valid_from": now.Add(-time.Minute).Format(time.RFC3339), "valid_until": now.Add(time.Second).Format(time.RFC3339)}},
+			map[string]any{"implementation": "openai_responses", "adapter_id": "verifier", "endpoint": "https://direct.example/v1", "credential_environment": "DA_YU_PROVIDER_DIRECT"},
 		},
 	}
 	encoded, err := json.Marshal(wire)
@@ -404,7 +404,7 @@ func brokeredPrivacyManifest(t *testing.T, witness brokeredPrivacyFixture) ([]by
 		Contract string                        `json:"contract"`
 		Version  int                           `json:"version"`
 		Account  brokeredPrivacyAccountFixture `json:"account"`
-	}{"open-trestle/openrouter-account-policy", 2, witness.Account})
+	}{"da-yu/openrouter-account-policy", 2, witness.Account})
 	manifest := brokeredPrivacyJSON(t, struct {
 		OpenRouterPrivacy brokeredPrivacyFixture `json:"openrouter_privacy"`
 	}{witness})
@@ -419,7 +419,7 @@ func newBrokeredPrivacyFixture(route brokeredPrivacyRouteFixture, environment, t
 		route.EffectiveSelector = route.ModelID
 	}
 	var witness brokeredPrivacyFixture
-	witness.Contract, witness.SchemaVersion = "open-trestle/openrouter-privacy-witness", 2
+	witness.Contract, witness.SchemaVersion = "da-yu/openrouter-privacy-witness", 2
 	witness.Route = route
 	witness.Endpoint, witness.RequestProfile = "https://openrouter.ai/api/v1", "openrouter_zdr_chat_v1"
 	witness.Protocol, witness.CredentialMode = "openai_chat_completions", "bearer"
@@ -431,7 +431,7 @@ func newBrokeredPrivacyFixture(route brokeredPrivacyRouteFixture, environment, t
 	witness.SlugEvidence = brokeredPrivacySourceFixture{"https://evidence.fixture.invalid/all-zdr-eligible-slug-matches", from, brokeredPrivacyDigest([]byte("synthetic slug coverage review, not provider evidence"))}
 	witness.Account = brokeredPrivacyAccountFixture{
 		AuthorityLabel:              "synthetic account review, not live approval",
-		CredentialReferenceIdentity: brokeredPrivacyDigest([]byte("open-trestle/provider-credential-environment/" + environment)),
+		CredentialReferenceIdentity: brokeredPrivacyDigest([]byte("da-yu/provider-credential-environment/" + environment)),
 		ContentLogging:              "disabled", Training: "disabled",
 		SafetyRetentionScope:           "effective_account_and_guardrails",
 		EffectiveSafetyRetentionGoogle: "denied",

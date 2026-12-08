@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 // answerDocument returns the JSON document of a reply that stopped normally

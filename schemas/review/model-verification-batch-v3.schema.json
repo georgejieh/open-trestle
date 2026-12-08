@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:review:model-verification-batch:v3",
-  "title": "Open Trestle Model Verification Batch v3",
+  "$id": "urn:da-yu:schema:review:model-verification-batch:v3",
+  "title": "Da Yu Model Verification Batch v3",
   "description": "Canonical syntax for untrusted independent-verifier verdicts with the checker's own severity, its reason, and whether the cited evidence shows a path to impact. Admission binds every verdict to a host-issued candidate and exact evidence.",
   "type": "object",
   "additionalProperties": false,

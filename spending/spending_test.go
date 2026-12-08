@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/schemacheck"
+	"github.com/georgejieh/da-yu/internal/schemacheck"
 )
 
 const testPolicy = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
@@ -67,7 +67,7 @@ func TestPeriodBoundsAreUTCCalendarPeriods(t *testing.T) {
 }
 
 func TestLimitRecordIsCanonicalAndKeyedByTheCredentialReference(t *testing.T) {
-	scope := mustScope(t, "openrouter", "OPEN_TRESTLE_PROVIDER_OPENROUTER")
+	scope := mustScope(t, "openrouter", "DA_YU_PROVIDER_OPENROUTER")
 	limit, err := NewLimit(scope, PeriodMonth, 10_000_000, DefaultAlertPercents, utc(t, "2026-11-13T10:00:00Z"))
 	if err != nil {
 		t.Fatal(err)
@@ -76,7 +76,7 @@ func TestLimitRecordIsCanonicalAndKeyedByTheCredentialReference(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{"contract":"open-trestle/spending-limit","schema_version":1,"provider_id":"openrouter","credential_environment":"OPEN_TRESTLE_PROVIDER_OPENROUTER","credential_reference_identity":"` + scope.CredentialReferenceIdentity() + `","period":"month","limit_micro_usd":10000000,"alert_percents":[80,100],"set_at":"2026-11-13T10:00:00Z"}` + "\n"
+	want := `{"contract":"da-yu/spending-limit","schema_version":1,"provider_id":"openrouter","credential_environment":"DA_YU_PROVIDER_OPENROUTER","credential_reference_identity":"` + scope.CredentialReferenceIdentity() + `","period":"month","limit_micro_usd":10000000,"alert_percents":[80,100],"set_at":"2026-11-13T10:00:00Z"}` + "\n"
 	if string(encoded) != want {
 		t.Fatalf("limit encoding:\n%s\nwant\n%s", encoded, want)
 	}
@@ -84,9 +84,9 @@ func TestLimitRecordIsCanonicalAndKeyedByTheCredentialReference(t *testing.T) {
 	if err != nil || parsed.Scope != scope || parsed.AmountMicroUSD != 10_000_000 || parsed.Period != PeriodMonth || !parsed.SetAt.Equal(limit.SetAt) {
 		t.Fatalf("round trip: %v %+v", err, parsed)
 	}
-	validateSchema(t, "urn:open-trestle:schema:runtime:spending-limit:v1", encoded)
-	other := mustScope(t, "opencode-go", "OPEN_TRESTLE_PROVIDER_OPENROUTER")
-	if other.key() == scope.key() || mustScope(t, "openrouter", "OPEN_TRESTLE_PROVIDER_OTHER").key() == scope.key() {
+	validateSchema(t, "urn:da-yu:schema:runtime:spending-limit:v1", encoded)
+	other := mustScope(t, "opencode-go", "DA_YU_PROVIDER_OPENROUTER")
+	if other.key() == scope.key() || mustScope(t, "openrouter", "DA_YU_PROVIDER_OTHER").key() == scope.key() {
 		t.Fatal("different providers or key variables share a limit")
 	}
 	for name, mutate := range map[string]func(string) string{
@@ -111,7 +111,7 @@ func TestLimitRecordIsCanonicalAndKeyedByTheCredentialReference(t *testing.T) {
 		"trailing value":    func(s string) string { return s + "{}\n" },
 		"spaced":            func(s string) string { return strings.Replace(s, `":`, `": `, 1) },
 		"credential as name": func(s string) string {
-			return strings.Replace(s, "OPEN_TRESTLE_PROVIDER_OPENROUTER", "sk-or-v1-0000000000000000", 1)
+			return strings.Replace(s, "DA_YU_PROVIDER_OPENROUTER", "sk-or-v1-0000000000000000", 1)
 		},
 	} {
 		if _, err := ParseLimit([]byte(mutate(string(encoded)))); err == nil {
@@ -126,7 +126,7 @@ func TestLimitRecordIsCanonicalAndKeyedByTheCredentialReference(t *testing.T) {
 	if _, err := NewLimit(scope, PeriodWeek, MaxLimitMicroUSD+microUSDPerCent, DefaultAlertPercents, time.Now()); err == nil {
 		t.Error("a limit over the bound was accepted")
 	}
-	for _, refused := range [][2]string{{"", "OPEN_TRESTLE_PROVIDER_X"}, {"OpenRouter", "OPEN_TRESTLE_PROVIDER_X"}, {"-x", "OPEN_TRESTLE_PROVIDER_X"}, {"openrouter", "OPENROUTER_API_KEY"}, {"openrouter", "OPEN_TRESTLE_PROVIDER_"}} {
+	for _, refused := range [][2]string{{"", "DA_YU_PROVIDER_X"}, {"OpenRouter", "DA_YU_PROVIDER_X"}, {"-x", "DA_YU_PROVIDER_X"}, {"openrouter", "OPENROUTER_API_KEY"}, {"openrouter", "DA_YU_PROVIDER_"}} {
 		if _, err := NewScope(refused[0], refused[1]); !errors.Is(err, ErrInvalidScope) {
 			t.Errorf("scope %q was accepted", refused)
 		}
@@ -139,18 +139,18 @@ func testEntry(t *testing.T, at string, cost uint64, known bool, scopes ...Scope
 }
 
 func TestLedgerEntryIsCanonicalAndMarksItsBasis(t *testing.T) {
-	openRouter := mustScope(t, "openrouter", "OPEN_TRESTLE_PROVIDER_OPENROUTER")
-	other := mustScope(t, "ollama-cloud", "OPEN_TRESTLE_PROVIDER_OLLAMA_CLOUD")
+	openRouter := mustScope(t, "openrouter", "DA_YU_PROVIDER_OPENROUTER")
+	other := mustScope(t, "ollama-cloud", "DA_YU_PROVIDER_OLLAMA_CLOUD")
 	settled := testEntry(t, "2026-11-13T10:00:00Z", 612_345, true, openRouter, other)
 	encoded, err := EncodeEntry(settled)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{"contract":"open-trestle/usage-ledger-entry","schema_version":1,"recorded_at":"2026-11-13T10:00:00Z","review_run_id":"local-` + strings.Repeat("ab", 32) + `","runtime_policy_identity":"` + testPolicy + `","keys":[{"provider_id":"ollama-cloud","credential_environment":"OPEN_TRESTLE_PROVIDER_OLLAMA_CLOUD","credential_reference_identity":"` + other.CredentialReferenceIdentity() + `"},{"provider_id":"openrouter","credential_environment":"OPEN_TRESTLE_PROVIDER_OPENROUTER","credential_reference_identity":"` + openRouter.CredentialReferenceIdentity() + `"}],"models":["other/verifier","vendor/generator"],"requests_sent":2,"usage_known":true,"cost_micro_usd":612345,"cost":"settled_usage","price_basis":"route_max_price"}` + "\n"
+	want := `{"contract":"da-yu/usage-ledger-entry","schema_version":1,"recorded_at":"2026-11-13T10:00:00Z","review_run_id":"local-` + strings.Repeat("ab", 32) + `","runtime_policy_identity":"` + testPolicy + `","keys":[{"provider_id":"ollama-cloud","credential_environment":"DA_YU_PROVIDER_OLLAMA_CLOUD","credential_reference_identity":"` + other.CredentialReferenceIdentity() + `"},{"provider_id":"openrouter","credential_environment":"DA_YU_PROVIDER_OPENROUTER","credential_reference_identity":"` + openRouter.CredentialReferenceIdentity() + `"}],"models":["other/verifier","vendor/generator"],"requests_sent":2,"usage_known":true,"cost_micro_usd":612345,"cost":"settled_usage","price_basis":"route_max_price"}` + "\n"
 	if string(encoded) != want {
 		t.Fatalf("entry encoding:\n%s\nwant\n%s", encoded, want)
 	}
-	validateSchema(t, "urn:open-trestle:schema:runtime:usage-ledger-entry:v1", encoded)
+	validateSchema(t, "urn:da-yu:schema:runtime:usage-ledger-entry:v1", encoded)
 	parsed, err := ParseEntry(encoded)
 	if err != nil || !parsed.Charges(openRouter) || !parsed.Charges(other) || parsed.CostKind() != CostSettledUsage {
 		t.Fatalf("round trip: %v %+v", err, parsed)
@@ -159,7 +159,7 @@ func TestLedgerEntryIsCanonicalAndMarksItsBasis(t *testing.T) {
 	if err != nil || !bytes.Contains(unknown, []byte(`"usage_known":false,"cost_micro_usd":140000,"cost":"reservation_upper_bound","price_basis":"route_max_price"`)) {
 		t.Fatalf("an unknown-usage entry is not marked as the reservation upper bound: %v %s", err, unknown)
 	}
-	validateSchema(t, "urn:open-trestle:schema:runtime:usage-ledger-entry:v1", unknown)
+	validateSchema(t, "urn:da-yu:schema:runtime:usage-ledger-entry:v1", unknown)
 	for name, mutate := range map[string]func(string) string{
 		"cost kind contradicts usage": func(s string) string {
 			return strings.Replace(s, `"cost":"settled_usage"`, `"cost":"reservation_upper_bound"`, 1)
@@ -192,7 +192,7 @@ func TestLedgerEntryIsCanonicalAndMarksItsBasis(t *testing.T) {
 }
 
 func TestAlertsAndAmounts(t *testing.T) {
-	scope := mustScope(t, "openrouter", "OPEN_TRESTLE_PROVIDER_OPENROUTER")
+	scope := mustScope(t, "openrouter", "DA_YU_PROVIDER_OPENROUTER")
 	limit, err := NewLimit(scope, PeriodMonth, 10_000_000, []int{50, 80, 100}, time.Now())
 	if err != nil {
 		t.Fatal(err)
@@ -216,7 +216,7 @@ func TestAlertsAndAmounts(t *testing.T) {
 		}
 	}
 	status := Status{Limit: limit, Spend: Spend{MicroUSD: 8_120_000}}
-	if line := status.AlertLine(); line != "Spending alert: $8.12 of your $10.00 monthly limit for OPEN_TRESTLE_PROVIDER_OPENROUTER (81%)" {
+	if line := status.AlertLine(); line != "Spending alert: $8.12 of your $10.00 monthly limit for DA_YU_PROVIDER_OPENROUTER (81%)" {
 		t.Fatalf("alert line: %s", line)
 	}
 	if status.Reached() || !status.WouldCross(1_880_000) || status.WouldCross(1_879_999) || status.WouldCross(0) {

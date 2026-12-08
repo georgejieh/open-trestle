@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 //go:embed queries/*.scm

@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 // Every document below is a synthetic fixture. A parse failure the model's

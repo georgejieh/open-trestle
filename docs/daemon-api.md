@@ -1,19 +1,19 @@
 # Daemon API and client
 
-New review features land in `trestle review` first. The daemon and the surfaces that depend on it keep working. For reviews, use `trestle review`, the `trestle` terminal app or the [VS Code command](vscode.md).
+New review features land in `yu review` first. The daemon and the surfaces that depend on it keep working. For reviews, use `yu review`, the `yu` terminal app or the [VS Code command](vscode.md).
 
-`trestled` is the Open Trestle daemon. It keeps review runs in durable storage and exposes them through a versioned HTTP API, and the Go client and the `trestle runs` commands use the same contracts. The daemon does not publish reviews to a forge, and workers must pass the provider authorization gates.
+`wenming` is the Da Yu daemon. It keeps review runs in durable storage and exposes them through a versioned HTTP API, and the Go client and the `yu runs` commands use the same contracts. The daemon does not publish reviews to a forge, and workers must pass the provider authorization gates.
 
 ## Start a local daemon
 
 Set an operator credential, a random secret of at least 32 bytes with run, worker and runtime authority. You can also set a different observer credential for a person or a read-only console that only needs to inspect runs and the runtime. If you do not set one, only the full-authority operator credential is accepted. Keep both credentials out of command-line arguments and repository files.
 
 ```sh
-export OPEN_TRESTLE_API_TOKEN="replace-with-a-random-operator-secret-of-at-least-32-bytes"
-export OPEN_TRESTLE_OBSERVER_TOKEN="replace-with-a-different-observer-secret"
-go run ./cmd/trestled \
+export DA_YU_API_TOKEN="replace-with-a-random-operator-secret-of-at-least-32-bytes"
+export DA_YU_OBSERVER_TOKEN="replace-with-a-different-observer-secret"
+go run ./cmd/wenming \
   --listen 127.0.0.1:8741 \
-  --state-dir "$HOME/.local/state/open-trestle/runs" \
+  --state-dir "$HOME/.local/state/da-yu/runs" \
   --tenant example \
   --repository example-repository
 ```
@@ -66,7 +66,7 @@ The scan has fixed limits:
 - 64 MiB per stream.
 - 256 MiB of encoded plans and streams in total.
 
-An older root that is otherwise valid but exceeds a limit needs offline review. A scan that hits a limit, or that is incomplete or corrupt, does not show whether v4 events are present. Open Trestle does not repair or delete rejected entries automatically.
+An older root that is otherwise valid but exceeds a limit needs offline review. A scan that hits a limit, or that is incomplete or corrupt, does not show whether v4 events are present. Da Yu does not repair or delete rejected entries automatically.
 
 Setup state placed directly inside `--state-dir` is not supported, including `plan.json` or `setup.json` and their lock and receipt siblings. Put the setup plan at `--state-dir/setup/plan.json` or outside the daemon root. The documented `runs` root has `setup` as a sibling, while the webhook example can use a nested `setup/plan.json`.
 
@@ -77,11 +77,11 @@ If your existing plan sits directly in the root, stop both writers and follow th
 You can configure one webhook endpoint for a repository. The secret lives only in the environment, and a key version that is not secret is used for receipt lineage:
 
 ```sh
-export OPEN_TRESTLE_GITHUB_WEBHOOK_SECRET="$(openssl rand -hex 32)"
+export DA_YU_GITHUB_WEBHOOK_SECRET="$(openssl rand -hex 32)"
 # The value must remain exactly 64 lowercase hexadecimal characters.
-trestled \
+wenming \
   --listen 127.0.0.1:8741 \
-  --state-dir "$HOME/.local/state/open-trestle" \
+  --state-dir "$HOME/.local/state/da-yu" \
   --tenant example \
   --repository example-repository \
   --github-webhook-repository example-repository \
@@ -92,12 +92,12 @@ This mounts `POST /webhooks/github`. The fixed subscription accepts the `pull_re
 
 ## CLI
 
-The CLI reads `OPEN_TRESTLE_API_TOKEN` and uses `OPEN_TRESTLE_API_URL`, which defaults to `http://127.0.0.1:8741`.
+The CLI reads `DA_YU_API_TOKEN` and uses `DA_YU_API_URL`, which defaults to `http://127.0.0.1:8741`.
 
 ```sh
-trestle runs submit --plan review-run-plan.json
-trestle runs status --tenant example --repository example-repository --run run-123
-trestle runs cancel --tenant example --repository example-repository --run run-123
+yu runs submit --plan review-run-plan.json
+yu runs status --tenant example --repository example-repository --run run-123
+yu runs cancel --tenant example --repository example-repository --run run-123
 ```
 
 By default, `runs status` prints one canonical `ReviewRunReceipt` JSON record that contains no secrets. With `--format json|sarif`, it reads the stored diagnostic set instead. With `--format progress`, it prints one object with exactly `run` and `progress`, taken from a single scoped progress response, without fetching a second receipt or merging receipt revisions. That object is not the HTTP response envelope, because it leaves out the contract, version and request ID.
@@ -105,7 +105,7 @@ By default, `runs status` prints one canonical `ReviewRunReceipt` JSON record th
 In these cases `runs status` also writes diagnostics to stderr, and stdout stays unchanged:
 
 - If the receipt or the final set records a context route refusal, it writes `runs status: task context refused: REASON (EXPLANATION)`. For `route_context_insufficient`, it also writes a `hint:` line with the same text as the local review.
-- If a final set was recorded after its evidence expired, it writes `runs status: ` followed by the shared evidence-expired text. The SARIF log then sets the `trestleEvidenceExpired` run property, appends the expiry to `trestleReason` and adds the same text as a `note` tool-execution notification, so that an empty result list is not read as a clean review.
+- If a final set was recorded after its evidence expired, it writes `runs status: ` followed by the shared evidence-expired text. The SARIF log then sets the `yuEvidenceExpired` run property, appends the expiry to `yuReason` and adds the same text as a `note` tool-execution notification, so that an empty result list is not read as a clean review.
 
 The plan input must be a regular file of at most 1 MiB that does not change while it is read. The command accepts one trailing newline and otherwise parses the canonical plan byte for byte. The client rejects plaintext remote endpoints and does not follow a redirect while it holds bearer authority.
 
@@ -125,11 +125,11 @@ The snapshot does not include source, prompts, model or provider bodies, credent
 Use the optional observer credential for read-only inspection:
 
 ```sh
-OPEN_TRESTLE_API_TOKEN="$OPEN_TRESTLE_OBSERVER_TOKEN" \
-  trestle admin runtime status --tenant example --repository example-repository
+DA_YU_API_TOKEN="$DA_YU_OBSERVER_TOKEN" \
+  yu admin runtime status --tenant example --repository example-repository
 ```
 
-`trestle admin runtime status` prints one canonical `RuntimeStatus` snapshot, and its failure output contains no content. A status of `starting` means that at least one configured supervisor has not yet completed its initial durable reconciliation. If a supervisor fails, the daemon stops instead of staying up as a stale `ready` process.
+`yu admin runtime status` prints one canonical `RuntimeStatus` snapshot, and its failure output contains no content. A status of `starting` means that at least one configured supervisor has not yet completed its initial durable reconciliation. If a supervisor fails, the daemon stops instead of staying up as a stale `ready` process.
 
 ## Health probes
 
@@ -147,7 +147,7 @@ The runtime endpoint is described under [runtime status](#runtime-status).
 - `GET /api/v1/tenants/{tenant}/repositories/{repository}/runs/{run}` returns a `ReviewRunReceipt`.
 - `GET .../runs/{run}/plan` requires `run_read` or `task_claim` and returns the canonical `ReviewRunPlan`.
 - `GET .../runs/{run}/progress` requires `run_read` and returns read-only evidence counts bound to an unchanged canonical receipt; see [read-only run progress](#read-only-run-progress).
-- `GET .../runs/{run}/refusal` requires `run_read`. For the webhook delivery that owns the run scope (`webhook-{deduplication key}`), it returns the content-free refusal that intake recorded instead of opening the run. The response is `open-trestle/delivery-refusal-response` v1, with the `open-trestle/webhook-delivery-refusal` record and its reason token. It is `404 not_found` when no refusal is recorded or the daemon has no webhook planner, and `503 unavailable` when the inbox cannot be read. The daemon answers from its inbox for the planner identity that it admits deliveries with. `trestle runs refusal` prints the record, and `trestle runs status` names the reason when no run exists.
+- `GET .../runs/{run}/refusal` requires `run_read`. For the webhook delivery that owns the run scope (`webhook-{deduplication key}`), it returns the content-free refusal that intake recorded instead of opening the run. The response is `da-yu/delivery-refusal-response` v1, with the `da-yu/webhook-delivery-refusal` record and its reason token. It is `404 not_found` when no refusal is recorded or the daemon has no webhook planner, and `503 unavailable` when the inbox cannot be read. The daemon answers from its inbox for the planner identity that it admits deliveries with. `yu runs refusal` prints the record, and `yu runs status` names the reason when no run exists.
 - `GET .../runs/{run}/diagnostics` returns the immutable canonical diagnostic set for that scope. See the version list below.
 - `POST .../runs/{run}/cancel` accepts an empty body.
 - `POST .../runs/{run}/finalize` accepts a canonical `TaskCompletion` from an explicitly authorized controller. Its output or failure must exactly equal the disposition derived from the replayed task state. A daemon running with the runtime enabled normally finalizes runs automatically.
@@ -164,7 +164,7 @@ The diagnostic set comes in these versions:
 
 `GET /api/v1/tenants/{tenant}/repositories/{repository}/runs/{run}/progress` accepts no body and requires `run_read`. Like every endpoint, it also requires one bearer credential and the tenant and repository allowlist, and the [rate limits](#rate-limits) apply.
 
-The success response follows [`run-progress-response-v1.schema.json`](../schemas/controlplane/run-progress-response-v1.schema.json). It has exactly these members: `contract: open-trestle/run-progress-response`, `schema_version: 1`, a bounded `request_id`, `run` and `progress`. Its `run` member is the unchanged canonical `ReviewRunReceipt` (version 1, 2 or 3), not a new receipt version that carries progress. Its `progress` member has four independent axes:
+The success response follows [`run-progress-response-v1.schema.json`](../schemas/controlplane/run-progress-response-v1.schema.json). It has exactly these members: `contract: da-yu/run-progress-response`, `schema_version: 1`, a bounded `request_id`, `run` and `progress`. Its `run` member is the unchanged canonical `ReviewRunReceipt` (version 1, 2 or 3), not a new receipt version that carries progress. Its `progress` member has four independent axes:
 
 - `change`: the changed `files` and `ranges`.
 - `deterministic`: `applicable_files`, `applicable_ranges`, `checked_files`, `checked_ranges` and, when the recorded schema supplies it, the count of `observations`, which are not verified findings.
@@ -234,13 +234,13 @@ The plans require handlers from `acquire_source` through `evaluate_publication`.
 
 Add `--github-local-deterministic-workers`, which requires `--github-open-runs`, to execute the built-in handlers for GitHub source acquisition, the change model, deterministic evidence and memory retrieval inside the daemon process. The handler identities for those four task kinds are derived from the configured built-ins and merged into the planner, and a conflicting explicit `--github-handler` is rejected. The handlers for context, the model and readiness are configured separately.
 
-Without a broker descriptor, `OPEN_TRESTLE_GITHUB_API_TOKEN` keeps the legacy configuration for source acquisition. If it is not set, acquisition is anonymous; if it is set, the value must be safe for an HTTP header. This static token is not current evidence of setup permissions, and when local deterministic workers are disabled, the daemon rejects it rather than ignoring it.
+Without a broker descriptor, `DA_YU_GITHUB_API_TOKEN` keeps the legacy configuration for source acquisition. If it is not set, acquisition is anonymous; if it is set, the value must be safe for an HTTP header. This static token is not current evidence of setup permissions, and when local deterministic workers are disabled, the daemon rejects it rather than ignoring it.
 
-Broker mode uses the protected `OPEN_TRESTLE_GITHUB_SOURCE_BROKER_CONFIG` descriptor and a common approval, `--approve-github-source-broker-authority-identity`, and the daemon rejects static credentials mixed in. Runtime source acquisition owns a separate broker for the runtime purpose, which grants and receipts from setup cannot authorize. The descriptor remains schema 1, with `single_host_exclusive` ownership and explicit consent to create tokens and to renew them on demand. It provides no recovery after an automatic restart and no authority to publish.
+Broker mode uses the protected `DA_YU_GITHUB_SOURCE_BROKER_CONFIG` descriptor and a common approval, `--approve-github-source-broker-authority-identity`, and the daemon rejects static credentials mixed in. Runtime source acquisition owns a separate broker for the runtime purpose, which grants and receipts from setup cannot authorize. The descriptor remains schema 1, with `single_host_exclusive` ownership and explicit consent to create tokens and to renew them on demand. It provides no recovery after an automatic restart and no authority to publish.
 
 ## Policy-bound model review
 
-To run the complete advisory review in `trestled`, set both `--runtime-route-inventory PATH` and `--runtime-policy PATH` together with `--github-local-deterministic-workers`. The files must conform to the published runtime schemas, and each path must resolve directly to a regular file that belongs to the daemon user or root and is not writable by group or world.
+To run the complete advisory review in `wenming`, set both `--runtime-route-inventory PATH` and `--runtime-policy PATH` together with `--github-local-deterministic-workers`. The files must conform to the published runtime schemas, and each path must resolve directly to a regular file that belongs to the daemon user or root and is not writable by group or world.
 
 Every ancestor must have trusted ownership and must prevent another local principal from replacing it. A writable ancestor is allowed only with sticky-directory protection for a child with a trusted owner. The daemon rejects symlinks, files with a foreign owner, unsafe ancestry and replacement during the open. On platforms where the ownership checks are not implemented, runtime configuration is rejected. These checks do not replace a setup approval of the runtime policy digest.
 
@@ -250,7 +250,7 @@ At startup the daemon builds one catalog of tasks containing source acquisition,
 
 ## Local deterministic admission on the runs endpoint
 
-If you configure `trestled` with `--setup-state`, `--expected-setup-root-identity`, all three `--local-git-repository-*` labels and `--local-git-objects-root`, the existing `POST /api/v1/runs` also accepts `open-trestle/local-deterministic-review-intent` version 1. The intent has no field for a filesystem path, source content, provider, credential, egress or publication. The daemon validates the scope, saves the two root input artifacts and opens the four-task plan. Retrying the same intent resumes the same plan, and another intent at the same scope is a conflict.
+If you configure `wenming` with `--setup-state`, `--expected-setup-root-identity`, all three `--local-git-repository-*` labels and `--local-git-objects-root`, the existing `POST /api/v1/runs` also accepts `da-yu/local-deterministic-review-intent` version 1. The intent has no field for a filesystem path, source content, provider, credential, egress or publication. The daemon validates the scope, saves the two root input artifacts and opens the four-task plan. Retrying the same intent resumes the same plan, and another intent at the same scope is a conflict.
 
 This mode requires all of these:
 
@@ -267,13 +267,13 @@ For an initialized `local_single_node`, the setup plan serves only as a fence on
 
 ## Local full review
 
-Add `--local-full-review` to the local flags above, together with `--runtime-route-inventory` and `--runtime-policy`, and `POST /api/v1/runs` also accepts `open-trestle/local-full-review-intent` version 1. The intent binds the repository, the base and head revisions, the review-policy identity, the route-inventory identity and the runtime-policy identity, and it has no field for a path, source content or credential. The daemon opens the full run plan from it, and the model and readiness tasks run only when `--local-model-workers` is also set.
+Add `--local-full-review` to the local flags above, together with `--runtime-route-inventory` and `--runtime-policy`, and `POST /api/v1/runs` also accepts `da-yu/local-full-review-intent` version 1. The intent binds the repository, the base and head revisions, the review-policy identity, the route-inventory identity and the runtime-policy identity, and it has no field for a path, source content or credential. The daemon opens the full run plan from it, and the model and readiness tasks run only when `--local-model-workers` is also set.
 
 `--local-full-review` and `--local-model-workers` both require a loopback listener. `--local-model-workers` also requires `--local-full-review`, `--setup-state`, `--local-git-objects-root`, the inventory and the policy, and it rejects `--github-open-runs` and `--github-local-deterministic-workers`. See [Local model review](local-model-review.md) and [Review run runtime](runtime.md).
 
 ## Offline subcommands
 
-`trestled build-info` prints the build metadata, and `trestled recovery-point` and `trestled verify-restore` record and compare stopped state. None of them starts a daemon. See [Operations](operations.md).
+`wenming build-info` prints the build metadata, and `wenming recovery-point` and `wenming verify-restore` record and compare stopped state. None of them starts a daemon. See [Operations](operations.md).
 
 ## Reading local runs
 

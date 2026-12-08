@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/da-yu/audit"
 )
 
 var ErrInvalidTaskHandler = errors.New("invalid artifact-validating task handler")

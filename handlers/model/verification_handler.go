@@ -9,12 +9,12 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/internal/secretscan"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/internal/secretscan"
 )
 
 // VerificationHandler dispatches one independent verifier and persists promoted findings.
@@ -95,7 +95,7 @@ func deriveVerificationHandlerIdentity(catalog, authorizer, sanitizer string, ex
 		Authorizer    string `json:"authorizer"`
 		Sanitizer     string `json:"sanitizer"`
 		HelperSHA256  string `json:"helper_sha256"`
-	}{"open-trestle/model-verification-handler", 4, catalog, authorizer, sanitizer, expected.HelperSHA256})
+	}{"da-yu/model-verification-handler", 4, catalog, authorizer, sanitizer, expected.HelperSHA256})
 	if err != nil {
 		return ""
 	}
@@ -103,7 +103,7 @@ func deriveVerificationHandlerIdentity(catalog, authorizer, sanitizer string, ex
 		Contract string          `json:"contract"`
 		Version  int             `json:"version"`
 		Handler  json.RawMessage `json:"handler"`
-	}{"open-trestle/repository-scoped-verification-handler", 1, encoded})
+	}{"da-yu/repository-scoped-verification-handler", 1, encoded})
 	if err != nil {
 		return ""
 	}

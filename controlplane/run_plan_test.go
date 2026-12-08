@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/da-yu/audit"
 )
 
 func runScopeFixture(t *testing.T) audit.ReviewScope {

@@ -3,7 +3,7 @@ package repoarch
 import (
 	"strings"
 
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // ownersPaths are where GitHub looks for a CODEOWNERS file, in the order it

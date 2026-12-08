@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 // transportRequests returns every request kind an adapter unwraps, with the
@@ -106,7 +106,7 @@ func TestModelRequestResponseFormatBytesMatchesTheSerializedSchemaFraming(t *tes
 			}
 			want, err := json.Marshal(struct {
 				Format format `json:"response_format"`
-			}{format{"json_schema", jsonSchema{"open_trestle_review", true, schema}}})
+			}{format{"json_schema", jsonSchema{"da_yu_review", true, schema}}})
 			if err != nil {
 				t.Fatal(err)
 			}

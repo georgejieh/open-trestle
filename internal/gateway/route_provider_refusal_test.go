@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 // TestProviderRefusalAttemptsSettleAndReadBack requires each provider refusal

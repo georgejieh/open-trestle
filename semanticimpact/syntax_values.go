@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // predeclaredValues are the universe constants and nil, which name no

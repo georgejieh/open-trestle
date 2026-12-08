@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 func openRouterV2Config(t *testing.T, slugs []string) Config {
@@ -206,7 +206,7 @@ func TestOpenRouterStructuredVerificationSendsTheOutputSchema(t *testing.T) {
 			}
 			continue
 		}
-		if format := wire.ResponseFormat; format == nil || format.Type != "json_schema" || !format.JSONSchema.Strict || format.JSONSchema.Name != "open_trestle_review" || !bytes.Equal(format.JSONSchema.Schema, schema.Bytes()) {
+		if format := wire.ResponseFormat; format == nil || format.Type != "json_schema" || !format.JSONSchema.Strict || format.JSONSchema.Name != "da_yu_review" || !bytes.Equal(format.JSONSchema.Schema, schema.Bytes()) {
 			t.Fatalf("response_format = %+v", wire.ResponseFormat)
 		}
 		// A verdict only judges: a model-written check is asked for in a

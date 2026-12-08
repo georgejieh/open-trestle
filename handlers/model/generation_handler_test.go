@@ -14,15 +14,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/memory"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/internal/secretscan"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/memory"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/internal/secretscan"
 )
 
 type fixedClock struct{ at time.Time }
@@ -133,7 +133,7 @@ func routeAuthorization(
 ) gateway.RouteAttemptAuthorization {
 	t.Helper()
 	wire := authorizationEncoding{
-		Contract: "open-trestle/route-attempt-authorization", SchemaVersion: 1,
+		Contract: "da-yu/route-attempt-authorization", SchemaVersion: 1,
 		Kind: "initial", ReviewScopeIdentity: scope.Identity(), RequestIdentity: request.Identity(),
 		SelectionReceiptIdentity: selectionIdentity, RegistryRevision: 1, RouteRecordIdentity: recordIdentity,
 		AttemptOrdinal: 1, RouteAttemptOrdinal: 1, Zone: "local", ProviderID: providerID,
@@ -169,7 +169,7 @@ func routeAuthorization(
 		RemainingBefore              uint64 `json:"remaining_before"`
 		Reserved                     uint64 `json:"reserved"`
 		RemainingAfter               uint64 `json:"remaining_after"`
-	}{"open-trestle/route-attempt-authorization", 1, wire.Kind, wire.ReviewScopeIdentity, wire.RequestIdentity, wire.SelectionReceiptIdentity, wire.RegistryRevision, wire.RouteRecordIdentity, wire.AttemptOrdinal, wire.RouteAttemptOrdinal, "", "", wire.Zone, wire.ProviderID, wire.AdapterID, wire.ConnectionID, wire.ModelID, wire.ModelVersion, wire.ContentLogging, 0, 0, wire.EstimatedInputTokens, wire.MaxOutputTokens, 0, 0, 0, 0, 0}
+	}{"da-yu/route-attempt-authorization", 1, wire.Kind, wire.ReviewScopeIdentity, wire.RequestIdentity, wire.SelectionReceiptIdentity, wire.RegistryRevision, wire.RouteRecordIdentity, wire.AttemptOrdinal, wire.RouteAttemptOrdinal, "", "", wire.Zone, wire.ProviderID, wire.AdapterID, wire.ConnectionID, wire.ModelID, wire.ModelVersion, wire.ContentLogging, 0, 0, wire.EstimatedInputTokens, wire.MaxOutputTokens, 0, 0, 0, 0, 0}
 	encodedPreimage, _ := json.Marshal(preimage)
 	digest := sha256.Sum256(encodedPreimage)
 	wire.Identity = hex.EncodeToString(digest[:])

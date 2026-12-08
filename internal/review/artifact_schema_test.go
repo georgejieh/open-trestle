@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/schemacheck"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/schemacheck"
 )
 
 // recordedSchemaCase is one durable encoding with the version it must record.
@@ -41,7 +41,7 @@ func requireRecordedSchemas(t *testing.T, contract string, embedding [2]string, 
 			if version := document.SchemaVersion; version != tc.version {
 				t.Fatalf("encoded schema_version %v, want %d", version, tc.version)
 			}
-			if err := schemas.Validate(fmt.Sprintf("urn:open-trestle:schema:artifact:%s:v%d", contract, tc.version), tc.encoded); err != nil {
+			if err := schemas.Validate(fmt.Sprintf("urn:da-yu:schema:artifact:%s:v%d", contract, tc.version), tc.encoded); err != nil {
 				t.Fatalf("%s v%d schema refuses its encoding: %v", contract, tc.version, err)
 			}
 			if err := schemas.Validate(embedded, tc.encoded); err != nil {
@@ -50,7 +50,7 @@ func requireRecordedSchemas(t *testing.T, contract string, embedding [2]string, 
 			// No other version's schema admits it: a version 1 schema never
 			// admits a side.
 			for version := 1; version <= 3; version++ {
-				id := fmt.Sprintf("urn:open-trestle:schema:artifact:%s:v%d", contract, version)
+				id := fmt.Sprintf("urn:da-yu:schema:artifact:%s:v%d", contract, version)
 				if schemas.Has(id) && version != tc.version && schemas.Validate(id, tc.encoded) == nil {
 					t.Fatalf("%s v%d schema admits a v%d encoding", contract, version, tc.version)
 				}
@@ -98,7 +98,7 @@ func TestCandidateBatchEncodingsMatchTheirPublishedSchemas(t *testing.T) {
 	}
 	uncategorized := investigation(f.changed.ReferenceID(), f.changed.ReferenceID())
 	sided := investigation(investigationRemoved.ReferenceID(), investigationRemoved.ReferenceID())
-	requireRecordedSchemas(t, "candidate-batch", [2]string{"urn:open-trestle:schema:artifact:model-generation-result:v1", "candidate_batch"}, []recordedSchemaCase{
+	requireRecordedSchemas(t, "candidate-batch", [2]string{"urn:da-yu:schema:artifact:model-generation-result:v1", "candidate_batch"}, []recordedSchemaCase{
 		{"uncategorized head", 1, mustEncode(t, func() ([]byte, error) { return EncodeCandidateBatch(uncategorized) })},
 		{"categorized head", 2, mustEncode(t, func() ([]byte, error) { return EncodeCandidateBatch(headOnly) })},
 		{"categorized citing base lines", 2, mustEncode(t, func() ([]byte, error) { return EncodeCandidateBatch(cited) })},
@@ -140,7 +140,7 @@ func TestVerificationBatchEncodingsMatchTheirPublishedSchemas(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	requireRecordedSchemas(t, "verification-batch", [2]string{"urn:open-trestle:schema:artifact:model-verification-result:v1", "verification_batch"}, []recordedSchemaCase{
+	requireRecordedSchemas(t, "verification-batch", [2]string{"urn:da-yu:schema:artifact:model-verification-result:v1", "verification_batch"}, []recordedSchemaCase{
 		{"head", 1, mustEncode(t, func() ([]byte, error) { return EncodeVerificationBatch(headOnly) })},
 		{"citing base lines", 2, mustEncode(t, func() ([]byte, error) { return EncodeVerificationBatch(cited) })},
 		{"on base lines", 2, mustEncode(t, func() ([]byte, error) { return EncodeVerificationBatch(onBase) })},
@@ -164,7 +164,7 @@ func TestVerifiedFindingSetEncodingsMatchTheirPublishedSchemas(t *testing.T) {
 	finding.identity = deriveVerifiedFindingIdentity(finding)
 	uncategorized.findings = []VerifiedFinding{finding}
 	uncategorized.identity = deriveVerifiedFindingSetIdentity(uncategorized)
-	requireRecordedSchemas(t, "verified-finding-set", [2]string{"urn:open-trestle:schema:artifact:model-verification-result:v1", "verified_finding_set"}, []recordedSchemaCase{
+	requireRecordedSchemas(t, "verified-finding-set", [2]string{"urn:da-yu:schema:artifact:model-verification-result:v1", "verified_finding_set"}, []recordedSchemaCase{
 		{"uncategorized head", 1, mustEncode(t, func() ([]byte, error) { return EncodeVerifiedFindingSet(headOnly) })},
 		{"categorized head", 2, mustEncode(t, func() ([]byte, error) { return EncodeVerifiedFindingSet(categorized) })},
 		{"categorized on base lines", 2, mustEncode(t, func() ([]byte, error) { return EncodeVerifiedFindingSet(base) })},

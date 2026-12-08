@@ -1,8 +1,8 @@
-// Package webui serves the local web UI that `trestle ui` opens in the
+// Package webui serves the local web UI that `yu ui` opens in the
 // browser and the desktop app shows in its window: the same home, review,
 // findings and doctor screens as the terminal app. It listens only on the
 // numeric loopback address, and every API request must carry the token that
-// `trestle ui` puts in the address it opens, so another site in the browser
+// `yu ui` puts in the address it opens, so another site in the browser
 // or another user's process cannot drive it.
 package webui
 
@@ -25,10 +25,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/reviewapp"
+	"github.com/georgejieh/da-yu/internal/reviewapp"
 )
 
-// Backend is what the UI asks the trestle command for.
+// Backend is what the UI asks the yu command for.
 type Backend interface {
 	Home(ctx context.Context) reviewapp.Home
 	StartReview(ctx context.Context, request reviewapp.ReviewRequest) *reviewapp.Run
@@ -182,7 +182,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	if !s.authorized(r) {
-		writeError(w, http.StatusUnauthorized, "open the address that trestle ui printed")
+		writeError(w, http.StatusUnauthorized, "open the address that yu ui printed")
 		return
 	}
 	switch {

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:provider:model-requirements:v1",
-  "title": "Open Trestle Model Requirements v1",
+  "$id": "urn:da-yu:schema:provider:model-requirements:v1",
+  "title": "Da Yu Model Requirements v1",
   "description": "Canonical interchange shape for minimum model requirements. Validation does not prove that a route or model satisfies them.",
   "type": "object",
   "additionalProperties": false,

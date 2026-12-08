@@ -10,15 +10,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	modelhandler "github.com/georgejieh/open-trestle/handlers/model"
-	publicationhandler "github.com/georgejieh/open-trestle/handlers/publication"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/runtimecatalog"
-	"github.com/georgejieh/open-trestle/worker"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	modelhandler "github.com/georgejieh/da-yu/handlers/model"
+	publicationhandler "github.com/georgejieh/da-yu/handlers/publication"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/runtimecatalog"
+	"github.com/georgejieh/da-yu/worker"
 )
 
 type swappedPublicationScanner struct{ identity string }

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 func TestMergeBaseResultsAreClosedForTheirRequest(t *testing.T) {

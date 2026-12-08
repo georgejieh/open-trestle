@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/da-yu/audit"
 )
 
 func runPlanFixture(t *testing.T) ReviewRunPlan {

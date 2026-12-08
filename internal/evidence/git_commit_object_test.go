@@ -61,7 +61,7 @@ func TestGitCommitObjectVerificationUsesCanonicalPreimage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("VerifyGitCommitObject() error = %v", err)
 	}
-	preimage := fmt.Sprintf(`{"contract":"open-trestle/git-commit-object-verification","schema_version":1,"revision_identity":"%s","object_type":"commit","algorithm":"sha1","computed_digest":"656d88de433ec9f9c5d4ed9b2c643844127a0fb4","content_size_bytes":6,"framing_version":"git-object-v1"}`, revision.Identity())
+	preimage := fmt.Sprintf(`{"contract":"da-yu/git-commit-object-verification","schema_version":1,"revision_identity":"%s","object_type":"commit","algorithm":"sha1","computed_digest":"656d88de433ec9f9c5d4ed9b2c643844127a0fb4","content_size_bytes":6,"framing_version":"git-object-v1"}`, revision.Identity())
 	digest := sha256.Sum256([]byte(preimage))
 	if want := hex.EncodeToString(digest[:]); verification.Identity() != want {
 		t.Fatalf("Identity() = %q, want SHA-256 of %s", verification.Identity(), preimage)

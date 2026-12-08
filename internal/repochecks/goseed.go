@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/checksandbox"
+	"github.com/georgejieh/da-yu/internal/checksandbox"
 )
 
 // goSeedTime bounds the standard library build of one review.

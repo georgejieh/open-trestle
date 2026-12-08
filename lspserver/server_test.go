@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/diagnostics"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/diagnostics"
 	"strings"
 	"testing"
 )
@@ -26,7 +26,7 @@ func lspDiagnosticSet(t *testing.T) diagnostics.Set {
 	scope, _ := audit.NewReviewScope("tenant-a", "repo-a", "run-a")
 	finding, _ := diagnostics.NewFinding(strings.Repeat("a", 64), strings.Repeat("b", 64), "Nil access", "The value may be nil.", diagnostics.SeverityError, "internal/example.go", 3, 4, []string{"evidence-1"})
 	omission, _ := diagnostics.NewOmissionSummary(diagnostics.OmissionSelectionLimit, 1)
-	check, _ := diagnostics.NewDeterministicCheck("3f01f93e51003eb3a0deca04719a3957d6e367c97c33bdfea105174d95698092", strings.Repeat("8", 64), strings.Repeat("7", 64), diagnostics.CheckPassed, 1, 2, 1, 2, 0)
+	check, _ := diagnostics.NewDeterministicCheck("ed49f8ad1cfbbf92849964a834151249fcc784992e7391008fabb50cbd405eb0", strings.Repeat("8", 64), strings.Repeat("7", 64), diagnostics.CheckPassed, 1, 2, 1, 2, 0)
 	set, _ := diagnostics.NewSetWithDeterministicChecks(scope, strings.Repeat("d", 64), strings.Repeat("1", 40), strings.Repeat("e", 64), strings.Repeat("f", 64), 1, 0, 0, 2, 1, 1, []diagnostics.OmissionSummary{omission}, []diagnostics.DeterministicCheck{check}, []diagnostics.Finding{finding})
 	return set
 }
@@ -34,7 +34,7 @@ func lspDeterministicSet(t *testing.T) diagnostics.Set {
 	t.Helper()
 	scope, _ := audit.NewReviewScope("tenant-a", "repo-a", "run-a")
 	analysisIdentity := strings.Repeat("8", 64)
-	check, err := diagnostics.NewDeterministicCheck("3f01f93e51003eb3a0deca04719a3957d6e367c97c33bdfea105174d95698092", analysisIdentity, strings.Repeat("7", 64), diagnostics.CheckPassed, 1, 2, 1, 2, 0)
+	check, err := diagnostics.NewDeterministicCheck("ed49f8ad1cfbbf92849964a834151249fcc784992e7391008fabb50cbd405eb0", analysisIdentity, strings.Repeat("7", 64), diagnostics.CheckPassed, 1, 2, 1, 2, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,7 @@ func TestServerInitializesAndReturnsVerifiedPullDiagnostics(t *testing.T) {
 		t.Fatalf("diagnostic=(%#v,%v)", diagnostic, err)
 	}
 	item := diagnostic.Result.Items[0]
-	if item.Range.Start.Line != 2 || item.Range.End.Line != 4 || item.Severity != 1 || item.Source != "open-trestle" || !strings.Contains(item.Message, "untrusted review output") {
+	if item.Range.Start.Line != 2 || item.Range.End.Line != 4 || item.Severity != 1 || item.Source != "da-yu" || !strings.Contains(item.Message, "untrusted review output") {
 		t.Fatalf("item=%#v", item)
 	}
 }

@@ -3,7 +3,7 @@ package config
 import (
 	"fmt"
 
-	"github.com/georgejieh/open-trestle/internal/policy"
+	"github.com/georgejieh/da-yu/internal/policy"
 )
 
 // ProviderRoute identifies where review processing may occur.

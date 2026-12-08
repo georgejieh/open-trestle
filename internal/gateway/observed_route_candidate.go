@@ -3,7 +3,7 @@ package gateway
 import (
 	"fmt"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 // ObservedRouteCandidate binds a resolved registry record to its dynamic operational state.

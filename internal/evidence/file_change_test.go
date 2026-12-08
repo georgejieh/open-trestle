@@ -43,7 +43,7 @@ func TestFileChangeIdentityUsesVersionedCanonicalPreimage(t *testing.T) {
 		mustSourceRange(t, "main.go", 2, 3),
 		mustSourceRange(t, "main.go", 7, 9),
 	})
-	preimage := `{"contract":"open-trestle/file-change","schema_version":1,"path":"main.go","base_digest":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","head_digest":"abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789","ranges":[{"start_line":2,"end_line":3},{"start_line":7,"end_line":9}]}`
+	preimage := `{"contract":"da-yu/file-change","schema_version":1,"path":"main.go","base_digest":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","head_digest":"abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789","ranges":[{"start_line":2,"end_line":3},{"start_line":7,"end_line":9}]}`
 	digest := sha256.Sum256([]byte(preimage))
 	want := hex.EncodeToString(digest[:])
 	if change.Identity() != want {

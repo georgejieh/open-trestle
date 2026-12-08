@@ -8,17 +8,17 @@ import (
 	"slices"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/diagnostics"
-	modelhandler "github.com/georgejieh/open-trestle/handlers/model"
-	sourcehandler "github.com/georgejieh/open-trestle/handlers/source"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/runtimecatalog"
-	"github.com/georgejieh/open-trestle/worker"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/diagnostics"
+	modelhandler "github.com/georgejieh/da-yu/handlers/model"
+	sourcehandler "github.com/georgejieh/da-yu/handlers/source"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/runtimecatalog"
+	"github.com/georgejieh/da-yu/worker"
 )
 
 type investigationSession struct {

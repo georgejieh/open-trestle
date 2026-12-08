@@ -15,7 +15,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/workers/secret-scanner/internal/protocol"
+	"github.com/georgejieh/da-yu/workers/secret-scanner/internal/protocol"
 )
 
 type scannerIdentity struct {
@@ -107,7 +107,7 @@ func TestQualificationManifestsArePinnedAndInternallyConsistent(t *testing.T) {
 	var coverage coverageManifest
 	decodeStrict(t, coverageBytes, &coverage)
 	assertIdentity(t, coverage.ScannerIdentity)
-	if coverage.Contract != "open-trestle/betterleaks-qualification-coverage" || coverage.SchemaVersion != 1 {
+	if coverage.Contract != "da-yu/betterleaks-qualification-coverage" || coverage.SchemaVersion != 1 {
 		t.Fatal("unexpected coverage manifest contract")
 	}
 
@@ -117,7 +117,7 @@ func TestQualificationManifestsArePinnedAndInternallyConsistent(t *testing.T) {
 	var spans spanManifest
 	decodeStrict(t, spanBytes, &spans)
 	assertIdentity(t, spans.ScannerIdentity)
-	if spans.Contract != "open-trestle/betterleaks-expected-spans" || spans.SchemaVersion != 1 {
+	if spans.Contract != "da-yu/betterleaks-expected-spans" || spans.SchemaVersion != 1 {
 		t.Fatal("unexpected span manifest contract")
 	}
 	coverageDigest := sha256.Sum256(coverageBytes)

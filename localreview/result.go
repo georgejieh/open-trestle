@@ -6,19 +6,19 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/georgejieh/open-trestle/agentprofile"
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/diagnostics"
-	modelhandler "github.com/georgejieh/open-trestle/handlers/model"
-	sourcehandler "github.com/georgejieh/open-trestle/handlers/source"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/internal/scm"
-	"github.com/georgejieh/open-trestle/runtimecatalog"
-	"github.com/georgejieh/open-trestle/runtimeconfig"
-	"github.com/georgejieh/open-trestle/semanticimpact"
+	"github.com/georgejieh/da-yu/agentprofile"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/diagnostics"
+	modelhandler "github.com/georgejieh/da-yu/handlers/model"
+	sourcehandler "github.com/georgejieh/da-yu/handlers/source"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/internal/scm"
+	"github.com/georgejieh/da-yu/runtimecatalog"
+	"github.com/georgejieh/da-yu/runtimeconfig"
+	"github.com/georgejieh/da-yu/semanticimpact"
 	"io"
 	"maps"
 	"slices"
@@ -310,7 +310,7 @@ func emptyResultWithObjectStoreProfile(status string, profile scm.LocalGitObject
 	default:
 		return Result{}, ErrInvalidResult
 	}
-	return Result{wire: resultWire{Contract: "open-trestle/local-git-model-review-result", Version: 1, Status: status, CI: ci, RunStatus: "not_opened", Limitations: []string{sourceLimitation, "empty_memory_index", "bounded_source_context", "no_publication", "ephemeral_state_no_resume"}, CandidateIDs: []string{}, Tasks: []taskResult{}, Audit: []auditResult{}, Diagnostics: json.RawMessage("null")}, valid: true}, nil
+	return Result{wire: resultWire{Contract: "da-yu/local-git-model-review-result", Version: 1, Status: status, CI: ci, RunStatus: "not_opened", Limitations: []string{sourceLimitation, "empty_memory_index", "bounded_source_context", "no_publication", "ephemeral_state_no_resume"}, CandidateIDs: []string{}, Tasks: []taskResult{}, Audit: []auditResult{}, Diagnostics: json.RawMessage("null")}, valid: true}, nil
 }
 
 func (s *Session) emptyResult(status string) Result {
@@ -833,7 +833,7 @@ func (s *Session) readResult(ctx context.Context, p runtimecatalog.PreparedRevie
 			// readiness stored before bounds has none.
 			SeverityBounds map[string]diagnostics.SeverityBound `json:"severity_bounds"`
 		}
-		if json.Unmarshal(readinessArtifact.Payload(), &recorded) != nil || recorded.Contract != "open-trestle/publication-readiness-result" || recorded.Version != 2 {
+		if json.Unmarshal(readinessArtifact.Payload(), &recorded) != nil || recorded.Contract != "da-yu/publication-readiness-result" || recorded.Version != 2 {
 			return Result{}, ErrInvalidResult
 		}
 		verified, err := verification.VerifiedFindings().WithSeverityBounds(recorded.SeverityBounds)

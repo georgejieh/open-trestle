@@ -54,7 +54,7 @@ func (a *app) bar(left, right string) string {
 
 // header is the top line: the product, what the screen shows, and a detail.
 func (a *app) header(title, detail string) string {
-	left := a.theme.bold(a.theme.accent).Render("◆ Open Trestle") + "  " + a.theme.bold(a.theme.text).Render(title)
+	left := a.theme.bold(a.theme.accent).Render("◆ Da Yu") + "  " + a.theme.bold(a.theme.text).Render(title)
 	room := max(a.inner()-lipgloss.Width(left)-2, a.inner()/3)
 	return a.bar(left, a.muted(truncate(detail, room)))
 }
@@ -105,7 +105,7 @@ func indent(text string, n int) string {
 // tooSmall is the screen of a terminal below the smallest size.
 func (a *app) tooSmall() string {
 	lines := []string{
-		fmt.Sprintf("Open Trestle needs %dx%d.", minWidth, minHeight),
+		fmt.Sprintf("Da Yu needs %dx%d.", minWidth, minHeight),
 		fmt.Sprintf("This terminal is %dx%d.", a.width, a.height),
 		"Make it larger, or press q to quit.",
 		a.status,

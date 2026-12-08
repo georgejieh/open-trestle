@@ -170,7 +170,7 @@ func deriveSourceSliceBindingIdentity(binding SourceSliceBinding) string {
 		SliceDigest string `json:"slice_digest"`
 		SliceBytes  int    `json:"slice_bytes"`
 	}{
-		Contract: "open-trestle/source-slice-binding", Version: 1, File: binding.repositoryFileIdentity,
+		Contract: "da-yu/source-slice-binding", Version: 1, File: binding.repositoryFileIdentity,
 		FileDigest: binding.repositoryFileDigest, Path: binding.sourceRange.Path(), Start: binding.sourceRange.StartLine(),
 		End: binding.sourceRange.EndLine(), SliceDigest: binding.sliceDigest, SliceBytes: binding.sliceBytes,
 	}

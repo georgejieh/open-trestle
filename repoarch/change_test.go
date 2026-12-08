@@ -5,8 +5,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/repoindex"
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/repoindex"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 func written(at string, line int, source string, files ...string) repoindex.ResolvedImport {

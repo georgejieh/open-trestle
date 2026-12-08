@@ -3,9 +3,9 @@ package legacycaller
 import (
 	"context"
 
-	modelhandler "github.com/georgejieh/open-trestle/handlers/model"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	modelhandler "github.com/georgejieh/da-yu/handlers/model"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 func forbidden(ctx context.Context, dispatcher gateway.RouteDispatcher, authorization gateway.RouteAttemptAuthorization, request provider.Request) {

@@ -7,7 +7,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 const maxRouteRankingPreferences = 64
@@ -151,7 +151,7 @@ func deriveRouteRankingPolicyIdentity(hasPin bool, pinned provider.RouteReferenc
 		Pinned      *canonicalRouteReference  `json:"pinned"`
 		Preferences []canonicalRouteReference `json:"preferences"`
 	}{
-		Contract: "open-trestle/route-ranking-policy",
+		Contract: "da-yu/route-ranking-policy",
 		Version:  1,
 	}
 	if hasPin {

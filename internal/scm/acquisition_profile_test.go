@@ -9,8 +9,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/analysis"
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/analysis"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 func TestExecuteRepositoryAcquisitionWithProfileBuildsExactBundle(t *testing.T) {
@@ -157,7 +157,7 @@ func expectedRepositoryAcquisitionProfileExecutionIdentity(profiled RepositoryAc
 		ProfilePresent               bool   `json:"profile_present"`
 		ProfileBundleIdentity        string `json:"profile_bundle_identity"`
 	}{
-		Contract:                     "open-trestle/repository-acquisition-profile-execution",
+		Contract:                     "da-yu/repository-acquisition-profile-execution",
 		SchemaVersion:                1,
 		AcquisitionExecutionIdentity: profiled.Acquisition().Identity(),
 		ProfilePresent:               profiled.HasProfile(),

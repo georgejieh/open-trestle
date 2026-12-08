@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/agentprofile"
+	"github.com/georgejieh/da-yu/agentprofile"
 )
 
 func TestProtectedPaths(t *testing.T) {
@@ -16,7 +16,7 @@ func TestProtectedPaths(t *testing.T) {
 	for path, want := range map[string]bool{
 		".github/dependabot.yml":                   true,
 		".GitHub/CODEOWNERS":                       true,
-		".trestle/review-instructions.md":          true,
+		".da-yu/review-instructions.md":            true,
 		"docs/AGENTS.md":                           true,
 		"web/package.json":                         true,
 		"services/api/pdm.lock":                    true,
@@ -55,7 +55,7 @@ func TestExcludeRefusesProtectedPaths(t *testing.T) {
 	for glob, covered := range map[string]string{
 		".github/**":             ".github/",
 		".GitHub/dependabot.yml": ".GitHub/",
-		".trestle/*":             ".trestle/",
+		".da-yu/*":               ".da-yu/",
 		"**":                     ".github/workflows/ci.yml",
 		"*":                      ".gitlab-ci.yml",
 		"*.md":                   "AGENTS.md",

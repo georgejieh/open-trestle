@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/fileauthority"
+	"github.com/georgejieh/da-yu/internal/fileauthority"
 )
 
 // ErrInvalidRetryRecord identifies a malformed or cross-wired retry record.
@@ -89,7 +89,7 @@ func EncodeRetryRecord(r RetryRecord) ([]byte, error) {
 	if err := r.Validate(); err != nil {
 		return nil, err
 	}
-	return json.Marshal(retryRecordWire{"open-trestle/webhook-delivery-retry", 1, r.scope.TenantID(), r.scope.RepositoryID(), r.source.String(), r.deduplicationKey, r.deliveryIdentity, r.plannerIdentity, r.failures, r.notBeforeMillis})
+	return json.Marshal(retryRecordWire{"da-yu/webhook-delivery-retry", 1, r.scope.TenantID(), r.scope.RepositoryID(), r.source.String(), r.deduplicationKey, r.deliveryIdentity, r.plannerIdentity, r.failures, r.notBeforeMillis})
 }
 
 // ParseRetryRecord accepts only the canonical representation.
@@ -100,7 +100,7 @@ func ParseRetryRecord(encoded []byte) (RetryRecord, error) {
 	decoder := json.NewDecoder(bytes.NewReader(encoded))
 	decoder.DisallowUnknownFields()
 	var wire retryRecordWire
-	if decoder.Decode(&wire) != nil || !errors.Is(decoder.Decode(&struct{}{}), io.EOF) || wire.Contract != "open-trestle/webhook-delivery-retry" || wire.SchemaVersion != 1 {
+	if decoder.Decode(&wire) != nil || !errors.Is(decoder.Decode(&struct{}{}), io.EOF) || wire.Contract != "da-yu/webhook-delivery-retry" || wire.SchemaVersion != 1 {
 		return RetryRecord{}, ErrInvalidRetryRecord
 	}
 	scope, err := NewRepositoryScope(wire.TenantID, wire.RepositoryID)

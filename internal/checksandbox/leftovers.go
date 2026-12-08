@@ -8,12 +8,12 @@ import (
 )
 
 // Prefixes of the temporary folders that a review's checks create: Run
-// makes the scratches, internal/repochecks the Go seeds and cmd/trestle
+// makes the scratches, internal/repochecks the Go seeds and cmd/yu
 // the tree copies. SweepStale removes old ones.
 const (
-	scratchFolderPrefix = "open-trestle-check-"
-	GoSeedFolderPrefix  = "open-trestle-go-seed-"
-	TreesFolderPrefix   = "open-trestle-trees-"
+	scratchFolderPrefix = "da-yu-check-"
+	GoSeedFolderPrefix  = "da-yu-go-seed-"
+	TreesFolderPrefix   = "da-yu-trees-"
 )
 
 // staleAge is how old a leftover must be before SweepStale removes it. No
@@ -44,7 +44,7 @@ func SweepStale() {
 
 // RemoveToolchainGrants takes back the read access that runs on Windows gave
 // the sandbox's toolchain capability on toolchain and cache folders, as
-// recorded when each was granted; `trestle checks off` calls it. Folders
+// recorded when each was granted; `yu checks off` calls it. Folders
 // whose access could not be changed stay recorded for the next call. On
 // other systems nothing is granted and it returns nil.
 func RemoveToolchainGrants() error { return removeToolchainGrants() }

@@ -2,7 +2,7 @@
 //
 // The guest is the guest module (guest/) built for GOOS=wasip1 GOARCH=wasm.
 // The helper embeds it: the build replaces the committed empty
-// cmd/open-trestle-scan-helper/guest.wasm with the built guest through a
+// cmd/da-yu-scan-helper/guest.wasm with the built guest through a
 // go build -overlay file, so the source tree is never written, and pins the
 // guest's SHA-256 with -ldflags -X. Both builds use -trimpath and fixed
 // linker flags and do not depend on the output directory.
@@ -23,13 +23,13 @@ import (
 )
 
 const (
-	modulePath = "github.com/georgejieh/open-trestle/workers/secret-scanner"
+	modulePath = "github.com/georgejieh/da-yu/workers/secret-scanner"
 	// GuestFile and HelperFile are the names of the outputs in the output
 	// directory.
-	GuestFile  = "open-trestle-scan-guest.wasm"
-	HelperFile = "open-trestle-scan-helper"
+	GuestFile  = "da-yu-scan-guest.wasm"
+	HelperFile = "da-yu-scan-helper"
 	// placeholder is the embedded guest file the overlay replaces.
-	placeholder = "cmd/open-trestle-scan-helper/guest.wasm"
+	placeholder = "cmd/da-yu-scan-helper/guest.wasm"
 )
 
 // Target is the operating system and architecture a helper is built for.
@@ -116,7 +116,7 @@ func BuildHelperWithPin(ctx context.Context, moduleDirectory, guestPath, guestSH
 	err = goBuild(ctx, moduleDirectory, []string{"GOOS=" + target.GOOS, "GOARCH=" + target.GOARCH},
 		"-trimpath", "-buildvcs=false", "-overlay="+overlayPath,
 		"-ldflags=-s -w -buildid= -X main.expectedGuestSHA256="+guestSHA256,
-		"-o", helper, "./cmd/open-trestle-scan-helper")
+		"-o", helper, "./cmd/da-yu-scan-helper")
 	if err != nil {
 		return Result{}, err
 	}

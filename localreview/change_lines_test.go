@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/diagnostics"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/semanticimpact"
+	"github.com/georgejieh/da-yu/diagnostics"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/semanticimpact"
 )
 
 // The fresh diff of a modified file records added and removed line counts,

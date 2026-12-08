@@ -7,7 +7,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 var (
@@ -158,7 +158,7 @@ func deriveRouteOutputReceiptIdentity(receipt RouteOutputReceipt) string {
 		Authorization string `json:"authorization"`
 		Outcome       string `json:"outcome"`
 	}{
-		Contract: "open-trestle/route-output-receipt", Version: 1,
+		Contract: "da-yu/route-output-receipt", Version: 1,
 		Kind: receipt.kind.String(), Scope: receipt.reviewScopeIdentity,
 		Context: receipt.contextIdentity, Artifact: receipt.artifactIdentity,
 		Request: receipt.requestIdentity, Response: receipt.responseIdentity,

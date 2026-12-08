@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/filelock"
+	"github.com/georgejieh/da-yu/internal/filelock"
 )
 
 func testStore(t *testing.T) *Store {
 	t.Helper()
-	store, err := NewStore(filepath.Join(t.TempDir(), "state", "open-trestle", "usage"))
+	store, err := NewStore(filepath.Join(t.TempDir(), "state", "da-yu", "usage"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,7 +26,7 @@ func testStore(t *testing.T) *Store {
 func TestStoreLimitsAreProtectedAndReplaced(t *testing.T) {
 	store := testStore(t)
 	ctx := context.Background()
-	scope := mustScope(t, "openrouter", "OPEN_TRESTLE_PROVIDER_OPENROUTER")
+	scope := mustScope(t, "openrouter", "DA_YU_PROVIDER_OPENROUTER")
 	if _, found, err := store.Limit(scope); err != nil || found {
 		t.Fatalf("a missing folder must read as no limit: %v %v", found, err)
 	}
@@ -48,7 +48,7 @@ func TestStoreLimitsAreProtectedAndReplaced(t *testing.T) {
 	if err != nil || !found || got.Period != PeriodWeek || got.AmountMicroUSD != 2_500_000 {
 		t.Fatalf("the limit was not replaced: %+v %v %v", got, found, err)
 	}
-	other := mustScope(t, "ollama-cloud", "OPEN_TRESTLE_PROVIDER_OLLAMA_CLOUD")
+	other := mustScope(t, "ollama-cloud", "DA_YU_PROVIDER_OLLAMA_CLOUD")
 	third, _ := NewLimit(other, PeriodYear, 100_000_000, DefaultAlertPercents, utc(t, "2026-11-14T10:00:00Z"))
 	if err := store.SetLimit(ctx, third); err != nil {
 		t.Fatal(err)
@@ -92,8 +92,8 @@ func TestStoreLimitsAreProtectedAndReplaced(t *testing.T) {
 func TestStoreAppendSumsChargedEntriesByPeriod(t *testing.T) {
 	store := testStore(t)
 	ctx := context.Background()
-	openRouter := mustScope(t, "openrouter", "OPEN_TRESTLE_PROVIDER_OPENROUTER")
-	other := mustScope(t, "ollama-cloud", "OPEN_TRESTLE_PROVIDER_OLLAMA_CLOUD")
+	openRouter := mustScope(t, "openrouter", "DA_YU_PROVIDER_OPENROUTER")
+	other := mustScope(t, "ollama-cloud", "DA_YU_PROVIDER_OLLAMA_CLOUD")
 	for _, entry := range []Entry{
 		testEntry(t, "2026-10-31T23:59:59Z", 1_000_000, true, openRouter),        // the month before
 		testEntry(t, "2026-11-01T00:00:00Z", 2_000_000, true, openRouter),        // first second of the month
@@ -136,7 +136,7 @@ func TestStoreAppendSumsChargedEntriesByPeriod(t *testing.T) {
 func TestStoreLedgerToleratesOnlyATornFinalLine(t *testing.T) {
 	store := testStore(t)
 	ctx := context.Background()
-	scope := mustScope(t, "openrouter", "OPEN_TRESTLE_PROVIDER_OPENROUTER")
+	scope := mustScope(t, "openrouter", "DA_YU_PROVIDER_OPENROUTER")
 	if err := store.Append(ctx, testEntry(t, "2026-11-13T10:00:00Z", 100, true, scope)); err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +194,7 @@ func TestStoreLedgerToleratesOnlyATornFinalLine(t *testing.T) {
 func TestStoreAppendIsSerializedByTheLedgerLock(t *testing.T) {
 	store := testStore(t)
 	ctx := context.Background()
-	scope := mustScope(t, "openrouter", "OPEN_TRESTLE_PROVIDER_OPENROUTER")
+	scope := mustScope(t, "openrouter", "DA_YU_PROVIDER_OPENROUTER")
 	// Create the folder, then hold the ledger lock as another writer would.
 	if err := store.Append(ctx, testEntry(t, "2026-11-13T09:00:00Z", 1, true, scope)); err != nil {
 		t.Fatal(err)
@@ -256,7 +256,7 @@ func TestStoreAppendIsSerializedByTheLedgerLock(t *testing.T) {
 func TestStoreRefusesALedgerFileItCannotTrust(t *testing.T) {
 	store := testStore(t)
 	ctx := context.Background()
-	scope := mustScope(t, "openrouter", "OPEN_TRESTLE_PROVIDER_OPENROUTER")
+	scope := mustScope(t, "openrouter", "DA_YU_PROVIDER_OPENROUTER")
 	if err := store.Append(ctx, testEntry(t, "2026-11-13T10:00:00Z", 1, true, scope)); err != nil {
 		t.Fatal(err)
 	}

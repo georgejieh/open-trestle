@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/varcodec"
+	"github.com/georgejieh/da-yu/internal/varcodec"
 )
 
 func codecSample(t *testing.T) FileAnalysis {

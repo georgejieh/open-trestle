@@ -12,7 +12,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/georgejieh/open-trestle/internal/fileauthority"
+	"github.com/georgejieh/da-yu/internal/fileauthority"
 )
 
 // HistoricalPacketScan can be called once, synchronously during its owner's callback.

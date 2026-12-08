@@ -10,17 +10,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/adapters/providers/openai"
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	modelhandler "github.com/georgejieh/open-trestle/handlers/model"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/internal/testsupport"
-	"github.com/georgejieh/open-trestle/runtimecatalog"
-	"github.com/georgejieh/open-trestle/runtimeconfig"
+	"github.com/georgejieh/da-yu/adapters/providers/openai"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	modelhandler "github.com/georgejieh/da-yu/handlers/model"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/internal/testsupport"
+	"github.com/georgejieh/da-yu/runtimecatalog"
+	"github.com/georgejieh/da-yu/runtimeconfig"
 )
 
 const ollamaCloudCandidateContent = `{"schema_version":2,"candidates":[]}`
@@ -136,8 +136,8 @@ func ollamaCloudRuntimePolicy(t *testing.T) (runtimeconfig.RuntimePolicy, runtim
 		"estimated_input_tokens": 1000, "max_output_tokens": 4096, "max_cost_micro_usd": 1000000, "pinned_route_record_identity": generation, "preferred_route_record_identities": []string{}, "verification_route_record_identity": verifier, "verification_independence": "distinct_provider",
 		"publication_minimum_severity": "medium", "publication_max_inline_findings": 20, "publication_minimum_independence": "distinct_provider", "publication_block_on_inconclusive": true,
 		"connections": []any{
-			map[string]any{"implementation": "openai_chat_completions", "adapter_id": "ollama-generation", "endpoint": "https://ollama.com/v1", "credential_environment": "OPEN_TRESTLE_PROVIDER_OLLAMA_CLOUD", "credential_mode": "bearer"},
-			map[string]any{"implementation": "openai_responses", "adapter_id": "ollama-independent-verifier", "endpoint": "https://independent.example/v1", "credential_environment": "OPEN_TRESTLE_PROVIDER_OLLAMA_VERIFIER", "credential_mode": "bearer"},
+			map[string]any{"implementation": "openai_chat_completions", "adapter_id": "ollama-generation", "endpoint": "https://ollama.com/v1", "credential_environment": "DA_YU_PROVIDER_OLLAMA_CLOUD", "credential_mode": "bearer"},
+			map[string]any{"implementation": "openai_responses", "adapter_id": "ollama-independent-verifier", "endpoint": "https://independent.example/v1", "credential_environment": "DA_YU_PROVIDER_OLLAMA_VERIFIER", "credential_mode": "bearer"},
 		},
 	}
 	encoded, err := json.Marshal(wire)

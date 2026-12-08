@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // RankLimits bound a ranking.

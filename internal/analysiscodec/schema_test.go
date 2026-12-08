@@ -40,7 +40,7 @@ func publishedArtifactSchemas(t *testing.T) map[string]map[string]any {
 
 func deterministicEvidenceSchema(t *testing.T, schemas map[string]map[string]any, version int) map[string]any {
 	t.Helper()
-	schema, ok := schemas[fmt.Sprintf("urn:open-trestle:schema:artifact:deterministic-evidence-result:v%d", version)]
+	schema, ok := schemas[fmt.Sprintf("urn:da-yu:schema:artifact:deterministic-evidence-result:v%d", version)]
 	if !ok {
 		t.Fatalf("deterministic evidence result v%d schema is not published", version)
 	}
@@ -239,7 +239,7 @@ func TestDeterministicEvidenceV5AndV6SchemasDescribeDeletionResults(t *testing.T
 	schemas := publishedArtifactSchemas(t)
 	v4, v5, v6 := deterministicEvidenceSchema(t, schemas, 4), deterministicEvidenceSchema(t, schemas, 5), deterministicEvidenceSchema(t, schemas, 6)
 	for version, schema := range map[int]map[string]any{5: v5, 6: v6} {
-		if schema["title"] != fmt.Sprintf("Open Trestle deterministic evidence result v%d", version) || !reflect.DeepEqual(schema["properties"].(map[string]any)["schema_version"], map[string]any{"const": float64(version)}) {
+		if schema["title"] != fmt.Sprintf("Da Yu deterministic evidence result v%d", version) || !reflect.DeepEqual(schema["properties"].(map[string]any)["schema_version"], map[string]any{"const": float64(version)}) {
 			t.Fatalf("v%d identity or version", version)
 		}
 		if !reflect.DeepEqual(schemaWithout(t, schema), schemaWithout(t, v4)) {

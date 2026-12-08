@@ -188,7 +188,7 @@ func TestEscapeReadUserRegistry(t *testing.T) {
 	if _, err := rand.Read(random); err != nil {
 		t.Fatal(err)
 	}
-	path := `Environment\OpenTrestle.Probe.` + hex.EncodeToString(random)
+	path := `Environment\DaYu.Probe.` + hex.EncodeToString(random)
 	key, _, err := registry.CreateKey(registry.CURRENT_USER, path, registry.SET_VALUE|registry.QUERY_VALUE)
 	if err != nil {
 		t.Fatal(err)

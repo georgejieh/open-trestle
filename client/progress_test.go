@@ -3,9 +3,9 @@ package client
 import (
 	"context"
 	"encoding/json"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/controlplane/httpapi"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/controlplane/httpapi"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -55,7 +55,7 @@ func TestGetRunProgressPendingAndScopeBinding(t *testing.T) {
 	if _, err = json.Marshal(RunProgress{}); err == nil {
 		t.Fatal("invalid run serialized")
 	}
-	baseline := map[string]any{"contract": "open-trestle/run-progress-response", "schema_version": 1, "request_id": "request-1", "run": json.RawMessage(encodedReceipt), "progress": map[string]any{"change": map[string]any{"state": "not_run"}, "deterministic": map[string]any{"state": "not_run"}, "context": map[string]any{"state": "not_run"}, "verification": map[string]any{"state": "not_run"}}}
+	baseline := map[string]any{"contract": "da-yu/run-progress-response", "schema_version": 1, "request_id": "request-1", "run": json.RawMessage(encodedReceipt), "progress": map[string]any{"change": map[string]any{"state": "not_run"}, "deterministic": map[string]any{"state": "not_run"}, "context": map[string]any{"state": "not_run"}, "verification": map[string]any{"state": "not_run"}}}
 	for _, mutate := range []func(map[string]any){
 		func(v map[string]any) { v["schema_version"] = 2 }, func(v map[string]any) { v["unknown"] = 1 }, func(v map[string]any) {
 			v["progress"].(map[string]any)["change"] = map[string]any{"state": "available", "files": 0, "ranges": 0}
@@ -129,7 +129,7 @@ func TestProgressClientAvailableZeroAndCountInvariants(t *testing.T) {
 	encodedReceipt, _ := controlplane.EncodeReviewRunReceipt(receipt)
 	id := strings.Repeat("e", 64)
 	coverage := map[string]any{"change": map[string]any{"state": "available", "artifact_identity": id, "files": 0, "ranges": 0}, "deterministic": map[string]any{"state": "available", "artifact_identity": id, "applicable_files": 0, "applicable_ranges": 0, "checked_files": 0, "checked_ranges": 0, "observations": 0}, "context": map[string]any{"state": "available", "artifact_identity": id, "analyzed": 0, "selected": 0, "omitted": 0}, "verification": map[string]any{"state": "available", "artifact_identity": id, "candidates": 0, "verified": 0, "rejected": 0, "inconclusive": 0}}
-	envelope := map[string]any{"contract": "open-trestle/run-progress-response", "schema_version": 1, "request_id": "request-1", "run": json.RawMessage(encodedReceipt), "progress": coverage}
+	envelope := map[string]any{"contract": "da-yu/run-progress-response", "schema_version": 1, "request_id": "request-1", "run": json.RawMessage(encodedReceipt), "progress": coverage}
 	encoded, _ := json.Marshal(envelope)
 	got, err := parseRunProgress(encoded, scope)
 	if err != nil || got.Progress.Verification.Verified == nil || *got.Progress.Verification.Verified != 0 {

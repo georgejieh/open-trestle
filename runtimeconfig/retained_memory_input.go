@@ -11,9 +11,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/memory"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/memory"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 const (
@@ -26,7 +26,7 @@ const (
 	retainedStringLimit                = 32768
 	retainedMaximumMilliseconds  int64 = 253402300799999
 	retainedLifetimeMilliseconds int64 = 604800000
-	retainedProducer                   = "084b41a50cddd2b3b18c829c2092fcabfbf003bc58c4f4202361b82a8e46327f"
+	retainedProducer                   = "b4eeeb756c15f0a70b159c84915e3d8619be2f55a821a9df60b7419b88208d0e"
 )
 
 // ErrInvalidRetainedMemoryInput is the sole, unwrapped input refusal.
@@ -157,7 +157,7 @@ func retainedArguments(scope memory.Scope, repository evidence.RepositoryIdentit
 // Keys and strings are counted per occurrence, including repeated paths and IDs.
 // Load already accounted its decoded tokens; pure revalidation accounts stored fields.
 func validRetainedShape(w retainedEnvelope, countStrings bool) bool {
-	if w.Contract != "open-trestle/retained-memory-input" || w.Version != 1 || w.Attestation != "operator_attested_advisory_feedback" ||
+	if w.Contract != "da-yu/retained-memory-input" || w.Version != 1 || w.Attestation != "operator_attested_advisory_feedback" ||
 		len(w.Scope.Prefixes) != 1 || len(w.Paths) < 1 || len(w.Paths) > retainedPathLimit || len(w.Records) < 1 || len(w.Records) > retainedRecordLimit {
 		return false
 	}
@@ -268,7 +268,7 @@ func fixedRetainedSlice(w retainedEnvelope, scope memory.Scope, records []memory
 				return false
 			}
 		}
-		note, err := json.Marshal([]any{"open-trestle/operator-feedback-note", 1, scope.Identity(), r.Path, r.Text, r.Observed, r.From, r.Until})
+		note, err := json.Marshal([]any{"da-yu/operator-feedback-note", 1, scope.Identity(), r.Path, r.Text, r.Observed, r.From, r.Until})
 		if err != nil || len(r.Evidence) != 1 || r.Evidence[0] != "operator-note:"+retainedDigest(note) {
 			return false
 		}
@@ -305,7 +305,7 @@ func freshRetained(records []memory.Record, at time.Time) bool {
 
 func retainedInputIdentity(w retainedEnvelope) (string, bool) {
 	encoded, err := json.Marshal([]any{
-		"open-trestle/protected-retained-input", 1, "local-only", retainedRawLimit, retainedRecordLimit, retainedPathLimit,
+		"da-yu/protected-retained-input", 1, "local-only", retainedRawLimit, retainedRecordLimit, retainedPathLimit,
 		retainedCanonicalRecordLimit, retainedTextLimit, retainedTotalTextLimit, retainedStringLimit, retainedLifetimeMilliseconds, w,
 	})
 	if err != nil {

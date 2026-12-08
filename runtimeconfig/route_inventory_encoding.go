@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 const maxEncodedInventoryBytes = 8 << 20

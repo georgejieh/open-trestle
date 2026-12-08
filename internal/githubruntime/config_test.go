@@ -18,8 +18,8 @@ import (
 	"testing"
 	"time"
 
-	github "github.com/georgejieh/open-trestle/adapters/scm/github"
-	"github.com/georgejieh/open-trestle/internal/fileauthority"
+	github "github.com/georgejieh/da-yu/adapters/scm/github"
+	"github.com/georgejieh/da-yu/internal/fileauthority"
 )
 
 type admissionBoundaryClock struct{ at time.Time }
@@ -81,12 +81,12 @@ func admissionBoundaryNewFixture(t *testing.T) *admissionBoundaryFixture {
 	}
 	f := &admissionBoundaryFixture{root: root, path: filepath.Join(root, "broker.json"), attempts: attempts, effects: effects}
 	f.descriptor = map[string]any{
-		"contract": "open-trestle/github-source-broker", "schema_version": uint64(1),
+		"contract": "da-yu/github-source-broker", "schema_version": uint64(1),
 		"tenant_id": "tenant-a", "repository_id": "repo-a", "repository_full_name": "owner/repo",
 		"github_repository_id": uint64(99), "installation_id": uint64(42), "app_id": uint64(7),
 		"repository_authority": "github.com", "api_endpoint": server.URL + "/api/v3", "api_version": "2026-03-10",
 		"archive_authorities": []string{"codeload.github.com"}, "app_key_version": "fixture-key-1",
-		"app_public_key_sha256": strings.Repeat("b", 64), "credential_environment": "OPEN_TRESTLE_GITHUB_APP_PRIVATE_KEY",
+		"app_public_key_sha256": strings.Repeat("b", 64), "credential_environment": "DA_YU_GITHUB_APP_PRIVATE_KEY",
 		"authorization_generation": strings.Repeat("d", 64), "ownership_mode": "single_host_exclusive",
 		"attempt_state_directory": attempts, "allow_token_creation": true, "allow_demand_renewal": true,
 	}
@@ -267,7 +267,7 @@ func TestBrokerConfigurationAdmission(t *testing.T) {
 			{"generation-zero", "authorization_generation", strings.Repeat("0", 64)},
 			{"generation-short", "authorization_generation", strings.Repeat("d", 63)},
 			{"generation-case", "authorization_generation", strings.Repeat("D", 64)},
-			{"key-reference", "credential_environment", "OPEN_TRESTLE_GITHUB_API_TOKEN"},
+			{"key-reference", "credential_environment", "DA_YU_GITHUB_API_TOKEN"},
 			{"ownership-mode", "ownership_mode", "shared"},
 			{"key-version-empty", "app_key_version", ""}, {"key-version-129", "app_key_version", strings.Repeat("a", 129)},
 			{"key-version-space", "app_key_version", "fixture key"}, {"key-version-non-ASCII", "app_key_version", "key-\u00e9"},
@@ -473,7 +473,7 @@ func TestBrokerRuntimeOpenAdmission(t *testing.T) {
 		}
 		var record map[string]any
 		want := map[string]any{
-			"contract": "open-trestle/github-installation-issuance-owner", "schema_version": float64(1),
+			"contract": "da-yu/github-installation-issuance-owner", "schema_version": float64(1),
 			"authority_identity": lane.Identity(), "broker_authority_identity": c.AuthorityIdentity(),
 			"authorization_generation": c.Authority().Configuration().AuthorizationGeneration,
 		}

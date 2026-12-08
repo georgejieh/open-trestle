@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/checksandbox"
+	"github.com/georgejieh/da-yu/internal/checksandbox"
 )
 
 // runAdvisoriesOn runs the check on base and head trees with the given files

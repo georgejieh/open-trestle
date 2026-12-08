@@ -206,7 +206,7 @@ class BuildInfoTest(unittest.TestCase):
             HELPER_INFO.replace("CGO_ENABLED=0", "CGO_ENABLED=1"),
             HELPER_INFO.replace("-trimpath=true", "-trimpath=false"),
             HELPER_INFO.replace("GOARCH=amd64", "GOARCH=arm64"),
-            HELPER_INFO.replace("cmd/open-trestle-scan-helper", "cmd/other"),
+            HELPER_INFO.replace("cmd/da-yu-scan-helper", "cmd/other"),
         ):
             with self.subTest(changed=changed), self.assertRaisesRegex(ValueError, "build metadata mismatch"):
                 package_secret_scanner.verify_build_settings(changed, package_secret_scanner.HELPER_PACKAGE, ("linux", "amd64"))
@@ -235,7 +235,7 @@ class _FakeGo:
         if arguments[-1:] == ["build-info"]:
             name = Path(arguments[0]).name
             return json.dumps({
-                "contract": "open-trestle/build-info", "schema_version": 1,
+                "contract": "da-yu/build-info", "schema_version": 1,
                 "program": name, "source_bound": True, **self.binding,
                 **({"source_revision": "c" * 40} if name == self.wrong_provenance else {}),
             })
@@ -318,7 +318,7 @@ class ReleasePackageTest(unittest.TestCase):
             digest = hashlib.sha256(helper.read_bytes()).hexdigest()
             self.assertEqual(calls, [("linux", "amd64"), ("linux", "amd64")])
             self.assertEqual(stat.S_IMODE(helper.stat().st_mode), 0o555)
-            self.assertEqual(set(go.builds), {"trestle", "trestled"})
+            self.assertEqual(set(go.builds), {"yu", "wenming"})
             for name, (arguments, environment) in go.builds.items():
                 with self.subTest(binary=name):
                     flags = next(item for item in arguments if item.startswith("-ldflags="))
@@ -347,7 +347,7 @@ class ReleasePackageTest(unittest.TestCase):
                     self._package(Path(directory), **options)
 
     def test_each_root_binary_is_checked(self):
-        for name in ("trestle", "trestled"):
+        for name in ("yu", "wenming"):
             for options, message in (
                 ({"missing_pin": name}, f"{name} does not contain the scan helper digest"),
                 ({"wrong_toolchain": name}, f"{name} Go toolchain metadata mismatch"),
@@ -382,16 +382,16 @@ class DevelopmentBuildTest(unittest.TestCase):
                 package_secret_scanner.build_development(root, output, ("windows", "amd64"))
             self.assertEqual(len(moves), 3)
             for source in moves:
-                self.assertTrue(source.relative_to(root.resolve()).parts[0].startswith(".open-trestle-development-"))
-            self.assertFalse([path for path in root.iterdir() if path.name.startswith(".open-trestle-development-")])
-            helper = output / "libexec/open-trestle/open-trestle-scan-helper.exe"
+                self.assertTrue(source.relative_to(root.resolve()).parts[0].startswith(".da-yu-development-"))
+            self.assertFalse([path for path in root.iterdir() if path.name.startswith(".da-yu-development-")])
+            helper = output / "libexec/da-yu/da-yu-scan-helper.exe"
             digest = hashlib.sha256(helper.read_bytes()).hexdigest()
             self.assertEqual(calls, [("windows", "amd64")])
             self.assertEqual(
                 {path.relative_to(output).as_posix() for path in output.rglob("*") if path.is_file()},
-                {"bin/trestle.exe", "bin/trestled.exe", "libexec/open-trestle/open-trestle-scan-helper.exe"},
+                {"bin/yu.exe", "bin/wenming.exe", "libexec/da-yu/da-yu-scan-helper.exe"},
             )
-            for name in ("trestle.exe", "trestled.exe"):
+            for name in ("yu.exe", "wenming.exe"):
                 with self.subTest(binary=name):
                     arguments, environment = go.builds[name]
                     flags = next(item for item in arguments if item.startswith("-ldflags="))
@@ -418,7 +418,7 @@ class DevelopmentBuildTest(unittest.TestCase):
                 package_secret_scanner.build_development(root, root / "dev", None, "0.1.0-alpha.1")
                 with self.assertRaisesRegex(ValueError, "SemVer"):
                     package_secret_scanner.build_development(root, root / "dev", None, "v0.1.0")
-            arguments, _ = go.builds["trestle"]
+            arguments, _ = go.builds["yu"]
             flags = next(item for item in arguments if item.startswith("-ldflags="))
             self.assertTrue(flags.endswith(
                 f" -X {package_secret_scanner.BUILDINFO_PACKAGE}.sourceTree={'b' * 40}"
@@ -445,8 +445,8 @@ class PackageInventoryTest(unittest.TestCase):
             "ca-certificates.crt",
             "LICENSE",
             "NOTICE",
-            "trestle",
-            "trestled",
+            "yu",
+            "wenming",
             package_secret_scanner.HELPER_PATH,
             "licenses/secret-scanner/MODULES.json",
             "licenses/secret-scanner/example-LICENSE",
@@ -509,7 +509,7 @@ class PackageInventoryTest(unittest.TestCase):
 
     def test_source_tests_private_references_and_build_tools_are_rejected(self):
         forbidden = (
-            "libexec/open-trestle/open-trestle-scan-guest.wasm",
+            "libexec/da-yu/da-yu-scan-guest.wasm",
             "internal/adapter/adapter_test.go",
             "references/private-corpus.json",
             "tools/package_secret_scanner.py",
@@ -565,14 +565,14 @@ class ReleaseEvidenceTest(unittest.TestCase):
 
         self.assertEqual(document["build_profile"], "public_detect_run_re2_host_go1.26.11_wasip1_wasm_v1")
         self.assertEqual(document["helper"]["sha256"], helper)
-        self.assertEqual(document["helper"]["path"], "libexec/open-trestle/open-trestle-scan-helper")
+        self.assertEqual(document["helper"]["path"], "libexec/da-yu/da-yu-scan-helper")
         self.assertEqual((document["helper"]["goos"], document["helper"]["goarch"]), ("linux", "amd64"))
         self.assertIn(f"-X main.expectedGuestSHA256={guest}", document["helper"]["build_flags"][-1])
         self.assertEqual(document["guest"]["sha256"], guest)
         self.assertEqual((document["guest"]["goos"], document["guest"]["goarch"]), ("wasip1", "wasm"))
         self.assertEqual(document["root_client"], {
             "go_toolchain": "go1.26.11", "helper_sha256": helper,
-            "helper_pin": "github.com/georgejieh/open-trestle/internal/secretscan.expectedHelperSHA256",
+            "helper_pin": "github.com/georgejieh/da-yu/internal/secretscan.expectedHelperSHA256",
         })
         self.assertEqual(document["modules"], modules)
         self.assertEqual(evidence, package_secret_scanner.encode_release_evidence(
@@ -581,23 +581,23 @@ class ReleaseEvidenceTest(unittest.TestCase):
         )[0])
 
         helper_file, = sbom["files"]
-        self.assertEqual(helper_file["fileName"], "./libexec/open-trestle/open-trestle-scan-helper")
+        self.assertEqual(helper_file["fileName"], "./libexec/da-yu/da-yu-scan-helper")
         self.assertEqual(helper_file["checksums"], [
             {"algorithm": "SHA1", "checksumValue": hashlib.sha1(b"helper").hexdigest()},
             {"algorithm": "SHA256", "checksumValue": helper},
         ])
         packages = {item["name"]: item for item in sbom["packages"]}
         self.assertEqual(set(packages), {
-            "Open Trestle secret scanner", "Open Trestle scan guest",
+            "Da Yu secret scanner", "Da Yu scan guest",
             "example.org/patched", "example.org/runtime", "example.org/shared",
         })
-        self.assertEqual(packages["Open Trestle scan guest"]["checksums"], [{"algorithm": "SHA256", "checksumValue": guest}])
+        self.assertEqual(packages["Da Yu scan guest"]["checksums"], [{"algorithm": "SHA256", "checksumValue": guest}])
         self.assertIn(hashlib.sha256(b"patch").hexdigest(), packages["example.org/patched"]["sourceInfo"])
         relationships = {
             (item["spdxElementId"], item["relationshipType"], item["relatedSpdxElement"])
             for item in sbom["relationships"]
         }
-        guest_id = packages["Open Trestle scan guest"]["SPDXID"]
+        guest_id = packages["Da Yu scan guest"]["SPDXID"]
         self.assertEqual(relationships, {
             ("SPDXRef-Package-Secret-Scanner", "DISTRIBUTION_ARTIFACT", "SPDXRef-File-Scan-Helper"),
             ("SPDXRef-File-Scan-Helper", "CONTAINS", guest_id),
@@ -658,11 +658,11 @@ class ReleaseContractTest(unittest.TestCase):
     def test_dockerfile_copies_the_root_owned_read_only_scan_helper(self):
         dockerfile = (REPOSITORY / "Dockerfile").read_text()
         self.assertIn(
-            "COPY --chown=0:0 --chmod=0555 .container/libexec/open-trestle/open-trestle-scan-helper"
-            " /usr/local/libexec/open-trestle/open-trestle-scan-helper\n",
+            "COPY --chown=0:0 --chmod=0555 .container/libexec/da-yu/da-yu-scan-helper"
+            " /usr/local/libexec/da-yu/da-yu-scan-helper\n",
             dockerfile,
         )
-        self.assertEqual(dockerfile.count("libexec/open-trestle/"), 2)
+        self.assertEqual(dockerfile.count("libexec/da-yu/"), 2)
         self.assertTrue(dockerfile.startswith("FROM scratch\n"))
         self.assertEqual([line for line in dockerfile.splitlines() if line.startswith("EXPOSE ")], ["EXPOSE 8741"])
         self.assertIn("USER 65532:65532", dockerfile)
@@ -693,14 +693,14 @@ class ReleaseContractTest(unittest.TestCase):
             "--security-opt=no-new-privileges=true",
             "--tmpfs /scan-cache:rw,nosuid,nodev,size=256m,mode=0700,uid=65532,gid=65532",
             "--workdir /scan-cache",
-            "--entrypoint /usr/local/libexec/open-trestle/open-trestle-scan-helper",
+            "--entrypoint /usr/local/libexec/da-yu/da-yu-scan-helper",
             'test ! -s "$RUNNER_TEMP/scanner-stderr"',
             'doc["build_profile"]=="public_detect_run_re2_host_go1.26.11_wasip1_wasm_v1"',
-            "-run='^(TestScanHelper|TestRemoteReviewScansThroughTheScanHelper)' ./internal/secretscan/ ./cmd/trestle/",
+            "-run='^(TestScanHelper|TestRemoteReviewScansThroughTheScanHelper)' ./internal/secretscan/ ./cmd/yu/",
         ):
             with self.subTest(command=command):
                 self.assertIn(command, workflow)
-        for retired in ("zig", "Zig", "open-trestle-secret-scanner"):
+        for retired in ("zig", "Zig", "da-yu-secret-scanner"):
             self.assertNotIn(retired, workflow)
 
 
@@ -729,12 +729,12 @@ class SourceProvenanceTest(unittest.TestCase):
     def test_root_binary_document_matches_both_program_and_source(self):
         binding = {"source_revision": "a" * 40, "source_tree": "b" * 40}
         valid = {
-            "contract": "open-trestle/build-info", "schema_version": 1,
-            "program": "trestle", "source_bound": True, **binding,
+            "contract": "da-yu/build-info", "schema_version": 1,
+            "program": "yu", "source_bound": True, **binding,
         }
-        package_secret_scanner.verify_root_provenance(json.dumps(valid), "trestle", binding)
+        package_secret_scanner.verify_root_provenance(json.dumps(valid), "yu", binding)
         for changed in (
-            {**valid, "program": "trestled"},
+            {**valid, "program": "wenming"},
             {**valid, "source_revision": "c" * 40},
             {**valid, "source_tree": "d" * 40},
             {**valid, "source_bound": False},
@@ -743,9 +743,9 @@ class SourceProvenanceTest(unittest.TestCase):
         ):
             with self.subTest(changed=changed):
                 with self.assertRaisesRegex(ValueError, "provenance mismatch"):
-                    package_secret_scanner.verify_root_provenance(json.dumps(changed), "trestle", binding)
+                    package_secret_scanner.verify_root_provenance(json.dumps(changed), "yu", binding)
         with self.assertRaisesRegex(ValueError, "provenance mismatch"):
-            package_secret_scanner.verify_root_provenance("not-json", "trestle", binding)
+            package_secret_scanner.verify_root_provenance("not-json", "yu", binding)
 
 
 if __name__ == "__main__":

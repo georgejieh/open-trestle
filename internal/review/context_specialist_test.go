@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/agentprofile"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/agentprofile"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 func specialistPacketFixture(t *testing.T, profileID string) (ContextPacket, ContextPacket, ReviewSnapshot) {
@@ -105,7 +105,7 @@ func TestContextSpecialistEncodesVersionEightAndRoundTrips(t *testing.T) {
 		t.Fatal(err)
 	}
 	instructions, err := TrustedModelRequestInstructions(payload)
-	wantInstructions := candidateOutputInstructions + "\n\nSpecialist review guidance (operator-packaged profile bug_hunter, shipped with Open Trestle):\n" + packet.Specialist().Instructions()
+	wantInstructions := candidateOutputInstructions + "\n\nSpecialist review guidance (operator-packaged profile bug_hunter, shipped with Da Yu):\n" + packet.Specialist().Instructions()
 	if baseInstructions, baseErr := TrustedModelRequestInstructions(baseRequest.Payload()); err != nil || baseErr != nil || instructions != wantInstructions || baseInstructions != candidateOutputInstructions {
 		t.Fatal("version 7 system channel is not the host contract plus the catalog-exact skill text")
 	}

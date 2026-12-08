@@ -1,4 +1,4 @@
-# Contributing to Open Trestle
+# Contributing to Da Yu
 
 Thank you for considering a contribution.
 

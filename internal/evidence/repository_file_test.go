@@ -34,7 +34,7 @@ func TestRepositoryFileIdentityUsesCanonicalPreimage(t *testing.T) {
 	}
 	digest := sha256.Sum256(content)
 	contentDigest := hex.EncodeToString(digest[:])
-	preimage := fmt.Sprintf(`{"contract":"open-trestle/repository-file","schema_version":1,"path":"README.md","digest":"%s","size_bytes":6}`, contentDigest)
+	preimage := fmt.Sprintf(`{"contract":"da-yu/repository-file","schema_version":1,"path":"README.md","digest":"%s","size_bytes":6}`, contentDigest)
 	identityDigest := sha256.Sum256([]byte(preimage))
 	if want := hex.EncodeToString(identityDigest[:]); file.Identity() != want {
 		t.Fatalf("Identity() = %q, want SHA-256 of %s", file.Identity(), preimage)

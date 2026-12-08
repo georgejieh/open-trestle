@@ -12,11 +12,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/diagnostics"
-	publicationhandler "github.com/georgejieh/open-trestle/handlers/publication"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/runtimecatalog"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/diagnostics"
+	publicationhandler "github.com/georgejieh/da-yu/handlers/publication"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/runtimecatalog"
 )
 
 func TestSeverityNoteText(t *testing.T) {

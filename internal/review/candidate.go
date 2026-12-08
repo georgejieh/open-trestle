@@ -14,8 +14,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 const (
@@ -490,7 +490,7 @@ func CandidateBatchMatchesContext(contextPayload []byte, batch CandidateBatch) b
 		Contract      string `json:"contract"`
 		SchemaVersion int    `json:"schema_version"`
 	}
-	if len(contextPayload) == 0 || len(contextPayload) > maxProviderContextPacketBytes || json.Unmarshal(contextPayload, &header) != nil || header.Contract != "open-trestle/review-context-packet" {
+	if len(contextPayload) == 0 || len(contextPayload) > maxProviderContextPacketBytes || json.Unmarshal(contextPayload, &header) != nil || header.Contract != "da-yu/review-context-packet" {
 		return false
 	}
 	if batch.categorized != (header.SchemaVersion == modelGenerationContextVersion) || batch.sided {
@@ -558,7 +558,7 @@ func ParseContextCandidateBatch(response provider.Response, contextPayload []byt
 		return CandidateBatch{}, ErrInvalidContextPacketRequest
 	}
 	wire, err := decodeGenerationContextWire(contextPayload)
-	if err != nil || wire.Contract != "open-trestle/review-context-packet" || !validModelOutputContract(wire.SchemaVersion, wire.Instructions, wire.InstructionsIdentity, wire.OutputSchema, false) {
+	if err != nil || wire.Contract != "da-yu/review-context-packet" || !validModelOutputContract(wire.SchemaVersion, wire.Instructions, wire.InstructionsIdentity, wire.OutputSchema, false) {
 		return CandidateBatch{}, ErrInvalidContextPacketRequest
 	}
 	if len(wire.Sources) != len(evidenceItems) {
@@ -969,7 +969,7 @@ func deriveCandidateFindingIdentity(finding CandidateFinding) string {
 		Evidence        []bindingRecord `json:"evidence"`
 	}
 	preimage := findingRecord{
-		Contract: "open-trestle/candidate-finding", Version: 1,
+		Contract: "da-yu/candidate-finding", Version: 1,
 		Response: finding.responseIdentity, Snapshot: finding.snapshotIdentity, Ordinal: finding.ordinal,
 		Title: finding.title, Claim: finding.claim, SeverityHint: string(finding.severityHint),
 		SourceReference: finding.sourceReferenceID, Path: finding.sourceRange.Path(),
@@ -1035,7 +1035,7 @@ func deriveCandidateBatchIdentity(batch CandidateBatch) string {
 		RepositoryContextOmitted uint8 `json:"repository_context_anchor_omitted,omitempty"`
 		NotReviewedOmitted       uint8 `json:"not_reviewed_anchor_omitted,omitempty"`
 	}{
-		Contract: "open-trestle/candidate-batch", Version: batch.SchemaVersion(),
+		Contract: "da-yu/candidate-batch", Version: batch.SchemaVersion(),
 		Response: batch.responseIdentity, Snapshot: batch.snapshotIdentity, Findings: findingIdentities,
 		RepositoryContextOmitted: batch.repositoryContextOmitted, NotReviewedOmitted: batch.notReviewedOmitted,
 	}

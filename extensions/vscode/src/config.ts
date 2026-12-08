@@ -9,7 +9,7 @@ export function validExecutable(value: unknown): value is string {
     (isAbsolute(value) || /^[A-Za-z0-9._-]+$/.test(value))
   );
 }
-// What trestle and git need to find their programs, state, keys and proxies.
+// What yu and git need to find their programs, state, keys and proxies.
 const inheritedKeys = [
   "PATH",
   "PATHEXT",
@@ -31,14 +31,14 @@ const inheritedKeys = [
   "https_proxy",
   "no_proxy",
 ] as const;
-const inheritedPrefixes = ["XDG_", "OPEN_TRESTLE_PROVIDER_"] as const;
+const inheritedPrefixes = ["XDG_", "DA_YU_PROVIDER_"] as const;
 function usable(value: string | undefined): value is string {
   return (
     value !== undefined && value.length <= 32767 && !value.includes("\u0000")
   );
 }
 // childEnvironment is the allowlisted environment of a review; everything
-// else, such as OPEN_TRESTLE_API_TOKEN, stays out.
+// else, such as DA_YU_API_TOKEN, stays out.
 export function childEnvironment(
   inherited: NodeJS.ProcessEnv,
 ): Record<string, string> {

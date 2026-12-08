@@ -11,7 +11,7 @@ import (
 	"slices"
 	"sort"
 
-	"github.com/georgejieh/open-trestle/internal/secretscan"
+	"github.com/georgejieh/da-yu/internal/secretscan"
 )
 
 var (
@@ -396,7 +396,7 @@ func publicationRiskEvidenceIdentity(digest, path string, startLine, endLine int
 		Path      string `json:"path"`
 		StartLine int    `json:"start_line"`
 		EndLine   int    `json:"end_line"`
-	}{"open-trestle/publication-instruction-risk-evidence", 1, digest, path, startLine, endLine})
+	}{"da-yu/publication-instruction-risk-evidence", 1, digest, path, startLine, endLine})
 	identity := sha256.Sum256(encoded)
 	return hex.EncodeToString(identity[:])
 }
@@ -566,7 +566,7 @@ func publicationContentScannerIdentity(buildProfile string, digests ScannerBinar
 		Scanner  string `json:"scanner"`
 		Profile  string `json:"profile"`
 		Helper   string `json:"helper"`
-	}{"open-trestle/publication-content-scanner", 1, secretscan.ScannerName, buildProfile, digests.HelperSHA256})
+	}{"da-yu/publication-content-scanner", 1, secretscan.ScannerName, buildProfile, digests.HelperSHA256})
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:])
 }
@@ -625,7 +625,7 @@ func derivePublicationContentScanReceiptIdentity(receipt PublicationContentScanR
 		InstructionRisk       []string        `json:"instruction_risk"`
 		InstructionRiskFields []riskFieldWire `json:"instruction_risk_fields"`
 	}{
-		"open-trestle/publication-content-scan-receipt", 1, receipt.reviewScopeIdentity,
+		"da-yu/publication-content-scan-receipt", 1, receipt.reviewScopeIdentity,
 		receipt.verifiedFindingSetIdentity, receipt.selectionIdentity, receipt.publicationPolicyIdentity, receipt.verificationContextIdentity, receipt.scannerAuthorityIdentity,
 		scannerWire{scanner.WorkerProtocol, scanner.Scanner, scanner.ScannerVersion, scanner.ScannerCommit, scanner.RulesetIdentity, scanner.RulesetRuleCount, scanner.BuildProfile, scanner.HelperSHA256},
 		completionWire{initial.Complete, initial.FieldCount, initial.ScannedByteCount, initial.MatchCount},

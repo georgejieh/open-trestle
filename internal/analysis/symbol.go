@@ -9,7 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 // Bounds identity preimages derived from parser-controlled symbol names.
@@ -92,7 +92,7 @@ func NewSymbol(lineMap evidence.LineMap, language Language, kind SymbolKind, qua
 		StartLine          int        `json:"start_line"`
 		EndLine            int        `json:"end_line"`
 	}{
-		Contract:           "open-trestle/symbol",
+		Contract:           "da-yu/symbol",
 		SchemaVersion:      1,
 		LineMapIdentity:    lineMap.Identity(),
 		FileChangeIdentity: lineMap.FileChangeIdentity(),

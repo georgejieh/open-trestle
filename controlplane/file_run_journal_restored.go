@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/internal/filelock"
-	"github.com/georgejieh/open-trestle/internal/localownerroot"
+	"github.com/georgejieh/da-yu/internal/filelock"
+	"github.com/georgejieh/da-yu/internal/localownerroot"
 )
 
 // InspectRestoredJournal replays a closed journal without opening a writer,

@@ -1,6 +1,6 @@
 package reviewapp
 
-// Setup is a setup session as a front end shows it: the steps of `trestle
+// Setup is a setup session as a front end shows it: the steps of `yu
 // init` as a form. A key's text is never in it.
 type Setup struct {
 	// Session names the session, and Revision counts its changes. A request

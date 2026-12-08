@@ -1,4 +1,4 @@
-// Package webconsole serves the embedded, read-only Open Trestle console.
+// Package webconsole serves the embedded, read-only Da Yu console.
 package webconsole
 
 import (

@@ -3,7 +3,7 @@ package review
 import (
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/gateway"
 )
 
 func TestBaseSideFindingIsSummaryOnly(t *testing.T) {

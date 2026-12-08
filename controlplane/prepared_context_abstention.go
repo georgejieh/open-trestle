@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/da-yu/audit"
 )
 
 var ErrPreparedContextAbstention = errors.New("invalid or unresolved prepared context abstention")
@@ -65,7 +65,7 @@ func preparedArtifactIdentity(encoded []byte, scope audit.ReviewScope) (string, 
 		return "", ErrPreparedContextAbstention
 	}
 	canonical, err := json.Marshal(r)
-	if err != nil || !bytes.Equal(canonical, encoded) || r.Contract != "open-trestle/runtime-artifact" || r.SchemaVersion != 1 || r.Kind != "deterministic_evidence" || !validControlPlaneDigest(r.Identity) || len(r.Payload) == 0 || len(r.Payload) > maxPreparedPayloadBytes {
+	if err != nil || !bytes.Equal(canonical, encoded) || r.Contract != "da-yu/runtime-artifact" || r.SchemaVersion != 1 || r.Kind != "deterministic_evidence" || !validControlPlaneDigest(r.Identity) || len(r.Payload) == 0 || len(r.Payload) > maxPreparedPayloadBytes {
 		return "", ErrPreparedContextAbstention
 	}
 	artifactScope, err := audit.NewReviewScope(r.TenantID, r.RepositoryID, r.ReviewRunID)

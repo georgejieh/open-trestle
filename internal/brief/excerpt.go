@@ -6,7 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/internal/reviewapp"
+	"github.com/georgejieh/da-yu/internal/reviewapp"
 )
 
 const (

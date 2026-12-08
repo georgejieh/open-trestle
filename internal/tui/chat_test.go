@@ -10,7 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/georgejieh/open-trestle/internal/reviewapp"
+	"github.com/georgejieh/da-yu/internal/reviewapp"
 )
 
 var turnTime = time.Date(2026, 11, 27, 9, 20, 0, 0, time.UTC)
@@ -133,12 +133,12 @@ func TestDiscussionRecheckWithdrawsAFinding(t *testing.T) {
 // A refusal shows the problem and the hint and gives the message back.
 func TestDiscussionShowsARefusalAndKeepsTheMessage(t *testing.T) {
 	backend := &fakeBackend{home: readyHome(), discuss: func(context.Context, reviewapp.DiscussionRequest) reviewapp.DiscussionResult {
-		return reviewapp.DiscussionResult{Code: 3, Problem: "an API key of this setup is at its spending limit. Nothing was sent.", Hint: "trestle usage"}
+		return reviewapp.DiscussionResult{Code: 3, Problem: "an API key of this setup is at its spending limit. Nothing was sent.", Hint: "yu usage"}
 	}}
 	a := openedChat(t, backend)
 	typeText(a, "why?")
 	a.Update(startTurn(t, a, press("enter"))())
-	wantAll(t, view(a), "✗ an API key of this setup is at its spending limit. Nothing was sent.", "→ trestle usage")
+	wantAll(t, view(a), "✗ an API key of this setup is at its spending limit. Nothing was sent.", "→ yu usage")
 	if a.chat.message.text != "why?" || len(a.chat.turns) != 0 {
 		t.Fatalf("message %q, turns %+v", a.chat.message.text, a.chat.turns)
 	}

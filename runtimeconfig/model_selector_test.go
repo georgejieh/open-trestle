@@ -72,7 +72,7 @@ func TestTaggedSelectorExtensionKeepsOldInventoryAndPolicyFixtures(t *testing.T)
 		t.Fatal(err)
 	}
 	policy, err := DecodeRuntimePolicy(context.Background(), bytes.NewReader(runtimePolicyDocument(t, old)), old)
-	if err != nil || policy.Identity() != "6cb218e80d4983aeaed4daa8a1a74e1717b9ff19885c56346af4ab9a3840a3d6" {
+	if err != nil || policy.Identity() != "d7272a4c23a2b01a1ddb74b1496c394b79ee9b6092a4909110ef25f1e9694ca2" {
 		t.Fatalf("old identity changed: %s, %v", policy.Identity(), err)
 	}
 }

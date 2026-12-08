@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	modelhandler "github.com/georgejieh/open-trestle/handlers/model"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
+	modelhandler "github.com/georgejieh/da-yu/handlers/model"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 // Route planners cannot import this package, so they count the schema framing

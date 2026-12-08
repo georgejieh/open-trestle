@@ -4,14 +4,14 @@ import (
 	"context"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/diagnostics"
-	analysishandler "github.com/georgejieh/open-trestle/handlers/analysis"
-	changehandler "github.com/georgejieh/open-trestle/handlers/change"
-	modelhandler "github.com/georgejieh/open-trestle/handlers/model"
-	sourcehandler "github.com/georgejieh/open-trestle/handlers/source"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/diagnostics"
+	analysishandler "github.com/georgejieh/da-yu/handlers/analysis"
+	changehandler "github.com/georgejieh/da-yu/handlers/change"
+	modelhandler "github.com/georgejieh/da-yu/handlers/model"
+	sourcehandler "github.com/georgejieh/da-yu/handlers/source"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 // BuildFinalDiagnosticParts reconstitutes evidence through exact, scoped artifact

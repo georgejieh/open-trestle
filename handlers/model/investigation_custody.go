@@ -9,11 +9,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 type investigationCapture struct {
@@ -198,7 +198,7 @@ func (c *Investigation) selectedSnapshot(sources []review.ContextSource) (review
 		Version  int    `json:"version"`
 		Manifest string `json:"manifest"`
 		Ranges   []row  `json:"ranges"`
-	}{"open-trestle/acquired-review-range-set", 1, c.snapshot.ManifestIdentity(), rows})
+	}{"da-yu/acquired-review-range-set", 1, c.snapshot.ManifestIdentity(), rows})
 	return review.NewReviewSnapshot(c.options.InitialSnapshot.Workspace(), artifactPayloadHash(encoded), ranges)
 }
 func (c *Investigation) rebuildContext(turn uint8, prior gateway.InvestigationTurnRecord, newIDs []string) (review.InvestigationGenerationContext, error) {

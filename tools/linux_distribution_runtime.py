@@ -1,4 +1,4 @@
-"""Embedded lifecycle for the unsigned Open Trestle Linux amd64 candidate."""
+"""Embedded lifecycle for the unsigned Da Yu Linux amd64 candidate."""
 
 from __future__ import annotations
 
@@ -27,36 +27,36 @@ TRANSACTION_SCHEMA_VERSION = 2
 # Version 1 plans have no discarded_previous field; they read as if it were null.
 LEGACY_TRANSACTION_SCHEMA_VERSION = 1
 TARGET = "linux-amd64"
-BOOTSTRAP_ANCHOR = ".open-trestle-linux-amd64.transaction.bootstrap.json"
-PENDING_ANCHOR = ".open-trestle-linux-amd64.transaction.pending.json"
-COMMITTED_ANCHOR = ".open-trestle-linux-amd64.transaction.committed.json"
+BOOTSTRAP_ANCHOR = ".da-yu-linux-amd64.transaction.bootstrap.json"
+PENDING_ANCHOR = ".da-yu-linux-amd64.transaction.pending.json"
+COMMITTED_ANCHOR = ".da-yu-linux-amd64.transaction.committed.json"
 TRANSACTION_ANCHORS = (BOOTSTRAP_ANCHOR, PENDING_ANCHOR, COMMITTED_ANCHOR)
-GENERATION_DOMAIN = b"open-trestle-linux-generation-v1\0"
-TRANSACTION_DOMAIN = b"open-trestle-linux-transaction-plan-v1\0"
+GENERATION_DOMAIN = b"da-yu-linux-generation-v1\0"
+TRANSACTION_DOMAIN = b"da-yu-linux-transaction-plan-v1\0"
 MAX_TRANSACTION_SIZE = 1 << 20
 SHEBANG = b"#!/usr/bin/env python3\n"
 MAX_ARCHIVE_SIZE = 256 * 1024 * 1024
 MAX_MEMBER_SIZE = 128 * 1024 * 1024
 MAX_FILES = 512
-LIFECYCLE_PATH = "usr/local/libexec/open-trestle/open-trestle-distribution.pyz"
+LIFECYCLE_PATH = "usr/local/libexec/da-yu/da-yu-distribution.pyz"
 SIDECAR_PATH = LIFECYCLE_PATH + ".sha256"
-RECEIPT_PATH = "usr/local/share/open-trestle/distribution/receipt.json"
-JOURNAL_PATH = "usr/local/share/open-trestle/distribution/journal.json"
-PREVIOUS_ARCHIVE_PATH = "usr/local/share/open-trestle/distribution/previous.pyz"
+RECEIPT_PATH = "usr/local/share/da-yu/distribution/receipt.json"
+JOURNAL_PATH = "usr/local/share/da-yu/distribution/journal.json"
+PREVIOUS_ARCHIVE_PATH = "usr/local/share/da-yu/distribution/previous.pyz"
 PREVIOUS_SIDECAR_PATH = PREVIOUS_ARCHIVE_PATH + ".sha256"
-PREVIOUS_RECEIPT_PATH = "usr/local/share/open-trestle/distribution/previous-receipt.json"
-PREVIOUS_JOURNAL_PATH = "usr/local/share/open-trestle/distribution/previous-journal.json"
+PREVIOUS_RECEIPT_PATH = "usr/local/share/da-yu/distribution/previous-receipt.json"
+PREVIOUS_JOURNAL_PATH = "usr/local/share/da-yu/distribution/previous-journal.json"
 EXECUTABLE_PATHS = frozenset(
     {
-        "usr/local/bin/trestle",
-        "usr/local/bin/trestled",
-        "usr/local/libexec/open-trestle/open-trestle-scan-helper",
+        "usr/local/bin/yu",
+        "usr/local/bin/wenming",
+        "usr/local/libexec/da-yu/da-yu-scan-helper",
     }
 )
 EXECUTABLE_SOURCES = {
-    "trestle": "usr/local/bin/trestle",
-    "trestled": "usr/local/bin/trestled",
-    "libexec/open-trestle/open-trestle-scan-helper": "usr/local/libexec/open-trestle/open-trestle-scan-helper",
+    "yu": "usr/local/bin/yu",
+    "wenming": "usr/local/bin/wenming",
+    "libexec/da-yu/da-yu-scan-helper": "usr/local/libexec/da-yu/da-yu-scan-helper",
 }
 RELEASE_SOURCES = frozenset(
     {
@@ -196,8 +196,8 @@ def _parse_descriptor(value: object) -> dict[str, object]:
 
 def _transaction_names(relative: str, transaction: str) -> tuple[str, str]:
     path = PurePosixPath(relative)
-    staged = str(path.parent / f".{path.name}.open-trestle-{transaction}")
-    quarantine = str(path.parent / f".{path.name}.open-trestle-old-{transaction}")
+    staged = str(path.parent / f".{path.name}.da-yu-{transaction}")
+    quarantine = str(path.parent / f".{path.name}.da-yu-old-{transaction}")
     return staged, quarantine
 
 
@@ -588,7 +588,7 @@ def _validate_sidecar(archive_path: Path, sidecar_path: Path, digest: str) -> No
 def _manifest_files(document: object) -> tuple[InstalledFile, ...]:
     if not isinstance(document, dict) or set(document) != {"schema_version", "name", "version", "target", "revision", "created", "files"}:
         raise ValueError("manifest fields are invalid")
-    if document["schema_version"] not in {1, MANIFEST_SCHEMA_VERSION} or document["name"] != "open-trestle":
+    if document["schema_version"] not in {1, MANIFEST_SCHEMA_VERSION} or document["name"] != "da-yu":
         raise ValueError("manifest identity is invalid")
     if document["target"] != TARGET:
         raise ValueError("manifest target is invalid")
@@ -617,13 +617,13 @@ def _manifest_files(document: object) -> tuple[InstalledFile, ...]:
         if source_name in EXECUTABLE_SOURCES:
             expected_path = EXECUTABLE_SOURCES[source_name]
         elif source_name in {"LICENSE", "NOTICE"}:
-            expected_path = "usr/local/share/licenses/open-trestle/" + source_name
+            expected_path = "usr/local/share/licenses/da-yu/" + source_name
         elif source_name.startswith("licenses/"):
-            expected_path = "usr/local/share/licenses/open-trestle/third-party/" + source_name.removeprefix("licenses/")
+            expected_path = "usr/local/share/licenses/da-yu/third-party/" + source_name.removeprefix("licenses/")
         elif source_name == "scripts/model_catalog.py" and document["schema_version"] == MANIFEST_SCHEMA_VERSION:
-            expected_path = "usr/local/share/open-trestle/scripts/model_catalog.py"
+            expected_path = "usr/local/share/da-yu/scripts/model_catalog.py"
         elif source_name in RELEASE_SOURCES:
-            expected_path = "usr/local/share/open-trestle/" + source_name
+            expected_path = "usr/local/share/da-yu/" + source_name
         else:
             raise ValueError("manifest source inventory is invalid")
         if install_path != expected_path:
@@ -644,16 +644,16 @@ def _manifest_files(document: object) -> tuple[InstalledFile, ...]:
     if {item.path for item in files if item.elf} != EXECUTABLE_PATHS:
         raise ValueError("manifest executable inventory is incomplete")
     required_docs = {
-        "usr/local/share/licenses/open-trestle/LICENSE",
-        "usr/local/share/licenses/open-trestle/NOTICE",
-        "usr/local/share/open-trestle/release/secret-scanner-release.json",
-        "usr/local/share/open-trestle/release/secret-scanner.spdx.json",
-        "usr/local/share/open-trestle/release/vulnerability-scan.json",
+        "usr/local/share/licenses/da-yu/LICENSE",
+        "usr/local/share/licenses/da-yu/NOTICE",
+        "usr/local/share/da-yu/release/secret-scanner-release.json",
+        "usr/local/share/da-yu/release/secret-scanner.spdx.json",
+        "usr/local/share/da-yu/release/vulnerability-scan.json",
     }
     if document["schema_version"] == MANIFEST_SCHEMA_VERSION:
-        required_docs.add("usr/local/share/open-trestle/scripts/model_catalog.py")
+        required_docs.add("usr/local/share/da-yu/scripts/model_catalog.py")
     paths = {item.path for item in files}
-    if not required_docs <= paths or not any(path.startswith("usr/local/share/licenses/open-trestle/third-party/") for path in paths):
+    if not required_docs <= paths or not any(path.startswith("usr/local/share/licenses/da-yu/third-party/") for path in paths):
         raise ValueError("manifest documentation inventory is incomplete")
     forbidden = ("ca-certificates", "/data/", "/src/", "/source/", "/tests/", "/tools/", "private")
     if any(any(token in ("/" + path.lower() + "/") for token in forbidden) for path in paths):
@@ -854,7 +854,7 @@ def _open_new_file(parent: Path, name: str, mode: int) -> BinaryIO:
 
 
 def _stage_file(parent: Path, final_name: str, mode: int, writer: Callable[[BinaryIO], None], transaction: str, production: bool = False) -> str:
-    temporary = f".{final_name}.open-trestle-{transaction}"
+    temporary = f".{final_name}.da-yu-{transaction}"
     handle = _open_new_file(parent, temporary, mode)
     owned = None
     try:
@@ -975,7 +975,7 @@ def _matches_owned_file(path: Path, item: InstalledFile, identity: tuple[int, in
 def _unlink_owned_file(path: Path, item: InstalledFile | None, identity: tuple[int, int]) -> bool:
     """Capture and remove an owned inode; None allows incomplete staging bytes."""
     parent = path.parent
-    quarantine_name = f".{path.name}.open-trestle-remove-{uuid.uuid4().hex}"
+    quarantine_name = f".{path.name}.da-yu-remove-{uuid.uuid4().hex}"
     try:
         captured_identity = _rename_noreplace(parent, path.name, quarantine_name)
     except FileNotFoundError:
@@ -1055,7 +1055,7 @@ def _preflight_no_transaction_debris(root: Path, finals: list[str] | tuple[str, 
         except FileNotFoundError:
             continue
         for child in children:
-            if ".open-trestle-" in child.name:
+            if ".da-yu-" in child.name:
                 raise ValueError("unexpected transaction-looking object is present")
 
 
@@ -1126,7 +1126,7 @@ def _classify_transaction_paths(root: Path, plan: dict[str, object], state: str)
         except FileNotFoundError:
             continue
         for child in children:
-            if ".open-trestle-" in child.name and child.name not in allowed_names:
+            if ".da-yu-" in child.name and child.name not in allowed_names:
                 raise ValueError("unexpected transaction-looking object is present")
     classified: list[dict[str, object]] = []
     for raw_entry in entries:
@@ -2110,7 +2110,7 @@ def _apply_transition(
             raise ValueError(f"staged file changed before transition: {relative}")
         if relative in old_items:
             old_item, old_identity = old_items[relative]
-            quarantine = f".{name}.open-trestle-old-{transaction}"
+            quarantine = f".{name}.da-yu-old-{transaction}"
             captured = _rename_noreplace(parent, name, quarantine)
             if captured != old_identity or not _matches_owned_file(parent / quarantine, old_item, old_identity):
                 restored = _rename_noreplace(parent, quarantine, name)
@@ -2130,7 +2130,7 @@ def _apply_transition(
     for relative in sorted(old_paths - new_paths):
         item, identity = old_items[relative]
         path = root / relative
-        quarantine = f".{path.name}.open-trestle-old-{transaction}"
+        quarantine = f".{path.name}.da-yu-old-{transaction}"
         captured = _rename_noreplace(path.parent, path.name, quarantine)
         if captured != identity or not _matches_owned_file(path.parent / quarantine, item, identity):
             restored = _rename_noreplace(path.parent, quarantine, path.name)
@@ -2391,7 +2391,7 @@ def uninstall(archive_path: Path, destdir: Path | None = None) -> None:
 def smoke(archive_path: Path, destdir: Path | None = None, output: Path | None = None) -> dict[str, object]:
     root = _installation_root(destdir)
     receipt = _verify_installed_at(archive_path, root)
-    executable = root / "usr/local/bin/trestle"
+    executable = root / "usr/local/bin/yu"
     completed = subprocess.run(
         [str(executable)],
         cwd=root,
@@ -2402,11 +2402,11 @@ def smoke(archive_path: Path, destdir: Path | None = None, output: Path | None =
         timeout=10,
         check=False,
     )
-    if completed.returncode != 2 or completed.stdout or not completed.stderr.startswith(b"usage: trestle ") or len(completed.stderr) > 65536:
-        raise ValueError("trestle command-boundary smoke probe failed")
+    if completed.returncode != 2 or completed.stdout or not completed.stderr.startswith(b"usage: yu ") or len(completed.stderr) > 65536:
+        raise ValueError("yu command-boundary smoke probe failed")
     document = {
         "archive_sha256": receipt["archive_sha256"],
-        "command": "trestle",
+        "command": "yu",
         "expected_exit_code": 2,
         "scanner": "integrity_verified_not_executed_in_destdir" if root != Path("/") else "integrity_verified_not_executed",
         "schema_version": SCHEMA_VERSION,
@@ -2438,7 +2438,7 @@ def smoke(archive_path: Path, destdir: Path | None = None, output: Path | None =
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Verify and manage the unsigned Open Trestle Linux amd64 candidate.")
+    parser = argparse.ArgumentParser(description="Verify and manage the unsigned Da Yu Linux amd64 candidate.")
     subparsers = parser.add_subparsers(dest="command", required=True)
     verify_parser = subparsers.add_parser("verify-archive", aliases=["verify"])
     verify_parser.add_argument("--checksum", type=Path)
@@ -2458,30 +2458,30 @@ def main(arguments: list[str] | None = None) -> int:
     try:
         if options.command in {"verify", "verify-archive"}:
             validate_archive(archive_path, options.checksum)
-            print("Open Trestle candidate archive verified.")
+            print("Da Yu candidate archive verified.")
         elif options.command == "install":
             install(archive_path, options.destdir)
-            print("Open Trestle candidate installed.")
+            print("Da Yu candidate installed.")
         elif options.command == "upgrade":
             upgrade(archive_path, options.destdir)
-            print("Open Trestle candidate upgraded.")
+            print("Da Yu candidate upgraded.")
         elif options.command == "verify-installed":
             verify_installed(archive_path, options.destdir)
-            print("Open Trestle candidate installation verified.")
+            print("Da Yu candidate installation verified.")
         elif options.command == "recover":
             recover(options.destdir)
-            print("Open Trestle candidate lifecycle recovered.")
+            print("Da Yu candidate lifecycle recovered.")
         elif options.command == "smoke":
             smoke(archive_path, options.destdir, options.output)
         elif options.command == "rollback":
             rollback(archive_path, options.destdir)
-            print("Open Trestle candidate installation rolled back.")
+            print("Da Yu candidate installation rolled back.")
         elif options.command == "rollback-version":
             rollback_version(archive_path, options.destdir)
-            print("Open Trestle candidate version rolled back.")
+            print("Da Yu candidate version rolled back.")
         elif options.command == "uninstall":
             uninstall(archive_path, options.destdir)
-            print("Open Trestle candidate uninstalled.")
+            print("Da Yu candidate uninstalled.")
     except (OSError, ValueError, PermissionError, zipfile.BadZipFile) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1

@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/da-yu/audit"
 )
 
 const maxCoordinatorConflicts = 16
@@ -843,7 +843,7 @@ func validLeaseToken(token string) bool {
 	return err == nil
 }
 func deriveLeaseTokenIdentity(token string) string {
-	digest := sha256.Sum256([]byte("open-trestle/task-lease/v1/" + token))
+	digest := sha256.Sum256([]byte("da-yu/task-lease/v1/" + token))
 	return hex.EncodeToString(digest[:])
 }
 func deriveTaskLeaseIdentity(lease TaskLease) string {
@@ -860,7 +860,7 @@ func deriveTaskLeaseIdentity(lease TaskLease) string {
 		Attempt  uint8  `json:"attempt"`
 		Expires  int64  `json:"expires"`
 	}{
-		Contract: "open-trestle/task-lease", Version: 1,
+		Contract: "da-yu/task-lease", Version: 1,
 		Plan: lease.planIdentity, TaskKey: lease.taskKey, Task: lease.taskIdentity,
 		Handler: lease.handlerIdentity, Worker: lease.workerIdentity,
 		Token: lease.tokenIdentity, Event: lease.eventIdentity,
@@ -883,7 +883,7 @@ func deriveTaskCompletionIdentity(completion TaskCompletion) string {
 			Shortfall *taskFailureShortfallRecord `json:"context_shortfall,omitempty"`
 			Plan      string                      `json:"plan"`
 			Task      string                      `json:"task"`
-		}{"open-trestle/task-completion", 3, status, completion.failure.String(), completion.reason.String(), taskFailureShortfallToRecord(completion.shortfall), completion.planIdentity, completion.taskIdentity})
+		}{"da-yu/task-completion", 3, status, completion.failure.String(), completion.reason.String(), taskFailureShortfallToRecord(completion.shortfall), completion.planIdentity, completion.taskIdentity})
 	}
 	if completion.outputIdentity != "" && completion.status == TaskCompletionFailed {
 		return hashControlPlaneValue(struct {
@@ -894,7 +894,7 @@ func deriveTaskCompletionIdentity(completion TaskCompletion) string {
 			Failure  string `json:"failure"`
 			Plan     string `json:"plan"`
 			Task     string `json:"task"`
-		}{"open-trestle/task-completion", 2, status, completion.outputIdentity, completion.failure.String(), completion.planIdentity, completion.taskIdentity})
+		}{"da-yu/task-completion", 2, status, completion.outputIdentity, completion.failure.String(), completion.planIdentity, completion.taskIdentity})
 	}
 	preimage := struct {
 		Contract string `json:"contract"`
@@ -902,7 +902,7 @@ func deriveTaskCompletionIdentity(completion TaskCompletion) string {
 		Status   string `json:"status"`
 		Output   string `json:"output"`
 		Failure  string `json:"failure"`
-	}{"open-trestle/task-completion", 1, status, completion.outputIdentity, completion.failure.String()}
+	}{"da-yu/task-completion", 1, status, completion.outputIdentity, completion.failure.String()}
 	return hashControlPlaneValue(preimage)
 }
 func isNilRunJournal(journal RunJournal) bool {

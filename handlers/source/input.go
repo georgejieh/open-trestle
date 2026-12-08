@@ -6,11 +6,11 @@ import (
 	"slices"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/sourceinput"
-	"github.com/georgejieh/open-trestle/internal/sourceoutput"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/sourceinput"
+	"github.com/georgejieh/da-yu/internal/sourceoutput"
 )
 
 // Input authorizes one exact read-only complete-content acquisition.

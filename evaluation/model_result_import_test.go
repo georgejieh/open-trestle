@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/scm"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/scm"
 )
 
 func TestModelResultCorpusManifestBinding(t *testing.T) {

@@ -7,12 +7,12 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 // Catalog contract.
 const (
-	CatalogContract = "open-trestle/agent-profile-catalog"
+	CatalogContract = "da-yu/agent-profile-catalog"
 	// CatalogVersion is the packaged catalog version. Bump it when any profile, skill, or scoring row changes.
 	CatalogVersion = 1
 )

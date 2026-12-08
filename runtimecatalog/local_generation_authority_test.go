@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/runtimeconfig"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/runtimeconfig"
 )
 
 func TestResolveLocalGenerationRoutePair(t *testing.T) {
@@ -86,7 +86,7 @@ func localPairPolicy(t *testing.T, inventory runtimeconfig.RouteInventory, pin b
 		"pinned_route_record_identity": pinID, "preferred_route_record_identities": preferenceIDs,
 		"verification_independence": independence, "publication_minimum_severity": "medium", "publication_max_inline_findings": 20,
 		"publication_minimum_independence": "distinct_provider", "publication_block_on_inconclusive": true,
-		"connections": []map[string]string{{"implementation": "openai_responses", "adapter_id": "adapter-a", "endpoint": "http://127.0.0.1:11434/v1", "credential_environment": "OPEN_TRESTLE_PROVIDER_FIXTURE_A"}, {"implementation": "openai_responses", "adapter_id": "adapter-b", "endpoint": "http://127.0.0.1:11435/v1", "credential_environment": "OPEN_TRESTLE_PROVIDER_FIXTURE_B"}},
+		"connections": []map[string]string{{"implementation": "openai_responses", "adapter_id": "adapter-a", "endpoint": "http://127.0.0.1:11434/v1", "credential_environment": "DA_YU_PROVIDER_FIXTURE_A"}, {"implementation": "openai_responses", "adapter_id": "adapter-b", "endpoint": "http://127.0.0.1:11435/v1", "credential_environment": "DA_YU_PROVIDER_FIXTURE_B"}},
 	}
 	if change != nil {
 		change(document)
@@ -141,7 +141,7 @@ func TestResolveLocalGenerationRoutePairFailsClosed(t *testing.T) {
 			*d = append(*d, extra)
 		}, policyChange: func(doc map[string]any) {
 			connections := doc["connections"].([]map[string]string)
-			doc["connections"] = append(connections, map[string]string{"implementation": "openai_responses", "adapter_id": "adapter-c", "endpoint": "http://127.0.0.1:11436/v1", "credential_environment": "OPEN_TRESTLE_PROVIDER_FIXTURE_C"})
+			doc["connections"] = append(connections, map[string]string{"implementation": "openai_responses", "adapter_id": "adapter-c", "endpoint": "http://127.0.0.1:11436/v1", "credential_environment": "DA_YU_PROVIDER_FIXTURE_C"})
 			doc["verification_route_record_identity"] = strings.Repeat("b", 64)
 		}},
 		{name: "duplicate effective route", pin: true, preferred: []string{"adapter-b"}, level: "distinct_provider", mutate: func(t *testing.T, d *[]runtimeconfig.RouteDefinition) {
@@ -236,7 +236,7 @@ func TestResolveLocalGenerationRoutePairRequiresExplicitVerifierGrant(t *testing
 		t.Fatal(err)
 	}
 	addConnection := func(doc map[string]any) {
-		doc["connections"] = append(doc["connections"].([]map[string]string), map[string]string{"implementation": "openai_responses", "adapter_id": "adapter-c", "endpoint": "http://127.0.0.1:11436/v1", "credential_environment": "OPEN_TRESTLE_PROVIDER_FIXTURE_C"})
+		doc["connections"] = append(doc["connections"].([]map[string]string), map[string]string{"implementation": "openai_responses", "adapter_id": "adapter-c", "endpoint": "http://127.0.0.1:11436/v1", "credential_environment": "DA_YU_PROVIDER_FIXTURE_C"})
 	}
 	old := localPairPolicy(t, inventory, true, []string{"adapter-b"}, "distinct_provider", func(doc map[string]any) {
 		doc["schema_version"] = 1

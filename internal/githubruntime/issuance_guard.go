@@ -14,8 +14,8 @@ import (
 	"sync"
 	"time"
 
-	github "github.com/georgejieh/open-trestle/adapters/scm/github"
-	"github.com/georgejieh/open-trestle/internal/fileauthority"
+	github "github.com/georgejieh/da-yu/adapters/scm/github"
+	"github.com/georgejieh/da-yu/internal/fileauthority"
 )
 
 const maxIssuanceRecordBytes = 4096
@@ -105,7 +105,7 @@ func openLocalIssuanceGuard(ctx context.Context, directory string,
 		return nil, err
 	}
 	content, err := json.Marshal(issuanceOwnerRecord{
-		Contract: "open-trestle/github-installation-issuance-owner", SchemaVersion: 1,
+		Contract: "da-yu/github-installation-issuance-owner", SchemaVersion: 1,
 		AuthorityIdentity: authority.Identity(), BrokerAuthorityIdentity: common.Identity(),
 		AuthorizationGeneration: configuration.AuthorizationGeneration,
 	})
@@ -270,7 +270,7 @@ func (g *localIssuanceGuard) validRecordName(name string) bool {
 func (g *localIssuanceGuard) writeAttemptRecord(ctx context.Context, attempt github.IssuanceAttempt, state string, expiry time.Time) error {
 	s := g.state
 	record := issuanceAttemptRecord{
-		Contract: "open-trestle/github-installation-issuance-attempt", SchemaVersion: 1,
+		Contract: "da-yu/github-installation-issuance-attempt", SchemaVersion: 1,
 		AuthorityIdentity: s.authority.Identity(), BrokerAuthorityIdentity: s.common.Identity(),
 		AuthorizationGeneration: s.common.Configuration().AuthorizationGeneration,
 		AttemptIdentity:         attempt.Identity(), Sequence: attempt.Sequence(), StartedAt: attempt.StartedAt().UTC(), State: state,

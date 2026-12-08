@@ -24,16 +24,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/adapters/providers/openai"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/memory"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/internal/testsupport"
-	"github.com/georgejieh/open-trestle/runtimecatalog"
-	"github.com/georgejieh/open-trestle/runtimeconfig"
+	"github.com/georgejieh/da-yu/adapters/providers/openai"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/memory"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/internal/testsupport"
+	"github.com/georgejieh/da-yu/runtimecatalog"
+	"github.com/georgejieh/da-yu/runtimeconfig"
 )
 
 const rmModelSecret = "LOCAL_MODEL_SOURCE_SENTINEL_9741"
@@ -456,8 +456,8 @@ func newRmModelFixture(t *testing.T, options rmModelFixtureOptions) *rmModelFixt
 		"pinned_route_record_identity": records["adapter-a"], "preferred_route_record_identities": []string{records["adapter-b"]}, "verification_independence": "distinct_provider",
 		"publication_minimum_severity": "medium", "publication_max_inline_findings": 20, "publication_minimum_independence": "distinct_provider", "publication_block_on_inconclusive": true,
 		"connections": []map[string]string{
-			{"implementation": "openai_responses", "adapter_id": "adapter-a", "endpoint": endpoints[0], "credential_environment": "OPEN_TRESTLE_PROVIDER_LOCAL_TEST_A"},
-			{"implementation": "openai_responses", "adapter_id": "adapter-b", "endpoint": endpoints[1], "credential_environment": "OPEN_TRESTLE_PROVIDER_LOCAL_TEST_B"},
+			{"implementation": "openai_responses", "adapter_id": "adapter-a", "endpoint": endpoints[0], "credential_environment": "DA_YU_PROVIDER_LOCAL_TEST_A"},
+			{"implementation": "openai_responses", "adapter_id": "adapter-b", "endpoint": endpoints[1], "credential_environment": "DA_YU_PROVIDER_LOCAL_TEST_B"},
 		},
 	})
 	configuration, err := runtimeconfig.DecodeRuntimePolicy(context.Background(), bytes.NewReader(policyBytes), inventory)
@@ -545,7 +545,7 @@ func rmWriteObject(t *testing.T, objects string, algorithm evidence.RevisionAlgo
 	return digest
 }
 
-const rmProducer = "084b41a50cddd2b3b18c829c2092fcabfbf003bc58c4f4202361b82a8e46327f"
+const rmProducer = "b4eeeb756c15f0a70b159c84915e3d8619be2f55a821a9df60b7419b88208d0e"
 const rmAdvice = "RETAINED_ADVISORY_SENTINEL: operator recalls zero-input contract; verify the actual changed source."
 
 type rmScopeWire struct {
@@ -612,7 +612,7 @@ func rmHeadBytes(t *testing.T, w rmHeadWire) []byte {
 		Kind      string `json:"kind"`
 		Algorithm string `json:"algorithm"`
 		Digest    string `json:"digest"`
-	}{"open-trestle/revision-identity", 1, w.Kind, w.Algorithm, w.Digest})
+	}{"da-yu/revision-identity", 1, w.Kind, w.Algorithm, w.Digest})
 }
 
 func rmScopeBytes(t *testing.T, w rmScopeWire) []byte {
@@ -625,11 +625,11 @@ func rmScopeBytes(t *testing.T, w rmScopeWire) []byte {
 		Visibility string   `json:"ref_visibility"`
 		RefSet     string   `json:"ref_set_identity"`
 		Prefixes   []string `json:"path_prefixes"`
-	}{"open-trestle/memory-scope", 1, w.Tenant, w.Repository, w.Actor, w.Visibility, w.RefSet, w.Prefixes})
+	}{"da-yu/memory-scope", 1, w.Tenant, w.Repository, w.Actor, w.Visibility, w.RefSet, w.Prefixes})
 }
 
 func rmNoteBytes(t *testing.T, scopeID string, r rmRecordWire) []byte {
-	return rmJSON(t, []any{"open-trestle/operator-feedback-note", 1, scopeID, r.Path, r.Text, r.Observed, r.From, r.Until})
+	return rmJSON(t, []any{"da-yu/operator-feedback-note", 1, scopeID, r.Path, r.Text, r.Observed, r.From, r.Until})
 }
 
 func rmRecordBytes(t *testing.T, scopeID string, r rmRecordWire) []byte {
@@ -654,13 +654,13 @@ func rmRecordBytes(t *testing.T, scopeID string, r rmRecordWire) []byte {
 		Stale      int64    `json:"stale_after"`
 		Freshness  string   `json:"freshness"`
 		Confidence uint16   `json:"confidence"`
-	}{"open-trestle/memory-record", 1, scopeID, r.Kind, r.Taint, r.Path, nil,
+	}{"da-yu/memory-record", 1, scopeID, r.Kind, r.Taint, r.Path, nil,
 		rmHash([]byte(r.Text)), len(r.Text), r.Evidence, nil, nil, r.Producer,
 		r.Observed, r.From, r.Until, 0, "", 0})
 }
 
 func rmInputBytes(t *testing.T, w rmEnvelopeWire) []byte {
-	return rmJSON(t, []any{"open-trestle/protected-retained-input", 1, "local-only", 65536, 16, 16, 4096, 1024, 8192, 32768, 604800000, w})
+	return rmJSON(t, []any{"da-yu/protected-retained-input", 1, "local-only", 65536, 16, 16, 4096, 1024, 8192, 32768, 604800000, w})
 }
 
 func rmScope(t *testing.T, w rmScopeWire) memory.Scope {
@@ -778,7 +778,7 @@ func rmOptions(t *testing.T, f *rmModelFixture, c *rmClock) SessionOptions {
 	// a Run is active: all barrier tests explicitly drain before returning.
 	t.Cleanup(func() { _ = objects.Close() })
 	credentials, err := runtimecatalog.NewEnvironmentOpenAICredentialResolver(func(name string) string {
-		if name == "OPEN_TRESTLE_PROVIDER_LOCAL_TEST_A" || name == "OPEN_TRESTLE_PROVIDER_LOCAL_TEST_B" {
+		if name == "DA_YU_PROVIDER_LOCAL_TEST_A" || name == "DA_YU_PROVIDER_LOCAL_TEST_B" {
 			return rmModelKey
 		}
 		t.Error("unapproved credential reference")
@@ -831,7 +831,7 @@ func rmRevisions(t *testing.T, f *rmModelFixture) (evidence.RevisionIdentity, ev
 func rmEnvelopeFor(t *testing.T, o SessionOptions, head evidence.RevisionIdentity, paths []string, until time.Time) rmEnvelopeWire {
 	t.Helper()
 	observed := o.Clock.Now().UnixMilli()
-	w := rmEnvelopeWire{Contract: "open-trestle/retained-memory-input", Version: 1, Attestation: "operator_attested_advisory_feedback",
+	w := rmEnvelopeWire{Contract: "da-yu/retained-memory-input", Version: 1, Attestation: "operator_attested_advisory_feedback",
 		Scope:      rmScopeWire{Tenant: o.TenantID, Repository: o.RepositoryID, Actor: "local-reviewer", Visibility: "exact", Prefixes: []string{"."}},
 		Repository: o.Repository.Identity(), Head: rmHeadWire{Kind: string(head.Kind()), Algorithm: string(head.Algorithm()), Digest: head.Digest()},
 		Policy: o.Policy.Identity(), Paths: append([]string(nil), paths...), Records: []rmRecordWire{}}

@@ -9,7 +9,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/da-yu/audit"
 	"testing"
 )
 

@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/adapters/providers/openai"
+	"github.com/georgejieh/da-yu/adapters/providers/openai"
 )
 
 // EnvironmentOpenAICredentialResolver creates request-time providers without reading credential values.
@@ -62,7 +62,7 @@ func (p *environmentOpenAIProvider) Format(state fmt.State, verb rune) {
 	writeRuntimeCatalogFormat(state, verb, p.String(), p.GoString())
 }
 func validProviderCredentialReference(value string) bool {
-	if len(value) < 23 || len(value) > 128 || !strings.HasPrefix(value, "OPEN_TRESTLE_PROVIDER_") {
+	if len(value) < 16 || len(value) > 128 || !strings.HasPrefix(value, "DA_YU_PROVIDER_") {
 		return false
 	}
 	for _, r := range value {

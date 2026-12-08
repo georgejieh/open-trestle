@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/da-yu/audit"
 )
 
 func TestParseSetRetainsMixedTiedFindingOrderAcrossVersions(t *testing.T) {

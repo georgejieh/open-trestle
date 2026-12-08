@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:provider:route-reference:v2",
-  "title": "Open Trestle Route Reference v2",
+  "$id": "urn:da-yu:schema:provider:route-reference:v2",
+  "title": "Da Yu Route Reference v2",
   "description": "Canonical interchange shape for an unresolved provider route reference with exact opaque model selectors. Model text never supplies endpoint, filesystem, or credential authority. Validation does not prove registry membership, provider truth, eligibility, reachability, or execution.",
   "type": "object",
   "additionalProperties": false,

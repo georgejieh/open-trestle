@@ -1,6 +1,6 @@
 package repoindex
 
-import "github.com/georgejieh/open-trestle/syntaxanalysis"
+import "github.com/georgejieh/da-yu/syntaxanalysis"
 
 type graphEntry struct {
 	file         int32

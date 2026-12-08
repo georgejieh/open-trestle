@@ -68,7 +68,7 @@ func Write(output io.Writer, program string) error {
 		return fmt.Errorf("invalid embedded version")
 	}
 	return json.NewEncoder(output).Encode(information{
-		Contract: "open-trestle/build-info", SchemaVersion: 1, Program: program, Version: version,
+		Contract: "da-yu/build-info", SchemaVersion: 1, Program: program, Version: version,
 		SourceBound: bound, SourceRevision: sourceRevision, SourceTree: sourceTree,
 	})
 }

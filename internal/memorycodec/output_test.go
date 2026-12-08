@@ -8,9 +8,9 @@ import (
 	"os"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/internal/changecodec"
-	memorycore "github.com/georgejieh/open-trestle/internal/memory"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/internal/changecodec"
+	memorycore "github.com/georgejieh/da-yu/internal/memory"
 )
 
 func codecFixture(t *testing.T, name string) map[string]artifact.Artifact {

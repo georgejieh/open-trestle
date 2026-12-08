@@ -23,7 +23,7 @@ func TestRequestIdentityUsesCanonicalPreimage(t *testing.T) {
 		MediaTypeBase64  string `json:"media_type_base64"`
 		PayloadDigest    string `json:"payload_digest"`
 		PayloadSizeBytes int    `json:"payload_size_bytes"`
-	}{"open-trestle/provider-request", 1, "review.v1", base64.StdEncoding.EncodeToString([]byte("application/json")), hex.EncodeToString(digest[:]), len(payload)}
+	}{"da-yu/provider-request", 1, "review.v1", base64.StdEncoding.EncodeToString([]byte("application/json")), hex.EncodeToString(digest[:]), len(payload)}
 	encoded, _ := json.Marshal(preimage)
 	identity := sha256.Sum256(encoded)
 	want := hex.EncodeToString(identity[:])

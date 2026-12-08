@@ -6,7 +6,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/georgejieh/open-trestle/internal/reviewapp"
+	"github.com/georgejieh/da-yu/internal/reviewapp"
 )
 
 type screenID int
@@ -255,7 +255,7 @@ func (a *app) View() tea.View {
 	}
 	view := tea.NewView(content)
 	view.AltScreen = true
-	view.WindowTitle = "Open Trestle"
+	view.WindowTitle = "Da Yu"
 	if a.caret != nil {
 		view.Cursor = tea.NewCursor(a.caret.X, a.caret.Y)
 	}

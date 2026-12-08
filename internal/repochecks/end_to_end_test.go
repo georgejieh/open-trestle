@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/checksandbox"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/scm"
+	"github.com/georgejieh/da-yu/internal/checksandbox"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/scm"
 )
 
 // endToEnd runs the real checks on base and head in the real sandbox. It

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 const pinnedEmptyCandidateSentence = "When candidates is empty, return exactly {\"schema_version\":3,\"verdicts\":[]}; do not create a dummy candidate or verdict."

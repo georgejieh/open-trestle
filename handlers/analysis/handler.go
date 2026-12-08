@@ -12,16 +12,16 @@ import (
 	"sort"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/diagnostics"
-	changehandler "github.com/georgejieh/open-trestle/handlers/change"
-	"github.com/georgejieh/open-trestle/handlers/source"
-	"github.com/georgejieh/open-trestle/internal/analysiscodec"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/semanticimpact"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/diagnostics"
+	changehandler "github.com/georgejieh/da-yu/handlers/change"
+	"github.com/georgejieh/da-yu/handlers/source"
+	"github.com/georgejieh/da-yu/internal/analysiscodec"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/semanticimpact"
 )
 
 const maximumEvidenceSourceBytes = 64 << 20
@@ -87,7 +87,7 @@ func deriveHandlerIdentity(projectDiagnostics bool) string {
 		Contract             string `json:"contract"`
 		SchemaVersion        int    `json:"schema_version"`
 		DiagnosticProjection bool   `json:"diagnostic_projection"`
-	}{"open-trestle/deterministic-evidence-handler", 8, projectDiagnostics})
+	}{"da-yu/deterministic-evidence-handler", 8, projectDiagnostics})
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:])
 }

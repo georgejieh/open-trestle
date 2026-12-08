@@ -1,6 +1,6 @@
 # Syntax analysis
 
-Open Trestle analyzes source files one at a time into a language-neutral record model, the `syntaxanalysis` package. Each `FileAnalysis` lists:
+Da Yu analyzes source files one at a time into a language-neutral record model, the `syntaxanalysis` package. Each `FileAnalysis` lists:
 
 - definitions, with kind, name, source range, the range of the name, the enclosing definition, an optional container and an exported flag;
 - references and call sites, with the called or used name, an optional qualifier such as the receiver, and the enclosing definition;
@@ -90,7 +90,7 @@ A language needs a grammar in a family module (see below), a query pack and fixt
 2. Add the language to `packSpecs` in `internal/syntaxwasm/packs.go`, with a finishing function if it has rules a query cannot express, such as implicit visibility.
 3. Add fixtures under `internal/syntaxwasm/testdata/<language>/`: one realistic file of 300 to 400 lines, written for the project, that uses the language's main constructs, and small files for edge cases, each with the language's usual extension. The realistic file must parse with no error regions.
 4. Generate the golden files with `go test ./internal/syntaxwasm -run TestGolden -update`. Then read every line of the `.golden` files and fix the queries until the records are right.
-5. Add the language to `hostileInputs` in `hostile_test.go` and to `gateFixtures` in `gate_test.go`, and run the gate: `OPEN_TRESTLE_SYNTAX_GATE=1 go test -run '^TestSyntaxGate$' -v ./internal/syntaxwasm/`.
+5. Add the language to `hostileInputs` in `hostile_test.go` and to `gateFixtures` in `gate_test.go`, and run the gate: `DA_YU_SYNTAX_GATE=1 go test -run '^TestSyntaxGate$' -v ./internal/syntaxwasm/`.
 6. Add a fixture repository under `syntaxanalysis/testdata/langparity/<language>/` with `base` and `head` trees, and its entry in `parityFixtures` in `syntaxanalysis/parity_test.go`. `syntaxanalysis.ParityTable` declares which review capabilities the language has. Its test runs a probe on the fixture for every capability declared supported, and `testdata/langparity/not_yet.txt` lists the capabilities still missing.
 7. Add the language's row to the entry point table in `syntaxanalysis/parity.go`, with a reason in place of each empty cell, and its entry patterns to the pack. Add a file per framework under `syntaxanalysis/testdata/langparity/<language>/entry/`, each with a `.entries` file listing the entry points it must give. The probe fails when a framework in the table appears in none of them.
 

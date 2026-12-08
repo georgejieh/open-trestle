@@ -9,7 +9,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"github.com/georgejieh/open-trestle/workers/secret-scanner/internal/ownersonly"
+	"github.com/georgejieh/da-yu/workers/secret-scanner/internal/ownersonly"
 )
 
 var errCacheDirectory = errors.New("working directory is not a private cache directory")

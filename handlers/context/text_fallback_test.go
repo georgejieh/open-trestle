@@ -8,19 +8,19 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	analysishandler "github.com/georgejieh/open-trestle/handlers/analysis"
-	changehandler "github.com/georgejieh/open-trestle/handlers/change"
-	memoryhandler "github.com/georgejieh/open-trestle/handlers/memory"
-	modelhandler "github.com/georgejieh/open-trestle/handlers/model"
-	sourcehandler "github.com/georgejieh/open-trestle/handlers/source"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	memorycore "github.com/georgejieh/open-trestle/internal/memory"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/internal/scm"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	analysishandler "github.com/georgejieh/da-yu/handlers/analysis"
+	changehandler "github.com/georgejieh/da-yu/handlers/change"
+	memoryhandler "github.com/georgejieh/da-yu/handlers/memory"
+	modelhandler "github.com/georgejieh/da-yu/handlers/model"
+	sourcehandler "github.com/georgejieh/da-yu/handlers/source"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	memorycore "github.com/georgejieh/da-yu/internal/memory"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/internal/scm"
 )
 
 type textFallbackResult struct {
@@ -253,7 +253,7 @@ func TestRepositoryInstructionFilesAreBoundedRepositoryContext(t *testing.T) {
 		"AGENTS.md":                       []byte("Prefer small diffs.\nFlag missing tests.\n"),
 		"CLAUDE.md":                       []byte("Claude notes.\n"),
 		".github/copilot-instructions.md": []byte("Copilot notes.\n"),
-		".trestle/review-instructions.md": []byte("Trestle notes.\n"),
+		".da-yu/review-instructions.md":   []byte("Yu notes.\n"),
 		"docs/AGENTS.md":                  []byte("subdirectory instructions\n"),
 		"pkg/CLAUDE.md":                   []byte("nested\n"),
 	})
@@ -261,7 +261,7 @@ func TestRepositoryInstructionFilesAreBoundedRepositoryContext(t *testing.T) {
 	if result.failure != 0 {
 		t.Fatalf("failure=%s", result.failure)
 	}
-	for _, name := range []string{"AGENTS.md", "CLAUDE.md", ".github/copilot-instructions.md", ".trestle/review-instructions.md"} {
+	for _, name := range []string{"AGENTS.md", "CLAUDE.md", ".github/copilot-instructions.md", ".da-yu/review-instructions.md"} {
 		source, ok := result.sources[name+"|repository_context"]
 		if !ok {
 			t.Fatalf("%s missing from packet", name)

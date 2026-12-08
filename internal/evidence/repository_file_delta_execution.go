@@ -180,7 +180,7 @@ func newRepositoryFileDeltaExecution(entry RepositoryFileDelta, status Repositor
 		FileChangeIdentity          string                               `json:"file_change_identity"`
 		LineMapIdentity             string                               `json:"line_map_identity"`
 	}{
-		Contract: "open-trestle/repository-file-delta-execution", SchemaVersion: 1,
+		Contract: "da-yu/repository-file-delta-execution", SchemaVersion: 1,
 		Path: canonicalEntry.Path(), RepositoryFileDeltaIdentity: canonicalEntry.Identity(),
 		Status: status, Reason: reason, FileChangeIdentity: fileChange.Identity(), LineMapIdentity: lineMap.Identity(),
 	}

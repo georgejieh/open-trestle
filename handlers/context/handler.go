@@ -13,20 +13,20 @@ import (
 	"strings"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	modelhandler "github.com/georgejieh/open-trestle/handlers/model"
-	"github.com/georgejieh/open-trestle/internal/analysiscodec"
-	"github.com/georgejieh/open-trestle/internal/changecodec"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	memorycore "github.com/georgejieh/open-trestle/internal/memory"
-	"github.com/georgejieh/open-trestle/internal/memorycodec"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/internal/secretscan"
-	"github.com/georgejieh/open-trestle/internal/sourceoutput"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	modelhandler "github.com/georgejieh/da-yu/handlers/model"
+	"github.com/georgejieh/da-yu/internal/analysiscodec"
+	"github.com/georgejieh/da-yu/internal/changecodec"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	memorycore "github.com/georgejieh/da-yu/internal/memory"
+	"github.com/georgejieh/da-yu/internal/memorycodec"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/internal/secretscan"
+	"github.com/georgejieh/da-yu/internal/sourceoutput"
 )
 
 const (
@@ -189,7 +189,7 @@ func NewPacketOnlyHandler(store artifact.Store, clock artifact.Clock) (*Handler,
 }
 
 func packetOnlyHandlerIdentity() string {
-	digest := sha256.Sum256([]byte("open-trestle/context-packet-only-handler-v2"))
+	digest := sha256.Sum256([]byte("da-yu/context-packet-only-handler-v2"))
 	return hex.EncodeToString(digest[:])
 }
 
@@ -202,7 +202,7 @@ func NewJournaledPacketOnlyHandler(store artifact.Store, clock artifact.Clock, p
 }
 
 func journaledPacketOnlyHandlerIdentity() string {
-	digest := sha256.Sum256([]byte("open-trestle/context-packet-only-handler-v3-journaled-abstention"))
+	digest := sha256.Sum256([]byte("da-yu/context-packet-only-handler-v3-journaled-abstention"))
 	return hex.EncodeToString(digest[:])
 }
 
@@ -311,7 +311,7 @@ func deriveHandlerIdentity(authorizer, sanitizer string, specialist review.Conte
 		IndexContext      string      `json:"index_context_source_identity,omitempty"`
 		Budget            *budgetWire `json:"context_budget,omitempty"`
 		CheckRuns         string      `json:"check_runs_identity,omitempty"`
-	}{"open-trestle/context-assembly-handler", contextAssemblyHandlerVersion, authorizer, sanitizer, specialist.ProfileIdentity(), specialist.CatalogIdentity(), intent, index, bound, checkRuns})
+	}{"da-yu/context-assembly-handler", contextAssemblyHandlerVersion, authorizer, sanitizer, specialist.ProfileIdentity(), specialist.CatalogIdentity(), intent, index, bound, checkRuns})
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:])
 }

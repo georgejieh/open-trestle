@@ -10,12 +10,12 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // GoSyntaxAnalyzerIdentity names the go/parser implementation of the
 // language-neutral syntax analysis model.
-const GoSyntaxAnalyzerIdentity = "open-trestle/syntax/go-parser/v1"
+const GoSyntaxAnalyzerIdentity = "da-yu/syntax/go-parser/v1"
 
 // GoSyntaxAnalyzer analyses Go files with go/parser and reports them in the
 // language-neutral syntaxanalysis model. It is safe for concurrent use.

@@ -13,9 +13,9 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/repoindex"
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/repoindex"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // Limits bound a plan. Enclosing, Callers, Tests and Map bound the items of

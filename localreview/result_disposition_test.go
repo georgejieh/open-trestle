@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/diagnostics"
+	"github.com/georgejieh/da-yu/diagnostics"
 )
 
 func TestLocalReadinessDispositionPreservesTerminalMeaning(t *testing.T) {

@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 var errInvestigationToolSize = errors.New("invalid investigation tool size estimate")
@@ -187,7 +187,7 @@ func EstimateInvestigationToolResultArtifactBytes(operation InvestigationToolOpe
 	e := operation.expected
 	payload := c.object(map[string]uint64{
 		"call_id": c.text(operation.proposal.CallID()), "complete": 4, "context_artifact_identity": c.text(e.ContextArtifactIdentity), "context_identity": c.text(e.ContextIdentity),
-		"contract": c.text("open-trestle/investigation-tool-result"), "end_line": c.number(uint64(operation.EndLine())), "file_ref": c.text(operation.FileRef()), "file_refs": refs, "files": files,
+		"contract": c.text("da-yu/investigation-tool-result"), "end_line": c.number(uint64(operation.EndLine())), "file_ref": c.text(operation.FileRef()), "file_refs": refs, "files": files,
 		"identity": 66, "invocation_identity": 66, "literal": c.text(operation.Literal()), "manifest_identity": c.text(e.HeadManifestIdentity), "omitted_file_count": c.number(omitted),
 		"operation_identity": c.text(operation.Identity()), "outcome_identity": c.text(e.OutcomeIdentity), "owner_identity": c.text(e.OwnerIdentity), "policy_identity": c.text(e.PolicyIdentity),
 		"previous_turn_identity": c.text(e.PreviousTurnIdentity), "proposal": uint64(len(proposal)), "proposal_identity": c.text(operation.proposal.Identity()), "proposal_response_identity": c.text(e.ResponseIdentity),
@@ -214,7 +214,7 @@ func EstimateInvestigationToolResultArtifactBytes(operation InvestigationToolOpe
 		return 0, 0, 0, errInvestigationToolSize
 	}
 	envelope := c.object(map[string]uint64{
-		"contract": c.text("open-trestle/runtime-artifact"), "schema_version": 1, "identity": 66,
+		"contract": c.text("da-yu/runtime-artifact"), "schema_version": 1, "identity": 66,
 		"tenant_id": c.text(e.Scope.TenantID()), "repository_id": c.text(e.Scope.RepositoryID()), "review_run_id": c.text(e.Scope.ReviewRunID()),
 		"kind": c.text(artifact.KindInvestigationToolResult.String()), "media_type": c.text("application/json"), "classification": c.text(operation.headArtifact.Classification().String()),
 		"origin": c.text(artifact.OriginDeterministicTool.String()), "protection": c.text(operation.headArtifact.Protection().String()), "provenance": provenanceBytes, "payload_digest": 66,

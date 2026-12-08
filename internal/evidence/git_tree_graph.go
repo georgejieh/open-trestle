@@ -199,7 +199,7 @@ func VerifyGitTreeGraph(revision RevisionIdentity, commitVerification GitCommitO
 		TotalObjectBytes             int64             `json:"total_object_bytes"`
 		TraversalDigest              string            `json:"traversal_digest"`
 	}{
-		Contract:                     "open-trestle/git-tree-graph",
+		Contract:                     "da-yu/git-tree-graph",
 		SchemaVersion:                1,
 		GitCommitIdentity:            canonicalRoot.GitCommitIdentity(),
 		RootTreeIdentity:             canonicalRoot.Identity(),

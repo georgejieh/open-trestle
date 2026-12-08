@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/internal/reviewapp"
+	"github.com/georgejieh/da-yu/internal/reviewapp"
 )
 
 // maxKeyRequestBytes bounds the request that carries an API key: a key of the

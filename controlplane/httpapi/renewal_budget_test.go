@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/controlplane"
+	"github.com/georgejieh/da-yu/controlplane"
 )
 
 func TestRenewalBudgetFailureHasDedicatedConflictCode(t *testing.T) {

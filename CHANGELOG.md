@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to released versions of Open Trestle will be documented in this file.
+All notable changes to released versions of Da Yu will be documented in this file.
 
 ## Unreleased
 
@@ -23,7 +23,7 @@ All notable changes to released versions of Open Trestle will be documented in t
   `severity_bound` and `reported_severity`, beside the checker's `review_severity`; a finding
   without one encodes as before. Every output reads the reported level and its note, which says
   from what, to what and why: the JSON result, text, Markdown, the terminal view, SARIF
-  (`trestleSeverityNote`) from `trestle review` and `trestle runs status`, the LSP server, the
+  (`yuSeverityNote`) from `yu review` and `yu runs status`, the LSP server, the
   brief, the terminal app, the web UI, the web console and publication. The reported level is the
   one that ranks, merges, blocks CI, sets the risk rating and decides whether an ignore holds. A
   local result's `finding_severity` holds the finder's proposed level, the checker's reason and
@@ -39,7 +39,7 @@ All notable changes to released versions of Open Trestle will be documented in t
 - The model evaluation scorer reports `severity_agreement`: exact and within-one-level agreement
   between the reported severity and the label's. Labels without a severity are skipped and counted.
   See [quality evaluation](docs/quality-evaluation.md).
-- `instructions` in `.trestle/config.yaml` now reach both models. An entry whose `paths` globs match
+- `instructions` in `.da-yu/config.yaml` now reach both models. An entry whose `paths` globs match
   a changed file the review reads, one that `paths.exclude` does not leave out, is sent with its
   globs and text as `path_instructions`, read from the merge base like the rest of the config, so a
   change that edits the config does not steer its own review. The models treat the entries as the
@@ -51,7 +51,7 @@ All notable changes to released versions of Open Trestle will be documented in t
 - Reviews read more agent rule files from the base tree as instruction files: `GEMINI.md`,
   `.cursorrules`, `.windsurfrules` and `.clinerules` at the root, the `*.md` files of a
   `.clinerules` folder, `.cursor/rules/*.mdc` and `.claude/rules/*.md`.
-  `.trestle/review-instructions.md` comes first. A Cursor or Claude rule file with front matter
+  `.da-yu/review-instructions.md` comes first. A Cursor or Claude rule file with front matter
   is used only when `alwaysApply: true` or one of its `globs` or `paths` matches a reviewed changed
   file, and one whose front matter cannot be read is left out and recorded. Up to 12 files and
   24 KiB are sent, shared with the config's instructions. See
@@ -68,7 +68,7 @@ All notable changes to released versions of Open Trestle will be documented in t
   secret-scanned and sent as data, and the walkthrough's `codebase facts:` line counts the
   features. See
   [codebase](docs/codebase.md#in-reviews).
-- The walkthrough of `trestle review` opens with a risk rating, `low`, `medium`, `high` or
+- The walkthrough of `yu review` opens with a risk rating, `low`, `medium`, `high` or
   `critical`, with every reason: blocking findings, security-relevant files, CI files, dependency
   manifests and lock files, a changed definition with more than 50 dependents, more than 500 changed
   lines or more than 30 changed files. Findings you ignored do not count. It also notes source
@@ -79,13 +79,13 @@ All notable changes to released versions of Open Trestle will be documented in t
   them, and the terminal app and the web UI show them. Older results and saved reviews still load.
   See
   [risk rating](docs/local-model-review.md#risk-rating).
-- `trestle codebase` shows the features of a commit, its HTTP routes, CLI commands, UI entries and
+- `yu codebase` shows the features of a commit, its HTTP routes, CLI commands, UI entries and
   program mains, each with its file and module, and its public API: the exported definitions that
   Go packages, `package.json` `main` and `exports`, Rust `src/lib.rs`, Python `__init__.py` and
   public Java and C# types declare, and those that files of other modules import and reference.
   Next.js, SvelteKit, Nuxt and Razor Pages routes are derived from the file paths of the commit. See
   [codebase](docs/codebase.md#what-it-shows).
-- You can ignore a finding that does not apply: `trestle findings ignore KEY --reason TEXT`, `i` on
+- You can ignore a finding that does not apply: `yu findings ignore KEY --reason TEXT`, `i` on
   the findings screen of the terminal app, or Ignore in the web UI. Later reviews list it apart,
   under "Ignored by you", never block on it under any exit-code policy, mark it in the JSON result
   (`ignored_findings`) and give it a SARIF suppression of kind `external` with the reason. An ignore
@@ -95,7 +95,7 @@ All notable changes to released versions of Open Trestle will be documented in t
   removed lines cannot be ignored. Briefs of a whole review leave ignored findings out, and the web
   UI lists the findings you ignore under Settings. The terminal app's findings screen gets a `/`
   commands list.
-  `trestle findings` lists the tracked findings by state, and `trestle findings reopen KEY` ends an
+  `yu findings` lists the tracked findings by state, and `yu findings reopen KEY` ends an
   ignore. Ignores are kept in the repository's local review state only. See
   [ignoring a finding](docs/review-state.md#ignoring-a-finding).
 - Repository checks report the known advisories of the package versions a change brings into its
@@ -103,8 +103,8 @@ All notable changes to released versions of Open Trestle will be documented in t
   of base and head, and the advisories found only on head are listed with their IDs and fixed
   versions in a `dependency_advisories` field of the JSON result and after the walkthrough in text
   and Markdown. They never change the status, the CI disposition or the exit code. The databases
-  live in `~/.local/state/open-trestle/advisories`, which the sandbox reads and cannot write, and
-  only `trestle checks advisories update [--yes]` fills them: it lists the ecosystems of the
+  live in `~/.local/state/da-yu/advisories`, which the sandbox reads and cannot write, and
+  only `yu checks advisories update [--yes]` fills them: it lists the ecosystems of the
   checkout's lock files, asks, and downloads each whole ecosystem's database, sending nothing but
   the ecosystem names. A missing tool or database, and a database more than 7 days old, are named
   with how to fix them. The main ignore entries of an `osv-scanner.toml` beside a lock file are
@@ -116,32 +116,32 @@ All notable changes to released versions of Open Trestle will be documented in t
   A name built at run time is recorded as dynamic, with no name. Each language declares the
   frameworks it recognises for each kind, or why it has none, and a fixture checks every one. See
   [syntax analysis](docs/syntax-analysis.md).
-- `trestle agent install claude|cursor|codex|gemini` adds a skill that has your coding agent run
-  `trestle review --uncommitted --format brief` when it finishes a task, read the exit status and
+- `yu agent install claude|cursor|codex|gemini` adds a skill that has your coding agent run
+  `yu review --uncommitted --format brief` when it finishes a task, read the exit status and
   fix what the brief lists, for at most two rounds unless you ask for more. Claude Code gets
-  `~/.claude/skills/open-trestle-review/SKILL.md`, or the project's `.claude/skills` with
-  `--project`; Cursor gets `.cursor/rules/open-trestle.mdc`; Codex and Gemini CLI get a block to
+  `~/.claude/skills/da-yu-review/SKILL.md`, or the project's `.claude/skills` with
+  `--project`; Cursor gets `.cursor/rules/da-yu.mdc`; Codex and Gemini CLI get a block to
   paste into `AGENTS.md` or `GEMINI.md`. Install shows the file and asks first, never replaces a
   file with other content (the new text goes beside it as `.new`), and
-  `trestle agent remove claude|cursor` deletes only a file with the text it wrote. See
+  `yu agent remove claude|cursor` deletes only a file with the text it wrote. See
   [review skill for a coding agent](docs/agent-skill.md).
-- `trestle review --uncommitted` reviews your staged, unstaged and untracked changes against
+- `yu review --uncommitted` reviews your staged, unstaged and untracked changes against
   `HEAD`, and `--staged` only the staged ones. The changes are built into a commit in a private
   folder outside the repository, which is removed when the review ends; nothing is written into the
   repository, and no Git hook or filter runs. The automatic choice never picks them, and says when
   you have some. The terminal app and the web UI offer them under what to review when there are
-  any. A later `trestle discuss` of such a review runs only while the files are unchanged. See
+  any. A later `yu discuss` of such a review runs only while the files are unchanged. See
   [commands](docs/commands.md#uncommitted-changes).
-- `trestle review` reads a committed review config, `.trestle/config.yaml`, from the merge base of
+- `yu review` reads a committed review config, `.da-yu/config.yaml`, from the merge base of
   the head with the default branch. `review.strictness` sets the default level of the output, the
-  terminal app and `trestle brief`; `--strictness` still wins. An invalid file stops the review with
+  terminal app and `yu brief`; `--strictness` still wins. An invalid file stops the review with
   exit 2 and the file, line and reason, and so does a file that lists `checks`, which this version
   does not run yet. `intent.linked_issues` is checked but not applied yet.
   `--ignore-config` runs with the defaults, and the result says so in text and in a
   `review_config` field of the JSON result, which also says which version was used when the change
-  edits the file. `trestle config check [--file PATH | --ref REF]` checks a config and prints what it
+  edits the file. `yu config check [--file PATH | --ref REF]` checks a config and prints what it
   sets, with the changed files of the branch each glob matches. See [the review config](docs/config.md).
-- `paths.exclude` in `.trestle/config.yaml` leaves the changed files its globs match out of the
+- `paths.exclude` in `.da-yu/config.yaml` leaves the changed files its globs match out of the
   review, in every language: their changes and removed lines are not sent for review, and the
   codebase facts do not list them among the changed files. A matched file, changed or not, can
   still be sent as context of a reviewed change that depends on it, read at head. Findings are never
@@ -149,12 +149,12 @@ All notable changes to released versions of Open Trestle will be documented in t
   located in it is dropped and counted in the walkthrough and in the JSON result as
   `excluded_path_candidates_omitted`. Each excluded changed file is recorded as an omission with
   the reason `path_filter`, and the review lists it on standard error, in the walkthrough as
-  `not reviewed: excluded by .trestle/config.yaml`, in the JSON result as `excluded_by` and
+  `not reviewed: excluded by .da-yu/config.yaml`, in the JSON result as `excluded_by` and
   `walkthrough.files_excluded`, and in the terminal app and the web UI. CI and pre-commit
-  configuration, the files under `.github/` and `.trestle/`, instruction files, dependency manifests
+  configuration, the files under `.github/` and `.da-yu/`, instruction files, dependency manifests
   and lock files, Dockerfiles and key and env files are always reviewed: a glob that covers one at
   the root is an error, and a narrower glob that matches one is reported in the review and in
-  `trestle config check`. Generation contexts move to version 14 and verification contexts to
+  `yu config check`. Generation contexts move to version 14 and verification contexts to
   version 15. See [the review config](docs/config.md#excluded-files).
 - Repository checks lint the non-code files a change touches: actionlint for GitHub Actions
   workflows, hadolint for Dockerfiles, shellcheck for `*.sh` files and scripts with a `sh`, `bash`,
@@ -162,7 +162,7 @@ All notable changes to released versions of Open Trestle will be documented in t
   and tflint for each folder with a changed `*.tf` file. They run from the host's PATH like the other
   checks, and a missing tool is reported with how to install it. See
   [repository checks](docs/repository-checks.md).
-- `trestle brief --strictness serious|standard|all` chooses which findings the brief lists.
+- `yu brief --strictness serious|standard|all` chooses which findings the brief lists.
 - A review with a repository index sends both models the codebase facts first in each request:
   the base commit's modules with their levels, languages, file counts and owners, the imports
   between them, each changed file's module and owners, and the imports the change adds that break
@@ -172,37 +172,37 @@ All notable changes to released versions of Open Trestle will be documented in t
   says what was left out and why, and the walkthrough has a `codebase facts:` line. Roots, paths, owner names and imports are secret-scanned
   and sent as data. Generation contexts move to version 13 and verification contexts to version 14.
   See [codebase](docs/codebase.md#in-reviews).
-- `trestle review --strictness serious|standard|all` chooses which findings text and Markdown list:
+- `yu review --strictness serious|standard|all` chooses which findings text and Markdown list:
   `serious` lists only the high and medium ones, `standard` (the default) is what it listed before,
   and `all` lists every finding, as `--all` does. In the terminal app, `v` on the findings screen
   changes the level, and the list starts at standard, which now leaves out low-severity findings
   when a higher one exists. JSON, SARIF, the review history and the exit status do not change.
   See [commands](docs/commands.md).
-- `trestle brief` prints a saved review as Markdown to hand to a coding agent, and
-  `trestle review --format brief` prints the review it ran that way. The brief gives the agent
+- `yu brief` prints a saved review as Markdown to hand to a coding agent, and
+  `yu review --format brief` prints the review it ran that way. The brief gives the agent
   its rules, then each finding with its claim and suggested fix quoted, the code around it at the
   reviewed commit with secrets masked by the secret scanner, and the repository checks that cover
   its file. It is only printed: nothing is sent and nothing is run. See
   [brief for a coding agent](docs/brief.md).
 - The terminal app copies a brief to the clipboard: `b` on the findings screen for the selected
   finding and `B` for the whole review. The web UI has Copy for coding agent on each finding, and
-  Copy brief and Download .md on the review. Both build the brief as `trestle brief` does. The
+  Copy brief and Download .md on the review. Both build the brief as `yu brief` does. The
   brief now lists the tests that passed on the base commit and fail on the head commit when the
   review ran the repository's checks, after its rules.
-- `trestle review` gives each confirmed finding a key, such as `F-3f9a2c71b0d4`, that later reviews
+- `yu review` gives each confirmed finding a key, such as `F-3f9a2c71b0d4`, that later reviews
   of the repository keep for the same defect, and tracks each finding as open, gone or not
   reported in a private folder that all setups and clones of the repository share. Text and
   Markdown print the key after the location, SARIF carries it as a partial fingerprint, and the
-  review history keeps it. `trestle state` shows the folder and the counts. See
+  review history keeps it. `yu state` shows the folder and the counts. See
   [review state](docs/review-state.md).
-- `trestle codebase` shows the structure of a commit from the repository index: its modules and their
+- `yu codebase` shows the structure of a commit from the repository index: its modules and their
   packages, the imports between them with levels and cycles, its generated, vendored and ignored
-  areas, and its CODEOWNERS owners, as text or as JSON. `.trestle/ignore` in the commit removes paths
+  areas, and its CODEOWNERS owners, as text or as JSON. `.da-yu/ignore` in the commit removes paths
   from it. Nothing is run. See [codebase](docs/codebase.md).
-- `trestle codebase` lists the imports that cross a boundary their language defines: a Go
+- `yu codebase` lists the imports that cross a boundary their language defines: a Go
   `internal` package imported from outside its parent's tree, across the modules of a repository,
   and a Java package that its `module-info.java` does not export to the importing module.
-  `trestle index query boundaries --base REF` prints them for a commit, with the edges between
+  `yu index query boundaries --base REF` prints them for a commit, with the edges between
   modules that reverse an edge of the base or close a new cycle. See
   [codebase](docs/codebase.md#changes-of-direction).
 - Repository checks run the tests of C and C++ (CMake, a makefile's `test` or `check` target), C#,
@@ -210,26 +210,26 @@ All notable changes to released versions of Open Trestle will be documented in t
   Swift, and the linters a repository configures for every launch language, including ESLint, tsc,
   Biome, clang-tidy, cppcheck, `dotnet format`, Checkstyle, SpotBugs, PHPStan, Psalm, PHP_CodeSniffer,
   RuboCop, SwiftLint, HTMLHint and html-validate. See [repository checks](docs/repository-checks.md).
-- `action.yml` is a GitHub Action: `uses: georgejieh/open-trestle@TAG` installs the release, runs
-  `trestle review` on a pull request, and writes SARIF, a job summary and outputs. It is untested
+- `action.yml` is a GitHub Action: `uses: georgejieh/da-yu@TAG` installs the release, runs
+  `yu review` on a pull request, and writes SARIF, a job summary and outputs. It is untested
   on GitHub. See [GitHub pull-request review](docs/github-pr-review.md).
 - The desktop app shows the web UI in its own window on Linux and Windows. It lists the recent
-  repositories, runs `trestle ui` in the one you choose, and stops it when you switch repository or
+  repositories, runs `yu ui` in the one you choose, and stops it when you switch repository or
   quit. It is built from source for now. See [desktop app](docs/desktop-app.md).
-- `trestle ui` opens a local web UI in the browser with the home, a review with live progress, the
+- `yu ui` opens a local web UI in the browser with the home, a review with live progress, the
   findings next to their code, and the doctor checks. It listens on `127.0.0.1` only and needs a key
   for each session. See [web UI](docs/web-ui.md).
-- `trestle` in a terminal opens a full-screen terminal app in place of the numbered home screen:
+- `yu` in a terminal opens a full-screen terminal app in place of the numbered home screen:
   the setup with anything that needs fixing, the repository's recent reviews, a review with live
   progress, the findings next to their code with keys to open the file or copy the fix, and the
   doctor checks. It fits terminals from 60x20 on, works without color and with 16 colors, and
   lists the keys of a screen on `?`, and lists the actions of the home screen on `/`, where typing
   filters them. See [terminal app](docs/terminal-app.md).
-- `trestle review --note TEXT` and `--note-file PATH` give both models a short note from you, such
+- `yu review --note TEXT` and `--note-file PATH` give both models a short note from you, such
   as what the change must do or what to focus on. The note is unverified context, never evidence,
   and is secret-scanned before it is sent. See
   [the reviewer note](docs/local-model-review.md#the-reviewer-note).
-- `trestle discuss --finding RANK MESSAGE` asks the checker about one confirmed finding of a saved
+- `yu discuss --finding RANK MESSAGE` asks the checker about one confirmed finding of a saved
   review, or gives it context and asks it to check the finding again (`--recheck`). A turn sends the
   checker the finding's own source, the code its verdict cites and the context around it,
   secret-scanned and counted against spending limits like a review's request. The checker must be
@@ -239,52 +239,52 @@ All notable changes to released versions of Open Trestle will be documented in t
   review's own result never changes. See
   [discussing a finding](docs/local-model-review.md#discussing-a-finding).
 - `a` on the terminal app's findings screen discusses the selected finding with the checker, as
-  `trestle discuss` does, for past reviews and one that just finished: a multi-line message, an
+  `yu discuss` does, for past reviews and one that just finished: a multi-line message, an
   optional re-check, and the answer with its verdict and cost. See
   [terminal app](docs/terminal-app.md#discussing-a-finding).
-- The web UI discusses a finding with the checker beside the finding, as `trestle discuss` does. An
-  answer on its way carries on when the page reloads, and stopping `trestle ui` waits for the review
+- The web UI discusses a finding with the checker beside the finding, as `yu discuss` does. An
+  answer on its way carries on when the page reloads, and stopping `yu ui` waits for the review
   and the answer it stops, so that a request already sent is counted. See
   [web UI](docs/web-ui.md#discussing-a-finding).
-- `trestle discuss --format json` prints the finding, your question, the checker's answer, its
+- `yu discuss --format json` prints the finding, your question, the checker's answer, its
   verdict and the cost as one JSON document. See
   [discussing a finding](docs/local-model-review.md#discussing-a-finding).
 - The homes of the web UI and the terminal app show what each API key of the setup spent of its
-  limit, as `trestle usage` works it out, with a meter and the command that sets the limit. They
+  limit, as `yu usage` works it out, with a meter and the command that sets the limit. They
   read only the usage folder. See [web UI](docs/web-ui.md) and
   [terminal app](docs/terminal-app.md).
 - The web UI searches the commands, the reviews of the history and their findings, with Ctrl-K
   (Cmd-K on a Mac), `/` or the search field in the sidebar. See [web UI](docs/web-ui.md#search).
 - The web UI sets a repository up in five steps, with the same questions, checks and saved files as
-  `trestle init`, and changes a saved setup. Nothing is saved until the last step, and a key typed
+  `yu init`, and changes a saved setup. Nothing is saved until the last step, and a key typed
   there goes to the credential store only. See [web UI](docs/web-ui.md#setup).
 - Reviews can run on a ChatGPT plan instead of an API key. "Continue with ChatGPT" in
-  `trestle init`, and in the setup of the web UI and the desktop app, signs in with ChatGPT in the
+  `yu init`, and in the setup of the web UI and the desktop app, signs in with ChatGPT in the
   browser, lists the plan's models and saves the same setup. Every output names the account by its
   tag, never its email. The page can cancel a sign-in under way and signs out with revocation; it
   never receives a token, code or client ID. A usage-limit answer pauses the account's plan
   requests for every review, setup and program: for the seconds its `Retry-After` header names,
   or ten minutes without one. A request refused at admission because plan usage is unavailable is
   sent again on the plan route, at most twice, after a wait. When the account of a setup is signed
-  out, `trestle init` in that repository offers "Sign in to ChatGPT again" first; it signs in the
-  same account and makes no new setup. When OpenAI answers but Open Trestle does not accept the
+  out, `yu init` in that repository offers "Sign in to ChatGPT again" first; it signs in the
+  same account and makes no new setup. When OpenAI answers but Da Yu does not accept the
   answer, the review prints one line that says what was not accepted, from a fixed list of
   reasons, with the request ID. See [ChatGPT plan](docs/remote-model-review.md#chatgpt-plan).
-- `trestle review` and the first review of `trestle init` end by printing how long the review took,
+- `yu review` and the first review of `yu init` end by printing how long the review took,
   for example `Review took 2m 14s.`, on standard error. Standard output is unchanged.
-- `trestle update` shows a spinner with the elapsed time while it downloads and verifies a release.
-- **Open Trestle: Check Setup** in the VS Code extension runs `trestle doctor` and shows its report
+- `yu update` shows a spinner with the elapsed time while it downloads and verifies a release.
+- **Da Yu: Check Setup** in the VS Code extension runs `yu doctor` and shows its report
   in the output channel. See
   [VS Code](docs/vscode.md).
-- `trestle review --model-checks` lets the checker write a test for a verified finding. The test
+- `yu review --model-checks` lets the checker write a test for a verified finding. The test
   runs in the sandbox against the base and the head, and a kept test is listed with its finding
   without changing the status or exit code. Each test runs on its own, and only the test names
   its text declares are reported. See
   [repository checks](docs/repository-checks.md#model-written-checks).
-- A review reads the project's own intent documents, such as `.trestle/scope.md` or `PRD.md`, from
+- A review reads the project's own intent documents, such as `.da-yu/scope.md` or `PRD.md`, from
   the base tree, and the `drift_auditor` specialist compares the change with them. See
   [project intent documents](docs/local-model-review.md#project-intent-documents).
-- `trestle review` keeps each finished review in the repository's review history, the 50 newest
+- `yu review` keeps each finished review in the repository's review history, the 50 newest
   in the setup folder's `reviews` folder, with the name of the reviewed branch, which titles the
   review in the web UI and the terminal app. See [environment and files](docs/environment-and-files.md).
 - The terminal app and the web UI let you choose what to review before a review starts: the
@@ -295,48 +295,53 @@ All notable changes to released versions of Open Trestle will be documented in t
 
 ### Changed
 
+- The project is renamed to Da Yu. The command is `yu` and the daemon is `wenming`; the Go module
+  is `github.com/georgejieh/da-yu`. Settings live in `~/.config/da-yu`, a repository's files in
+  `.da-yu/`, and environment variables start with `DA_YU_`. Contract names, the VS Code
+  extension, the agent skill and the install URLs carry the new name. Nothing saved under the old
+  name is read: run `yu init` again and save keys again with `yu keys set`.
 - Findings keep the review's own severity, critical, high, medium or low, in every output. Text,
   Markdown, the terminal view, the terminal app, the web UI, the web console, the brief, the review
   history and the finding store name critical apart from high, and critical ranks above high and
   wins a merge. The review writes diagnostic set version 9, which adds `review_severity` to each
   finding; versions 5 and 8 are still read and show `error` as high, `warning` as medium and the
-  others as low. SARIF adds `trestleReviewSeverity` beside `trestleSeverity`, and the set JSON adds
+  others as low. SARIF adds `yuReviewSeverity` beside `yuSeverity`, and the set JSON adds
   `review_severity` and `summary.by_review_severity`. Blocking, exit codes, strictness and the SARIF
   `level` do not change, and editor diagnostics still send `Error` for critical. See
   [severity levels](docs/local-model-review.md#severity-levels).
-- A review whose base is a commit on the reviewed branch, such as `trestle review --base A` on a
+- A review whose base is a commit on the reviewed branch, such as `yu review --base A` on a
   feature branch, reads the repository instruction files, the project intent documents, the checks
   the repository's CI enforces and the style configuration from the merge base of the head with the
   default branch instead of from that base. So an earlier commit of a branch cannot plant guidance
   that steers the review of later commits. A branch review reads them from its base as before.
-- Setup no longer chooses what to review. `trestle init` and the setup in the web UI ask for no
-  commits and save the review command without them, and `trestle review` picks the change on each
+- Setup no longer chooses what to review. `yu init` and the setup in the web UI ask for no
+  commits and save the review command without them, and `yu review` picks the change on each
   run. Setup works in a repository whose only commit is `HEAD`, on a branch with no remote, and on a
-  detached `HEAD`; there, the first review says there is no change yet and to run `trestle review`
-  later. `trestle init` refuses `--base` and `--head` with a usage error. `trestle setup bootstrap
+  detached `HEAD`; there, the first review says there is no change yet and to run `yu review`
+  later. `yu init` refuses `--base` and `--head` with a usage error. `yu setup bootstrap
   init` makes them optional in the direct-review scope and for remote providers, and then checks
   that `HEAD`'s commit can be read. Setups saved with commits keep working. See
   [getting started](docs/getting-started.md#what-the-wizard-asks).
-- `trestle review` chooses what to review and says why: the branch when `HEAD` has commits since
+- `yu review` chooses what to review and says why: the branch when `HEAD` has commits since
   its merge base with the default branch, otherwise the last commit. On the tip of the default
   branch, or with no `main` or `master`, it reviews the last commit instead of stopping. `--branch`,
   `--last-commit` and `--base REF [--head REF]` pick the kind yourself, and the review history keeps
-  it as `review_kind`. See [`trestle review`](docs/commands.md#trestle-review).
-- The terminal app, `trestle init` and the other terminal output use the web UI's colors: cyan for
-  actions and magenta for work in progress. `trestle init` and the terminal app's empty home show
-  the Open Trestle mark, and a review in the terminal app shows its stages as a row of segments.
+  it as `review_kind`. See [`yu review`](docs/commands.md#yu-review).
+- The terminal app, `yu init` and the other terminal output use the web UI's colors: cyan for
+  actions and magenta for work in progress. `yu init` and the terminal app's empty home show
+  the Da Yu mark, and a review in the terminal app shows its stages as a row of segments.
 - Swift changes get the back-end specialist. `CMakeLists.txt`, `vcpkg.json`, `conanfile.txt`,
   `*.csproj`, `packages.config`, `Directory.Packages.props`, `Package.swift` and `*.gemspec` count
   as dependency manifests, and specialist routing names test files by each language's convention.
-  `trestle profile` detects TestNG, xUnit, NUnit, MSTest, PHPUnit, Pest, XCTest, Swift Testing,
+  `yu profile` detects TestNG, xUnit, NUnit, MSTest, PHPUnit, Pest, XCTest, Swift Testing,
   GoogleTest, Catch2, doctest, Unity, Rust's built-in tests, `node:test`, Ginkgo and Ruby's
   test-unit. The README lists what each language gets.
-- `trestle init` offers Ollama Cloud once. When the Ollama app answers on this machine, it then
+- `yu init` offers Ollama Cloud once. When the Ollama app answers on this machine, it then
   asks whether to use an Ollama Cloud API key or the app, signed in with `ollama signin`;
   otherwise it uses an API key. The menu has four choices instead of five.
-- `trestle keys` on a terminal prints each variable name on its own row with its state beneath it,
+- `yu keys` on a terminal prints each variable name on its own row with its state beneath it,
   so a long name no longer pushes the state off a narrow terminal.
-- `trestle review --model-checks` says why each test it ran was discarded, for example
+- `yu review --model-checks` says why each test it ran was discarded, for example
   `Check 1 was discarded: it did not show a regression.`
 - `--model-checks` asks for each test in a request of its own, sent after the findings are judged,
   merged and ranked. The host chooses the 3 highest-ranked confirmed findings whose language has a
@@ -347,7 +352,7 @@ All notable changes to released versions of Open Trestle will be documented in t
   the spending limits, and counted as `check_writing` in `token_usage`. A test request that fails
   or is refused leaves the finding as judged, and the review says why the test was not written.
   See [model-written checks](docs/repository-checks.md#model-written-checks).
-- The setup summary of `trestle init` shows the most a review can cost with answer retries and with
+- The setup summary of `yu init` shows the most a review can cost with answer retries and with
   its specialist reviews, not only the cost of the general review's two requests.
 - The review context budget is in tokens. Every model request has a ceiling of 100,000 input
   tokens, or half the window of a model with a window of 200,000 tokens or less, and input plus the
@@ -366,21 +371,21 @@ All notable changes to released versions of Open Trestle will be documented in t
   `buildscript-gradle.lockfile`, `gems.locked`, `gems.rb`, `*.deps.json` or
   `gradle/verification-metadata.xml`. Every file the dependency advisory check reads is a
   [protected file](docs/config.md#protected-files).
-- `trestle agent install` no longer replaces a `.new` file that is already beside a skill or
+- `yu agent install` no longer replaces a `.new` file that is already beside a skill or
   rule file with other content. It writes nothing and says which file to move. See
   [agent skill](docs/agent-skill.md).
 - SARIF output reports a group of merged findings once, under the group's category and severity,
   like the other formats. The other members' regions are `relatedLocations` and their rule IDs
-  are in `trestleMergedRuleIds`. See [SARIF output](docs/local-model-review.md#sarif-output).
-- Enter in an arrow-key menu of `trestle init` takes effect at once. It waited for the next key,
+  are in `yuMergedRuleIds`. See [SARIF output](docs/local-model-review.md#sarif-output).
+- Enter in an arrow-key menu of `yu init` takes effect at once. It waited for the next key,
   which then went to the following question.
-- The command that `trestle doctor` gives to set a spending limit names the provider with
+- The command that `yu doctor` gives to set a spending limit names the provider with
   `--provider` when the key's variable does not have a provider's usual name.
-- `trestle init` also looks for a llama.cpp server on port 9931, the server's current default, as
+- `yu init` also looks for a llama.cpp server on port 9931, the server's current default, as
   well as on 8080.
-- After "Change a setting", then "Provider and models", `trestle init` no longer says in advance
+- After "Change a setting", then "Provider and models", `yu init` no longer says in advance
   that reviews use the new setup. Once it is saved, it says whether they do, and when they do not,
-  which setup they still use, why, and the `trestle review --directory` command for the new one.
+  which setup they still use, why, and the `yu review --directory` command for the new one.
 - A review is no longer refused with `provider_request_rejected` when the checker model accepts
   structured output but not the review's output schema. A request rejected with HTTP 400 or 422
   is sent once more without `response_format`.
@@ -404,11 +409,11 @@ All notable changes to released versions of Open Trestle will be documented in t
   detected on the base commit too, and one that head no longer has is listed first as a check that
   did not run, with the file the change edited, added or deleted. It does not block the review. See
   [repository checks](docs/repository-checks.md#what-runs).
-- On Windows, the artifact and diagnostic stores of `trestled` open instead of refusing every
+- On Windows, the artifact and diagnostic stores of `wenming` open instead of refusing every
   folder. Like the other [protected files](docs/platforms.md#protected-files-on-windows), their
   folders and files are created so that only your account and the system's own accounts can
   access them, and an existing folder that gives another account access is refused.
-- On Windows, `trestled` starts and serves with its default configuration. Its state folder, run
+- On Windows, `wenming` starts and serves with its default configuration. Its state folder, run
   journal, audit ledger and webhook inbox are checked and created owner-only in the same way, and a
   state folder that another account can read is refused before anything is written to it. Review of
   a local Git repository and the GitHub source broker still run only on Linux. See
@@ -420,21 +425,21 @@ First pre-release, unsigned, for Linux and Windows (amd64).
 
 ### Added
 
-- `trestle init`, a guided setup for the repository you are in. It proposes the base and head
+- `yu init`, a guided setup for the repository you are in. It proposes the base and head
   commits, asks where the two models run (OpenRouter, Ollama Cloud, OpenCode Go, Ollama signed in
   to Ollama Cloud, or a model server on this machine), and shows its settings before it asks for
   consent. Menus work with the arrow keys, and `--no-input` runs from flags alone. See
   [getting started](docs/getting-started.md).
-- Re-running `trestle init` offers to review the latest change, re-run the checks, or change one
+- Re-running `yu init` offers to review the latest change, re-run the checks, or change one
   setting. A changed provider or model makes a new setup folder and keeps the old one. See
   [running it again](docs/getting-started.md#running-it-again).
-- API keys in an owner-only credential store, managed with `trestle keys list|set|remove`. Keys are
+- API keys in an owner-only credential store, managed with `yu keys list|set|remove`. Keys are
   typed hidden or piped, and OpenRouter keys are checked before they are saved. See
   [API keys](docs/keys.md).
-- `trestle doctor` checks the install, the repository, the setup, the keys and the sandbox and
-  prints the command that fixes each problem. `trestle status` and the home screen (`trestle` on a
-  terminal) show the same state as a card. See [commands](docs/commands.md#trestle-doctor).
-- `trestle review` reviews the latest change, `HEAD` against its merge base with the default
+- `yu doctor` checks the install, the repository, the setup, the keys and the sandbox and
+  prints the command that fixes each problem. `yu status` and the home screen (`yu` on a
+  terminal) show the same state as a card. See [commands](docs/commands.md#yu-doctor).
+- `yu review` reviews the latest change, `HEAD` against its merge base with the default
   branch, in one step. `--base` and `--head` pick other commits. See
   [getting started](docs/getting-started.md#running-it-again).
 - Two-model review: a finder proposes problems and a separate checker verifies each one, with one
@@ -454,21 +459,21 @@ First pre-release, unsigned, for Linux and Windows (amd64).
 - Deterministic notes with no model call: pattern hygiene (anti-patterns, lint suppressions,
   absolute rules added to agent files), missing verification, style recommendations and token
   use. See [pattern hygiene](docs/local-model-review.md#pattern-hygiene).
-- `trestle index build|status|query`, a repository index of every file with its role and the
+- `yu index build|status|query`, a repository index of every file with its role and the
   definitions, references, imports and tests found in it. See
   [repository index](docs/repository-index.md).
 - Syntax analysis for Go, Java, JavaScript, TypeScript, TSX, Python, C, C++, C#, Rust, Swift, PHP,
   Ruby and HTML. See [syntax analysis](docs/syntax-analysis.md).
-- `trestle profile` reports a repository's languages, test frameworks and the checks its CI
+- `yu profile` reports a repository's languages, test frameworks and the checks its CI
   enforces.
-- Repository checks, off by default and enabled per repository with consent (`trestle checks`).
+- Repository checks, off by default and enabled per repository with consent (`yu checks`).
   A review runs the repository's own tests and linters for the changed area on base and head
   before any model call: Go, Node, pytest, unittest, Cargo, and `staticcheck`, `golangci-lint`,
   `ruff`, `flake8`, `mypy` and `cargo clippy`. A test that passes on base and fails on head is a
   check regression and blocks the review. See [repository checks](docs/repository-checks.md).
 - A check sandbox with no network: unprivileged namespaces with a seccomp filter on Linux, and an
   AppContainer in a job object on Windows. It never falls back to running unconfined.
-- Specialist reviews. `trestle profiles list` shows the nine packaged profiles, `--profile` runs
+- Specialist reviews. `yu profiles list` shows the nine packaged profiles, `--profile` runs
   one, and `--specialists auto|none|ID,...` runs a set after the general review. New setups use
   `auto`, and members run up to three at a time on remote routes. See
   [agent profiles](docs/agent-profiles.md).
@@ -476,25 +481,25 @@ First pre-release, unsigned, for Linux and Windows (amd64).
   servers on this machine (llama.cpp, vLLM, LM Studio, Ollama). OpenRouter setup is filled in from
   its public API and requires zero data retention unless you turn that off. See
   [remote model review](docs/remote-model-review.md).
-- Spending limits per API key, a local usage ledger, and `trestle usage`. A limit has an amount, a
+- Spending limits per API key, a local usage ledger, and `yu usage`. A limit has an amount, a
   weekly, monthly or yearly period and alert percentages, and a key at its limit refuses the
   review. Figures are an upper-bound estimate, not a bill. See
   [spending limits](docs/spending-limits.md).
 - Secret scanning of everything before it leaves the machine, with a pinned scan helper prepared
   on first use. `--egress local-only` keeps source on this machine. See [privacy](docs/privacy.md).
-- `trestle review --stop-on-stdin-close`, so a program that starts a review can cancel it by
+- `yu review --stop-on-stdin-close`, so a program that starts a review can cancel it by
   closing its input.
 - One-line install scripts for Linux amd64 and Windows amd64 that verify the download against
   `SHA256SUMS` and can remove what they installed. A tagged release builds the archives and
   publishes a GitHub release. See [install](docs/install.md).
-- `trestle update` for the packaged Linux amd64 install, a once-a-day update notice that
-  `OPEN_TRESTLE_UPDATE_CHECK=off` turns off, and `trestle build-info`. In a script-installed
-  copy, `trestle update` prints the install command to run again. See [updates](docs/updates.md).
+- `yu update` for the packaged Linux amd64 install, a once-a-day update notice that
+  `DA_YU_UPDATE_CHECK=off` turns off, and `yu build-info`. In a script-installed
+  copy, `yu update` prints the install command to run again. See [updates](docs/updates.md).
 - A VS Code extension with **Review Current Branch**, **Clear Findings** and **Set Up Repository**.
   It shows findings in the Problems panel and is built locally. See [VS Code](docs/vscode.md).
 - A GitHub Actions example that uploads SARIF, posts inline comments and writes a job summary. See
   [GitHub pull request review](docs/github-pr-review.md).
-- `trestled`, a review daemon for GitHub webhooks with an HTTP API, durable local state and
+- `wenming`, a review daemon for GitHub webhooks with an HTTP API, durable local state and
   workers, and MCP, LSP and web console surfaces to inspect its runs. These are frozen, with no
   new work planned, and may be removed. See [daemon API](docs/daemon-api.md).
 - A static-debug quality evaluation and a pending 37-case corpus for the model reviewer, whose
@@ -514,7 +519,7 @@ First pre-release, unsigned, for Linux and Windows (amd64).
 - Source is secret-scanned before it is sent to a remote model, and keys are read only when a
   request is made.
 - Repository checks run only with your consent, in a sandbox without network access.
-- Open Trestle's instructions travel in the system channel only, and repository text is treated as
+- Da Yu's instructions travel in the system channel only, and repository text is treated as
   data. Instruction files are read from the base tree and used only when the head copy is
   identical. See [prompt-injection boundary](docs/prompt-injection-boundary.md).
 - Model-written text is escaped in Markdown output and cannot open links, HTML or mentions.

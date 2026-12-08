@@ -12,14 +12,14 @@ import (
 	"sort"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/diagnostics"
-	analysishandler "github.com/georgejieh/open-trestle/handlers/analysis"
-	changehandler "github.com/georgejieh/open-trestle/handlers/change"
-	modelhandler "github.com/georgejieh/open-trestle/handlers/model"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/internal/secretscan"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/diagnostics"
+	analysishandler "github.com/georgejieh/da-yu/handlers/analysis"
+	changehandler "github.com/georgejieh/da-yu/handlers/change"
+	modelhandler "github.com/georgejieh/da-yu/handlers/model"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/internal/secretscan"
 )
 
 const maximumReadinessBytes = 64 << 10
@@ -132,7 +132,7 @@ func deriveHandlerIdentity(reviewPolicy, publicationPolicy, contentScanner strin
 		ReviewPolicy      string `json:"review_policy"`
 		PublicationPolicy string `json:"publication_policy"`
 		ContentScanner    string `json:"content_scanner"`
-	}{"open-trestle/publication-readiness-handler", 6, reviewPolicy, publicationPolicy, contentScanner})
+	}{"da-yu/publication-readiness-handler", 6, reviewPolicy, publicationPolicy, contentScanner})
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:])
 }
@@ -206,7 +206,7 @@ func toWire(r Result) resultWire {
 		}
 		contentScan = encoded
 	}
-	return resultWire{Contract: "open-trestle/publication-readiness-result", SchemaVersion: 2, Identity: r.identity,
+	return resultWire{Contract: "da-yu/publication-readiness-result", SchemaVersion: 2, Identity: r.identity,
 		VerificationArtifactIdentity: r.verificationArtifactIdentity, VerificationResultIdentity: r.verificationResultIdentity,
 		PublicationPolicyIdentity: r.publicationPolicyIdentity, ReadinessIdentity: r.readinessIdentity, Status: r.status.String(),
 		Verified: r.verified, Rejected: r.rejected, Inconclusive: r.inconclusive, BelowThreshold: r.belowThreshold,

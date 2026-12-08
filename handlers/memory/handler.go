@@ -7,11 +7,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/controlplane"
-	changehandler "github.com/georgejieh/open-trestle/handlers/change"
-	memorycore "github.com/georgejieh/open-trestle/internal/memory"
-	"github.com/georgejieh/open-trestle/internal/memorycodec"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/controlplane"
+	changehandler "github.com/georgejieh/da-yu/handlers/change"
+	memorycore "github.com/georgejieh/da-yu/internal/memory"
+	"github.com/georgejieh/da-yu/internal/memorycodec"
 	"reflect"
 	"sort"
 	"strings"
@@ -68,7 +68,7 @@ func deriveHandlerIdentity(h *Handler) string {
 		Prefixes  []string `json:"prefixes"`
 		Queries   uint8    `json:"queries"`
 		Records   uint8    `json:"records"`
-	}{"open-trestle/memory-retrieval-handler", 1, h.retrieverIdentity, h.policyIdentity, h.actorID, h.pathPrefixes, h.queryLimit, h.totalLimit})
+	}{"da-yu/memory-retrieval-handler", 1, h.retrieverIdentity, h.policyIdentity, h.actorID, h.pathPrefixes, h.queryLimit, h.totalLimit})
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:])
 }

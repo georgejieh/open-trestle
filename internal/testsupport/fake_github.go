@@ -101,8 +101,8 @@ func GitHubReleaseJSON(tag string, draft, prerelease bool, assets []GitHubReleas
 	}
 	return map[string]any{
 		"tag_name": tag, "draft": draft, "prerelease": prerelease, "assets": listed,
-		"name": "Open Trestle " + tag, "body": "Release notes for " + tag + ".",
-		"html_url": "https://github.com/georgejieh/open-trestle/releases/tag/" + tag,
+		"name": "Da Yu " + tag, "body": "Release notes for " + tag + ".",
+		"html_url": "https://github.com/georgejieh/da-yu/releases/tag/" + tag,
 	}
 }
 

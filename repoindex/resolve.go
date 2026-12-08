@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // family groups languages whose files can refer to each other, with the

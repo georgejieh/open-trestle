@@ -62,7 +62,7 @@ func (r CompletedRouteAttemptRecord) DispatchResultIdentity() (string, error) {
 }
 
 func (r CompletedRouteAttemptRecord) deriveIdentity() string {
-	encoded, err := json.Marshal([]any{"open-trestle/completed-route-attempt", 1, r.authorization.Identity(), r.outcome.Identity(), r.reconciliation.Identity()})
+	encoded, err := json.Marshal([]any{"da-yu/completed-route-attempt", 1, r.authorization.Identity(), r.outcome.Identity(), r.reconciliation.Identity()})
 	if err != nil {
 		return ""
 	}
@@ -96,7 +96,7 @@ func EncodeCompletedRouteAttemptRecord(record CompletedRouteAttemptRecord) ([]by
 	if record.Validate() != nil {
 		return nil, ErrInvalidCompletedRouteAttemptRecord
 	}
-	encoded, err := json.Marshal(completedRouteAttemptWire{"open-trestle/completed-route-attempt", 1, record.Identity(), routeAuthorizationWireValue(record.Authorization()), routeOutcomeWireValue(record.Outcome()), routeReconciliationWireValue(record.Reconciliation())})
+	encoded, err := json.Marshal(completedRouteAttemptWire{"da-yu/completed-route-attempt", 1, record.Identity(), routeAuthorizationWireValue(record.Authorization()), routeOutcomeWireValue(record.Outcome()), routeReconciliationWireValue(record.Reconciliation())})
 	if err != nil || len(encoded) > maximumRouteRecordEncodingBytes {
 		return nil, ErrInvalidCompletedRouteAttemptRecord
 	}
@@ -110,7 +110,7 @@ func ParseCompletedRouteAttemptRecord(encoded []byte) (CompletedRouteAttemptReco
 		return fail()
 	}
 	var wire completedRouteAttemptWire
-	if decodeCanonicalRouteRecord(encoded, &wire) != nil || wire.Contract != "open-trestle/completed-route-attempt" || wire.SchemaVersion != 1 {
+	if decodeCanonicalRouteRecord(encoded, &wire) != nil || wire.Contract != "da-yu/completed-route-attempt" || wire.SchemaVersion != 1 {
 		return fail()
 	}
 	authorization, err := parseRouteAuthorizationWire(wire.Authorization)

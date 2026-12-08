@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:controlplane:task-completion-request:v1",
-  "title": "Open Trestle task completion request v1",
+  "$id": "urn:da-yu:schema:controlplane:task-completion-request:v1",
+  "title": "Da Yu task completion request v1",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -12,24 +12,24 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/task-completion-request"
+      "const": "da-yu/task-completion-request"
     },
     "schema_version": {
       "const": 1
     },
     "lease": {
-      "$ref": "urn:open-trestle:schema:controlplane:review-task-lease:v1"
+      "$ref": "urn:da-yu:schema:controlplane:review-task-lease:v1"
     },
     "completion": {
       "oneOf": [
         {
-          "$ref": "urn:open-trestle:schema:controlplane:review-task-completion:v1"
+          "$ref": "urn:da-yu:schema:controlplane:review-task-completion:v1"
         },
         {
-          "$ref": "urn:open-trestle:schema:controlplane:review-task-completion:v2"
+          "$ref": "urn:da-yu:schema:controlplane:review-task-completion:v2"
         },
         {
-          "$ref": "urn:open-trestle:schema:controlplane:review-task-completion:v3"
+          "$ref": "urn:da-yu:schema:controlplane:review-task-completion:v3"
         }
       ]
     }

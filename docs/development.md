@@ -1,10 +1,10 @@
 # Development standards
 
-This page describes the conventions for working on Open Trestle: which language each component uses, how to build and test, and how to handle commits and dependencies. Read it before your first change. [CONTRIBUTING.md](../CONTRIBUTING.md) covers the pull-request process.
+This page describes the conventions for working on Da Yu: which language each component uses, how to build and test, and how to handle commits and dependencies. Read it before your first change. [CONTRIBUTING.md](../CONTRIBUTING.md) covers the pull-request process.
 
 ## Language and module design
 
-Open Trestle uses a different language for each component where that fits best, not one language across the product.
+Da Yu uses a different language for each component where that fits best, not one language across the product.
 
 | Component | Preferred language | Reason |
 |---|---|---|
@@ -32,15 +32,15 @@ Every change includes focused tests for its behavior and its boundary conditions
 The root module declares Go 1.26.7 and a `toolchain go1.26.11` line, which CI pins with `GOTOOLCHAIN=go1.26.11`. Set `GOWORK=off` so that a local workspace file cannot change the build. From the repository root:
 
 ```sh
-GOWORK=off go build -o trestle ./cmd/trestle
-GOWORK=off go build -o trestled ./cmd/trestled
+GOWORK=off go build -o yu ./cmd/yu
+GOWORK=off go build -o wenming ./cmd/wenming
 GOWORK=off go test -p=1 -timeout=30m ./...
 GOWORK=off go vet ./...
 ```
 
 `go test -race -p=1 ./...` runs the race tests that CI also runs. The documentation tests are in `internal/config`. Run them with `go test ./internal/config/`. They include the protocol schema inventory described in [protocol contracts](protocol-contracts.md). The secret scanner is a separate module, so run `go test ./...` and `go vet ./...` in `workers/secret-scanner` with `GOWORK=off`.
 
-A plain `go build` pins no secret scan helper, so the program it makes refuses every review. To run a review from a working tree, build instead with `python3 tools/package_secret_scanner.py --development DIR` on Linux or Windows, then run `DIR/bin/trestle`. See [operations](operations.md#package-the-secret-scanner).
+A plain `go build` pins no secret scan helper, so the program it makes refuses every review. To run a review from a working tree, build instead with `python3 tools/package_secret_scanner.py --development DIR` on Linux or Windows, then run `DIR/bin/yu`. See [operations](operations.md#package-the-secret-scanner).
 
 The check sandbox and repository check tests run with `go test -count=1 -v -run='Escape|Sandbox' ./internal/checksandbox/` and `go test -count=1 -v -run='Toolchains|EndToEnd' ./internal/checksandbox/ ./internal/repochecks/`. The escape tests skip, with a reason, where the sandbox facility is missing. CI fails the job on a skip.
 
@@ -58,7 +58,7 @@ npm run dist:check --prefix web
 
 The syntax analyzer's WebAssembly modules in `internal/syntaxwasm/modules/` are committed, compressed and embedded. `go test ./internal/syntaxwasm` checks them against their manifest. To rebuild them, or to add a query pack for another language, see [syntax analysis](syntax-analysis.md).
 
-`web/dist/` is committed and embedded in `trestled`. If you change the console sources, rebuild it, because CI rebuilds it and fails when the committed copy differs. The same steps work for `extensions/vscode`, which also has an `npm run package` step.
+`web/dist/` is committed and embedded in `wenming`. If you change the console sources, rebuild it, because CI rebuilds it and fails when the committed copy differs. The same steps work for `extensions/vscode`, which also has an `npm run package` step.
 
 ## Commit discipline
 

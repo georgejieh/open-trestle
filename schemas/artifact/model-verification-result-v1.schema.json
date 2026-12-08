@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:artifact:model-verification-result:v1",
-  "title": "Open Trestle model verification result v1",
+  "$id": "urn:da-yu:schema:artifact:model-verification-result:v1",
+  "title": "Da Yu model verification result v1",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -22,7 +22,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/model-verification-result"
+      "const": "da-yu/model-verification-result"
     },
     "schema_version": {
       "enum": [
@@ -146,27 +146,27 @@
       "description": "The admitted verdicts, recorded as verification-batch v1, or v2 when a verdict or cited binding is on removed base lines.",
       "oneOf": [
         {
-          "$ref": "urn:open-trestle:schema:artifact:verification-batch:v1"
+          "$ref": "urn:da-yu:schema:artifact:verification-batch:v1"
         },
         {
-          "$ref": "urn:open-trestle:schema:artifact:verification-batch:v2"
+          "$ref": "urn:da-yu:schema:artifact:verification-batch:v2"
         }
       ]
     },
     "route_execution": {
-      "$ref": "urn:open-trestle:schema:artifact:route-execution-record:v1"
+      "$ref": "urn:da-yu:schema:artifact:route-execution-record:v1"
     },
     "verified_finding_set": {
       "description": "The promoted findings, recorded as verified-finding-set v1, v2 (categorized) or v3 (uncategorized, recording removed base lines).",
       "oneOf": [
         {
-          "$ref": "urn:open-trestle:schema:artifact:verified-finding-set:v1"
+          "$ref": "urn:da-yu:schema:artifact:verified-finding-set:v1"
         },
         {
-          "$ref": "urn:open-trestle:schema:artifact:verified-finding-set:v2"
+          "$ref": "urn:da-yu:schema:artifact:verified-finding-set:v2"
         },
         {
-          "$ref": "urn:open-trestle:schema:artifact:verified-finding-set:v3"
+          "$ref": "urn:da-yu:schema:artifact:verified-finding-set:v3"
         }
       ]
     }

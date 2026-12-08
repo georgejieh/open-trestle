@@ -1,5 +1,5 @@
 {
-  "contract": "open-trestle/local-git-model-review-result",
+  "contract": "da-yu/local-git-model-review-result",
   "schema_version": 6,
   "status": "findings",
   "ci_disposition": "blocked",
@@ -28,7 +28,7 @@
     }
   },
   "diagnostics": {
-    "contract": "open-trestle/review-diagnostic-set",
+    "contract": "da-yu/review-diagnostic-set",
     "schema_version": 9,
     "coverage": {
       "candidate_count": 1,

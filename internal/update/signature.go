@@ -18,7 +18,7 @@ import (
 // A release is signed with Ed25519 over a statement: canonical JSON naming
 // the archive, its SHA-256 and size, the version, the target and the release
 // tag, after a fixed domain prefix so the signature cannot be reused for any
-// other message. The signature file, open-trestle-linux-amd64.pyz.sig, is
+// other message. The signature file, da-yu-linux-amd64.pyz.sig, is
 // itself canonical JSON with one trailing newline: keys sorted, no spaces, as
 // Python's json.dumps(sort_keys=True, separators=(",", ":")) writes it. Every
 // field is ASCII from a closed alphabet, so Go and Python encode it alike.
@@ -28,7 +28,7 @@ const (
 	Target = "linux-amd64"
 	// ArchiveName is the packaged archive's file name; its SHA-256 sidecar
 	// and signature carry the same name with .sha256 and .sig appended.
-	ArchiveName = "open-trestle-linux-amd64.pyz"
+	ArchiveName = "da-yu-linux-amd64.pyz"
 	// SidecarName is the archive's SHA-256 sidecar.
 	SidecarName = ArchiveName + ".sha256"
 	// SignatureName is the archive's detached signature.
@@ -38,11 +38,11 @@ const (
 	// MaxSignatureBytes bounds a signature file.
 	MaxSignatureBytes = 4096
 	// StatementContract names the signed statement.
-	StatementContract = "open-trestle/release-statement"
+	StatementContract = "da-yu/release-statement"
 	// SignatureContract names the signature file.
-	SignatureContract = "open-trestle/release-signature"
+	SignatureContract = "da-yu/release-signature"
 
-	signatureDomain = "open-trestle-release-statement-v1\x00"
+	signatureDomain = "da-yu-release-statement-v1\x00"
 	maxPinnedKeys   = 16
 )
 

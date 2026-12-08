@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/fileauthority"
-	"github.com/georgejieh/open-trestle/internal/ownersonly/ownersonlytest"
+	"github.com/georgejieh/da-yu/internal/fileauthority"
+	"github.com/georgejieh/da-yu/internal/ownersonly/ownersonlytest"
 )
 
 func TestValidPathAcceptsOnlyCleanDriveLetterPaths(t *testing.T) {

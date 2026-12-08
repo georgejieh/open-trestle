@@ -4,8 +4,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/internal/pathglob"
-	"github.com/georgejieh/open-trestle/internal/yamlsubset"
+	"github.com/georgejieh/da-yu/internal/pathglob"
+	"github.com/georgejieh/da-yu/internal/yamlsubset"
 )
 
 // ruleFileGlobKeys are the front matter keys that hold the globs of a rule

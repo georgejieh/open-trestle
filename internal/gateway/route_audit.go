@@ -8,7 +8,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/da-yu/audit"
 )
 
 const maxRouteAuditAppendConflicts = 16

@@ -10,14 +10,14 @@ import (
 	"strings"
 	"time"
 
-	githubsource "github.com/georgejieh/open-trestle/adapters/scm/github"
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/controlplane"
-	publicationhandler "github.com/georgejieh/open-trestle/handlers/publication"
-	sourcehandler "github.com/georgejieh/open-trestle/handlers/source"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/webhook"
+	githubsource "github.com/georgejieh/da-yu/adapters/scm/github"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/controlplane"
+	publicationhandler "github.com/georgejieh/da-yu/handlers/publication"
+	sourcehandler "github.com/georgejieh/da-yu/handlers/source"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/webhook"
 )
 
 const DefaultGitHubPublisherID = "github-review"
@@ -254,7 +254,7 @@ func derivePreparedPlannerIdentity(p *PreparedPullRequestPlanner) string {
 		Classification string `json:"classification"`
 		Protection     string `json:"protection"`
 		Retention      int64  `json:"retention"`
-	}{"open-trestle/prepared-github-pull-request-planner", 2, p.base.Identity(), p.repositoryAuthority, p.publisherID, p.sourceAdapter.Identity(), p.classification.String(), p.protection.String(), p.retention.Milliseconds()})
+	}{"da-yu/prepared-github-pull-request-planner", 2, p.base.Identity(), p.repositoryAuthority, p.publisherID, p.sourceAdapter.Identity(), p.classification.String(), p.protection.String(), p.retention.Milliseconds()})
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:])
 }

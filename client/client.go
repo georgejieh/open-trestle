@@ -1,4 +1,4 @@
-// Package client provides a transport client for the Open Trestle review-run API.
+// Package client provides a transport client for the Da Yu review-run API.
 package client
 
 import (
@@ -16,12 +16,12 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/diagnostics"
-	"github.com/georgejieh/open-trestle/internal/apilimit"
-	"github.com/georgejieh/open-trestle/runtimeadmin"
-	"github.com/georgejieh/open-trestle/runtimecatalog"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/diagnostics"
+	"github.com/georgejieh/da-yu/internal/apilimit"
+	"github.com/georgejieh/da-yu/runtimeadmin"
+	"github.com/georgejieh/da-yu/runtimecatalog"
 )
 
 const (
@@ -34,11 +34,11 @@ const (
 
 var (
 	// ErrInvalidClient identifies unsafe endpoint, credential, or HTTP settings.
-	ErrInvalidClient = errors.New("invalid Open Trestle client")
+	ErrInvalidClient = errors.New("invalid Da Yu client")
 	// ErrInvalidResponse identifies malformed, excessive, or unexpected server output.
-	ErrInvalidResponse = errors.New("invalid Open Trestle API response")
+	ErrInvalidResponse = errors.New("invalid Da Yu API response")
 	// ErrRedirectRejected identifies a redirect that could disclose authority.
-	ErrRedirectRejected = errors.New("Open Trestle API redirect rejected")
+	ErrRedirectRejected = errors.New("Da Yu API redirect rejected")
 )
 
 // Client invokes the versioned review-run API without forwarding credentials across redirects.
@@ -196,13 +196,13 @@ func (c *Client) GetRuntimeStatus(ctx context.Context, tenantID, repositoryID st
 	}
 	request.Header.Set("Accept", "application/json")
 	request.Header.Set("Authorization", "Bearer "+c.credential)
-	request.Header.Set("User-Agent", "open-trestle-client/1")
+	request.Header.Set("User-Agent", "da-yu-client/1")
 	response, err := c.httpClient.Do(request)
 	if err != nil {
 		if errors.Is(err, ErrRedirectRejected) {
 			return runtimeadmin.Snapshot{}, ErrRedirectRejected
 		}
-		return runtimeadmin.Snapshot{}, fmt.Errorf("Open Trestle API request: %w", err)
+		return runtimeadmin.Snapshot{}, fmt.Errorf("Da Yu API request: %w", err)
 	}
 	defer response.Body.Close()
 	encoded, tooLarge, readErr := readClientBody(response.Body)
@@ -228,7 +228,7 @@ func (c *Client) GetRuntimeStatus(ctx context.Context, tenantID, repositoryID st
 	}
 	decoder := json.NewDecoder(bytes.NewReader(encoded))
 	decoder.DisallowUnknownFields()
-	if decoder.Decode(&envelope) != nil || decoder.Decode(&struct{}{}) != io.EOF || envelope.Contract != "open-trestle/runtime-status-response" || envelope.SchemaVersion != 1 || !validResponseValue(envelope.RequestID, 128) || len(envelope.Status) == 0 {
+	if decoder.Decode(&envelope) != nil || decoder.Decode(&struct{}{}) != io.EOF || envelope.Contract != "da-yu/runtime-status-response" || envelope.SchemaVersion != 1 || !validResponseValue(envelope.RequestID, 128) || len(envelope.Status) == 0 {
 		return runtimeadmin.Snapshot{}, ErrInvalidResponse
 	}
 	snapshot, err := runtimeadmin.DecodeSnapshot(envelope.Status)
@@ -268,7 +268,7 @@ func (c *Client) ClaimTask(ctx context.Context, scope audit.ReviewScope, taskKey
 	if controlplane.ValidateTaskKey(taskKey) != nil || controlplane.ValidateHandlerIdentity(handlerIdentity) != nil {
 		return controlplane.TaskLease{}, ErrInvalidClient
 	}
-	body, _ := json.Marshal(taskClaimRequest{Contract: "open-trestle/task-claim-request", SchemaVersion: 1, HandlerIdentity: handlerIdentity})
+	body, _ := json.Marshal(taskClaimRequest{Contract: "da-yu/task-claim-request", SchemaVersion: 1, HandlerIdentity: handlerIdentity})
 	return c.doLease(ctx, http.MethodPost, workerPath(scope, taskKey)+"/claim", body)
 }
 
@@ -300,7 +300,7 @@ func (c *Client) CompleteTask(ctx context.Context, scope audit.ReviewScope, leas
 	}
 	encodedLease, _ := controlplane.EncodeTaskLease(lease)
 	encodedCompletion, _ := controlplane.EncodeTaskCompletion(completion)
-	body, _ := json.Marshal(taskCompletionRequest{Contract: "open-trestle/task-completion-request", SchemaVersion: 1, Lease: encodedLease, Completion: encodedCompletion})
+	body, _ := json.Marshal(taskCompletionRequest{Contract: "da-yu/task-completion-request", SchemaVersion: 1, Lease: encodedLease, Completion: encodedCompletion})
 	return c.doReceipt(ctx, http.MethodPost, workerPath(scope, lease.TaskKey())+"/complete", body, http.StatusOK, scope)
 }
 
@@ -309,7 +309,7 @@ func (c *Client) ClaimTaskNotification(ctx context.Context, scope audit.ReviewSc
 	if scope.Validate() != nil || wait < 0 || wait > 10*time.Second || wait%time.Millisecond != 0 || leaseDuration < time.Second || leaseDuration > 24*time.Hour || leaseDuration%time.Millisecond != 0 {
 		return controlplane.TaskNotificationLease{}, false, ErrInvalidClient
 	}
-	body, _ := json.Marshal(taskNotificationClaimRequest{Contract: "open-trestle/task-notification-claim-request", SchemaVersion: 1, WaitMilliseconds: uint32(wait / time.Millisecond), LeaseDurationMilliseconds: uint32(leaseDuration / time.Millisecond)})
+	body, _ := json.Marshal(taskNotificationClaimRequest{Contract: "da-yu/task-notification-claim-request", SchemaVersion: 1, WaitMilliseconds: uint32(wait / time.Millisecond), LeaseDurationMilliseconds: uint32(leaseDuration / time.Millisecond)})
 	record, status, err := c.requestStatuses(ctx, http.MethodPost, runPath(scope)+"/worker/notifications/claim", body, http.StatusOK, http.StatusNoContent)
 	if err != nil {
 		return controlplane.TaskNotificationLease{}, false, err
@@ -413,7 +413,7 @@ func (c *Client) requestStatuses(ctx context.Context, method, path string, body 
 	}
 	request.Header.Set("Accept", "application/json")
 	request.Header.Set("Authorization", "Bearer "+c.credential)
-	request.Header.Set("User-Agent", "open-trestle-client/1")
+	request.Header.Set("User-Agent", "da-yu-client/1")
 	if body != nil {
 		request.Header.Set("Content-Type", "application/json")
 	}
@@ -422,7 +422,7 @@ func (c *Client) requestStatuses(ctx context.Context, method, path string, body 
 		if errors.Is(err, ErrRedirectRejected) {
 			return clientResponseRecord{}, 0, ErrRedirectRejected
 		}
-		return clientResponseRecord{}, 0, fmt.Errorf("Open Trestle API request: %w", err)
+		return clientResponseRecord{}, 0, fmt.Errorf("Da Yu API request: %w", err)
 	}
 	defer response.Body.Close()
 	if response.StatusCode == http.StatusNoContent {
@@ -469,12 +469,12 @@ func (c *Client) requestStatuses(ctx context.Context, method, path string, body 
 	}
 	return record, response.StatusCode, nil
 }
-func (c *Client) String() string   { return "Open Trestle client" }
+func (c *Client) String() string   { return "Da Yu client" }
 func (c *Client) GoString() string { return "client.Client{<redacted>}" }
 func (c *Client) Format(state fmt.State, verb rune) {
-	formatted := "Open Trestle client"
+	formatted := "Da Yu client"
 	if verb == 'q' {
-		formatted = `"Open Trestle client"`
+		formatted = `"Da Yu client"`
 	} else if verb == 'v' && state.Flag('#') {
 		formatted = "client.Client{<redacted>}"
 	}
@@ -513,9 +513,9 @@ func (e *APIError) Message() string {
 }
 func (e *APIError) Error() string {
 	if e == nil {
-		return "Open Trestle API error"
+		return "Da Yu API error"
 	}
-	return fmt.Sprintf("Open Trestle API error: status=%d code=%s request_id=%s", e.statusCode, e.code, e.requestID)
+	return fmt.Sprintf("Da Yu API error: status=%d code=%s request_id=%s", e.statusCode, e.code, e.requestID)
 }
 func (e *APIError) GoString() string { return "client.APIError{<redacted>}" }
 
@@ -544,7 +544,7 @@ func parseClientResponse(encoded []byte) (clientResponseRecord, error) {
 	if err := decoder.Decode(&struct{}{}); err != io.EOF {
 		return clientResponseRecord{}, ErrInvalidResponse
 	}
-	if record.Contract != "open-trestle/api-response" || record.SchemaVersion != 1 || !validResponseValue(record.RequestID, 128) {
+	if record.Contract != "da-yu/api-response" || record.SchemaVersion != 1 || !validResponseValue(record.RequestID, 128) {
 		return clientResponseRecord{}, ErrInvalidResponse
 	}
 	if record.Error != nil {

@@ -502,7 +502,7 @@ func deriveRecordIdentity(record Record) string {
 		Freshness       string   `json:"freshness"`
 		Confidence      uint16   `json:"confidence"`
 	}{
-		Contract: "open-trestle/memory-record", Version: 1,
+		Contract: "da-yu/memory-record", Version: 1,
 		Scope: record.scopeIdentity, Kind: record.kind.String(), Taint: record.taint.String(),
 		Path: record.path, Symbols: record.symbols,
 		TextDigest: hex.EncodeToString(textDigest[:]), TextBytes: len(record.text),

@@ -7,7 +7,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/internal/patternhygiene"
+	"github.com/georgejieh/da-yu/internal/patternhygiene"
 )
 
 // Stated intent and pattern hygiene are two optional objects of a version 9
@@ -479,7 +479,7 @@ func ContextStatedIntent(payload []byte) (StatedIntentSummary, error) {
 		return StatedIntentSummary{}, ErrInvalidContextPacketRequest
 	}
 	wire, err := decodeGenerationContextWire(payload)
-	if err != nil || wire.Contract != "open-trestle/review-context-packet" || !validStatedIntentWire(wire.StatedIntent) {
+	if err != nil || wire.Contract != "da-yu/review-context-packet" || !validStatedIntentWire(wire.StatedIntent) {
 		return StatedIntentSummary{}, ErrInvalidContextPacketRequest
 	}
 	if wire.StatedIntent == nil {
@@ -536,7 +536,7 @@ func ContextPatternHygieneSummary(payload []byte) (PatternHygieneSummary, error)
 		return PatternHygieneSummary{}, ErrInvalidContextPacketRequest
 	}
 	wire, err := decodeGenerationContextWire(payload)
-	if err != nil || wire.Contract != "open-trestle/review-context-packet" || !validPatternHygieneWire(wire.PatternHygiene, wire.Sources) {
+	if err != nil || wire.Contract != "da-yu/review-context-packet" || !validPatternHygieneWire(wire.PatternHygiene, wire.Sources) {
 		return PatternHygieneSummary{}, ErrInvalidContextPacketRequest
 	}
 	if wire.PatternHygiene == nil {

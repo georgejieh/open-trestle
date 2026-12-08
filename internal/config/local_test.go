@@ -3,7 +3,7 @@ package config
 import (
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/policy"
+	"github.com/georgejieh/da-yu/internal/policy"
 )
 
 func TestDefaultLocalRejectsEffectfulCapabilities(t *testing.T) {

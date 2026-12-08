@@ -25,8 +25,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/scm"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/scm"
 )
 
 const (
@@ -175,7 +175,7 @@ func SourceAdapterIdentity() (evidence.SourceAdapterIdentity, error) { return ad
 // BrokeredSourceAdapterIdentity identifies installation-broker source acquisition.
 func BrokeredSourceAdapterIdentity() (evidence.SourceAdapterIdentity, error) {
 	return evidence.NewSourceAdapterIdentity(
-		evidence.SourceAdapterKindGit, "open-trestle.github-rest-installation", "1.0.0",
+		evidence.SourceAdapterKindGit, "da-yu.github-rest-installation", "1.0.0",
 		[]evidence.SourceAdapterCapability{evidence.SourceCapabilityReadManifest, evidence.SourceCapabilityReadContent},
 	)
 }
@@ -195,7 +195,7 @@ func equalArchiveAuthorities(left, right []string) bool {
 func adapterIdentity() (evidence.SourceAdapterIdentity, error) {
 	return evidence.NewSourceAdapterIdentity(
 		evidence.SourceAdapterKindGit,
-		"open-trestle.github-rest",
+		"da-yu.github-rest",
 		"1.0.0",
 		[]evidence.SourceAdapterCapability{
 			evidence.SourceCapabilityReadManifest,

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/memory"
+	"github.com/georgejieh/da-yu/internal/memory"
 )
 
 func TestContextMemoryReferencesPreserveNative128ByteBoundary(t *testing.T) {

@@ -4,8 +4,8 @@ import (
 	"context"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/internal/secretscan"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/internal/secretscan"
 )
 
 // CleanPublicationScanner is deterministic test authority for content-free clean receipts.

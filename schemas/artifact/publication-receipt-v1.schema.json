@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:artifact:publication-receipt:v1",
-  "title": "Open Trestle publication receipt v1",
+  "$id": "urn:da-yu:schema:artifact:publication-receipt:v1",
+  "title": "Da Yu publication receipt v1",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -20,7 +20,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/publication-receipt"
+      "const": "da-yu/publication-receipt"
     },
     "schema_version": {
       "const": 1

@@ -111,7 +111,7 @@ func (s *AppSigner) sign(ctx context.Context, at time.Time) (Token, error) {
 		if getenv == nil {
 			err = ErrBrokerDenied
 		} else {
-			raw := getenv("OPEN_TRESTLE_GITHUB_APP_PRIVATE_KEY")
+			raw := getenv("DA_YU_GITHUB_APP_PRIVATE_KEY")
 			getenv = nil
 			if len(raw) == 0 || len(raw) > maximumAppPrivateKeyBytes {
 				err = ErrBrokerDenied

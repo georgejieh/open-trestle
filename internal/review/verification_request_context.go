@@ -12,9 +12,9 @@ import (
 	"sort"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/memory"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/memory"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 var (
@@ -93,7 +93,7 @@ func newVerificationRequestContext(
 	// context_manifest and repository_checks are finder evidence and are not
 	// forwarded.
 	wire := verificationContextWire{
-		Contract: "open-trestle/verification-context-packet", SchemaVersion: modelVerificationContextVersion, Codebase: generationWire.Codebase,
+		Contract: "da-yu/verification-context-packet", SchemaVersion: modelVerificationContextVersion, Codebase: generationWire.Codebase,
 		GenerationContextIdentity: generationContextIdentity, ReviewScopeIdentity: reviewScopeIdentity,
 		MemoryScopeIdentity: generationWire.MemoryScopeIdentity, SnapshotIdentity: snapshot.Identity(),
 		Task: "candidate_verification", OutputSchemaIdentity: ModelVerificationBatchSchemaIdentity,
@@ -337,7 +337,7 @@ func decodeVerificationContextWire(payload []byte) (verificationContextWire, err
 		return verificationContextWire{}, ErrInvalidVerificationRequestContext
 	}
 	canonical, err := json.Marshal(wire)
-	if err != nil || !bytes.Equal(canonical, payload) || wire.Contract != "open-trestle/verification-context-packet" || wire.SchemaVersion != modelVerificationContextVersion {
+	if err != nil || !bytes.Equal(canonical, payload) || wire.Contract != "da-yu/verification-context-packet" || wire.SchemaVersion != modelVerificationContextVersion {
 		return verificationContextWire{}, ErrInvalidVerificationRequestContext
 	}
 	return wire, nil

@@ -12,7 +12,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/internal/fileauthority"
+	"github.com/georgejieh/da-yu/internal/fileauthority"
 )
 
 // Fixed local compatibility policy. Older larger journals require offline review;

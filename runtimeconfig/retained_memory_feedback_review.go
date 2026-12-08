@@ -8,10 +8,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/agentprofile"
-	"github.com/georgejieh/open-trestle/diagnostics"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/fileauthority"
+	"github.com/georgejieh/da-yu/agentprofile"
+	"github.com/georgejieh/da-yu/diagnostics"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/fileauthority"
 )
 
 // LoadProtectedFeedbackReview checks the scope and canonical diagnostic lineage
@@ -90,7 +90,7 @@ func LoadProtectedFeedbackReview(ctx context.Context, path, tenant, repositoryID
 		Comprehensive       bool            `json:"comprehensive_clearance"`
 		Diagnostics         json.RawMessage `json:"diagnostics"`
 	}
-	if json.Unmarshal(encoded, &wire) != nil || wire.Contract != "open-trestle/local-git-model-review-result" || !feedbackReviewVersion(wire.Version, guided, styled, counted) || !validFeedbackStyleAdvice(encoded, styled) || wire.RunStatus != "succeeded" || wire.Comprehensive || wire.Repository != repository.Identity() || wire.Policy != policy.Identity() {
+	if json.Unmarshal(encoded, &wire) != nil || wire.Contract != "da-yu/local-git-model-review-result" || !feedbackReviewVersion(wire.Version, guided, styled, counted) || !validFeedbackStyleAdvice(encoded, styled) || wire.RunStatus != "succeeded" || wire.Comprehensive || wire.Repository != repository.Identity() || wire.Policy != policy.Identity() {
 		return fail()
 	}
 	if wire.Status != "findings" && wire.Status != "incomplete" && wire.Status != "no_candidates" {

@@ -1,11 +1,11 @@
 // Package repoconfig reads a repository's committed review configuration,
-// .trestle/config.yaml, into a closed set of settings with bounds checked.
+// .da-yu/config.yaml, into a closed set of settings with bounds checked.
 package repoconfig
 
 import (
 	"fmt"
 
-	"github.com/georgejieh/open-trestle/internal/pathglob"
+	"github.com/georgejieh/da-yu/internal/pathglob"
 )
 
 // Limits of schema version 1.

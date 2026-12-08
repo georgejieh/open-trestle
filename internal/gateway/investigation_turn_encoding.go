@@ -10,7 +10,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 const maximumInvestigationTurnEncodingBytes = 24 << 20
@@ -626,7 +626,7 @@ func investigationTurnWireValue(record InvestigationTurnRecord) investigationTur
 	}
 	return investigationTurnWire{
 		ActualCostMicroUSD: actual.TotalCostMicroUSD(), Authorization: routeAuthorizationWireValue(record.authorization),
-		Contract: "open-trestle/investigation-turn", DeadlineMilliseconds: record.deadlineMillis, DeclaredInputTokens: record.declaredInput,
+		Contract: "da-yu/investigation-turn", DeadlineMilliseconds: record.deadlineMillis, DeclaredInputTokens: record.declaredInput,
 		Dispatch: investigationTurnDispatchWire{
 			AuthorizationIdentity: dispatch.AuthorizationIdentity(), Failure: dispatch.Failure().String(), Identity: dispatch.Identity(), ReplaySafety: dispatch.ReplaySafety().String(),
 			Response: investigationTurnResponseValue(dispatch.Response()), RetryAfterMilliseconds: dispatch.RetryAfterMilliseconds(), Status: dispatch.Status().String(), Usage: investigationTurnUsageValue(dispatch.Usage()),
@@ -930,7 +930,7 @@ func parseInvestigationTurnDispatch(wire investigationTurnDispatchWire) (RouteDi
 }
 
 func parseInvestigationTurnWire(wire investigationTurnWire) (InvestigationTurnRecord, error) {
-	if wire.Contract != "open-trestle/investigation-turn" || wire.SchemaVersion != 1 {
+	if wire.Contract != "da-yu/investigation-turn" || wire.SchemaVersion != 1 {
 		return InvestigationTurnRecord{}, errInvestigationTurnEncoding
 	}
 	var role InvestigationTurnRole

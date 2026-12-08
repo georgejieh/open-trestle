@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 // InvestigationTurnRecord is readback of one complete owner-dispatched turn.
@@ -119,7 +119,7 @@ func (r InvestigationTurnRecord) Validate() error {
 // response_format bytes as a 28th.
 func (r InvestigationTurnRecord) deriveIdentity() string {
 	preimage := []any{
-		"open-trestle/investigation-turn", 1,
+		"da-yu/investigation-turn", 1,
 		r.ownerIdentity, r.sessionIdentity, r.policyIdentity, r.scopeIdentity,
 		r.ordinal, r.role.String(), r.previous,
 		r.deadlineMillis, r.startedMillis, r.finishedMillis,

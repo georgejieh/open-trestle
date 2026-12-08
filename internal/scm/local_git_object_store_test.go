@@ -20,7 +20,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 func TestLocalGitObjectStoreReadsVerifiedObjects(t *testing.T) {
@@ -208,7 +208,7 @@ func TestLocalGitObjectStoreRejectsNonregularAndEscapingObjects(t *testing.T) {
 }
 
 func TestLocalGitObjectStoreRejectsFIFOWithoutBlocking(t *testing.T) {
-	if rootPath := os.Getenv("OPEN_TRESTLE_FIFO_ROOT"); rootPath != "" {
+	if rootPath := os.Getenv("DA_YU_FIFO_ROOT"); rootPath != "" {
 		root, err := os.OpenRoot(rootPath)
 		if err != nil {
 			t.Fatalf("OpenRoot() error = %v", err)
@@ -243,7 +243,7 @@ func TestLocalGitObjectStoreRejectsFIFOWithoutBlocking(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	command := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestLocalGitObjectStoreRejectsFIFOWithoutBlocking$")
-	command.Env = append(os.Environ(), "OPEN_TRESTLE_FIFO_ROOT="+directory)
+	command.Env = append(os.Environ(), "DA_YU_FIFO_ROOT="+directory)
 	output, err := command.CombinedOutput()
 	if ctx.Err() != nil {
 		t.Fatalf("FIFO read blocked: %v: %s", ctx.Err(), output)

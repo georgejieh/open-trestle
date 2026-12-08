@@ -96,9 +96,9 @@ class LocalAlphaSystemTest(unittest.TestCase):
                 {"kind": "inspect_deterministic", "identity": "c" * 64},
             ],
         }
-        configuration_identity = local_alpha_system._runtime_digest(configuration, b"open-trestle/runtime-configuration/v1\0")
-        unsigned = {"contract": "open-trestle/runtime-status", "schema_version": 1, "identity": "", "configuration_identity": configuration_identity, "tenant_id": "tenant-a", "repository_id": "repository-a", "observed_at": observed_at, "ready": True, "configuration": configuration, "components": [{"name": "local_workers", "state": "ready"}, {"name": "task_notifications", "state": "ready"}]}
-        return {**unsigned, "identity": local_alpha_system._runtime_digest(unsigned, b"open-trestle/runtime-status/v1\0")}
+        configuration_identity = local_alpha_system._runtime_digest(configuration, b"da-yu/runtime-configuration/v1\0")
+        unsigned = {"contract": "da-yu/runtime-status", "schema_version": 1, "identity": "", "configuration_identity": configuration_identity, "tenant_id": "tenant-a", "repository_id": "repository-a", "observed_at": observed_at, "ready": True, "configuration": configuration, "components": [{"name": "local_workers", "state": "ready"}, {"name": "task_notifications", "state": "ready"}]}
+        return {**unsigned, "identity": local_alpha_system._runtime_digest(unsigned, b"da-yu/runtime-status/v1\0")}
 
     def browser_record(self, root: Path, phase: str, expected: dict):
         prefix = phase.replace("_", "-")
@@ -126,12 +126,12 @@ class LocalAlphaSystemTest(unittest.TestCase):
             "endpoint": "/api/v1/tenants/tenant-a/repositories/repository-a/runtime",
             "displayed_received_at_milliseconds": base_milliseconds + 10,
             "post_capture_received_at_milliseconds": base_milliseconds + 110,
-            "displayed": {"contract": "open-trestle/runtime-status-response", "schema_version": 1, "request_id": f"{phase}-displayed", "status": displayed},
-            "post_capture": {"contract": "open-trestle/runtime-status-response", "schema_version": 1, "request_id": f"{phase}-post", "status": post},
+            "displayed": {"contract": "da-yu/runtime-status-response", "schema_version": 1, "request_id": f"{phase}-displayed", "status": displayed},
+            "post_capture": {"contract": "da-yu/runtime-status-response", "schema_version": 1, "request_id": f"{phase}-post", "status": post},
             "dom": {"status_identity": displayed["identity"], "configuration_identity": displayed["configuration_identity"], "observed_at": displayed["observed_at"], "ready": displayed["ready"], "configuration": displayed["configuration"], "components": displayed["components"]},
             "runtime_screenshot_sha256": next(capture["sha256"] for capture in captures if capture["view"] == "runtime"),
         }
-        raw = {"contract": "open-trestle/daemon-console-visual-receipt", "schema_version": 3, "phase": phase, **expected, "runtime": runtime, "reduced_motion": True, "horizontal_overflow": False, "keyboard_focus_visible": True, "evidence_disclosure_focus_visible": True, "focus_order_steps": 1, "unexpected_egress": 0, "console_errors": 0, "tap_targets_minimum": 44, "captures": captures}
+        raw = {"contract": "da-yu/daemon-console-visual-receipt", "schema_version": 3, "phase": phase, **expected, "runtime": runtime, "reduced_motion": True, "horizontal_overflow": False, "keyboard_focus_visible": True, "evidence_disclosure_focus_visible": True, "focus_order_steps": 1, "unexpected_egress": 0, "console_errors": 0, "tap_targets_minimum": 44, "captures": captures}
         receipt = phase_root / "receipt.json"
         receipt.write_text(json.dumps(raw) + "\n")
         return {**raw, "receipt": str(receipt.relative_to(root)), "receipt_sha256": hashlib.sha256(receipt.read_bytes()).hexdigest()}
@@ -1041,9 +1041,9 @@ class LocalAlphaSystemTest(unittest.TestCase):
 
     def test_runtime_identity_validator_matches_go_golden(self):
         status = self.runtime_status("2026-10-03T05:00:00Z")
-        self.assertEqual(status["configuration_identity"], "f89cbad323eb45449637dd40eba77f7eb63a987754270b85c2f9ec2db5c9be98")
-        self.assertEqual(status["identity"], "7140112d9eee5bd9287fe98dc1a2985e79ebf4c00baf33975504c8691830c576")
-        envelope = {"contract": "open-trestle/runtime-status-response", "schema_version": 1, "request_id": "go-golden", "status": status}
+        self.assertEqual(status["configuration_identity"], "f5c582f1c537a565a18c40d8885be825c7208f5612d3a2c6b86a0d265968cbd3")
+        self.assertEqual(status["identity"], "cc01ce3a04bc8814b35ec96c2188d0351bc4624591644c88f8103774d3cbf33e")
+        envelope = {"contract": "da-yu/runtime-status-response", "schema_version": 1, "request_id": "go-golden", "status": status}
         parsed = local_alpha_system._runtime_envelope(envelope, {"tenant": "tenant-a", "repository": "repository-a"})
         self.assertEqual(parsed["identity"], status["identity"])
 
@@ -1054,13 +1054,13 @@ class LocalAlphaSystemTest(unittest.TestCase):
             {"identity": handler["identity"], "kind": handler["kind"]}
             for handler in status["configuration"]["handlers"]
         ]
-        envelope = {"contract": "open-trestle/runtime-status-response", "schema_version": 1, "request_id": "reordered", "status": status}
+        envelope = {"contract": "da-yu/runtime-status-response", "schema_version": 1, "request_id": "reordered", "status": status}
         parsed = local_alpha_system._runtime_envelope(envelope, {"tenant": "tenant-a", "repository": "repository-a"})
         self.assertEqual(parsed["identity"], status["identity"])
 
     def test_runtime_identity_validator_normalizes_go_null_handlers(self):
-        status = json.loads('{"contract":"open-trestle/runtime-status","schema_version":1,"identity":"8e915eaca0878ba00b7acc3c2ed907333b13e1ff1b825f60c43b8ab0832dd931","configuration_identity":"26ab6e2eb1f2b47d3c8e7f6b8eacb65c76d3594a223a7c9c73ac23f8b08b2d5a","tenant_id":"tenant-a","repository_id":"repository-a","observed_at":"2026-10-03T05:00:00Z","ready":true,"configuration":{"tenant_id":"tenant-a","repository_ids":["repository-a"],"metadata_backend":"local","artifact_backend":"local","artifact_protection":"process_private","notification_backend":"process_local","rate_limit_backend":"process_local","review_mode":"disabled","webhook_ingress":false,"local_workers":false,"publication_enabled":false,"publication_fence_verified":false,"route_count":0,"handlers":null},"components":[]}')
-        envelope = {"contract": "open-trestle/runtime-status-response", "schema_version": 1, "request_id": "go-empty-golden", "status": status}
+        status = json.loads('{"contract":"da-yu/runtime-status","schema_version":1,"identity":"0e91daa15fa1168a28672b5513676c909e45bdad24b763eef29b025525df3b7d","configuration_identity":"033b8c144f637795f4ce7055f7890674d0e1040d2cca890680d207393db61a2c","tenant_id":"tenant-a","repository_id":"repository-a","observed_at":"2026-10-03T05:00:00Z","ready":true,"configuration":{"tenant_id":"tenant-a","repository_ids":["repository-a"],"metadata_backend":"local","artifact_backend":"local","artifact_protection":"process_private","notification_backend":"process_local","rate_limit_backend":"process_local","review_mode":"disabled","webhook_ingress":false,"local_workers":false,"publication_enabled":false,"publication_fence_verified":false,"route_count":0,"handlers":null},"components":[]}')
+        envelope = {"contract": "da-yu/runtime-status-response", "schema_version": 1, "request_id": "go-empty-golden", "status": status}
         parsed = local_alpha_system._runtime_envelope(envelope, {"tenant": "tenant-a", "repository": "repository-a"})
         self.assertEqual(parsed["configuration"]["handlers"], [])
         self.assertEqual(parsed["identity"], status["identity"])

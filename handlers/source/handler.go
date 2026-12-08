@@ -13,11 +13,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/scm"
-	"github.com/georgejieh/open-trestle/internal/sourceoutput"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/scm"
+	"github.com/georgejieh/da-yu/internal/sourceoutput"
 )
 
 // Handler acquires one exact repository revision and persists protected source artifacts.
@@ -100,14 +100,14 @@ func deriveHandlerIdentity(adapter evidence.SourceAdapterIdentity, sourceRootIde
 			Contract              string `json:"contract"`
 			SchemaVersion         int    `json:"schema_version"`
 			SourceAdapterIdentity string `json:"source_adapter_identity"`
-		}{"open-trestle/source-acquisition-handler", 1, adapter.Identity()})
+		}{"da-yu/source-acquisition-handler", 1, adapter.Identity()})
 	} else {
 		encoded, err = json.Marshal(struct {
 			Contract              string `json:"contract"`
 			SchemaVersion         int    `json:"schema_version"`
 			SourceAdapterIdentity string `json:"source_adapter_identity"`
 			SourceRootIdentity    string `json:"source_root_identity"`
-		}{"open-trestle/source-acquisition-handler", 2, adapter.Identity(), sourceRootIdentity})
+		}{"da-yu/source-acquisition-handler", 2, adapter.Identity(), sourceRootIdentity})
 	}
 	if err != nil {
 		return ""

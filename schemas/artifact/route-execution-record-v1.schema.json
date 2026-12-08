@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:artifact:route-execution-record:v1",
-  "title": "Open Trestle route execution record v1",
+  "$id": "urn:da-yu:schema:artifact:route-execution-record:v1",
+  "title": "Da Yu route execution record v1",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -15,7 +15,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/route-execution-record"
+      "const": "da-yu/route-execution-record"
     },
     "schema_version": {
       "const": 1
@@ -28,7 +28,7 @@
       }
     },
     "authorization": {
-      "$ref": "urn:open-trestle:schema:artifact:route-attempt-authorization:v1"
+      "$ref": "urn:da-yu:schema:artifact:route-attempt-authorization:v1"
     },
     "outcome": {
       "type": "object",

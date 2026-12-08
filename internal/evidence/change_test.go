@@ -74,7 +74,7 @@ func TestChangeIdentityUsesVersionedCanonicalPreimage(t *testing.T) {
 	zetaFile, zetaMap := mustChangePair(t, "zeta.go")
 	change := mustChange(t, []FileChange{zetaFile, alphaFile}, []LineMap{zetaMap, alphaMap})
 	preimage := fmt.Sprintf(
-		`{"contract":"open-trestle/change","schema_version":1,"files":[{"path":"alpha.go","file_change_identity":"%s","line_map_identity":"%s"},{"path":"zeta.go","file_change_identity":"%s","line_map_identity":"%s"}]}`,
+		`{"contract":"da-yu/change","schema_version":1,"files":[{"path":"alpha.go","file_change_identity":"%s","line_map_identity":"%s"},{"path":"zeta.go","file_change_identity":"%s","line_map_identity":"%s"}]}`,
 		alphaFile.Identity(), alphaMap.Identity(), zetaFile.Identity(), zetaMap.Identity(),
 	)
 	digest := sha256.Sum256([]byte(preimage))

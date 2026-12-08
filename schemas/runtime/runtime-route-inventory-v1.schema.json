@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:runtime:route-inventory:v1",
-  "title": "Open Trestle Runtime Route Inventory",
+  "$id": "urn:da-yu:schema:runtime:route-inventory:v1",
+  "title": "Da Yu Runtime Route Inventory",
   "description": "Bounded operator-owned route registry and point-in-time operational observations.",
   "type": "object",
   "additionalProperties": false,

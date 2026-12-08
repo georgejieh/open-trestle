@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:review:model-candidate-batch:v1",
-  "title": "Open Trestle Model Candidate Batch v1",
+  "$id": "urn:da-yu:schema:review:model-candidate-batch:v1",
+  "title": "Da Yu Model Candidate Batch v1",
   "description": "Canonical syntax for untrusted model-proposed review candidates. Validation does not create a finding or prove factual support, range validity, evidence authority, or final severity.",
   "type": "object",
   "additionalProperties": false,

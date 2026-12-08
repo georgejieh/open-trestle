@@ -1,6 +1,6 @@
-# Open Trestle review
+# Da Yu review
 
-Open Trestle reviews code changes with models the user chose and prints the findings as a brief. Use it to check your own work.
+Da Yu reviews code changes with models the user chose and prints the findings as a brief. Use it to check your own work.
 
 ## When to run it
 
@@ -10,7 +10,7 @@ Run a review when you finish a task that changed files, and when the user asks f
 
 From the repository root:
 
-    trestle review --uncommitted --format brief
+    yu review --uncommitted --format brief
 
 The review sends the changes to the user's models. It takes a while and may cost money.
 
@@ -19,7 +19,7 @@ The review sends the changes to the user's models. It takes a while and may cost
 A completed review does not exit 0 unless the user's own exit policy says so.
 
 - 4: blocked. The brief lists confirmed findings, a proven test regression, or a refusal such as a spending limit.
-- 3: inconclusive. The brief lists low-severity findings, or the review could not cover everything, or it did not run because setup or an API key is missing. Read the output. If setup or a key is missing, tell the user to run `trestle init` or `trestle keys set NAME`. Do not set them up yourself.
+- 3: inconclusive. The brief lists low-severity findings, or the review could not cover everything, or it did not run because setup or an API key is missing. Read the output. If setup or a key is missing, tell the user to run `yu init` or `yu keys set NAME`. Do not set them up yourself.
 - 0: finished under the user's exit policy. The brief can still list findings.
 - 2 or 1: a usage error or a failed run. There is no brief. Report the message to the user.
 

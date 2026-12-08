@@ -2,7 +2,7 @@ package controlplane
 
 import (
 	"context"
-	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/da-yu/audit"
 	"strings"
 	"sync"
 	"testing"

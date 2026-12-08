@@ -2,7 +2,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { childEnvironment } from "./config";
 import { reviewArguments, startRun } from "./run";
-const fake = resolve("test/fixtures/fake-trestle.cjs");
+const fake = resolve("test/fixtures/fake-yu.cjs");
 function run(mode: string, args: readonly string[] = []) {
   const lines: string[] = [];
   const started = startRun({
@@ -33,15 +33,15 @@ describe("review runner", () => {
       PATH: process.env.PATH,
       HOME: "/home/operator",
       XDG_STATE_HOME: "/state",
-      OPEN_TRESTLE_PROVIDER_OPENROUTER: "provider-key",
-      OPEN_TRESTLE_API_TOKEN: "x".repeat(32),
+      DA_YU_PROVIDER_OPENROUTER: "provider-key",
+      DA_YU_API_TOKEN: "x".repeat(32),
       AWS_SECRET_ACCESS_KEY: "do-not-forward",
       OPENAI_API_KEY: "do-not-forward",
     });
     expect(env).toMatchObject({
       HOME: "/home/operator",
       XDG_STATE_HOME: "/state",
-      OPEN_TRESTLE_PROVIDER_OPENROUTER: "provider-key",
+      DA_YU_PROVIDER_OPENROUTER: "provider-key",
       NO_COLOR: "1",
     });
     const started = startRun({
@@ -54,8 +54,8 @@ describe("review runner", () => {
     const keys: string[] = JSON.parse(
       (await started.result).stdout,
     ).environment;
-    expect(keys).toContain("OPEN_TRESTLE_PROVIDER_OPENROUTER");
-    expect(keys).not.toContain("OPEN_TRESTLE_API_TOKEN");
+    expect(keys).toContain("DA_YU_PROVIDER_OPENROUTER");
+    expect(keys).not.toContain("DA_YU_API_TOKEN");
     expect(keys).not.toContain("AWS_SECRET_ACCESS_KEY");
     expect(keys).not.toContain("OPENAI_API_KEY");
   });
@@ -81,7 +81,7 @@ describe("review runner", () => {
   });
   it("reports a missing executable", async () => {
     const result = await startRun({
-      command: resolve("missing-trestle"),
+      command: resolve("missing-yu"),
       args: [],
       cwd: process.cwd(),
       env: childEnvironment(process.env),

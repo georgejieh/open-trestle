@@ -8,11 +8,11 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 var (
@@ -155,7 +155,7 @@ func deriveSanitizedDispatchProofIdentity(p SanitizedDispatchProof) string {
 		Scope    string `json:"scope"`
 		Request  string `json:"request"`
 		Receipt  string `json:"receipt"`
-	}{"open-trestle/sanitized-egress-dispatch-proof", 1, string(p.kind), p.reviewScopeIdentity, p.requestIdentity, p.receiptIdentity})
+	}{"da-yu/sanitized-egress-dispatch-proof", 1, string(p.kind), p.reviewScopeIdentity, p.requestIdentity, p.receiptIdentity})
 	if err != nil {
 		return ""
 	}
@@ -166,7 +166,7 @@ func deriveSanitizedDispatchProofIdentity(p SanitizedDispatchProof) string {
 			Proof      json.RawMessage `json:"proof"`
 			Tenant     string          `json:"tenant_id"`
 			Repository string          `json:"repository_id"`
-		}{"open-trestle/repository-sanitized-egress-dispatch-proof", 1, encoded, p.tenantID, p.repositoryID})
+		}{"da-yu/repository-sanitized-egress-dispatch-proof", 1, encoded, p.tenantID, p.repositoryID})
 		if err != nil {
 			return ""
 		}

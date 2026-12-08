@@ -1,4 +1,4 @@
-Open Trestle desktop app: third-party Rust crates
+Da Yu desktop app: third-party Rust crates
 
 The desktop app links the Rust crates listed below. Each section after the
 list holds the licence and notice files of the named crates, as their

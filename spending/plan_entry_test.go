@@ -16,16 +16,16 @@ func TestPlanEntryRecordsTokensWithoutCost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{"contract":"open-trestle/usage-ledger-entry","schema_version":1,"recorded_at":"2026-11-13T10:00:00Z","review_run_id":"local-plan","runtime_policy_identity":"` + testPolicy + `","keys":[],"models":["gpt-6-luna","gpt-6.1-sol"],"requests_sent":2,"usage_known":true,"cost_micro_usd":0,"cost":"settled_usage","price_basis":"chatgpt_plan","input_tokens":12000,"output_tokens":900}` + "\n"
+	want := `{"contract":"da-yu/usage-ledger-entry","schema_version":1,"recorded_at":"2026-11-13T10:00:00Z","review_run_id":"local-plan","runtime_policy_identity":"` + testPolicy + `","keys":[],"models":["gpt-6-luna","gpt-6.1-sol"],"requests_sent":2,"usage_known":true,"cost_micro_usd":0,"cost":"settled_usage","price_basis":"chatgpt_plan","input_tokens":12000,"output_tokens":900}` + "\n"
 	if string(encoded) != want {
 		t.Fatalf("plan entry encoding:\n%s\nwant\n%s", encoded, want)
 	}
-	validateSchema(t, "urn:open-trestle:schema:runtime:usage-ledger-entry:v1", encoded)
+	validateSchema(t, "urn:da-yu:schema:runtime:usage-ledger-entry:v1", encoded)
 	parsed, err := ParseEntry(encoded)
 	if err != nil || !parsed.Plan || parsed.InputTokens != 12_000 || parsed.OutputTokens != 900 || parsed.CostMicroUSD != 0 || len(parsed.Scopes) != 0 {
 		t.Fatalf("round trip: %v %+v", err, parsed)
 	}
-	key := mustScope(t, "openrouter", "OPEN_TRESTLE_PROVIDER_OPENROUTER")
+	key := mustScope(t, "openrouter", "DA_YU_PROVIDER_OPENROUTER")
 	for name, entry := range map[string]Entry{
 		"plan with cost":  func() Entry { e := testPlanEntry(t, "2026-11-13T10:00:00Z"); e.CostMicroUSD = 1; return e }(),
 		"plan with a key": func() Entry { e := testPlanEntry(t, "2026-11-13T10:00:00Z"); e.Scopes = []Scope{key}; return e }(),
@@ -57,11 +57,11 @@ func TestPlanEntryRecordsReasoningTokens(t *testing.T) {
 	if err != nil || !strings.HasSuffix(string(encoded), `"input_tokens":12000,"output_tokens":900,"reasoning_tokens":600}`+"\n") {
 		t.Fatalf("encoding %s, %v", encoded, err)
 	}
-	validateSchema(t, "urn:open-trestle:schema:runtime:usage-ledger-entry:v1", encoded)
+	validateSchema(t, "urn:da-yu:schema:runtime:usage-ledger-entry:v1", encoded)
 	if parsed, err := ParseEntry(encoded); err != nil || parsed.ReasoningTokens != 600 {
 		t.Fatalf("round trip: %v %+v", err, parsed)
 	}
-	key := mustScope(t, "openrouter", "OPEN_TRESTLE_PROVIDER_OPENROUTER")
+	key := mustScope(t, "openrouter", "DA_YU_PROVIDER_OPENROUTER")
 	keyed := testEntry(t, "2026-11-13T10:00:00Z", 10, true, key)
 	keyed.ReasoningTokens = 1
 	more := testPlanEntry(t, "2026-11-13T10:00:00Z")
@@ -76,7 +76,7 @@ func TestPlanEntryRecordsReasoningTokens(t *testing.T) {
 func TestPlanEntriesCountAgainstNoLimit(t *testing.T) {
 	store := testStore(t)
 	ctx := context.Background()
-	key := mustScope(t, "openrouter", "OPEN_TRESTLE_PROVIDER_OPENROUTER")
+	key := mustScope(t, "openrouter", "DA_YU_PROVIDER_OPENROUTER")
 	limit, err := NewLimit(key, PeriodMonth, 10_000, DefaultAlertPercents, utc(t, "2026-11-01T00:00:00Z"))
 	if err != nil {
 		t.Fatal(err)

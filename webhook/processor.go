@@ -9,9 +9,9 @@ import (
 	"reflect"
 	"sort"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
 	"time"
 )
 
@@ -266,7 +266,7 @@ func persistPreparedInputs(ctx context.Context, store artifact.Store, stored Sto
 
 // probeArtifactIdentity names no artifact; reading it only shows the store answers.
 var probeArtifactIdentity = func() string {
-	digest := sha256.Sum256([]byte("open-trestle/webhook-intake-probe"))
+	digest := sha256.Sum256([]byte("da-yu/webhook-intake-probe"))
 	return hex.EncodeToString(digest[:])
 }()
 

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 func TestNewRepositoryProfileBundleBindsAcceptedAuthorities(t *testing.T) {
@@ -35,7 +35,7 @@ func TestRepositoryProfileBundleIdentityUsesCanonicalPreimage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewRepositoryProfileBundle() error = %v", err)
 	}
-	preimage := fmt.Sprintf(`{"contract":"open-trestle/repository-profile-bundle","schema_version":1,"manifest_identity":"%s","repository_profile_identity":"%s","classification_receipt_identity":"%s","classification_summary_identity":"%s","classifier":"exact-path-and-nul-signals","classifier_version":"1"}`, authorities.manifest.Identity(), authorities.profile.Identity(), authorities.classification.Identity(), authorities.summary.Identity())
+	preimage := fmt.Sprintf(`{"contract":"da-yu/repository-profile-bundle","schema_version":1,"manifest_identity":"%s","repository_profile_identity":"%s","classification_receipt_identity":"%s","classification_summary_identity":"%s","classifier":"exact-path-and-nul-signals","classifier_version":"1"}`, authorities.manifest.Identity(), authorities.profile.Identity(), authorities.classification.Identity(), authorities.summary.Identity())
 	digest := sha256.Sum256([]byte(preimage))
 	if want := hex.EncodeToString(digest[:]); bundle.Identity() != want {
 		t.Fatalf("Identity() = %q, want SHA-256 of %s", bundle.Identity(), preimage)

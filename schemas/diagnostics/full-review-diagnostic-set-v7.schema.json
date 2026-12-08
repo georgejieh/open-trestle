@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:diagnostics:set:v7",
-  "title": "Open Trestle terminal full-review diagnostic set v7",
+  "$id": "urn:da-yu:schema:diagnostics:set:v7",
+  "title": "Da Yu terminal full-review diagnostic set v7",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -17,7 +17,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/review-diagnostic-set"
+      "const": "da-yu/review-diagnostic-set"
     },
     "schema_version": {
       "const": 7
@@ -59,18 +59,18 @@
       ]
     },
     "deterministic": {
-      "$ref": "urn:open-trestle:schema:diagnostics:set:v6"
+      "$ref": "urn:da-yu:schema:diagnostics:set:v6"
     },
     "verified": {
       "oneOf": [
         {
-          "$ref": "urn:open-trestle:schema:diagnostics:set:v5"
+          "$ref": "urn:da-yu:schema:diagnostics:set:v5"
         },
         {
-          "$ref": "urn:open-trestle:schema:diagnostics:set:v8"
+          "$ref": "urn:da-yu:schema:diagnostics:set:v8"
         },
         {
-          "$ref": "urn:open-trestle:schema:diagnostics:set:v9"
+          "$ref": "urn:da-yu:schema:diagnostics:set:v9"
         }
       ]
     },

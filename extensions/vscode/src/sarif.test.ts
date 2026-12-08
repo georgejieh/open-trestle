@@ -3,7 +3,7 @@ import { parseReview, SarifError, summary, untrustedWarning } from "./sarif";
 type Value = Record<string, unknown>;
 function result(overrides: Value = {}, uri = "src/a%20b.go"): Value {
   return {
-    ruleId: "open-trestle/correctness",
+    ruleId: "da-yu/correctness",
     level: "error",
     message: { text: "Division by zero: x can be 0" },
     locations: [
@@ -14,7 +14,7 @@ function result(overrides: Value = {}, uri = "src/a%20b.go"): Value {
         },
       },
     ],
-    properties: { trestleFixGuidance: "Check x first." },
+    properties: { yuFixGuidance: "Check x first." },
     ...overrides,
   };
 }
@@ -23,7 +23,7 @@ function log(results: Value[], invocation: Value = {}, version = "2.1.0") {
     version,
     runs: [
       {
-        tool: { driver: { name: "Open Trestle", rules: [] } },
+        tool: { driver: { name: "Da Yu", rules: [] } },
         invocations: [
           {
             executionSuccessful: true,
@@ -40,8 +40,8 @@ function log(results: Value[], invocation: Value = {}, version = "2.1.0") {
         ],
         results,
         properties: {
-          trestleModelReviewStatus: "findings",
-          trestleRevision: "0123456789abcdef0123",
+          yuModelReviewStatus: "findings",
+          yuRevision: "0123456789abcdef0123",
         },
       },
     ],
@@ -66,7 +66,7 @@ describe("SARIF reading", () => {
       startLine: 3,
       endLine: 5,
       level: "error",
-      ruleId: "open-trestle/correctness",
+      ruleId: "da-yu/correctness",
       message:
         "Division by zero: x can be 0\n\nFix (unverified model guidance): Check x first." +
         untrustedWarning,
@@ -78,7 +78,7 @@ describe("SARIF reading", () => {
       "Verified finding on removed base lines 4-6 of gone.go",
     ]);
     expect(summary(review)).toBe(
-      "Open Trestle: 3 findings in the review of commit 0123456789ab (findings). It describes the committed HEAD, not uncommitted edits, and is not a clearance.",
+      "Da Yu: 3 findings in the review of commit 0123456789ab (findings). It describes the committed HEAD, not uncommitted edits, and is not a clearance.",
     );
   });
   it("keeps a colon file name that Go writes with ./", () => {
@@ -155,7 +155,7 @@ describe("SARIF reading", () => {
       "oversized fix",
       log([
         result({
-          properties: { trestleFixGuidance: "x".repeat(16 * 1024 + 1) },
+          properties: { yuFixGuidance: "x".repeat(16 * 1024 + 1) },
         }),
       ]),
     ],
@@ -170,7 +170,7 @@ describe("SARIF reading", () => {
         runs: [{ results: [] }, { results: [] }],
       }),
     ],
-    ["not JSON", "trestle: error"],
+    ["not JSON", "yu: error"],
   ])("rejects %s", (_name, source) => {
     expect(() => parseReview(source)).toThrow(SarifError);
   });

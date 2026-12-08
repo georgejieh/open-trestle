@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 func TestAgentRuleFilesAreRepositoryContext(t *testing.T) {
@@ -369,18 +369,18 @@ func TestOversizedRuleFileIsNotRead(t *testing.T) {
 	}
 }
 
-// .trestle/review-instructions.md is supplied first, so it is the file that
+// .da-yu/review-instructions.md is supplied first, so it is the file that
 // keeps its bytes when the others fill the total.
 func TestReviewInstructionsAreSuppliedFirst(t *testing.T) {
 	big := []byte(strings.Repeat(strings.Repeat("x", 99)+"\n", 200))
 	base, head := instructionHead(map[string][]byte{
-		".claude/rules/a.md": big, ".cursor/rules/a.mdc": big, "AGENTS.md": big, ".trestle/review-instructions.md": big,
+		".claude/rules/a.md": big, ".cursor/rules/a.mdc": big, "AGENTS.md": big, ".da-yu/review-instructions.md": big,
 	})
 	result := assembleTextFallback(t, base, head)
 	if result.failure != 0 {
 		t.Fatalf("failure=%s", result.failure)
 	}
-	for name, want := range map[string]int{".trestle/review-instructions.md": 8100, "AGENTS.md": 8100, ".cursor/rules/a.mdc": 8100, ".claude/rules/a.md": 200} {
+	for name, want := range map[string]int{".da-yu/review-instructions.md": 8100, "AGENTS.md": 8100, ".cursor/rules/a.mdc": 8100, ".claude/rules/a.md": 200} {
 		if source, ok := result.sources[name+"|repository_context"]; !ok || source.SizeBytes() != want {
 			t.Fatalf("%s supplied=%t, want %d bytes", name, ok, want)
 		}
@@ -470,11 +470,11 @@ func TestExcludedChangedFileChoosesNothing(t *testing.T) {
 func TestFocusedPacketRebuildsTheReviewInstructions(t *testing.T) {
 	big := []byte(strings.Repeat(strings.Repeat("x", 99)+"\n", 200))
 	base, head := instructionHead(map[string][]byte{
-		".trestle/review-instructions.md": big,
-		"AGENTS.md":                       big,
-		"CLAUDE.md":                       big,
-		".cursor/rules/b.mdc":             []byte("---\nglobs: \"b.go\"\n---\nOnly b.go.\n"),
-		"b.go":                            []byte("package p\nfunc B() int{return 1}\n"),
+		".da-yu/review-instructions.md": big,
+		"AGENTS.md":                     big,
+		"CLAUDE.md":                     big,
+		".cursor/rules/b.mdc":           []byte("---\nglobs: \"b.go\"\n---\nOnly b.go.\n"),
+		"b.go":                          []byte("package p\nfunc B() int{return 1}\n"),
 	})
 	head["b.go"] = []byte("package p\nfunc B() int{return 2}\n")
 	instructions := []review.PathInstruction{{Paths: []string{"b.go"}, Text: strings.Repeat("p", 1000)}}

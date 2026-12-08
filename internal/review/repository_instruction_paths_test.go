@@ -9,11 +9,11 @@ import (
 func TestRepositoryInstructionPathsMatchFilesAndRuleFolders(t *testing.T) {
 	tree := []string{
 		"README.md", ".claude/rules/go.md", ".cursor/rules/b.mdc", ".cursor/rules/a.mdc", "GEMINI.md", "AGENTS.md",
-		".trestle/review-instructions.md", ".windsurfrules", ".cursorrules", "CLAUDE.md", ".github/copilot-instructions.md",
+		".da-yu/review-instructions.md", ".windsurfrules", ".cursorrules", "CLAUDE.md", ".github/copilot-instructions.md",
 		".clinerules/z.md", ".clinerules/a.md", "AGENTS.md",
 	}
 	want := []string{
-		".trestle/review-instructions.md", "AGENTS.md", "CLAUDE.md", ".github/copilot-instructions.md", "GEMINI.md", ".cursorrules", ".windsurfrules",
+		".da-yu/review-instructions.md", "AGENTS.md", "CLAUDE.md", ".github/copilot-instructions.md", "GEMINI.md", ".cursorrules", ".windsurfrules",
 		".clinerules/a.md", ".clinerules/z.md", ".cursor/rules/a.mdc", ".cursor/rules/b.mdc", ".claude/rules/go.md",
 	}
 	if got := RepositoryInstructionPaths(tree); !slices.Equal(got, want) {
@@ -44,7 +44,7 @@ func TestRepositoryInstructionPathsMatchFilesAndRuleFolders(t *testing.T) {
 }
 
 func TestDeclaredIntentPathsAreFixedAndDistinctFromInstructions(t *testing.T) {
-	want := []string{".trestle/scope.md", ".specify/memory/constitution.md", ".kiro/steering/product.md", "openspec/project.md",
+	want := []string{".da-yu/scope.md", ".specify/memory/constitution.md", ".kiro/steering/product.md", "openspec/project.md",
 		"agent-os/product/mission.md", ".taskmaster/docs/prd.txt", "memory-bank/projectbrief.md", "PRD.md", "docs/PRD.md", "docs/prd.md"}
 	got := DeclaredIntentPaths()
 	if !slices.Equal(got, want) || MaxDeclaredIntentDocuments != 3 {

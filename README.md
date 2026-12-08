@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="docs/assets/banner.svg" alt="Open Trestle: code review that tests a change before a model judges it" width="880">
+  <img src="docs/assets/banner.svg" alt="Da Yu: code review that tests a change before a model judges it" width="880">
 </p>
 
 <p align="center">
-  <a href="https://github.com/georgejieh/open-trestle/actions/workflows/verify-runtime.yml"><img src="https://github.com/georgejieh/open-trestle/actions/workflows/verify-runtime.yml/badge.svg?branch=main" alt="CI status"></a>
-  <a href="https://github.com/georgejieh/open-trestle/releases"><img src="https://img.shields.io/github/v/release/georgejieh/open-trestle?include_prereleases&sort=semver&label=release" alt="Latest release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/georgejieh/open-trestle" alt="License: Apache 2.0"></a>
-  <a href="go.mod"><img src="https://img.shields.io/github/go-mod/go-version/georgejieh/open-trestle" alt="Go version"></a>
+  <a href="https://github.com/georgejieh/da-yu/actions/workflows/verify-runtime.yml"><img src="https://github.com/georgejieh/da-yu/actions/workflows/verify-runtime.yml/badge.svg?branch=main" alt="CI status"></a>
+  <a href="https://github.com/georgejieh/da-yu/releases"><img src="https://img.shields.io/github/v/release/georgejieh/da-yu?include_prereleases&sort=semver&label=release" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/georgejieh/da-yu" alt="License: Apache 2.0"></a>
+  <a href="go.mod"><img src="https://img.shields.io/github/go-mod/go-version/georgejieh/da-yu" alt="Go version"></a>
   <a href="docs/platforms.md"><img src="https://img.shields.io/badge/platforms-Linux%20%7C%20Windows-22343b" alt="Platforms: Linux and Windows"></a>
 </p>
 
@@ -17,7 +17,7 @@
   <a href="docs/README.md"><img src="https://img.shields.io/badge/Docs-22343b?style=for-the-badge" alt="Documentation"></a>
 </p>
 
-Open Trestle is an open-source agent harness built for one job: reviewing
+Da Yu is an open-source agent harness built for one job: reviewing
 code. It is a complete runtime of its own, with its own repository index,
 sandbox, model routing, secret scanning and spending limits, and every part of
 it is tuned for review.
@@ -31,7 +31,7 @@ It runs in your terminal, in CI and in VS Code, with the model providers you
 choose, including models on your own hardware.
 
 <p align="center">
-  <img src="docs/assets/terminal.svg" alt="Abridged output of trestle review in a terminal: the stages it ran, two tests that regressed, and one confirmed problem with its file, line and suggested fix" width="880">
+  <img src="docs/assets/terminal.svg" alt="Abridged output of yu review in a terminal: the stages it ran, two tests that regressed, and one confirmed problem with its file, line and suggested fix" width="880">
 </p>
 
 ## Install
@@ -39,22 +39,22 @@ choose, including models on your own hardware.
 Linux (amd64):
 
 ```sh
-curl -fsSL https://georgejieh.dev/open-trestle/install.sh | bash
+curl -fsSL https://georgejieh.dev/da-yu/install.sh | bash
 ```
 
 Windows (amd64), in PowerShell:
 
 ```powershell
-irm https://georgejieh.dev/open-trestle/install.ps1 | iex
+irm https://georgejieh.dev/da-yu/install.ps1 | iex
 ```
 
 Then, in the Git repository you want reviewed, with your changes committed on
 a branch:
 
 ```sh
-trestle init      # guided setup: where the two models run, and an API key if needed
-trestle review    # review your branch against the default branch
-trestle           # the terminal app: setup, reviews and findings
+yu init      # guided setup: where the two models run, and an API key if needed
+yu review    # review your branch against the default branch
+yu           # the terminal app: setup, reviews and findings
 ```
 
 The current releases are unsigned pre-releases. [Install](docs/install.md)
@@ -68,7 +68,7 @@ to finish.
   <img src="docs/assets/review-flow.svg" alt="Five stages: index, scope and check are decided by code; find and verify are judged by models; only confirmed problems are reported" width="880">
 </p>
 
-1. **Index.** Open Trestle reads the repository: its symbols, who calls what,
+1. **Index.** Da Yu reads the repository: its symbols, who calls what,
    its tests and its CI configuration.
 2. **Scope.** It works out what the change touches and what depends on that
    code, and reads what the change says it is for.
@@ -93,13 +93,13 @@ second model should come from another family.
 | 📌 **Proof you can run** | With `--model-checks`, the verifier writes a test for a confirmed problem. It is kept only if it fails on your change and passes, or cannot be built, on the base commit. |
 | 🔌 **Your models** | OpenRouter, Ollama Cloud and OpenCode Go, or a local server: Ollama, llama.cpp, vLLM, LM Studio and other OpenAI-compatible servers. |
 | 🔒 **Private by default** | The source in every review request is scanned for secrets twice before it is sent. No telemetry. See [privacy](docs/privacy.md). |
-| 💸 **Spending limits** | Set a limit per API key. Open Trestle warns as you approach it and refuses a review once the recorded spend reaches it. The limit is best effort. See [spending limits](docs/spending-limits.md). |
+| 💸 **Spending limits** | Set a limit per API key. Da Yu warns as you approach it and refuses a review once the recorded spend reaches it. The limit is best effort. See [spending limits](docs/spending-limits.md). |
 | 📄 **Output for people and tools** | Text in the terminal, or JSON, SARIF and Markdown. See [review output](docs/local-model-review.md). |
 | 🧩 **Where you work** | The [terminal app](docs/terminal-app.md) and the [web UI](docs/web-ui.md) start reviews and show the findings with their code, and the [desktop app](docs/desktop-app.md) shows the web UI in its own window. [VS Code](docs/vscode.md) shows findings in the Problems panel, and the [GitHub Action](examples/github-actions/README.md) reviews each pull request. |
 
 ## Languages
 
-Open Trestle reads source at the level of its syntax tree for:
+Da Yu reads source at the level of its syntax tree for:
 
 `Go` `Python` `JavaScript` `TypeScript` `TSX` `Java` `C` `C++` `C#` `Rust` `Swift` `PHP` `Ruby` `HTML`
 
@@ -130,7 +130,7 @@ sqlfluff and tflint.
 
 ## Status
 
-Open Trestle is in pre-release on Linux and Windows (amd64). macOS builds but
+Da Yu is in pre-release on Linux and Windows (amd64). macOS builds but
 is not supported; see [platforms](docs/platforms.md).
 
 Not built yet:
@@ -150,7 +150,7 @@ The [roadmap](docs/roadmap.md) lists what is next, and the
 | [Getting started](docs/getting-started.md) | Setup and a first review |
 | [Commands](docs/commands.md) | Every command and flag |
 | [Review output](docs/local-model-review.md) | Results, ranking and specialists |
-| [Troubleshooting](docs/troubleshooting.md) | What each message means; start with `trestle doctor` |
+| [Troubleshooting](docs/troubleshooting.md) | What each message means; start with `yu doctor` |
 | [All pages](docs/README.md) | The full index, grouped by task |
 
 ## Contributing

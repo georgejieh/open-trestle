@@ -67,19 +67,19 @@ func wirePlan(plan Plan, withIdentity bool) planWire {
 	}
 	receipts := make([]checkReceiptWire, len(plan.receipts))
 	for i, receipt := range plan.receipts {
-		receipts[i] = checkReceiptWire{"open-trestle/setup-check-receipt", 1, receipt.identity, receipt.planIdentity, receipt.key, receipt.checkerIdentity, receipt.state, receipt.evidenceIdentity, receipt.recovery, receipt.checkedAt.Format(time.RFC3339Nano)}
+		receipts[i] = checkReceiptWire{"da-yu/setup-check-receipt", 1, receipt.identity, receipt.planIdentity, receipt.key, receipt.checkerIdentity, receipt.state, receipt.evidenceIdentity, receipt.recovery, receipt.checkedAt.Format(time.RFC3339Nano)}
 	}
 	identity := ""
 	if withIdentity {
 		identity = plan.identity
 	}
 	posture := plan.posture
-	return planWire{Contract: "open-trestle/setup-plan", SchemaVersion: 1, Identity: identity, PreviousIdentity: plan.previousIdentity, CheckerCatalogIdentity: plan.checkerCatalog.Identity(), CheckerAuthorities: plan.checkerCatalog.Authorities(), Revision: plan.revision, TenantID: plan.tenantID, RepositoryID: plan.repositoryID, RecoveryOwner: plan.recoveryOwner, Profile: plan.profile, Posture: postureWire{posture.metadata, posture.artifacts, posture.protection, posture.notifications, posture.inference, posture.egress, posture.integration, posture.maxModelRequestCostMicroUSD, posture.retentionDays, posture.providerFallback, posture.contentLogging, posture.publication, posture.dynamicValidation}, Requirements: requirements, Receipts: receipts, Status: plan.status, Ready: plan.ready, CreatedAt: plan.createdAt.Format(time.RFC3339Nano), UpdatedAt: plan.updatedAt.Format(time.RFC3339Nano)}
+	return planWire{Contract: "da-yu/setup-plan", SchemaVersion: 1, Identity: identity, PreviousIdentity: plan.previousIdentity, CheckerCatalogIdentity: plan.checkerCatalog.Identity(), CheckerAuthorities: plan.checkerCatalog.Authorities(), Revision: plan.revision, TenantID: plan.tenantID, RepositoryID: plan.repositoryID, RecoveryOwner: plan.recoveryOwner, Profile: plan.profile, Posture: postureWire{posture.metadata, posture.artifacts, posture.protection, posture.notifications, posture.inference, posture.egress, posture.integration, posture.maxModelRequestCostMicroUSD, posture.retentionDays, posture.providerFallback, posture.contentLogging, posture.publication, posture.dynamicValidation}, Requirements: requirements, Receipts: receipts, Status: plan.status, Ready: plan.ready, CreatedAt: plan.createdAt.Format(time.RFC3339Nano), UpdatedAt: plan.updatedAt.Format(time.RFC3339Nano)}
 }
 func planIdentity(plan Plan) string {
 	wire := wirePlan(plan, false)
 	encoded, _ := json.Marshal(wire)
-	sum := sha256.Sum256(append([]byte("open-trestle/setup-plan/v1\x00"), encoded...))
+	sum := sha256.Sum256(append([]byte("da-yu/setup-plan/v1\x00"), encoded...))
 	return hex.EncodeToString(sum[:])
 }
 
@@ -99,7 +99,7 @@ func DecodePlan(encoded []byte) (Plan, error) {
 	decoder := json.NewDecoder(bytes.NewReader(encoded))
 	decoder.DisallowUnknownFields()
 	var wire planWire
-	if decoder.Decode(&wire) != nil || decoder.Decode(&struct{}{}) != io.EOF || wire.Contract != "open-trestle/setup-plan" || wire.SchemaVersion != 1 {
+	if decoder.Decode(&wire) != nil || decoder.Decode(&struct{}{}) != io.EOF || wire.Contract != "da-yu/setup-plan" || wire.SchemaVersion != 1 {
 		return Plan{}, ErrInvalidPlan
 	}
 	created, err := time.Parse(time.RFC3339Nano, wire.CreatedAt)
@@ -128,7 +128,7 @@ func DecodePlan(encoded []byte) (Plan, error) {
 	receipts := make([]CheckReceipt, len(wire.Receipts))
 	for i, value := range wire.Receipts {
 		checked, parseErr := time.Parse(time.RFC3339Nano, value.CheckedAt)
-		if parseErr != nil || value.Contract != "open-trestle/setup-check-receipt" || value.SchemaVersion != 1 {
+		if parseErr != nil || value.Contract != "da-yu/setup-check-receipt" || value.SchemaVersion != 1 {
 			return Plan{}, ErrInvalidPlan
 		}
 		receipts[i] = CheckReceipt{identity: value.Identity, planIdentity: value.PlanIdentity, key: value.Key, checkerIdentity: value.CheckerIdentity, state: value.State, evidenceIdentity: value.EvidenceIdentity, recovery: value.Recovery, checkedAt: checked}

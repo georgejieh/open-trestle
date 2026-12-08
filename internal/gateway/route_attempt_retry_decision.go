@@ -142,7 +142,7 @@ func deriveRouteAttemptRetryDecisionIdentity(d RouteAttemptRetryDecision) string
 		Minimum       uint32 `json:"minimum"`
 		Maximum       uint32 `json:"maximum"`
 	}{
-		Contract: "open-trestle/route-attempt-retry-decision", Version: 1,
+		Contract: "da-yu/route-attempt-retry-decision", Version: 1,
 		Authorization: d.authorizationIdentity, Outcome: d.outcomeIdentity, Policy: d.retryPolicy.Identity(),
 		Request: d.requestIdentity, Record: d.routeRecordIdentity, RouteAttempt: d.routeAttemptOrdinal,
 		Failure: d.failure.String(), Safety: d.replaySafety.String(), RetryAfter: d.retryAfterMilliseconds,

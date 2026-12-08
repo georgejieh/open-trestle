@@ -4,13 +4,13 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 // OllamaSigninChatProfile is the single closed exception to "a loopback
 // endpoint serves only the local zone". It names a local Ollama daemon that
 // relays Ollama Cloud models with the operator's own `ollama signin` account:
-// Open Trestle talks only to the loopback daemon and sends no credential, but
+// Da Yu talks only to the loopback daemon and sends no credential, but
 // repository source leaves the machine. The route's zone is therefore
 // private_remote, so the sanitizer, secret scanner and remote budget apply
 // exactly as for any other remote route, and the local-only egress mode

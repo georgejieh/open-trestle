@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 const (
@@ -42,7 +42,7 @@ func TestSymbolIdentityUsesVersionedCanonicalPreimage(t *testing.T) {
 	sourceRange := mustAnalysisRange(t, "main.go", 2, 6)
 	symbol := mustSymbol(t, lineMap, LanguageGo, SymbolKindMethod, "example.Worker.Run", sourceRange)
 	preimage := fmt.Sprintf(
-		`{"contract":"open-trestle/symbol","schema_version":1,"line_map_identity":"%s","file_change_identity":"%s","path":"main.go","language":"go","kind":"method","qualified_name":"example.Worker.Run","start_line":2,"end_line":6}`,
+		`{"contract":"da-yu/symbol","schema_version":1,"line_map_identity":"%s","file_change_identity":"%s","path":"main.go","language":"go","kind":"method","qualified_name":"example.Worker.Run","start_line":2,"end_line":6}`,
 		lineMap.Identity(), lineMap.FileChangeIdentity(),
 	)
 	digest := sha256.Sum256([]byte(preimage))

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/checksandbox"
+	"github.com/georgejieh/da-yu/internal/checksandbox"
 )
 
 // userAdvisories is the user's advisory database folder, read before
@@ -36,7 +36,7 @@ func packageLock(version string) string {
 func endToEndAdvisories(t *testing.T, baseExtra map[string]string) Result {
 	t.Helper()
 	if userAdvisories == "" || !isFile(AdvisoryDatabaseFile(userAdvisories, "npm")) {
-		t.Skip("no npm advisory database here; run trestle checks advisories update in a checkout with a package-lock.json")
+		t.Skip("no npm advisory database here; run yu checks advisories update in a checkout with a package-lock.json")
 	}
 	machine := realHost()
 	machine.advisories = userAdvisories

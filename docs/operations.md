@@ -1,6 +1,6 @@
 # Operations and recovery
 
-This page is for operators who build, package, install and recover Open Trestle and who run the local daemon, `trestled`.
+This page is for operators who build, package, install and recover Da Yu and who run the local daemon, `wenming`.
 
 ## Build
 
@@ -18,13 +18,13 @@ GOWORK=off GOTOOLCHAIN=go1.26.11 go test ./...
 
 ### Build information
 
-`trestle build-info` and `trestled build-info` print the same JSON about the source: the program name, `source_revision`, `source_tree` and `source_bound`. They start no daemon and read no credentials. Ordinary development builds report empty source identities and `source_bound: false`, and a release build also reports `version`.
+`yu build-info` and `wenming build-info` print the same JSON about the source: the program name, `source_revision`, `source_tree` and `source_bound`. They start no daemon and read no credentials. Ordinary development builds report empty source identities and `source_bound: false`, and a release build also reports `version`.
 
 Protected packaging requires clean, committed source. It derives the revision and tree from `HEAD`, injects them into both product binaries, then runs each `build-info` command and compares the result. `--verify` also checks the staged product against the current clean source. Root product builds ignore Go environment files, `GOFLAGS` and `GOEXPERIMENT`. The embedded identities describe a local build and are not a publisher's signature.
 
 ## Package the secret scanner
 
-A plain root `go build` pins no scan helper, so the resulting `trestle` or `trestled` refuses every review that sends a request to a model, with `this build pins no secret scan helper; build trestle with its helper by python3 tools/package_secret_scanner.py --development DIR`. To build a working copy on Linux or Windows, which needs Go 1.26.11 and Python 3, use development mode:
+A plain root `go build` pins no scan helper, so the resulting `yu` or `wenming` refuses every review that sends a request to a model, with `this build pins no secret scan helper; build yu with its helper by python3 tools/package_secret_scanner.py --development DIR`. To build a working copy on Linux or Windows, which needs Go 1.26.11 and Python 3, use development mode:
 
 ```sh
 python3 tools/package_secret_scanner.py --development DIR [--target GOOS/GOARCH]
@@ -42,7 +42,7 @@ The default target is the machine you run the tool on. The output layout is desc
 python3 tools/release_archives.py --version 0.1.0-alpha.1 --output DIR [--target GOOS/GOARCH ...]
 ```
 
-For each target (by default `linux/amd64` and `windows/amd64`), the tool makes a release build and writes `open-trestle-<version>-linux-amd64.tar.gz` or `open-trestle-<version>-windows-amd64.zip`. Each archive holds one folder, `open-trestle-<version>-<os>-<arch>/`, containing `bin/trestle`, `bin/trestled`, `libexec/open-trestle/open-trestle-scan-helper` (`.exe` names on Windows), `LICENSE`, `NOTICE`, `licenses/` and `README.txt`. Programs are mode `0555` and other files `0444`. Finally, the tool writes `SHA256SUMS` for every file in `DIR`, in the format that `sha256sum -c` reads.
+For each target (by default `linux/amd64` and `windows/amd64`), the tool makes a release build and writes `da-yu-<version>-linux-amd64.tar.gz` or `da-yu-<version>-windows-amd64.zip`. Each archive holds one folder, `da-yu-<version>-<os>-<arch>/`, containing `bin/yu`, `bin/wenming`, `libexec/da-yu/da-yu-scan-helper` (`.exe` names on Windows), `LICENSE`, `NOTICE`, `licenses/` and `README.txt`. Programs are mode `0555` and other files `0444`. Finally, the tool writes `SHA256SUMS` for every file in `DIR`, in the format that `sha256sum -c` reads.
 
 `.github/workflows/release.yml` runs on a pushed `v*` tag, or by hand with a tag. It runs the tests, the staging build and the [vulnerability gate](vulnerability-gate.md), and builds the Linux package and the archives into one folder. It then checks that `install.sh` installs the Linux archive and publishes a GitHub release with every file. A tag with a `-`, such as `v0.1.0-alpha.1`, makes a pre-release. Nothing is signed.
 
@@ -51,24 +51,24 @@ To build the release staging tree, use the output mode:
 ```sh
 python3 tools/package_secret_scanner.py --output .container
 python3 tools/package_secret_scanner.py --verify .container
-docker build --network=none -t open-trestle:local .
+docker build --network=none -t da-yu:local .
 ```
 
-The output mode builds the helper twice and requires byte-identical results. It builds `trestle` and `trestled` with the helper's SHA-256 pinned and stages the helper at `libexec/open-trestle/open-trestle-scan-helper`. It also writes `release/secret-scanner-release.json`, which records digests, target, toolchain, build flags, linked modules and patched dependencies, and `release/secret-scanner.spdx.json`. `--verify` checks a staging tree against those files.
+The output mode builds the helper twice and requires byte-identical results. It builds `yu` and `wenming` with the helper's SHA-256 pinned and stages the helper at `libexec/da-yu/da-yu-scan-helper`. It also writes `release/secret-scanner-release.json`, which records digests, target, toolchain, build flags, linked modules and patched dependencies, and `release/secret-scanner.spdx.json`. `--verify` checks a staging tree against those files.
 
-The `Dockerfile` copies the staging tree into a scratch image that runs `trestled` as UID and GID 65532 and declares port 8741. Because `trestled` listens on `127.0.0.1:8741` unless `--listen` names another address, the port is reachable only inside the container. A non-loopback address such as `0.0.0.0:8741` requires `--tls-cert` and `--tls-key`, and local review mode (`--local-full-review`) requires a loopback address.
+The `Dockerfile` copies the staging tree into a scratch image that runs `wenming` as UID and GID 65532 and declares port 8741. Because `wenming` listens on `127.0.0.1:8741` unless `--listen` names another address, the port is reachable only inside the container. A non-loopback address such as `0.0.0.0:8741` requires `--tls-cert` and `--tls-key`, and local review mode (`--local-full-review`) requires a loopback address.
 
-Mount a writable volume at `/var/lib/open-trestle`, owned by UID 65532 with mode `0700`. The image sets `XDG_CACHE_HOME=/var/lib/open-trestle/cache`, so the scanner keeps its compile cache there. Put `--state-dir` in another folder of the volume, such as `/var/lib/open-trestle/state`. Supply the route inventory and runtime policy through read-only mounts and credentials through environment variables; do not bake them into an image. If the scanner cannot be used, `trestled` says why at startup and refuses every request to a model.
+Mount a writable volume at `/var/lib/da-yu`, owned by UID 65532 with mode `0700`. The image sets `XDG_CACHE_HOME=/var/lib/da-yu/cache`, so the scanner keeps its compile cache there. Put `--state-dir` in another folder of the volume, such as `/var/lib/da-yu/state`. Supply the route inventory and runtime policy through read-only mounts and credentials through environment variables; do not bake them into an image. If the scanner cannot be used, `wenming` says why at startup and refuses every request to a model.
 
 ### Secret-scanner runtime boundary
 
 The scanner is Betterleaks v1.8.1 running in a WebAssembly (wasip1) guest. The helper executes the guest with the wazero runtime and evaluates its regular expressions with RE2.
 
-The helper's location and required ownership are listed under [paths](environment-and-files.md#paths). The Linux package installs it as a root-owned `0555` file next to `/usr/local/bin/trestle`. Before each start, the program checks the helper's ownership and write permissions and that it matches the pinned SHA-256. If the helper is missing or changed, the review is refused with a message and nothing is sent.
+The helper's location and required ownership are listed under [paths](environment-and-files.md#paths). The Linux package installs it as a root-owned `0555` file next to `/usr/local/bin/yu`. Before each start, the program checks the helper's ownership and write permissions and that it matches the pinned SHA-256. If the helper is missing or changed, the review is refused with a message and nothing is sent.
 
-`trestle review` and `trestle local-git model-review` run one helper process per review run, and each specialist member of a review set has its own. `trestled` runs each sanitization in its own helper session. A sanitization scans the request and then the masked request, which must be clean. Generation and verification sanitize separately.
+`yu review` and `yu local-git model-review` run one helper process per review run, and each specialist member of a review set has its own. `wenming` runs each sanitization in its own helper session. A sanitization scans the request and then the masked request, which must be clean. Generation and verification sanitize separately.
 
-The scan cache holds the compiled guest and RE2 module, and its path, size and required permissions are listed under [paths](environment-and-files.md#paths). The first review fills the cache and prints `Preparing the secret scanner for first use; this can take a minute.`, and `trestled` fills it at startup.
+The scan cache holds the compiled guest and RE2 module, and its path, size and required permissions are listed under [paths](environment-and-files.md#paths). The first review fills the cache and prints `Preparing the secret scanner for first use; this can take a minute.`, and `wenming` fills it at startup.
 
 A request frame holds 1 to 256 UTF-8 fields of at most 256 KiB each and 2 MiB in total. Request frames are capped at 3 MiB, response frames at 4 MiB, and a complete response at 8,192 findings. All matches are discarded and dispatch is blocked on a limit, timeout, cancellation or nonzero exit, on any byte on stderr, on malformed or extra output, on an incomplete scan, or on a finding left in the residual scan. A secret is masked, and if the scan cannot complete, the request is refused and nothing is sent.
 
@@ -76,7 +76,7 @@ The scanner keeps only closed failure classes, scanner and build-profile identit
 
 ## Build and inspect the unsigned Linux amd64 candidate
 
-The candidate is an installable package for Linux amd64: a Python zip application with a detached SHA-256 file. The builder does not sign it. Release signing is a separate offline step, and `trestle update` verifies the `.sig`; see [updates](updates.md#signing-a-release). Run the builder after `package_secret_scanner.py --verify` and the [vulnerability gate](vulnerability-gate.md) have produced the `.container` inventory, because it refuses a staging tree that lacks `release/vulnerability-scan.json`.
+The candidate is an installable package for Linux amd64: a Python zip application with a detached SHA-256 file. The builder does not sign it. Release signing is a separate offline step, and `yu update` verifies the `.sig`; see [updates](updates.md#signing-a-release). Run the builder after `package_secret_scanner.py --verify` and the [vulnerability gate](vulnerability-gate.md) have produced the `.container` inventory, because it refuses a staging tree that lacks `release/vulnerability-scan.json`.
 
 ```sh
 python3 tools/vulnerability_gate.py --staging .container
@@ -87,18 +87,18 @@ python3 tools/linux_distribution.py \
   --version 0.1.0-dev \
   --revision "$REVISION" \
   --created "$CREATED" \
-  --output open-trestle-linux-amd64.pyz
-sha256sum -c open-trestle-linux-amd64.pyz.sha256
-./open-trestle-linux-amd64.pyz verify-archive
+  --output da-yu-linux-amd64.pyz
+sha256sum -c da-yu-linux-amd64.pyz.sha256
+./da-yu-linux-amd64.pyz verify-archive
 ```
 
 The builder uses only the standard library. Every member uses `ZIP_STORED`, fixed Unix metadata and a fixed timestamp, and the manifest records each install path, source identity, mode, size, digest and ELF role. The builder never replaces an existing output or sidecar, so build into a directory that only you control.
 
-The package contains `trestle`, `trestled`, the scan helper, the project LICENSE and NOTICE, the reviewed runtime license files, the three scanner release-evidence files and the model-catalog wrapper `scripts/model_catalog.py`. The wrapper is installed at `/usr/local/share/open-trestle/scripts/model_catalog.py` with mode `0444` and is run with Python. The staging tree also holds `ca-certificates.crt`, which the Dockerfile copies into the image, but the installed payload does not include it, an empty data directory, source, tests or build tools. The wrapper calls the installed CLI and does not download or run models:
+The package contains `yu`, `wenming`, the scan helper, the project LICENSE and NOTICE, the reviewed runtime license files, the three scanner release-evidence files and the model-catalog wrapper `scripts/model_catalog.py`. The wrapper is installed at `/usr/local/share/da-yu/scripts/model_catalog.py` with mode `0444` and is run with Python. The staging tree also holds `ca-certificates.crt`, which the Dockerfile copies into the image, but the installed payload does not include it, an empty data directory, source, tests or build tools. The wrapper calls the installed CLI and does not download or run models:
 
 ```sh
-python3 /usr/local/share/open-trestle/scripts/model_catalog.py \
-  --trestle /usr/local/bin/trestle refresh \
+python3 /usr/local/share/da-yu/scripts/model_catalog.py \
+  --yu /usr/local/bin/yu refresh \
   --sources /private/model-sources.json --current /private/model-catalog.json \
   --proposal /private/model-proposal.json
 ```
@@ -111,36 +111,36 @@ The lifecycle commands install, verify, upgrade, roll back, recover and remove t
 
 ```sh
 # production mode, after external checksum verification
-sudo ./open-trestle-linux-amd64.pyz install
-sudo ./open-trestle-linux-amd64.pyz verify-installed
-sudo ./open-trestle-linux-amd64.pyz smoke --output "$(pwd)/open-trestle-linux-smoke.json"
+sudo ./da-yu-linux-amd64.pyz install
+sudo ./da-yu-linux-amd64.pyz verify-installed
+sudo ./da-yu-linux-amd64.pyz smoke --output "$(pwd)/da-yu-linux-smoke.json"
 
 # each separately verified, strictly newer same-target candidate
-sudo ./open-trestle-linux-amd64-new.pyz upgrade
-sudo /usr/local/libexec/open-trestle/open-trestle-distribution.pyz verify-installed
+sudo ./da-yu-linux-amd64-new.pyz upgrade
+sudo /usr/local/libexec/da-yu/da-yu-distribution.pyz verify-installed
 
 # only to return to the generation that the latest upgrade replaced
-sudo /usr/local/libexec/open-trestle/open-trestle-distribution.pyz rollback-version
+sudo /usr/local/libexec/da-yu/da-yu-distribution.pyz rollback-version
 
 # after an interruption, from a retained copy of the candidate that started the transaction
-sudo ./open-trestle-linux-amd64-new.pyz recover
+sudo ./da-yu-linux-amd64-new.pyz recover
 
 # remove the installed generation: roll back an install, or uninstall normally
-sudo /usr/local/libexec/open-trestle/open-trestle-distribution.pyz rollback
-sudo /usr/local/libexec/open-trestle/open-trestle-distribution.pyz uninstall
+sudo /usr/local/libexec/da-yu/da-yu-distribution.pyz rollback
+sudo /usr/local/libexec/da-yu/da-yu-distribution.pyz uninstall
 ```
 
-For an installed package, `trestle update` runs the `upgrade` step for you. It finds a strictly newer candidate, verifies it, copies it into a private folder and runs its `verify-archive`, then prints what it found and asks before it runs `sudo -- <copy> upgrade`. `trestle update --from FILE` does the same for a candidate you name. See [updates](updates.md).
+For an installed package, `yu update` runs the `upgrade` step for you. It finds a strictly newer candidate, verifies it, copies it into a private folder and runs its `verify-archive`, then prints what it found and asks before it runs `sudo -- <copy> upgrade`. `yu update --from FILE` does the same for a candidate you name. See [updates](updates.md).
 
 - **install** checks the sidecar, archive structure, manifest, modes, sizes, SHA-256 values, ELF headers and inventory before it writes anything. It writes each file with `O_EXCL` and `O_NOFOLLOW`, syncs it, commits it with `renameat2(RENAME_NOREPLACE)`, and records a receipt and journal of every file the package owns. An existing target stops the operation, and there is no force option.
 - **upgrade** verifies the installed generation and the complete candidate, accepts only a newer SemVer version for the same target, and stages the full replacement before it changes any live file. It keeps the archive and sidecar of the immediate predecessor, and a tampered, missing or unsafe rollback slot stops it. Before anything changes, it fails on collisions in paths that only the new version has, the same or a lower version, tampered or unowned files, unsafe ancestors, and wrong modes or ownership.
 - **rollback-version** restores only the predecessor recorded for the installed generation. It consumes the slot, so it cannot run twice. Upgrade and rollback preserve operator configuration, state and files the package does not own.
 - **verify-installed** checks the receipt, the journal, the trusted ancestors, production ownership, and the modes, sizes, hashes and ELF identities. **smoke** runs that check and then a probe at the CLI command boundary that changes nothing. In destdir mode, smoke does not exercise the scan helper, and its JSON output does not show that the daemon, a provider or the network is ready.
-- **rollback** and **uninstall** run an ownership preflight, then remove only files that still match the receipt and only empty directories that the package created. A missing, changed or replaced file, a symlink, or a file owned by the wrong user stops removal before any owned file is deleted. Both preserve `/etc/open-trestle`, `/var/lib/open-trestle`, directories that existed before and files the package does not own. There is no purge mode, and the lifecycle does not configure, enable or start a service.
+- **rollback** and **uninstall** run an ownership preflight, then remove only files that still match the receipt and only empty directories that the package created. A missing, changed or replaced file, a symlink, or a file owned by the wrong user stops removal before any owned file is deleted. Both preserve `/etc/da-yu`, `/var/lib/da-yu`, directories that existed before and files the package does not own. There is no purge mode, and the lifecycle does not configure, enable or start a service.
 
 ### Recover an interrupted transition
 
-An interrupted install, upgrade or version rollback leaves one canonical transaction record at the destination root (`.open-trestle-linux-amd64.transaction.bootstrap.json`, `.pending.json` or `.committed.json`). To recover:
+An interrupted install, upgrade or version rollback leaves one canonical transaction record at the destination root (`.da-yu-linux-amd64.transaction.bootstrap.json`, `.pending.json` or `.committed.json`). To recover:
 
 1. Keep the candidate that started the transaction, or a byte-identical verified copy, outside the installation root, because an interrupted transition can quarantine the installed lifecycle path.
 2. Run `recover` from that copy.
@@ -156,14 +156,14 @@ test -z "$(git status --porcelain)"
 python3 tools/release_evidence.py \
   --artifact container=.container \
   --artifact web=web/dist \
-  --artifact vscode=extensions/vscode/dist/open-trestle.vsix \
-  --artifact linux-amd64=open-trestle-linux-amd64.pyz \
-  --artifact linux-amd64-sha256=open-trestle-linux-amd64.pyz.sha256 \
-  --artifact linux-amd64-smoke=open-trestle-linux-smoke.json \
-  --artifact linux-amd64-lifecycle=open-trestle-linux-lifecycle.json \
-  --go-binary .container/trestle \
-  --go-binary .container/trestled \
-  --go-binary .container/libexec/open-trestle/open-trestle-scan-helper \
+  --artifact vscode=extensions/vscode/dist/da-yu.vsix \
+  --artifact linux-amd64=da-yu-linux-amd64.pyz \
+  --artifact linux-amd64-sha256=da-yu-linux-amd64.pyz.sha256 \
+  --artifact linux-amd64-smoke=da-yu-linux-smoke.json \
+  --artifact linux-amd64-lifecycle=da-yu-linux-lifecycle.json \
+  --go-binary .container/yu \
+  --go-binary .container/wenming \
+  --go-binary .container/libexec/da-yu/da-yu-scan-helper \
   --npm-lock web/package-lock.json \
   --npm-lock extensions/vscode/package-lock.json \
   --changelog CHANGELOG.md \
@@ -182,9 +182,9 @@ The output directory holds `release-notes.md`, `SHA256SUMS` and `sbom.spdx.json`
 Validate the route inventory and runtime policy before the daemon starts. The command reads no provider credentials and contacts no service. It checks that each supported provider's adapter can use its endpoint: HTTPS, or HTTP on loopback only, with a canonical host, port and path and no credentials, queries or fragments in the URL.
 
 ```sh
-trestle config validate \
-  --route-inventory /etc/open-trestle/routes.json \
-  --runtime-policy /etc/open-trestle/policy.json
+yu config validate \
+  --route-inventory /etc/da-yu/routes.json \
+  --runtime-policy /etc/da-yu/policy.json
 ```
 
 The daemon applies [stricter file checks](configuration-validation.md#stricter-checks-at-daemon-startup) to these paths at startup.
@@ -204,7 +204,7 @@ To accept a restore, work through these checks in order:
 
 1. Restore into an isolated environment.
 2. Compare the closed backup inventory and file hashes with the restored bytes, and verify the configured setup and source identities.
-3. Replay the terminal receipts and diagnostics without dispatching any work, and confirm that their identities match the recovery-point record. For the supported layout, `trestled verify-restore` (below) does this. Normal daemon startup is not a read-only verifier: it can recover stored effects and starts workers that run before the model, even with `--local-model-workers` off.
+3. Replay the terminal receipts and diagnostics without dispatching any work, and confirm that their identities match the recovery-point record. For the supported layout, `wenming verify-restore` (below) does this. Normal daemon startup is not a read-only verifier: it can recover stored effects and starts workers that run before the model, even with `--local-model-workers` off.
 4. Enable ingress, workers and model dispatch only after those checks pass.
 
 These steps cover recovery in place with the daemon stopped. They are not a portable backup or a protocol for filesystem snapshots.
@@ -217,7 +217,7 @@ If replay or startup reports a typed incompatibility for an old active run:
 
 1. Halt dispatch for that run. Do not treat the journal as a completed review, and do not rewrite its plan and events.
 2. Stop the daemon and take a backup of the entire `--state-dir` and the `--setup-state` file.
-3. Confirm that a compatible runtime can replay the run and that cancellation is authorized for its scope. Then try to retire the run with that runtime and an authenticated `trestle runs cancel --tenant ID --repository ID --run ID --server URL`.
+3. Confirm that a compatible runtime can replay the run and that cancellation is authorized for its scope. Then try to retire the run with that runtime and an authenticated `yu runs cancel --tenant ID --repository ID --run ID --server URL`.
 4. If cancellation is confirmed, start the daemon against that state and submit a new run ID. Do not reuse the old one.
 5. If no compatible runtime can replay and cancel the run, leave it intact and isolated. The daemon keeps refusing that state, so use a separately initialized state root for new runs.
 
@@ -230,20 +230,20 @@ This procedure compares a stopped, restored state with a record you took earlier
 To take the record:
 
 1. Stop the daemon and every child process, and keep the original state, artifact, setup and Git object directories.
-2. Run `trestled recovery-point`, which writes a comparison record to stdout. Save the record outside the state directory, with permissions for the operator only.
+2. Run `wenming recovery-point`, which writes a comparison record to stdout. Save the record outside the state directory, with permissions for the operator only.
 3. Keep the matching state and Git object bytes, the setup receipts, the daemon binary, the scan helper, the route inventory and the runtime policy. These offline commands never read credentials.
 
 ```sh
 umask 077
-trestled recovery-point --state-dir /private/state \
+wenming recovery-point --state-dir /private/state \
   --repository-authority local.example --repository-namespace team \
-  --repository-name repository --binary /retained/trestled \
-  --scan-helper /retained/open-trestle-scan-helper \
+  --repository-name repository --binary /retained/wenming \
+  --scan-helper /retained/da-yu-scan-helper \
   --route-inventory /retained/routes.json --runtime-policy /retained/policy.json \
   > /private/recovery-point.json
 ```
 
-To compare after a restore, restore the bytes of regular leaf files into the retained directories, then run `trestled verify-restore` with the same flags and `--record /private/recovery-point.json`.
+To compare after a restore, restore the bytes of regular leaf files into the retained directories, then run `wenming verify-restore` with the same flags and `--record /private/recovery-point.json`.
 
 The command compares the private inventory hashes, the owner and setup identities, the replayed receipts, the artifacts, the diagnostics, the audit history, the Git object bytes and the retained runtime inputs. It starts no daemon, dispatches no work, runs no scanners, calls no providers, repairs nothing and recovers no pending effects. It refuses if an existing writer holds a lock or an effect is unresolved. A non-empty webhook intake is outside this local comparison.
 
@@ -257,18 +257,18 @@ Use `/healthz` for liveness and `/readyz` for dependency readiness. Send `SIGTER
 
 On shutdown, the daemon closes admission of root requests and cancels the runtime and request contexts. Before it cleans up its stores, it waits to observe the HTTP shutdown, every supervisor that started, every root handler it admitted and the drain of the repository-worker handlers. Late root requests receive `503 Service Unavailable`.
 
-The shutdown observer waits ten seconds. If users or cleanup outlive it, the stores are not closed beneath live users, and embedded callers receive an error saying that shutdown is incomplete. That error exposes `Finish(context.Context)` for another bounded observation. The `trestled` executable reports an incomplete shutdown and exits nonzero without retrying in the background. The store closers share no time limit.
+The shutdown observer waits ten seconds. If users or cleanup outlive it, the stores are not closed beneath live users, and embedded callers receive an error saying that shutdown is incomplete. That error exposes `Finish(context.Context)` for another bounded observation. The `wenming` executable reports an incomplete shutdown and exits nonzero without retrying in the background. The store closers share no time limit.
 
 Configure the service manager with a termination grace period, and alert on an overrun or a failed shutdown. Before a backup or restart, confirm that the old process and every process it started have exited, because a closed socket or a shutdown error does not show that all work has stopped.
 
 The health endpoints do not show that a review succeeded. For that, query the authenticated run receipt and the review diagnostics; see [daemon API](daemon-api.md). To confirm that the daemon loaded the expected route, policy and handler identities and finished reconciling its supervisors, inspect the runtime status:
 
 ```sh
-OPEN_TRESTLE_API_TOKEN="$OBSERVER_TOKEN" \
-  trestle admin runtime status \
-  --server https://trestle.example.invalid \
+DA_YU_API_TOKEN="$OBSERVER_TOKEN" \
+  yu admin runtime status \
+  --server https://yu.example.invalid \
   --tenant example \
   --repository example-repository
 ```
 
-Use the optional `OPEN_TRESTLE_OBSERVER_TOKEN` configured on `trestled` for this command, because it has only `run_read` and `runtime_read`. The required `OPEN_TRESTLE_API_TOKEN` is the operator and worker credential with full access and does not belong in a read-only console. Compare `configuration_identity`, the route and policy identities, the handler identities and the readiness of each component with your deployment record. The command does not reveal service endpoints or credentials.
+Use the optional `DA_YU_OBSERVER_TOKEN` configured on `wenming` for this command, because it has only `run_read` and `runtime_read`. The required `DA_YU_API_TOKEN` is the operator and worker credential with full access and does not belong in a read-only console. Compare `configuration_identity`, the route and policy identities, the handler identities and the readiness of each component with your deployment record. The command does not reveal service endpoints or credentials.

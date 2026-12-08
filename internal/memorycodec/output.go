@@ -7,10 +7,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/internal/changecodec"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	memorycore "github.com/georgejieh/open-trestle/internal/memory"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/internal/changecodec"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	memorycore "github.com/georgejieh/da-yu/internal/memory"
 	"io"
 	"sort"
 	"strings"
@@ -380,7 +380,7 @@ func ParseResultArtifactWithChange(value, changeArtifact artifact.Artifact, chan
 		return Result{}, ErrInvalidResult
 	}
 	canonical, _ := json.Marshal(wire)
-	if !bytes.Equal(canonical, payload) || wire.Contract != "open-trestle/memory-retrieval-result" || wire.SchemaVersion != 1 {
+	if !bytes.Equal(canonical, payload) || wire.Contract != "da-yu/memory-retrieval-result" || wire.SchemaVersion != 1 {
 		return Result{}, ErrInvalidResult
 	}
 	result := fromWire(wire)
@@ -404,7 +404,7 @@ func toWire(r Result) resultWire {
 	for i, v := range r.omissions {
 		omissions[i] = omissionWire{v.path, v.reason}
 	}
-	return resultWire{"open-trestle/memory-retrieval-result", 1, r.identity, r.changeArtifactIdentity, r.changeIdentity, r.policyIdentity, r.retrieverIdentity, r.memoryScopeIdentity, r.tenantID, r.repositoryID, r.actorID, r.visibility, r.refSetIdentity, r.pathPrefixes, r.asOf, queries, omissions}
+	return resultWire{"da-yu/memory-retrieval-result", 1, r.identity, r.changeArtifactIdentity, r.changeIdentity, r.policyIdentity, r.retrieverIdentity, r.memoryScopeIdentity, r.tenantID, r.repositoryID, r.actorID, r.visibility, r.refSetIdentity, r.pathPrefixes, r.asOf, queries, omissions}
 }
 func fromWire(w resultWire) Result {
 	queries := make([]Query, len(w.Queries))
@@ -453,7 +453,7 @@ func deriveRetrievalItemIdentity(item Item) string {
 		Path     uint8  `json:"path"`
 		Symbol   uint8  `json:"symbol"`
 		Text     uint8  `json:"text"`
-	}{"open-trestle/memory-retrieval-item", 1, item.queryIdentity, item.recordIdentity, item.rank, item.pathScore, item.symbolScore, item.textScore})
+	}{"da-yu/memory-retrieval-item", 1, item.queryIdentity, item.recordIdentity, item.rank, item.pathScore, item.symbolScore, item.textScore})
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:])
 }
@@ -469,7 +469,7 @@ func deriveRetrievalIdentity(scopeIdentity string, query Query) string {
 		Query    string   `json:"query"`
 		Revision uint64   `json:"revision"`
 		Items    []string `json:"items"`
-	}{"open-trestle/memory-lexical-retrieval", 1, scopeIdentity, query.identity, query.indexRevision, identities})
+	}{"da-yu/memory-lexical-retrieval", 1, scopeIdentity, query.identity, query.indexRevision, identities})
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:])
 }

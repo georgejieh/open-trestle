@@ -5,7 +5,7 @@
       "id": "opencode-console",
       "kind": "openai_models",
       "url": "https://opencode.ai/inference/v1/models",
-      "credential_environment": "OPEN_TRESTLE_PROVIDER_OPENCODE_CONSOLE"
+      "credential_environment": "DA_YU_PROVIDER_OPENCODE_CONSOLE"
     }
   ]
 }

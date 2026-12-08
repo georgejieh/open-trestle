@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/scm"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/scm"
 )
 
 func mergeBaseTestRequest(t *testing.T, adapter *Adapter, base, head string) scm.MergeBaseRequest {

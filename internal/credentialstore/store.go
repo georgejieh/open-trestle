@@ -1,5 +1,5 @@
 // Package credentialstore keeps provider API keys that the operator typed into
-// `trestle init` or `trestle keys set`, so later reviews find them without the
+// `yu init` or `yu keys set`, so later reviews find them without the
 // key being exported in every shell.
 //
 // Threat model. Each key is a plaintext file protected only by file
@@ -17,7 +17,7 @@
 // either. An operating-system keyring is a possible later backend; it is not
 // used.
 //
-// Only the variable name (OPEN_TRESTLE_PROVIDER_...) names a key. The value is
+// Only the variable name (DA_YU_PROVIDER_...) names a key. The value is
 // never part of an error, a file name, or anything the package prints.
 package credentialstore
 
@@ -32,9 +32,9 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/georgejieh/open-trestle/adapters/providers/openai"
-	"github.com/georgejieh/open-trestle/internal/fileauthority"
-	"github.com/georgejieh/open-trestle/runtimeconfig"
+	"github.com/georgejieh/da-yu/adapters/providers/openai"
+	"github.com/georgejieh/da-yu/internal/fileauthority"
+	"github.com/georgejieh/da-yu/runtimeconfig"
 )
 
 // MaxKeyBytes bounds one stored key, the bound the model adapter accepts.
@@ -44,19 +44,19 @@ var (
 	// ErrUnavailable is a credential folder or file that is not private, not
 	// owned by this account, a symbolic link, or not readable.
 	ErrUnavailable = errors.New("credential folder unavailable")
-	// ErrInvalidName is a variable name outside OPEN_TRESTLE_PROVIDER_[A-Z0-9_]+.
-	ErrInvalidName = errors.New("not an OPEN_TRESTLE_PROVIDER_ variable name")
+	// ErrInvalidName is a variable name outside DA_YU_PROVIDER_[A-Z0-9_]+.
+	ErrInvalidName = errors.New("not a DA_YU_PROVIDER_ variable name")
 	// ErrInvalidKey is a value the model adapter would not send: empty, longer
 	// than MaxKeyBytes, or with a space, control or non-ASCII character.
 	ErrInvalidKey = errors.New("not a usable API key")
 )
 
-// DefaultDirectory is $XDG_CONFIG_HOME/open-trestle/credentials when
+// DefaultDirectory is $XDG_CONFIG_HOME/da-yu/credentials when
 // XDG_CONFIG_HOME is an absolute path, and otherwise
-// ~/.config/open-trestle/credentials.
+// ~/.config/da-yu/credentials.
 func DefaultDirectory(getenv func(string) string) (string, error) {
 	if config := getenv("XDG_CONFIG_HOME"); config != "" && filepath.IsAbs(config) {
-		return filepath.Join(filepath.Clean(config), "open-trestle", "credentials"), nil
+		return filepath.Join(filepath.Clean(config), "da-yu", "credentials"), nil
 	}
 	home := getenv("HOME")
 	if home == "" {
@@ -68,7 +68,7 @@ func DefaultDirectory(getenv func(string) string) (string, error) {
 	if !filepath.IsAbs(home) {
 		return "", ErrUnavailable
 	}
-	return filepath.Join(filepath.Clean(home), ".config", "open-trestle", "credentials"), nil
+	return filepath.Join(filepath.Clean(home), ".config", "da-yu", "credentials"), nil
 }
 
 // ValidName reports whether name is a provider key variable name.

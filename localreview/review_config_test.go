@@ -13,9 +13,9 @@ func TestReviewConfigSaysHowTheReviewUsedTheFile(t *testing.T) {
 		want   string
 	}{
 		{&ReviewConfig{Ignored: true}, "ignored (--ignore-config); the review used the defaults"},
-		{&ReviewConfig{Ignored: true, ChangeEdits: true}, "ignored (--ignore-config), and the change edits .trestle/config.yaml, which is reviewed as code"},
-		{&ReviewConfig{ChangeEdits: true, Commit: commit}, "the change edits .trestle/config.yaml; the review used the version at abababababab"},
-		{&ReviewConfig{ChangeEdits: true, Commit: commit, Absent: true}, "the change edits .trestle/config.yaml; the review used the defaults, as abababababab has no config"},
+		{&ReviewConfig{Ignored: true, ChangeEdits: true}, "ignored (--ignore-config), and the change edits .da-yu/config.yaml, which is reviewed as code"},
+		{&ReviewConfig{ChangeEdits: true, Commit: commit}, "the change edits .da-yu/config.yaml; the review used the version at abababababab"},
+		{&ReviewConfig{ChangeEdits: true, Commit: commit, Absent: true}, "the change edits .da-yu/config.yaml; the review used the defaults, as abababababab has no config"},
 	} {
 		if !test.config.valid() || ReviewConfigSentence(test.config) != test.want {
 			t.Fatalf("%+v: valid=%v %q", *test.config, test.config.valid(), ReviewConfigSentence(test.config))

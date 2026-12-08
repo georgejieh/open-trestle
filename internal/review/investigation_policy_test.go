@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 func investigationPolicyFixture(t *testing.T) []byte {
@@ -19,7 +19,7 @@ func investigationPolicyFixture(t *testing.T) []byte {
 		t.Fatal(err)
 	}
 	sum := sha256.Sum256(b)
-	if hex.EncodeToString(sum[:]) != "fb99a4928f1649c627875f854d6e82cfe7751d98ca6cd44d22987d0457fe5be8" {
+	if hex.EncodeToString(sum[:]) != "3c7ad02de84f0c2402f854baaac5e731aeee02ec9f6748ad8f6ab523770544a4" {
 		t.Fatal("policy contract fixture changed")
 	}
 	return b

@@ -8,7 +8,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 func TestLocalGitSourceAdapterAcquiresManifestAndContent(t *testing.T) {

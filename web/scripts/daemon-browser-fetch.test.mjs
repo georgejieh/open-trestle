@@ -32,8 +32,7 @@ const close = ({ server, sockets }) =>
 const launchBrowser = async () => {
   const options = {
     headless: true,
-    executablePath:
-      process.env.OPEN_TRESTLE_CHROMIUM_PATH ?? "/usr/bin/chromium",
+    executablePath: process.env.DA_YU_CHROMIUM_PATH ?? "/usr/bin/chromium",
     args: ["--disable-gpu"],
     timeout: 45_000,
   };

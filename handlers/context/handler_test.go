@@ -6,21 +6,21 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	analysishandler "github.com/georgejieh/open-trestle/handlers/analysis"
-	changehandler "github.com/georgejieh/open-trestle/handlers/change"
-	memoryhandler "github.com/georgejieh/open-trestle/handlers/memory"
-	modelhandler "github.com/georgejieh/open-trestle/handlers/model"
-	sourcehandler "github.com/georgejieh/open-trestle/handlers/source"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	memorycore "github.com/georgejieh/open-trestle/internal/memory"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/internal/scm"
-	"github.com/georgejieh/open-trestle/internal/testsupport"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	analysishandler "github.com/georgejieh/da-yu/handlers/analysis"
+	changehandler "github.com/georgejieh/da-yu/handlers/change"
+	memoryhandler "github.com/georgejieh/da-yu/handlers/memory"
+	modelhandler "github.com/georgejieh/da-yu/handlers/model"
+	sourcehandler "github.com/georgejieh/da-yu/handlers/source"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	memorycore "github.com/georgejieh/da-yu/internal/memory"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/internal/scm"
+	"github.com/georgejieh/da-yu/internal/testsupport"
 	"strings"
 	"testing"
 	"time"
@@ -94,7 +94,7 @@ func routeAuthorization(
 	providerID, adapterID, connectionID, modelID, modelVersion, selectionIdentity, recordIdentity string,
 ) (gateway.RouteAttemptAuthorization, error) {
 	wire := authorizationEncoding{
-		Contract: "open-trestle/route-attempt-authorization", SchemaVersion: 1,
+		Contract: "da-yu/route-attempt-authorization", SchemaVersion: 1,
 		Kind: "initial", ReviewScopeIdentity: scope.Identity(), RequestIdentity: request.Identity(),
 		SelectionReceiptIdentity: selectionIdentity, RegistryRevision: 1, RouteRecordIdentity: recordIdentity,
 		AttemptOrdinal: 1, RouteAttemptOrdinal: 1, Zone: "private_remote", ProviderID: providerID,
@@ -130,7 +130,7 @@ func routeAuthorization(
 		RemainingBefore              uint64 `json:"remaining_before"`
 		Reserved                     uint64 `json:"reserved"`
 		RemainingAfter               uint64 `json:"remaining_after"`
-	}{"open-trestle/route-attempt-authorization", 1, wire.Kind, wire.ReviewScopeIdentity, wire.RequestIdentity, wire.SelectionReceiptIdentity, wire.RegistryRevision, wire.RouteRecordIdentity, wire.AttemptOrdinal, wire.RouteAttemptOrdinal, "", "", wire.Zone, wire.ProviderID, wire.AdapterID, wire.ConnectionID, wire.ModelID, wire.ModelVersion, wire.ContentLogging, 0, 0, wire.EstimatedInputTokens, wire.MaxOutputTokens, 0, 0, 0, 0, 0}
+	}{"da-yu/route-attempt-authorization", 1, wire.Kind, wire.ReviewScopeIdentity, wire.RequestIdentity, wire.SelectionReceiptIdentity, wire.RegistryRevision, wire.RouteRecordIdentity, wire.AttemptOrdinal, wire.RouteAttemptOrdinal, "", "", wire.Zone, wire.ProviderID, wire.AdapterID, wire.ConnectionID, wire.ModelID, wire.ModelVersion, wire.ContentLogging, 0, 0, wire.EstimatedInputTokens, wire.MaxOutputTokens, 0, 0, 0, 0, 0}
 	encodedPreimage, _ := json.Marshal(preimage)
 	digest := sha256.Sum256(encodedPreimage)
 	wire.Identity = hex.EncodeToString(digest[:])
@@ -251,7 +251,7 @@ func TestHandlerBuildsBoundGenerationAuthority(t *testing.T) {
 	execute(analysisTask, analysisTaskHandler, time.UnixMilli(107))
 	execute(memoryTask, memoryTaskHandler, time.UnixMilli(109))
 	execute(contextTask, contextTaskHandler, time.UnixMilli(111))
-	invalidAbstention, err := artifact.New(scope, artifact.KindDeterministicEvidence, "application/json", artifact.ClassificationInternal, artifact.OriginDeterministicTool, artifact.ProtectionProcessPrivate, []string{strings.Repeat("a", 64)}, []byte(`{"contract":"open-trestle/context-abstention","schema_version":1}`), time.UnixMilli(112), time.UnixMilli(1000))
+	invalidAbstention, err := artifact.New(scope, artifact.KindDeterministicEvidence, "application/json", artifact.ClassificationInternal, artifact.OriginDeterministicTool, artifact.ProtectionProcessPrivate, []string{strings.Repeat("a", 64)}, []byte(`{"contract":"da-yu/context-abstention","schema_version":1}`), time.UnixMilli(112), time.UnixMilli(1000))
 	if err != nil || validateContextAbstentionArtifact(invalidAbstention, contextRequest) == nil {
 		t.Fatalf("malformed abstention accepted: %v", err)
 	}

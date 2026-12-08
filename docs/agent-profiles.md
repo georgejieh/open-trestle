@@ -1,10 +1,10 @@
 # Agent profiles and routing plans
 
-Open Trestle packages nine specialist review profiles and a deterministic router. For one change, the router decides which profiles apply, how hard the change is for each of them, which difficulty tier to use, and which exact model route you have assigned to that tier. The package is `agentprofile`, and the CLI is `trestle profiles`. This page is for contributors and for operators who want to understand or tune which specialists review a change.
+Da Yu packages nine specialist review profiles and a deterministic router. For one change, the router decides which profiles apply, how hard the change is for each of them, which difficulty tier to use, and which exact model route you have assigned to that tier. The package is `agentprofile`, and the CLI is `yu profiles`. This page is for contributors and for operators who want to understand or tune which specialists review a change.
 
 ## Status
 
-This is mainly a **planning layer**. Its only production use is the direct `trestle local-git model-review` path, where you can pick one profile (`--profile`), or let Open Trestle select profiles automatically or list them yourself (`--specialists`). The daemon's durable task graph for generation and verification does not use it.
+This is mainly a **planning layer**. Its only production use is the direct `yu local-git model-review` path, where you can pick one profile (`--profile`), or let Da Yu select profiles automatically or list them yourself (`--specialists`). The daemon's durable task graph for generation and verification does not use it.
 
 ### What exists today
 
@@ -12,9 +12,9 @@ This is mainly a **planning layer**. Its only production use is the direct `tres
 - A versioned assignments document that maps tiers to exact `provider.RouteReference` values.
 - A versioned change-features document, and a constructor that derives the same features from an `evidence.Change` and a `semanticimpact.Profile`.
 - `agentprofile.Plan`, which returns a content-identified `RoutingPlan`.
-- `trestle profiles list` and `trestle profiles plan`.
-- `trestle local-git model-review --profile PROFILE_ID` (and `localreview.NewSpecialistSession`). It puts the skill instructions of one selected, model-calling profile into the candidate-generation request. The skill text is looked up from the embedded catalog and goes only into the trusted system channel. The context's optional `specialist` block (review-context schema versions 7, 8 and 9) carries only the profile and catalog identities, which bind the request identity, and the result reports them. See [local model review](local-model-review.md#specialist-profile-opt-in) and the [prompt-injection boundary](prompt-injection-boundary.md).
-- `trestle local-git model-review --specialists auto|ID[,ID...]`, on by default for new setups.
+- `yu profiles list` and `yu profiles plan`.
+- `yu local-git model-review --profile PROFILE_ID` (and `localreview.NewSpecialistSession`). It puts the skill instructions of one selected, model-calling profile into the candidate-generation request. The skill text is looked up from the embedded catalog and goes only into the trusted system channel. The context's optional `specialist` block (review-context schema versions 7, 8 and 9) carries only the profile and catalog identities, which bind the request identity, and the result reports them. See [local model review](local-model-review.md#specialist-profile-opt-in) and the [prompt-injection boundary](prompt-injection-boundary.md).
+- `yu local-git model-review --specialists auto|ID[,ID...]`, on by default for new setups.
 
 #### Automatic specialist selection
 
@@ -24,14 +24,14 @@ The general review and each selected profile then run as separate verified runs,
 
 #### Specialists by default
 
-A new setup (`trestle init` or `trestle setup bootstrap init`) saves `--specialists auto` in its review command without asking, so `trestle review` runs the set. To keep the single general review, pass `--specialists none` at setup, or pass it to `trestle review` for one run. Setups saved before this default keep the single review.
+A new setup (`yu init` or `yu setup bootstrap init`) saves `--specialists auto` in its review command without asking, so `yu review` runs the set. To keep the single general review, pass `--specialists none` at setup, or pass it to `yu review` for one run. Setups saved before this default keep the single review.
 
 ### Current limits
 
 - The daemon does not dispatch profiles and never runs more than one generation per review run. Its context-assembly handler never binds a specialist block, and the request validators it shares accept a version 7 specialist block only when the block re-derives exactly from the embedded catalog.
 - There is no per-profile route assignment. A `--profile` or `--specialists` run uses the runtime policy's one pair of generation and verification routes for every member. Because `Plan` needs an assignments document, `--specialists auto` synthesizes a minimal one. It maps every tier to the policy's generation route (its pin, else its first preferred route, else the first inventory route) and every verifier tier to its verification route. The command reads no assignments file from the operator and has no total token cap, so `budget_cap_exceeded` does not occur there. The plan's tiers, token budgets and route choice are informational.
 - Recorded change features carry only the counts of changed head lines, and deleted lines count as zero. They declare change intent when the general review's generation context carried the commit messages of the range, recording presence only and never the text (see [commit messages as stated intent](local-model-review.md#commit-messages-as-stated-intent)). They also list the paths of the [project intent documents](local-model-review.md#project-intent-documents) that the context carried, as linked docs. No pull-request description is read.
-- `trestle profiles plan` reads a features file. It does not derive features from a Git change by itself.
+- `yu profiles plan` reads a features file. It does not derive features from a Git change by itself.
 
 ### What the plan does not bypass
 
@@ -104,7 +104,7 @@ The `style_conformance` skill has guidance for gofmt and Effective Go, PEP 8 wit
 
 ### Declared style in local reviews
 
-`trestle local-git model-review` reads the configuration files for style detection from the review's base tree (the default-branch side), or from the merge base of the head with the default branch when the base is a commit on the reviewed branch (see [which version a review reads](config.md#which-version-a-review-reads)), not from the head, and an edit to a style configuration is reviewed as ordinary changed code. A configuration that exists only in the head declares nothing. A configuration that differs between base and head is read as it is in the base, even when the head deletes it.
+`yu local-git model-review` reads the configuration files for style detection from the review's base tree (the default-branch side), or from the merge base of the head with the default branch when the base is a commit on the reviewed branch (see [which version a review reads](config.md#which-version-a-review-reads)), not from the head, and an edit to a style configuration is reviewed as ordinary changed code. A configuration that exists only in the head declares nothing. A configuration that differs between base and head is read as it is in the base, even when the head deletes it.
 
 - Only root-level files are read, following the repository instruction files (see [context assembly](runtime.md#context-assembly)). A subproject's own configuration, such as `services/api/ruff.toml`, is not read.
 - Only the names that detection recognizes are read (`agentprofile.IsStyleConfigFile`): `go.mod`, `.editorconfig`, `.prettierrc` and `.prettierrc.*`, `prettier.config.*`, `package.json`, `.eslintrc` and `.eslintrc.*`, `eslint.config.*`, `.flake8`, `.pycodestyle`, `ruff.toml`, `.ruff.toml`, `setup.cfg`, `tox.ini`, `pyproject.toml`, `.style.yapf`, `.clang-format`, `_clang-format`, `rustfmt.toml`, `.rustfmt.toml` and `.rubocop.yml`.
@@ -115,11 +115,11 @@ The same declared style decides the review result's [style recommendations](loca
 
 ## Assignments document
 
-The schema is `open-trestle/agent-profile-assignments`, version 1. Decoding is strict: unknown fields, duplicate keys and trailing data are rejected, and the document may be at most 64 KiB.
+The schema is `da-yu/agent-profile-assignments`, version 1. Decoding is strict: unknown fields, duplicate keys and trailing data are rejected, and the document may be at most 64 KiB.
 
 ```json
 {
-  "schema": "open-trestle/agent-profile-assignments",
+  "schema": "da-yu/agent-profile-assignments",
   "version": 1,
   "independence": "distinct_provider",
   "tiers": {
@@ -158,11 +158,11 @@ Each planned entry counts its tier's input plus output budget, doubled when an i
 
 ## Change-features document
 
-The schema is `open-trestle/agent-profile-change-features`, version 1. Decoding is strict, and the document may be at most 1 MiB. Construction enforces the same bound on the canonical encoding (`ErrChangeFeaturesTooLarge`), so every features value can be written and read back. `agentprofile.FitConfigFiles` selects the configuration files that fit.
+The schema is `da-yu/agent-profile-change-features`, version 1. Decoding is strict, and the document may be at most 1 MiB. Construction enforces the same bound on the canonical encoding (`ErrChangeFeaturesTooLarge`), so every features value can be written and read back. `agentprofile.FitConfigFiles` selects the configuration files that fit.
 
 ```json
 {
-  "schema": "open-trestle/agent-profile-change-features",
+  "schema": "da-yu/agent-profile-change-features",
   "version": 1,
   "files": [
     {"path": "web/src/Login.tsx", "added_lines": 40, "deleted_lines": 2},
@@ -236,8 +236,8 @@ All model-calling profiles require `structured_output`.
 ## CLI
 
 ```
-trestle profiles list [--format text|json]
-trestle profiles plan --assignments assignments.json --features features.json
+yu profiles list [--format text|json]
+yu profiles plan --assignments assignments.json --features features.json
 ```
 
 By default (`--format text`), `list` prints one line per profile with these columns:
@@ -249,7 +249,7 @@ By default (`--format text`), `list` prints one line per profile with these colu
 
 Three closing lines give the profile count and the catalog identity, explain the `REVIEW` column, and point to `profiles plan` and the JSON form. The catalog binds no provider, model or zone. An assignments document binds those for each tier.
 
-`list --format json` prints the catalog (the profiles, skills, scoring table and authority) as one JSON line, and `plan` prints the `RoutingPlan` as one JSON line. Both input files must be regular files within their size bounds. The singular `trestle profile` is a different command, which reports the repository profile rather than these review profiles.
+`list --format json` prints the catalog (the profiles, skills, scoring table and authority) as one JSON line, and `plan` prints the `RoutingPlan` as one JSON line. Both input files must be regular files within their size bounds. The singular `yu profile` is a different command, which reports the repository profile rather than these review profiles.
 
 Exit codes:
 

@@ -1,17 +1,16 @@
- ◆ Open Trestle  calc                              fix/divide → main · 1 commit
+ ◆ Da Yu  calc                                     fix/divide → main · 1 commit
  ╭─ Setup ────────────────────────────────────────────────────────────────────╮
  │   Models    finder model-a · checker model-b                               │
  │   Runs on   OpenRouter, zero data retention required on every request      │
- │ ✗ Key       OPEN_TRESTLE_PROVIDER_OPENROUTER (not set)                     │
- │   → trestle keys set OPEN_TRESTLE_PROVIDER_OPENROUTER                      │
+ │ ✗ Key       DA_YU_PROVIDER_OPENROUTER (not set)                            │
+ │   → yu keys set DA_YU_PROVIDER_OPENROUTER                                  │
  │ ! Update    0.2.0 is available (this is 0.1.0).                            │
- │   → trestle update                                                         │
+ │   → yu update                                                              │
  ╰────────────────────────────────────────────────────────────────────────────╯
  ╭─ Spending this month ──────────────────────────────────────────────────────╮
- │ OPEN_TRESTLE_PROVIDER_OPENROUTER (openrouter)             $12.40 of $25.00 │
+ │ DA_YU_PROVIDER_OPENROUTER (openrouter)                    $12.40 of $25.00 │
  │ ███████████░░░░░░░░░░░░░  49%  alerts at 80% and 100%                      │
- │ → trestle usage set --credential-env OPEN_TRESTLE_PROVIDER_OPENROUTER      │
- │   --limit USD                                                              │
+ │ → yu usage set --credential-env DA_YU_PROVIDER_OPENROUTER --limit USD      │
  ╰────────────────────────────────────── an upper-bound estimate, not a bill ─╯
  ╭─ Recent reviews ───────────────────────────────────────────────────────────╮
  │ ▌ Nov 27 09:12 1111111 → 2222222 2 confirmed      $0.41                    │
@@ -20,5 +19,6 @@
  │   Nov 24 03:12 1111111 → 2222222 nothing found    $0.41                    │
  │   Nov 23 01:12 1111111 → 2222222 1 advisory       $0.41                    │
  │   Nov 21 23:12 1111111 → 2222222 nothing found    $0.41                    │
+ │   Nov 20 21:12 1111111 → 2222222 1 advisory       $0.41                    │
  ╰────────────────────────────────────────────────────────────────── 1 of 21 ─╯
  r review  f findings  s setup  d doctor  / commands  U update  ? help  q quit

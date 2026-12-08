@@ -27,8 +27,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/reviewapp"
-	"github.com/georgejieh/open-trestle/localreview"
+	"github.com/georgejieh/da-yu/internal/reviewapp"
+	"github.com/georgejieh/da-yu/localreview"
 )
 
 // The states of a tracked finding.
@@ -105,7 +105,7 @@ func LinesHash(lines []string) string {
 	for index, line := range lines {
 		trimmed[index] = strings.TrimSpace(line)
 	}
-	encoded, _ := json.Marshal(append([]string{"open-trestle/finding-lines/v1"}, trimmed...))
+	encoded, _ := json.Marshal(append([]string{"da-yu/finding-lines/v1"}, trimmed...))
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:])
 }
@@ -400,7 +400,7 @@ func overlapping(location Location, finding Finding) uint32 {
 // the identity of the finding's first review.
 func newKey(repository, identity string, used map[string]bool) string {
 	for attempt := 0; ; attempt++ {
-		values := []any{"open-trestle/finding-key/v1", repository, identity}
+		values := []any{"da-yu/finding-key/v1", repository, identity}
 		if attempt > 0 {
 			values = append(values, attempt)
 		}

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:review:model-finding-discussion:v1",
-  "title": "Open Trestle Model Finding Discussion v1",
+  "$id": "urn:da-yu:schema:review:model-finding-discussion:v1",
+  "title": "Da Yu Model Finding Discussion v1",
   "description": "Canonical syntax for an untrusted checker's reply in the discussion of one confirmed finding: one verdict on the host-issued candidate and a plain-text answer to the person's message. Admission binds the verdict to exact evidence as for verification; the answer is shown as plain text and never adds a finding.",
   "type": "object",
   "additionalProperties": false,

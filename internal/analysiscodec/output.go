@@ -11,11 +11,11 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/internal/changecodec"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/sourceoutput"
-	"github.com/georgejieh/open-trestle/semanticimpact"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/internal/changecodec"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/sourceoutput"
+	"github.com/georgejieh/da-yu/semanticimpact"
 )
 
 const (
@@ -754,7 +754,7 @@ func ParseResultArtifactWithChange(value, changeArtifact artifact.Artifact, chan
 		return Result{}, ErrInvalidResult
 	}
 	canonical, _ := json.Marshal(wire)
-	if !bytes.Equal(canonical, payload) || wire.Contract != "open-trestle/deterministic-evidence-result" || !supportedVersion(wire.SchemaVersion) || len(wire.Checks) != 1 || wire.EvidenceItems != len(wire.Items) || wire.CoverageGaps != len(wire.Gaps) {
+	if !bytes.Equal(canonical, payload) || wire.Contract != "da-yu/deterministic-evidence-result" || !supportedVersion(wire.SchemaVersion) || len(wire.Checks) != 1 || wire.EvidenceItems != len(wire.Items) || wire.CoverageGaps != len(wire.Gaps) {
 		return Result{}, ErrInvalidResult
 	}
 	semanticProfile, err := semanticimpact.DecodeProfile(wire.SemanticImpact)
@@ -817,7 +817,7 @@ func toWire(r Result) resultWire {
 		observations[index] = observationWire{Identity: observation.identity, Fingerprint: observation.fingerprint, CheckIdentity: observation.checkIdentity, EvidenceID: observation.evidenceID, Path: observation.path, StartLine: observation.startLine, EndLine: observation.endLine, Digest: observation.digest, FileIdentity: observation.fileIdentity, FileDigest: observation.fileDigest, SliceBytes: observation.sliceBytes}
 	}
 	semanticEncoded, _ := semanticimpact.EncodeProfile(r.semanticProfile)
-	return resultWire{Contract: "open-trestle/deterministic-evidence-result", SchemaVersion: r.schemaVersion, Identity: r.identity, ChangeArtifactIdentity: r.changeArtifactIdentity, ChangeIdentity: r.changeIdentity, RepositoryIdentity: r.repositoryIdentity, HeadRevisionIdentity: r.headRevisionIdentity, HeadSnapshotArtifactIdentity: r.headSnapshotArtifactIdentity, HeadSnapshotIdentity: r.headSnapshotIdentity, HeadManifestIdentity: r.headManifestIdentity, ChangedEntries: r.changedEntries, ChangedRanges: r.changedRanges, EvidenceItems: len(r.items), CoverageGaps: len(r.gaps), Items: items, RemovedLines: removed, Gaps: gaps, Checks: checks, Observations: observations, SemanticImpact: semanticEncoded}
+	return resultWire{Contract: "da-yu/deterministic-evidence-result", SchemaVersion: r.schemaVersion, Identity: r.identity, ChangeArtifactIdentity: r.changeArtifactIdentity, ChangeIdentity: r.changeIdentity, RepositoryIdentity: r.repositoryIdentity, HeadRevisionIdentity: r.headRevisionIdentity, HeadSnapshotArtifactIdentity: r.headSnapshotArtifactIdentity, HeadSnapshotIdentity: r.headSnapshotIdentity, HeadManifestIdentity: r.headManifestIdentity, ChangedEntries: r.changedEntries, ChangedRanges: r.changedRanges, EvidenceItems: len(r.items), CoverageGaps: len(r.gaps), Items: items, RemovedLines: removed, Gaps: gaps, Checks: checks, Observations: observations, SemanticImpact: semanticEncoded}
 }
 func fromWire(w resultWire, checks []DeterministicCheck, observations []Observation, semanticProfile semanticimpact.Profile) Result {
 	items := itemValues(w.Items)
@@ -849,7 +849,7 @@ func deriveBindingIdentity(item Item) string {
 		End         int    `json:"end"`
 		SliceDigest string `json:"slice_digest"`
 		SliceBytes  int    `json:"slice_bytes"`
-	}{"open-trestle/source-slice-binding", 1, item.fileIdentity, item.fileDigest, item.path, item.startLine, item.endLine, item.digest, item.sliceBytes})
+	}{"da-yu/source-slice-binding", 1, item.fileIdentity, item.fileDigest, item.path, item.startLine, item.endLine, item.digest, item.sliceBytes})
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:])
 }

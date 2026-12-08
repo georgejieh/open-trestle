@@ -11,10 +11,10 @@ import (
 	"reflect"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 const (
@@ -85,7 +85,7 @@ type localDeterministicIntentWire struct {
 }
 
 func localDeterministicIntentWireValue(i LocalDeterministicReviewIntent) localDeterministicIntentWire {
-	return localDeterministicIntentWire{Contract: "open-trestle/local-deterministic-review-intent", SchemaVersion: 1, Identity: i.identity, TenantID: i.scope.TenantID(), RepositoryID: i.scope.RepositoryID(), ReviewRunID: i.scope.ReviewRunID(), RepositoryAuthority: i.repository.Authority(), RepositoryNamespace: i.repository.Namespace(), RepositoryName: i.repository.Name(), RevisionAlgorithm: i.base.Algorithm(), BaseRevisionDigest: i.base.Digest(), HeadRevisionDigest: i.head.Digest(), CreatedAtUnixMilliseconds: i.createdAt.UnixMilli()}
+	return localDeterministicIntentWire{Contract: "da-yu/local-deterministic-review-intent", SchemaVersion: 1, Identity: i.identity, TenantID: i.scope.TenantID(), RepositoryID: i.scope.RepositoryID(), ReviewRunID: i.scope.ReviewRunID(), RepositoryAuthority: i.repository.Authority(), RepositoryNamespace: i.repository.Namespace(), RepositoryName: i.repository.Name(), RevisionAlgorithm: i.base.Algorithm(), BaseRevisionDigest: i.base.Digest(), HeadRevisionDigest: i.head.Digest(), CreatedAtUnixMilliseconds: i.createdAt.UnixMilli()}
 }
 func localDeterministicIntentIdentity(i LocalDeterministicReviewIntent) string {
 	wire := localDeterministicIntentWireValue(i)
@@ -115,7 +115,7 @@ func ParseLocalDeterministicReviewIntent(encoded []byte) (LocalDeterministicRevi
 		return LocalDeterministicReviewIntent{}, ErrInvalidLocalDeterministicReview
 	}
 	canonical, _ := json.Marshal(wire)
-	if !bytes.Equal(canonical, encoded) || wire.Contract != "open-trestle/local-deterministic-review-intent" || wire.SchemaVersion != 1 {
+	if !bytes.Equal(canonical, encoded) || wire.Contract != "da-yu/local-deterministic-review-intent" || wire.SchemaVersion != 1 {
 		return LocalDeterministicReviewIntent{}, ErrInvalidLocalDeterministicReview
 	}
 	scope, err := audit.NewReviewScope(wire.TenantID, wire.RepositoryID, wire.ReviewRunID)

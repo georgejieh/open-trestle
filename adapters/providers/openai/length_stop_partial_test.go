@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 // Every reply below is a synthetic fixture. A reply that stopped at the output

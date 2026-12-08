@@ -7,7 +7,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/webhook"
+	"github.com/georgejieh/da-yu/webhook"
 )
 
 const (
@@ -39,7 +39,7 @@ func VerifierConfigurationIdentity(scope webhook.RepositoryScope, keyID string) 
 		KeyID         string              `json:"key_id"`
 		Algorithm     string              `json:"algorithm"`
 		Allowed       map[string][]string `json:"allowed"`
-	}{"open-trestle/github-webhook-verifier-configuration", 1, scope.Identity(), scope.TenantID(), scope.RepositoryID(), keyID, "hmac-sha256", productionWebhookAllowlist()})
+	}{"da-yu/github-webhook-verifier-configuration", 1, scope.Identity(), scope.TenantID(), scope.RepositoryID(), keyID, "hmac-sha256", productionWebhookAllowlist()})
 	if err != nil {
 		return "", ErrInvalidWebhookConformance
 	}
@@ -100,7 +100,7 @@ func NewRuntimeVerifier(secret []byte, scope webhook.RepositoryScope, keyID stri
 }
 
 func digestWebhookConformance(value []byte) string {
-	digest := sha256.Sum256(append([]byte("open-trestle/github-webhook-conformance/v1\x00"), value...))
+	digest := sha256.Sum256(append([]byte("da-yu/github-webhook-conformance/v1\x00"), value...))
 	return hex.EncodeToString(digest[:])
 }
 func validWebhookKeyID(value string) bool {

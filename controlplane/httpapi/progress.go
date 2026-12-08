@@ -7,13 +7,13 @@ import (
 	"reflect"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	change "github.com/georgejieh/open-trestle/handlers/change"
-	contextreader "github.com/georgejieh/open-trestle/handlers/context"
-	model "github.com/georgejieh/open-trestle/handlers/model"
-	analysis "github.com/georgejieh/open-trestle/internal/analysiscodec"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	change "github.com/georgejieh/da-yu/handlers/change"
+	contextreader "github.com/georgejieh/da-yu/handlers/context"
+	model "github.com/georgejieh/da-yu/handlers/model"
+	analysis "github.com/georgejieh/da-yu/internal/analysiscodec"
 )
 
 const (
@@ -124,7 +124,7 @@ func (s *Server) handleRunProgress(ctx context.Context, writer http.ResponseWrit
 		RequestID     string          `json:"request_id"`
 		Run           json.RawMessage `json:"run"`
 		Progress      runProgress     `json:"progress"`
-	}{"open-trestle/run-progress-response", 1, requestID, encodedRun, progress}
+	}{"da-yu/run-progress-response", 1, requestID, encodedRun, progress}
 	encoded, err := json.Marshal(response)
 	if err != nil {
 		writeAPIError(writer, http.StatusInternalServerError, requestID, "internal_error", "Progress could not be read.")

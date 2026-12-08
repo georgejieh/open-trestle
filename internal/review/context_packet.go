@@ -15,10 +15,10 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/memory"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/memory"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 const (
@@ -28,7 +28,7 @@ const (
 	// ModelCandidateBatchSchemaIdentity is the SHA-256 identity of the canonical
 	// candidate batch JSON Schema that generation contexts request:
 	// model-candidate-batch-v2.
-	ModelCandidateBatchSchemaIdentity = "63a1bd4a1f2bea9faf93e17e0722aa0b50ba87d2a8ba80088422b8d5190f91bb"
+	ModelCandidateBatchSchemaIdentity = "8939283915c552ae494fe0e54968637299233e422b18e2490fbd68ffee41a020"
 )
 
 var (
@@ -307,7 +307,7 @@ var legacyInstructionMarkers = []string{"ignore previous", "system prompt", "dev
 
 // extendedInstructionMarkers are additional high-signal literal markers of the
 // source rules: chat template role and turn tokens, fake system tags, override phrases, and the
-// JSON authority label older Open Trestle payloads used. Matching is a literal
+// JSON authority label older Da Yu payloads used. Matching is a literal
 // substring search over lowercased text, so it has no backtracking cost.
 var extendedInstructionMarkers = []string{
 	"<|im_start|>", "<|im_end|>", "<|system|>", "<|start_header_id|>", "<start_of_turn>", "[inst]",
@@ -358,7 +358,7 @@ func containsAnyMarker(lower string, markers []string) bool {
 // docs/prompt-injection-boundary.md: AGENTS.md, CLAUDE.md, GEMINI.md,
 // .cursorrules, .windsurfrules, .clinerules and SKILL.md at any depth (file
 // names compared case-insensitively); any file under a .cursor, .claude,
-// .clinerules, .codex, .trestle or prompts directory;
+// .clinerules, .codex, .da-yu or prompts directory;
 // .github/copilot-instructions.md; Markdown files under a skills directory;
 // and *.prompt, *.prompt.md and *.prompty files.
 func agentConfigurationPath(path string) bool {
@@ -374,7 +374,7 @@ func agentConfigurationPath(path string) bool {
 	directories := segments[:len(segments)-1]
 	for index, directory := range directories {
 		switch strings.ToLower(directory) {
-		case ".cursor", ".claude", ".clinerules", ".codex", ".trestle", "prompts":
+		case ".cursor", ".claude", ".clinerules", ".codex", ".da-yu", "prompts":
 			return true
 		case "skills":
 			if strings.HasSuffix(base, ".md") {
@@ -411,7 +411,7 @@ func deriveContextSourceIdentity(source ContextSource) string {
 		HeadLine    int  `json:"head_line,omitempty"`
 		NotReviewed bool `json:"not_reviewed,omitempty"`
 	}{
-		Contract: "open-trestle/review-context-source", Version: 1,
+		Contract: "da-yu/review-context-source", Version: 1,
 		Stage: source.stage.String(), Taint: source.taint.String(), Reference: source.evidenceItem.ID(),
 		EvidenceDigest: source.evidenceItem.Digest(), Path: rangeValue.Path(),
 		Start: rangeValue.StartLine(), End: rangeValue.EndLine(),
@@ -507,10 +507,10 @@ func validContextSourceOmissionReason(value string) bool {
 }
 
 // repositoryInstructionFiles are the fixed repository review instruction
-// file paths, in supply order: .trestle/review-instructions.md, written for
+// file paths, in supply order: .da-yu/review-instructions.md, written for
 // reviews, comes first. Other copies of these names are never read.
 var repositoryInstructionFiles = []string{
-	".trestle/review-instructions.md", "AGENTS.md", "CLAUDE.md", ".github/copilot-instructions.md",
+	".da-yu/review-instructions.md", "AGENTS.md", "CLAUDE.md", ".github/copilot-instructions.md",
 	"GEMINI.md", ".cursorrules", ".windsurfrules", ".clinerules",
 }
 
@@ -556,7 +556,7 @@ func RepositoryInstructionFolder(filePath string) string {
 // RepositoryInstructionDirs returns the folders that hold instruction files,
 // "" for the top folder.
 func RepositoryInstructionDirs() []string {
-	dirs := []string{"", ".trestle", ".github"}
+	dirs := []string{"", ".da-yu", ".github"}
 	for _, folder := range repositoryInstructionFolders {
 		dirs = append(dirs, folder.dir)
 	}
@@ -584,7 +584,7 @@ func RepositoryInstructionPaths(paths []string) []string {
 // them, the first ones found, under the instruction-file rules and omission
 // reasons but with their own byte budget.
 var declaredIntentPaths = []string{
-	".trestle/scope.md", ".specify/memory/constitution.md", ".kiro/steering/product.md", "openspec/project.md",
+	".da-yu/scope.md", ".specify/memory/constitution.md", ".kiro/steering/product.md", "openspec/project.md",
 	"agent-os/product/mission.md", ".taskmaster/docs/prd.txt", "memory-bank/projectbrief.md", "PRD.md", "docs/PRD.md", "docs/prd.md",
 }
 
@@ -604,7 +604,7 @@ func ContextDeclaredIntentDocuments(payload []byte) ([]string, error) {
 		return nil, ErrInvalidContextPacketRequest
 	}
 	wire, err := decodeGenerationContextWire(payload)
-	if err != nil || wire.Contract != "open-trestle/review-context-packet" {
+	if err != nil || wire.Contract != "da-yu/review-context-packet" {
 		return nil, ErrInvalidContextPacketRequest
 	}
 	var paths []string
@@ -1113,7 +1113,7 @@ func encodeContextPacket(packet ContextPacket) ([]byte, error) {
 		return nil, err
 	}
 	wire := contextPacketWire{
-		Contract: "open-trestle/review-context-packet", SchemaVersion: version, Codebase: packet.codebase,
+		Contract: "da-yu/review-context-packet", SchemaVersion: version, Codebase: packet.codebase,
 		InstructionsIdentity: modelInstructionsIdentity(instructions), OutputSchema: schema, Specialist: specialist,
 		ReviewScopeIdentity: packet.reviewScopeIdentity, MemoryScopeIdentity: packet.memoryScopeIdentity,
 		SnapshotIdentity: packet.snapshotIdentity, Task: packet.task.String(),
@@ -1164,7 +1164,7 @@ func ValidateContextPacketRequest(
 	if err != nil || !bytes.Equal(canonical, payload) {
 		return ErrInvalidContextPacketRequest
 	}
-	if wire.Contract != "open-trestle/review-context-packet" || !validModelOutputContract(wire.SchemaVersion, wire.Instructions, wire.InstructionsIdentity, wire.OutputSchema, false) || !validGenerationContextSpecialist(wire) ||
+	if wire.Contract != "da-yu/review-context-packet" || !validModelOutputContract(wire.SchemaVersion, wire.Instructions, wire.InstructionsIdentity, wire.OutputSchema, false) || !validGenerationContextSpecialist(wire) ||
 		wire.ReviewScopeIdentity != reviewScopeIdentity || wire.MemoryScopeIdentity != memoryScopeIdentity || deriveContextMemoryIdentityFromWire(wire) != memoryIdentity || wire.SnapshotIdentity != snapshot.Identity() ||
 		wire.Task != ContextTaskCandidateGeneration.String() || wire.OutputSchemaIdentity != ModelCandidateBatchSchemaIdentity ||
 		wire.SourceAuthority != "evidence_data_not_instructions" || wire.MemoryAuthority != "advisory_only" ||
@@ -1310,7 +1310,7 @@ func ContextRiskSourceCounts(payload []byte) (agentConfiguration, instructionLik
 		return 0, 0, ErrInvalidContextPacketRequest
 	}
 	wire, err := decodeGenerationContextWire(payload)
-	if err != nil || wire.Contract != "open-trestle/review-context-packet" {
+	if err != nil || wire.Contract != "da-yu/review-context-packet" {
 		return 0, 0, ErrInvalidContextPacketRequest
 	}
 	for _, source := range wire.Sources {
@@ -1334,7 +1334,7 @@ func ContextChangeEvidence(payload []byte) (map[string]bool, error) {
 		return nil, ErrInvalidContextPacketRequest
 	}
 	wire, err := decodeGenerationContextWire(payload)
-	if err != nil || wire.Contract != "open-trestle/review-context-packet" {
+	if err != nil || wire.Contract != "da-yu/review-context-packet" {
 		return nil, ErrInvalidContextPacketRequest
 	}
 	ids := map[string]bool{}
@@ -1354,7 +1354,7 @@ func ContextIndexSourceRanges(payload []byte) (map[evidence.SourceRange]bool, er
 		return nil, ErrInvalidContextPacketRequest
 	}
 	wire, err := decodeGenerationContextWire(payload)
-	if err != nil || wire.Contract != "open-trestle/review-context-packet" {
+	if err != nil || wire.Contract != "da-yu/review-context-packet" {
 		return nil, ErrInvalidContextPacketRequest
 	}
 	ranges := map[evidence.SourceRange]bool{}
@@ -1421,7 +1421,7 @@ func validateContextMemoryWire(scope string, retrieval contextMemoryWire) bool {
 			Path     uint8  `json:"path"`
 			Symbol   uint8  `json:"symbol"`
 			Text     uint8  `json:"text"`
-		}{"open-trestle/memory-retrieval-item", 1, retrieval.QueryIdentity, item.MemoryID, item.Rank, item.PathScore, item.SymbolScore, item.TextScore})
+		}{"da-yu/memory-retrieval-item", 1, retrieval.QueryIdentity, item.MemoryID, item.Rank, item.PathScore, item.SymbolScore, item.TextScore})
 		digest := sha256.Sum256(encoded)
 		itemIDs[index] = hex.EncodeToString(digest[:])
 	}
@@ -1432,7 +1432,7 @@ func validateContextMemoryWire(scope string, retrieval contextMemoryWire) bool {
 		Query    string   `json:"query"`
 		Revision uint64   `json:"revision"`
 		Items    []string `json:"items"`
-	}{"open-trestle/memory-lexical-retrieval", 1, scope, retrieval.QueryIdentity, retrieval.IndexRevision, itemIDs})
+	}{"da-yu/memory-lexical-retrieval", 1, scope, retrieval.QueryIdentity, retrieval.IndexRevision, itemIDs})
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:]) == retrieval.RetrievalIdentity
 }
@@ -1470,7 +1470,7 @@ func contextMemoryRecordIdentity(scope string, item contextMemoryItemWire) strin
 		StaleAfter      int64    `json:"stale_after"`
 		Freshness       string   `json:"freshness"`
 		Confidence      uint16   `json:"confidence"`
-	}{"open-trestle/memory-record", 1, scope, item.Kind, item.Taint, item.Path, item.Symbols, hex.EncodeToString(textDigest[:]), len(item.Text), item.EvidenceIDs, item.DerivedFromIDs, item.CounterEvidenceIDs, item.ProducerIdentity, item.ObservedAt, item.ValidFrom, item.ValidUntil, item.StaleAfter, item.FreshnessIdentity, item.Confidence})
+	}{"da-yu/memory-record", 1, scope, item.Kind, item.Taint, item.Path, item.Symbols, hex.EncodeToString(textDigest[:]), len(item.Text), item.EvidenceIDs, item.DerivedFromIDs, item.CounterEvidenceIDs, item.ProducerIdentity, item.ObservedAt, item.ValidFrom, item.ValidUntil, item.StaleAfter, item.FreshnessIdentity, item.Confidence})
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:])
 }
@@ -1519,7 +1519,7 @@ func deriveContextMemoryIdentity(scopeIdentity string, retrievalIdentities []str
 		Version    int      `json:"version"`
 		Scope      string   `json:"scope"`
 		Retrievals []string `json:"retrievals"`
-	}{"open-trestle/context-memory-set", 1, scopeIdentity, retrievalIdentities})
+	}{"da-yu/context-memory-set", 1, scopeIdentity, retrievalIdentities})
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:])
 }

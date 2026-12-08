@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 // Two ChatGPT plan routes share one provider, so they are one model family:

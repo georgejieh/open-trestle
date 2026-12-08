@@ -28,8 +28,8 @@ import (
 	"testing"
 	"time"
 
-	github "github.com/georgejieh/open-trestle/adapters/scm/github"
-	"github.com/georgejieh/open-trestle/internal/fileauthority"
+	github "github.com/georgejieh/da-yu/adapters/scm/github"
+	"github.com/georgejieh/da-yu/internal/fileauthority"
 )
 
 const (
@@ -102,7 +102,7 @@ func (f *guardBoundaryFixture) getenv(name string) string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.counts.keyReads++
-	if name != "OPEN_TRESTLE_GITHUB_APP_PRIVATE_KEY" {
+	if name != "DA_YU_GITHUB_APP_PRIVATE_KEY" {
 		f.failures = append(f.failures, "unexpected environment name")
 		f.counts.failures++
 		return ""
@@ -312,11 +312,11 @@ func guardBoundaryLoad(t *testing.T, ctx context.Context, directory string, f *g
 		t.Fatal("fixture endpoint failed")
 	}
 	descriptor := map[string]any{
-		"contract": "open-trestle/github-source-broker", "schema_version": 1,
+		"contract": "da-yu/github-source-broker", "schema_version": 1,
 		"tenant_id": "tenant-a", "repository_id": "repo-a", "repository_full_name": "owner/repo", "github_repository_id": 99,
 		"repository_authority": "github.com", "api_endpoint": f.server.URL + "/api/v3", "api_version": "2026-03-10", "archive_authorities": []string{endpoint.Host},
 		"installation_id": 42, "app_id": 7, "app_key_version": "fixture-key-1", "app_public_key_sha256": f.pin,
-		"credential_environment": "OPEN_TRESTLE_GITHUB_APP_PRIVATE_KEY", "authorization_generation": strings.Repeat("d", 64),
+		"credential_environment": "DA_YU_GITHUB_APP_PRIVATE_KEY", "authorization_generation": strings.Repeat("d", 64),
 		"ownership_mode": "single_host_exclusive", "attempt_state_directory": attempts,
 		"allow_token_creation": true, "allow_demand_renewal": true,
 	}

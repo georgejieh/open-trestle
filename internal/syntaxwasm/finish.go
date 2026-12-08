@@ -4,7 +4,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // finishJava applies the implicit visibility of interface and annotation

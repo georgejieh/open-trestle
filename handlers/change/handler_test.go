@@ -6,13 +6,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	sourcehandler "github.com/georgejieh/open-trestle/handlers/source"
-	"github.com/georgejieh/open-trestle/internal/changecodec"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/scm"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	sourcehandler "github.com/georgejieh/da-yu/handlers/source"
+	"github.com/georgejieh/da-yu/internal/changecodec"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/scm"
 )
 
 type fixedClock struct{ at time.Time }
@@ -60,7 +60,7 @@ func TestHandlerBuildsBoundedChangeModelFromExactSourceDependencies(t *testing.T
 	_, _ = store.Put(context.Background(), headArtifact, time.UnixMilli(50))
 	sourceHandler, _ := sourcehandler.NewHandler(store, adapter, fixedClock{time.UnixMilli(200)})
 	changeHandler, _ := NewHandler(store, fixedClock{time.UnixMilli(210)})
-	if changeHandler.HandlerIdentity() != "af559535868494caf3a8e78d0df23ebda6f7c186caa06c57b3a9dac7ee78b276" {
+	if changeHandler.HandlerIdentity() != "593aba6ae0ec5eb34751141697b5b981bcc0b5f1ad3ef9c7e103829f594178b4" {
 		t.Fatalf("handler identity=%s", changeHandler.HandlerIdentity())
 	}
 	baseTask, _ := controlplane.NewTaskDefinition("source-base", controlplane.TaskAcquireSource, baseArtifact.Identity(), sourceHandler.HandlerIdentity(), nil, 1, 1000, 30000, true)

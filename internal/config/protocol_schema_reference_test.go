@@ -45,8 +45,8 @@ func TestPublishedProtocolSchemaReferencesResolveOffline(t *testing.T) {
 }
 
 func TestSchemaReferenceValidationCoversPointersAndClosedTargets(t *testing.T) {
-	firstID := "urn:open-trestle:schema:test:first:v1"
-	secondID := "urn:open-trestle:schema:test:second:v1"
+	firstID := "urn:da-yu:schema:test:first:v1"
+	secondID := "urn:da-yu:schema:test:second:v1"
 	valid := map[string]any{
 		firstID: map[string]any{
 			"$id": firstID,
@@ -85,7 +85,7 @@ func TestSchemaReferenceValidationCoversPointersAndClosedTargets(t *testing.T) {
 		name string
 		ref  any
 	}{
-		{"unknown target", "urn:open-trestle:schema:test:missing:v1"},
+		{"unknown target", "urn:da-yu:schema:test:missing:v1"},
 		{"external target", "https://example.invalid/schema"},
 		{"missing fragment", "#/$defs/missing"},
 		{"malformed pointer", "#$defs/value"},
@@ -114,7 +114,7 @@ func validateSchemaReferences(documents map[string]any) error {
 	for identity, document := range documents {
 		object, ok := document.(map[string]any)
 		declared, declaredOK := object["$id"].(string)
-		if !ok || !declaredOK || declared != identity || !strings.HasPrefix(identity, "urn:open-trestle:schema:") || strings.Contains(identity, "#") {
+		if !ok || !declaredOK || declared != identity || !strings.HasPrefix(identity, "urn:da-yu:schema:") || strings.Contains(identity, "#") {
 			return fmt.Errorf("invalid schema identity %q", identity)
 		}
 		if err := validateSchemaIdentityScope(document, true); err != nil {
@@ -128,7 +128,7 @@ func validateSchemaReferences(documents map[string]any) error {
 			targetIdentity, fragment, hasFragment := strings.Cut(value, "#")
 			if targetIdentity == "" {
 				targetIdentity = identity
-			} else if !strings.HasPrefix(targetIdentity, "urn:open-trestle:schema:") {
+			} else if !strings.HasPrefix(targetIdentity, "urn:da-yu:schema:") {
 				return fmt.Errorf("external schema reference %q", value)
 			}
 			target, exists := documents[targetIdentity]

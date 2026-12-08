@@ -19,7 +19,7 @@ class ReleaseArchiveTest(unittest.TestCase):
         repository, build = root / "repo", root / "build"
         for relative in ("LICENSE", "NOTICE", "THIRD_PARTY_LICENSES/secret-scanner/a/LICENSE", "THIRD_PARTY_LICENSES/desktop/LICENSES.txt"):
             _write(repository, relative)
-        for relative in (f"bin/trestle{exe}", f"bin/trestled{exe}", f"libexec/open-trestle/open-trestle-scan-helper{exe}"):
+        for relative in (f"bin/yu{exe}", f"bin/wenming{exe}", f"libexec/da-yu/da-yu-scan-helper{exe}"):
             _write(build, relative, relative.encode())
         return repository, build
 
@@ -29,14 +29,14 @@ class ReleaseArchiveTest(unittest.TestCase):
             repository, build = self._inputs(root, "")
             target = ("linux", "amd64")
             destination = root / release_archives.archive_name("0.1.0-alpha.1", target)
-            self.assertEqual(destination.name, "open-trestle-0.1.0-alpha.1-linux-amd64.tar.gz")
+            self.assertEqual(destination.name, "da-yu-0.1.0-alpha.1-linux-amd64.tar.gz")
             entries = release_archives.archive_entries(repository, build, "0.1.0-alpha.1", target)
             release_archives.write_tar_gz(destination, entries, 1700000000)
             with tarfile.open(destination) as archive:
                 members = {member.name: member for member in archive.getmembers()}
-            top = "open-trestle-0.1.0-alpha.1-linux-amd64"
-            self.assertEqual(members[f"{top}/libexec/open-trestle/open-trestle-scan-helper"].mode, 0o555)
-            self.assertEqual(members[f"{top}/bin/trestle"].mode, 0o555)
+            top = "da-yu-0.1.0-alpha.1-linux-amd64"
+            self.assertEqual(members[f"{top}/libexec/da-yu/da-yu-scan-helper"].mode, 0o555)
+            self.assertEqual(members[f"{top}/bin/yu"].mode, 0o555)
             self.assertEqual(members[f"{top}/LICENSE"].mode, 0o444)
             self.assertTrue(members[f"{top}/bin"].isdir())
             self.assertIn(f"{top}/licenses/secret-scanner/a/LICENSE", members)
@@ -55,7 +55,7 @@ class ReleaseArchiveTest(unittest.TestCase):
             release_archives.write_zip(destination, release_archives.archive_entries(repository, build, "0.1.0", target), 0)
             with zipfile.ZipFile(destination) as archive:
                 names = set(archive.namelist())
-            self.assertIn("open-trestle-0.1.0-windows-amd64/libexec/open-trestle/open-trestle-scan-helper.exe", names)
+            self.assertIn("da-yu-0.1.0-windows-amd64/libexec/da-yu/da-yu-scan-helper.exe", names)
             release_archives.write_sums(output)
             digest = hashlib.sha256(destination.read_bytes()).hexdigest()
             self.assertEqual((output / "SHA256SUMS").read_text(), f"{digest}  {destination.name}\n")
@@ -64,7 +64,7 @@ class ReleaseArchiveTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             repository, build = self._inputs(root, "")
-            (build / "bin/trestled").unlink()
+            (build / "bin/wenming").unlink()
             with self.assertRaisesRegex(ValueError, "unavailable"):
                 release_archives.archive_entries(repository, build, "0.1.0", ("linux", "amd64"))
 

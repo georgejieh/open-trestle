@@ -74,7 +74,7 @@ func BindRepositoryAcquisitionEvidence(request RepositoryAcquisitionRequest, rec
 		GitTreeGraphIdentity   string                              `json:"git_tree_graph_identity"`
 		CorrespondenceIdentity string                              `json:"correspondence_identity"`
 	}{
-		Contract:               "open-trestle/repository-acquisition-evidence-binding",
+		Contract:               "da-yu/repository-acquisition-evidence-binding",
 		SchemaVersion:          1,
 		BindingStatus:          status,
 		RequestIdentity:        canonicalRequest.Identity(),

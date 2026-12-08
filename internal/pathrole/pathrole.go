@@ -6,7 +6,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // Role says what a file is for.

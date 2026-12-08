@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/repoindex"
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/repoindex"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // newInput is a commit of paths whose roles and languages follow the path
@@ -206,12 +206,12 @@ func TestLaunchLanguagesGetTheSameModulesAndEdges(t *testing.T) {
 
 func TestAreasGroupGeneratedVendoredAndIgnoredFiles(t *testing.T) {
 	in := newInput([]string{
-		".trestle/ignore",
+		".da-yu/ignore",
 		"docs/new.md", "docs/old/a.md", "docs/old/b/c.md",
 		"gen/api.pb.go", "gen/types.pb.go",
 		"pkg/x.go", "pkg/x.pb.go",
 		"vendor/a/a.go", "vendor/b/b.go",
-	}, nil, map[string]string{".trestle/ignore": "docs/old/\n"})
+	}, nil, map[string]string{".da-yu/ignore": "docs/old/\n"})
 	m := Build(in, Limits{})
 	var areas, roots []string
 	for _, a := range m.Areas {
@@ -221,7 +221,7 @@ func TestAreasGroupGeneratedVendoredAndIgnoredFiles(t *testing.T) {
 		roots = append(roots, fmt.Sprintf("%s=%d", mod.Root, mod.Files))
 	}
 	assertLines(t, areas, []string{"generated gen/ 2", "generated pkg/x.pb.go 1", "ignored docs/old/ 2", "vendored vendor/ 2"})
-	assertLines(t, roots, []string{".trestle=1", "docs=1", "gen=2", "pkg=2"})
+	assertLines(t, roots, []string{".da-yu=1", "docs=1", "gen=2", "pkg=2"})
 }
 
 func TestOwnersComeFromTheFirstFileGitHubReads(t *testing.T) {
@@ -345,7 +345,7 @@ func TestIgnorePatterns(t *testing.T) {
 
 func TestEachLimitMakesTheMapIncomplete(t *testing.T) {
 	paths := []string{
-		".github/CODEOWNERS", ".trestle/ignore",
+		".github/CODEOWNERS", ".da-yu/ignore",
 		"a/package.json", "a/index.js", "a/lib/x.js",
 		"b/package.json", "b/index.js",
 		"gen/a.pb.go", "vendor/v.go",
@@ -354,7 +354,7 @@ func TestEachLimitMakesTheMapIncomplete(t *testing.T) {
 		imp("a/index.js", 1, "b/index.js"), imp("b/index.js", 1, "a/index.js"),
 		imp("a/index.js", 2, "a/lib/x.js"), imp("a/lib/x.js", 1, "a/index.js"),
 	}
-	contents := map[string]string{".github/CODEOWNERS": "* @x\n/a/ @y\n", ".trestle/ignore": "*.tmp\n*.bak\n"}
+	contents := map[string]string{".github/CODEOWNERS": "* @x\n/a/ @y\n", ".da-yu/ignore": "*.tmp\n*.bak\n"}
 	if m := Build(newInput(paths, imports, contents), Limits{}); !m.Complete || len(m.Incomplete) != 0 || len(m.Edges) != 2 || len(m.Modules[2].Edges) != 2 {
 		t.Fatalf("the full map: complete = %t %v\n%s", m.Complete, m.Incomplete, strings.Join(summary(m), "\n"))
 	}
@@ -376,7 +376,7 @@ func TestEachLimitMakesTheMapIncomplete(t *testing.T) {
 		{ReasonIgnoreFile, Limits{MaxFileBytes: 4}, nil},
 		{ReasonOwnersFile, Limits{}, func(in *Input) { delete(in.Contents, ".github/CODEOWNERS") }},
 		{ReasonOwnersPattern, Limits{}, func(in *Input) { in.Contents[".github/CODEOWNERS"] = []byte("!x @y\n") }},
-		{ReasonIgnorePattern, Limits{}, func(in *Input) { in.Contents[".trestle/ignore"] = []byte("[\n") }},
+		{ReasonIgnorePattern, Limits{}, func(in *Input) { in.Contents[".da-yu/ignore"] = []byte("[\n") }},
 	} {
 		in := newInput(paths, imports, contents)
 		if test.change != nil {

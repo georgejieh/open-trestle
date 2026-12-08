@@ -82,13 +82,13 @@ func DecodeProfile(encoded []byte) (Profile, error) {
 	for _, g := range w.Gaps {
 		p.gaps = append(p.gaps, Gap{identity: g.Identity, filePath: g.Path, reason: g.Reason, detail: g.Detail})
 	}
-	if w.Contract != "open-trestle/semantic-impact-profile" || w.SchemaVersion != profileSchemaVersion || validateProfile(p) != nil {
+	if w.Contract != "da-yu/semantic-impact-profile" || w.SchemaVersion != profileSchemaVersion || validateProfile(p) != nil {
 		return Profile{}, ErrInvalidInput
 	}
 	return p, nil
 }
 func toProfileWire(p Profile) profileWire {
-	w := profileWire{Contract: "open-trestle/semantic-impact-profile", SchemaVersion: profileSchemaVersion, Identity: p.identity, AdapterIdentity: p.adapterIdentity, GraphSchema: p.graphSchema, InputIdentity: p.inputIdentity, BaseSnapshotIdentity: p.baseSnapshotIdentity, HeadSnapshotIdentity: p.headSnapshotIdentity, ChangeModelIdentity: p.changeModelIdentity, Declarations: make([]declarationWire, 0, len(p.declarations)), Gaps: make([]gapWire, 0, len(p.gaps))}
+	w := profileWire{Contract: "da-yu/semantic-impact-profile", SchemaVersion: profileSchemaVersion, Identity: p.identity, AdapterIdentity: p.adapterIdentity, GraphSchema: p.graphSchema, InputIdentity: p.inputIdentity, BaseSnapshotIdentity: p.baseSnapshotIdentity, HeadSnapshotIdentity: p.headSnapshotIdentity, ChangeModelIdentity: p.changeModelIdentity, Declarations: make([]declarationWire, 0, len(p.declarations)), Gaps: make([]gapWire, 0, len(p.gaps))}
 	for _, d := range p.declarations {
 		w.Declarations = append(w.Declarations, declarationWire{d.identity, d.key, d.name, d.kind, d.filePath, d.change, d.exported, d.startLine, d.endLine, d.syntaxDigest, d.apiDigest, d.publicAPIChange, GradeStructural})
 	}

@@ -7,14 +7,14 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/memory"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/memory"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 const (
 	// ModelVerificationBatchSchemaIdentity is the SHA-256 identity of canonical model-verification-batch-v3 JSON Schema.
-	ModelVerificationBatchSchemaIdentity = "c37967342d0aa494d67e812f17849b9d169d57c597dee85497406b8a37c66867"
+	ModelVerificationBatchSchemaIdentity = "9684700bfee8e8d191e147283e2376cd010bfe9e465ef354ab55c4fde448a398"
 )
 
 var (
@@ -192,7 +192,7 @@ func encodeVerificationContext(packet VerificationContextPacket) ([]byte, error)
 	generation := packet.generationContext
 	selection := generation.sourceSelection
 	wire := verificationContextWire{
-		Contract: "open-trestle/verification-context-packet", SchemaVersion: modelVerificationContextVersion, Codebase: generation.codebase,
+		Contract: "da-yu/verification-context-packet", SchemaVersion: modelVerificationContextVersion, Codebase: generation.codebase,
 		InstructionsIdentity: modelInstructionsIdentity(instructions), OutputSchema: schema,
 		GenerationContextIdentity: generation.Identity(), ReviewScopeIdentity: generation.ReviewScopeIdentity(),
 		MemoryScopeIdentity: generation.MemoryScopeIdentity(), SnapshotIdentity: generation.SnapshotIdentity(),

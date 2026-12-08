@@ -19,7 +19,7 @@ func TestRuntimePolicyV6SchemaGenericLocalStructuredOutput(t *testing.T) {
 		return schemaFixtureObject(t, encoded)
 	}
 	current, prior := read(6), read(2)
-	if current["$id"] != "urn:open-trestle:schema:runtime:policy:v6" || current["$schema"] != prior["$schema"] || current["type"] != "object" || current["additionalProperties"] != false || !reflect.DeepEqual(current["required"], prior["required"]) {
+	if current["$id"] != "urn:da-yu:schema:runtime:policy:v6" || current["$schema"] != prior["$schema"] || current["type"] != "object" || current["additionalProperties"] != false || !reflect.DeepEqual(current["required"], prior["required"]) {
 		t.Fatal("v6 root identity or closure")
 	}
 	fields, oldFields := schemaFixtureMap(t, current["properties"]), schemaFixtureMap(t, prior["properties"])

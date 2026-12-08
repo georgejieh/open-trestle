@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 // checkRegressionRun reviews the fixture change with check runs that prove

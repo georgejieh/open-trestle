@@ -4,9 +4,9 @@ import yauzl from "yauzl";
 import yazl from "yazl";
 // ZIP DOS timestamps use local calendar fields; normalize in a fixed timezone.
 process.env.TZ = "UTC";
-const input = new URL("../dist/open-trestle.raw.vsix", import.meta.url);
-const output = new URL("../dist/open-trestle.normalized.vsix", import.meta.url);
-const final = new URL("../dist/open-trestle.vsix", import.meta.url);
+const input = new URL("../dist/da-yu.raw.vsix", import.meta.url);
+const output = new URL("../dist/da-yu.normalized.vsix", import.meta.url);
+const final = new URL("../dist/da-yu.vsix", import.meta.url);
 function open() {
   return new Promise((resolve, reject) =>
     yauzl.open(input, { lazyEntries: true, autoClose: false }, (error, zip) =>
@@ -71,7 +71,7 @@ await rm(input, { force: true });
 const bytes = (await readFile(final)).byteLength;
 console.log(
   JSON.stringify({
-    artifact: "dist/open-trestle.vsix",
+    artifact: "dist/da-yu.vsix",
     bytes,
     reproducibleTimestamp: "2000-01-01T00:00:00Z",
   }),

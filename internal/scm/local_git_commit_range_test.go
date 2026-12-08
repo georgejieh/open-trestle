@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 const commitRangeTestTree = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"

@@ -7,9 +7,9 @@ import (
 	"sort"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 var ErrInvalidContextAbstention = errors.New("invalid context abstention")
@@ -48,7 +48,7 @@ func newContextAbstentionArtifact(request controlplane.TaskExecutionRequest, ana
 	if err != nil || (total == 0) != (reason == "no_source_changes") {
 		return artifact.Artifact{}, ErrInvalidContextAbstention
 	}
-	wire := contextAbstentionWire{Contract: "open-trestle/context-abstention", SchemaVersion: 1, ReviewScopeIdentity: request.Plan().Scope().Identity(), PlanIdentity: request.Plan().Identity(), TaskIdentity: request.Task().Identity(), HeadSnapshotIdentity: headIdentity, Reason: reason, Failure: failure.String(), SourceCoverage: contextAbstentionCoverage{Analyzed: total, Selected: 0, Omitted: total}, SourceOmissions: encodedOmissions}
+	wire := contextAbstentionWire{Contract: "da-yu/context-abstention", SchemaVersion: 1, ReviewScopeIdentity: request.Plan().Scope().Identity(), PlanIdentity: request.Plan().Identity(), TaskIdentity: request.Task().Identity(), HeadSnapshotIdentity: headIdentity, Reason: reason, Failure: failure.String(), SourceCoverage: contextAbstentionCoverage{Analyzed: total, Selected: 0, Omitted: total}, SourceOmissions: encodedOmissions}
 	payload, err := json.Marshal(wire)
 	if err != nil || len(payload) > 8<<20 {
 		return artifact.Artifact{}, ErrInvalidContextAbstention
@@ -131,7 +131,7 @@ func validateContextAbstentionForTask(value artifact.Artifact, plan controlplane
 		return ErrInvalidContextAbstention
 	}
 	canonical, err := json.Marshal(wire)
-	if err != nil || !bytes.Equal(payload, canonical) || wire.Contract != "open-trestle/context-abstention" || wire.SchemaVersion != 1 || wire.ReviewScopeIdentity != plan.Scope().Identity() || wire.PlanIdentity != plan.Identity() || wire.TaskIdentity != task.Identity() || !validDigest(wire.HeadSnapshotIdentity) || wire.SourceCoverage.Selected != 0 || wire.SourceCoverage.Analyzed != wire.SourceCoverage.Omitted || wire.SourceCoverage.Omitted < 0 || wire.SourceCoverage.Omitted > 65536 || len(wire.SourceOmissions) > 16384 || (wire.SourceCoverage.Omitted == 0) != (wire.Reason == "no_source_changes") {
+	if err != nil || !bytes.Equal(payload, canonical) || wire.Contract != "da-yu/context-abstention" || wire.SchemaVersion != 1 || wire.ReviewScopeIdentity != plan.Scope().Identity() || wire.PlanIdentity != plan.Identity() || wire.TaskIdentity != task.Identity() || !validDigest(wire.HeadSnapshotIdentity) || wire.SourceCoverage.Selected != 0 || wire.SourceCoverage.Analyzed != wire.SourceCoverage.Omitted || wire.SourceCoverage.Omitted < 0 || wire.SourceCoverage.Omitted > 65536 || len(wire.SourceOmissions) > 16384 || (wire.SourceCoverage.Omitted == 0) != (wire.Reason == "no_source_changes") {
 		return ErrInvalidContextAbstention
 	}
 	if (wire.Reason != "all_sources_omitted" && wire.Reason != "packet_budget_zero_selection" && wire.Reason != "unsupported_language" && wire.Reason != "no_source_changes") || (wire.Failure != controlplane.RunFailurePolicy.String() && wire.Failure != controlplane.RunFailureResourceLimit.String()) {

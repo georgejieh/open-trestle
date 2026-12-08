@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/gateway"
 )
 
 // Provider refusal bodies in the shape an Ollama daemon returns for an

@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"math"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 // ModelRequestTransport names the request wire whose bytes an input estimate
@@ -24,7 +24,7 @@ const (
 
 // localStructuredOutputSchemaName is the fixed json_schema name that the local
 // structured-output transport sends.
-const localStructuredOutputSchemaName = "open_trestle_review"
+const localStructuredOutputSchemaName = "da_yu_review"
 
 func (t ModelRequestTransport) String() string {
 	switch t {
@@ -59,7 +59,7 @@ type localStructuredOutputFramingWire struct {
 // ModelRequestResponseFormatBytes returns the byte length of the serialized
 // response_format object, including its field wrapper, that the local
 // structured-output transport sends with request:
-// {"response_format":{"type":"json_schema","json_schema":{"name":"open_trestle_review","strict":true,"schema":S}}}.
+// {"response_format":{"type":"json_schema","json_schema":{"name":"da_yu_review","strict":true,"schema":S}}}.
 // S is the host-pinned output schema of the request the adapter unwraps, as
 // for ModelRequestSystemChannelBytes, so the count is deterministic from that
 // schema. A request without a trusted contract returns 0; the adapter refuses

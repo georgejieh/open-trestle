@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 func TestInvestigationTurnEstimateVersion2RecordsAndReadsBackTheSystemChannel(t *testing.T) {

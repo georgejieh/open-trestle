@@ -1,8 +1,8 @@
 package runtimecatalog
 
 import (
-	"github.com/georgejieh/open-trestle/adapters/providers/chatgpt"
-	"github.com/georgejieh/open-trestle/adapters/providers/openai"
+	"github.com/georgejieh/da-yu/adapters/providers/chatgpt"
+	"github.com/georgejieh/da-yu/adapters/providers/openai"
 )
 
 // ChatGPTPlanConnection is what a ChatGPT plan adapter reads at request time:

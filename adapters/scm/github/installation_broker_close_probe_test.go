@@ -40,7 +40,7 @@ func TestInstallationBrokerBlockedKeyCloseProbe(t *testing.T) {
 	signer, err := NewAppSigner(authority, func(name string) string {
 		mu.Lock()
 		keyReads++
-		wrongName = wrongName || name != "OPEN_TRESTLE_GITHUB_APP_PRIVATE_KEY"
+		wrongName = wrongName || name != "DA_YU_GITHUB_APP_PRIVATE_KEY"
 		mu.Unlock()
 		enterOnce.Do(func() { close(entered) })
 		<-release

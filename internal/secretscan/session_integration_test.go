@@ -27,7 +27,7 @@ import (
 // scan helper. Building the guest and the helper and filling the cache take
 // about a minute and need the Go toolchain, so the default go test run skips
 // them.
-const scanHelperIntegrationVariable = "OPEN_TRESTLE_SCAN_HELPER_INTEGRATION"
+const scanHelperIntegrationVariable = "DA_YU_SCAN_HELPER_INTEGRATION"
 
 func TestMain(m *testing.M) {
 	code := m.Run()
@@ -63,7 +63,7 @@ func scanHelperForTest(t *testing.T) SessionConfig {
 // installScanHelper builds the helper with the scanner module's build
 // command, installs a read-only copy and prewarms a new cache directory.
 func installScanHelper(t *testing.T) error {
-	directory, err := os.MkdirTemp("", "open-trestle-scan-helper-session-")
+	directory, err := os.MkdirTemp("", "da-yu-scan-helper-session-")
 	if err != nil {
 		return err
 	}
@@ -95,7 +95,7 @@ func installScanHelper(t *testing.T) error {
 	if err := os.Mkdir(filepath.Join(directory, "install"), 0o700); err != nil {
 		return err
 	}
-	installed := filepath.Join(directory, "install", "open-trestle-scan-helper")
+	installed := filepath.Join(directory, "install", "da-yu-scan-helper")
 	if runtime.GOOS == "windows" {
 		installed += ".exe"
 	}

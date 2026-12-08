@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/runtimeconfig"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/runtimeconfig"
 )
 
 func structuredPolicy(t *testing.T, inventory runtimeconfig.RouteInventory, enabled bool, input uint64, noAuth ...bool) runtimeconfig.RuntimePolicy {
@@ -108,7 +108,7 @@ func TestLocalStructuredOutputDispatchReservesSchemaBytes(t *testing.T) {
 			Schema json.RawMessage `json:"schema"`
 		} `json:"json_schema"`
 	}{Type: "json_schema"}
-	format.JSONSchema.Name = "open_trestle_review"
+	format.JSONSchema.Name = "da_yu_review"
 	format.JSONSchema.Strict = true
 	format.JSONSchema.Schema = schema
 	encoded, _ := json.Marshal(struct {

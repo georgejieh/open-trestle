@@ -27,7 +27,7 @@ const (
 
 // childArgument makes this program, re-executed in new namespaces, set up
 // the sandbox and run the command; see RunChildIfRequested.
-const childArgument = "__open-trestle-check-sandbox"
+const childArgument = "__da-yu-check-sandbox"
 
 // childConfig is what the parent sends the sandbox's first process.
 type childConfig struct {

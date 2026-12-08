@@ -1,18 +1,18 @@
 # Runtime configuration validation
 
-`trestle config validate` checks a route inventory and its runtime policy offline, before you start the daemon (`trestled`). Run it whenever you write or change either file.
+`yu config validate` checks a route inventory and its runtime policy offline, before you start the daemon (`wenming`). Run it whenever you write or change either file.
 
 ```text
-trestle config validate --route-inventory inventory.json --runtime-policy policy.json
+yu config validate --route-inventory inventory.json --runtime-policy policy.json
 ```
 
-On success the command prints one JSON object of type `open-trestle/runtime-configuration-validation-result` (version 1). It contains the contract and schema fields, a `status` of `valid`, the identities of the inventory, the runtime policy and the review policy, and the route and connection counts. The output shape is `schemas/runtime/configuration-validation-result-v1.schema.json`.
+On success the command prints one JSON object of type `da-yu/runtime-configuration-validation-result` (version 1). It contains the contract and schema fields, a `status` of `valid`, the identities of the inventory, the runtime policy and the review policy, and the route and connection counts. The output shape is `schemas/runtime/configuration-validation-result-v1.schema.json`.
 
 The command does not read provider credentials, contact provider endpoints or open source repositories. It exits with code 1 when validation fails and with code 2 when the command is used incorrectly.
 
 ## What the command checks
 
-The validator uses the same decoders as `trestled` and checks that the runtime policy is bound to the identity of the decoded inventory. It checks route evidence manifests and then discards them, and it validates credential environment names without printing them.
+The validator uses the same decoders as `wenming` and checks that the runtime policy is bound to the identity of the decoded inventory. It checks route evidence manifests and then discards them, and it validates credential environment names without printing them.
 
 A runtime policy is accepted only when each adapter ID maps to one unambiguous route namespace across the inventory. A namespace is the combination of zone, provider, connection and content-logging authority, and several models may share one. If one adapter ID has different provider, connection, zone or logging declarations, the policy is rejected before the daemon or setup is built.
 
@@ -30,4 +30,4 @@ Validation confirms that the files are well formed and that their identities mat
 
 ## Stricter checks at daemon startup
 
-`trestled` adds filesystem checks that `config validate` does not make. Every runtime file you give it must be a regular file, not a symlink, and must not be writable by the group or by others.
+`wenming` adds filesystem checks that `config validate` does not make. Every runtime file you give it must be a regular file, not a symlink, and must not be writable by the group or by others.

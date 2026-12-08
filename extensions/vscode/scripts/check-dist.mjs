@@ -12,9 +12,9 @@ if (
 )
   throw new Error("extension trust or license boundary changed");
 if (
-  JSON.stringify(Object.keys(properties)) !== '["openTrestle.executable"]' ||
-  properties["openTrestle.executable"].scope !== "machine" ||
-  properties["openTrestle.executable"].default !== "trestle"
+  JSON.stringify(Object.keys(properties)) !== '["daYu.executable"]' ||
+  properties["daYu.executable"].scope !== "machine" ||
+  properties["daYu.executable"].default !== "yu"
 )
   throw new Error("the only setting must be the machine-scoped executable");
 const commands = (manifest.contributes?.commands ?? [])
@@ -22,14 +22,13 @@ const commands = (manifest.contributes?.commands ?? [])
   .sort()
   .join(",");
 if (
-  commands !==
-  "openTrestle.checkSetup,openTrestle.clearFindings,openTrestle.reviewBranch,openTrestle.setUp"
+  commands !== "daYu.checkSetup,daYu.clearFindings,daYu.reviewBranch,daYu.setUp"
 )
   throw new Error(`unexpected commands: ${commands}`);
 if (Object.keys(manifest.dependencies ?? {}).length !== 0)
   throw new Error("unexpected runtime dependency");
 const bundle = new URL("dist/extension.js", root);
-const archive = new URL("dist/open-trestle.vsix", root);
+const archive = new URL("dist/da-yu.vsix", root);
 if (
   (await stat(bundle)).size > 1024 * 1024 ||
   (await stat(archive)).size > 1024 * 1024

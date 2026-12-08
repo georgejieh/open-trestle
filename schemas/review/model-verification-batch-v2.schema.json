@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:review:model-verification-batch:v2",
-  "title": "Open Trestle Model Verification Batch v2",
+  "$id": "urn:da-yu:schema:review:model-verification-batch:v2",
+  "title": "Da Yu Model Verification Batch v2",
   "description": "Canonical syntax for untrusted independent-verifier verdicts with an optional model-written check. Admission binds every verdict to a host-issued candidate and exact evidence. A check is read leniently: an invalid one is dropped without affecting its verdict.",
   "type": "object",
   "additionalProperties": false,

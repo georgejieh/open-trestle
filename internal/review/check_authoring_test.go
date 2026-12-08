@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	reviewschema "github.com/georgejieh/open-trestle/schemas/review"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/provider"
+	reviewschema "github.com/georgejieh/da-yu/schemas/review"
 )
 
 // checkAuthoringFixture is the verification of one candidate on a changed

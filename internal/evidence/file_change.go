@@ -43,7 +43,7 @@ func NewFileChange(path, baseDigest, headDigest string, ranges []SourceRange) (F
 		HeadDigest    string                `json:"head_digest"`
 		Ranges        []fileChangeRangeWire `json:"ranges"`
 	}{
-		Contract:      "open-trestle/file-change",
+		Contract:      "da-yu/file-change",
 		SchemaVersion: 1,
 		Path:          path,
 		BaseDigest:    baseDigest,

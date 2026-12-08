@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 // A provider that rejects the request as invalid (HTTP 400 or 422, for

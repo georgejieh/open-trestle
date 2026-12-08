@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/testsupport"
-	"github.com/georgejieh/open-trestle/runtimeconfig"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/testsupport"
+	"github.com/georgejieh/da-yu/runtimeconfig"
 )
 
 func TestRuntimeGenerationPinDoesNotPinIndependentVerifier(t *testing.T) {
@@ -52,8 +52,8 @@ func TestRuntimeGenerationPinDoesNotPinIndependentVerifier(t *testing.T) {
 		"verification_independence": "distinct_provider", "publication_minimum_severity": "medium", "publication_max_inline_findings": 20,
 		"publication_minimum_independence": "distinct_provider", "publication_block_on_inconclusive": true,
 		"connections": []map[string]string{
-			{"implementation": "openai_responses", "adapter_id": "adapter-a", "endpoint": "https://provider-a.invalid", "credential_environment": "OPEN_TRESTLE_PROVIDER_A"},
-			{"implementation": "openai_responses", "adapter_id": "adapter-b", "endpoint": "https://provider-b.invalid", "credential_environment": "OPEN_TRESTLE_PROVIDER_B"},
+			{"implementation": "openai_responses", "adapter_id": "adapter-a", "endpoint": "https://provider-a.invalid", "credential_environment": "DA_YU_PROVIDER_A"},
+			{"implementation": "openai_responses", "adapter_id": "adapter-b", "endpoint": "https://provider-b.invalid", "credential_environment": "DA_YU_PROVIDER_B"},
 		},
 	})
 	if err != nil {
@@ -138,7 +138,7 @@ func TestExplicitVerifierGrantDoesNotFallBackToAnotherEligibleRoute(t *testing.T
 	}
 	policy := localPairPolicy(t, inventory, true, []string{"adapter-c"}, "distinct_provider", func(document map[string]any) {
 		connections := document["connections"].([]map[string]string)
-		document["connections"] = append(connections, map[string]string{"implementation": "openai_responses", "adapter_id": "adapter-c", "endpoint": "http://127.0.0.1:11436/v1", "credential_environment": "OPEN_TRESTLE_PROVIDER_FIXTURE_C"})
+		document["connections"] = append(connections, map[string]string{"implementation": "openai_responses", "adapter_id": "adapter-c", "endpoint": "http://127.0.0.1:11436/v1", "credential_environment": "DA_YU_PROVIDER_FIXTURE_C"})
 	})
 	generation, err := NewGenerationPolicyAuthorizerFromRuntimePolicy(policy, inventory, audit.NewMemoryLedger())
 	if err != nil {

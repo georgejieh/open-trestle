@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/patternhygiene"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/patternhygiene"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 func intentCommitID(seed byte) string { return strings.Repeat(string([]byte{seed}), 40) }

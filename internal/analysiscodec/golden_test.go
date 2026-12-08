@@ -5,14 +5,14 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/da-yu/audit"
 	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
+	"github.com/georgejieh/da-yu/artifact"
 )
 
 type goldenArtifact struct {
@@ -132,7 +132,7 @@ func verifyOldCodeGolden(t *testing.T, frozen analysisGolden) (artifact.Artifact
 			t.Fatal("removed-file v4 shape changed")
 		}
 	case "produced-v4-go-modified-function":
-		if parsed.SchemaVersion() != 4 || len(checks) != 1 || len(observations) != 0 || len(parsed.Items()) != 1 || len(parsed.Gaps()) != 0 || parsed.SemanticImpact().GraphSchema() != "open-trestle/semantic-impact/go-ast-graph/v2" || len(parsed.SemanticImpact().Declarations()) != 1 || parsed.Checks()[0].State() != CheckPassed {
+		if parsed.SchemaVersion() != 4 || len(checks) != 1 || len(observations) != 0 || len(parsed.Items()) != 1 || len(parsed.Gaps()) != 0 || parsed.SemanticImpact().GraphSchema() != "da-yu/semantic-impact/go-ast-graph/v2" || len(parsed.SemanticImpact().Declarations()) != 1 || parsed.Checks()[0].State() != CheckPassed {
 			t.Fatal("Go modified-function v4 shape changed")
 		}
 	case "synthetic-v4-zero-match":

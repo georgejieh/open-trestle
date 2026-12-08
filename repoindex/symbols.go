@@ -3,7 +3,7 @@ package repoindex
 import (
 	"strings"
 
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // Symbol is a definition. ID identifies it within its graph.

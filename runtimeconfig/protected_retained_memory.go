@@ -8,9 +8,9 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/fileauthority"
-	"github.com/georgejieh/open-trestle/internal/memory"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/fileauthority"
+	"github.com/georgejieh/da-yu/internal/memory"
 )
 
 // LoadProtectedRetainedMemoryInput admits one explicitly selected protected file

@@ -1,4 +1,4 @@
-module github.com/georgejieh/open-trestle/workers/secret-scanner/guest
+module github.com/georgejieh/da-yu/workers/secret-scanner/guest
 
 go 1.25.0
 
@@ -6,7 +6,7 @@ toolchain go1.26.11
 
 require (
 	github.com/betterleaks/betterleaks v1.8.1
-	github.com/georgejieh/open-trestle/workers/secret-scanner v0.0.0
+	github.com/georgejieh/da-yu/workers/secret-scanner v0.0.0
 )
 
 require (
@@ -68,6 +68,6 @@ require (
 // check that each copy equals the upstream release plus its patch.
 replace (
 	github.com/betterleaks/betterleaks v1.8.1 => ../third_party/betterleaks
-	github.com/georgejieh/open-trestle/workers/secret-scanner => ../
+	github.com/georgejieh/da-yu/workers/secret-scanner => ../
 	github.com/pkoukk/tiktoken-go v0.1.8 => ../third_party/tiktoken-go
 )

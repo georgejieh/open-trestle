@@ -10,11 +10,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/memory"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/memory"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 type modelContractCase struct {
@@ -166,7 +166,7 @@ func EvaluateModelContractCandidate() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	report := modelContractReport{Contract: "open-trestle/model-contract-candidate", SchemaVersion: 1, CorpusIdentity: digestBytes(provenance), ReviewState: "pending", Passed: true, Cases: make([]modelContractCase, 0, len(fixtures))}
+	report := modelContractReport{Contract: "da-yu/model-contract-candidate", SchemaVersion: 1, CorpusIdentity: digestBytes(provenance), ReviewState: "pending", Passed: true, Cases: make([]modelContractCase, 0, len(fixtures))}
 	for _, fixture := range fixtures {
 		response, err := modelContractResponse(fixture.Candidates)
 		if err != nil {

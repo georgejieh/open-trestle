@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 func noAuthPolicyFixture(t *testing.T) (RouteInventory, map[string]any) {
@@ -69,7 +69,7 @@ func TestNoAuthRuntimePolicyV2IdentityAndV1RemainExplicit(t *testing.T) {
 		}
 	}
 	delete(c, "credential_mode")
-	c["credential_environment"] = "OPEN_TRESTLE_PROVIDER_OPENAI_PRIMARY"
+	c["credential_environment"] = "DA_YU_PROVIDER_OPENAI_PRIMARY"
 	legacy, err := decode()
 	if err != nil || legacy.Validate() != nil {
 		t.Fatal("historical v1 no-mode connection no longer decodes")
@@ -80,7 +80,7 @@ func TestNoAuthRuntimePolicyRejectsPresenceConflictsAndNonLoopback(t *testing.T)
 	for name, change := range map[string]func(map[string]any, map[string]any){
 		"remote endpoint":            func(_, c map[string]any) { c["endpoint"] = "https://api.example.test/v1" },
 		"localhost":                  func(_, c map[string]any) { c["endpoint"] = "http://localhost:11434/v1" },
-		"credential environment":     func(_, c map[string]any) { c["credential_environment"] = "OPEN_TRESTLE_PROVIDER_OPENAI_PRIMARY" },
+		"credential environment":     func(_, c map[string]any) { c["credential_environment"] = "DA_YU_PROVIDER_OPENAI_PRIMARY" },
 		"empty environment presence": func(_, c map[string]any) { c["credential_environment"] = "" },
 		"null environment presence":  func(_, c map[string]any) { c["credential_environment"] = nil },
 		"unknown mode":               func(_, c map[string]any) { c["credential_mode"] = "no_auth" },

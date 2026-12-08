@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/adapters/providers/chatgpt"
-	"github.com/georgejieh/open-trestle/internal/gateway"
+	"github.com/georgejieh/da-yu/adapters/providers/chatgpt"
+	"github.com/georgejieh/da-yu/internal/gateway"
 )
 
 // A pause that another client of the account wrote, as another member,

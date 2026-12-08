@@ -1,14 +1,14 @@
- ◆ Open Trestle  Keys
+ ◆ Da Yu  Keys
  ╭─ Keys on this screen ──────────────────────────────────────────────────────╮
  │ r                review this branch, or show the review that runs          │
  │ f                open the findings of the last review                      │
  │ ↑ ↓              choose a recent review                                    │
  │ enter            open its findings                                         │
- │ s                set up or check this repository (trestle init)            │
- │ k                manage API keys (trestle keys)                            │
- │ u                show spending and limits (trestle usage)                  │
+ │ s                set up or check this repository (yu init)                 │
+ │ k                manage API keys (yu keys)                                 │
+ │ u                show spending and limits (yu usage)                       │
  │ d                run the doctor checks                                     │
- │ U                update Open Trestle, when there is a newer release        │
+ │ U                update Da Yu, when there is a newer release               │
  │ /                list every action; type to filter, enter runs one         │
  │ esc              close the notice of a review that did not run             │
  │ q                quit                                                      │

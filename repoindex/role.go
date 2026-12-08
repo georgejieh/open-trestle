@@ -3,7 +3,7 @@ package repoindex
 import (
 	"bytes"
 
-	"github.com/georgejieh/open-trestle/internal/pathrole"
+	"github.com/georgejieh/da-yu/internal/pathrole"
 )
 
 // Role says what a file is for. Roles come from fixed rules on the path

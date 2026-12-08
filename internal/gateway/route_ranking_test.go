@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 func rankTestRoute(t *testing.T, contextTokens uint64, quality provider.RouteQualityTier, pricing provider.RoutePricing) ObservedRouteCandidate {

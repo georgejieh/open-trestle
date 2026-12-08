@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:evaluation:model-corpus-adjudicated-score:v1",
-  "title": "Open Trestle model-review corpus adjudicated score v1",
+  "$id": "urn:da-yu:schema:evaluation:model-corpus-adjudicated-score:v1",
+  "title": "Da Yu model-review corpus adjudicated score v1",
   "description": "Counts and ratios from matching the verified findings of captured model-review runs, by the rules of the model-corpus score v1, to the labels of the cases an imported human adjudication record confirms. Every number is labelled adjudicated_externally_asserted: the record's reviewer and declarations are externally asserted, not authenticated, and confirmed labels are not verified truth. Cases the record revises or rejects are excluded from every number and listed with the record's reasons. release_evidence_eligible is true only when every corpus case is confirmed and a complete bundle ran every case under the corpus and label digests the record binds. No threshold is evaluated and acceptance is not decided.",
   "type": "object",
   "additionalProperties": false,
@@ -27,7 +27,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/model-corpus-adjudicated-score"
+      "const": "da-yu/model-corpus-adjudicated-score"
     },
     "schema_version": {
       "const": 1
@@ -58,7 +58,7 @@
       "description": "Why release_evidence_eligible is false: the record revises or rejects a case, the bundle lacks a corpus case, or the bundle's completion is not complete."
     },
     "scorer": {
-      "const": "open_trestle_eval.model_score/1"
+      "const": "yugong.model_score/1"
     },
     "corpus_identity": {
       "type": "string",
@@ -93,7 +93,7 @@
       ],
       "properties": {
         "contract": {
-          "const": "open-trestle/model-corpus-human-adjudication"
+          "const": "da-yu/model-corpus-human-adjudication"
         },
         "schema_version": {
           "const": 1

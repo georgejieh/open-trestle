@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/da-yu/audit"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -145,7 +145,7 @@ func (d VerifiedDelivery) ReplayKey() string {
 		EventType     string `json:"event_type"`
 		Action        string `json:"action"`
 		BodyDigest    string `json:"body_digest"`
-	}{"open-trestle/webhook-replay-key/v1", d.scope.Identity(), d.source.String(), d.eventType, d.action, d.bodyDigest})
+	}{"da-yu/webhook-replay-key/v1", d.scope.Identity(), d.source.String(), d.eventType, d.action, d.bodyDigest})
 }
 func (d VerifiedDelivery) Payload() []byte       { return bytesClone(d.payload) }
 func (d VerifiedDelivery) ReceivedAt() time.Time { return time.UnixMilli(d.receivedAtMillis).UTC() }

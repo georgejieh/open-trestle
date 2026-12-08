@@ -30,7 +30,7 @@ func EncodeStoredDelivery(stored StoredDelivery) ([]byte, error) {
 		return nil, err
 	}
 	record := storedDeliveryRecord{
-		Contract: "open-trestle/stored-webhook-delivery", SchemaVersion: 1,
+		Contract: "da-yu/stored-webhook-delivery", SchemaVersion: 1,
 		AcceptanceIdentity:     stored.receipt.Identity(),
 		AcceptedAtMilliseconds: stored.receipt.acceptedAtMillis, Delivery: delivery,
 	}
@@ -56,7 +56,7 @@ func ParseStoredDelivery(encoded []byte) (StoredDelivery, error) {
 		return StoredDelivery{}, ErrInvalidStoredDeliveryEncoding
 	}
 	canonical, err := json.Marshal(record)
-	if err != nil || !bytes.Equal(canonical, encoded) || record.Contract != "open-trestle/stored-webhook-delivery" || record.SchemaVersion != 1 {
+	if err != nil || !bytes.Equal(canonical, encoded) || record.Contract != "da-yu/stored-webhook-delivery" || record.SchemaVersion != 1 {
 		return StoredDelivery{}, ErrInvalidStoredDeliveryEncoding
 	}
 	delivery, err := ParseVerifiedDelivery(record.Delivery)

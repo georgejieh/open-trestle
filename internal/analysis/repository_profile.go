@@ -9,7 +9,7 @@ import (
 	"path"
 	"sort"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 // FileExtensionFact records exact path-extension inventory totals.
@@ -83,7 +83,7 @@ func NewRepositoryProfile(manifest evidence.RepositoryManifest) (RepositoryProfi
 		TotalSizeBytes   int64                   `json:"total_size_bytes"`
 		Extensions       []fileExtensionFactWire `json:"extensions"`
 	}{
-		Contract:         "open-trestle/repository-profile",
+		Contract:         "da-yu/repository-profile",
 		SchemaVersion:    1,
 		ManifestIdentity: canonicalManifest.Identity(),
 		FileCount:        derivedFileCount,

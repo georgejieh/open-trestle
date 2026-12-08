@@ -42,7 +42,7 @@ func TestSignInRegistersAndSavesOwnerOnlyRecord(t *testing.T) {
 		t.Fatalf("redirect_uri: %q", query.Get("redirect_uri"))
 	}
 	want := map[string]string{
-		"client_id": registrationID, "agent_name_hint": "Open Trestle", "response_type": "code",
+		"client_id": registrationID, "agent_name_hint": "Da Yu", "response_type": "code",
 		"scope": requestedScope, "resource": "https://api.openai.com/v1", "code_challenge_method": "S256",
 	}
 	for key, value := range want {

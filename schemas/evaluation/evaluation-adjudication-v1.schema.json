@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:evaluation:adjudication:v1",
-  "title": "Open Trestle deterministic corpus human adjudication v1",
+  "$id": "urn:da-yu:schema:evaluation:adjudication:v1",
+  "title": "Da Yu deterministic corpus human adjudication v1",
   "description": "Externally asserted source-first human review of the exact existing deterministic labels. This document does not authenticate a reviewer or approve release.",
   "type": "object",
   "additionalProperties": false,
@@ -25,7 +25,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/deterministic-corpus-human-adjudication"
+      "const": "da-yu/deterministic-corpus-human-adjudication"
     },
     "schema_version": {
       "const": 1

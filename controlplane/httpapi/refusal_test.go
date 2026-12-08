@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/webhook"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/webhook"
 )
 
 type fixedRefusals struct{ record webhook.RefusalRecord }
@@ -61,7 +61,7 @@ func TestServerReportsADeliveryRefusal(t *testing.T) {
 		RequestID     string          `json:"request_id"`
 		Refusal       json.RawMessage `json:"refusal"`
 	}
-	if recorder.Code != http.StatusOK || json.Unmarshal(recorder.Body.Bytes(), &response) != nil || response.Contract != "open-trestle/delivery-refusal-response" || response.SchemaVersion != 1 {
+	if recorder.Code != http.StatusOK || json.Unmarshal(recorder.Body.Bytes(), &response) != nil || response.Contract != "da-yu/delivery-refusal-response" || response.SchemaVersion != 1 {
 		t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String())
 	}
 	parsed, err := webhook.ParseRefusalRecord(response.Refusal)

@@ -7,7 +7,7 @@ import (
 	"sort"
 	"sync"
 
-	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/da-yu/audit"
 )
 
 const maxRunJournalReadLimit = 1_000

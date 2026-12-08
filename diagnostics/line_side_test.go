@@ -93,7 +93,7 @@ func TestFinalSetCarriesVersion8Verification(t *testing.T) {
 		t.Fatalf("final=%v", err)
 	}
 	encoded := mustEncodeSet(t, final)
-	if !bytes.Contains(encoded, []byte(`"verified":{"contract":"open-trestle/review-diagnostic-set","schema_version":8`)) {
+	if !bytes.Contains(encoded, []byte(`"verified":{"contract":"da-yu/review-diagnostic-set","schema_version":8`)) {
 		t.Fatalf("final set does not embed version 8: %s", encoded)
 	}
 	parsed, err := ParseSet(encoded)

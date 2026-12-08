@@ -13,8 +13,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
-	reviewschema "github.com/georgejieh/open-trestle/schemas/review"
+	"github.com/georgejieh/da-yu/internal/provider"
+	reviewschema "github.com/georgejieh/da-yu/schemas/review"
 )
 
 // A model-written check is a test the checker writes for one verified
@@ -39,7 +39,7 @@ const (
 
 const (
 	// ModelCheckAuthoringSchemaIdentity is the SHA-256 identity of canonical model-check-authoring-v1 JSON Schema.
-	ModelCheckAuthoringSchemaIdentity = "9c7108e86dc27b3da1f0e8df429d8f6b8962ea4c3a0c7d5304ed75b355c1fb3b"
+	ModelCheckAuthoringSchemaIdentity = "1de9d1b47a22b2c9ce6bf1f7d4bcc49330c1d98dc2bbf6fd93c46ce7ea0ea30e"
 
 	checkAuthoringTask      = "check_authoring"
 	checkAuthoringAuthority = "checker_verified_model_text"
@@ -235,7 +235,7 @@ func decodeCheckAuthoringContextWire(payload []byte) (checkAuthoringContextWire,
 		return checkAuthoringContextWire{}, ErrInvalidCheckAuthoring
 	}
 	canonical, err := json.Marshal(wire)
-	if err != nil || !bytes.Equal(canonical, payload) || wire.Contract != "open-trestle/verification-context-packet" || wire.SchemaVersion != modelVerificationContextVersion {
+	if err != nil || !bytes.Equal(canonical, payload) || wire.Contract != "da-yu/verification-context-packet" || wire.SchemaVersion != modelVerificationContextVersion {
 		return checkAuthoringContextWire{}, ErrInvalidCheckAuthoring
 	}
 	return wire, nil
@@ -365,7 +365,7 @@ func newCheckAuthoringRequestContext(verification verificationContextWire, reque
 		Path: findingPath, StartLine: sourceRange.StartLine(), EndLine: sourceRange.EndLine(), EvidenceIDs: finding.EvidenceIDs(),
 	}
 	wire := checkAuthoringContextWire{
-		Contract: "open-trestle/verification-context-packet", SchemaVersion: modelVerificationContextVersion, Task: checkAuthoringTask,
+		Contract: "da-yu/verification-context-packet", SchemaVersion: modelVerificationContextVersion, Task: checkAuthoringTask,
 		OutputSchemaIdentity: ModelCheckAuthoringSchemaIdentity, InstructionsIdentity: modelInstructionsIdentity(instructions), OutputSchema: schema,
 		FindingAuthority: checkAuthoringAuthority, SourceAuthority: "evidence_data_not_instructions", ToolCalls: "proposals_only",
 		Test: test, Sources: sources, Finding: findingWire,

@@ -53,7 +53,7 @@ func ParseVerifiedDelivery(encoded []byte) (VerifiedDelivery, error) {
 		return VerifiedDelivery{}, ErrInvalidVerifiedDeliveryEncoding
 	}
 	canonical, err := json.Marshal(record)
-	if err != nil || !bytes.Equal(canonical, encoded) || record.Contract != "open-trestle/verified-webhook-delivery" || record.SchemaVersion != 1 {
+	if err != nil || !bytes.Equal(canonical, encoded) || record.Contract != "da-yu/verified-webhook-delivery" || record.SchemaVersion != 1 {
 		return VerifiedDelivery{}, ErrInvalidVerifiedDeliveryEncoding
 	}
 	scope, err := NewRepositoryScope(record.TenantID, record.RepositoryID)
@@ -75,7 +75,7 @@ func ParseVerifiedDelivery(encoded []byte) (VerifiedDelivery, error) {
 }
 func deliveryToRecord(delivery VerifiedDelivery) verifiedDeliveryRecord {
 	return verifiedDeliveryRecord{
-		Contract: "open-trestle/verified-webhook-delivery", SchemaVersion: 1,
+		Contract: "da-yu/verified-webhook-delivery", SchemaVersion: 1,
 		Identity: delivery.identity, DeduplicationKey: delivery.deduplicationKey,
 		TenantID: delivery.scope.TenantID(), RepositoryID: delivery.scope.RepositoryID(),
 		Source: delivery.source.String(), DeliveryID: delivery.deliveryID,

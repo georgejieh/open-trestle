@@ -10,9 +10,9 @@ Acquisition makes three checks:
 2. The recursive tree response must be complete. The adapter rebuilds every Git tree object from its modes, names, child object IDs and Git's ordering rules. Every rebuilt subtree ID and the root tree ID must match GitHub's response.
 3. The adapter reads the temporary tar archive without extracting it to the filesystem. Every file in the archive must have a tree entry with the same path, size, type and Git blob object ID, and the archive and the tree must contain the same set of files.
 
-The HTTPS GitHub commit endpoint ties the requested commit ID to its root tree, and from there the tree and blob contents are checked in the repository's SHA-1 or SHA-256 Git object format. The Open Trestle manifest also records a SHA-256 hash of each file as supplied.
+The HTTPS GitHub commit endpoint ties the requested commit ID to its root tree, and from there the tree and blob contents are checked in the repository's SHA-1 or SHA-256 Git object format. The Da Yu manifest also records a SHA-256 hash of each file as supplied.
 
-The adapter rejects a recursive tree marked `truncated`. GitHub documents a recursive limit of 100,000 entries and 7 MB, but Open Trestle applies its smaller manifest limit of 65,536 tree entries. It also limits metadata, compressed bytes, individual files and total extracted content. Individual files are capped at 10 MiB so that the protected source-file artifact contract can represent them. The adapter rejects Git submodules, because a gitlink is not file content, and it keeps symbolic links as the bytes of their link target without following them.
+The adapter rejects a recursive tree marked `truncated`. GitHub documents a recursive limit of 100,000 entries and 7 MB, but Da Yu applies its smaller manifest limit of 65,536 tree entries. It also limits metadata, compressed bytes, individual files and total extracted content. Individual files are capped at 10 MiB so that the protected source-file artifact contract can represent them. The adapter rejects Git submodules, because a gitlink is not file content, and it keeps symbolic links as the bytes of their link target without following them.
 
 ## Scope and authorization
 
@@ -49,7 +49,7 @@ The adapter handles the response as follows:
 
 If GitHub reports that the compare was not found, the result is unavailable whatever the body says (`adapter_failure`, retried like any failed read). The adapter does not report `MergeBaseNone`, so commits with no common ancestor show up as `merge_base_unavailable`. Other failures use the classification in the next section.
 
-Besides the commit, tree and archive reads, the brokered source transport allows only this compare shape: two full object IDs of the same length, three dots and `per_page=1`. Resolving the merge base writes nothing and is not acquisition; Open Trestle then acquires the resolved commit like any other.
+Besides the commit, tree and archive reads, the brokered source transport allows only this compare shape: two full object IDs of the same length, three dots and `per_page=1`. Resolving the merge base writes nothing and is not acquisition; Da Yu then acquires the resolved commit like any other.
 
 ## Terminal outcomes
 

@@ -11,10 +11,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/policy"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/policy"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 type ProviderConnection struct {
@@ -463,7 +463,7 @@ func runtimePolicyIdentity(p RuntimePolicy) string {
 		Version                                                                                  int    `json:"version"`
 		Inventory, Policy, Requirements, Constraints, Budget, Ranking, Independence, Publication string
 		Connections                                                                              []providerConnectionWire `json:"connections"`
-	}{"open-trestle/runtime-policy", 1, p.inventoryIdentity, p.reviewPolicyIdentity, requirementsIdentity(p.requirements), constraintsIdentity(p.constraints), budgetIdentity(p.budget), p.ranking.Identity(), p.independence.Identity(), p.publication.Identity(), connections})
+	}{"da-yu/runtime-policy", 1, p.inventoryIdentity, p.reviewPolicyIdentity, requirementsIdentity(p.requirements), constraintsIdentity(p.constraints), budgetIdentity(p.budget), p.ranking.Identity(), p.independence.Identity(), p.publication.Identity(), connections})
 	// Keep the v1 preimage unchanged for existing receipts and local admission.
 	if p.schemaVersion >= 2 {
 		encoded, _ = json.Marshal(struct {
@@ -472,7 +472,7 @@ func runtimePolicyIdentity(p RuntimePolicy) string {
 			Inventory, Policy, Requirements, Constraints, Budget, Ranking, Independence, Publication string
 			Connections                                                                              []providerConnectionWire `json:"connections"`
 			VerificationRouteRecordIdentity                                                          string                   `json:"verification_route_record_identity"`
-		}{"open-trestle/runtime-policy", p.schemaVersion, p.inventoryIdentity, p.reviewPolicyIdentity, requirementsIdentity(p.requirements), constraintsIdentity(p.constraints), budgetIdentity(p.budget), p.ranking.Identity(), p.independence.Identity(), p.publication.Identity(), connections, p.verificationRouteRecordIdentity})
+		}{"da-yu/runtime-policy", p.schemaVersion, p.inventoryIdentity, p.reviewPolicyIdentity, requirementsIdentity(p.requirements), constraintsIdentity(p.constraints), budgetIdentity(p.budget), p.ranking.Identity(), p.independence.Identity(), p.publication.Identity(), connections, p.verificationRouteRecordIdentity})
 	}
 	sum := sha256.Sum256(encoded)
 	return hex.EncodeToString(sum[:])
@@ -500,7 +500,7 @@ func featureList(values []provider.ModelFeature) string {
 	return strings.Join(tokens, ",")
 }
 func validCredentialEnvironment(value string) bool {
-	if len(value) < 23 || len(value) > 128 || !strings.HasPrefix(value, "OPEN_TRESTLE_PROVIDER_") {
+	if len(value) < 16 || len(value) > 128 || !strings.HasPrefix(value, "DA_YU_PROVIDER_") {
 		return false
 	}
 	for _, r := range value {
@@ -511,12 +511,12 @@ func validCredentialEnvironment(value string) bool {
 	return true
 }
 func credentialEnvironmentIdentity(value string) string {
-	sum := sha256.Sum256([]byte("open-trestle/provider-credential-environment/" + value))
+	sum := sha256.Sum256([]byte("da-yu/provider-credential-environment/" + value))
 	return hex.EncodeToString(sum[:])
 }
 
 // ValidCredentialEnvironment reports whether name is an admissible credential
-// variable name: OPEN_TRESTLE_PROVIDER_ followed by capital letters, digits
+// variable name: DA_YU_PROVIDER_ followed by capital letters, digits
 // and underscores, at most 128 bytes. It never reads the variable.
 func ValidCredentialEnvironment(name string) bool { return validCredentialEnvironment(name) }
 

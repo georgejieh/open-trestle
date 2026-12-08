@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"reflect"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 var (
@@ -286,7 +286,7 @@ func deriveRouteDispatchIdentity(authorization string, status RouteDispatchStatu
 		RetryAfter              uint32                       `json:"retry_after_milliseconds"`
 		ReportedDebitUpperBound *reportedDebitUpperBoundWire `json:"reported_debit_upper_bound,omitempty"`
 	}{
-		Contract: "open-trestle/route-dispatch-result", Version: 1,
+		Contract: "da-yu/route-dispatch-result", Version: 1,
 		Authorization: authorization, Status: status.String(), Response: responseIdentity,
 		Failure: failure.String(), ReplaySafety: replaySafety.String(),
 		UsageKnown: usage.IsKnown(), InputTokens: usage.InputTokens(),

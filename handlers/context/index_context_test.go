@@ -13,10 +13,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	memorycore "github.com/georgejieh/open-trestle/internal/memory"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	memorycore "github.com/georgejieh/da-yu/internal/memory"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 var updateIndexGolden = flag.Bool("update-index-golden", false, "rewrite the context golden files from the code under test")
@@ -184,7 +184,7 @@ func TestIndexContextCarriesTheCodebaseFacts(t *testing.T) {
 	plan.Codebase = indexCodebase()
 	result := assembleWithIndex(t, fakeIndexSource{plan: plan}, review.RouteContextBudget(200_000, 8_000, gateway.DefaultTokenRatio()))
 	checkIndexGolden(t, "codebase", renderIndexContext(t, result))
-	if payload := result.request.Payload(); !bytes.HasPrefix(payload, []byte(`{"contract":"open-trestle/review-context-packet","schema_version":15,"codebase":{"source":"repository_index",`)) {
+	if payload := result.request.Payload(); !bytes.HasPrefix(payload, []byte(`{"contract":"da-yu/review-context-packet","schema_version":15,"codebase":{"source":"repository_index",`)) {
 		t.Fatalf("the codebase object does not open the packet: %.160s", payload)
 	}
 	// A plan whose facts are not consistent leaves them out and the review

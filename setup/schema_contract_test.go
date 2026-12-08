@@ -16,7 +16,7 @@ func TestSetupSchemasMatchCanonicalRecords(t *testing.T) {
 	for _, test := range []struct {
 		name, id string
 		encoded  []byte
-	}{{"setup-plan-v1.schema.json", "urn:open-trestle:schema:setup:plan:v1", planEncoded}, {"setup-check-receipt-v1.schema.json", "urn:open-trestle:schema:setup:check-receipt:v1", receiptEncoded}} {
+	}{{"setup-plan-v1.schema.json", "urn:da-yu:schema:setup:plan:v1", planEncoded}, {"setup-check-receipt-v1.schema.json", "urn:da-yu:schema:setup:check-receipt:v1", receiptEncoded}} {
 		schemaBytes, err := os.ReadFile(filepath.Join("..", "schemas", "setup", test.name))
 		if err != nil {
 			t.Fatal(err)

@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 
-	"github.com/georgejieh/open-trestle/internal/fileauthority"
+	"github.com/georgejieh/da-yu/internal/fileauthority"
 )
 
 // ErrLocalUnusable is a local update folder or candidate file that is not
@@ -26,11 +26,11 @@ type LocalBuild struct {
 	Manifest  Manifest
 }
 
-// LocalDirectory is $XDG_DATA_HOME/open-trestle/updates when XDG_DATA_HOME
-// is an absolute path, and otherwise ~/.local/share/open-trestle/updates.
+// LocalDirectory is $XDG_DATA_HOME/da-yu/updates when XDG_DATA_HOME
+// is an absolute path, and otherwise ~/.local/share/da-yu/updates.
 func LocalDirectory(getenv func(string) string) (string, error) {
 	if data := getenv("XDG_DATA_HOME"); data != "" && filepath.IsAbs(data) {
-		return filepath.Join(filepath.Clean(data), "open-trestle", "updates"), nil
+		return filepath.Join(filepath.Clean(data), "da-yu", "updates"), nil
 	}
 	home := getenv("HOME")
 	if home == "" {
@@ -42,10 +42,10 @@ func LocalDirectory(getenv func(string) string) (string, error) {
 	if !filepath.IsAbs(home) {
 		return "", fmt.Errorf("%w: HOME is not an absolute path", ErrLocalUnusable)
 	}
-	return filepath.Join(filepath.Clean(home), ".local", "share", "open-trestle", "updates"), nil
+	return filepath.Join(filepath.Clean(home), ".local", "share", "da-yu", "updates"), nil
 }
 
-// FindLocal looks in the local update folder for open-trestle-linux-amd64.pyz
+// FindLocal looks in the local update folder for da-yu-linux-amd64.pyz
 // and its sidecar. found is false when the folder or the archive does not
 // exist. The folder must be mode 0700 and, like its parents, owned by this
 // account or root and not writable by others.

@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/diagnostics"
-	"github.com/georgejieh/open-trestle/internal/gateway"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/diagnostics"
+	"github.com/georgejieh/da-yu/internal/gateway"
 )
 
 func TestBoundedSeverity(t *testing.T) {

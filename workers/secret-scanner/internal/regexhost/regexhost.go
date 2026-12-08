@@ -16,7 +16,7 @@ import (
 	"sync"
 
 	gore2 "github.com/betterleaks/go-re2"
-	"github.com/georgejieh/open-trestle/workers/secret-scanner/internal/regexabi"
+	"github.com/georgejieh/da-yu/workers/secret-scanner/internal/regexabi"
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
 )

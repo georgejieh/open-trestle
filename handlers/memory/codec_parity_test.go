@@ -5,15 +5,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/controlplane"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/controlplane"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/changecodec"
-	memorycore "github.com/georgejieh/open-trestle/internal/memory"
-	"github.com/georgejieh/open-trestle/internal/memorycodec"
+	"github.com/georgejieh/da-yu/internal/changecodec"
+	memorycore "github.com/georgejieh/da-yu/internal/memory"
+	"github.com/georgejieh/da-yu/internal/memorycodec"
 )
 
 func TestMemoryCodecAndFacadeFrozenReplay(t *testing.T) {
@@ -137,12 +137,12 @@ func TestMemoryCodecAndFacadeNegativeCorpus(t *testing.T) {
 	frozen := loadOldMemoryGolden(t, "nonempty")
 	value, change, base, head := frozen["memory"], frozen["change"], frozen["base"], frozen["head"]
 	cases := []struct{ name, old, new string }{
-		{"contract", `"contract":"open-trestle/memory-retrieval-result"`, `"contract":"invalid"`},
+		{"contract", `"contract":"da-yu/memory-retrieval-result"`, `"contract":"invalid"`},
 		{"version", `"schema_version":1`, `"schema_version":2`},
 		{"scope", `"actor_id":"reviewer"`, `"actor_id":""`},
 		{"record", `"kind":"canonical_fact"`, `"kind":"invalid"`},
 		{"coverage", `"path":"a.txt","identity"`, `"path":"b.txt","identity"`},
-		{"query identity", `"identity":"c53438d60eb1df95bb9523120744a82999a0b7c40a467d451a0fc6ce423ed22a"`, `"identity":"0000000000000000000000000000000000000000000000000000000000000001"`},
+		{"query identity", `"identity":"96d13eda04803cb1603f41ac96316414155916cdcd42a440cc281d100729b90b"`, `"identity":"0000000000000000000000000000000000000000000000000000000000000001"`},
 		{"leading whitespace", `{"contract"`, ` {"contract"`},
 		{"trailing value", `"omissions":[]}`, `"omissions":[]}{}`},
 	}

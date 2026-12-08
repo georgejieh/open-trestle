@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
 )
 
 // singleAttemptPlan is apiPlan's task graph in one run scope, with one
@@ -107,7 +107,7 @@ func TestGetRunResponsesMatchThePublishedSchema(t *testing.T) {
 	}
 	for version, plan := range runs {
 		response := httptest.NewRecorder()
-		server.ServeHTTP(response, authenticatedRequest(http.MethodGet, "https://trestle.test/api/v1/tenants/tenant-a/repositories/repo-a/runs/"+plan.Scope().ReviewRunID(), nil))
+		server.ServeHTTP(response, authenticatedRequest(http.MethodGet, "https://yu.test/api/v1/tenants/tenant-a/repositories/repo-a/runs/"+plan.Scope().ReviewRunID(), nil))
 		if response.Code != http.StatusOK {
 			t.Fatalf("receipt v%d status=%d body=%s", version, response.Code, response.Body.String())
 		}
@@ -126,12 +126,12 @@ func TestGetRunResponsesMatchThePublishedSchema(t *testing.T) {
 		if version == 3 && (envelope.Run.Status != "failed" || !strings.Contains(response.Body.String(), `"failure_reason":"no_merge_base"`)) {
 			t.Fatalf("receipt v3 fixture is not a failed run with a failure reason: %s", response.Body.String())
 		}
-		if err := validatePublished(t, schemas, "urn:open-trestle:schema:controlplane:api-response:v1", response.Body.Bytes()); err != nil {
+		if err := validatePublished(t, schemas, "urn:da-yu:schema:controlplane:api-response:v1", response.Body.Bytes()); err != nil {
 			t.Errorf("GET run response with receipt v%d does not match api-response v1: %v", version, err)
 		}
 		if version == 3 {
 			forged := strings.Replace(response.Body.String(), `"failure_reason":"no_merge_base"`, `"failure_reason":"not_a_reason"`, 1)
-			if err := validatePublished(t, schemas, "urn:open-trestle:schema:controlplane:api-response:v1", []byte(forged)); err == nil {
+			if err := validatePublished(t, schemas, "urn:da-yu:schema:controlplane:api-response:v1", []byte(forged)); err == nil {
 				t.Error("the schema check accepted an unknown failure reason")
 			}
 		}

@@ -6,8 +6,8 @@ import (
 	"errors"
 	"io"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/secretscan"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/secretscan"
 )
 
 type sanitizedModelRequestWire struct {
@@ -30,7 +30,7 @@ func EncodeSanitizedModelRequest(value SanitizedModelRequest) ([]byte, error) {
 }
 
 func encodeSanitizedModelRequestUnchecked(value SanitizedModelRequest) ([]byte, error) {
-	wire := sanitizedModelRequestWire{"open-trestle/sanitized-model-request", 1, value.identity, value.reviewScopeIdentity, value.rawRequestIdentity, SanitizationPolicyIdentity, value.request.Capability().String(), value.request.MediaType(), value.request.Payload()}
+	wire := sanitizedModelRequestWire{"da-yu/sanitized-model-request", 1, value.identity, value.reviewScopeIdentity, value.rawRequestIdentity, SanitizationPolicyIdentity, value.request.Capability().String(), value.request.MediaType(), value.request.Payload()}
 	encoded, err := json.Marshal(wire)
 	if err != nil || len(encoded) == 0 || len(encoded) > maximumSanitizedModelRequestBytes {
 		return nil, ErrInvalidSanitizedModelRequest
@@ -43,7 +43,7 @@ func ParseSanitizedModelRequest(encoded []byte) (SanitizedModelRequest, error) {
 		return SanitizedModelRequest{}, ErrInvalidSanitizedModelRequest
 	}
 	var wire sanitizedModelRequestWire
-	if decodeCanonicalSanitizedJSON(encoded, &wire) != nil || wire.Contract != "open-trestle/sanitized-model-request" || wire.SchemaVersion != 1 || wire.SanitizationPolicyIdentity != SanitizationPolicyIdentity {
+	if decodeCanonicalSanitizedJSON(encoded, &wire) != nil || wire.Contract != "da-yu/sanitized-model-request" || wire.SchemaVersion != 1 || wire.SanitizationPolicyIdentity != SanitizationPolicyIdentity {
 		return SanitizedModelRequest{}, ErrInvalidSanitizedModelRequest
 	}
 	capability, err := provider.ParseCapability(wire.Capability)
@@ -128,7 +128,7 @@ func ParseSanitizedEgressReceipt(encoded []byte) (SanitizedEgressReceipt, error)
 		return SanitizedEgressReceipt{}, ErrInvalidSanitizedEgressReceipt
 	}
 	var wire sanitizedEgressReceiptWire
-	if decodeCanonicalSanitizedJSON(encoded, &wire) != nil || wire.Contract != "open-trestle/sanitized-egress-receipt" || wire.SchemaVersion != 1 || wire.SanitizationPolicyIdentity != SanitizationPolicyIdentity {
+	if decodeCanonicalSanitizedJSON(encoded, &wire) != nil || wire.Contract != "da-yu/sanitized-egress-receipt" || wire.SchemaVersion != 1 || wire.SanitizationPolicyIdentity != SanitizationPolicyIdentity {
 		return SanitizedEgressReceipt{}, ErrInvalidSanitizedEgressReceipt
 	}
 	fields := make([]SanitizedField, len(wire.Fields))
@@ -160,7 +160,7 @@ func receiptWireValue(value SanitizedEgressReceipt) sanitizedEgressReceiptWire {
 		fields[index] = sanitizedFieldWire{string(field.Role), field.Ordinal, field.ScannedByteCount, field.RedactedByteCount, matches}
 	}
 	return sanitizedEgressReceiptWire{
-		Contract: "open-trestle/sanitized-egress-receipt", SchemaVersion: 1, Identity: value.identity,
+		Contract: "da-yu/sanitized-egress-receipt", SchemaVersion: 1, Identity: value.identity,
 		ReviewScopeIdentity: value.reviewScopeIdentity, RawRequestIdentity: value.rawRequestIdentity, SanitizedRequestIdentity: value.sanitizedRequestIdentity, SanitizationPolicyIdentity: SanitizationPolicyIdentity,
 		Scanner: scannerProfileToWire(value.scanner), FieldCount: value.initial.FieldCount, ScannedByteCount: value.initial.ScannedByteCount, MatchCount: value.initial.MatchCount, RedactedByteCount: value.redactedByteCount,
 		Initial: scanCompletionToWire(value.initial), Residual: scanCompletionToWire(value.residual), Fields: fields,

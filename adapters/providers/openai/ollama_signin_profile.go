@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"strings"
 
-	modelhandler "github.com/georgejieh/open-trestle/handlers/model"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	modelhandler "github.com/georgejieh/da-yu/handlers/model"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 // RequestProfileOllamaSigninChatV1 sends Chat Completions to a local Ollama
@@ -68,6 +68,6 @@ func (a *Adapter) ollamaSigninIdentityPreimage(configuration []byte) []byte {
 		Protocol       Protocol        `json:"protocol"`
 		CredentialMode CredentialMode  `json:"credential_mode"`
 		ModelSuffix    string          `json:"model_suffix"`
-	}{"open-trestle/ollama-signin-chat-adapter", 1, configuration, a.requestProfile, a.protocol, a.credentialMode, "ollama_cloud_tag"})
+	}{"da-yu/ollama-signin-chat-adapter", 1, configuration, a.requestProfile, a.protocol, a.credentialMode, "ollama_cloud_tag"})
 	return encoded
 }

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:artifact:change-model-result:v1",
-  "title": "Open Trestle change model result v1",
+  "$id": "urn:da-yu:schema:artifact:change-model-result:v1",
+  "title": "Da Yu change model result v1",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -32,7 +32,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/change-model-result"
+      "const": "da-yu/change-model-result"
     },
     "schema_version": {
       "const": 1

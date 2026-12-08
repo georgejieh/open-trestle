@@ -67,7 +67,7 @@ func repositoryFileIdentity(path, digest string, sizeBytes int) (string, error) 
 		Digest        string `json:"digest"`
 		SizeBytes     int    `json:"size_bytes"`
 	}{
-		Contract:      "open-trestle/repository-file",
+		Contract:      "da-yu/repository-file",
 		SchemaVersion: 1,
 		Path:          path,
 		Digest:        digest,

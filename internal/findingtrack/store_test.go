@@ -133,7 +133,7 @@ func TestDecodeRefusesABrokenStore(t *testing.T) {
 		"path":          {strings.Replace(text, `"path": "calc.go"`, `"path": "../calc.go"`, 1), "path"},
 		"side":          {strings.Replace(text, `"side": "head"`, `"side": "base"`, 1), "side"},
 		"lines":         {strings.Replace(text, `"start_line": 10`, `"start_line": 13`, 1), "lines"},
-		"contract":      {strings.Replace(text, Contract, "open-trestle/other", 1), "schema version"},
+		"contract":      {strings.Replace(text, Contract, "da-yu/other", 1), "schema version"},
 		"version":       {strings.Replace(text, `"schema_version": 1`, `"schema_version": 2`, 1), "schema version"},
 		"two documents": {text + text, "more than one"},
 		"duplicate key": {strings.Replace(text, `"findings": [`, `"findings": [`+findingJSON(t, trackedDivide())+",", 1), "used twice"},

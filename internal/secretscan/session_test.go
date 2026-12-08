@@ -320,7 +320,7 @@ func newSessionTestHelper(t *testing.T) sessionTestHelper {
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(directory, "open-trestle-secret-scan-helper")
+	path := filepath.Join(directory, "da-yu-secret-scan-helper")
 	if err := os.WriteFile(path, binary, 0555); err != nil {
 		t.Fatal(err)
 	}
@@ -575,10 +575,10 @@ func TestOpenSessionRefusesUntrustedHelperBeforeSpawn(t *testing.T) {
 		}, ErrSessionConfig},
 		{"empty digest", func(_ *testing.T, settings *sessionSettings, _ sessionTestHelper) { settings.config.HelperSHA256 = "" }, ErrSessionConfig},
 		{"relative path", func(_ *testing.T, settings *sessionSettings, _ sessionTestHelper) {
-			settings.config.HelperPath = "open-trestle-secret-scan-helper"
+			settings.config.HelperPath = "da-yu-secret-scan-helper"
 		}, ErrSessionConfig},
 		{"unclean path", func(_ *testing.T, settings *sessionSettings, helper sessionTestHelper) {
-			settings.config.HelperPath = helper.directory + "/./open-trestle-secret-scan-helper"
+			settings.config.HelperPath = helper.directory + "/./da-yu-secret-scan-helper"
 		}, ErrSessionConfig},
 		{"missing file", func(_ *testing.T, settings *sessionSettings, helper sessionTestHelper) {
 			settings.config.HelperPath = helper.path + ".missing"
@@ -1137,7 +1137,7 @@ func TestPrewarmRunsTheHelperWithStdinClosedAndReapsIt(t *testing.T) {
 func TestPrepareCachePrewarmsOncePerHelper(t *testing.T) {
 	helper := newSessionTestHelper(t)
 	config := helper.config()
-	config.CacheDirectory = filepath.Join(helper.directory, "user-cache", "open-trestle", "scan-cache")
+	config.CacheDirectory = filepath.Join(helper.directory, "user-cache", "da-yu", "scan-cache")
 	announced := 0
 	for range 2 {
 		if err := PrepareCache(context.Background(), config, func() { announced++ }); err != nil {

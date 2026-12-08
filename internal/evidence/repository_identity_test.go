@@ -10,28 +10,28 @@ import (
 
 func TestNewRepositoryIdentityAcceptsCanonicalScope(t *testing.T) {
 	namespace := []string{"team", "platform"}
-	repository, err := NewRepositoryIdentity("git.example.com", namespace, "open-trestle")
+	repository, err := NewRepositoryIdentity("git.example.com", namespace, "da-yu")
 	if err != nil {
 		t.Fatalf("NewRepositoryIdentity() error = %v", err)
 	}
-	if len(repository.Identity()) != 64 || repository.Authority() != "git.example.com" || repository.Name() != "open-trestle" {
+	if len(repository.Identity()) != 64 || repository.Authority() != "git.example.com" || repository.Name() != "da-yu" {
 		t.Fatalf("repository = (%q, %q, %q)", repository.Identity(), repository.Authority(), repository.Name())
 	}
 	if got := repository.Namespace(); len(got) != 2 || got[0] != "team" || got[1] != "platform" {
 		t.Fatalf("Namespace() = %v", got)
 	}
-	repeated, err := NewRepositoryIdentity("git.example.com", []string{"team", "platform"}, "open-trestle")
+	repeated, err := NewRepositoryIdentity("git.example.com", []string{"team", "platform"}, "da-yu")
 	if err != nil || repeated.Identity() != repository.Identity() {
 		t.Fatalf("repeated = (%#v, %v), want identity %q", repeated, err, repository.Identity())
 	}
 }
 
 func TestRepositoryIdentityUsesCanonicalPreimage(t *testing.T) {
-	repository, err := NewRepositoryIdentity("git.example.com", []string{"team", "platform"}, "open-trestle")
+	repository, err := NewRepositoryIdentity("git.example.com", []string{"team", "platform"}, "da-yu")
 	if err != nil {
 		t.Fatalf("NewRepositoryIdentity() error = %v", err)
 	}
-	preimage := `{"contract":"open-trestle/repository-identity","schema_version":1,"authority":"git.example.com","namespace":["team","platform"],"name":"open-trestle"}`
+	preimage := `{"contract":"da-yu/repository-identity","schema_version":1,"authority":"git.example.com","namespace":["team","platform"],"name":"da-yu"}`
 	digest := sha256.Sum256([]byte(preimage))
 	if want := hex.EncodeToString(digest[:]); repository.Identity() != want {
 		t.Fatalf("Identity() = %q, want SHA-256 of %s", repository.Identity(), preimage)

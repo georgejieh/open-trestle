@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/runtimecatalog"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/runtimecatalog"
 )
 
 // webhookScopedPlan is apiPlan in the run ID webhook intake opens for a
@@ -37,12 +37,12 @@ func TestServerRefusesCallerRunsInTheWebhookNamespace(t *testing.T) {
 	refused := func(t *testing.T, server *Server, body []byte) {
 		t.Helper()
 		response := httptest.NewRecorder()
-		server.ServeHTTP(response, authenticatedRequest(http.MethodPost, "https://trestle.test/api/v1/runs", body))
+		server.ServeHTTP(response, authenticatedRequest(http.MethodPost, "https://yu.test/api/v1/runs", body))
 		if response.Code != http.StatusBadRequest || decodeAPIError(t, response.Body.Bytes()).Code != "invalid_request" {
 			t.Fatalf("webhook run ID submission=%d body=%s", response.Code, response.Body.String())
 		}
 		status := httptest.NewRecorder()
-		server.ServeHTTP(status, authenticatedRequest(http.MethodGet, "https://trestle.test/api/v1/tenants/tenant-a/repositories/repo-a/runs/"+plan.Scope().ReviewRunID(), nil))
+		server.ServeHTTP(status, authenticatedRequest(http.MethodGet, "https://yu.test/api/v1/tenants/tenant-a/repositories/repo-a/runs/"+plan.Scope().ReviewRunID(), nil))
 		if status.Code != http.StatusNotFound {
 			t.Fatalf("a caller opened a webhook run scope: status=%d", status.Code)
 		}

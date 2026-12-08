@@ -2,8 +2,8 @@ package worker
 
 import (
 	"context"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
 	"strings"
 	"sync"
 	"testing"

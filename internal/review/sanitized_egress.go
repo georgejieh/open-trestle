@@ -8,12 +8,12 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/secretscan"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/secretscan"
 )
 
 const (
-	SanitizationPolicyIdentity         = "4397ca6dd6c89759aa20fd780d587df19dd415f18a36c2e084e072ed2f78e696"
+	SanitizationPolicyIdentity         = "a9e611a16138f46e129ecd06982b1236ed4ddc2de37271d0538b389857aa6915"
 	maximumSanitizedModelRequestBytes  = (11 << 20)
 	maximumSanitizedEgressReceiptBytes = (4 << 20)
 	maximumSanitizedFields             = 256
@@ -150,7 +150,7 @@ func deriveSanitizedModelRequestIdentity(value SanitizedModelRequest) string {
 		Capability                 string `json:"capability"`
 		MediaType                  string `json:"media_type"`
 		Payload                    []byte `json:"payload"`
-	}{"open-trestle/sanitized-model-request", 1, value.reviewScopeIdentity, value.rawRequestIdentity, SanitizationPolicyIdentity, value.request.Capability().String(), value.request.MediaType(), value.request.Payload()}))
+	}{"da-yu/sanitized-model-request", 1, value.reviewScopeIdentity, value.rawRequestIdentity, SanitizationPolicyIdentity, value.request.Capability().String(), value.request.MediaType(), value.request.Payload()}))
 	return hex.EncodeToString(digest[:])
 }
 

@@ -1,7 +1,7 @@
 # Review skill for a coding agent
 
-`trestle agent install` adds a short skill to your coding agent. It tells the
-agent to run `trestle review --uncommitted --format brief` when it finishes a
+`yu agent install` adds a short skill to your coding agent. It tells the
+agent to run `yu review --uncommitted --format brief` when it finishes a
 task or when you ask, to read the exit status, and to work from the
 [brief](brief.md): fix what the brief lists, then review again.
 
@@ -14,14 +14,14 @@ the review itself.
 ## Usage
 
 ```text
-trestle agent install claude|cursor|codex|gemini [--project] [--yes]
-trestle agent remove claude|cursor [--project]
+yu agent install claude|cursor|codex|gemini [--project] [--yes]
+yu agent remove claude|cursor [--project]
 ```
 
 | Agent | What install does |
 | --- | --- |
-| `claude` | Writes `~/.claude/skills/open-trestle-review/SKILL.md`, which every project of yours uses. With `--project`, writes `.claude/skills/open-trestle-review/SKILL.md` in the repository instead. |
-| `cursor` | Writes `.cursor/rules/open-trestle.mdc` in the repository. |
+| `claude` | Writes `~/.claude/skills/da-yu-review/SKILL.md`, which every project of yours uses. With `--project`, writes `.claude/skills/da-yu-review/SKILL.md` in the repository instead. |
+| `cursor` | Writes `.cursor/rules/da-yu.mdc` in the repository. |
 | `codex` | Prints a block to add to `AGENTS.md`, in the repository or in `~/.codex`. Writes nothing. |
 | `gemini` | Prints a block to add to `GEMINI.md`, in the repository or in `~/.gemini`. Writes nothing. |
 
@@ -39,10 +39,10 @@ it writes into the repository.
   nothing and exits `1`; move or delete it and run the command again.
 - Files are written with mode `0644` and folders with `0755`.
 
-`trestle agent remove` deletes the file only when its text is exactly what
-Open Trestle wrote, in any release, and then the `open-trestle-review` folder
+`yu agent remove` deletes the file only when its text is exactly what
+Da Yu wrote, in any release, and then the `da-yu-review` folder
 if it is empty. If you changed the file, it says so and leaves it. For `cursor`
-it deletes only `open-trestle.mdc`.
+it deletes only `da-yu.mdc`.
 
 It exits `0` when it wrote, printed, removed or found nothing to change, and
 `2` for a usage error, a folder outside a Git checkout where the repository is

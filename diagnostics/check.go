@@ -104,7 +104,7 @@ func deriveSourceDeterministicCheckIdentity(c DeterministicCheck) string {
 		CheckedFiles     uint32 `json:"checked_files"`
 		CheckedRanges    uint32 `json:"checked_ranges"`
 		Matches          uint32 `json:"matches"`
-	}{"open-trestle/deterministic-check", 1, deterministicCheckKey, deterministicCheckRuleVersion, c.changeIdentity, c.state.String(), c.applicableFiles, c.applicableRanges, c.checkedFiles, c.checkedRanges, c.matches})
+	}{"da-yu/deterministic-check", 1, deterministicCheckKey, deterministicCheckRuleVersion, c.changeIdentity, c.state.String(), c.applicableFiles, c.applicableRanges, c.checkedFiles, c.checkedRanges, c.matches})
 }
 
 func deriveDiagnosticDeterministicCheckIdentity(c DeterministicCheck) string {
@@ -120,7 +120,7 @@ func deriveDiagnosticDeterministicCheckIdentity(c DeterministicCheck) string {
 		CheckedFiles     uint32 `json:"checked_files"`
 		CheckedRanges    uint32 `json:"checked_ranges"`
 		Matches          uint32 `json:"matches"`
-	}{"open-trestle/diagnostic-deterministic-check", 1, c.sourceCheckIdentity, c.analysisResultIdentity, c.changeIdentity, c.state.String(), c.applicableFiles, c.applicableRanges, c.checkedFiles, c.checkedRanges, c.matches})
+	}{"da-yu/diagnostic-deterministic-check", 1, c.sourceCheckIdentity, c.analysisResultIdentity, c.changeIdentity, c.state.String(), c.applicableFiles, c.applicableRanges, c.checkedFiles, c.checkedRanges, c.matches})
 }
 
 func hashDeterministicCheckValue(value any) string {

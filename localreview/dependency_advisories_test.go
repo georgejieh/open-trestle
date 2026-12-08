@@ -25,7 +25,7 @@ func TestDependencyAdvisoriesLeaveTheResultStandingAndRoundTrip(t *testing.T) {
 	for _, want := range []string{
 		"dependency advisories: 1 known advisory in the package versions this change brings in (osv-scanner, offline, database 9 days old)\n",
 		"dependency advisory: package-lock.json: lodash 4.17.20 (npm): GHSA-35jh-r3h4-6jhm; fixed in 4.17.21\n",
-		"dependency advisories: the advisory database is more than 7 days old, so newer advisories are missing; run trestle checks advisories update\n",
+		"dependency advisories: the advisory database is more than 7 days old, so newer advisories are missing; run yu checks advisories update\n",
 	} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("text lacks %q:\n%s", want, text)
@@ -64,7 +64,7 @@ func TestDependencyAdvisoriesLeaveTheResultStandingAndRoundTrip(t *testing.T) {
 // with the database's age.
 func TestDependencyAdvisoriesCouldNotRunOrFoundNone(t *testing.T) {
 	plain, _ := checkRegressionRun(t, "advisories-none", rmModelFixtureOptions{generationMode: "empty"})
-	reason := "the advisory database for npm is missing; run trestle checks advisories update"
+	reason := "the advisory database for npm is missing; run yu checks advisories update"
 	_, text, markdown := renderedResult(t, WithDependencyAdvisories(plain, NewDependencyAdvisories(nil, nil, nil, 0, false, reason)))
 	if !strings.Contains(text, "dependency advisories: could not run: "+reason+"\n") || !strings.Contains(markdown, "Could not run: "+reason) {
 		t.Fatalf("text:\n%s\nMarkdown:\n%s", text, markdown)

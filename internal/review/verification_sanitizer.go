@@ -6,8 +6,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/secretscan"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/secretscan"
 )
 
 // VerificationRequestSanitizer creates independent verifier egress authority.
@@ -79,7 +79,7 @@ func deriveVerificationRequestSanitizerIdentity(expected ScannerBinaryDigests) s
 		Scanner  string `json:"scanner"`
 		Profile  string `json:"profile"`
 		Helper   string `json:"helper"`
-	}{"open-trestle/verification-request-sanitizer", 1, SanitizationPolicyIdentity, secretscan.ScannerName, secretscan.BuildProfile, expected.HelperSHA256})
+	}{"da-yu/verification-request-sanitizer", 1, SanitizationPolicyIdentity, secretscan.ScannerName, secretscan.BuildProfile, expected.HelperSHA256})
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:])
 }

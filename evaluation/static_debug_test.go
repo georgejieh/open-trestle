@@ -5,8 +5,8 @@ import (
 	"os"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 func TestEvaluateStaticDebugBuiltInSuite(t *testing.T) {
@@ -20,7 +20,7 @@ func TestEvaluateStaticDebugBuiltInSuite(t *testing.T) {
 	if report.Validate() != nil || !report.Passed() || report.CaseCount() != 8 || report.PassedCount() != 8 || report.FailedCount() != 0 || report.ExpectedMatchCount() != 3 || report.ObservedMatchCount() != 3 || report.TruePositiveCount() != 3 || report.FalsePositiveCount() != 0 || report.FalseNegativeCount() != 0 || report.Precision() != [2]uint32{3, 3} || report.Recall() != [2]uint32{3, 3} {
 		t.Fatalf("report=%#v", report)
 	}
-	if report.SuiteIdentity() != "f01adf2b13140ca6958d3d6f5fbce50e1bcf4503069e019e66ba68e24c515c84" || report.EvaluatorIdentity() != "41df5d0d0878b75954482e7bcfa67bdacbefb00a22300c3b61e768ff5914cc48" || report.Identity() != "87af89b956ad96762bdba67dd8be0d7f7f112cf758b7d985fc1d4f9e3bcc791e" {
+	if report.SuiteIdentity() != "f23cee27dcc52cd91b32f9eafc7bab3106c5c7853612b9730c60bc60fad695d6" || report.EvaluatorIdentity() != "e8a387dc33e3f201b4119398d08bc48b6a4e1920af27f80a629afb938678cbe8" || report.Identity() != "60b58860e07df7bcbd03c2ca444430bfaeb84d0db111857d2dba39ef24ea220e" {
 		t.Fatalf("identities=%q %q %q", report.SuiteIdentity(), report.EvaluatorIdentity(), report.Identity())
 	}
 	wantCases := []string{"alias_import", "comment_and_string", "different_literal", "direct_call", "dot_import", "multiline_call", "outside_selection", "shadowed_fmt"}

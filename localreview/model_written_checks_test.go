@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 // modelCheckRun reviews the fixture change with check runs, with the checker
@@ -161,7 +161,7 @@ func TestModelWrittenChecksLeaveTheResultStandingAndRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	finding := report.Findings[0]
-	kept := ModelWrittenCheck{FindingIdentity: finding.Identity, Status: ModelCheckRegression, Framework: review.TestFrameworkGo, Path: "calc/trestle_check_1_test.go", Content: "package calc\n", Tests: []string{"example.com/calc.TestTrestle"}}
+	kept := ModelWrittenCheck{FindingIdentity: finding.Identity, Status: ModelCheckRegression, Framework: review.TestFrameworkGo, Path: "calc/yu_check_1_test.go", Content: "package calc\n", Tests: []string{"example.com/calc.TestYu"}}
 	other := kept
 	other.FindingIdentity = strings.Repeat("e", 64)
 	result := WithModelWrittenChecks(plain, NewModelWrittenChecks([]ModelWrittenCheck{kept, other}, 1))
@@ -169,13 +169,13 @@ func TestModelWrittenChecksLeaveTheResultStandingAndRoundTrip(t *testing.T) {
 		t.Fatal("model-written checks changed the result's standing")
 	}
 	encoded, text, markdown := renderedResult(t, result)
-	if !strings.Contains(encoded, `"model_written_checks":{"source":"model_written_check","kept":[{"finding_identity":"`+finding.Identity+`","status":"regression","framework":"go_test","path":"calc/trestle_check_1_test.go","content":"package calc\n","tests":["example.com/calc.TestTrestle"]}],"discarded":2}`) {
+	if !strings.Contains(encoded, `"model_written_checks":{"source":"model_written_check","kept":[{"finding_identity":"`+finding.Identity+`","status":"regression","framework":"go_test","path":"calc/yu_check_1_test.go","content":"package calc\n","tests":["example.com/calc.TestYu"]}],"discarded":2}`) {
 		t.Fatalf("JSON lacks the checks:\n%s", encoded)
 	}
 	if !strings.Contains(text, "model-written checks: 1 kept, 2 discarded") || !strings.Contains(text, "model-written check: \""+finding.Title+"\" (") || strings.Contains(text, "package calc") {
 		t.Fatalf("text:\n%s", text)
 	}
-	if !strings.Contains(markdown, "### Model-written checks") || !strings.Contains(markdown, "`calc/trestle_check_1_test.go`") || strings.Contains(markdown, "package calc") {
+	if !strings.Contains(markdown, "### Model-written checks") || !strings.Contains(markdown, "`calc/yu_check_1_test.go`") || strings.Contains(markdown, "package calc") {
 		t.Fatalf("Markdown:\n%s", markdown)
 	}
 	if got, err := result.Report(); err != nil || got.ModelWrittenChecks == nil || len(got.ModelWrittenChecks.Kept) != 1 {
@@ -188,8 +188,8 @@ func TestModelWrittenChecksLeaveTheResultStandingAndRoundTrip(t *testing.T) {
 	for name, change := range map[string][2]string{
 		"unknown finding": {`"finding_identity":"` + finding.Identity, `"finding_identity":"` + strings.Repeat("e", 64)},
 		"status":          {`"status":"regression"`, `"status":"maybe"`},
-		"path":            {`"path":"calc/trestle_check_1_test.go"`, `"path":"calc/other_test.go"`},
-		"no tests":        {`"tests":["example.com/calc.TestTrestle"]`, `"tests":[]`},
+		"path":            {`"path":"calc/yu_check_1_test.go"`, `"path":"calc/other_test.go"`},
+		"no tests":        {`"tests":["example.com/calc.TestYu"]`, `"tests":[]`},
 		"source":          {`"source":"model_written_check"`, `"source":"model"`},
 	} {
 		if _, err := ParseCompletedResult([]byte(strings.Replace(encoded, change[0], change[1], 1))); err == nil {

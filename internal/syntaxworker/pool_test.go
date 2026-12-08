@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // The test binary is its own worker: started with the mode argument, it
@@ -134,7 +134,7 @@ func TestPoolGivesAnOversizedFileItsGapWithoutAWorker(t *testing.T) {
 }
 
 func TestPoolReportsUnavailableWhenWorkersCannotStart(t *testing.T) {
-	pool, err := NewPool(Config{Command: []string{"/nonexistent/open-trestle-worker"}, Workers: 1})
+	pool, err := NewPool(Config{Command: []string{"/nonexistent/da-yu-worker"}, Workers: 1})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,6 +1,6 @@
 # Review state
 
-`trestle review` gives each confirmed finding a key, such as `F-3f9a2c71b0d4`,
+`yu review` gives each confirmed finding a key, such as `F-3f9a2c71b0d4`,
 and keeps it for the same defect in later reviews of the repository. Reviews
 you start from the [terminal app](terminal-app.md) and the [web UI](web-ui.md)
 do the same. The keys and what is known about each finding are the
@@ -11,11 +11,11 @@ repository's review state.
 Each repository has one folder:
 
 ```text
-~/.local/state/open-trestle/repositories/NAME-XXXXXXXXXXXXXXXX/
+~/.local/state/da-yu/repositories/NAME-XXXXXXXXXXXXXXXX/
 ```
 
 With `XDG_STATE_HOME` set to an absolute path, it is
-`$XDG_STATE_HOME/open-trestle/repositories/NAME-XXXXXXXXXXXXXXXX/`. `NAME` is the
+`$XDG_STATE_HOME/da-yu/repositories/NAME-XXXXXXXXXXXXXXXX/`. `NAME` is the
 repository name from the setup, and the 16 hex characters come from the
 repository's host label, namespace and name. Every setup and every clone of the
 repository use the same folder, so changing the models keeps the state. A
@@ -23,10 +23,10 @@ repository with no `origin` has the host label `local`, and its folder also
 depends on the checkout's path, so two such repositories with one name never
 share a folder.
 
-`trestle state` prints the folder and how many findings are in each state:
+`yu state` prints the folder and how many findings are in each state:
 
 ```text
-Review state: /home/you/.local/state/open-trestle/repositories/app-0123456789abcdef
+Review state: /home/you/.local/state/da-yu/repositories/app-0123456789abcdef
 Tracked findings: 3 open, 1 ignored, 1 gone, 2 not reported (7 in all)
 ```
 
@@ -66,7 +66,7 @@ finding, none of them keeps a key. Any doubt gives a new key. Findings on
 removed lines get a key for their review only and are not tracked.
 
 Text and Markdown print the key after the location, SARIF carries it as the
-partial fingerprint `openTrestleFindingKey/v1`, and the review history keeps
+partial fingerprint `daYuFindingKey/v1`, and the review history keeps
 it. The JSON result carries it only for the findings you ignored.
 
 ## States
@@ -89,12 +89,12 @@ When a finding does not apply, such as a test fixture that is never deployed,
 ignore it by its key:
 
 ```sh
-trestle findings ignore F-3f9a2c71b0d4 --reason "test fixture, never deployed"
-trestle findings reopen F-3f9a2c71b0d4
-trestle findings
+yu findings ignore F-3f9a2c71b0d4 --reason "test fixture, never deployed"
+yu findings reopen F-3f9a2c71b0d4
+yu findings
 ```
 
-`trestle findings` lists the tracked findings by state, with the reason of each
+`yu findings` lists the tracked findings by state, with the reason of each
 one you ignored. In the [terminal app](terminal-app.md), `i` on the findings
 screen ignores the selected finding or reopens it; the [web UI](web-ui.md) has
 **Ignore** and **Reopen** on each finding, an **Ignored** filter, and the
@@ -128,19 +128,19 @@ A later review that reports the finding you ignored:
   many it left out. A brief of that one finding says that you ignored it.
 
 A result that the ignored findings would push past its size bound is written
-without them: they are reported and count as usual, and `trestle review` says
+without them: they are reported and count as usual, and `yu review` says
 so in one line.
 
 An ignore holds up to the severity the finding had when you ignored it. When a
 later review reports it at a higher severity, the review reports it as usual,
 says so in one line, and the finding is `open` again; ignore it again to accept
-the new severity. `trestle findings reopen` ends an ignore at once.
+the new severity. `yu findings reopen` ends an ignore at once.
 
 The reason is one line of at most 500 bytes. The secret scanner masks it before
-it is kept, and `trestle findings ignore` refuses to keep one when the scanner
+it is kept, and `yu findings ignore` refuses to keep one when the scanner
 is not installed. Ignores stay in this folder, on this computer: nothing in the
 repository can ignore a finding, and ignores never reach a model. The direct
-review that CI runs, `trestle local-git model-review`, does not read this
+review that CI runs, `yu local-git model-review`, does not read this
 folder, so nothing is ignored there.
 
 ## When the file cannot be read
@@ -148,7 +148,7 @@ folder, so nothing is ignored there.
 A review never stops for the review state. When `findings.json` cannot be read,
 for example after a hand edit that broke it, or another review holds the lock
 for over ten seconds, the review gives its findings keys of their own, ignores
-none of them, says so in one line, and leaves the file as it is. `trestle state`
+none of them, says so in one line, and leaves the file as it is. `yu state`
 names what is wrong.
 
 ## Deleting it
@@ -156,7 +156,7 @@ names what is wrong.
 Delete the repository's folder, or just `findings.json`, while no review runs:
 
 ```sh
-rm -r ~/.local/state/open-trestle/repositories/NAME-XXXXXXXXXXXXXXXX
+rm -r ~/.local/state/da-yu/repositories/NAME-XXXXXXXXXXXXXXXX
 ```
 
 The next review starts again with new keys.

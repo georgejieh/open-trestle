@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 // maxTreeFilesBytes bounds the blob bytes one ReadTreeFiles call returns.

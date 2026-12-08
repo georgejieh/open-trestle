@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/internal/schemacheck"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/internal/schemacheck"
 )
 
 // Every generation input encoding validates against the published schema of
@@ -72,11 +72,11 @@ func requireGenerationInputSchema(t *testing.T, schemas *schemacheck.Registry, e
 	if document.SchemaVersion != want {
 		t.Fatalf("encoded schema_version %v, want %d", document.SchemaVersion, want)
 	}
-	if !schemas.Has(fmt.Sprintf("urn:open-trestle:schema:artifact:model-generation-input:v%d", want)) {
+	if !schemas.Has(fmt.Sprintf("urn:da-yu:schema:artifact:model-generation-input:v%d", want)) {
 		t.Fatalf("model-generation-input v%d schema is not published", want)
 	}
 	for version := 1; version <= generationInputSchemaVersions; version++ {
-		id := fmt.Sprintf("urn:open-trestle:schema:artifact:model-generation-input:v%d", version)
+		id := fmt.Sprintf("urn:da-yu:schema:artifact:model-generation-input:v%d", version)
 		if !schemas.Has(id) {
 			continue
 		}

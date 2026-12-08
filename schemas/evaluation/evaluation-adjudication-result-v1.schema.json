@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:evaluation:adjudication-result:v1",
-  "title": "Open Trestle deterministic adjudication score v1",
+  "$id": "urn:da-yu:schema:evaluation:adjudication-result:v1",
+  "title": "Da Yu deterministic adjudication score v1",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -24,7 +24,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/evaluation-adjudication-result"
+      "const": "da-yu/evaluation-adjudication-result"
     },
     "schema_version": {
       "const": 1

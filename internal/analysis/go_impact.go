@@ -8,7 +8,7 @@ import (
 	"path"
 	"sort"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 const (
@@ -140,7 +140,7 @@ func newGoChangeImpactReceipt(change evidence.Change, profile ChangeImpactProfil
 		ProfileIdentity string             `json:"profile_identity"`
 		Files           []goImpactFileWire `json:"files"`
 	}{
-		Contract:        "open-trestle/go-change-impact-receipt",
+		Contract:        "da-yu/go-change-impact-receipt",
 		SchemaVersion:   1,
 		Resolver:        goChangeImpactResolver,
 		ResolverVersion: resolverVersion,
@@ -206,7 +206,7 @@ func validateGoImpactProfile(change evidence.Change, profile ChangeImpactProfile
 		ChangeIdentity string                   `json:"change_identity"`
 		Symbols        []changeImpactSymbolWire `json:"symbols"`
 	}{
-		Contract:       "open-trestle/change-impact-profile",
+		Contract:       "da-yu/change-impact-profile",
 		SchemaVersion:  1,
 		ChangeIdentity: change.Identity(),
 		Symbols:        wireSymbols,

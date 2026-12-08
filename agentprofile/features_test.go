@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/semanticimpact"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/semanticimpact"
 )
 
 func TestProfilePathClassification(t *testing.T) {
@@ -347,7 +347,7 @@ func TestProfileStyleIntentDetectionReadsTheYapfSectionOnly(t *testing.T) {
 	}
 }
 
-const validFeaturesJSON = `{"schema":"open-trestle/agent-profile-change-features","version":1,` +
+const validFeaturesJSON = `{"schema":"da-yu/agent-profile-change-features","version":1,` +
 	`"files":[{"path":"web/src/App.tsx","added_lines":40,"deleted_lines":3},{"path":"internal/auth/session.go","added_lines":12,"deleted_lines":0,"signals":["concurrency"]}],` +
 	`"public_api_changes":1,"reference_fan_out":9,"coverage":{"uncovered_changed_lines":30},` +
 	`"intent":{"description_present":true,"linked_doc_paths":["docs/auth.md"]},` +

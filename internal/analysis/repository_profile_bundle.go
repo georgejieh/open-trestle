@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 // RepositoryProfileBundle binds consistent inventory and classification authorities.
@@ -55,7 +55,7 @@ func NewRepositoryProfileBundle(manifest evidence.RepositoryManifest, profile Re
 		Classifier                    string `json:"classifier"`
 		ClassifierVersion             string `json:"classifier_version"`
 	}{
-		Contract:                      "open-trestle/repository-profile-bundle",
+		Contract:                      "da-yu/repository-profile-bundle",
 		SchemaVersion:                 1,
 		ManifestIdentity:              canonicalManifest.Identity(),
 		RepositoryProfileIdentity:     canonicalProfile.Identity(),

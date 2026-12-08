@@ -122,7 +122,7 @@ mod tests {
     #[test]
     fn saves_and_loads_and_ignores_bad_entries() {
         let folder =
-            std::env::temp_dir().join(format!("open-trestle-recent-{}", std::process::id()));
+            std::env::temp_dir().join(format!("da-yu-recent-{}", std::process::id()));
         let _ = fs::remove_dir_all(&folder);
         assert!(load(&folder).is_empty());
         let list = vec![absolute("a"), absolute("b")];

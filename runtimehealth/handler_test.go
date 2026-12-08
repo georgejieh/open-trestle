@@ -16,7 +16,7 @@ func TestHandlerReportsContentFreeLivenessAndReadiness(t *testing.T) {
 		path   string
 		status int
 		body   string
-	}{{"/healthz", http.StatusOK, `{"contract":"open-trestle/health","schema_version":1,"status":"live"}`}, {"/readyz", http.StatusServiceUnavailable, `{"contract":"open-trestle/health","schema_version":1,"status":"not_ready"}`}} {
+	}{{"/healthz", http.StatusOK, `{"contract":"da-yu/health","schema_version":1,"status":"live"}`}, {"/readyz", http.StatusServiceUnavailable, `{"contract":"da-yu/health","schema_version":1,"status":"not_ready"}`}} {
 		recorder := httptest.NewRecorder()
 		handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, test.path, nil))
 		if recorder.Code != test.status || recorder.Body.String() != test.body || recorder.Header().Get("Cache-Control") != "no-store" {
@@ -26,7 +26,7 @@ func TestHandlerReportsContentFreeLivenessAndReadiness(t *testing.T) {
 	close(ready)
 	recorder := httptest.NewRecorder()
 	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/readyz", nil))
-	if recorder.Code != http.StatusOK || recorder.Body.String() != `{"contract":"open-trestle/health","schema_version":1,"status":"ready"}` {
+	if recorder.Code != http.StatusOK || recorder.Body.String() != `{"contract":"da-yu/health","schema_version":1,"status":"ready"}` {
 		t.Fatalf("ready=%d %q", recorder.Code, recorder.Body.String())
 	}
 }

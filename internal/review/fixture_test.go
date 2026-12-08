@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/config"
+	"github.com/georgejieh/da-yu/internal/config"
 )
 
 func TestLoadFixtureProducesStableIdentityForEquivalentJSON(t *testing.T) {

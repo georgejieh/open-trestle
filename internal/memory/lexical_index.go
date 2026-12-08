@@ -426,7 +426,7 @@ func deriveRetrievalItemIdentity(item RetrievalItem) string {
 		Symbol   uint8  `json:"symbol"`
 		Text     uint8  `json:"text"`
 	}{
-		Contract: "open-trestle/memory-retrieval-item", Version: 1,
+		Contract: "da-yu/memory-retrieval-item", Version: 1,
 		Query: item.queryIdentity, Record: item.record.Identity(), Rank: item.rank,
 		Path: item.pathScore, Symbol: item.symbolScore, Text: item.textScore,
 	}
@@ -448,7 +448,7 @@ func deriveLexicalRetrievalIdentity(retrieval LexicalRetrieval) string {
 		Revision uint64   `json:"revision"`
 		Items    []string `json:"items"`
 	}{
-		Contract: "open-trestle/memory-lexical-retrieval", Version: 1,
+		Contract: "da-yu/memory-lexical-retrieval", Version: 1,
 		Scope: retrieval.scopeIdentity, Query: retrieval.query.Identity(),
 		Revision: retrieval.indexRevision, Items: identities,
 	}
@@ -467,7 +467,7 @@ func deriveDeletionReceiptIdentity(receipt DeletionReceipt) string {
 		Deleted   uint32 `json:"deleted"`
 		Completed int64  `json:"completed"`
 	}{
-		Contract: "open-trestle/memory-deletion-receipt", Version: 1,
+		Contract: "da-yu/memory-deletion-receipt", Version: 1,
 		Scope: receipt.scopeIdentity, Previous: receipt.previousRevision, New: receipt.newRevision,
 		Deleted: receipt.deletedRecordCount, Completed: receipt.completedAtUnixMilliseconds,
 	}

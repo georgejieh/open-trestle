@@ -27,7 +27,7 @@ func syntheticAdjudicationInputs(t *testing.T) (DeterministicCorpusReport, []byt
 		}
 	}
 	document := map[string]any{
-		"contract": "open-trestle/deterministic-corpus-human-adjudication", "schema_version": 1,
+		"contract": "da-yu/deterministic-corpus-human-adjudication", "schema_version": 1,
 		"corpus_identity": candidate.corpusIdentity, "label_set_identity": candidate.labelSetIdentity,
 		"evaluator_identity": candidate.evaluatorIdentity, "observed_report_identity": candidate.Identity(),
 		"observed_sha256":     digestBytes(observed),
@@ -65,7 +65,7 @@ func TestEvaluateAdjudicationRetainsObservedScoresWithoutApproval(t *testing.T) 
 	if err := json.Unmarshal(encoded, &result); err != nil {
 		t.Fatal(err)
 	}
-	if result.Contract != "open-trestle/evaluation-adjudication-result" || result.SchemaVersion != 1 || result.ProvenanceStatus != "externally_asserted" || result.AcceptanceStatus != "not_decided" || result.ReleaseEvidenceEligible || result.ExecutionStatus != "matched" || result.ObservedReportIdentity != candidate.Identity() || result.AdjudicationSHA256 != digestBytes(adjudication) {
+	if result.Contract != "da-yu/evaluation-adjudication-result" || result.SchemaVersion != 1 || result.ProvenanceStatus != "externally_asserted" || result.AcceptanceStatus != "not_decided" || result.ReleaseEvidenceEligible || result.ExecutionStatus != "matched" || result.ObservedReportIdentity != candidate.Identity() || result.AdjudicationSHA256 != digestBytes(adjudication) {
 		t.Fatal("import inferred approval or lost its observed/adjudication binding")
 	}
 	found := false

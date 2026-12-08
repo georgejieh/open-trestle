@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/apilimit"
+	"github.com/georgejieh/da-yu/internal/apilimit"
 )
 
 func TestAPIResponseWriterRejectsOversizedEnvelope(t *testing.T) {
@@ -16,7 +16,7 @@ func TestAPIResponseWriterRejectsOversizedEnvelope(t *testing.T) {
 		t.Fatal(err)
 	}
 	recorder := httptest.NewRecorder()
-	writeAPIJSON(recorder, http.StatusOK, apiResponseRecord{Contract: "open-trestle/api-response", SchemaVersion: 1, RequestID: "request-a", Diagnostics: oversized})
+	writeAPIJSON(recorder, http.StatusOK, apiResponseRecord{Contract: "da-yu/api-response", SchemaVersion: 1, RequestID: "request-a", Diagnostics: oversized})
 	if recorder.Code != http.StatusInternalServerError || recorder.Body.Len() > 256 {
 		t.Fatalf("oversized output emitted: status=%d bytes=%d", recorder.Code, recorder.Body.Len())
 	}

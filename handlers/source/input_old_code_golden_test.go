@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 // These constants were captured from the source package before codec extraction.
@@ -53,23 +53,23 @@ func TestSourceInputOldCodeGoldens(t *testing.T) {
 	}{
 		{
 			name: "v1", input: v1,
-			wire:             `{"contract":"open-trestle/source-acquisition-input","schema_version":1,"identity":"de04a723f82431c4efa2e6d918b16db63c05fec0c18e6f98f35df97a09646b58","repository_authority":"github.com","repository_namespace":["owner"],"repository_name":"repo","revision_kind":"git_commit","revision_algorithm":"sha1","revision_digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","source_adapter_identity":"c70fe7801224f5d9b67e403caff995c3d6cd8746993d81c3fea3f679f4ec0dbe","source_adapter_kind":"git","source_adapter_name":"test-source","source_adapter_version":"1.0.0","source_capabilities":["read_content","read_manifest"],"artifact":"manifest_and_content","effect":"read_only"}`,
-			identity:         "de04a723f82431c4efa2e6d918b16db63c05fec0c18e6f98f35df97a09646b58",
-			artifactIdentity: "cacaa777fa641697095c72ab3a0bc64ef70c7f13a0999927ad54a3c184cadedb",
-			payloadDigest:    "f65be5295e2382ddc9301fd317d142ab07199b950a31749b6dbf500073b4fa02",
-			envelopeSize:     1487,
-			envelopeSHA256:   "e463ce76346a1d3d8c67e014aacb0897653dcc8866c12f9f2fb5fb67a53f9fba",
-			envelopePrefix:   "{\"contract\":\"open-trestle/runtime-artifact\",\"schema_version\":1,\"identity\":\"cacaa777fa641697095c72ab3a0bc64ef70c7f13a0999927ad54a3c184cadedb\",\"tenant_id\":\"tenant",
+			wire:             `{"contract":"da-yu/source-acquisition-input","schema_version":1,"identity":"cc82d4baa71ba9ebcb012b54d6568d864c4d2dacd755966354808b604308fb2e","repository_authority":"github.com","repository_namespace":["owner"],"repository_name":"repo","revision_kind":"git_commit","revision_algorithm":"sha1","revision_digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","source_adapter_identity":"2c066108f3a44437d5e9017b440505f59cb61828fa1d8c607f09be10225b61a7","source_adapter_kind":"git","source_adapter_name":"test-source","source_adapter_version":"1.0.0","source_capabilities":["read_content","read_manifest"],"artifact":"manifest_and_content","effect":"read_only"}`,
+			identity:         "cc82d4baa71ba9ebcb012b54d6568d864c4d2dacd755966354808b604308fb2e",
+			artifactIdentity: "6e734ea3a8b5f7ba5821dbae4204fb982997e3d54a9bf523a585cf30516b0f8c",
+			payloadDigest:    "e88ece5afec577a1dbd3a87cd0787637b7ea38e37f5e46154b182fa7ed26f13d",
+			envelopeSize:     1468,
+			envelopeSHA256:   "a950b856b8862d3c5007786162de10be54d315c69fb05623bb4e3dd210dfa8db",
+			envelopePrefix:   "{\"contract\":\"da-yu/runtime-artifact\",\"schema_version\":1,\"identity\":\"6e734ea3a8b5f7ba5821dbae4204fb982997e3d54a9bf523a585cf30516b0f8c\",\"tenant_id\":\"tenant",
 		},
 		{
 			name: "v2", input: v2,
-			wire:             `{"contract":"open-trestle/source-acquisition-input","schema_version":2,"source_root_identity":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","identity":"852a597ca8015a72eaff6efb95b606cb2bff754b13764bfa6dab0340e95b869b","repository_authority":"github.com","repository_namespace":["owner"],"repository_name":"repo","revision_kind":"git_commit","revision_algorithm":"sha1","revision_digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","source_adapter_identity":"c70fe7801224f5d9b67e403caff995c3d6cd8746993d81c3fea3f679f4ec0dbe","source_adapter_kind":"git","source_adapter_name":"test-source","source_adapter_version":"1.0.0","source_capabilities":["read_content","read_manifest"],"artifact":"manifest_and_content","effect":"read_only"}`,
-			identity:         "852a597ca8015a72eaff6efb95b606cb2bff754b13764bfa6dab0340e95b869b",
-			artifactIdentity: "d5eef83c7ad546c5ffce30eec0be9fc744e9058cbe5623899c3d877c25bede18",
-			payloadDigest:    "a199cdb9bfea19e9fcd132ea240bbb717804c7f74095b52197dbfdbff905a160",
-			envelopeSize:     1607,
-			envelopeSHA256:   "cca2f5e623a3aafb2382208c26d7cbd6bd8d7c4193b58f194e38e07e3e63fef6",
-			envelopePrefix:   "{\"contract\":\"open-trestle/runtime-artifact\",\"schema_version\":1,\"identity\":\"d5eef83c7ad546c5ffce30eec0be9fc744e9058cbe5623899c3d877c25bede18\",\"tenant_id\":\"tenant",
+			wire:             `{"contract":"da-yu/source-acquisition-input","schema_version":2,"source_root_identity":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","identity":"734172474323abb8fc66b01b30477cc2a820827f0c64a7a301714586f49f2baf","repository_authority":"github.com","repository_namespace":["owner"],"repository_name":"repo","revision_kind":"git_commit","revision_algorithm":"sha1","revision_digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","source_adapter_identity":"2c066108f3a44437d5e9017b440505f59cb61828fa1d8c607f09be10225b61a7","source_adapter_kind":"git","source_adapter_name":"test-source","source_adapter_version":"1.0.0","source_capabilities":["read_content","read_manifest"],"artifact":"manifest_and_content","effect":"read_only"}`,
+			identity:         "734172474323abb8fc66b01b30477cc2a820827f0c64a7a301714586f49f2baf",
+			artifactIdentity: "8a6e5366b6b25071934e8622788fd56f590fb60d9ede5311e433e9753241b1c7",
+			payloadDigest:    "0e4950ecda765d69f34efa53c98e02fc3a5a5f8261b8eb99ba59195196d8dae4",
+			envelopeSize:     1588,
+			envelopeSHA256:   "2abad279b1385f1d7218ee38c7e4946d545ce985337ef5c31ca2d9574f9eb9c2",
+			envelopePrefix:   "{\"contract\":\"da-yu/runtime-artifact\",\"schema_version\":1,\"identity\":\"8a6e5366b6b25071934e8622788fd56f590fb60d9ede5311e433e9753241b1c7\",\"tenant_id\":\"tenant",
 		},
 	}
 	for _, fixture := range fixtures {
@@ -136,8 +136,8 @@ func TestSourceInputOldCodeGoldens(t *testing.T) {
 }
 
 func TestSourceInputOldCodeRejectsMalformedWire(t *testing.T) {
-	const v1 = `{"contract":"open-trestle/source-acquisition-input","schema_version":1,"identity":"de04a723f82431c4efa2e6d918b16db63c05fec0c18e6f98f35df97a09646b58","repository_authority":"github.com","repository_namespace":["owner"],"repository_name":"repo","revision_kind":"git_commit","revision_algorithm":"sha1","revision_digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","source_adapter_identity":"c70fe7801224f5d9b67e403caff995c3d6cd8746993d81c3fea3f679f4ec0dbe","source_adapter_kind":"git","source_adapter_name":"test-source","source_adapter_version":"1.0.0","source_capabilities":["read_content","read_manifest"],"artifact":"manifest_and_content","effect":"read_only"}`
-	const v2 = `{"contract":"open-trestle/source-acquisition-input","schema_version":2,"source_root_identity":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","identity":"852a597ca8015a72eaff6efb95b606cb2bff754b13764bfa6dab0340e95b869b","repository_authority":"github.com","repository_namespace":["owner"],"repository_name":"repo","revision_kind":"git_commit","revision_algorithm":"sha1","revision_digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","source_adapter_identity":"c70fe7801224f5d9b67e403caff995c3d6cd8746993d81c3fea3f679f4ec0dbe","source_adapter_kind":"git","source_adapter_name":"test-source","source_adapter_version":"1.0.0","source_capabilities":["read_content","read_manifest"],"artifact":"manifest_and_content","effect":"read_only"}`
+	const v1 = `{"contract":"da-yu/source-acquisition-input","schema_version":1,"identity":"cc82d4baa71ba9ebcb012b54d6568d864c4d2dacd755966354808b604308fb2e","repository_authority":"github.com","repository_namespace":["owner"],"repository_name":"repo","revision_kind":"git_commit","revision_algorithm":"sha1","revision_digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","source_adapter_identity":"2c066108f3a44437d5e9017b440505f59cb61828fa1d8c607f09be10225b61a7","source_adapter_kind":"git","source_adapter_name":"test-source","source_adapter_version":"1.0.0","source_capabilities":["read_content","read_manifest"],"artifact":"manifest_and_content","effect":"read_only"}`
+	const v2 = `{"contract":"da-yu/source-acquisition-input","schema_version":2,"source_root_identity":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","identity":"734172474323abb8fc66b01b30477cc2a820827f0c64a7a301714586f49f2baf","repository_authority":"github.com","repository_namespace":["owner"],"repository_name":"repo","revision_kind":"git_commit","revision_algorithm":"sha1","revision_digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","source_adapter_identity":"2c066108f3a44437d5e9017b440505f59cb61828fa1d8c607f09be10225b61a7","source_adapter_kind":"git","source_adapter_name":"test-source","source_adapter_version":"1.0.0","source_capabilities":["read_content","read_manifest"],"artifact":"manifest_and_content","effect":"read_only"}`
 	root := strings.Repeat("0123456789abcdef", 4)
 	cases := []struct {
 		name string
@@ -148,7 +148,7 @@ func TestSourceInputOldCodeRejectsMalformedWire(t *testing.T) {
 		{"trailing value", []byte(v1 + `{}`)},
 		{"over 16 KiB", append([]byte(v1), bytes.Repeat([]byte(" "), (16<<10)+1)...)},
 		{"wrong v2 source root", []byte(strings.Replace(v2, root, "f"+root[1:], 1))},
-		{"wrong v2 identity", []byte(strings.Replace(v2, "852a597ca8015a72eaff6efb95b606cb2bff754b13764bfa6dab0340e95b869b", "f52a597ca8015a72eaff6efb95b606cb2bff754b13764bfa6dab0340e95b869b", 1))},
+		{"wrong v2 identity", []byte(strings.Replace(v2, "734172474323abb8fc66b01b30477cc2a820827f0c64a7a301714586f49f2baf", "f52a597ca8015a72eaff6efb95b606cb2bff754b13764bfa6dab0340e95b869b", 1))},
 		{"zero v2 source root", []byte(strings.Replace(v2, root, strings.Repeat("0", 64), 1))},
 		{"v1 with source root", []byte(strings.Replace(v1, `"schema_version":1,`, `"schema_version":1,"source_root_identity":"`+root+`",`, 1))},
 	}

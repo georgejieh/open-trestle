@@ -47,10 +47,10 @@ def _write(path: Path, body: bytes, mode: int) -> None:
 
 def _staging(root: Path, marker: bytes = b"one") -> Path:
     staging = root / "staging"
-    _write(staging / "trestle", _elf(b"trestle-" + marker), 0o555)
-    _write(staging / "trestled", _elf(b"trestled-" + marker), 0o555)
+    _write(staging / "yu", _elf(b"yu-" + marker), 0o555)
+    _write(staging / "wenming", _elf(b"wenming-" + marker), 0o555)
     _write(
-        staging / "libexec/open-trestle/open-trestle-scan-helper",
+        staging / "libexec/da-yu/da-yu-scan-helper",
         _elf(b"helper-" + marker),
         0o555,
     )
@@ -72,7 +72,7 @@ def _build(
     version: str = "0.1.0-dev",
 ) -> tuple[Path, Path]:
     staging = _staging(root, marker)
-    output = root / "open-trestle-linux-amd64.pyz"
+    output = root / "da-yu-linux-amd64.pyz"
     linux_distribution.build_distribution(
         staging=staging,
         runtime=Path(linux_distribution_runtime.__file__),
@@ -170,7 +170,7 @@ class StagedTemporaryOwnershipTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             parent = Path(directory)
             replacement = b"operator replacement\n"
-            temporary = parent / ".payload.open-trestle-owned-transaction"
+            temporary = parent / ".payload.da-yu-owned-transaction"
 
             def writer(handle):
                 handle.write(b"partial staged bytes")
@@ -195,7 +195,7 @@ class StagedTemporaryOwnershipTest(unittest.TestCase):
     def test_successful_writer_refuses_replacement_name(self):
         with tempfile.TemporaryDirectory() as directory:
             parent = Path(directory)
-            temporary = parent / ".payload.open-trestle-owned-transaction"
+            temporary = parent / ".payload.da-yu-owned-transaction"
             replacement = b"operator replacement\n"
             def writer(handle):
                 handle.write(b"staged bytes")
@@ -208,7 +208,7 @@ class StagedTemporaryOwnershipTest(unittest.TestCase):
     def test_cleanup_preserves_replacement_swapped_at_capture(self):
         with tempfile.TemporaryDirectory() as directory:
             parent = Path(directory)
-            temporary = parent / ".payload.open-trestle-owned-transaction"
+            temporary = parent / ".payload.da-yu-owned-transaction"
             replacement = b"operator replacement at capture\n"
             rename = linux_distribution_runtime._rename_noreplace
             swapped = False
@@ -234,7 +234,7 @@ class StagedTemporaryOwnershipTest(unittest.TestCase):
         # the staged file's identity if nothing kept the staged inode allocated.
         with tempfile.TemporaryDirectory() as directory:
             parent = Path(directory)
-            temporary = parent / ".payload.open-trestle-owned-transaction"
+            temporary = parent / ".payload.da-yu-owned-transaction"
             rename = linux_distribution_runtime._rename_noreplace
             held = []
             def capture(parent, source, destination):
@@ -381,18 +381,18 @@ class BuilderTest(unittest.TestCase):
                 root = Path(directory)
                 staging = _staging(root)
                 if case == "mode":
-                    (staging / "trestle").chmod(0o755)
+                    (staging / "yu").chmod(0o755)
                 elif case == "symlink":
                     (staging / "licenses/dependency/LICENSE").unlink()
                     (staging / "licenses/dependency/LICENSE").symlink_to(staging / "NOTICE")
                 elif case == "elf":
-                    path = staging / "trestle"
+                    path = staging / "yu"
                     body = bytearray(path.read_bytes())
                     struct.pack_into("<H", body, 18, 183)
                     path.chmod(0o644)
                     _write(path, bytes(body), 0o555)
                 elif case == "pie":
-                    path = staging / "libexec/open-trestle/open-trestle-scan-helper"
+                    path = staging / "libexec/da-yu/da-yu-scan-helper"
                     path.chmod(0o644)
                     _write(path, _elf(b"helper-pie", 3), 0o555)
                 elif case == "unexpected":
@@ -510,14 +510,14 @@ class ArchiveVerificationTest(unittest.TestCase):
             manifest["files"].append({
                 "elf": False,
                 "mode": 0o444,
-                "path": "payload/etc/cron.d/open-trestle",
+                "path": "payload/etc/cron.d/da-yu",
                 "sha256": hashlib.sha256(body).hexdigest(),
                 "size": len(body),
                 "source": "licenses/dependency/LICENSE",
             })
             manifest["files"].sort(key=lambda item: item["path"])
             members["manifest.json"] = (json.dumps(manifest, sort_keys=True, separators=(",", ":")) + "\n").encode()
-            members["payload/etc/cron.d/open-trestle"] = body
+            members["payload/etc/cron.d/da-yu"] = body
             archive.chmod(0o755)
             with archive.open("wb") as destination:
                 destination.write(linux_distribution.SHEBANG)
@@ -533,7 +533,7 @@ class ArchiveVerificationTest(unittest.TestCase):
 
             result = _run(archive, "verify-archive")
             self.assertNotEqual(result.returncode, 0)
-            self.assertFalse((Path(directory) / "root/etc/cron.d/open-trestle").exists())
+            self.assertFalse((Path(directory) / "root/etc/cron.d/da-yu").exists())
 
     def test_verify_rejects_missing_sidecar_and_noncanonical_sidecar(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -553,7 +553,7 @@ class LifecycleTest(unittest.TestCase):
             staging = _staging(root / "build")
             wrapper = Path(linux_distribution.__file__).with_name("model_catalog.py").read_bytes()
             archive = root / "candidate.pyz"
-            relative = "usr/local/share/open-trestle/scripts/model_catalog.py"
+            relative = "usr/local/share/da-yu/scripts/model_catalog.py"
             linux_distribution.build_distribution(
                 staging, Path(linux_distribution_runtime.__file__), archive,
                 "0.1.0-dev", REVISION, CREATED,
@@ -572,7 +572,7 @@ class LifecycleTest(unittest.TestCase):
                 self.assertEqual(package.read(entry["path"]), wrapper)
 
             destdir = root / "root"
-            sentinel = destdir / "etc/open-trestle/config.json"
+            sentinel = destdir / "etc/da-yu/config.json"
             _write(sentinel, b"operator config\n", 0o600)
             installed = _run(archive, "install", "--destdir", str(destdir))
             self.assertEqual(installed.returncode, 0, installed.stderr)
@@ -595,7 +595,7 @@ class LifecycleTest(unittest.TestCase):
                 check=False,
             )
             self.assertEqual(help_result.returncode, 0, help_result.stderr)
-            self.assertIn("--trestle", help_result.stdout)
+            self.assertIn("--yu", help_result.stdout)
             self.assertIn("refresh", help_result.stdout)
             self.assertIn("apply", help_result.stdout)
             self.assertEqual(help_result.stderr, "")
@@ -607,7 +607,7 @@ class LifecycleTest(unittest.TestCase):
             self.assertEqual(stat.S_IMODE(sentinel.stat().st_mode), 0o600)
             self.assertEqual(
                 {str(path.relative_to(destdir)) for path in destdir.rglob("*") if path.is_file()},
-                {"etc/open-trestle/config.json"},
+                {"etc/da-yu/config.json"},
             )
 
     def test_empty_destdir_install_uninstall_removes_every_package_created_path(self):
@@ -628,9 +628,9 @@ class LifecycleTest(unittest.TestCase):
             archive, _ = _build(root / "build")
             destdir = root / "root"
             sentinels = {
-                "etc/open-trestle/config.json": "operator config\n",
-                "var/lib/open-trestle/state": "operator state\n",
-                "usr/local/share/open-trestle/operator-note": "operator note\n",
+                "etc/da-yu/config.json": "operator config\n",
+                "var/lib/da-yu/state": "operator state\n",
+                "usr/local/share/da-yu/operator-note": "operator note\n",
             }
             for relative, body in sentinels.items():
                 path = destdir / relative
@@ -678,34 +678,34 @@ class LifecycleTest(unittest.TestCase):
             root = Path(directory)
             archive, _ = _build(root / "build")
             destdir = root / "root"
-            (destdir / "etc/open-trestle").mkdir(parents=True)
-            (destdir / "var/lib/open-trestle").mkdir(parents=True)
-            (destdir / "etc/open-trestle/config.json").write_text("operator config\n")
-            (destdir / "var/lib/open-trestle/state").write_text("operator state\n")
+            (destdir / "etc/da-yu").mkdir(parents=True)
+            (destdir / "var/lib/da-yu").mkdir(parents=True)
+            (destdir / "etc/da-yu/config.json").write_text("operator config\n")
+            (destdir / "var/lib/da-yu/state").write_text("operator state\n")
 
             installed = _run(archive, "install", "--destdir", str(destdir))
             self.assertEqual(installed.returncode, 0, installed.stderr)
-            self.assertTrue((destdir / "usr/local/bin/trestle").exists())
-            self.assertTrue((destdir / "usr/local/libexec/open-trestle/open-trestle-distribution.pyz").exists())
-            self.assertTrue((destdir / "usr/local/share/open-trestle/distribution/receipt.json").exists())
-            self.assertTrue((destdir / "usr/local/share/open-trestle/distribution/journal.json").exists())
+            self.assertTrue((destdir / "usr/local/bin/yu").exists())
+            self.assertTrue((destdir / "usr/local/libexec/da-yu/da-yu-distribution.pyz").exists())
+            self.assertTrue((destdir / "usr/local/share/da-yu/distribution/receipt.json").exists())
+            self.assertTrue((destdir / "usr/local/share/da-yu/distribution/journal.json").exists())
             verified = _run(archive, "verify-installed", "--destdir", str(destdir))
             self.assertEqual(verified.returncode, 0, verified.stderr)
 
             rolled_back = _run(archive, "rollback", "--destdir", str(destdir))
             self.assertEqual(rolled_back.returncode, 0, rolled_back.stderr)
-            self.assertFalse((destdir / "usr/local/bin/trestle").exists())
-            self.assertEqual((destdir / "etc/open-trestle/config.json").read_text(), "operator config\n")
-            self.assertEqual((destdir / "var/lib/open-trestle/state").read_text(), "operator state\n")
+            self.assertFalse((destdir / "usr/local/bin/yu").exists())
+            self.assertEqual((destdir / "etc/da-yu/config.json").read_text(), "operator config\n")
+            self.assertEqual((destdir / "var/lib/da-yu/state").read_text(), "operator state\n")
 
             self.assertEqual(_run(archive, "install", "--destdir", str(destdir)).returncode, 0)
-            unowned = destdir / "usr/local/share/open-trestle/operator-note"
+            unowned = destdir / "usr/local/share/da-yu/operator-note"
             unowned.write_text("keep\n")
             removed = _run(archive, "uninstall", "--destdir", str(destdir))
             self.assertEqual(removed.returncode, 0, removed.stderr)
             self.assertTrue(unowned.exists())
-            self.assertTrue((destdir / "etc/open-trestle/config.json").exists())
-            self.assertTrue((destdir / "var/lib/open-trestle/state").exists())
+            self.assertTrue((destdir / "etc/da-yu/config.json").exists())
+            self.assertTrue((destdir / "var/lib/da-yu/state").exists())
 
     def test_install_refuses_relative_destdir_existing_unowned_file_and_symlink_parent(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -714,12 +714,12 @@ class LifecycleTest(unittest.TestCase):
             self.assertNotEqual(_run(archive, "install", "--destdir", "relative").returncode, 0)
 
             destdir = root / "collision"
-            target = destdir / "usr/local/bin/trestle"
+            target = destdir / "usr/local/bin/yu"
             _write(target, b"operator owned\n", 0o555)
             result = _run(archive, "install", "--destdir", str(destdir))
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual(target.read_bytes(), b"operator owned\n")
-            self.assertFalse((destdir / "usr/local/bin/trestled").exists())
+            self.assertFalse((destdir / "usr/local/bin/wenming").exists())
 
             destdir = root / "symlink"
             outside = root / "outside"
@@ -739,7 +739,7 @@ class LifecycleTest(unittest.TestCase):
                 destdir.mkdir()
                 result = _run(archive, "install", "--destdir", str(destdir))
                 self.assertEqual(result.returncode, 0, result.stderr)
-                installed = destdir / "usr/local/bin/trestle"
+                installed = destdir / "usr/local/bin/yu"
                 installed.chmod(0o755)
                 installed.write_bytes(installed.read_bytes() + b"tamper")
                 result = _run(archive, command, "--destdir", str(destdir))
@@ -754,10 +754,10 @@ class LifecycleTest(unittest.TestCase):
             destdir = root / "root"
             destdir.mkdir()
             self.assertEqual(_run(archive, "install", "--destdir", str(destdir)).returncode, 0)
-            before = (destdir / "usr/local/bin/trestle").read_bytes()
+            before = (destdir / "usr/local/bin/yu").read_bytes()
             result = _run(second, "install", "--destdir", str(destdir))
             self.assertNotEqual(result.returncode, 0)
-            self.assertEqual((destdir / "usr/local/bin/trestle").read_bytes(), before)
+            self.assertEqual((destdir / "usr/local/bin/yu").read_bytes(), before)
 
     def test_failed_receipt_publish_leaves_no_transaction_temporary(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -775,9 +775,9 @@ class LifecycleTest(unittest.TestCase):
             with patch.object(linux_distribution_runtime, "_publish_staged", side_effect=fail_receipt):
                 with self.assertRaises(OSError):
                     linux_distribution_runtime.install(Path(archive), destdir)
-            leftovers = [path for path in destdir.rglob("*") if ".open-trestle-" in path.name]
+            leftovers = [path for path in destdir.rglob("*") if ".da-yu-" in path.name]
             self.assertEqual(leftovers, [])
-            self.assertFalse((destdir / "usr/local/bin/trestle").exists())
+            self.assertFalse((destdir / "usr/local/bin/yu").exists())
 
     def test_install_copies_lifecycle_from_verified_open_archive(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -795,12 +795,12 @@ class LifecycleTest(unittest.TestCase):
 
             def swap_before_lifecycle(parent, final_name, mode, writer, transaction, production=False):
                 nonlocal swapped, staged_body
-                if final_name == "open-trestle-distribution.pyz" and not swapped:
+                if final_name == "da-yu-distribution.pyz" and not swapped:
                     swapped = True
                     archive.unlink()
                     archive.symlink_to(secret)
                 temporary = original_stage(parent, final_name, mode, writer, transaction, production)
-                if final_name == "open-trestle-distribution.pyz":
+                if final_name == "da-yu-distribution.pyz":
                     staged_body = (parent / temporary).read_bytes()
                 return temporary
 
@@ -810,7 +810,7 @@ class LifecycleTest(unittest.TestCase):
             self.assertTrue(swapped)
             self.assertEqual(staged_body, original_body)
             self.assertNotEqual(staged_body, secret.read_bytes())
-            self.assertFalse((destdir / "usr/local/libexec/open-trestle/open-trestle-distribution.pyz").exists())
+            self.assertFalse((destdir / "usr/local/libexec/da-yu/da-yu-distribution.pyz").exists())
 
     def test_install_failure_preserves_replacement_of_published_file(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -824,7 +824,7 @@ class LifecycleTest(unittest.TestCase):
 
             def replace_after_first_publish(parent):
                 nonlocal calls
-                target = destdir / "usr/local/bin/trestle"
+                target = destdir / "usr/local/bin/yu"
                 if target.exists():
                     calls += 1
                     if calls == 1:
@@ -836,7 +836,7 @@ class LifecycleTest(unittest.TestCase):
             with patch.object(linux_distribution_runtime, "_fsync_directory", side_effect=replace_after_first_publish):
                 with self.assertRaises(OSError):
                     linux_distribution_runtime.install(Path(archive), destdir)
-            self.assertEqual((destdir / "usr/local/bin/trestle").read_bytes(), replacement)
+            self.assertEqual((destdir / "usr/local/bin/yu").read_bytes(), replacement)
 
     def test_uninstall_preserves_replacement_before_first_delete(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -882,8 +882,8 @@ class LifecycleTest(unittest.TestCase):
             with patch.object(linux_distribution_runtime, "_publish_staged", side_effect=fail_second):
                 with self.assertRaises(OSError):
                     linux_distribution_runtime.install(Path(archive), destdir)
-            self.assertFalse((destdir / "usr/local/bin/trestle").exists())
-            self.assertFalse((destdir / "usr/local/bin/trestled").exists())
+            self.assertFalse((destdir / "usr/local/bin/yu").exists())
+            self.assertFalse((destdir / "usr/local/bin/wenming").exists())
 
 
     def test_semver_precedence_is_strict_for_upgrade_admission(self):
@@ -922,13 +922,13 @@ class LifecycleTest(unittest.TestCase):
             destdir = root / "installed"
             destdir.mkdir()
             linux_distribution_runtime.install(first, destdir)
-            script = destdir / "usr/local/share/open-trestle/scripts/model_catalog.py"
+            script = destdir / "usr/local/share/da-yu/scripts/model_catalog.py"
             self.assertFalse(script.exists())
             linux_distribution_runtime.upgrade(second, destdir)
             self.assertEqual(script.read_bytes(), Path(linux_distribution.__file__).with_name("model_catalog.py").read_bytes())
             linux_distribution_runtime.rollback_version(second, destdir)
             self.assertFalse(script.exists())
-            self.assertEqual((destdir / "usr/local/bin/trestle").read_bytes(), _elf(b"trestle-old"))
+            self.assertEqual((destdir / "usr/local/bin/yu").read_bytes(), _elf(b"yu-old"))
 
     def test_embedded_upgrade_rollback_version_and_upgraded_uninstall_commands(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -959,14 +959,14 @@ class LifecycleTest(unittest.TestCase):
             third, _ = _build(root / "third", b"third", "1.2.0")
             destdir = root / "root"
             sentinels = {
-                "etc/open-trestle/config.json": b"operator config\n",
-                "var/lib/open-trestle/state": b"operator state\n",
-                "usr/local/share/open-trestle/operator-note": b"operator note\n",
+                "etc/da-yu/config.json": b"operator config\n",
+                "var/lib/da-yu/state": b"operator state\n",
+                "usr/local/share/da-yu/operator-note": b"operator note\n",
             }
             for relative, body in sentinels.items():
                 _write(destdir / relative, body, 0o600)
             installed = destdir / linux_distribution_runtime.LIFECYCLE_PATH
-            distribution = destdir / "usr/local/share/open-trestle/distribution"
+            distribution = destdir / "usr/local/share/da-yu/distribution"
 
             def run(archive: Path, *arguments: str) -> None:
                 result = _run(archive, *arguments, "--destdir", str(destdir))
@@ -1005,7 +1005,7 @@ class LifecycleTest(unittest.TestCase):
             run(installed, "rollback-version")
             run(installed, "verify-installed")
             self.assertEqual(installed.read_bytes(), second.read_bytes())
-            self.assertEqual((destdir / "usr/local/bin/trestle").read_bytes(), _elf(b"trestle-second"))
+            self.assertEqual((destdir / "usr/local/bin/yu").read_bytes(), _elf(b"yu-second"))
             self.assertEqual(
                 sorted(path.name for path in distribution.iterdir()),
                 ["journal.json", "receipt.json"],
@@ -1030,7 +1030,7 @@ class LifecycleTest(unittest.TestCase):
                 {str(path.relative_to(destdir)): path.read_bytes() for path in destdir.rglob("*") if path.is_file()},
                 sentinels,
             )
-            self.assertEqual([path for path in destdir.rglob("*") if ".open-trestle-" in path.name], [])
+            self.assertEqual([path for path in destdir.rglob("*") if ".da-yu-" in path.name], [])
 
     def test_upgrade_accepts_legacy_controls_and_rollback_restores_them_byte_for_byte(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -1144,7 +1144,7 @@ class LifecycleTest(unittest.TestCase):
                 second, _ = _build(root / "second", b"second", "1.1.0")
                 third, _ = _build(root / "third", b"third", "1.2.0")
                 destdir = root / "root"
-                _write(destdir / "etc/open-trestle/config.json", b"operator config\n", 0o600)
+                _write(destdir / "etc/da-yu/config.json", b"operator config\n", 0o600)
                 linux_distribution_runtime.install(first, destdir)
                 linux_distribution_runtime.upgrade(second, destdir)
                 path = destdir / slot[name]
@@ -1189,20 +1189,20 @@ class LifecycleTest(unittest.TestCase):
             first, _ = _build(root / "first", b"first", "1.0.0")
             second, _ = _build(root / "second", b"second", "1.1.0")
             destdir = root / "root"
-            (destdir / "etc/open-trestle").mkdir(parents=True)
-            (destdir / "var/lib/open-trestle").mkdir(parents=True)
-            config = destdir / "etc/open-trestle/config.json"
-            state = destdir / "var/lib/open-trestle/state"
+            (destdir / "etc/da-yu").mkdir(parents=True)
+            (destdir / "var/lib/da-yu").mkdir(parents=True)
+            config = destdir / "etc/da-yu/config.json"
+            state = destdir / "var/lib/da-yu/state"
             config.write_text("operator config\n")
             state.write_text("operator state\n")
             linux_distribution_runtime.install(first, destdir)
-            unowned = destdir / "usr/local/share/open-trestle/operator-note"
+            unowned = destdir / "usr/local/share/da-yu/operator-note"
             unowned.write_text("operator owned\n")
-            first_body = (destdir / "usr/local/bin/trestle").read_bytes()
+            first_body = (destdir / "usr/local/bin/yu").read_bytes()
 
             linux_distribution_runtime.upgrade(second, destdir)
             self.assertEqual(linux_distribution_runtime.verify_installed(second, destdir)["version"], "1.1.0")
-            self.assertNotEqual((destdir / "usr/local/bin/trestle").read_bytes(), first_body)
+            self.assertNotEqual((destdir / "usr/local/bin/yu").read_bytes(), first_body)
             receipt = json.loads((destdir / linux_distribution_runtime.RECEIPT_PATH).read_bytes())
             journal = json.loads((destdir / linux_distribution_runtime.JOURNAL_PATH).read_bytes())
             for document in (receipt, journal):
@@ -1217,7 +1217,7 @@ class LifecycleTest(unittest.TestCase):
 
             linux_distribution_runtime.rollback_version(second, destdir)
             self.assertEqual(linux_distribution_runtime.verify_installed(first, destdir)["version"], "1.0.0")
-            self.assertEqual((destdir / "usr/local/bin/trestle").read_bytes(), first_body)
+            self.assertEqual((destdir / "usr/local/bin/yu").read_bytes(), first_body)
             self.assertEqual(config.read_text(), "operator config\n")
             self.assertEqual(state.read_text(), "operator state\n")
             self.assertEqual(unowned.read_text(), "operator owned\n")
@@ -1362,12 +1362,12 @@ class LifecycleTest(unittest.TestCase):
                 calls = 0
 
                 def fail_stage(parent, final_name, mode, writer, transaction, production=False):
-                    if final_name == "trestled":
+                    if final_name == "wenming":
                         raise OSError("injected staging failure")
                     return original_stage(parent, final_name, mode, writer, transaction, production)
 
                 def fail_publish(parent, temporary, final_name):
-                    target = {"replacement": "trestled", "receipt": "receipt.json", "journal": "journal.json"}.get(fault)
+                    target = {"replacement": "wenming", "receipt": "receipt.json", "journal": "journal.json"}.get(fault)
                     if final_name == target:
                         raise OSError(f"injected {fault} failure")
                     return original_publish(parent, temporary, final_name)
@@ -1386,7 +1386,7 @@ class LifecycleTest(unittest.TestCase):
                         linux_distribution_runtime.upgrade(second, destdir)
                 after = {str(path.relative_to(destdir)): path.read_bytes() for path in destdir.rglob("*") if path.is_file()}
                 self.assertEqual(after, before)
-                self.assertEqual([path for path in destdir.rglob("*") if ".open-trestle-" in path.name], [])
+                self.assertEqual([path for path in destdir.rglob("*") if ".da-yu-" in path.name], [])
                 linux_distribution_runtime.verify_installed(first, destdir)
 
     def test_upgrade_race_preserves_replacement_and_leaves_no_transaction_names(self):
@@ -1397,14 +1397,14 @@ class LifecycleTest(unittest.TestCase):
             destdir = root / "root"
             destdir.mkdir()
             linux_distribution_runtime.install(first, destdir)
-            target = destdir / "usr/local/bin/trestle"
+            target = destdir / "usr/local/bin/yu"
             replacement = b"operator replacement\n"
             original_rename = linux_distribution_runtime._rename_noreplace
             replaced = False
 
             def replace_before_quarantine(parent, source_name, destination_name):
                 nonlocal replaced
-                if source_name == "trestle" and ".open-trestle-old-" in destination_name and not replaced:
+                if source_name == "yu" and ".da-yu-old-" in destination_name and not replaced:
                     replaced = True
                     target.unlink()
                     _write(target, replacement, 0o555)
@@ -1420,7 +1420,7 @@ class LifecycleTest(unittest.TestCase):
             self.assertTrue(replaced)
             self.assertEqual(target.read_bytes(), replacement)
             self.assertEqual(
-                [path for path in destdir.rglob("*") if ".open-trestle-" in path.name],
+                [path for path in destdir.rglob("*") if ".da-yu-" in path.name],
                 [],
             )
 
@@ -1445,13 +1445,13 @@ class LifecycleTest(unittest.TestCase):
                 calls = 0
 
                 def fail_stage(parent, final_name, mode, writer, transaction, production=False):
-                    if final_name == "trestled":
+                    if final_name == "wenming":
                         raise OSError("injected staging failure")
                     return original_stage(parent, final_name, mode, writer, transaction, production)
 
                 def fail_publish(parent, temporary, final_name):
                     target = {
-                        "replacement": "trestled",
+                        "replacement": "wenming",
                         "receipt": "receipt.json",
                         "journal": "journal.json",
                     }.get(fault)
@@ -1488,7 +1488,7 @@ class LifecycleTest(unittest.TestCase):
                 }
                 self.assertEqual(after, before)
                 self.assertEqual(
-                    [path for path in destdir.rglob("*") if ".open-trestle-" in path.name],
+                    [path for path in destdir.rglob("*") if ".da-yu-" in path.name],
                     [],
                 )
                 linux_distribution_runtime.verify_installed(second, destdir)

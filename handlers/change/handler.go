@@ -13,12 +13,12 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/handlers/source"
-	"github.com/georgejieh/open-trestle/internal/changecodec"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/sourceoutput"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/handlers/source"
+	"github.com/georgejieh/da-yu/internal/changecodec"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/sourceoutput"
 )
 
 const maximumLoadedSourceBytes = 256 << 20
@@ -61,7 +61,7 @@ func deriveHandlerIdentity() string {
 	encoded, _ := json.Marshal(struct {
 		Contract      string `json:"contract"`
 		SchemaVersion int    `json:"schema_version"`
-	}{"open-trestle/change-model-handler", 3})
+	}{"da-yu/change-model-handler", 3})
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:])
 }

@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/memory"
+	"github.com/georgejieh/da-yu/internal/memory"
 )
 
 func TestNewVerificationRequestContextBuildsDistinctCanonicalRequest(t *testing.T) {
@@ -83,7 +83,7 @@ func TestVerificationCoverageExcludesRepositoryInstructionOmissions(t *testing.T
 	limits, _ := NewContextLimits(1<<20, 5)
 	truncated, _ := NewContextSourceOmission("AGENTS.md", 82, 200, "repository_instruction_truncated")
 	changed, _ := NewContextSourceOmission("CLAUDE.md", 0, 0, "repository_instruction_changed")
-	budget, _ := NewContextSourceOmission(".trestle/review-instructions.md", 1, 3, "repository_instruction_packet_budget")
+	budget, _ := NewContextSourceOmission(".da-yu/review-instructions.md", 1, 3, "repository_instruction_packet_budget")
 	for _, reason := range []string{"repository_instruction_size_limit", "repository_instruction_unsupported_content", "repository_instruction_path_not_authorized", "repository_instruction_candidate_limit"} {
 		if _, err := NewContextSourceOmission("AGENTS.md", 0, 0, reason); err != nil {
 			t.Fatalf("instruction reason %s rejected: %v", reason, err)

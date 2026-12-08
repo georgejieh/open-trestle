@@ -12,14 +12,14 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/audit"
-	analysishandler "github.com/georgejieh/open-trestle/handlers/analysis"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/pathglob"
-	"github.com/georgejieh/open-trestle/internal/patternhygiene"
-	"github.com/georgejieh/open-trestle/internal/repoconfig"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/semanticimpact"
+	"github.com/georgejieh/da-yu/audit"
+	analysishandler "github.com/georgejieh/da-yu/handlers/analysis"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/pathglob"
+	"github.com/georgejieh/da-yu/internal/patternhygiene"
+	"github.com/georgejieh/da-yu/internal/repoconfig"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/semanticimpact"
 )
 
 // The walkthrough is a verification-led summary of a direct review, built

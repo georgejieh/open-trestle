@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:artifact:context-abstention:v1",
-  "title": "Open Trestle content-free context abstention v1",
+  "$id": "urn:da-yu:schema:artifact:context-abstention:v1",
+  "title": "Da Yu content-free context abstention v1",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -18,7 +18,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/context-abstention"
+      "const": "da-yu/context-abstention"
     },
     "schema_version": {
       "const": 1

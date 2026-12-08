@@ -8,10 +8,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/diagnostics"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/diagnostics"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 // CompletedResultMetadata contains only identities and observations in a completed v1, v4, v5 or v6 result.
@@ -73,7 +73,7 @@ func parseCompletedResult(encoded []byte, observe bool) (Result, error) {
 		return Result{}, ErrInvalidResult
 	}
 	canonical, err := json.Marshal(wire)
-	if err != nil || !bytes.Equal(append(canonical, '\n'), encoded) || wire.Contract != "open-trestle/local-git-model-review-result" || !importableResultVersion(wire) || wire.Investigation != nil || wire.Specialist != nil || wire.ComprehensiveClearance || wire.RunStatus != "succeeded" || wire.Failure != "" || wire.FailureDetail != "" {
+	if err != nil || !bytes.Equal(append(canonical, '\n'), encoded) || wire.Contract != "da-yu/local-git-model-review-result" || !importableResultVersion(wire) || wire.Investigation != nil || wire.Specialist != nil || wire.ComprehensiveClearance || wire.RunStatus != "succeeded" || wire.Failure != "" || wire.FailureDetail != "" {
 		return Result{}, ErrInvalidResult
 	}
 	for _, id := range []string{wire.Scope, wire.Request, wire.Plan, wire.Output, wire.Repository, wire.Base, wire.Head, wire.Inventory, wire.Policy, wire.Context, wire.GenerationRequest, wire.VerificationRequest, wire.VerificationContext, wire.CandidateBatch, wire.Readiness, wire.GenerationRoute, wire.VerificationRoute} {

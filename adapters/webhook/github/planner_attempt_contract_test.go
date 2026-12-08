@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/controlplane"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/controlplane"
 )
 
 func TestRequiredPipelinePlannerAttemptContracts(t *testing.T) {
@@ -118,7 +118,7 @@ func legacyAttemptPlannerIdentity(t *testing.T, mode controlplane.ReviewRunMode,
 		PolicyIdentity string          `json:"policy_identity"`
 		Mode           string          `json:"mode"`
 		Bindings       []legacyBinding `json:"bindings"`
-	}{"open-trestle/github-pull-request-planner", 3, "owner/repository", strings.Repeat("e", 64), mode.String(), values})
+	}{"da-yu/github-pull-request-planner", 3, "owner/repository", strings.Repeat("e", 64), mode.String(), values})
 	if err != nil {
 		t.Fatal(err)
 	}

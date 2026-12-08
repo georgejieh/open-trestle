@@ -368,7 +368,7 @@ func ContextCheckRuns(payload []byte) (CheckRuns, error) {
 		return CheckRuns{}, ErrInvalidContextPacketRequest
 	}
 	wire, err := decodeGenerationContextWire(payload)
-	if err != nil || wire.Contract != "open-trestle/review-context-packet" || wire.CheckRuns != nil && wire.SchemaVersion != modelGenerationContextVersion || !validCheckRunsWire(wire.CheckRuns) {
+	if err != nil || wire.Contract != "da-yu/review-context-packet" || wire.CheckRuns != nil && wire.SchemaVersion != modelGenerationContextVersion || !validCheckRunsWire(wire.CheckRuns) {
 		return CheckRuns{}, ErrInvalidContextPacketRequest
 	}
 	return checkRunsFromWire(wire.CheckRuns), nil

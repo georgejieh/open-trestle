@@ -48,7 +48,7 @@ func NewAnswerRetryAttemptAuthorization(previous RouteAttemptAuthorization, outc
 // answerRetryDecisionIdentity binds the answer retry to the rejected attempt
 // and its settlement.
 func answerRetryDecisionIdentity(previous RouteAttemptAuthorization, outcome RouteAttemptOutcome, reconciliation RouteCostReconciliation) string {
-	encoded, _ := json.Marshal([]any{"open-trestle/route-answer-retry-decision", 1, previous.Identity(), outcome.Identity(), reconciliation.Identity()})
+	encoded, _ := json.Marshal([]any{"da-yu/route-answer-retry-decision", 1, previous.Identity(), outcome.Identity(), reconciliation.Identity()})
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:])
 }

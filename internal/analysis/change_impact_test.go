@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 func TestNewChangeImpactProfileBindsChangeAndSymbol(t *testing.T) {
@@ -38,7 +38,7 @@ func TestChangeImpactProfileIdentityUsesCanonicalPreimage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewChangeImpactProfile() error = %v", err)
 	}
-	preimage := fmt.Sprintf(`{"contract":"open-trestle/change-impact-profile","schema_version":1,"change_identity":"%s","symbols":[{"path":"main.go","symbol_identity":"%s"}]}`, change.Identity(), symbol.Identity())
+	preimage := fmt.Sprintf(`{"contract":"da-yu/change-impact-profile","schema_version":1,"change_identity":"%s","symbols":[{"path":"main.go","symbol_identity":"%s"}]}`, change.Identity(), symbol.Identity())
 	digest := sha256.Sum256([]byte(preimage))
 	if want := hex.EncodeToString(digest[:]); profile.Identity() != want {
 		t.Fatalf("Identity() = %q, want SHA-256 of %s", profile.Identity(), preimage)

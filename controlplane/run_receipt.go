@@ -9,7 +9,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/da-yu/audit"
 )
 
 const maxEncodedReviewRunReceiptBytes = 256 << 10
@@ -275,7 +275,7 @@ func ParseReviewRunReceipt(encoded []byte) (ReviewRunReceipt, error) {
 		return ReviewRunReceipt{}, ErrInvalidReviewRunReceiptEncoding
 	}
 	canonical, err := json.Marshal(record)
-	if err != nil || !bytes.Equal(canonical, encoded) || record.Contract != "open-trestle/review-run-receipt" || (record.SchemaVersion != 1 && record.SchemaVersion != 2 && record.SchemaVersion != 3) {
+	if err != nil || !bytes.Equal(canonical, encoded) || record.Contract != "da-yu/review-run-receipt" || (record.SchemaVersion != 1 && record.SchemaVersion != 2 && record.SchemaVersion != 3) {
 		return ReviewRunReceipt{}, ErrInvalidReviewRunReceiptEncoding
 	}
 	scope, err := audit.NewReviewScope(record.TenantID, record.RepositoryID, record.ReviewRunID)
@@ -351,7 +351,7 @@ func reviewRunReceiptToRecord(receipt ReviewRunReceipt) reviewRunReceiptRecord {
 		}
 	}
 	return reviewRunReceiptRecord{
-		Contract: "open-trestle/review-run-receipt", SchemaVersion: reviewRunReceiptVersion(receipt),
+		Contract: "da-yu/review-run-receipt", SchemaVersion: reviewRunReceiptVersion(receipt),
 		Identity: receipt.identity, PlanIdentity: receipt.planIdentity,
 		TenantID: receipt.scope.TenantID(), RepositoryID: receipt.scope.RepositoryID(),
 		ReviewRunID: receipt.scope.ReviewRunID(), Status: receipt.status.String(),

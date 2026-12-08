@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 const maxPathBytes = 4096

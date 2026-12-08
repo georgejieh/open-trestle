@@ -5,12 +5,12 @@ import (
 	"errors"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
-	contexthandler "github.com/georgejieh/open-trestle/handlers/context"
-	modelhandler "github.com/georgejieh/open-trestle/handlers/model"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/routehint"
+	"github.com/georgejieh/da-yu/audit"
+	contexthandler "github.com/georgejieh/da-yu/handlers/context"
+	modelhandler "github.com/georgejieh/da-yu/handlers/model"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/routehint"
 )
 
 // FailureDetailRouteContextInsufficient records that a request's estimated

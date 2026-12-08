@@ -43,8 +43,8 @@ func bindingTemplate(t *testing.T) []byte {
 		PublicationMinimumSeverity: "medium", PublicationMaxInlineFindings: 17,
 		PublicationMinimumIndependence: "distinct_provider", PublicationBlockOnInconclusive: true,
 		Connections: []providerConnectionWire{
-			{Implementation: "openai_responses", AdapterID: "adapter-b", Endpoint: "http://127.0.0.1:11435/v1", CredentialEnvironment: "OPEN_TRESTLE_PROVIDER_BIND_B"},
-			{Implementation: "openai_responses", AdapterID: "adapter-a", Endpoint: "http://127.0.0.1:11434/v1", CredentialEnvironment: "OPEN_TRESTLE_PROVIDER_BIND_A"},
+			{Implementation: "openai_responses", AdapterID: "adapter-b", Endpoint: "http://127.0.0.1:11435/v1", CredentialEnvironment: "DA_YU_PROVIDER_BIND_B"},
+			{Implementation: "openai_responses", AdapterID: "adapter-a", Endpoint: "http://127.0.0.1:11434/v1", CredentialEnvironment: "DA_YU_PROVIDER_BIND_A"},
 		},
 	}
 	return bindingMarshal(t, wire)

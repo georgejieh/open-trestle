@@ -10,13 +10,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/diagnostics"
-	analysishandler "github.com/georgejieh/open-trestle/handlers/analysis"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/internal/schemacheck"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/diagnostics"
+	analysishandler "github.com/georgejieh/da-yu/handlers/analysis"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/internal/schemacheck"
 )
 
 type fixedClock struct{ at time.Time }
@@ -27,7 +27,7 @@ func TestNewReadinessHandlerBindsBothPolicies(t *testing.T) {
 	policy, _ := review.NewPublicationPolicy(review.SeverityMedium, 10, gateway.RouteIndependenceDistinctProvider, true)
 	diagnosticStore := diagnostics.NewMemoryStore()
 	handler, err := NewReadinessHandler(store, diagnosticStore, fixedClock{time.UnixMilli(100)}, strings.Repeat("a", 64), policy)
-	if err != nil || handler.Validate() != nil || handler.Kind() != controlplane.TaskEvaluatePublication || handler.HandlerIdentity() != "cbf2367986287ed602a4623f406c91f71321ea66c9173d346c268f0c44283e6d" {
+	if err != nil || handler.Validate() != nil || handler.Kind() != controlplane.TaskEvaluatePublication || handler.HandlerIdentity() != "953a0c04ea5024c81eca634ac43ee0924d2521007f6bf2a543d88bd2f4be96ef" {
 		t.Fatalf("handler=(%#v,%v)", handler, err)
 	}
 	other, _ := review.NewPublicationPolicy(review.SeverityHigh, 10, gateway.RouteIndependenceDistinctProvider, true)
@@ -127,7 +127,7 @@ func TestReadinessSchemaChecksSeverityBounds(t *testing.T) {
 		}
 		return encoded
 	}
-	const id = "urn:open-trestle:schema:artifact:publication-readiness-result:v2"
+	const id = "urn:da-yu:schema:artifact:publication-readiness-result:v2"
 	many := map[string]string{}
 	for index := range 17 {
 		many[fmt.Sprintf("%064x", index+1)] = "test_files"

@@ -197,7 +197,7 @@ func ReadOpenRouterKeyUsage(ctx context.Context, transport http.RoundTripper, ke
 	}
 	request.Header.Set("Authorization", "Bearer "+key)
 	request.Header.Set("Accept", "application/json")
-	request.Header.Set("User-Agent", "open-trestle/1 (key usage)")
+	request.Header.Set("User-Agent", "da-yu/1 (key usage)")
 	response, err := client.Do(request)
 	if err != nil {
 		if requestCtx.Err() != nil {

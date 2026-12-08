@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:controlplane:api-response:v1",
-  "title": "Open Trestle API response v1",
+  "$id": "urn:da-yu:schema:controlplane:api-response:v1",
+  "title": "Da Yu API response v1",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -11,7 +11,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/api-response"
+      "const": "da-yu/api-response"
     },
     "schema_version": {
       "const": 1
@@ -24,23 +24,23 @@
     "run": {
       "oneOf": [
         {
-          "$ref": "urn:open-trestle:schema:controlplane:review-run-receipt:v1"
+          "$ref": "urn:da-yu:schema:controlplane:review-run-receipt:v1"
         },
         {
-          "$ref": "urn:open-trestle:schema:controlplane:review-run-receipt:v2"
+          "$ref": "urn:da-yu:schema:controlplane:review-run-receipt:v2"
         },
         {
-          "$ref": "urn:open-trestle:schema:controlplane:review-run-receipt:v3"
+          "$ref": "urn:da-yu:schema:controlplane:review-run-receipt:v3"
         }
       ]
     },
     "lease": {
       "oneOf": [
         {
-          "$ref": "urn:open-trestle:schema:controlplane:review-task-lease:v1"
+          "$ref": "urn:da-yu:schema:controlplane:review-task-lease:v1"
         },
         {
-          "$ref": "urn:open-trestle:schema:controlplane:task-notification-lease:v1"
+          "$ref": "urn:da-yu:schema:controlplane:task-notification-lease:v1"
         }
       ]
     },
@@ -67,24 +67,24 @@
     "diagnostics": {
       "oneOf": [
         {
-          "$ref": "urn:open-trestle:schema:diagnostics:set:v5"
+          "$ref": "urn:da-yu:schema:diagnostics:set:v5"
         },
         {
-          "$ref": "urn:open-trestle:schema:diagnostics:set:v6"
+          "$ref": "urn:da-yu:schema:diagnostics:set:v6"
         },
         {
-          "$ref": "urn:open-trestle:schema:diagnostics:set:v7"
+          "$ref": "urn:da-yu:schema:diagnostics:set:v7"
         },
         {
-          "$ref": "urn:open-trestle:schema:diagnostics:set:v8"
+          "$ref": "urn:da-yu:schema:diagnostics:set:v8"
         },
         {
-          "$ref": "urn:open-trestle:schema:diagnostics:set:v9"
+          "$ref": "urn:da-yu:schema:diagnostics:set:v9"
         }
       ]
     },
     "plan": {
-      "$ref": "urn:open-trestle:schema:controlplane:review-run-plan:v1"
+      "$ref": "urn:da-yu:schema:controlplane:review-run-plan:v1"
     }
   },
   "oneOf": [

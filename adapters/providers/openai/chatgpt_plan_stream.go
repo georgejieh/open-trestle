@@ -13,9 +13,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/adapters/providers/chatgpt"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/adapters/providers/chatgpt"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 // errPlanOutputCapped is a stream whose streamed text passed the client-side
@@ -61,7 +61,7 @@ func (a *Adapter) planResult(ctx context.Context, response *http.Response, route
 		}
 		return a.planFailure(refusal, fallback)
 	}
-	// A stream that ends in an answer Open Trestle does not accept keeps the
+	// A stream that ends in an answer Da Yu does not accept keeps the
 	// unknown outcome of a request the model may have run.
 	rejected := func(rejection chatgpt.Rejection) gateway.RouteDispatchResult {
 		refusal := chatgpt.NewPlanError(chatgpt.FailureNotAccepted, http.StatusOK, requestID, "", "", "")
@@ -215,7 +215,7 @@ func (a *Adapter) planFailure(err *chatgpt.PlanError, fallback gateway.RouteDisp
 	return fallback
 }
 
-// planStreamError is a stream Open Trestle does not accept, with the
+// planStreamError is a stream Da Yu does not accept, with the
 // rejection that says why. It is errInvalidResponseBody to other callers.
 type planStreamError struct{ rejection chatgpt.Rejection }
 

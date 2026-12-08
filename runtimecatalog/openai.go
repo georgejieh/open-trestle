@@ -10,12 +10,12 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/georgejieh/open-trestle/adapters/providers/openai"
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/wallclock"
-	"github.com/georgejieh/open-trestle/runtimeconfig"
+	"github.com/georgejieh/da-yu/adapters/providers/openai"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/wallclock"
+	"github.com/georgejieh/da-yu/runtimeconfig"
 )
 
 type OpenAIConnectionDefinition struct {
@@ -251,7 +251,7 @@ func localInferenceHTTPClient() (*http.Client, string) {
 		}
 		return dialer.DialContext(ctx, network, address)
 	}, ForceAttemptHTTP2: false, DisableKeepAlives: true, MaxConnsPerHost: 1, TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12}, TLSHandshakeTimeout: 5 * time.Second, ResponseHeaderTimeout: 85 * time.Second, ExpectContinueTimeout: time.Second, MaxResponseHeaderBytes: 64 << 10}
-	sum := sha256.Sum256([]byte("open-trestle/setup-local-inference-http-client/v1;proxy=disabled;numeric-loopback-only;timeout=90s;keepalive=disabled;max-connections=1;tls-min=1.2;headers=65536"))
+	sum := sha256.Sum256([]byte("da-yu/setup-local-inference-http-client/v1;proxy=disabled;numeric-loopback-only;timeout=90s;keepalive=disabled;max-connections=1;tls-min=1.2;headers=65536"))
 	return &http.Client{Transport: transport, Timeout: 90 * time.Second}, hex.EncodeToString(sum[:])
 }
 func localInferenceDialAddress(network, address string) bool {

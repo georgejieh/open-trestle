@@ -351,7 +351,7 @@ func deriveRouteRetryPolicyIdentity(policy RouteRetryPolicy) string {
 		JitterBasisPoints         uint16 `json:"jitter_basis_points"`
 		MaxRetryAfterMilliseconds uint32 `json:"max_retry_after_milliseconds"`
 	}{
-		Contract:                  "open-trestle/route-retry-policy",
+		Contract:                  "da-yu/route-retry-policy",
 		Version:                   1,
 		MaxAttempts:               policy.maxAttempts,
 		BaseDelayMilliseconds:     policy.baseDelayMilliseconds,

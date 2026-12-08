@@ -1,4 +1,4 @@
-// Reads the SARIF that `trestle review --format sarif` writes. A document
+// Reads the SARIF that `yu review --format sarif` writes. A document
 // that breaks a rule below is rejected as a whole.
 export type Level = "error" | "warning" | "note";
 export interface Finding {
@@ -81,8 +81,8 @@ function finding(value: unknown): Finding {
   if (endLine < startLine) fail("bad line range");
   const properties = fields(result.properties ?? {}, "result properties");
   let message = text(fields(result.message, "message").text, "message");
-  if (properties.trestleFixGuidance !== undefined)
-    message += `\n\nFix (unverified model guidance): ${text(properties.trestleFixGuidance, "fix guidance")}`;
+  if (properties.yuFixGuidance !== undefined)
+    message += `\n\nFix (unverified model guidance): ${text(properties.yuFixGuidance, "fix guidance")}`;
   return {
     path: relativePath(
       fields(physical.artifactLocation, "artifact location").uri,
@@ -121,9 +121,8 @@ export function parseReview(source: string): Review {
     ),
   );
   const properties = fields(run.properties ?? {}, "run properties");
-  const status =
-    properties.trestleModelReviewStatus ?? properties.trestleStatus;
-  const revision = properties.trestleRevision;
+  const status = properties.yuModelReviewStatus ?? properties.yuStatus;
+  const revision = properties.yuRevision;
   return {
     succeeded: invocations.every((item) => item.executionSuccessful === true),
     status: typeof status === "string" ? status.slice(0, 64) : "",
@@ -137,7 +136,7 @@ export function summary(review: Review): string {
   const commit = review.revision ? ` of commit ${review.revision}` : "";
   const status = review.status || "unknown";
   if (!review.succeeded)
-    return `Open Trestle: the review${commit} did not finish (${status}). No finding is shown; see the output for why.`;
+    return `Da Yu: the review${commit} did not finish (${status}). No finding is shown; see the output for why.`;
   const count = review.findings.length;
-  return `Open Trestle: ${count} finding${count === 1 ? "" : "s"} in the review${commit} (${status}). It describes the committed HEAD, not uncommitted edits, and is not a clearance.`;
+  return `Da Yu: ${count} finding${count === 1 ? "" : "s"} in the review${commit} (${status}). It describes the committed HEAD, not uncommitted edits, and is not a clearance.`;
 }

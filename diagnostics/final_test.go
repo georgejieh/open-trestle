@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/da-yu/audit"
 )
 
 func TestFullReviewFinalV7KeepsObservationAndVerifiedFindingDistinct(t *testing.T) {

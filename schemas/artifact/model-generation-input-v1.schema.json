@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:artifact:model-generation-input:v1",
-  "title": "Open Trestle model generation input v1",
+  "$id": "urn:da-yu:schema:artifact:model-generation-input:v1",
+  "title": "Da Yu model generation input v1",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -23,7 +23,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/model-generation-input"
+      "const": "da-yu/model-generation-input"
     },
     "schema_version": {
       "const": 1
@@ -60,7 +60,7 @@
       "description": "Candidate batch schema requested by the bound context: model-candidate-batch-v1 for recorded contexts before version 7, v2 from version 7.",
       "enum": [
         "b79f43bd52cb67e18896dd053ab85c21efd11c4ba5a97234f3f4ce867109dc0e",
-        "63a1bd4a1f2bea9faf93e17e0722aa0b50ba87d2a8ba80088422b8d5190f91bb"
+        "8939283915c552ae494fe0e54968637299233e422b18e2490fbd68ffee41a020"
       ]
     },
     "snapshot_workspace": {
@@ -160,7 +160,7 @@
       }
     },
     "authorization": {
-      "$ref": "urn:open-trestle:schema:artifact:route-attempt-authorization:v1"
+      "$ref": "urn:da-yu:schema:artifact:route-attempt-authorization:v1"
     },
     "memory_scope_identity": {
       "type": "string",

@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/internal/testsupport"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/internal/testsupport"
 )
 
 // failedReceiptWithReason is a failed run's receipt v3: its source task
@@ -134,7 +134,7 @@ func TestReceiptToolsDeclareEveryReceiptVersion(t *testing.T) {
 		}
 		var input, output bytes.Buffer
 		input.Write(requestLine(1, "tools/list", map[string]any{"_meta": requestMeta()}))
-		input.Write(requestLine(2, "tools/call", map[string]any{"_meta": requestMeta(), "name": "open_trestle.run_status", "arguments": map[string]any{"tenant_id": "tenant-a", "repository_id": "repo-a", "review_run_id": "run-a"}}))
+		input.Write(requestLine(2, "tools/call", map[string]any{"_meta": requestMeta(), "name": "da_yu.run_status", "arguments": map[string]any{"tenant_id": "tenant-a", "repository_id": "repo-a", "review_run_id": "run-a"}}))
 		if err := server.Serve(context.Background(), &input, &output); err != nil {
 			t.Fatal(err)
 		}

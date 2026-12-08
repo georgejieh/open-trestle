@@ -10,13 +10,13 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/semanticimpact"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/semanticimpact"
 )
 
 // Change-features wire contract and bounds.
 const (
-	ChangeFeaturesSchema  = "open-trestle/agent-profile-change-features"
+	ChangeFeaturesSchema  = "da-yu/agent-profile-change-features"
 	ChangeFeaturesVersion = 1
 
 	// MaxChangeFeaturesBytes bounds one encoded change-features document.

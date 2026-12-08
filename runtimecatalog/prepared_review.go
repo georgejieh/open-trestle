@@ -6,11 +6,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	sourcehandler "github.com/georgejieh/open-trestle/handlers/source"
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	sourcehandler "github.com/georgejieh/da-yu/handlers/source"
+	"github.com/georgejieh/da-yu/internal/evidence"
 	"time"
 )
 
@@ -74,9 +74,9 @@ func NewPreparedReviewRequest(o PreparedReviewRequestOptions) (PreparedReviewReq
 	}
 	o.CreatedAt = time.UnixMilli(o.CreatedAt.UnixMilli()).UTC()
 	o.Retention = o.Retention.Truncate(time.Millisecond)
-	identityFields := []any{"open-trestle/prepared-review-request", 1, o.Scope.Identity(), o.HostRequestIdentity, o.Repository.Identity(), o.BaseRevision.Identity(), o.HeadRevision.Identity(), o.SourceAdapter.Identity(), o.SourceRootIdentity, o.InventoryIdentity, o.RuntimePolicyIdentity, o.ReviewPolicyIdentity, o.Classification.String(), o.Protection.String(), o.CreatedAt.UnixMilli(), o.CreatedAt.Add(o.Retention).UnixMilli(), o.Catalog.Identity()}
+	identityFields := []any{"da-yu/prepared-review-request", 1, o.Scope.Identity(), o.HostRequestIdentity, o.Repository.Identity(), o.BaseRevision.Identity(), o.HeadRevision.Identity(), o.SourceAdapter.Identity(), o.SourceRootIdentity, o.InventoryIdentity, o.RuntimePolicyIdentity, o.ReviewPolicyIdentity, o.Classification.String(), o.Protection.String(), o.CreatedAt.UnixMilli(), o.CreatedAt.Add(o.Retention).UnixMilli(), o.Catalog.Identity()}
 	if deterministic {
-		identityFields = []any{"open-trestle/prepared-deterministic-review-request", 1, o.Scope.Identity(), o.HostRequestIdentity, o.Repository.Identity(), o.BaseRevision.Identity(), o.HeadRevision.Identity(), o.SourceAdapter.Identity(), o.SourceRootIdentity, o.ReviewPolicyIdentity, o.Classification.String(), o.Protection.String(), o.CreatedAt.UnixMilli(), o.CreatedAt.Add(o.Retention).UnixMilli(), o.Catalog.Identity()}
+		identityFields = []any{"da-yu/prepared-deterministic-review-request", 1, o.Scope.Identity(), o.HostRequestIdentity, o.Repository.Identity(), o.BaseRevision.Identity(), o.HeadRevision.Identity(), o.SourceAdapter.Identity(), o.SourceRootIdentity, o.ReviewPolicyIdentity, o.Classification.String(), o.Protection.String(), o.CreatedAt.UnixMilli(), o.CreatedAt.Add(o.Retention).UnixMilli(), o.Catalog.Identity()}
 	} else if o.RequireBoundSource {
 		identityFields = append(identityFields, "bound-source-v1")
 	}
@@ -210,7 +210,7 @@ func ValidatePreparedReviewPlanTaskInputs(plan controlplane.ReviewRunPlan) error
 }
 
 func preparedTaskInputIdentity(request string, kind controlplane.TaskKind, dependencies []string) string {
-	return preparedDigest([]any{"open-trestle/prepared-review-task-input", 1, request, kind.String(), dependencies})
+	return preparedDigest([]any{"da-yu/prepared-review-task-input", 1, request, kind.String(), dependencies})
 }
 
 func preparedDigest(value any) string {

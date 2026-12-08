@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/checksandbox"
+	"github.com/georgejieh/da-yu/internal/checksandbox"
 )
 
 // Runner runs one command in the sandbox; checksandbox.Run in production.

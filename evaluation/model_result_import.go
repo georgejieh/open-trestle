@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	"errors"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/scm"
-	"github.com/georgejieh/open-trestle/localreview"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/scm"
+	"github.com/georgejieh/da-yu/localreview"
 )
 
 var ErrInvalidModelResultImport = errors.New("invalid completed model result or corpus source binding")
@@ -101,8 +101,8 @@ func ImportModelResult(encoded []byte, expectedSHA256, caseID string, source scm
 		units = append(units, modelResultReviewUnit{"diagnostic", finding.Identity(), ""})
 	}
 	report := modelResultImportReport{
-		Contract: "open-trestle/model-result-evaluation", SchemaVersion: 1,
-		ImporterIdentity: digestBytes([]byte("open-trestle/model-result-import/v1;canonical-completed-local-result-v1;exact-corpus-source-manifests;blank-human-decisions;no-model-score;no-acceptance")),
+		Contract: "da-yu/model-result-evaluation", SchemaVersion: 1,
+		ImporterIdentity: digestBytes([]byte("da-yu/model-result-import/v1;canonical-completed-local-result-v1;exact-corpus-source-manifests;blank-human-decisions;no-model-score;no-acceptance")),
 		CorpusIdentity:   corpus.manifest.CorpusIdentity, LabelSetIdentity: deriveLabelSetIdentity(corpus.manifest), CaseID: caseID, CaseLabelsSHA256: item.manifest.LabelsSHA256, CorpusReviewState: corpus.adjudication.ReviewState,
 		SourceExecutionIdentity: source.Identity(), BaseManifestIdentity: pair.BaseManifest().Identity(), HeadManifestIdentity: pair.HeadManifest().Identity(), ResultSHA256: expectedSHA256,
 		ProvenanceStatus: "externally_asserted_capture", ReviewState: "pending", AcceptanceStatus: "not_decided",

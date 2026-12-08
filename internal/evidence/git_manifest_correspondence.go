@@ -130,7 +130,7 @@ func VerifyGitManifestCorrespondence(revision RevisionIdentity, commitVerificati
 		FileCount                  int           `json:"file_count"`
 		TotalSizeBytes             int64         `json:"total_size_bytes"`
 	}{
-		Contract:                   "open-trestle/git-manifest-correspondence",
+		Contract:                   "da-yu/git-manifest-correspondence",
 		SchemaVersion:              1,
 		RevisionIdentity:           canonicalRevision.Identity(),
 		GitCommitIdentity:          canonicalGraph.GitCommitIdentity(),

@@ -8,7 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 )
 
-// pausedCommand runs another trestle command in the terminal and then waits
+// pausedCommand runs another yu command in the terminal and then waits
 // for Enter, so that its last lines stay readable before the app returns.
 type pausedCommand struct {
 	command *exec.Cmd
@@ -23,7 +23,7 @@ func (p *pausedCommand) SetStderr(out io.Writer) { p.command.Stderr = out }
 func (p *pausedCommand) Run() error {
 	err := p.command.Run()
 	if p.out != nil {
-		fmt.Fprint(p.out, "\nPress Enter to return to Open Trestle.")
+		fmt.Fprint(p.out, "\nPress Enter to return to Da Yu.")
 	}
 	if p.in != nil {
 		one := make([]byte, 1)
@@ -36,7 +36,7 @@ func (p *pausedCommand) Run() error {
 	return err
 }
 
-// runCommand runs `trestle args...` in the terminal and reloads the home.
+// runCommand runs `yu args...` in the terminal and reloads the home.
 func (a *app) runCommand(args ...string) tea.Cmd {
 	return tea.Exec(&pausedCommand{command: a.backend.Command(args...)}, func(err error) tea.Msg { return execMsg{err} })
 }

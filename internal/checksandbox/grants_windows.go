@@ -14,17 +14,17 @@ import (
 
 // grantRecordPath is the file listing the folders granted to the toolchain
 // capability, one per line, beside the usage records:
-// $XDG_STATE_HOME/open-trestle/sandbox-grants when XDG_STATE_HOME is
-// absolute, and otherwise ~/.local/state/open-trestle/sandbox-grants.
+// $XDG_STATE_HOME/da-yu/sandbox-grants when XDG_STATE_HOME is
+// absolute, and otherwise ~/.local/state/da-yu/sandbox-grants.
 func grantRecordPath() (string, error) {
 	if state := os.Getenv("XDG_STATE_HOME"); filepath.IsAbs(state) {
-		return filepath.Join(state, "open-trestle", "sandbox-grants"), nil
+		return filepath.Join(state, "da-yu", "sandbox-grants"), nil
 	}
 	home, err := os.UserHomeDir()
 	if err != nil || !filepath.IsAbs(home) {
 		return "", errors.New("the home folder is unknown, so a grant could not be recorded")
 	}
-	return filepath.Join(home, ".local", "state", "open-trestle", "sandbox-grants"), nil
+	return filepath.Join(home, ".local", "state", "da-yu", "sandbox-grants"), nil
 }
 
 // checkedRecordMark is the first line of a record whose grants were all

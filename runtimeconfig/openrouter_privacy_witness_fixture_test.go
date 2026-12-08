@@ -9,7 +9,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 type privacyWitnessSourceFixture struct {
@@ -92,13 +92,13 @@ func privacyFixtureAccountIdentity(t *testing.T, account privacyWitnessAccountFi
 		Contract string                       `json:"contract"`
 		Version  int                          `json:"version"`
 		Account  privacyWitnessAccountFixture `json:"account"`
-	}{"open-trestle/openrouter-account-policy", 2, account}))
+	}{"da-yu/openrouter-account-policy", 2, account}))
 }
 
 func privacyFixtureWitness(t *testing.T) privacyWitnessFixture {
 	t.Helper()
 	var witness privacyWitnessFixture
-	witness.Contract, witness.SchemaVersion = "open-trestle/openrouter-privacy-witness", 2
+	witness.Contract, witness.SchemaVersion = "da-yu/openrouter-privacy-witness", 2
 	witness.Route = privacyWitnessRouteFixture{"brokered_remote", "openrouter", "adapter-a", "primary/openrouter", "vendor/model", "fixture-version", "fixture-version"}
 	witness.Endpoint, witness.RequestProfile = "https://openrouter.ai/api/v1", "openrouter_zdr_chat_v1"
 	witness.Protocol, witness.CredentialMode = "openai_chat_completions", "bearer"
@@ -111,7 +111,7 @@ func privacyFixtureWitness(t *testing.T) privacyWitnessFixture {
 	witness.SlugEvidence = privacyWitnessSourceFixture{"https://evidence.fixture.invalid/all-zdr-eligible-slug-matches", "2026-09-30T00:00:00Z", privacyFixtureDigest([]byte("synthetic slug coverage review, not provider evidence"))}
 	witness.Account = privacyWitnessAccountFixture{
 		AuthorityLabel:              "synthetic account review, not live approval",
-		CredentialReferenceIdentity: privacyFixtureDigest([]byte("open-trestle/provider-credential-environment/OPEN_TRESTLE_PROVIDER_OPENROUTER")),
+		CredentialReferenceIdentity: privacyFixtureDigest([]byte("da-yu/provider-credential-environment/DA_YU_PROVIDER_OPENROUTER")),
 		ContentLogging:              "disabled", Training: "disabled",
 		SafetyRetentionScope:           "effective_account_and_guardrails",
 		EffectiveSafetyRetentionGoogle: "denied",
@@ -211,7 +211,7 @@ func privacyFixturePolicy(t *testing.T, inventory RouteInventory, account string
 	if version >= 2 {
 		wire["verification_route_record_identity"] = verifierRecord
 	}
-	generation := map[string]any{"implementation": "openai_responses", "adapter_id": "adapter-a", "endpoint": "https://direct.example/v1", "credential_environment": "OPEN_TRESTLE_PROVIDER_OPENROUTER"}
+	generation := map[string]any{"implementation": "openai_responses", "adapter_id": "adapter-a", "endpoint": "https://direct.example/v1", "credential_environment": "DA_YU_PROVIDER_OPENROUTER"}
 	if brokered {
 		generation["implementation"] = "openai_chat_completions"
 		wire["allowed_zones"] = []string{"brokered_remote", "private_remote"}
@@ -221,6 +221,6 @@ func privacyFixturePolicy(t *testing.T, inventory RouteInventory, account string
 			"tenant_id": "tenant-a", "repository_id": "repository-a", "provider_slug": "fixture-upstream/region", "valid_from": "2026-10-01T00:00:00Z", "valid_until": "2026-11-01T00:00:00Z",
 		}
 	}
-	wire["connections"] = []any{generation, map[string]any{"implementation": "openai_responses", "adapter_id": "verifier", "endpoint": "https://verifier.example/v1", "credential_environment": "OPEN_TRESTLE_PROVIDER_DIRECT"}}
+	wire["connections"] = []any{generation, map[string]any{"implementation": "openai_responses", "adapter_id": "verifier", "endpoint": "https://verifier.example/v1", "credential_environment": "DA_YU_PROVIDER_DIRECT"}}
 	return wire
 }

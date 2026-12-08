@@ -4,10 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/diagnostics"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/diagnostics"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -24,7 +24,7 @@ func TestProgressPendingIsReadOnly(t *testing.T) {
 	}
 	before, _ := server.coordinator.Receipt(context.Background(), plan.Scope())
 	response := httptest.NewRecorder()
-	server.ServeHTTP(response, authenticatedRequest(http.MethodGet, "https://trestle.test/api/v1/tenants/tenant-a/repositories/repo-a/runs/run-a/progress", nil))
+	server.ServeHTTP(response, authenticatedRequest(http.MethodGet, "https://yu.test/api/v1/tenants/tenant-a/repositories/repo-a/runs/run-a/progress", nil))
 	if response.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
 	}
@@ -39,7 +39,7 @@ func TestProgressPendingIsReadOnly(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &envelope); err != nil {
 		t.Fatal(err)
 	}
-	if envelope.Contract != "open-trestle/run-progress-response" || len(envelope.Progress) != 4 {
+	if envelope.Contract != "da-yu/run-progress-response" || len(envelope.Progress) != 4 {
 		t.Fatalf("response=%s", response.Body.String())
 	}
 	for name, axis := range envelope.Progress {
@@ -189,7 +189,7 @@ func progressResponse(t *testing.T, server *Server, runIDs ...string) (runProgre
 		runID = runIDs[0]
 	}
 	response := httptest.NewRecorder()
-	server.ServeHTTP(response, authenticatedRequest(http.MethodGet, "https://trestle.test/api/v1/tenants/tenant/repositories/repository/runs/"+runID+"/progress", nil))
+	server.ServeHTTP(response, authenticatedRequest(http.MethodGet, "https://yu.test/api/v1/tenants/tenant/repositories/repository/runs/"+runID+"/progress", nil))
 	var envelope struct {
 		Progress runProgress `json:"progress"`
 	}
@@ -279,7 +279,7 @@ func TestProgressWrongScopeArtifactUnavailable(t *testing.T) {
 func TestProgressAuthorizationAndMethod(t *testing.T) {
 	server, plan := apiServer(t)
 	server.coordinator.Open(context.Background(), plan, time.UnixMilli(100))
-	base := "https://trestle.test/api/v1/tenants/tenant-a/repositories/repo-a/runs/run-a/progress"
+	base := "https://yu.test/api/v1/tenants/tenant-a/repositories/repo-a/runs/run-a/progress"
 	for _, tc := range []struct {
 		request *http.Request
 		status  int
@@ -330,7 +330,7 @@ func TestProgressRequiresRunRead(t *testing.T) {
 	principal, _ := NewPrincipal("writer", "tenant-a", []string{"repo-a"}, []Capability{CapabilityRunWrite})
 	server.authenticator, _ = NewStaticTokenAuthenticator([]StaticToken{{Token: testAPIToken, Principal: principal}})
 	response := httptest.NewRecorder()
-	server.ServeHTTP(response, authenticatedRequest(http.MethodGet, "https://trestle.test/api/v1/tenants/tenant-a/repositories/repo-a/runs/run-a/progress", nil))
+	server.ServeHTTP(response, authenticatedRequest(http.MethodGet, "https://yu.test/api/v1/tenants/tenant-a/repositories/repo-a/runs/run-a/progress", nil))
 	if response.Code != 403 {
 		t.Fatalf("status=%d", response.Code)
 	}
@@ -400,7 +400,7 @@ func TestProgressExpiredEvidenceUnknown(t *testing.T) {
 
 func BenchmarkRunProgressHTTPRepeated(b *testing.B) {
 	server, plan, reader := progressFixture(b, "produced-v4-failed-one-observation", "analysis")
-	endpoint := "https://trestle.test/api/v1/tenants/tenant/repositories/repository/runs/" + plan.Scope().ReviewRunID() + "/progress"
+	endpoint := "https://yu.test/api/v1/tenants/tenant/repositories/repository/runs/" + plan.Scope().ReviewRunID() + "/progress"
 	before, err := server.coordinator.Receipt(context.Background(), plan.Scope())
 	if err != nil {
 		b.Fatal(err)

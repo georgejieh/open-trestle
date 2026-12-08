@@ -1,9 +1,9 @@
 # Local Git inspection
 
-`trestle local-git inspect` reads one loose Git commit from an object directory that you name. It checks that the commit, its tree and its files are intact and prints a short JSON record of the result. Use it to confirm that Open Trestle can read a commit before you run a review on it.
+`yu local-git inspect` reads one loose Git commit from an object directory that you name. It checks that the commit, its tree and its files are intact and prints a short JSON record of the result. Use it to confirm that Da Yu can read a commit before you run a review on it.
 
 ```text
-trestle local-git inspect \
+yu local-git inspect \
   --objects-root PATH \
   --repository-authority AUTHORITY \
   --repository-namespace SEGMENT[/SEGMENT...] \
@@ -18,7 +18,7 @@ The repository authority, namespace and name are labels that you supply to descr
 
 ## Output
 
-On success the command writes one compact JSON object followed by a newline. The contract is `open-trestle/local-git-inspect-result`, schema version 1, and its schema is `schemas/review/local-git-inspect-result-v1.schema.json`.
+On success the command writes one compact JSON object followed by a newline. The contract is `da-yu/local-git-inspect-result`, schema version 1, and its schema is `schemas/review/local-git-inspect-result-v1.schema.json`.
 
 The object holds only a structural status, content coverage and identities. An identity is a digest that stands for one item: the envelope, the repository label, the revision, the adapter, the request, the receipt, the acquisition execution, the profiled acquisition execution, the evidence binding, the manifest, the verified commit, the verified tree graph, the manifest correspondence or the profile bundle.
 

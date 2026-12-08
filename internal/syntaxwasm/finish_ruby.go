@@ -5,7 +5,7 @@ import (
 	"slices"
 	"sort"
 
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // finishRuby marks constructors, applies visibility, folds singleton

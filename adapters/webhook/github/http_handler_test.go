@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"github.com/georgejieh/open-trestle/webhook"
+	"github.com/georgejieh/da-yu/webhook"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -33,7 +33,7 @@ func webhookHandlerFixture(t *testing.T) (*HTTPHandler, *webhook.MemoryStore, []
 	return handler, store, secret
 }
 func githubRequest(payload, secret []byte) *http.Request {
-	request := httptest.NewRequest(http.MethodPost, "https://trestle.test/webhooks/github", bytes.NewReader(payload))
+	request := httptest.NewRequest(http.MethodPost, "https://yu.test/webhooks/github", bytes.NewReader(payload))
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("X-GitHub-Delivery", "delivery-1")
 	request.Header.Set("X-GitHub-Event", "pull_request")
@@ -78,7 +78,7 @@ func TestHTTPHandlerRejectsUnauthenticatedMalformedAndOversizedRequests(t *testi
 		name    string
 		request *http.Request
 		status  int
-	}{{"signature", badSignature, http.StatusUnauthorized}, {"method", httptest.NewRequest(http.MethodGet, "https://trestle.test/webhooks/github", nil), http.StatusMethodNotAllowed}, {"oversized", oversized, http.StatusRequestEntityTooLarge}, {"media", func() *http.Request {
+	}{{"signature", badSignature, http.StatusUnauthorized}, {"method", httptest.NewRequest(http.MethodGet, "https://yu.test/webhooks/github", nil), http.StatusMethodNotAllowed}, {"oversized", oversized, http.StatusRequestEntityTooLarge}, {"media", func() *http.Request {
 		r := githubRequest(payload, secret)
 		r.Header.Set("Content-Type", "text/plain")
 		return r

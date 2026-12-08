@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:controlplane:local-deterministic-review-intent:v1",
-  "title": "Open Trestle local deterministic review intent v1",
+  "$id": "urn:da-yu:schema:controlplane:local-deterministic-review-intent:v1",
+  "title": "Da Yu local deterministic review intent v1",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -21,7 +21,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/local-deterministic-review-intent"
+      "const": "da-yu/local-deterministic-review-intent"
     },
     "schema_version": {
       "const": 1

@@ -1,5 +1,5 @@
 {
-  "contract": "open-trestle/betterleaks-expected-spans",
+  "contract": "da-yu/betterleaks-expected-spans",
   "schema_version": 1,
   "scanner_identity": {
     "scanner": "betterleaks",
@@ -9,7 +9,7 @@
     "ruleset_rule_count": 417,
     "build_profile": "public_detect_run_re2_host_go1.26.11_wasip1_wasm_v1"
   },
-  "coverage_manifest_sha256": "1b28663891c61cb188276524d43938f1b4d6af79c311081785706bea2934408f",
+  "coverage_manifest_sha256": "9e8a701d5b3bd6ebb3ed43da1791e45a8c4e85473551add9722d33e13bcd2a29",
   "fixtures": [
     {
       "id": "github-pat",

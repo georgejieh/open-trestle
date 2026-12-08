@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 func TestClassifyRepositoryManifestBindsEveryFile(t *testing.T) {
@@ -75,7 +75,7 @@ func TestRepositoryClassificationReceiptIdentityUsesCanonicalPreimage(t *testing
 		t.Fatalf("ClassifyRepositoryManifest() error = %v", err)
 	}
 	files := receipt.Files()
-	preimage := fmt.Sprintf(`{"contract":"open-trestle/repository-classification-receipt","schema_version":1,"classifier":"exact-path-and-nul-signals","classifier_version":"1","manifest_identity":"%s","files":[{"path":"a.go","classification_identity":"%s"},{"path":"b.go","classification_identity":"%s"}]}`, manifest.Identity(), files[0].Identity(), files[1].Identity())
+	preimage := fmt.Sprintf(`{"contract":"da-yu/repository-classification-receipt","schema_version":1,"classifier":"exact-path-and-nul-signals","classifier_version":"1","manifest_identity":"%s","files":[{"path":"a.go","classification_identity":"%s"},{"path":"b.go","classification_identity":"%s"}]}`, manifest.Identity(), files[0].Identity(), files[1].Identity())
 	digest := sha256.Sum256([]byte(preimage))
 	if want := hex.EncodeToString(digest[:]); receipt.Identity() != want {
 		t.Fatalf("Identity() = %q, want SHA-256 of %s", receipt.Identity(), preimage)

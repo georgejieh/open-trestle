@@ -331,7 +331,7 @@ func TestGitManifestCorrespondenceIdentityPreimage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("VerifyGitManifestCorrespondence() error = %v", err)
 	}
-	preimage := fmt.Sprintf(`{"contract":"open-trestle/git-manifest-correspondence","schema_version":1,"revision_identity":"%s","git_commit_identity":"%s","git_tree_graph_identity":"%s","repository_manifest_identity":"%s","path_encoding":"utf8-exact-v1","included_modes":["100644","100755"],"file_count":1,"total_size_bytes":%d}`, fixture.revision.Identity(), fixture.commit.Identity(), graph.Identity(), manifest.Identity(), len(content))
+	preimage := fmt.Sprintf(`{"contract":"da-yu/git-manifest-correspondence","schema_version":1,"revision_identity":"%s","git_commit_identity":"%s","git_tree_graph_identity":"%s","repository_manifest_identity":"%s","path_encoding":"utf8-exact-v1","included_modes":["100644","100755"],"file_count":1,"total_size_bytes":%d}`, fixture.revision.Identity(), fixture.commit.Identity(), graph.Identity(), manifest.Identity(), len(content))
 	identityDigest := sha256.Sum256([]byte(preimage))
 	if correspondence.Identity() != hex.EncodeToString(identityDigest[:]) {
 		t.Fatalf("Identity() = %q, want SHA-256 of %s", correspondence.Identity(), preimage)

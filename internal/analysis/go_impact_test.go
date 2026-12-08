@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 func TestBuildGoChangeImpactProfileMatchesManualPipeline(t *testing.T) {
@@ -100,7 +100,7 @@ func TestGoChangeImpactReceiptIdentityUsesCanonicalPreimage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildGoChangeImpactProfile() error = %v", err)
 	}
-	preimage := fmt.Sprintf(`{"contract":"open-trestle/go-change-impact-receipt","schema_version":1,"resolver":"go-stdlib-enclosing-symbols","resolver_version":"1","change_identity":"%s","profile_identity":"%s","files":[{"path":"main.go","outcome":"analyzed","reason":"none","symbol_count":1}]}`, change.Identity(), profile.Identity())
+	preimage := fmt.Sprintf(`{"contract":"da-yu/go-change-impact-receipt","schema_version":1,"resolver":"go-stdlib-enclosing-symbols","resolver_version":"1","change_identity":"%s","profile_identity":"%s","files":[{"path":"main.go","outcome":"analyzed","reason":"none","symbol_count":1}]}`, change.Identity(), profile.Identity())
 	digest := sha256.Sum256([]byte(preimage))
 	if want := hex.EncodeToString(digest[:]); receipt.Identity() != want {
 		t.Fatalf("Identity() = %q, want SHA-256 of %s", receipt.Identity(), preimage)

@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/runtimeadmin"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/runtimeadmin"
 )
 
 func runtimeStatusServer(t *testing.T, capabilities []Capability) *Server {
@@ -34,7 +34,7 @@ func runtimeStatusServer(t *testing.T, capabilities []Capability) *Server {
 func TestServerReturnsScopedRuntimeStatus(t *testing.T) {
 	server := runtimeStatusServer(t, []Capability{CapabilityRuntimeRead})
 	response := httptest.NewRecorder()
-	server.ServeHTTP(response, authenticatedRequest(http.MethodGet, "https://trestle.test/api/v1/tenants/tenant-a/repositories/repo-a/runtime", nil))
+	server.ServeHTTP(response, authenticatedRequest(http.MethodGet, "https://yu.test/api/v1/tenants/tenant-a/repositories/repo-a/runtime", nil))
 	if response.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
 	}
@@ -44,7 +44,7 @@ func TestServerReturnsScopedRuntimeStatus(t *testing.T) {
 		RequestID     string          `json:"request_id"`
 		Status        json.RawMessage `json:"status"`
 	}
-	if err := json.Unmarshal(response.Body.Bytes(), &envelope); err != nil || envelope.Contract != "open-trestle/runtime-status-response" || envelope.SchemaVersion != 1 || envelope.RequestID == "" {
+	if err := json.Unmarshal(response.Body.Bytes(), &envelope); err != nil || envelope.Contract != "da-yu/runtime-status-response" || envelope.SchemaVersion != 1 || envelope.RequestID == "" {
 		t.Fatalf("envelope: %v %#v", err, envelope)
 	}
 	snapshot, err := runtimeadmin.DecodeSnapshot(envelope.Status)
@@ -56,7 +56,7 @@ func TestServerReturnsScopedRuntimeStatus(t *testing.T) {
 	}
 }
 func TestServerEnforcesRuntimeStatusAuthority(t *testing.T) {
-	path := "https://trestle.test/api/v1/tenants/tenant-a/repositories/repo-a/runtime"
+	path := "https://yu.test/api/v1/tenants/tenant-a/repositories/repo-a/runtime"
 	denied := runtimeStatusServer(t, []Capability{CapabilityRunRead})
 	response := httptest.NewRecorder()
 	denied.ServeHTTP(response, authenticatedRequest(http.MethodGet, path, nil))
@@ -68,7 +68,7 @@ func TestServerEnforcesRuntimeStatusAuthority(t *testing.T) {
 		method, path string
 		body         []byte
 		status       int
-	}{{http.MethodGet, "https://trestle.test/api/v1/tenants/other/repositories/repo-a/runtime", nil, http.StatusForbidden}, {http.MethodGet, "https://trestle.test/api/v1/tenants/tenant-a/repositories/repo-b/runtime", nil, http.StatusForbidden}, {http.MethodPost, path, nil, http.StatusMethodNotAllowed}, {http.MethodGet, path, []byte("x"), http.StatusBadRequest}}
+	}{{http.MethodGet, "https://yu.test/api/v1/tenants/other/repositories/repo-a/runtime", nil, http.StatusForbidden}, {http.MethodGet, "https://yu.test/api/v1/tenants/tenant-a/repositories/repo-b/runtime", nil, http.StatusForbidden}, {http.MethodPost, path, nil, http.StatusMethodNotAllowed}, {http.MethodGet, path, []byte("x"), http.StatusBadRequest}}
 	for _, test := range cases {
 		recorder := httptest.NewRecorder()
 		server.ServeHTTP(recorder, authenticatedRequest(test.method, test.path, test.body))

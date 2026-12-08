@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"syscall"
 
-	"github.com/georgejieh/open-trestle/internal/ownersonly"
+	"github.com/georgejieh/da-yu/internal/ownersonly"
 )
 
 // TrustedOwner always reports false on Windows, where os.FileInfo carries no

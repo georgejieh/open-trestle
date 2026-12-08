@@ -17,7 +17,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 const (

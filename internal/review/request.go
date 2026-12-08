@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 // ReviewSnapshot binds a review to immutable local source identity.

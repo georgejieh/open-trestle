@@ -1,8 +1,8 @@
 # Remote model review
 
-This guide shows how to run `trestle local-git model-review` against remote
+This guide shows how to run `yu local-git model-review` against remote
 models from a provider such as OpenRouter, Ollama Cloud or OpenCode Go.
-`trestle setup bootstrap init --provider ...` writes the protected route
+`yu setup bootstrap init --provider ...` writes the protected route
 inventory, the runtime policy and the privacy witnesses, and derives every
 identity that those files need, so you never write `routes.json` by hand or
 compute a hash.
@@ -10,7 +10,7 @@ compute a hash.
 The review runs on the existing foreground direct path,
 `local-git model-review --egress policy-approved`, which has no daemon, no
 resume and no publication. It sends selected source code to the provider you
-configure after Open Trestle has sanitized and scanned it. Bootstrap makes no
+configure after Da Yu has sanitized and scanned it. Bootstrap makes no
 model call, and its only network requests are these:
 
 - For `ollama-signin`, one `GET /api/tags` to your local Ollama daemon.
@@ -22,7 +22,7 @@ The supported providers are:
 | `--provider` | Endpoint | Zone | Request profile |
 |---|---|---|---|
 | `openrouter-zdr` | `https://openrouter.ai/api/v1` | `brokered_remote` | [`openrouter_zdr_chat_v2`](openrouter-zdr-profile.md): zero data retention required on every request |
-| `openrouter` | `https://openrouter.ai/api/v1` | `private_remote` | none (generic Chat Completions); zero data retention not required by Open Trestle |
+| `openrouter` | `https://openrouter.ai/api/v1` | `private_remote` | none (generic Chat Completions); zero data retention not required by Da Yu |
 | `opencode-go` | `https://opencode.ai/inference/go/openai/v1` | `brokered_remote` | [`opencode_go_chat_v1`](opencode-go-profile.md) |
 | `ollama-cloud` | `https://ollama.com/v1` | `private_remote` | none (generic Chat Completions) |
 | `ollama-signin` | `http://127.0.0.1:11434/v1` (your local Ollama, relaying to Ollama Cloud) | `private_remote` | `ollama_signin_chat_v1`, no credential |
@@ -31,14 +31,14 @@ The supported providers are:
 Generation and verification use the same provider with two different models,
 because the verification mode is `distinct_model`.
 
-## Prerequisite 1: a trestle with its secret scanner
+## Prerequisite 1: a yu with its secret scanner
 
-Open Trestle sends source to a remote provider only if every request passes two
+Da Yu sends source to a remote provider only if every request passes two
 Betterleaks scans in the secret scan helper. A plain `go build` pins no helper,
 so it refuses every review. Use one of the two builds below.
 
 On Linux or Windows (with Go 1.26.11 and Python 3), make a development build
-and run `DIR/bin/trestle` (see [install](install.md#build-from-source) for what
+and run `DIR/bin/yu` (see [install](install.md#build-from-source) for what
 it writes):
 
 ```sh
@@ -52,17 +52,17 @@ committed checkout and install the unsigned candidate (see
 ```sh
 python3 tools/package_secret_scanner.py --output .container
 python3 tools/package_secret_scanner.py --verify .container
-# build open-trestle-linux-amd64.pyz as described in docs/operations.md, then
-sha256sum -c open-trestle-linux-amd64.pyz.sha256
-sudo ./open-trestle-linux-amd64.pyz install
+# build da-yu-linux-amd64.pyz as described in docs/operations.md, then
+sha256sum -c da-yu-linux-amd64.pyz.sha256
+sudo ./da-yu-linux-amd64.pyz install
 ```
 
-The packaging tool pins the helper's SHA-256 into both `trestle` and `trestled`
+The packaging tool pins the helper's SHA-256 into both `yu` and `wenming`
 at link time. Before each start, the program checks the helper's location,
 ownership, write permission and digest, as described in
 [the secret-scanner runtime boundary](operations.md#secret-scanner-runtime-boundary).
 If the helper is missing or changed, the review is refused with a message and
-nothing is sent. Use the installed `/usr/local/bin/trestle` for every command
+nothing is sent. Use the installed `/usr/local/bin/yu` for every command
 below.
 
 The first review fills the scanner cache and prints `Preparing the secret
@@ -103,18 +103,18 @@ the sanitized request.
 ## Prerequisite 2: credentials by name only
 
 Every credential flag takes the **name** of an environment variable, and the
-name must match `OPEN_TRESTLE_PROVIDER_[A-Z0-9_]+`. Open Trestle refuses a value
+name must match `DA_YU_PROVIDER_[A-Z0-9_]+`. Da Yu refuses a value
 that looks like a key, and it stores only the name and a digest of the name.
 Export the key from your approved secret store in the shell that runs `check`
 and the review:
 
 ```sh
-export OPEN_TRESTLE_PROVIDER_OPENROUTER="$(your-secret-tool read openrouter-key)"
+export DA_YU_PROVIDER_OPENROUTER="$(your-secret-tool read openrouter-key)"
 ```
 
 `check` reports `credential_environment_present` as pending until it finds a key
 for each named variable. It looks first in the environment and then in the
-credential store that `trestle init` and `trestle keys set` write (see
+credential store that `yu init` and `yu keys set` write (see
 [API keys](keys.md)), and it does not print or store the value. Use
 `--verification-credential-environment` only if the verifier uses a different
 key.
@@ -122,22 +122,22 @@ key.
 ## The journey
 
 ```sh
-install -d -m 0700 "$HOME/.local/state/open-trestle/remote"
+install -d -m 0700 "$HOME/.local/state/da-yu/remote"
 
-trestle setup bootstrap init --provider openrouter-zdr \
-  --directory "$HOME/.local/state/open-trestle/remote" \
+yu setup bootstrap init --provider openrouter-zdr \
+  --directory "$HOME/.local/state/da-yu/remote" \
   --tenant personal --repository project \
   --checkout /approved/project --base refs/heads/main --head HEAD \
   --repository-authority local.test --repository-namespace personal \
   --repository-name project \
   --generation-model YOUR_GENERATION_MODEL \
   --verification-model YOUR_DIFFERENT_VERIFIER_MODEL \
-  --generation-credential-environment OPEN_TRESTLE_PROVIDER_OPENROUTER \
+  --generation-credential-environment DA_YU_PROVIDER_OPENROUTER \
   --declared-by owner \
   --max-cost-micro-usd 500000 \
   --declare-remote-route
 
-trestle setup bootstrap check --directory "$HOME/.local/state/open-trestle/remote"
+yu setup bootstrap check --directory "$HOME/.local/state/da-yu/remote"
 ```
 
 Replace every placeholder. The cost cap is an illustration, not a
@@ -150,7 +150,7 @@ and their own declarations, described below.
 When `check` returns `ready` (exit 0), run its `review_command` array exactly as
 printed. The command has this form:
 
-`trestle local-git model-review --checkout ... --egress policy-approved --timeout 10m --format text --specialists auto`
+`yu local-git model-review --checkout ... --egress policy-approved --timeout 10m --format text --specialists auto`
 
 It carries this directory's `routes.json` and `policy.json`, and the base and
 head commit digests when you gave `--base` and `--head`. It includes
@@ -158,7 +158,7 @@ head commit digests when you gave `--base` and `--head`. It includes
 commits are optional: without them, `init` reads `HEAD`'s commit with the
 review's reader and refuses a `HEAD` that names no commit or that it cannot
 read, and the command names no commits, so add `--base` and `--head` to run it
-by hand. `trestle init` saves it that way. Run `trestle review` inside the
+by hand. `yu init` saves it that way. Run `yu review` inside the
 repository to review the latest change with the same configuration and fresh
 commits (see [getting started](getting-started.md#running-it-again)).
 
@@ -219,7 +219,7 @@ prompt logging is off for the key.
 
 Each review reserves the output allowance plus the actual size of the request
 against `--max-cost-micro-usd`, and `init` refuses a cap that cannot cover the
-output reservation. The cap bounds each request, and `trestle init` derives it
+output reservation. The cap bounds each request, and `yu init` derives it
 from the cost of a request that fills the whole context (see
 [getting started](getting-started.md#step-2-the-two-models)). To limit spending
 over a week, a month or a year, set a per-key
@@ -253,7 +253,7 @@ sooner. When the allowance gives a request more than four minutes, setup saves
 a `--timeout` that leaves room for two such requests plus two minutes, up to 15
 minutes.
 
-On a ChatGPT plan the request sends no `max_output_tokens`, so Open Trestle
+On a ChatGPT plan the request sends no `max_output_tokens`, so Da Yu
 bounds the output itself: it stops the stream once the streamed text passes
 about 4 bytes for each token of the output allowance, and the request fails
 with `model_output_exhausted`. Hidden reasoning tokens are not streamed, so this
@@ -309,22 +309,22 @@ does not configure a daemon.
 Ollama Cloud uses the generic `private_remote` zone with
 `openai_chat_completions` at `https://ollama.com/v1`, and it authenticates with
 a bearer token. There is no named Ollama request profile and no privacy
-witness, so the route evidence manifest records only your own declaration. Open
-Trestle makes no claim about Ollama's retention, so review its current privacy
+witness, so the route evidence manifest records only your own declaration. Da
+Yu makes no claim about Ollama's retention, so review its current privacy
 terms and your plan before you send private source.
 
 ```sh
-export OPEN_TRESTLE_PROVIDER_OLLAMA_CLOUD="$(your-secret-tool read ollama-key)"
+export DA_YU_PROVIDER_OLLAMA_CLOUD="$(your-secret-tool read ollama-key)"
 
-trestle setup bootstrap init --provider ollama-cloud \
-  --directory "$HOME/.local/state/open-trestle/ollama" \
+yu setup bootstrap init --provider ollama-cloud \
+  --directory "$HOME/.local/state/da-yu/ollama" \
   --tenant personal --repository project \
   --checkout /approved/project --base refs/heads/main --head HEAD \
   --repository-authority local.test --repository-namespace personal \
   --repository-name project \
   --generation-model YOUR_OLLAMA_GENERATION_MODEL \
   --verification-model YOUR_DIFFERENT_OLLAMA_MODEL \
-  --generation-credential-environment OPEN_TRESTLE_PROVIDER_OLLAMA_CLOUD \
+  --generation-credential-environment DA_YU_PROVIDER_OLLAMA_CLOUD \
   --declared-by owner \
   --context-tokens 128000 --output-tokens 8192 \
   --input-micro-usd-per-million-tokens 0 \
@@ -332,16 +332,16 @@ trestle setup bootstrap init --provider ollama-cloud \
   --max-cost-micro-usd 0 \
   --declare-remote-route
 
-trestle setup bootstrap check --directory "$HOME/.local/state/open-trestle/ollama"
+yu setup bootstrap check --directory "$HOME/.local/state/da-yu/ollama"
 ```
 
 Zero prices fit a plan without per-token billing. Plan quotas still apply, and
-Open Trestle does not check them. Ollama answers HTTP 402 when the account has
+Da Yu does not check them. Ollama answers HTTP 402 when the account has
 no usage credit, and HTTP 410 for a retired model (see
 [Provider failures](#provider-failures)).
 
 `--endpoint` may replace the base with another remote HTTPS Ollama Cloud base,
-but Open Trestle refuses loopback and private endpoints. For models that run on
+but Da Yu refuses loopback and private endpoints. For models that run on
 this machine, use the [local-first bootstrap](local-first-bootstrap.md). For a
 local Ollama that is signed in to Ollama Cloud, use `ollama-signin`, described
 next.
@@ -351,10 +351,10 @@ next.
 `--provider ollama-signin` is for an Ollama daemon on this machine that you
 signed in with `ollama signin`. That daemon serves Ollama Cloud models, whose
 tag is `cloud` or ends in `-cloud` (such as `gpt-oss:120b-cloud`), by forwarding
-each request to `https://ollama.com` under your Ollama account. Open Trestle
+each request to `https://ollama.com` under your Ollama account. Da Yu
 talks only to the loopback daemon, and it stores and sends no API key. But
 **your repository source leaves this machine**, because the daemon sends it to
-Ollama Cloud. Open Trestle therefore treats this route like the other remote
+Ollama Cloud. Da Yu therefore treats this route like the other remote
 routes:
 
 - The route's zone is `private_remote`, not `local`. The sanitizer and both
@@ -378,7 +378,7 @@ routes:
 `--declare-ollama-cloud-signin` is your explicit consent, and `init` refuses
 without it. It states that the daemon is signed in to an Ollama account you
 control, and that each review sends the selected source from that daemon to
-Ollama Cloud under that account, after secret scanning. Open Trestle makes no
+Ollama Cloud under that account, after secret scanning. Da Yu makes no
 claim about Ollama Cloud retention, so read Ollama's current terms
 (https://docs.ollama.com/cloud). Setup does not check that the daemon is signed
 in, but the wizard offers an optional sign-in check, described below.
@@ -388,10 +388,10 @@ ollama signin            # once, in your own terminal
 ollama pull gpt-oss:120b-cloud
 ollama pull qwen3-coder:480b-cloud
 
-install -d -m 0700 "$HOME/.local/state/open-trestle/ollama-signin"
+install -d -m 0700 "$HOME/.local/state/da-yu/ollama-signin"
 
-trestle setup bootstrap init --provider ollama-signin \
-  --directory "$HOME/.local/state/open-trestle/ollama-signin" \
+yu setup bootstrap init --provider ollama-signin \
+  --directory "$HOME/.local/state/da-yu/ollama-signin" \
   --tenant personal --repository project \
   --checkout /approved/project --base refs/heads/main --head HEAD \
   --repository-authority local.test --repository-namespace personal \
@@ -405,17 +405,17 @@ trestle setup bootstrap init --provider ollama-signin \
   --max-cost-micro-usd 0 \
   --declare-remote-route --declare-ollama-cloud-signin
 
-trestle setup bootstrap check --directory "$HOME/.local/state/open-trestle/ollama-signin"
+yu setup bootstrap check --directory "$HOME/.local/state/da-yu/ollama-signin"
 ```
 
 The model names are examples, so use two different cloud models that your
 daemon lists. `--endpoint http://127.0.0.1:PORT/v1` changes the default port,
-and Open Trestle refuses any other address. It also refuses
+and Da Yu refuses any other address. It also refuses
 `--generation-credential-environment`, because there is no key to name, and it
 refuses a model that your daemon runs locally. For such a model, use the
 [local-first bootstrap](local-first-bootstrap.md).
 
-In `trestle init`, choose Ollama Cloud and then "Through the Ollama app on this
+In `yu init`, choose Ollama Cloud and then "Through the Ollama app on this
 machine". The wizard asks that second question only when the Ollama app answers
 on this machine.
 The wizard checks that the `ollama` command is installed, reads the daemon's
@@ -436,20 +436,20 @@ ever showing the body of an error answer:
 ## ChatGPT plan
 
 `--provider chatgpt-plan` reviews on your ChatGPT plan instead of an API key.
-In `trestle init`, choose "Continue with ChatGPT". Open Trestle opens the
+In `yu init`, choose "Continue with ChatGPT". Da Yu opens the
 ChatGPT sign-in in your browser and waits for it on
 `http://127.0.0.1:PORT/auth/callback`. It shows the account you signed in
 with, lists the models your plan offers, and saves a setup whose routes use the
 plan. The summary shows "Using ChatGPT plan" and a "Manage usage" link to
-`https://chatgpt.com/settings/usage`. The setup in `trestle ui` and the
+`https://chatgpt.com/settings/usage`. The setup in `yu ui` and the
 desktop app offers the same choice and saves the same setup; see
 [web UI setup](web-ui.md#setup).
 
 - **Your repository source leaves this machine.** Each review sends the selected
   source, after secret scanning, to OpenAI under your ChatGPT account. Requests
   are sent with `store` set to `false`, and the sign-in gives no access to your
-  ChatGPT conversations or memories. `store` set to `false` is what Open
-  Trestle sends, not a statement about what OpenAI keeps: Open Trestle treats
+  ChatGPT conversations or memories. `store` set to `false` is what Da
+  Yu sends, not a statement about what OpenAI keeps: Da Yu treats
   the plan route as not zero data retention, as its own cautious choice, and
   its consent asks you to accept that. The setup needs `--declare-chatgpt-plan`
   (or the summary's confirmation) to say you accept it.
@@ -458,28 +458,28 @@ desktop app offers the same choice and saves the same setup; see
   `GET https://api.openai.com/v1/models`, read in the shape OpenAI documents
   for plan usage: the top-level `models` list, of which only the entries with
   visibility `list` are offered, in OpenAI's order, by their display name;
-  requests send the entry's slug. Open Trestle accepts an answer only when its
+  requests send the entry's slug. Da Yu accepts an answer only when its
   `model` is the slug it sent; that is its own check.
-- Usage counts against your ChatGPT plan's limits. Open Trestle sets no
+- Usage counts against your ChatGPT plan's limits. Da Yu sets no
   spending limit for it and records it in tokens, never in dollars (see
   [spending limits](spending-limits.md#seeing-the-state)).
 - The sign-in is saved in the chatgpt folder beside the credential folder
   (see [environment and files](environment-and-files.md#paths)). OpenAI issues
   a client ID at the first sign-in; the registration belongs to your ChatGPT
   account and the workspace you choose, not to this machine, and one client ID
-  can serve several machines, each with its own host identifier. Open Trestle
+  can serve several machines, each with its own host identifier. Da Yu
   keeps the client ID with the account's tokens, and this machine's identifier
   in the `host-id` file. The setup names the account only by its client ID;
-  `--chatgpt-account` takes the account's tag, which `trestle keys` shows. The
-  access token is renewed when it is due. `trestle keys` shows the account, and
-  `trestle keys sign-out chatgpt` revokes the sign-in and deletes its tokens.
+  `--chatgpt-account` takes the account's tag, which `yu keys` shows. The
+  access token is renewed when it is due. `yu keys` shows the account, and
+  `yu keys sign-out chatgpt` revokes the sign-in and deletes its tokens.
   OpenAI's refresh token lasts 30 days, and each renewal returns a
   replacement; when it can no longer be renewed, sign in again with
-  `trestle init`. If you disconnect Open Trestle in your ChatGPT settings,
-  OpenAI does not tell Open Trestle: the next request is refused, and the
+  `yu init`. If you disconnect Da Yu in your ChatGPT settings,
+  OpenAI does not tell Da Yu: the next request is refused, and the
   review, in the terminal and in the web UI, says to sign in again.
 - When the account of a repository's setup is signed out, or its sign-in does
-  not allow plan usage, `trestle init` in that repository offers "Sign in to
+  not allow plan usage, `yu init` in that repository offers "Sign in to
   ChatGPT again" as the first choice. It signs in the same account in the
   browser, writes no new setup folder and changes no saved setting, and then
   runs the setup checks again. A sign-in as another ChatGPT account is refused
@@ -487,10 +487,10 @@ desktop app offers the same choice and saves the same setup; see
   with another account, choose "Change a setting", then "Provider and models".
   When the account's record is no longer on this machine, that is the way to
   sign in too. With `--no-input` nothing is asked.
-- When OpenAI answers but Open Trestle does not accept the answer, the review
+- When OpenAI answers but Da Yu does not accept the answer, the review
   fails as `provider_response_invalid` and prints one line that says what was
-  not accepted, with the request ID, for example "OpenAI answered, but Open
-  Trestle did not accept the answer: it names a variant of the model that was
+  not accepted, with the request ID, for example "OpenAI answered, but Da
+  Yu did not accept the answer: it names a variant of the model that was
   asked for, such as a dated version, not the model itself (request
   req_...)." The reason comes from a fixed list and never repeats text of the
   answer, since a server may reflect what it was sent. The reasons are
@@ -512,18 +512,18 @@ desktop app offers the same choice and saves the same setup; see
   account's record. Until it ends, no plan request of the account is sent, by
   this review, another review or setup on the same account, or another
   program; each request checks it first. The usage-limit answer carries no
-  reset time. When it has a `Retry-After` header, Open Trestle reads it and
-  ends the pause after that many seconds, at most 31 days. Without one, Open
-  Trestle ends the pause after ten minutes, a wait of its own choosing. A new
-  sign-in ends it too. The end of the pause is when Open Trestle tries again,
+  reset time. When it has a `Retry-After` header, Da Yu reads it and
+  ends the pause after that many seconds, at most 31 days. Without one, Da
+  Yu ends the pause after ten minutes, a wait of its own choosing. A new
+  sign-in ends it too. The end of the pause is when Da Yu tries again,
   not when the limit resets; "Manage usage"
   (https://chatgpt.com/settings/usage) shows your usage and when your limit
-  resets. `trestle doctor` shows the pause.
+  resets. `yu doctor` shows the pause.
 - When OpenAI refuses a request before processing it, with HTTP 503 and
   `subscription_sharing_usage_unavailable` (or
   `subscription_sharing_user_unavailable`, or a 503 without a code), OpenAI
   asks clients to keep the credentials and try again later with bounded
-  backoff. Open Trestle sends the request again on the same plan route, up to
+  backoff. Da Yu sends the request again on the same plan route, up to
   two more times, each after the answer's `Retry-After` and no sooner than the
   review's retry delay. It writes no pause. When the last try is refused too,
   the review fails as `provider_rate_limited` and says to wait and run it
@@ -534,7 +534,7 @@ desktop app offers the same choice and saves the same setup; see
   as an API key's, in the same review, because the setup pins both of its
   routes (see [protocol contracts](protocol-contracts.md)).
 - Plan refusals are classified by OpenAI's error code, not by status alone,
-  into Open Trestle's own failure classes: OpenAI's
+  into Da Yu's own failure classes: OpenAI's
   `subscription_sharing_usage_limit_exceeded`, and
   `subscription_sharing_usage_unavailable` after a request was accepted,
   become `payment_required`; `subscription_sharing_user_not_eligible`,
@@ -548,7 +548,7 @@ desktop app offers the same choice and saves the same setup; see
 
 ## Provider failures
 
-Open Trestle classifies a provider's HTTP refusal by its status alone. It
+Da Yu classifies a provider's HTTP refusal by its status alone. It
 discards the error body, so a provider's message never reaches a result, record
 or log. Every request profile, including OpenCode Console, uses this mapping:
 
@@ -584,8 +584,8 @@ fails at once. A retry takes over the cost reservation of the refused attempt,
 which records known zero usage. If the second retry is also rate-limited, the
 review fails as `transient` with `provider_rate_limited`.
 
-When the adapter accepts a reply but the review then refuses the answer, Open
-Trestle records `model_output_invalid` with the `internal` failure, and the
+When the adapter accepts a reply but the review then refuses the answer, Da
+Yu records `model_output_invalid` with the `internal` failure, and the
 result's `model_output_problem` and the hint say what was wrong (see
 [failure details](failure-details.md)). Two forms are accepted before the same
 strict checks:
@@ -600,7 +600,7 @@ strict checks:
 A reply that stops at the output limit records `model_output_exhausted` (see
 [Output allowance and request deadline](#output-allowance-and-request-deadline)).
 
-In `trestle review`, when an answer is `model_output_invalid` (other than a
+In `yu review`, when an answer is `model_output_invalid` (other than a
 `refusal`) or ends as `model_output_exhausted`, its request is sent once more.
 The finder and the checker each get one such retry, which repeats the same
 request on the same route, with nothing added and without the rejected answer.
@@ -616,7 +616,7 @@ retry. What the result records after a retry is in
 quotes the rejected answer.
 
 A daemon run classifies refusals the same way and records the same detail as
-its task failure reason. `trestle runs status` prints the detail and its hint
+its task failure reason. `yu runs status` prints the detail and its hint
 on stderr.
 
 ## Limits
@@ -626,7 +626,7 @@ on stderr.
 - The direct review runs in the foreground. It keeps a repository index and
   spending records, but it has no resume, no daemon state and no publication.
 - The checkout source uses the Git reader with the `loose-and-pack-index-v1`
-  profile. Open Trestle does not review content that exists only in the dirty
+  profile. Da Yu does not review content that exists only in the dirty
   worktree or the index.
 - Nothing here provisions credentials. The wizard runs `ollama signin` only if
   you agree.

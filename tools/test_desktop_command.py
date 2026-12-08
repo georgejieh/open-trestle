@@ -1,4 +1,4 @@
-"""Tests that the desktop app starts trestle ui the way the command expects."""
+"""Tests that the desktop app starts yu ui the way the command expects."""
 
 import re
 import unittest
@@ -9,8 +9,8 @@ REPOSITORY = Path(__file__).resolve().parent.parent
 
 class DesktopCommandTest(unittest.TestCase):
     def setUp(self):
-        self.app = (REPOSITORY / "desktop/src/trestle.rs").read_text(encoding="utf-8")
-        self.command = (REPOSITORY / "cmd/trestle/ui.go").read_text(encoding="utf-8")
+        self.app = (REPOSITORY / "desktop/src/yu.rs").read_text(encoding="utf-8")
+        self.command = (REPOSITORY / "cmd/yu/ui.go").read_text(encoding="utf-8")
 
     def test_the_app_reads_the_line_the_command_prints(self):
         ready = re.search(r'const READY: &str = "(.*)";', self.app).group(1)

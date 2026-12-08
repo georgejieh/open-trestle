@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 // LocalGitAcquisitionPair binds ordered acquisition envelopes to their manifest delta.
@@ -123,7 +123,7 @@ func newLocalGitAcquisitionPair(base, head LocalGitAcquisitionEnvelope, delta ev
 		HeadAcquisitionEnvelopeIdentity string `json:"head_acquisition_envelope_identity"`
 		RepositoryManifestDeltaIdentity string `json:"repository_manifest_delta_identity"`
 	}{
-		Contract:                        "open-trestle/local-git-acquisition-pair",
+		Contract:                        "da-yu/local-git-acquisition-pair",
 		SchemaVersion:                   1,
 		BaseAcquisitionEnvelopeIdentity: base.Identity(),
 		HeadAcquisitionEnvelopeIdentity: head.Identity(),

@@ -12,8 +12,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 const maxInventoryRoutes = 64
@@ -219,7 +219,7 @@ func inventoryIdentity(i RouteInventory) string {
 		RegistryRevision    uint64 `json:"registry_revision"`
 		PerformanceRevision uint64 `json:"performance_revision"`
 		Items               []item `json:"items"`
-	}{"open-trestle/runtime-route-inventory", 1, i.registryRevision, i.performanceRevision, values})
+	}{"da-yu/runtime-route-inventory", 1, i.registryRevision, i.performanceRevision, values})
 	sum := sha256.Sum256(encoded)
 	return strings.ToLower(hex.EncodeToString(sum[:]))
 }

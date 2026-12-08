@@ -10,7 +10,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 const maxAcquiredReviewWorkspaceBytes = 4 << 10
@@ -102,7 +102,7 @@ func deriveAcquiredReviewRangeRevision(manifest evidence.RepositoryManifest, ran
 		Version  int         `json:"version"`
 		Manifest string      `json:"manifest"`
 		Ranges   []rangeWire `json:"ranges"`
-	}{Contract: "open-trestle/acquired-review-range-set", Version: 1, Manifest: manifest.Identity(), Ranges: make([]rangeWire, len(ranges))}
+	}{Contract: "da-yu/acquired-review-range-set", Version: 1, Manifest: manifest.Identity(), Ranges: make([]rangeWire, len(ranges))}
 	for index, sourceRange := range ranges {
 		file, exists := manifest.File(sourceRange.Path())
 		if !exists {

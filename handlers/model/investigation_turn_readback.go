@@ -3,8 +3,8 @@ package model
 import (
 	"errors"
 
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 var errRetainedInvestigationTurn = errors.New("retained investigation turn counts are not measured from its request")

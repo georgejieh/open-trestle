@@ -7,9 +7,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/internal/analysiscodec"
-	memorycore "github.com/georgejieh/open-trestle/internal/memory"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/internal/analysiscodec"
+	memorycore "github.com/georgejieh/da-yu/internal/memory"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 // WithPathInstructions returns a copy of a route-granting handler that
@@ -51,7 +51,7 @@ func bindPathInstructions(handler string, instructions []review.PathInstruction)
 		Version      int     `json:"version"`
 		Handler      string  `json:"handler"`
 		Instructions []entry `json:"path_instructions"`
-	}{"open-trestle/path-instruction-context-assembly-handler", 1, handler, entries})
+	}{"da-yu/path-instruction-context-assembly-handler", 1, handler, entries})
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:])
 }

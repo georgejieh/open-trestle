@@ -182,7 +182,7 @@ func TestCheckGrantsRefusesASystemFolderHoldingTheHomeFolder(t *testing.T) {
 	if len(fixed) == 0 {
 		t.Skip("no folder is read by every sandbox here")
 	}
-	setHome(t, filepath.Join(fixed[0], "open-trestle-home"))
+	setHome(t, filepath.Join(fixed[0], "da-yu-home"))
 	_, err := checkGrants(nil)
 	requireRefused(t, err, systemShowsHome)
 }

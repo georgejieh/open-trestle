@@ -5,7 +5,7 @@ import (
 	"path"
 	"sort"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 // ResolveGoChangeSymbols resolves changed Symbols across every Go file in a Change.

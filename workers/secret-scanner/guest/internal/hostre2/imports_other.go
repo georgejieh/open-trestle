@@ -5,7 +5,7 @@ package hostre2
 import (
 	"unsafe"
 
-	"github.com/georgejieh/open-trestle/workers/secret-scanner/internal/regexabi"
+	"github.com/georgejieh/da-yu/workers/secret-scanner/internal/regexabi"
 )
 
 // Outside a WebAssembly guest there is no host to import from. Every call

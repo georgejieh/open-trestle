@@ -1,6 +1,6 @@
 # Local-first bootstrap
 
-`trestle setup bootstrap` prepares and checks a review of one repository that uses models running on your own machine. `trestle init` runs the commands on this page for you and is the usual way to set up such a review (see [getting started](getting-started.md)). Use `trestle setup bootstrap` directly when you need the daemon scope or want to script the setup. First install a trestle build that includes the secret scan helper (see [prerequisite 1 of remote model review](remote-model-review.md#prerequisite-1-a-trestle-with-its-secret-scanner), and the [distribution instructions](operations.md) for the Linux amd64 packages).
+`yu setup bootstrap` prepares and checks a review of one repository that uses models running on your own machine. `yu init` runs the commands on this page for you and is the usual way to set up such a review (see [getting started](getting-started.md)). Use `yu setup bootstrap` directly when you need the daemon scope or want to script the setup. First install a yu build that includes the secret scan helper (see [prerequisite 1 of remote model review](remote-model-review.md#prerequisite-1-a-yu-with-its-secret-scanner), and the [distribution instructions](operations.md) for the Linux amd64 packages).
 
 The journey is advisory and local-only, and it runs as one user. Initialization does not install a service, start a daemon, download models, provision credentials or make a model request.
 
@@ -20,9 +20,9 @@ The durable daemon currently requires complete loose Git commit, tree and blob o
 
 These source rules exist for the durable daemon, which pins the objects root for its lifetime. To prepare only the foreground `local-git model-review --checkout` review, add `--scope direct-review` to `init`. That scope reads the commits with the review's own `loose-and-pack-index-v1` reader, which verifies every object against its hash, so an ordinary packed clone with a `0755` objects folder is accepted. Alternates, multi-pack-index and promisor packs are still refused.
 
-With this scope, `--base` and `--head` are optional. Without them, `init` reads `HEAD`'s commit with that reader and refuses a `HEAD` that names no commit or that it cannot read. The saved `ephemeral_review_command` then names no commits: `trestle review` adds them on every run, and running it by hand needs `--base` and `--head` added. The daemon scope still requires both.
+With this scope, `--base` and `--head` are optional. Without them, `init` reads `HEAD`'s commit with that reader and refuses a `HEAD` that names no commit or that it cannot read. The saved `ephemeral_review_command` then names no commits: `yu review` adds them on every run, and running it by hand needs `--base` and `--head` added. The daemon scope still requires both.
 
-With this scope, the manifest records the scope and carries no daemon `review_command`, `launch_command` or `status_command`, and `prepare-review` and `check --scope daemon` refuse it. `trestle init` uses this scope for local servers, without commits.
+With this scope, the manifest records the scope and carries no daemon `review_command`, `launch_command` or `status_command`, and `prepare-review` and `check --scope daemon` refuse it. `yu init` uses this scope for local servers, without commits.
 
 ### The models
 
@@ -37,14 +37,14 @@ The `--declare-local-capabilities` flag is your declaration that both models:
 - have zero inference price
 - are currently available
 
-Open Trestle does not measure these declarations; it turns them into route eligibility records. Do not pass the flag if you do not know those facts. See [local model review](local-model-review.md) for transport limits.
+Da Yu does not measure these declarations; it turns them into route eligibility records. Do not pass the flag if you do not know those facts. See [local model review](local-model-review.md) for transport limits.
 
 ```sh
-install -d -m 0700 "$HOME/.local/state/open-trestle/bootstrap"
-install -d -m 0700 "$HOME/.local/state/open-trestle/backups"
+install -d -m 0700 "$HOME/.local/state/da-yu/bootstrap"
+install -d -m 0700 "$HOME/.local/state/da-yu/backups"
 
-trestle setup bootstrap init \
-  --directory "$HOME/.local/state/open-trestle/bootstrap" \
+yu setup bootstrap init \
+  --directory "$HOME/.local/state/da-yu/bootstrap" \
   --tenant personal --repository project --recovery-owner owner \
   --checkout /approved/project --base refs/heads/main --head HEAD \
   --repository-authority local.test --repository-namespace personal \
@@ -68,7 +68,7 @@ Generated reviews have a review output allowance of 4096 tokens by default and a
 
 For servers that are compatible with Chat Completions, use `openai_chat_completions` instead. The endpoint must be a numeric loopback API base, and the generated policy marks local access as anonymous.
 
-For a local server that needs bearer authentication, add `--generation-credential-environment OPEN_TRESTLE_PROVIDER_LOCAL_GENERATION`, `--verification-credential-environment OPEN_TRESTLE_PROVIDER_LOCAL_VERIFICATION`, or both. Bootstrap stores only the references, so provide those environment values from your secret store before you check or review. Do not paste secrets into CLI flags, checked-in files or receipts.
+For a local server that needs bearer authentication, add `--generation-credential-environment DA_YU_PROVIDER_LOCAL_GENERATION`, `--verification-credential-environment DA_YU_PROVIDER_LOCAL_VERIFICATION`, or both. Bootstrap stores only the references, so provide those environment values from your secret store before you check or review. Do not paste secrets into CLI flags, checked-in files or receipts.
 
 Do not use this local mode for remote services, cloud model selectors, browser sessions or sign-in token caches. For OpenRouter, OpenCode Go or Ollama Cloud models, use [remote model review](remote-model-review.md).
 
@@ -90,24 +90,24 @@ A daemon command printed by an earlier bootstrap that uses an external setup pla
 
 ### Tokens
 
-Provision separate random operator and observer tokens of at least 32 bytes each, in `OPEN_TRESTLE_API_TOKEN` and `OPEN_TRESTLE_OBSERVER_TOKEN` respectively. Use your secret store, not command arguments. Bootstrap does not create, print, hash or copy any credential value.
+Provision separate random operator and observer tokens of at least 32 bytes each, in `DA_YU_API_TOKEN` and `DA_YU_OBSERVER_TOKEN` respectively. Use your secret store, not command arguments. Bootstrap does not create, print, hash or copy any credential value.
 
 ### Run the checks
 
 ```sh
 # Offline policy/storage/identity/credential-posture checks only.
-trestle setup bootstrap check \
-  --directory "$HOME/.local/state/open-trestle/bootstrap" --approved-by owner
+yu setup bootstrap check \
+  --directory "$HOME/.local/state/da-yu/bootstrap" --approved-by owner
 
 # Explicitly permit two bounded requests containing only fixed synthetic code.
 # This still sends no repository source.
-trestle setup bootstrap check \
-  --directory "$HOME/.local/state/open-trestle/bootstrap" --approved-by owner \
+yu setup bootstrap check \
+  --directory "$HOME/.local/state/da-yu/bootstrap" --approved-by owner \
   --allow-local-probe \
-  --backup-directory "$HOME/.local/state/open-trestle/backups"
+  --backup-directory "$HOME/.local/state/da-yu/backups"
 
-trestle setup bootstrap inspect \
-  --directory "$HOME/.local/state/open-trestle/bootstrap"
+yu setup bootstrap inspect \
+  --directory "$HOME/.local/state/da-yu/bootstrap"
 ```
 
 ### What `check` does
@@ -116,10 +116,10 @@ The approval label must match the recovery owner. The checker records the checks
 
 A missing permission, a missing credential, an unavailable model, invalid model output or an unsupported backup location keeps setup from being ready. Correct it and repeat `check`.
 
-When a model server refuses the probe with HTTP 400, 401, 402, 403, 404, 405, 410, 415, 422 or 429, the result adds `messages`. Each message names the check, the review's failure detail and its fixed hint, for example `local_inference_validated: provider_model_unavailable: the provider does not serve this model at this endpoint: ...`. `trestle init` shows the same reason, but never the server's own message. Otherwise `messages` is absent. `check` sends no request beyond the probe.
+When a model server refuses the probe with HTTP 400, 401, 402, 403, 404, 405, 410, 415, 422 or 429, the result adds `messages`. Each message names the check, the review's failure detail and its fixed hint, for example `local_inference_validated: provider_model_unavailable: the provider does not serve this model at this endpoint: ...`. `yu init` shows the same reason, but never the server's own message. Otherwise `messages` is absent. `check` sends no request beyond the probe.
 
-- A probe that is rejected as an invalid request (400, 405, 415 or 422, for example for an unknown model ID) names `provider_request_rejected`. `trestle init` then says that the server refused the test request, with the hint to check the model ID, the endpoint and its transport, structured output support and the output allowance.
-- A probe that the server answered with HTTP 200 and a reply the adapter refused names `provider_response_invalid`. So does a probe answered with a status that no failure class names (such as 409, but not a 5xx). `trestle init` then says that the server answered the test request with a reply not in the expected format.
+- A probe that is rejected as an invalid request (400, 405, 415 or 422, for example for an unknown model ID) names `provider_request_rejected`. `yu init` then says that the server refused the test request, with the hint to check the model ID, the endpoint and its transport, structured output support and the output allowance.
+- A probe that the server answered with HTTP 200 and a reply the adapter refused names `provider_response_invalid`. So does a probe answered with a status that no failure class names (such as 409, but not a 5xx). `yu init` then says that the server answered the test request with a reply not in the expected format.
 
 Passed checks are receipts, not fresh liveness checks, and a repeated call does not repeat a successful inference probe. `inspect` is read-only and does not contact models.
 
@@ -131,21 +131,21 @@ The result carries `"scope": "direct-review"` and omits the daemon commands. It 
 
 ### Exit codes and readiness
 
-Because every review scans its model requests, the check also needs this trestle's secret scan helper and reports it as `sanitized_egress_scanner` (see [prerequisite 1](remote-model-review.md#prerequisite-1-a-trestle-with-its-secret-scanner)). `ready` means that these setup checks passed, not that a daemon is running. `pending` lists the checks that are not complete, and `refused` means an unsafe input or a blocked checker. The exit codes are in [exit codes](exit-codes.md#setup).
+Because every review scans its model requests, the check also needs this yu's secret scan helper and reports it as `sanitized_egress_scanner` (see [prerequisite 1](remote-model-review.md#prerequisite-1-a-yu-with-its-secret-scanner)). `ready` means that these setup checks passed, not that a daemon is running. `pending` lists the checks that are not complete, and `refused` means an unsafe input or a blocked checker. The exit codes are in [exit codes](exit-codes.md#setup).
 
 ## Launch and request the first review
 
 When you are ready to submit source, prepare one persisted first-review intent. This creates a protected `review-intent.json` once, and repeated calls, `check` and `inspect` reuse its timestamp and commands. Preparation makes no model request and uploads no source.
 
 ```sh
-trestle setup bootstrap prepare-review \
-  --directory "$HOME/.local/state/open-trestle/bootstrap"
+yu setup bootstrap prepare-review \
+  --directory "$HOME/.local/state/da-yu/bootstrap"
 ```
 
 The JSON result includes argument arrays:
 
-- `launch_command`: the foreground `trestled` with protected state, the setup root, the source identity, the runtime policy, local full-review admission and model workers.
-- `review_command`: `trestle local-git submit-review` with the pinned commits, the derived policy identities, a stable first-review run ID and a persisted creation time.
+- `launch_command`: the foreground `wenming` with protected state, the setup root, the source identity, the runtime policy, local full-review admission and model workers.
+- `review_command`: `yu local-git submit-review` with the pinned commits, the derived policy identities, a stable first-review run ID and a persisted creation time.
 - `status_command`: retrieves the canonical diagnostics for that run.
 - `ephemeral_review_command`: an optional direct checkout model review. This path is separate and has no durable resume, so do not mistake it for daemon work.
 

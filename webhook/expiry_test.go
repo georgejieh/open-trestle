@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/controlplane"
+	"github.com/georgejieh/da-yu/controlplane"
 )
 
 type retiredNoticeStore struct {

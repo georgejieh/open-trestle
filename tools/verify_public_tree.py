@@ -34,7 +34,7 @@ AGENT_CONFIGURATION_FILE_NAMES = frozenset(
     ("agents.md", "claude.md", "gemini.md", ".cursorrules", "skill.md")
 )
 AGENT_CONFIGURATION_DIRECTORIES = frozenset(
-    (".cursor", ".claude", ".codex", ".trestle", "prompts")
+    (".cursor", ".claude", ".codex", ".da-yu", "prompts")
 )
 # The harness ships its own specialist profiles under agentprofile/skills.
 # Those are product assets, not repository AI-tool configuration, so they stay

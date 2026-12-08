@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/checksandbox"
+	"github.com/georgejieh/da-yu/internal/checksandbox"
 )
 
 func TestMain(m *testing.M) {
@@ -24,7 +24,7 @@ func TestMain(m *testing.M) {
 	userAdvisories, _ = AdvisoryDatabaseFolder(os.Getenv)
 	// Sandbox grants are recorded below the state folder; keep the tests'
 	// records out of the user's.
-	state, err := os.MkdirTemp("", "open-trestle-test-state-")
+	state, err := os.MkdirTemp("", "da-yu-test-state-")
 	if err != nil {
 		panic(err)
 	}
@@ -333,12 +333,12 @@ func TestRunCollectsScratchFoldersThatCouldNotBeRemoved(t *testing.T) {
 	report := runFake(t, func(side string, _ int, _ checksandbox.Spec) (checksandbox.Result, error) {
 		result := checksandbox.Result{Stdout: goEvents(map[string]string{"TestA": "pass"})}
 		if side == "head" {
-			result.Leftover = "/tmp/open-trestle-check-1"
+			result.Leftover = "/tmp/da-yu-check-1"
 		}
 		return result, nil
 	})
 	// Two go test runs and one go vet run on head.
-	if len(report.Leftovers) != 3 || report.Leftovers[0] != "/tmp/open-trestle-check-1" {
+	if len(report.Leftovers) != 3 || report.Leftovers[0] != "/tmp/da-yu-check-1" {
 		t.Fatalf("leftovers %v", report.Leftovers)
 	}
 }

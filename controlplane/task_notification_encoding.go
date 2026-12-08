@@ -3,7 +3,7 @@ package controlplane
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/da-yu/audit"
 	"io"
 )
 
@@ -50,13 +50,13 @@ func ParseTaskNotification(encoded []byte) (TaskNotification, error) {
 		return TaskNotification{}, ErrInvalidTaskNotificationEncoding
 	}
 	canonical, err := json.Marshal(record)
-	if err != nil || !bytes.Equal(canonical, encoded) || record.Contract != "open-trestle/task-notification" || record.SchemaVersion != 1 {
+	if err != nil || !bytes.Equal(canonical, encoded) || record.Contract != "da-yu/task-notification" || record.SchemaVersion != 1 {
 		return TaskNotification{}, ErrInvalidTaskNotificationEncoding
 	}
 	return taskNotificationFromRecord(record)
 }
 func taskNotificationToRecord(n TaskNotification) taskNotificationRecord {
-	return taskNotificationRecord{"open-trestle/task-notification", 1, n.identity, n.scope.TenantID(), n.scope.RepositoryID(), n.scope.ReviewRunID(), n.planIdentity, n.taskStateRevision, n.taskStateEventIdentity, n.taskKey, n.taskIdentity, n.handlerIdentity, n.attempt, n.availableAtMillis}
+	return taskNotificationRecord{"da-yu/task-notification", 1, n.identity, n.scope.TenantID(), n.scope.RepositoryID(), n.scope.ReviewRunID(), n.planIdentity, n.taskStateRevision, n.taskStateEventIdentity, n.taskKey, n.taskIdentity, n.handlerIdentity, n.attempt, n.availableAtMillis}
 }
 
 type taskNotificationLeaseRecord struct {
@@ -77,7 +77,7 @@ func EncodeTaskNotificationLease(lease TaskNotificationLease) ([]byte, error) {
 	if lease.Validate() != nil {
 		return nil, ErrInvalidTaskNotificationEncoding
 	}
-	record := taskNotificationLeaseRecord{"open-trestle/task-notification-lease", 1, lease.identity, taskNotificationToRecord(lease.notification), lease.workerIdentity, lease.token, lease.tokenIdentity, lease.delivery, lease.leasedAtMillis, lease.expiresAtMillis}
+	record := taskNotificationLeaseRecord{"da-yu/task-notification-lease", 1, lease.identity, taskNotificationToRecord(lease.notification), lease.workerIdentity, lease.token, lease.tokenIdentity, lease.delivery, lease.leasedAtMillis, lease.expiresAtMillis}
 	encoded, err := json.Marshal(record)
 	if err != nil || len(encoded) > maxEncodedTaskNotificationBytes*2 {
 		return nil, ErrInvalidTaskNotificationEncoding
@@ -100,7 +100,7 @@ func ParseTaskNotificationLease(encoded []byte) (TaskNotificationLease, error) {
 		return TaskNotificationLease{}, ErrInvalidTaskNotificationEncoding
 	}
 	canonical, err := json.Marshal(record)
-	if err != nil || !bytes.Equal(canonical, encoded) || record.Contract != "open-trestle/task-notification-lease" || record.SchemaVersion != 1 {
+	if err != nil || !bytes.Equal(canonical, encoded) || record.Contract != "da-yu/task-notification-lease" || record.SchemaVersion != 1 {
 		return TaskNotificationLease{}, ErrInvalidTaskNotificationEncoding
 	}
 	notification, err := taskNotificationFromRecord(record.Notification)
@@ -114,7 +114,7 @@ func ParseTaskNotificationLease(encoded []byte) (TaskNotificationLease, error) {
 	return lease, nil
 }
 func taskNotificationFromRecord(record taskNotificationRecord) (TaskNotification, error) {
-	if record.Contract != "open-trestle/task-notification" || record.SchemaVersion != 1 {
+	if record.Contract != "da-yu/task-notification" || record.SchemaVersion != 1 {
 		return TaskNotification{}, ErrInvalidTaskNotificationEncoding
 	}
 	scope, err := audit.NewReviewScope(record.TenantID, record.RepositoryID, record.ReviewRunID)

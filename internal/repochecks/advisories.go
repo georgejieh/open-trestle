@@ -15,11 +15,11 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/internal/checksandbox"
+	"github.com/georgejieh/da-yu/internal/checksandbox"
 )
 
 // The dependency advisory check runs osv-scanner in the sandbox, without
-// network, on the changed lock files of each tree, against the databases `trestle checks advisories
+// network, on the changed lock files of each tree, against the databases `yu checks advisories
 // update` downloads, and reports the package versions with a known advisory
 // that only head has.
 
@@ -119,12 +119,12 @@ func RepositoryAdvisoryEcosystems(root string) ([]string, error) {
 	return advisoryEcosystemsOf(files), nil
 }
 
-// AdvisoryDatabaseFolder is $XDG_STATE_HOME/open-trestle/advisories when
+// AdvisoryDatabaseFolder is $XDG_STATE_HOME/da-yu/advisories when
 // XDG_STATE_HOME is absolute, and otherwise
-// ~/.local/state/open-trestle/advisories.
+// ~/.local/state/da-yu/advisories.
 func AdvisoryDatabaseFolder(getenv func(string) string) (string, error) {
 	if state := getenv("XDG_STATE_HOME"); filepath.IsAbs(state) {
-		return filepath.Join(filepath.Clean(state), "open-trestle", "advisories"), nil
+		return filepath.Join(filepath.Clean(state), "da-yu", "advisories"), nil
 	}
 	home := getenv("HOME")
 	if home == "" {
@@ -133,7 +133,7 @@ func AdvisoryDatabaseFolder(getenv func(string) string) (string, error) {
 	if !filepath.IsAbs(home) {
 		return "", errors.New("the home folder is unknown")
 	}
-	return filepath.Join(filepath.Clean(home), ".local", "state", "open-trestle", "advisories"), nil
+	return filepath.Join(filepath.Clean(home), ".local", "state", "da-yu", "advisories"), nil
 }
 
 // AdvisoryDatabaseFile is where osv-scanner reads the database of ecosystem
@@ -175,7 +175,7 @@ func (h host) advisoryDatabase(files []string) (string, time.Time, string) {
 		}
 	}
 	if len(missing) > 0 {
-		return "", time.Time{}, "the advisory database for " + strings.Join(missing, ", ") + " is missing; run trestle checks advisories update"
+		return "", time.Time{}, "the advisory database for " + strings.Join(missing, ", ") + " is missing; run yu checks advisories update"
 	}
 	return h.advisories, oldest, ""
 }

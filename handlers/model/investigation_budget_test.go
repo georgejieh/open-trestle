@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	model "github.com/georgejieh/open-trestle/handlers/model"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/review"
+	model "github.com/georgejieh/da-yu/handlers/model"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 // The OpenAI-compatible adapter recomputes review.ModelRequestBudget from the

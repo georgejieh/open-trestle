@@ -1,8 +1,8 @@
 package analysis
 
 import (
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/internal/analysiscodec"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/internal/analysiscodec"
 )
 
 type Item = analysiscodec.Item

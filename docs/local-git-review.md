@@ -1,11 +1,11 @@
 # Local Git debug-output review
 
-`trestle local-git review` compares two commits that you name and checks the change for leftover debug output with the built-in `static-debug-output` rule. It prints the findings and a record of which files it was able to check.
+`yu local-git review` compares two commits that you name and checks the change for leftover debug output with the built-in `static-debug-output` rule. It prints the findings and a record of which files it was able to check.
 
-The command runs no model and sends nothing anywhere. Like `local-git inspect` and `local-git change`, it reads loose objects only and does not support packed objects or alternates. To have models review your latest commit, run `trestle init` and then `trestle review` in the repository (see [getting started](getting-started.md#running-it-again) and [local model review](local-model-review.md#reviewing-the-latest-change-with-trestle-review)).
+The command runs no model and sends nothing anywhere. Like `local-git inspect` and `local-git change`, it reads loose objects only and does not support packed objects or alternates. To have models review your latest commit, run `yu init` and then `yu review` in the repository (see [getting started](getting-started.md#running-it-again) and [local model review](local-model-review.md#reviewing-the-latest-change-with-yu-review)).
 
 ```text
-trestle local-git review \
+yu local-git review \
   --objects-root PATH \
   --repository-authority AUTHORITY \
   --repository-namespace SEGMENT[/SEGMENT...] \
@@ -37,9 +37,9 @@ An added file counts as supported when its text is not empty, is valid UTF-8 and
 
 ## Output
 
-When the review succeeds or is inconclusive, the command writes one `open-trestle/local-git-review-result` version 2 JSON object followed by one newline. Its schema is `schemas/review/local-git-review-result-v2.schema.json`. The object contains:
+When the review succeeds or is inconclusive, the command writes one `da-yu/local-git-review-result` version 2 JSON object followed by one newline. Its schema is `schemas/review/local-git-review-result-v2.schema.json`. The object contains:
 
-- the complete nested `open-trestle/local-git-change-result` record;
+- the complete nested `da-yu/local-git-change-result` record;
 - the identities of the debug-output review execution and its result, each bound to its inputs;
 - the fixed limits and the coverage of each file;
 - finding IDs, titles, severities, repository-relative ranges and evidence IDs;
@@ -81,7 +81,7 @@ The records state the identities and the behavior of the rule: the acquisition, 
 This mode is not in any release. It lets you submit the same two commits to a daemon that runs the deterministic review steps and keeps the result. It extends the existing command and the existing `POST /api/v1/runs` endpoint, and adds no source-control adapter, provider route, publication effect or endpoint.
 
 ```text
-trestle local-git review \
+yu local-git review \
   --objects-root PATH \
   --repository-authority AUTHORITY \
   --repository-namespace SEGMENT[/SEGMENT...] \
@@ -102,9 +102,9 @@ The local plan for the run has exactly four tasks: two source-acquisition tasks,
 To read the same stored result without running the source analysis again:
 
 ```text
-trestle runs status --tenant TENANT --repository REPOSITORY --run RUN --server http://127.0.0.1:8741
-trestle runs status --tenant TENANT --repository REPOSITORY --run RUN --server http://127.0.0.1:8741 --format json
-trestle runs status --tenant TENANT --repository REPOSITORY --run RUN --server http://127.0.0.1:8741 --format sarif
+yu runs status --tenant TENANT --repository REPOSITORY --run RUN --server http://127.0.0.1:8741
+yu runs status --tenant TENANT --repository REPOSITORY --run RUN --server http://127.0.0.1:8741 --format json
+yu runs status --tenant TENANT --repository REPOSITORY --run RUN --server http://127.0.0.1:8741 --format sarif
 ```
 
-The JSON result is the canonical stored diagnostic set. The SARIF output carries `trestleStatus: inconclusive`, the disposition of the deterministic check, the qualifier that a human should review it, the exact locations and all evidence references. It does not call an observation verified.
+The JSON result is the canonical stored diagnostic set. The SARIF output carries `yuStatus: inconclusive`, the disposition of the deterministic check, the qualifier that a human should review it, the exact locations and all evidence references. It does not call an observation verified.

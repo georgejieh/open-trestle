@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 func TestNewRepositoryProfileCreatesManifestInventory(t *testing.T) {
@@ -34,7 +34,7 @@ func TestRepositoryProfileIdentityUsesCanonicalPreimage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewRepositoryProfile() error = %v", err)
 	}
-	preimage := fmt.Sprintf(`{"contract":"open-trestle/repository-profile","schema_version":1,"manifest_identity":"%s","file_count":1,"total_size_bytes":3,"extensions":[{"extension":".go","file_count":1,"total_size_bytes":3}]}`, manifest.Identity())
+	preimage := fmt.Sprintf(`{"contract":"da-yu/repository-profile","schema_version":1,"manifest_identity":"%s","file_count":1,"total_size_bytes":3,"extensions":[{"extension":".go","file_count":1,"total_size_bytes":3}]}`, manifest.Identity())
 	digest := sha256.Sum256([]byte(preimage))
 	if want := hex.EncodeToString(digest[:]); profile.Identity() != want {
 		t.Fatalf("Identity() = %q, want SHA-256 of %s", profile.Identity(), preimage)

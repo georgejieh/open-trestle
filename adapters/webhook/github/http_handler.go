@@ -3,8 +3,8 @@ package github
 import (
 	"encoding/json"
 	"errors"
-	"github.com/georgejieh/open-trestle/internal/wallclock"
-	"github.com/georgejieh/open-trestle/webhook"
+	"github.com/georgejieh/da-yu/internal/wallclock"
+	"github.com/georgejieh/da-yu/webhook"
 	"io"
 	"mime"
 	"net/http"
@@ -102,7 +102,7 @@ func (h *HTTPHandler) ServeHTTP(writer http.ResponseWriter, request *http.Reques
 	delivery, verifyErr := h.verifier.Verify(h.scope, deliveryID, eventType, signature, payload, receivedAt)
 	switch {
 	case errors.Is(verifyErr, ErrEventNotAllowed), errors.Is(verifyErr, ErrActionNotAllowed):
-		writeWebhookJSON(writer, http.StatusAccepted, webhookResponse{Contract: "open-trestle/webhook-response", SchemaVersion: 1, Ignored: true})
+		writeWebhookJSON(writer, http.StatusAccepted, webhookResponse{Contract: "da-yu/webhook-response", SchemaVersion: 1, Ignored: true})
 		return
 	case errors.Is(verifyErr, ErrInvalidSignature), errors.Is(verifyErr, ErrSignatureMismatch):
 		writeWebhookError(writer, http.StatusUnauthorized, "unauthenticated")
@@ -136,7 +136,7 @@ func (h *HTTPHandler) ServeHTTP(writer http.ResponseWriter, request *http.Reques
 	if !created {
 		status = http.StatusOK
 	}
-	writeWebhookJSON(writer, status, webhookResponse{Contract: "open-trestle/webhook-response", SchemaVersion: 1, AcceptanceIdentity: receipt.Identity(), Duplicate: !created})
+	writeWebhookJSON(writer, status, webhookResponse{Contract: "da-yu/webhook-response", SchemaVersion: 1, AcceptanceIdentity: receipt.Identity(), Duplicate: !created})
 	if h.notifier != nil {
 		h.notifier.Notify(webhook.DeliveryNotice{Scope: delivery.Scope(), Source: delivery.Source(), DeduplicationKey: delivery.DeduplicationKey()})
 	}
@@ -179,7 +179,7 @@ func setWebhookHeaders(writer http.ResponseWriter) {
 	writer.Header().Set("X-Content-Type-Options", "nosniff")
 }
 func writeWebhookError(writer http.ResponseWriter, status int, code string) {
-	writeWebhookJSON(writer, status, webhookResponse{Contract: "open-trestle/webhook-response", SchemaVersion: 1, Error: code})
+	writeWebhookJSON(writer, status, webhookResponse{Contract: "da-yu/webhook-response", SchemaVersion: 1, Error: code})
 }
 func writeWebhookJSON(writer http.ResponseWriter, status int, response webhookResponse) {
 	encoded, err := json.Marshal(response)

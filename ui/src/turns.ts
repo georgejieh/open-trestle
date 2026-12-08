@@ -113,7 +113,7 @@ export interface Talk {
   latest: Turn | undefined;
   // seen is the latest ended message whose end was shown.
   seen: string;
-  // lost is set while trestle ui cannot be reached.
+  // lost is set while yu ui cannot be reached.
   lost: boolean;
   sending: boolean;
   // failure says why a message could not be sent, for the finding it is about.
@@ -237,7 +237,7 @@ export function useTurns(
                       ...turn,
                       result: {
                         code: 1,
-                        problem: "trestle ui no longer knows this message.",
+                        problem: "yu ui no longer knows this message.",
                       },
                     }
                   : turn,

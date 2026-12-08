@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/fileauthority"
-	"github.com/georgejieh/open-trestle/internal/filelock"
+	"github.com/georgejieh/da-yu/internal/fileauthority"
+	"github.com/georgejieh/da-yu/internal/filelock"
 )
 
 var (

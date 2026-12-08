@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/da-yu/audit"
 )
 
 // A result recorded after its evidence expired carries no evidence part, is

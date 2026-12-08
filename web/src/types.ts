@@ -3,7 +3,7 @@ export type RunStatus = "active" | "succeeded" | "failed" | "canceled";
 export type TaskStatus =
   "pending" | "available" | "leased" | "succeeded" | "failed" | "skipped";
 export interface DeliveryRefusal {
-  contract: "open-trestle/webhook-delivery-refusal";
+  contract: "da-yu/webhook-delivery-refusal";
   schema_version: 1;
   identity: string;
   tenant_id: string;
@@ -86,7 +86,7 @@ export interface RunTask {
   retry_at_milliseconds: number;
 }
 export interface RunReceipt {
-  contract: "open-trestle/review-run-receipt";
+  contract: "da-yu/review-run-receipt";
   schema_version: 1 | 2 | 3;
   identity: string;
   plan_identity: string;
@@ -205,7 +205,7 @@ export interface DiagnosticDeterministicCheck {
   matches: number;
 }
 interface DiagnosticSetCommon {
-  contract: "open-trestle/review-diagnostic-set";
+  contract: "da-yu/review-diagnostic-set";
   identity: string;
   tenant_id: string;
   repository_id: string;
@@ -268,7 +268,7 @@ export type DiagnosticSet =
       findings?: never;
     })
   | {
-      contract: "open-trestle/review-diagnostic-set";
+      contract: "da-yu/review-diagnostic-set";
       schema_version: 7;
       identity: string;
       tenant_id: string;
@@ -309,7 +309,7 @@ export interface RuntimeConfiguration {
   handlers: RuntimeHandler[];
 }
 export interface RuntimeStatus {
-  contract: "open-trestle/runtime-status";
+  contract: "da-yu/runtime-status";
   schema_version: 1;
   identity: string;
   configuration_identity: string;

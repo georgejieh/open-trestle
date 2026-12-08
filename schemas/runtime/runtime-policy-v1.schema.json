@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:runtime:policy:v1",
-  "title": "Open Trestle Runtime Policy",
+  "$id": "urn:da-yu:schema:runtime:policy:v1",
+  "title": "Da Yu Runtime Policy",
   "description": "Exact routing, budget, ranking, verifier independence, and non-secret provider connection authority.",
   "type": "object",
   "additionalProperties": false,
@@ -224,9 +224,9 @@
           },
           "credential_environment": {
             "type": "string",
-            "minLength": 23,
+            "minLength": 16,
             "maxLength": 128,
-            "pattern": "^OPEN_TRESTLE_PROVIDER_[A-Z0-9_]+$"
+            "pattern": "^DA_YU_PROVIDER_[A-Z0-9_]+$"
           }
         }
       }

@@ -8,8 +8,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"github.com/georgejieh/open-trestle/diagnostics"
-	"github.com/georgejieh/open-trestle/internal/reviewapp"
+	"github.com/georgejieh/da-yu/diagnostics"
+	"github.com/georgejieh/da-yu/internal/reviewapp"
 )
 
 // findingsView is the findings screen: the review, the selected finding,
@@ -521,7 +521,7 @@ func (a *app) reviewNotes(width int) []string {
 		}
 	}
 	if len(review.Excluded) > 0 || review.ExcludedNotListed > 0 {
-		section("Not reviewed: excluded by .trestle/config.yaml")
+		section("Not reviewed: excluded by .da-yu/config.yaml")
 		for _, file := range review.Excluded {
 			lines = append(lines, a.plain(truncateLeft(file.Path+" ("+file.Glob+")", width)))
 		}
@@ -682,7 +682,7 @@ func (a *app) detailLines(width int) []string {
 	if len(finding.AlsoReportedAs) > 0 {
 		lines = append(append(lines, ""), a.paragraph("Also reported as: "+strings.Join(finding.AlsoReportedAs, "; "), a.theme.muted, width)...)
 	}
-	return append(append(lines, ""), a.paragraph("Check the fix against the source before you apply it. Open Trestle never edits your files.", a.theme.muted, width)...)
+	return append(append(lines, ""), a.paragraph("Check the fix against the source before you apply it. Da Yu never edits your files.", a.theme.muted, width)...)
 }
 
 func proofText(status string) string {

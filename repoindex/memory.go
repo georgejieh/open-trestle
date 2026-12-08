@@ -5,7 +5,7 @@ import (
 	"path"
 	"slices"
 
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // MemoryGraph analyses files a caller already holds in memory, such as the

@@ -60,7 +60,7 @@ func TestGitTreeObjectVerificationUsesCanonicalPreimage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("VerifyGitTreeObject() error = %v", err)
 	}
-	preimage := fmt.Sprintf(`{"contract":"open-trestle/git-tree-object-verification","schema_version":1,"git_commit_identity":"%s","revision_identity":"%s","tree_algorithm":"sha1","declared_tree_digest":"%s","computed_tree_digest":"%s","content_size_bytes":6,"object_type":"tree","framing_version":"git-object-v1"}`, commit.Identity(), revision.Identity(), treeDigest, treeDigest)
+	preimage := fmt.Sprintf(`{"contract":"da-yu/git-tree-object-verification","schema_version":1,"git_commit_identity":"%s","revision_identity":"%s","tree_algorithm":"sha1","declared_tree_digest":"%s","computed_tree_digest":"%s","content_size_bytes":6,"object_type":"tree","framing_version":"git-object-v1"}`, commit.Identity(), revision.Identity(), treeDigest, treeDigest)
 	digest := sha256.Sum256([]byte(preimage))
 	if want := hex.EncodeToString(digest[:]); verification.Identity() != want {
 		t.Fatalf("Identity() = %q, want SHA-256 of %s", verification.Identity(), preimage)

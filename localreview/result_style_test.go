@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/agentprofile"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/agentprofile"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 const pythonStyleLine = "style: no declared Python style for 1 changed file; consider PEP 8, enforced with Ruff or Black, and commit its configuration\n"

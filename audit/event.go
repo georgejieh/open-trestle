@@ -122,7 +122,7 @@ func deriveReviewScopeIdentity(scope ReviewScope) string {
 		Repository string `json:"repository"`
 		ReviewRun  string `json:"review_run"`
 	}{
-		Contract: "open-trestle/audit-review-scope", Version: 1,
+		Contract: "da-yu/audit-review-scope", Version: 1,
 		Tenant: scope.tenantID, Repository: scope.repositoryID, ReviewRun: scope.reviewRunID,
 	}
 	encoded, _ := json.Marshal(preimage)

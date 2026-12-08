@@ -41,7 +41,7 @@ func TestLocalStructuredOutputPolicyBindingAndLegacyIdentity(t *testing.T) {
 		Inventory, Policy, Requirements, Constraints, Budget, Ranking, Independence, Publication string
 		Connections                                                                              []legacyConnection `json:"connections"`
 		VerificationRouteRecordIdentity                                                          string             `json:"verification_route_record_identity"`
-	}{"open-trestle/runtime-policy", 2, legacy.inventoryIdentity, legacy.reviewPolicyIdentity, requirementsIdentity(legacy.requirements), constraintsIdentity(legacy.constraints), budgetIdentity(legacy.budget), legacy.ranking.Identity(), legacy.independence.Identity(), legacy.publication.Identity(), connectionsBeforeOption, legacy.verificationRouteRecordIdentity})
+	}{"da-yu/runtime-policy", 2, legacy.inventoryIdentity, legacy.reviewPolicyIdentity, requirementsIdentity(legacy.requirements), constraintsIdentity(legacy.constraints), budgetIdentity(legacy.budget), legacy.ranking.Identity(), legacy.independence.Identity(), legacy.publication.Identity(), connectionsBeforeOption, legacy.verificationRouteRecordIdentity})
 	digest := sha256.Sum256(preimage)
 	if legacy.Identity() != hex.EncodeToString(digest[:]) {
 		t.Fatal("omitted option changed legacy policy preimage")

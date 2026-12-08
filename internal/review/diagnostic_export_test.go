@@ -3,9 +3,9 @@ package review
 import (
 	"context"
 	"errors"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/diagnostics"
-	"github.com/georgejieh/open-trestle/internal/gateway"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/diagnostics"
+	"github.com/georgejieh/da-yu/internal/gateway"
 	"strings"
 	"testing"
 )
@@ -23,7 +23,7 @@ func exportTestCoverage(t *testing.T, scope audit.ReviewScope, receipt Independe
 
 func exportTestCheck(t *testing.T) diagnostics.DeterministicCheck {
 	t.Helper()
-	check, err := diagnostics.NewDeterministicCheck("7d14e06842bbf9ba2db3c600f146d2e497bcaacd1664a1bdcb02b52e7b3d1a96", strings.Repeat("8", 64), strings.Repeat("a", 64), diagnostics.CheckPassed, 2, 3, 2, 3, 0)
+	check, err := diagnostics.NewDeterministicCheck("7a4fcc71e329f331d042b17d0764aaed638d7b1dbba4ad946d5707df0b8bd7e5", strings.Repeat("8", 64), strings.Repeat("a", 64), diagnostics.CheckPassed, 2, 3, 2, 3, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -217,7 +217,7 @@ func TestExportDiagnosticSetPreservesDeterministicCheck(t *testing.T) {
 	scope, _ := audit.NewReviewScope("tenant", "repository", "review-run")
 	selection, _ := newContextSourceOmissionSummary(ContextOmissionSelectionLimit, 172)
 	coverage, _ := newContextSourceCoverage(receipt.VerificationContextIdentity(), scope.Identity(), receipt.SnapshotIdentity(), receipt.CandidateBatchIdentity(), 173, 1, 172, []ContextSourceOmissionSummary{selection})
-	check, _ := diagnostics.NewDeterministicCheck("7d14e06842bbf9ba2db3c600f146d2e497bcaacd1664a1bdcb02b52e7b3d1a96", strings.Repeat("8", 64), strings.Repeat("a", 64), diagnostics.CheckPassed, 2, 3, 2, 3, 0)
+	check, _ := diagnostics.NewDeterministicCheck("7a4fcc71e329f331d042b17d0764aaed638d7b1dbba4ad946d5707df0b8bd7e5", strings.Repeat("8", 64), strings.Repeat("a", 64), diagnostics.CheckPassed, 2, 3, 2, 3, 0)
 	exported, err := ExportDiagnosticSetWithDeterministicChecks(scope, strings.Repeat("1", 40), receipt, verified, coverage, []diagnostics.DeterministicCheck{check})
 	if err != nil || exported.Validate() != nil || exported.SchemaVersion() != 9 || len(exported.DeterministicChecks()) != 1 || exported.DeterministicChecks()[0].Identity() != check.Identity() {
 		t.Fatalf("exported=(%#v,%v)", exported, err)
@@ -249,7 +249,7 @@ func TestExportDiagnosticSetRecordsABaseSideFindingInVersion9(t *testing.T) {
 	scope, _ := audit.NewReviewScope("tenant", "repository", "review-run")
 	selection, _ := newContextSourceOmissionSummary(ContextOmissionSelectionLimit, 172)
 	coverage, _ := newContextSourceCoverage(receipt.VerificationContextIdentity(), scope.Identity(), receipt.SnapshotIdentity(), receipt.CandidateBatchIdentity(), 173, 1, 172, []ContextSourceOmissionSummary{selection})
-	check, _ := diagnostics.NewDeterministicCheck("7d14e06842bbf9ba2db3c600f146d2e497bcaacd1664a1bdcb02b52e7b3d1a96", strings.Repeat("8", 64), strings.Repeat("a", 64), diagnostics.CheckPassed, 2, 3, 2, 3, 0)
+	check, _ := diagnostics.NewDeterministicCheck("7a4fcc71e329f331d042b17d0764aaed638d7b1dbba4ad946d5707df0b8bd7e5", strings.Repeat("8", 64), strings.Repeat("a", 64), diagnostics.CheckPassed, 2, 3, 2, 3, 0)
 	exported, err := ExportDiagnosticSetWithDeterministicChecks(scope, strings.Repeat("1", 40), receipt, verified, coverage, []diagnostics.DeterministicCheck{check})
 	if err != nil || exported.SchemaVersion() != 9 || len(exported.Findings()) != 1 || exported.Findings()[0].Side() != diagnostics.LineSideBase || exported.Findings()[0].SourceIdentity() != finding.Identity() {
 		t.Fatalf("exported=(%#v,%v)", exported, err)

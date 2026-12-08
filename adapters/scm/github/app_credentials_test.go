@@ -246,7 +246,7 @@ func credentialBoundarySignerOwnership(t *testing.T, key *rsa.PrivateKey, encode
 				keyMu.Lock()
 				defer keyMu.Unlock()
 				reads++
-				badName = badName || name != "OPEN_TRESTLE_GITHUB_APP_PRIVATE_KEY"
+				badName = badName || name != "DA_YU_GITHUB_APP_PRIVATE_KEY"
 				return raw
 			})
 			if err != nil {

@@ -1,4 +1,4 @@
-module github.com/georgejieh/open-trestle
+module github.com/georgejieh/da-yu
 
 go 1.26.7
 

@@ -3,10 +3,10 @@ package reviewcontext
 import (
 	"slices"
 
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/repoarch"
-	"github.com/georgejieh/open-trestle/repoindex"
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/repoarch"
+	"github.com/georgejieh/da-yu/repoindex"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // maxBoundaryEvidence bounds the boundary evidence the facts list; the

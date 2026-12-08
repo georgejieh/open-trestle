@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/da-yu/audit"
 )
 
 const maxRunEventUnixMilliseconds = int64(253_402_300_799_999)
@@ -453,7 +453,7 @@ func deriveRunEventIdentity(event RunEvent) string {
 		PacketDescriptor *ContextPacketDescriptor    `json:"packet_descriptor,omitempty"`
 		InputDescriptor  *ContextInputDescriptor     `json:"input_descriptor,omitempty"`
 	}{
-		Contract: "open-trestle/review-run-event", Version: version,
+		Contract: "da-yu/review-run-event", Version: version,
 		Plan: event.planIdentity, Scope: event.scope.Identity(), Sequence: event.sequence,
 		Previous: event.previousIdentity, Kind: event.kind.String(),
 		TaskKey: event.taskKey, Task: event.taskIdentity, Attempt: event.attempt,

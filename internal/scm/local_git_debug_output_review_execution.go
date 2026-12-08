@@ -7,8 +7,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 type localGitDebugOutputReviewBuilder func(evidence.Change, map[string][]byte, review.DebugOutputChangeLimits) (review.DebugOutputChangeResult, error)
@@ -89,7 +89,7 @@ func newLocalGitDebugOutputReviewExecution(changeExecution LocalGitChangeExecuti
 		ReviewPresent           bool   `json:"review_present"`
 		ReviewResultIdentity    string `json:"review_result_identity"`
 	}{
-		Contract:                "open-trestle/local-git-debug-output-review-execution",
+		Contract:                "da-yu/local-git-debug-output-review-execution",
 		SchemaVersion:           1,
 		ChangeExecutionIdentity: changeExecution.Identity(),
 		ReviewPresent:           hasReview,

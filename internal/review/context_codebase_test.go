@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/memory"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/memory"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 // codebaseFacts are two base modules and a change that adds, in app, an
@@ -81,7 +81,7 @@ func codebasePacket(t *testing.T, facts *CodebaseFacts) (ContextPacket, []byte) 
 func TestCodebaseOpensTheContextAndReachesTheVerifierUnchanged(t *testing.T) {
 	generation, payload := codebasePacket(t, codebaseFacts())
 	_, _, snapshot, _, _ := contextPacketFixture(t, "line ten\n")
-	if !bytes.HasPrefix(payload, []byte(`{"contract":"open-trestle/review-context-packet","schema_version":15,"codebase":{"source":"repository_index","authority":"host_derived_facts","text_taint":"repository_controlled","base_commit_id":"`)) {
+	if !bytes.HasPrefix(payload, []byte(`{"contract":"da-yu/review-context-packet","schema_version":15,"codebase":{"source":"repository_index","authority":"host_derived_facts","text_taint":"repository_controlled","base_commit_id":"`)) {
 		t.Fatalf("the codebase object does not open the context: %.200s", payload)
 	}
 	if err := ValidateContextPacketRequest(payload, generation.Identity(), generation.ReviewScopeIdentity(), generation.MemoryScopeIdentity(), generation.MemoryIdentity(), snapshot, generation.EvidenceItems()); err != nil {
@@ -114,7 +114,7 @@ func TestCodebaseOpensTheContextAndReachesTheVerifierUnchanged(t *testing.T) {
 	if err != nil || !bytes.Equal(reconstructed.Payload(), request.Payload()) {
 		t.Fatalf("packet and durable verifier constructors disagree: %v", err)
 	}
-	if !bytes.HasPrefix(request.Payload(), []byte(`{"contract":"open-trestle/verification-context-packet","schema_version":17,"codebase":`+want+`,"task":`)) {
+	if !bytes.HasPrefix(request.Payload(), []byte(`{"contract":"da-yu/verification-context-packet","schema_version":17,"codebase":`+want+`,"task":`)) {
 		t.Fatalf("the verifier does not receive the codebase facts first and unchanged: %.200s", request.Payload())
 	}
 	verifierSystem, err := TrustedModelRequestInstructions(request.Payload())

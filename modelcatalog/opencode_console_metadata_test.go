@@ -11,7 +11,7 @@ func TestOpenCodeConsoleNamedSourceUsesExistingAuthenticatedManifest(t *testing.
 	if err := json.Unmarshal(raw, &value); err != nil {
 		t.Fatal(err)
 	}
-	if len(value.Sources) != 1 || value.SchemaVersion != 2 || value.Sources[0] != (Source{ID: "opencode-console", Kind: "openai_models", URL: "https://opencode.ai/inference/v1/models", CredentialEnvironment: "OPEN_TRESTLE_PROVIDER_OPENCODE_CONSOLE"}) {
+	if len(value.Sources) != 1 || value.SchemaVersion != 2 || value.Sources[0] != (Source{ID: "opencode-console", Kind: "openai_models", URL: "https://opencode.ai/inference/v1/models", CredentialEnvironment: "DA_YU_PROVIDER_OPENCODE_CONSOLE"}) {
 		t.Fatal("Console metadata source authority changed")
 	}
 	if err := validateManifest(value, false); err == nil {

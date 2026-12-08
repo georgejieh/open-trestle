@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 // Native timers remain real. Forward jumps exercise only injected policy time.
@@ -190,7 +190,7 @@ func lifecycleBoundaryNew(t *testing.T, key *rsa.PrivateKey, pem []byte, pin str
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		f.reads++
-		if name != "OPEN_TRESTLE_GITHUB_APP_PRIVATE_KEY" {
+		if name != "DA_YU_GITHUB_APP_PRIVATE_KEY" {
 			f.failures = append(f.failures, "unexpected key callback name")
 			return ""
 		}

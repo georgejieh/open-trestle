@@ -49,7 +49,7 @@ in this module (it runs GNU `diff`), then set the patch digest in `MODULES.json`
 
 ## Scan helper and guest build
 
-`cmd/open-trestle-scan-helper` embeds the guest. The committed `cmd/open-trestle-scan-helper/guest.wasm` is empty, and a helper built from it fails its guest check and exits 70 without scanning. Build a working helper with:
+`cmd/da-yu-scan-helper` embeds the guest. The committed `cmd/da-yu-scan-helper/guest.wasm` is empty, and a helper built from it fails its guest check and exits 70 without scanning. Build a working helper with:
 
 ```text
 go run ./internal/cmd/build-scan-helper -o <directory> [-goos <os> -goarch <arch>]

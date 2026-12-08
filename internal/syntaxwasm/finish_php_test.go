@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 func TestPromotedPropertiesAreFieldsOfTheClass(t *testing.T) {

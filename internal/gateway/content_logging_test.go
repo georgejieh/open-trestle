@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/policy"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/policy"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 func newContentLoggingInput(t *testing.T, isContentLoggingAllowed bool) ReviewRoutingInput {

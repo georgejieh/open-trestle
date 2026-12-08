@@ -53,10 +53,10 @@ func TestSignatureVerifiesWithThePinnedKey(t *testing.T) {
 		t.Fatalf("statement=%+v key=%s", statement, key.ID)
 	}
 	// The file is canonical JSON with one trailing newline, keys sorted.
-	if !bytes.HasSuffix(raw, []byte("}\n")) || !bytes.HasPrefix(raw, []byte(`{"contract":"open-trestle/release-signature","key_id":"`+public.ID+`","schema_version":1,"signature":"`)) {
+	if !bytes.HasSuffix(raw, []byte("}\n")) || !bytes.HasPrefix(raw, []byte(`{"contract":"da-yu/release-signature","key_id":"`+public.ID+`","schema_version":1,"signature":"`)) {
 		t.Fatalf("signature file is not canonical:\n%s", raw)
 	}
-	if !strings.Contains(string(raw), `"statement":{"archive":"open-trestle-linux-amd64.pyz","archive_sha256":"`) {
+	if !strings.Contains(string(raw), `"statement":{"archive":"da-yu-linux-amd64.pyz","archive_sha256":"`) {
 		t.Fatalf("statement is not canonical:\n%s", raw)
 	}
 }

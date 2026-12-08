@@ -8,12 +8,12 @@ import (
 	"sort"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/controlplane"
-	analysishandler "github.com/georgejieh/open-trestle/handlers/analysis"
-	changehandler "github.com/georgejieh/open-trestle/handlers/change"
-	memoryhandler "github.com/georgejieh/open-trestle/handlers/memory"
-	sourcehandler "github.com/georgejieh/open-trestle/handlers/source"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/controlplane"
+	analysishandler "github.com/georgejieh/da-yu/handlers/analysis"
+	changehandler "github.com/georgejieh/da-yu/handlers/change"
+	memoryhandler "github.com/georgejieh/da-yu/handlers/memory"
+	sourcehandler "github.com/georgejieh/da-yu/handlers/source"
 )
 
 var ErrContextAbstentionRecovery = errors.New("context abstention recovery blocked")

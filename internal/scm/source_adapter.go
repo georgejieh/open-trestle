@@ -3,7 +3,7 @@ package scm
 import (
 	"context"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 // SourceAdapter performs one provider-neutral repository acquisition.

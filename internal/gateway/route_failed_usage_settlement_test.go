@@ -7,7 +7,7 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 // settleDispatch dispatches result for one fresh authorization and returns the

@@ -1,7 +1,7 @@
 // The setup sessions of the fixture server, as internal/reviewapp defines
 // them. They hold no key.
-const variable = "OPEN_TRESTLE_PROVIDER_OPENROUTER";
-const folder = "~/.local/state/open-trestle/ledger-1a2b3c4d";
+const variable = "DA_YU_PROVIDER_OPENROUTER";
+const folder = "~/.local/state/da-yu/ledger-1a2b3c4d";
 const rule =
   "The checker must be a different model from the finder. A model from another family works best, because different families tend to miss different problems.";
 const providers = [
@@ -37,8 +37,8 @@ const providers = [
 const key = {
   variable,
   provider: "OpenRouter",
-  saves: "~/.config/open-trestle/credentials (owner-only, mode 0600)",
-  later: `trestle keys set ${variable}`,
+  saves: "~/.config/da-yu/credentials (owner-only, mode 0600)",
+  later: `yu keys set ${variable}`,
 };
 
 function steps(rest) {
@@ -154,7 +154,7 @@ const limit = (value, rest = {}) =>
   );
 const spending = {
   about:
-    "Open Trestle adds up the most each review could have cost. It warns you when the month's total reaches 80% of the limit, and it starts no new review once the total reaches the limit. The total is an estimate at the highest prices saved with the setup, not a bill. Open Trestle cannot see other tools that use this key, or price changes, so set a limit with your provider too if you need a firm cap.",
+    "Da Yu adds up the most each review could have cost. It warns you when the month's total reaches 80% of the limit, and it starts no new review once the total reaches the limit. The total is an estimate at the highest prices saved with the setup, not a bill. Da Yu cannot see other tools that use this key, or price changes, so set a limit with your provider too if you need a firm cap.",
 };
 const checksQuestion =
   "Run this repository's tests inside a sandbox on this machine? It has no network and no access to your home folder or keys.";
@@ -180,7 +180,7 @@ const summary = [
   row("Spending", "$20.00 a month for this key · alerts at 80% and 100%"),
   row("Key", `${variable} (not set yet)`, {
     state: "attention",
-    next: [`trestle keys set ${variable}`],
+    next: [`yu keys set ${variable}`],
   }),
   row("Folder", folder),
   row("Checks", "off"),
@@ -253,7 +253,7 @@ const evidence = [
         text(
           5,
           `${name}-digest`,
-          "SHA-256 of a copy you saved, or the path to that copy (Open Trestle computes the SHA-256)",
+          "SHA-256 of a copy you saved, or the path to that copy (Da Yu computes the SHA-256)",
           "",
           { group, missing: true },
         ),
@@ -267,7 +267,7 @@ const remoteChecks = [
     {
       state: "attention",
       next: [
-        `trestle keys set ${variable}`,
+        `yu keys set ${variable}`,
         `read -rs ${variable} && export ${variable}`,
       ],
     },
@@ -286,7 +286,7 @@ const change = {
   folder,
   destination:
     "OpenRouter (https://openrouter.ai/api/v1), zero data retention required on every request",
-  key: { ...key, set: "saved in ~/.config/open-trestle/credentials" },
+  key: { ...key, set: "saved in ~/.config/da-yu/credentials" },
   changes: [
     {
       setting: "route",
@@ -297,7 +297,7 @@ const change = {
     {
       setting: "key",
       label: "API key",
-      value: `${variable}, saved in ~/.config/open-trestle/credentials`,
+      value: `${variable}, saved in ~/.config/da-yu/credentials`,
     },
     {
       setting: "spending",
@@ -317,7 +317,7 @@ const change = {
 };
 
 const signinRoute =
-  "Ollama on this machine passes requests for Ollama Cloud models (names ending in :cloud or -cloud) to ollama.com, using the account you signed in with (`ollama signin`). Open Trestle talks only to Ollama on this machine and needs no API key. Your source still leaves this machine: each review scans it for secrets, then Ollama sends it to Ollama Cloud.";
+  "Ollama on this machine passes requests for Ollama Cloud models (names ending in :cloud or -cloud) to ollama.com, using the account you signed in with (`ollama signin`). Da Yu talks only to Ollama on this machine and needs no API key. Your source still leaves this machine: each review scans it for secrets, then Ollama sends it to Ollama Cloud.";
 const cloudModels = ["gpt-oss:120b-cloud", "qwen3-coder:480b-cloud"];
 const signedIn = {
   step: 2,
@@ -362,7 +362,7 @@ export const setups = {
     key: {
       ...key,
       unusable:
-        "the saved key cannot be used: credential folder unavailable: OPEN_TRESTLE_PROVIDER_OPENROUTER must be private (0600)",
+        "the saved key cannot be used: credential folder unavailable: DA_YU_PROVIDER_OPENROUTER must be private (0600)",
     },
   }),
   "setup-current": steps({ current: "openrouter" }),
@@ -447,7 +447,7 @@ export const setups = {
   "setup-scanner": steps({
     ...openrouter,
     scanner: {
-      text: "Open Trestle scans your source for secrets before any model sees it. This development build has no secret scanner, so it will not send source to a model. Build trestle with its scanner into a folder (see docs/remote-model-review.md):",
+      text: "Da Yu scans your source for secrets before any model sees it. This development build has no secret scanner, so it will not send source to a model. Build yu with its scanner into a folder (see docs/remote-model-review.md):",
       commands: ["python3 tools/package_secret_scanner.py --development DIR"],
     },
     questions: [
@@ -456,7 +456,7 @@ export const setups = {
         name: "anyway",
         kind: "yesno",
         label:
-          "Set up anyway, and run reviews later with a trestle build that has the scanner",
+          "Set up anyway, and run reviews later with a yu build that has the scanner",
         value: "no",
         missing: true,
       },
@@ -573,7 +573,7 @@ export const setups = {
   "setup-review-failed": steps({
     ...last,
     problem: {
-      text: "saving the setup failed: the disk is full. Some files were written to ~/.local/state/open-trestle/ledger-1a2b3c4d before the refusal. Keep or inspect them, and move that folder away before you save again.",
+      text: "saving the setup failed: the disk is full. Some files were written to ~/.local/state/da-yu/ledger-1a2b3c4d before the refusal. Keep or inspect them, and move that folder away before you save again.",
     },
   }),
   "setup-evidence": steps({
@@ -609,8 +609,8 @@ export const setups = {
         ),
         row(
           "Key",
-          "The key was not saved in ~/.config/open-trestle/credentials (credential folder unavailable). This trestle ui uses it until it stops. To keep it, run this command:",
-          { state: "fail", next: [`trestle keys set ${variable}`] },
+          "The key was not saved in ~/.config/da-yu/credentials (credential folder unavailable). This yu ui uses it until it stops. To keep it, run this command:",
+          { state: "fail", next: [`yu keys set ${variable}`] },
         ),
         row("Checks", "Repository checks are off."),
       ],
@@ -638,8 +638,8 @@ export const setups = {
     step: 1,
     repository: "~/src/ledger",
     problem: {
-      text: "~/.local/state/open-trestle/ledger-1a2b3c4d already contains files but no finished Open Trestle setup (an earlier setup may have stopped part-way). Nothing was changed. Inspect those files, move the folder away and check again, or use another folder from a terminal:",
-      commands: ["trestle init --directory NEW_FOLDER"],
+      text: "~/.local/state/da-yu/ledger-1a2b3c4d already contains files but no finished Da Yu setup (an earlier setup may have stopped part-way). Nothing was changed. Inspect those files, move the folder away and check again, or use another folder from a terminal:",
+      commands: ["yu init --directory NEW_FOLDER"],
       again: true,
     },
   },

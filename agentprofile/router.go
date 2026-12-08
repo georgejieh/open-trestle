@@ -6,14 +6,14 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/pathglob"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/pathglob"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 // RoutingPlan contract.
 const (
-	RoutingPlanContract = "open-trestle/agent-profile-routing-plan"
+	RoutingPlanContract = "da-yu/agent-profile-routing-plan"
 	RoutingPlanVersion  = 1
 )
 

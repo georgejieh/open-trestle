@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 const reviewerNote = "Totals must match the bank's export; negative amounts are refunds.\nSkip the generated CSV writer."

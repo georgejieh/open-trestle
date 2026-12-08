@@ -7,8 +7,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/internal/varcodec"
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/internal/varcodec"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // Status says whether a file of a snapshot has an analysis, or why not.

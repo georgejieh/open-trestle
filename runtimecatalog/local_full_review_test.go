@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 func TestLocalFullReviewIntentBindsExpectedPolicyWithoutClientAuthority(t *testing.T) {

@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/georgejieh/open-trestle/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/gateway"
 )
 
 const maxPublicationInlineFindings uint8 = 50
@@ -344,7 +344,7 @@ func derivePublicationSelectionIdentity(selection PublicationSelection) string {
 		Below        uint8    `json:"below"`
 		Inline       []string `json:"inline"`
 		Summary      []string `json:"summary"`
-	}{"open-trestle/publication-selection", 1, selection.status.String(), selection.policy.Identity(), selection.verificationReceiptIdentity, selection.verifiedFindingSetIdentity, selection.reviewScopeIdentity, selection.snapshotIdentity, selection.independenceLevel.String(), selection.verifiedCount, selection.rejectedCount, selection.inconclusiveCount, selection.belowThresholdCount, inline, summary})
+	}{"da-yu/publication-selection", 1, selection.status.String(), selection.policy.Identity(), selection.verificationReceiptIdentity, selection.verifiedFindingSetIdentity, selection.reviewScopeIdentity, selection.snapshotIdentity, selection.independenceLevel.String(), selection.verifiedCount, selection.rejectedCount, selection.inconclusiveCount, selection.belowThresholdCount, inline, summary})
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:])
 }
@@ -614,7 +614,7 @@ func derivePublicationPolicyIdentity(p PublicationPolicy) string {
 		Independence string `json:"independence"`
 		Block        bool   `json:"block"`
 	}{
-		Contract: "open-trestle/publication-policy", Version: 1,
+		Contract: "da-yu/publication-policy", Version: 1,
 		Severity: string(p.minimumSeverity), Max: p.maxInlineFindings,
 		Independence: p.minimumIndependence.String(), Block: p.blockOnInconclusive,
 	}
@@ -651,7 +651,7 @@ func derivePublicationReadinessIdentity(r PublicationReadiness) string {
 		Inline            []string `json:"inline"`
 		Summary           []string `json:"summary"`
 	}{
-		Contract: "open-trestle/publication-readiness", Version: 1,
+		Contract: "da-yu/publication-readiness", Version: 1,
 		Status: r.status.String(), Policy: r.policy.Identity(), Receipt: r.verificationReceiptIdentity,
 		Set: r.verifiedFindingSetIdentity, Selection: r.selectionIdentity, ContentScan: r.contentScanReceiptIdentity, Scope: r.reviewScopeIdentity, Snapshot: r.snapshotIdentity, GenerationContext: r.generationContextIdentity,
 		Independence: r.independenceLevel.String(), Verified: r.verifiedCount,

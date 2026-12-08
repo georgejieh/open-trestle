@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:webhook:verified-delivery:v1",
-  "title": "Open Trestle verified webhook delivery v1",
+  "$id": "urn:da-yu:schema:webhook:verified-delivery:v1",
+  "title": "Da Yu verified webhook delivery v1",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -22,7 +22,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/verified-webhook-delivery"
+      "const": "da-yu/verified-webhook-delivery"
     },
     "schema_version": {
       "const": 1

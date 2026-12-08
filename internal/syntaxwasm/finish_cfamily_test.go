@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 type flags struct {

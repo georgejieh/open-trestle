@@ -3,7 +3,7 @@ package diagnostics
 import (
 	"encoding/json"
 
-	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/da-yu/audit"
 )
 
 // FinalOutcome is the terminal state of a full review, not a finding verdict.
@@ -103,7 +103,7 @@ type setRecordV7 struct {
 }
 
 func setToRecordV7(s Set) setRecordV7 {
-	r := setRecordV7{Contract: "open-trestle/review-diagnostic-set", SchemaVersion: 7, Identity: s.identity, TenantID: s.scope.TenantID(), RepositoryID: s.scope.RepositoryID(), ReviewRunID: s.scope.ReviewRunID(), SnapshotIdentity: s.snapshotIdentity, HeadRevision: s.headRevision, Outcome: s.finalOutcome}
+	r := setRecordV7{Contract: "da-yu/review-diagnostic-set", SchemaVersion: 7, Identity: s.identity, TenantID: s.scope.TenantID(), RepositoryID: s.scope.RepositoryID(), ReviewRunID: s.scope.ReviewRunID(), SnapshotIdentity: s.snapshotIdentity, HeadRevision: s.headRevision, Outcome: s.finalOutcome}
 	deterministic, verified := s.finalParts()
 	if deterministic.schemaVersion == 6 {
 		value := setToRecordV6(deterministic)
@@ -119,7 +119,7 @@ func setToRecordV7(s Set) setRecordV7 {
 }
 func parseSetV7(encoded []byte) (Set, error) {
 	var r setRecordV7
-	if err := decodeCanonicalSetRecord(encoded, &r); err != nil || r.Contract != "open-trestle/review-diagnostic-set" || r.SchemaVersion != 7 {
+	if err := decodeCanonicalSetRecord(encoded, &r); err != nil || r.Contract != "da-yu/review-diagnostic-set" || r.SchemaVersion != 7 {
 		return Set{}, ErrInvalidSetEncoding
 	}
 	scope, err := audit.NewReviewScope(r.TenantID, r.RepositoryID, r.ReviewRunID)

@@ -7,8 +7,8 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 const (
@@ -278,7 +278,7 @@ func deriveStaticDebugSuiteIdentity(cases []staticDebugCase) string {
 		Contract      string                     `json:"contract"`
 		SchemaVersion int                        `json:"schema_version"`
 		Cases         []staticDebugSuiteCaseWire `json:"cases"`
-	}{"open-trestle/static-debug-evaluation-suite", 1, make([]staticDebugSuiteCaseWire, len(cases))}
+	}{"da-yu/static-debug-evaluation-suite", 1, make([]staticDebugSuiteCaseWire, len(cases))}
 	for index, testCase := range cases {
 		wire.Cases[index] = staticDebugSuiteCaseWire{ID: testCase.id, Path: testCase.path, Source: testCase.source, Selections: rangeWires(testCase.selections), ExpectedRanges: rangeWires(testCase.expectedRanges)}
 	}
@@ -301,7 +301,7 @@ func deriveStaticDebugEvaluatorIdentity() string {
 		RuleKey       string `json:"rule_key"`
 		RuleVersion   uint16 `json:"rule_version"`
 		MatchUnit     string `json:"match_unit"`
-	}{"open-trestle/static-debug-evaluator", 1, staticDebugRuleKey, staticDebugRuleVersion, "exact_path_start_end_range"})
+	}{"da-yu/static-debug-evaluator", 1, staticDebugRuleKey, staticDebugRuleVersion, "exact_path_start_end_range"})
 	return digestEvaluation(encoded)
 }
 
@@ -339,7 +339,7 @@ type staticDebugReportWire struct {
 
 func reportWire(report StaticDebugReport) staticDebugReportWire {
 	wire := staticDebugReportWire{
-		Contract: "open-trestle/static-debug-evaluation-result", SchemaVersion: 1, Identity: report.identity,
+		Contract: "da-yu/static-debug-evaluation-result", SchemaVersion: 1, Identity: report.identity,
 		SuiteIdentity: report.suiteIdentity, EvaluatorIdentity: report.evaluatorIdentity, RuleKey: staticDebugRuleKey, RuleVersion: staticDebugRuleVersion,
 		CaseCount: report.caseCount, PassedCount: report.passedCount, FailedCount: report.failedCount,
 		ExpectedMatchCount: report.expectedMatchCount, ObservedMatchCount: report.observedMatchCount,

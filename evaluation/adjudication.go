@@ -68,7 +68,7 @@ func EvaluateAdjudication(adjudicationBytes, observedBytes []byte, expectedAdjud
 		return nil, ErrInvalidAdjudication
 	}
 	corpus, err := loadDeterministicCorpus(deterministicCorpusFiles, corpusRoot)
-	if err != nil || human.Contract != "open-trestle/deterministic-corpus-human-adjudication" || human.SchemaVersion != 1 || human.CorpusIdentity != corpus.manifest.CorpusIdentity || human.LabelSetIdentity != deriveLabelSetIdentity(corpus.manifest) || human.EvaluatorIdentity != observed.evaluatorIdentity || human.ObservedReportIdentity != observed.Identity() || human.ObservedSHA256 != digestBytes(observedBytes) || !validCaseID(human.ReviewerIdentifier) || !validCaseID(human.FixtureAuthorIdentifier) || human.ReviewerIdentifier == human.FixtureAuthorIdentifier || human.Method != "independent_human_review" || !human.SourceFirst || human.PriorResultExposure != "none_declared" || human.Conflicts != "none_declared" {
+	if err != nil || human.Contract != "da-yu/deterministic-corpus-human-adjudication" || human.SchemaVersion != 1 || human.CorpusIdentity != corpus.manifest.CorpusIdentity || human.LabelSetIdentity != deriveLabelSetIdentity(corpus.manifest) || human.EvaluatorIdentity != observed.evaluatorIdentity || human.ObservedReportIdentity != observed.Identity() || human.ObservedSHA256 != digestBytes(observedBytes) || !validCaseID(human.ReviewerIdentifier) || !validCaseID(human.FixtureAuthorIdentifier) || human.ReviewerIdentifier == human.FixtureAuthorIdentifier || human.Method != "independent_human_review" || !human.SourceFirst || human.PriorResultExposure != "none_declared" || human.Conflicts != "none_declared" {
 		return nil, ErrInvalidAdjudication
 	}
 	date, err := time.Parse("2006-01-02", human.ReviewDate)
@@ -97,8 +97,8 @@ func EvaluateAdjudication(adjudicationBytes, observedBytes []byte, expectedAdjud
 		return nil, ErrInvalidAdjudication
 	}
 	report := adjudicationReport{
-		Contract: "open-trestle/evaluation-adjudication-result", SchemaVersion: 1,
-		ScorerIdentity: digestBytes([]byte("open-trestle/deterministic-adjudication-scorer/v1;exact-existing-labels;original-target-set-scores;externally-asserted-provenance;no-acceptance")),
+		Contract: "da-yu/evaluation-adjudication-result", SchemaVersion: 1,
+		ScorerIdentity: digestBytes([]byte("da-yu/deterministic-adjudication-scorer/v1;exact-existing-labels;original-target-set-scores;externally-asserted-provenance;no-acceptance")),
 		CorpusIdentity: corpus.manifest.CorpusIdentity, TruthIdentity: deriveLabelSetIdentity(corpus.manifest), EvaluatorIdentity: observed.evaluatorIdentity,
 		AdjudicationSHA256: expectedAdjudicationSHA256, ObservedSHA256: digestBytes(observedBytes), ObservedReportIdentity: observed.Identity(),
 		ProvenanceStatus: "externally_asserted", AcceptanceStatus: "not_decided", ReleaseEvidenceEligible: false,

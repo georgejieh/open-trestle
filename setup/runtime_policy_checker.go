@@ -11,10 +11,10 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/runtimecatalog"
-	"github.com/georgejieh/open-trestle/runtimeconfig"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/runtimecatalog"
+	"github.com/georgejieh/da-yu/runtimeconfig"
 )
 
 const maxSetupRuntimeConfigurationBytes = 8 << 20
@@ -54,7 +54,7 @@ func runtimePolicyApprovalIdentity(a RuntimePolicyApproval) string {
 		RuntimePolicy string `json:"runtime_policy_identity"`
 		ReviewPolicy  string `json:"review_policy_identity"`
 		ApprovedBy    string `json:"approved_by"`
-	}{"open-trestle/setup-runtime-policy-approval", 1, a.rootIdentity, a.tenantID, a.repositoryID, a.inventoryIdentity, a.runtimePolicyIdentity, a.reviewPolicyIdentity, a.approvedBy})
+	}{"da-yu/setup-runtime-policy-approval", 1, a.rootIdentity, a.tenantID, a.repositoryID, a.inventoryIdentity, a.runtimePolicyIdentity, a.reviewPolicyIdentity, a.approvedBy})
 	sum := sha256.Sum256(encoded)
 	return hex.EncodeToString(sum[:])
 }

@@ -1,42 +1,42 @@
-# Install Open Trestle for the current user from a GitHub release.
+# Install Da Yu for the current user from a GitHub release.
 #
-#   irm https://georgejieh.dev/open-trestle/install.ps1 | iex
+#   irm https://georgejieh.dev/da-yu/install.ps1 | iex
 #   powershell -ExecutionPolicy Bypass -File install.ps1 [-Version VERSION] [-Uninstall] [-NoModifyPath]
 #
 # Under irm | iex, pass options as environment variables:
-# OPEN_TRESTLE_VERSION, OPEN_TRESTLE_UNINSTALL=1, OPEN_TRESTLE_NO_MODIFY_PATH=1
-# (show the PATH change without making it), OPEN_TRESTLE_INSTALL_ROOT,
-# NO_COLOR. For testing a mirror: OPEN_TRESTLE_BASE_URL (files at
-# BASE/vVERSION/NAME) and OPEN_TRESTLE_API_URL (a GitHub release list).
+# DA_YU_VERSION, DA_YU_UNINSTALL=1, DA_YU_NO_MODIFY_PATH=1
+# (show the PATH change without making it), DA_YU_INSTALL_ROOT,
+# NO_COLOR. For testing a mirror: DA_YU_BASE_URL (files at
+# BASE/vVERSION/NAME) and DA_YU_API_URL (a GitHub release list).
 #
 # Everything is inside one function that the last lines call, so a download
 # cut short inside it runs nothing. It calls exit only when run as a file:
 # under irm | iex, exit would close the window. It never reads input.
 
 param(
-    [string]$Version = $env:OPEN_TRESTLE_VERSION,
+    [string]$Version = $env:DA_YU_VERSION,
     [switch]$Uninstall,
     [switch]$NoModifyPath
 )
 
-$openTrestleOptions = @{
+$daYuOptions = @{
     Version = $Version
-    Uninstall = $Uninstall.IsPresent -or $env:OPEN_TRESTLE_UNINSTALL -eq '1'
-    NoModifyPath = $NoModifyPath.IsPresent -or $env:OPEN_TRESTLE_NO_MODIFY_PATH -eq '1'
+    Uninstall = $Uninstall.IsPresent -or $env:DA_YU_UNINSTALL -eq '1'
+    NoModifyPath = $NoModifyPath.IsPresent -or $env:DA_YU_NO_MODIFY_PATH -eq '1'
 }
 
 # It takes no arguments, so a call cut short still runs with the options above.
-function Install-OpenTrestle {
-    $Version = $openTrestleOptions.Version
-    $Uninstall = $openTrestleOptions.Uninstall
-    $NoModifyPath = $openTrestleOptions.NoModifyPath
+function Install-DaYu {
+    $Version = $daYuOptions.Version
+    $Uninstall = $daYuOptions.Uninstall
+    $NoModifyPath = $daYuOptions.NoModifyPath
 
     $ErrorActionPreference = 'Stop'
     $ProgressPreference = 'SilentlyContinue'
 
-    $repository = 'georgejieh/open-trestle'
-    $baseUrl = if ($env:OPEN_TRESTLE_BASE_URL) { $env:OPEN_TRESTLE_BASE_URL.TrimEnd('/') } else { "https://github.com/$repository/releases/download" }
-    $apiUrl = if ($env:OPEN_TRESTLE_API_URL) { $env:OPEN_TRESTLE_API_URL } else { "https://api.github.com/repos/$repository/releases?per_page=10" }
+    $repository = 'georgejieh/da-yu'
+    $baseUrl = if ($env:DA_YU_BASE_URL) { $env:DA_YU_BASE_URL.TrimEnd('/') } else { "https://github.com/$repository/releases/download" }
+    $apiUrl = if ($env:DA_YU_API_URL) { $env:DA_YU_API_URL } else { "https://api.github.com/repos/$repository/releases?per_page=10" }
     $semver = '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$'
 
     $utf8 = [Console]::OutputEncoding.CodePage -eq 65001
@@ -55,10 +55,10 @@ function Install-OpenTrestle {
     function Write-Done([string]$Text) { Write-Mark $okMark $Text 'Green' }
     function Write-Fail([string]$Text) { Write-Mark $badMark $Text 'Red' }
 
-    if ($color) { Write-Host "Open Trestle $dot install" -ForegroundColor White } else { Write-Line "Open Trestle $dot install" }
+    if ($color) { Write-Host "Da Yu $dot install" -ForegroundColor White } else { Write-Line "Da Yu $dot install" }
 
     if ($env:OS -ne 'Windows_NT') {
-        Write-Fail 'This installer is for Windows; on Linux, run: curl -fsSL https://georgejieh.dev/open-trestle/install.sh | bash'
+        Write-Fail 'This installer is for Windows; on Linux, run: curl -fsSL https://georgejieh.dev/da-yu/install.sh | bash'
         return 1
     }
     $arch = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
@@ -66,26 +66,26 @@ function Install-OpenTrestle {
         Write-Fail "Releases are built for amd64 only, and this machine is $arch. Build from source instead: https://github.com/$repository/blob/main/docs/install.md"
         return 1
     }
-    if (-not $env:LOCALAPPDATA -and -not $env:OPEN_TRESTLE_INSTALL_ROOT) {
+    if (-not $env:LOCALAPPDATA -and -not $env:DA_YU_INSTALL_ROOT) {
         Write-Fail 'LOCALAPPDATA is not set.'
         return 1
     }
-    $root = if ($env:OPEN_TRESTLE_INSTALL_ROOT) { $env:OPEN_TRESTLE_INSTALL_ROOT } else { Join-Path $env:LOCALAPPDATA 'Programs\OpenTrestle' }
+    $root = if ($env:DA_YU_INSTALL_ROOT) { $env:DA_YU_INSTALL_ROOT } else { Join-Path $env:LOCALAPPDATA 'Programs\DaYu' }
     if (-not [System.IO.Path]::IsPathRooted($root)) {
-        Write-Fail 'OPEN_TRESTLE_INSTALL_ROOT must be an absolute path.'
+        Write-Fail 'DA_YU_INSTALL_ROOT must be an absolute path.'
         return 1
     }
     $root = [System.IO.Path]::GetFullPath($root).TrimEnd('\')
 
     # An install folder is one this script made: a version name holding
-    # bin\trestle.exe and the archive's README.txt.
+    # bin\yu.exe and the archive's README.txt.
     function Test-Install([string]$Path) {
         if (-not (Test-Path -LiteralPath $Path -PathType Container)) { return $false }
         $item = Get-Item -LiteralPath $Path -Force
         if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { return $false }
-        if ($item.Name -notmatch $semver -or -not (Test-Path -LiteralPath (Join-Path $Path 'bin\trestle.exe') -PathType Leaf)) { return $false }
+        if ($item.Name -notmatch $semver -or -not (Test-Path -LiteralPath (Join-Path $Path 'bin\yu.exe') -PathType Leaf)) { return $false }
         $readme = Join-Path $Path 'README.txt'
-        return (Test-Path -LiteralPath $readme -PathType Leaf) -and ((Get-Content -LiteralPath $readme -TotalCount 1) -like 'Open Trestle *')
+        return (Test-Path -LiteralPath $readme -PathType Leaf) -and ((Get-Content -LiteralPath $readme -TotalCount 1) -like 'Da Yu *')
     }
     function Get-Installs {
         if (-not (Test-Path -LiteralPath $root -PathType Container)) { return @() }
@@ -126,11 +126,11 @@ function Install-OpenTrestle {
         $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($environmentKey, $true)
         try { $key.SetValue('Path', $updated, [Microsoft.Win32.RegistryValueKind]::ExpandString) } finally { $key.Close() }
         # Tell Explorer, so new terminals see the change.
-        if (-not ('OpenTrestleInstall.Broadcast' -as [type])) {
-            Add-Type -Namespace OpenTrestleInstall -Name Broadcast -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);'
+        if (-not ('DaYuInstall.Broadcast' -as [type])) {
+            Add-Type -Namespace DaYuInstall -Name Broadcast -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);'
         }
         $result = [UIntPtr]::Zero
-        [void][OpenTrestleInstall.Broadcast]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$result)
+        [void][DaYuInstall.Broadcast]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$result)
         $session = @($env:Path -split ';' | Where-Object { $_ -and -not (Test-OurPathEntry $_) })
         if ($Wanted) { $session = @($Wanted) + $session }
         $env:Path = $session -join ';'
@@ -141,35 +141,35 @@ function Install-OpenTrestle {
     $state = if ($env:XDG_STATE_HOME -and [System.IO.Path]::IsPathRooted($env:XDG_STATE_HOME)) { $env:XDG_STATE_HOME } else { Join-Path $userHome '.local\state' }
 
     if ($Uninstall) {
-        $grants = Join-Path $state 'open-trestle\sandbox-grants'
+        $grants = Join-Path $state 'da-yu\sandbox-grants'
         if (Test-Path -LiteralPath $grants) {
-            Write-Fail "Repository checks recorded folder grants in $grants. Run trestle checks off to take them back, then run the uninstall again. Nothing was removed."
+            Write-Fail "Repository checks recorded folder grants in $grants. Run yu checks off to take them back, then run the uninstall again. Nothing was removed."
             return 1
         }
         $removed = $false
         if (Set-UserPath '') { $removed = $true }
         foreach ($install in Get-Installs) {
-            if (-not (Remove-Tree $install.FullName)) { Write-Fail "Could not remove $($install.FullName): close any running trestle or trestled and run the uninstall again."; return 1 }
+            if (-not (Remove-Tree $install.FullName)) { Write-Fail "Could not remove $($install.FullName): close any running yu or wenming and run the uninstall again."; return 1 }
             $removed = $true
         }
         Get-ChildItem -LiteralPath $root -Directory -Force -Filter '.download-*' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
         Remove-Item -LiteralPath (Join-Path $root 'install.log') -Force -ErrorAction SilentlyContinue
         if ((Test-Path -LiteralPath $root) -and -not (Get-ChildItem -LiteralPath $root -Force)) { Remove-Item -LiteralPath $root -Force }
-        if ($removed) { Write-Done "Removed Open Trestle from $root and the user PATH." }
+        if ($removed) { Write-Done "Removed Da Yu from $root and the user PATH." }
         else { Write-Done "Nothing to remove: no install by this script was found in $root." }
-        Write-Line "  Kept your setup and usage records ($state\open-trestle),"
-        Write-Line "  saved keys ($userHome\.config\open-trestle\credentials) and the scanner"
-        Write-Line "  cache ($userHome\.cache\open-trestle, safe to delete)."
+        Write-Line "  Kept your setup and usage records ($state\da-yu),"
+        Write-Line "  saved keys ($userHome\.config\da-yu\credentials) and the scanner"
+        Write-Line "  cache ($userHome\.cache\da-yu, safe to delete)."
         return 0
     }
 
     try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
-    $defaultUrls = -not $env:OPEN_TRESTLE_BASE_URL -and -not $env:OPEN_TRESTLE_API_URL
+    $defaultUrls = -not $env:DA_YU_BASE_URL -and -not $env:DA_YU_API_URL
 
     try { New-Item -ItemType Directory -Force -Path $root | Out-Null }
     catch { Write-Fail "Cannot create $root."; return 1 }
     # Only this account and the system's own accounts may change the install.
-    # Every file inherits this, which is what Open Trestle requires of its
+    # Every file inherits this, which is what Da Yu requires of its
     # secret scan helper.
     $userSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
     $icacls = Join-Path $env:SystemRoot 'System32\icacls.exe'
@@ -222,12 +222,12 @@ function Install-OpenTrestle {
         $bin = Join-Path $target 'bin'
         $previous = @(Get-Installs | Where-Object { $_.Name -ne $Version } | ForEach-Object { $_.Name })
         $revision = $null
-        if ((Test-Install $target) -and ($revision = Get-Revision (Join-Path $bin 'trestle.exe'))) {
-            Write-Done "Open Trestle $Version is already installed (source revision $revision)."
+        if ((Test-Install $target) -and ($revision = Get-Revision (Join-Path $bin 'yu.exe'))) {
+            Write-Done "Da Yu $Version is already installed (source revision $revision)."
         } else {
-            $name = "open-trestle-$Version-windows-amd64"
+            $name = "da-yu-$Version-windows-amd64"
             $archive = "$name.zip"
-            Write-Step "Downloading Open Trestle $Version"
+            Write-Step "Downloading Da Yu $Version"
             try {
                 Get-Url "$baseUrl/v$Version/$archive" (Join-Path $staging $archive)
                 Get-Url "$baseUrl/v$Version/SHA256SUMS" (Join-Path $staging 'SHA256SUMS')
@@ -253,8 +253,8 @@ function Install-OpenTrestle {
             try { Expand-Archive -LiteralPath (Join-Path $staging $archive) -DestinationPath $unpacked }
             catch { Write-Log $_.Exception.Message; Write-Fail "Unpacking $archive failed. Last lines of ${log}:"; Show-LogTail; return 1 }
             $new = Join-Path $unpacked $name
-            $helper = Join-Path $new 'libexec\open-trestle\open-trestle-scan-helper.exe'
-            foreach ($path in @((Join-Path $new 'bin\trestle.exe'), (Join-Path $new 'bin\trestled.exe'), $helper)) {
+            $helper = Join-Path $new 'libexec\da-yu\da-yu-scan-helper.exe'
+            foreach ($path in @((Join-Path $new 'bin\yu.exe'), (Join-Path $new 'bin\wenming.exe'), $helper)) {
                 if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { Write-Fail "$archive does not hold the expected programs. Nothing was changed."; return 1 }
             }
             # The program refuses a helper that an account other than yours or
@@ -268,50 +268,50 @@ function Install-OpenTrestle {
                 $_.AccessControlType -eq 'Allow' -and ([int]$_.FileSystemRights -band $changeRights) -and $trusted -notcontains $_.IdentityReference.Value
             })
             if ($trusted -notcontains $owner -or $open.Count -ne 0) {
-                Write-Fail "Another account may change the secret scan helper in $root, which Open Trestle refuses. Nothing was changed."
+                Write-Fail "Another account may change the secret scan helper in $root, which Da Yu refuses. Nothing was changed."
                 return 1
             }
-            $revision = Get-Revision (Join-Path $new 'bin\trestle.exe')
+            $revision = Get-Revision (Join-Path $new 'bin\yu.exe')
             if (-not $revision) {
-                Write-Fail "The downloaded trestle does not run or does not report version $Version. Nothing was changed."
+                Write-Fail "The downloaded yu does not run or does not report version $Version. Nothing was changed."
                 Show-LogTail
                 return 1
             }
-            Write-Done "Unpacked and checked: trestle build-info reports $Version (source revision $revision)."
+            Write-Done "Unpacked and checked: yu build-info reports $Version (source revision $revision)."
 
             if (Test-Path -LiteralPath $target) {
                 try { Move-Item -LiteralPath $target -Destination (Join-Path $staging 'replaced') }
-                catch { Write-Fail "Cannot move the old $target aside: close any running trestle or trestled and run the installer again."; return 1 }
+                catch { Write-Fail "Cannot move the old $target aside: close any running yu or wenming and run the installer again."; return 1 }
             }
             Move-Item -LiteralPath $new -Destination $target
-            if (-not (Get-Revision (Join-Path $bin 'trestle.exe'))) {
+            if (-not (Get-Revision (Join-Path $bin 'yu.exe'))) {
                 Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction SilentlyContinue
                 if (Test-Path -LiteralPath (Join-Path $staging 'replaced')) { Move-Item -LiteralPath (Join-Path $staging 'replaced') -Destination $target }
-                Write-Fail "trestle $Version did not start from $target. Kept what was installed before."
+                Write-Fail "yu $Version did not start from $target. Kept what was installed before."
                 return 1
             }
         }
 
         $pathChanged = Set-UserPath $bin
         foreach ($old in $previous) {
-            if (-not (Remove-Tree (Join-Path $root $old))) { Write-Line "  Note: $old could not be removed yet (is trestle running?); the next run removes it." }
+            if (-not (Remove-Tree (Join-Path $root $old))) { Write-Line "  Note: $old could not be removed yet (is yu running?); the next run removes it." }
         }
         if ($previous.Count -gt 0) { Write-Done "Replaced $($previous -join ', ') with $Version." }
         Write-Done "Installed in $target."
 
-        $next = 'trestle init'
+        $next = 'yu init'
         $userEntries = @((Get-UserPath) -split ';')
         if ($NoModifyPath -and $userEntries -notcontains $bin) {
             Write-Line "  $bin is not on your PATH."
-            $next = "& '$bin\trestle.exe' init"
+            $next = "& '$bin\yu.exe' init"
         } elseif ($pathChanged) {
             Write-Line "  Added $bin to your user PATH. Terminals that were already open"
             Write-Line '  keep the old PATH; open a new one there.'
         }
-        $found = Get-Command trestle -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-        if ($found -and $userEntries -contains $bin -and $found.Source -ne (Join-Path $bin 'trestle.exe')) {
-            Write-Line "  Note: $($found.Source) comes first on your PATH, so trestle runs that one."
-            $next = "& '$bin\trestle.exe' init"
+        $found = Get-Command yu -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($found -and $userEntries -contains $bin -and $found.Source -ne (Join-Path $bin 'yu.exe')) {
+            Write-Line "  Note: $($found.Source) comes first on your PATH, so yu runs that one."
+            $next = "& '$bin\yu.exe' init"
         }
         Write-Line ''
         Write-Line "Next, inside the Git repository you want reviewed: $next"
@@ -321,5 +321,5 @@ function Install-OpenTrestle {
     }
 }
 
-$openTrestleCode = Install-OpenTrestle
-if ($PSCommandPath) { exit ([int]@($openTrestleCode)[-1]) }
+$daYuCode = Install-DaYu
+if ($PSCommandPath) { exit ([int]@($daYuCode)[-1]) }

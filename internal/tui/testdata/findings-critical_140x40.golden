@@ -1,4 +1,4 @@
- ◆ Open Trestle  Findings                                                                             2 confirmed  1111111 → 2222222  $0.41
+ ◆ Da Yu  Findings                                                                                    2 confirmed  1111111 → 2222222  $0.41
  ╭─ Findings by rank ─────────────────────────╮ ╭─ Finding 1 of 2 ────────────────────────────────────────────────────────────────────────╮
  │ ▌ CRITICAL  Division by zero               │ │ CRITICAL  Division by zero                                                              │
  │ ▌           calc/calc.go:4                 │ │ calc/calc.go:4 · introduced by this change · found by general                           │
@@ -15,10 +15,10 @@
  │                                            │ │ Return an error when b is zero.                                                         │
  │                                            │ │                                                                                         │
  │                                            │ │ Proof                                                                                   │
- │                                            │ │ ✓ calc/trestle_check_1_test.go (TestTrestleDivide) passes on base and fails on head     │
+ │                                            │ │ ✓ calc/yu_check_1_test.go (TestYuDivide) passes on base and fails on head               │
  │                                            │ │                                                                                         │
- │                                            │ │ Check the fix against the source before you apply it. Open Trestle never edits your     │
- │                                            │ │ files.                                                                                  │
+ │                                            │ │ Check the fix against the source before you apply it. Da Yu never edits your files.     │
+ │                                            │ │                                                                                         │
  │                                            │ │                                                                                         │
  │                                            │ │                                                                                         │
  │                                            │ │                                                                                         │

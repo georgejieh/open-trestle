@@ -9,9 +9,9 @@ import (
 	"io"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 var (
@@ -65,7 +65,7 @@ type localFullReviewIntentWire struct {
 
 func fullReviewIntentWireValue(i LocalFullReviewIntent) localFullReviewIntentWire {
 	base := localDeterministicIntentWireValue(i.base)
-	base.Contract = "open-trestle/local-full-review-intent"
+	base.Contract = "da-yu/local-full-review-intent"
 	base.Identity = i.identity
 	return localFullReviewIntentWire{base, i.reviewPolicyIdentity, i.inventoryIdentity, i.runtimePolicyIdentity}
 }
@@ -93,7 +93,7 @@ func ParseLocalFullReviewIntent(encoded []byte) (LocalFullReviewIntent, error) {
 	decoder := json.NewDecoder(bytes.NewReader(encoded))
 	decoder.DisallowUnknownFields()
 	var wire localFullReviewIntentWire
-	if decoder.Decode(&wire) != nil || decoder.Decode(&struct{}{}) != io.EOF || wire.Contract != "open-trestle/local-full-review-intent" || wire.SchemaVersion != 1 {
+	if decoder.Decode(&wire) != nil || decoder.Decode(&struct{}{}) != io.EOF || wire.Contract != "da-yu/local-full-review-intent" || wire.SchemaVersion != 1 {
 		return LocalFullReviewIntent{}, ErrInvalidLocalFullReview
 	}
 	scope, err := audit.NewReviewScope(wire.TenantID, wire.RepositoryID, wire.ReviewRunID)

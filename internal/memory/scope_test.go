@@ -27,7 +27,7 @@ func TestNewScopeCanonicalizesHardPartition(t *testing.T) {
 	if scope.PathPrefixes()[0] != "cmd" {
 		t.Fatal("scope exposed mutable prefixes")
 	}
-	if !scope.AllowsPath("cmd/trestle/main.go") || !scope.AllowsPath("internal/review") || scope.AllowsPath("internal/reviewer/file.go") || scope.AllowsPath("docs/readme.md") {
+	if !scope.AllowsPath("cmd/yu/main.go") || !scope.AllowsPath("internal/review") || scope.AllowsPath("internal/reviewer/file.go") || scope.AllowsPath("docs/readme.md") {
 		t.Fatal("scope path boundary was not enforced")
 	}
 	reversed, _ := NewScope("tenant-1", "repo-1", "actor-1", RefVisibilityExact, strings.Repeat("a", 64), []string{"cmd", "internal/review"})

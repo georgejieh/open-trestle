@@ -22,8 +22,8 @@ import (
 	"github.com/betterleaks/betterleaks/regexp/re2"
 	"github.com/betterleaks/betterleaks/report"
 	"github.com/betterleaks/betterleaks/sources"
-	"github.com/georgejieh/open-trestle/workers/secret-scanner/internal/protocol"
-	"github.com/georgejieh/open-trestle/workers/secret-scanner/internal/regexabi"
+	"github.com/georgejieh/da-yu/workers/secret-scanner/internal/protocol"
+	"github.com/georgejieh/da-yu/workers/secret-scanner/internal/regexabi"
 )
 
 func newTestAdapter(run func(context.Context, sources.Source) iter.Seq[detect.Result], totalBytes func() uint64, deadline time.Duration) *Adapter {

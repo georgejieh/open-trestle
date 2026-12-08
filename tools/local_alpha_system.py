@@ -369,7 +369,7 @@ class DaemonLog:
         self.maximum = maximum
         self.error: str | None = None
         self._stream = path.open("wb")
-        self._thread = threading.Thread(target=self._pump, name="trestled-log", daemon=True)
+        self._thread = threading.Thread(target=self._pump, name="wenming-log", daemon=True)
         self._thread.start()
 
     def _pump(self) -> None:
@@ -428,16 +428,16 @@ def start_daemon(
             start_new_session=True,
         )
         capture = DaemonLog(process, log, maximum_log_bytes)
-        process._trestle_log_capture = capture  # type: ignore[attr-defined]
+        process._yu_log_capture = capture  # type: ignore[attr-defined]
         while True:
             if capture.error:
                 raise RuntimeError(capture.error)
             if process.poll() is not None:
                 tail = read_bounded(log, maximum_log_bytes)[-MAX_FAILURE_LOG_BYTES:].decode("utf-8", "replace")
-                raise RuntimeError(f"trestled exited {process.returncode}: {tail}")
+                raise RuntimeError(f"wenming exited {process.returncode}: {tail}")
             remaining = deadline - time.monotonic()
             if remaining <= 0:
-                raise RuntimeError("trestled readiness total deadline exceeded")
+                raise RuntimeError("wenming readiness total deadline exceeded")
             try:
                 request(url + "/readyz", total_timeout=min(0.5, remaining))
                 time.sleep(0.05)
@@ -461,7 +461,7 @@ def start_daemon(
 def stop_daemon(process: subprocess.Popen[bytes] | None) -> None:
     if process is None:
         return
-    capture: DaemonLog | None = getattr(process, "_trestle_log_capture", None)
+    capture: DaemonLog | None = getattr(process, "_yu_log_capture", None)
     error: Exception | None = None
     try:
         terminate_process_group(process)
@@ -1646,20 +1646,20 @@ def _runtime_configuration(value: object, scope: dict) -> dict:
 
 
 def _runtime_envelope(value: object, scope: dict) -> dict:
-    if not isinstance(value, dict) or set(value) != {"contract", "schema_version", "request_id", "status"} or value.get("contract") != "open-trestle/runtime-status-response" or type(value.get("schema_version")) is not int or value["schema_version"] != 1 or not isinstance(value.get("request_id"), str) or not 1 <= len(value["request_id"]) <= 128 or not isinstance(value.get("status"), dict): raise RuntimeError("browser runtime envelope is invalid")
+    if not isinstance(value, dict) or set(value) != {"contract", "schema_version", "request_id", "status"} or value.get("contract") != "da-yu/runtime-status-response" or type(value.get("schema_version")) is not int or value["schema_version"] != 1 or not isinstance(value.get("request_id"), str) or not 1 <= len(value["request_id"]) <= 128 or not isinstance(value.get("status"), dict): raise RuntimeError("browser runtime envelope is invalid")
     status = value["status"]
     required = {"contract", "schema_version", "identity", "configuration_identity", "tenant_id", "repository_id", "observed_at", "ready", "configuration", "components"}
     digest = re.compile(r"^[0-9a-f]{64}$"); valid_digest = lambda item: isinstance(item, str) and digest.fullmatch(item) is not None and item != "0" * 64
-    if set(status) != required or status.get("contract") != "open-trestle/runtime-status" or type(status.get("schema_version")) is not int or status["schema_version"] != 1 or not valid_digest(status.get("identity")) or not valid_digest(status.get("configuration_identity")) or status.get("tenant_id") != scope["tenant"] or status.get("repository_id") != scope["repository"] or type(status.get("ready")) is not bool or not isinstance(status.get("components"), list) or len(status["components"]) > 64: raise RuntimeError("browser runtime status is invalid")
+    if set(status) != required or status.get("contract") != "da-yu/runtime-status" or type(status.get("schema_version")) is not int or status["schema_version"] != 1 or not valid_digest(status.get("identity")) or not valid_digest(status.get("configuration_identity")) or status.get("tenant_id") != scope["tenant"] or status.get("repository_id") != scope["repository"] or type(status.get("ready")) is not bool or not isinstance(status.get("components"), list) or len(status["components"]) > 64: raise RuntimeError("browser runtime status is invalid")
     _runtime_observed_milliseconds(status.get("observed_at")); configuration = _runtime_configuration(status["configuration"], scope)
-    if status["configuration_identity"] != _runtime_digest(configuration, b"open-trestle/runtime-configuration/v1\0"): raise RuntimeError("browser runtime configuration identity is invalid")
+    if status["configuration_identity"] != _runtime_digest(configuration, b"da-yu/runtime-configuration/v1\0"): raise RuntimeError("browser runtime configuration identity is invalid")
     components = []; previous = ""; ready = True
     for component in status["components"]:
         if not isinstance(component, dict) or set(component) != {"name", "state"} or component.get("name") not in {"local_workers", "task_notifications"} or component["name"] <= previous or component.get("state") not in {"starting", "ready"}: raise RuntimeError("browser runtime component is invalid")
         previous = component["name"]; ready = ready and component["state"] == "ready"; components.append(dict(component))
     if status["ready"] is not ready: raise RuntimeError("browser runtime readiness is invalid")
-    unsigned = {"contract": "open-trestle/runtime-status", "schema_version": 1, "identity": "", "configuration_identity": status["configuration_identity"], "tenant_id": status["tenant_id"], "repository_id": status["repository_id"], "observed_at": status["observed_at"], "ready": status["ready"], "configuration": configuration, "components": components}
-    if status["identity"] != _runtime_digest(unsigned, b"open-trestle/runtime-status/v1\0"):
+    unsigned = {"contract": "da-yu/runtime-status", "schema_version": 1, "identity": "", "configuration_identity": status["configuration_identity"], "tenant_id": status["tenant_id"], "repository_id": status["repository_id"], "observed_at": status["observed_at"], "ready": status["ready"], "configuration": configuration, "components": components}
+    if status["identity"] != _runtime_digest(unsigned, b"da-yu/runtime-status/v1\0"):
         raise RuntimeError("browser runtime status identity is invalid")
     normalized_configuration = {**configuration, "handlers": [] if configuration["handlers"] is None else configuration["handlers"]}
     return {**unsigned, "identity": status["identity"], "configuration": normalized_configuration}
@@ -1685,7 +1685,7 @@ def validate_browser_phase_record(record: dict, expected: dict, artifacts_root: 
     if phase not in {"before_restart", "after_restart"}:
         raise RuntimeError("browser evidence phase is invalid")
     required_keys = {"contract", "schema_version", "phase", "scope", "run_identity", "diagnostic_set_identity", "deterministic_check_identity", "deterministic_check_state", "observation_count", "observation_identities", "runtime", "console_errors", "unexpected_egress", "horizontal_overflow", "keyboard_focus_visible", "evidence_disclosure_focus_visible", "focus_order_steps", "reduced_motion", "tap_targets_minimum", "captures", "receipt", "receipt_sha256"}
-    if set(record) != required_keys or record.get("contract") != "open-trestle/daemon-console-visual-receipt" or type(record.get("schema_version")) is not int or record["schema_version"] != 3:
+    if set(record) != required_keys or record.get("contract") != "da-yu/daemon-console-visual-receipt" or type(record.get("schema_version")) is not int or record["schema_version"] != 3:
         raise RuntimeError("browser evidence contract is invalid")
     scope = record.get("scope")
     if not isinstance(scope, dict) or set(scope) != {"tenant", "repository", "run"} or any(not isinstance(value, str) for value in scope.values()) or record.get("deterministic_check_state") not in {"passed", "failed"}:
@@ -1874,15 +1874,15 @@ def main() -> int:
         "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
         "TMPDIR": str(private_tmp_alias),
         "XDG_CACHE_HOME": str(cache),
-        "OPEN_TRESTLE_API_TOKEN": token,
+        "DA_YU_API_TOKEN": token,
         "HTTP_PROXY": "http://127.0.0.1:9",
         "HTTPS_PROXY": "http://127.0.0.1:9",
         "ALL_PROXY": "http://127.0.0.1:9",
         "NO_PROXY": "127.0.0.1,::1",
         "GOTELEMETRY": "off",
     }
-    if os.environ.get("OPEN_TRESTLE_CHROMIUM_PATH"):
-        env["OPEN_TRESTLE_CHROMIUM_PATH"] = os.environ["OPEN_TRESTLE_CHROMIUM_PATH"]
+    if os.environ.get("DA_YU_CHROMIUM_PATH"):
+        env["DA_YU_CHROMIUM_PATH"] = os.environ["DA_YU_CHROMIUM_PATH"]
     commands: list[list[str]] = []
 
     def execute(command: list[str], cwd: Path | None = None, accepted: tuple[int, ...] = (0,), timeout: float = 120) -> subprocess.CompletedProcess[bytes]:
@@ -1904,7 +1904,7 @@ def main() -> int:
     candidate_root = output / "candidate-root"
     candidate_root.mkdir(mode=0o700, exist_ok=True)
     _assert_owned_directory(candidate_root)
-    for sentinel in (candidate_root / "etc/open-trestle/operator.conf", candidate_root / "var/lib/open-trestle/operator.state"):
+    for sentinel in (candidate_root / "etc/da-yu/operator.conf", candidate_root / "var/lib/da-yu/operator.state"):
         sentinel.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         _assert_owned_directory(sentinel.parent)
         write(sentinel, b"operator-owned\n")
@@ -1915,9 +1915,9 @@ def main() -> int:
 
     if verified_manifest != candidate_manifest:
         raise RuntimeError("verified candidate manifest binding mismatch")
-    lifecycle = candidate_root / "usr/local/libexec/open-trestle/open-trestle-distribution.pyz"
-    trestle = candidate_root / "usr/local/bin/trestle"
-    trestled = candidate_root / "usr/local/bin/trestled"
+    lifecycle = candidate_root / "usr/local/libexec/da-yu/da-yu-distribution.pyz"
+    yu = candidate_root / "usr/local/bin/yu"
+    wenming = candidate_root / "usr/local/bin/wenming"
     install_attempted = False
     daemon_holder: list[subprocess.Popen[bytes] | None] = [None]
     port = 0
@@ -1933,10 +1933,10 @@ def main() -> int:
         verified = execute([str(lifecycle), "verify-installed", "--destdir", str(candidate_root)])
         write_artifact(artifacts / "candidate-verify-installed.txt", verified.stdout)
         execute([str(lifecycle), "smoke", "--destdir", str(candidate_root), "--output", str(artifacts / "candidate-smoke.json")])
-        if not trestle.is_file() or not trestled.is_file():
+        if not yu.is_file() or not wenming.is_file():
             raise RuntimeError("candidate did not install product binaries")
         execute(["git", "init", "--object-format=sha1", str(repository)])
-        execute(["git", "config", "user.name", "Open Trestle evaluator"], repository)
+        execute(["git", "config", "user.name", "Da Yu evaluator"], repository)
         execute(["git", "config", "user.email", "evaluator@example.invalid"], repository)
         (repository / "main.go").write_text("package main\n\nfunc main() {}\n")
         execute(["git", "add", "main.go"], repository)
@@ -1956,14 +1956,14 @@ def main() -> int:
         # no setup check; the model endpoint is a free loopback port, so its
         # local-model check finds no server and nothing receives a request.
         model_endpoint = f"http://127.0.0.1:{free_port()}/v1"
-        setup = execute([str(trestle), "setup", "bootstrap", "init", "--directory", str(setup_dir), "--tenant", "tenant-a", "--repository", "repository-a", "--recovery-owner", "platform-owner", "--checkout", str(repository), "--base", base, "--head", head, "--repository-authority", "local.test", "--repository-namespace", "team", "--repository-name", "repository", "--generation-endpoint", model_endpoint, "--generation-model", "generation-model", "--verification-endpoint", model_endpoint, "--verification-model", "verification-model", "--transport", "openai_chat_completions", "--context-tokens", "8192", "--output-tokens", "4096", "--declare-local-capabilities"], accepted=(3,))
+        setup = execute([str(yu), "setup", "bootstrap", "init", "--directory", str(setup_dir), "--tenant", "tenant-a", "--repository", "repository-a", "--recovery-owner", "platform-owner", "--checkout", str(repository), "--base", base, "--head", head, "--repository-authority", "local.test", "--repository-namespace", "team", "--repository-name", "repository", "--generation-endpoint", model_endpoint, "--generation-model", "generation-model", "--verification-endpoint", model_endpoint, "--verification-model", "verification-model", "--transport", "openai_chat_completions", "--context-tokens", "8192", "--output-tokens", "4096", "--declare-local-capabilities"], accepted=(3,))
         write_artifact(artifacts / "setup-bootstrap-init.json", setup.stdout)
         bootstrap_result = json.loads(setup.stdout)
         if bootstrap_result["status"] != "pending" or bootstrap_result["ready"] is not False:
             raise RuntimeError("bootstrap init must leave the setup pending")
         setup_root = bootstrap_result["plan_identity"]
         setup_path = setup_dir / "runs" / "setup" / "plan.json"
-        inspect = execute([str(trestle), "setup", "inspect", "--state", str(setup_path), "--expected-root-identity", setup_root])
+        inspect = execute([str(yu), "setup", "inspect", "--state", str(setup_path), "--expected-root-identity", setup_root])
         write_artifact(artifacts / "setup-plan.json", inspect.stdout)
         inspected_setup = json.loads(inspect.stdout)
         if inspected_setup["ready"] is not False or inspected_setup["status"] != "incomplete":
@@ -1979,7 +1979,7 @@ def main() -> int:
             root = artifacts / "daemon-console"
             root.mkdir(mode=0o700, exist_ok=True)
             phase_output = root / phase.replace("_", "-")
-            visual_env = {**env, "OPEN_TRESTLE_DAEMON_URL": url, "OPEN_TRESTLE_DAEMON_VISUAL_OUTPUT": str(phase_output), "OPEN_TRESTLE_TENANT": "tenant-a", "OPEN_TRESTLE_REPOSITORY": "repository-a", "OPEN_TRESTLE_RUN": run_id, "OPEN_TRESTLE_BROWSER_PHASE": phase}
+            visual_env = {**env, "DA_YU_DAEMON_URL": url, "DA_YU_DAEMON_VISUAL_OUTPUT": str(phase_output), "DA_YU_TENANT": "tenant-a", "DA_YU_REPOSITORY": "repository-a", "DA_YU_RUN": run_id, "DA_YU_BROWSER_PHASE": phase}
             commands.append(["node", str(browser_execution_script)])
             visual = run(["node", str(browser_execution_script)], visual_env, sandbox, timeout=120)
             if visual.stdout:
@@ -1994,13 +1994,13 @@ def main() -> int:
             return {**manifest, "receipt": str(receipt_path.relative_to(artifacts)), "receipt_sha256": sha256(receipt_path)}
 
         try:
-            daemon = start_daemon(trestled, daemon_args, env, artifacts / "trestled-first.log", url, sandbox)
+            daemon = start_daemon(wenming, daemon_args, env, artifacts / "wenming-first.log", url, sandbox)
             daemon_holder[0] = daemon
-            submit_args = [str(trestle), "local-git", "review", "--objects-root", str(objects), "--repository-authority", "local.test", "--repository-namespace", "team", "--repository-name", "repository", "--revision-algorithm", "sha1", "--base-revision-digest", base, "--head-revision-digest", head, "--tenant", "tenant-a", "--repository", "repository-a", "--run", "local-alpha", "--server", url]
+            submit_args = [str(yu), "local-git", "review", "--objects-root", str(objects), "--repository-authority", "local.test", "--repository-namespace", "team", "--repository-name", "repository", "--revision-algorithm", "sha1", "--base-revision-digest", base, "--head-revision-digest", head, "--tenant", "tenant-a", "--repository", "repository-a", "--run", "local-alpha", "--server", url]
             submitted = execute(submit_args)
             write_artifact(artifacts / "submission.json", submitted.stdout)
             run_id = json.loads(submitted.stdout)["review_run_id"]
-            status_args = [str(trestle), "runs", "status", "--tenant", "tenant-a", "--repository", "repository-a", "--run", run_id, "--server", url]
+            status_args = [str(yu), "runs", "status", "--tenant", "tenant-a", "--repository", "repository-a", "--run", run_id, "--server", url]
             deadline = time.monotonic() + 20
             while True:
                 remaining = deadline - time.monotonic()
@@ -2041,7 +2041,7 @@ def main() -> int:
             daemon_holder[0] = None
             prove_port_reusable(port)
             port_before_restart = True
-            daemon = start_daemon(trestled, daemon_args, env, artifacts / "trestled-restart.log", url, sandbox)
+            daemon = start_daemon(wenming, daemon_args, env, artifacts / "wenming-restart.log", url, sandbox)
             daemon_holder[0] = daemon
             status_after = execute(status_args)
             diagnostics_after = request(url + f"/api/v1/tenants/tenant-a/repositories/repository-a/runs/{run_id}/diagnostics", token)
@@ -2071,7 +2071,7 @@ def main() -> int:
             process_groups_quiescent = not daemon_errors
             if daemon_errors:
                 raise RuntimeError("daemon cleanup failed: " + "; ".join(daemon_errors))
-        binary_records = [{"name": "trestle", "path": str(trestle), "sha256": sha256(trestle)}, {"name": "trestled", "path": str(trestled), "sha256": sha256(trestled)}]
+        binary_records = [{"name": "yu", "path": str(yu), "sha256": sha256(yu)}, {"name": "wenming", "path": str(wenming), "sha256": sha256(wenming)}]
     finally:
         cleanup_errors: list[str] = []
         try:
@@ -2092,7 +2092,7 @@ def main() -> int:
                     write_artifact(artifacts / "candidate-uninstall.txt", uninstalled.stdout)
                 except Exception as error:
                     cleanup_errors.append(f"candidate uninstall: {error}")
-            sentinels = (candidate_root / "etc/open-trestle/operator.conf", candidate_root / "var/lib/open-trestle/operator.state")
+            sentinels = (candidate_root / "etc/da-yu/operator.conf", candidate_root / "var/lib/da-yu/operator.state")
 
             def exact_sentinel(path: Path) -> bool:
                 try:
@@ -2101,7 +2101,7 @@ def main() -> int:
                     return False
                 return stat.S_ISREG(information.st_mode) and stat.S_IMODE(information.st_mode) == 0o600 and path.read_bytes() == b"operator-owned\n"
 
-            if trestle.exists() or trestled.exists() or not all(exact_sentinel(path) for path in sentinels):
+            if yu.exists() or wenming.exists() or not all(exact_sentinel(path) for path in sentinels):
                 cleanup_errors.append("candidate cleanup did not preserve exact operator state or remove binaries")
         try:
             remove_private_tmp_alias(private_tmp_alias, private_tmp)
@@ -2132,7 +2132,7 @@ def main() -> int:
         assert browser_provenance is not None
         browser_record["provenance"] = browser_provenance
     receipt = {
-        "contract": "open-trestle/local-alpha-system-receipt",
+        "contract": "da-yu/local-alpha-system-receipt",
         "schema_version": 3,
         "source_revision": source_after.revision,
         "source_tree_identity": source_after.tree_identity,

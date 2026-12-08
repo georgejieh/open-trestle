@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:setup:command-result:v1",
-  "title": "Open Trestle setup command result v1",
+  "$id": "urn:da-yu:schema:setup:command-result:v1",
+  "title": "Da Yu setup command result v1",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -14,7 +14,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/setup-command-result"
+      "const": "da-yu/setup-command-result"
     },
     "schema_version": {
       "const": 1
@@ -27,7 +27,7 @@
       ]
     },
     "plan_identity": {
-      "$ref": "urn:open-trestle:schema:setup:plan:v1#/$defs/digest"
+      "$ref": "urn:da-yu:schema:setup:plan:v1#/$defs/digest"
     },
     "revision": {
       "type": "integer",

@@ -15,8 +15,8 @@ import (
 	"github.com/betterleaks/betterleaks/logging"
 	blregexp "github.com/betterleaks/betterleaks/regexp"
 	"github.com/betterleaks/betterleaks/sources"
-	"github.com/georgejieh/open-trestle/workers/secret-scanner/internal/protocol"
-	"github.com/georgejieh/open-trestle/workers/secret-scanner/internal/regexabi"
+	"github.com/georgejieh/da-yu/workers/secret-scanner/internal/protocol"
+	"github.com/georgejieh/da-yu/workers/secret-scanner/internal/regexabi"
 	"github.com/rs/zerolog"
 )
 

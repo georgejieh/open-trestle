@@ -13,13 +13,13 @@ import (
 	"sort"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/internal/secretscan"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/internal/secretscan"
 )
 
 // A finding discussion run rebuilds the review's context for its commits,
@@ -71,7 +71,7 @@ func NewRecordedCandidateHandler(store artifact.Store, clock artifact.Clock, fin
 		Contract string                 `json:"contract"`
 		Version  int                    `json:"version"`
 		Finding  review.RecordedFinding `json:"finding"`
-	}{"open-trestle/recorded-candidate-handler", 1, finding})
+	}{"da-yu/recorded-candidate-handler", 1, finding})
 	if err != nil {
 		return nil, ErrInvalidDiscussionHandler
 	}
@@ -150,8 +150,8 @@ func (h *RecordedCandidateHandler) Format(state fmt.State, verb rune) {
 }
 
 const (
-	recordedCandidateContract = "open-trestle/recorded-candidate"
-	discussionResultContract  = "open-trestle/finding-discussion-result"
+	recordedCandidateContract = "da-yu/recorded-candidate"
+	discussionResultContract  = "da-yu/finding-discussion-result"
 )
 
 type recordedCandidateWire struct {
@@ -260,7 +260,7 @@ func (h *DiscussionHandler) deriveIdentity() string {
 		HelperSHA256 string     `json:"helper_sha256"`
 		Finders      [][]string `json:"finders"`
 		Discussion   string     `json:"discussion"`
-	}{"open-trestle/finding-discussion-handler", 1, h.catalog.Identity(), h.authorizer.Identity(), h.sanitizerIdentity, h.expected.HelperSHA256, finders, h.discussion.Identity()})
+	}{"da-yu/finding-discussion-handler", 1, h.catalog.Identity(), h.authorizer.Identity(), h.sanitizerIdentity, h.expected.HelperSHA256, finders, h.discussion.Identity()})
 	if err != nil || h.discussion.Identity() == "" {
 		return ""
 	}

@@ -15,10 +15,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/secretscan"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/secretscan"
 )
 
 type sanitizedEgressFixture struct {
@@ -154,7 +154,7 @@ func sanitizedFixture(t *testing.T) sanitizedEgressFixture {
 }
 
 func TestSanitizationPolicyIdentityMatchesFrozenCanonicalPreimage(t *testing.T) {
-	preimage := []byte(`{"contract":"open-trestle/sanitized-egress-policy","schema_version":1,"field_mapping_version":1,"mask_byte":42,"preserved_bytes":[10,13],"merge_touching_spans":true,"require_residual_scan":true}`)
+	preimage := []byte(`{"contract":"da-yu/sanitized-egress-policy","schema_version":1,"field_mapping_version":1,"mask_byte":42,"preserved_bytes":[10,13],"merge_touching_spans":true,"require_residual_scan":true}`)
 	digest := sha256.Sum256(preimage)
 	if got := hex.EncodeToString(digest[:]); got != SanitizationPolicyIdentity {
 		t.Fatalf("policy identity=%s", got)
@@ -472,8 +472,8 @@ func TestSanitizedEgressSchemasMatchCanonicalRecords(t *testing.T) {
 		encoded  []byte
 		contract string
 	}{
-		{"sanitized-model-request-v1.schema.json", mustEncodeSanitizedRequest(t, f.request), "open-trestle/sanitized-model-request"},
-		{"sanitized-egress-receipt-v1.schema.json", mustEncodeSanitizedReceipt(t, f.receipt), "open-trestle/sanitized-egress-receipt"},
+		{"sanitized-model-request-v1.schema.json", mustEncodeSanitizedRequest(t, f.request), "da-yu/sanitized-model-request"},
+		{"sanitized-egress-receipt-v1.schema.json", mustEncodeSanitizedReceipt(t, f.receipt), "da-yu/sanitized-egress-receipt"},
 	}
 	for _, test := range cases {
 		t.Run(test.path, func(t *testing.T) {

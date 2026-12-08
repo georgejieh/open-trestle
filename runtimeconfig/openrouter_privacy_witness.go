@@ -12,8 +12,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 const openRouterRetentionContract = "openrouter_zdr_with_documented_exceptions"
@@ -168,7 +168,7 @@ func (a openRouterPrivacyAccount) identity() string {
 		Contract string                   `json:"contract"`
 		Version  int                      `json:"version"`
 		Account  openRouterPrivacyAccount `json:"account"`
-	}{"open-trestle/openrouter-account-policy", 2, a})
+	}{"da-yu/openrouter-account-policy", 2, a})
 	if err != nil {
 		return ""
 	}
@@ -177,7 +177,7 @@ func (a openRouterPrivacyAccount) identity() string {
 }
 
 func (w openRouterPrivacyWitness) valid() bool {
-	if w.Contract != "open-trestle/openrouter-privacy-witness" || w.SchemaVersion != 2 || w.Endpoint != "https://openrouter.ai/api/v1" || w.RequestProfile != OpenRouterZDRChatProfile || w.Protocol != "openai_chat_completions" || w.CredentialMode != "bearer" || !validBrokeredSlug(w.ProviderSlug) || w.ProviderSlugScope != "all_slug_matches" || w.Upstream.RetentionContract != openRouterRetentionContract || w.Broker.RetentionContract != openRouterRetentionContract || w.AcceptedRetentionContract != openRouterRetentionContract || w.Upstream.Training != "disabled" || !w.Account.valid() || w.BYOK != "excluded" || w.PrivateEndpoints != "excluded" || w.Tools != "excluded" || w.Plugins != "excluded" {
+	if w.Contract != "da-yu/openrouter-privacy-witness" || w.SchemaVersion != 2 || w.Endpoint != "https://openrouter.ai/api/v1" || w.RequestProfile != OpenRouterZDRChatProfile || w.Protocol != "openai_chat_completions" || w.CredentialMode != "bearer" || !validBrokeredSlug(w.ProviderSlug) || w.ProviderSlugScope != "all_slug_matches" || w.Upstream.RetentionContract != openRouterRetentionContract || w.Broker.RetentionContract != openRouterRetentionContract || w.AcceptedRetentionContract != openRouterRetentionContract || w.Upstream.Training != "disabled" || !w.Account.valid() || w.BYOK != "excluded" || w.PrivateEndpoints != "excluded" || w.Tools != "excluded" || w.Plugins != "excluded" {
 		return false
 	}
 	if _, err := audit.NewReviewScope(w.TenantID, w.RepositoryID, "profile-validation"); err != nil {

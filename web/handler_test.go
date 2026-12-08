@@ -16,7 +16,7 @@ import (
 
 func TestHandlerServesConsoleWithBrowserSecurityBoundary(t *testing.T) {
 	handler := NewHandler()
-	request := httptest.NewRequest(http.MethodGet, "https://trestle.test/console/", nil)
+	request := httptest.NewRequest(http.MethodGet, "https://yu.test/console/", nil)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 	result := response.Result()
@@ -28,7 +28,7 @@ func TestHandlerServesConsoleWithBrowserSecurityBoundary(t *testing.T) {
 func TestHandlerServesRecoverableConsoleNotFoundPage(t *testing.T) {
 	for _, method := range []string{http.MethodGet, http.MethodHead} {
 		response := httptest.NewRecorder()
-		NewHandler().ServeHTTP(response, httptest.NewRequest(method, "https://trestle.test/console/missing", nil))
+		NewHandler().ServeHTTP(response, httptest.NewRequest(method, "https://yu.test/console/missing", nil))
 		body := response.Body.String()
 		if response.Code != http.StatusNotFound || !strings.Contains(response.Header().Get("Content-Type"), "text/html") || response.Header().Get("Cache-Control") != "no-store" {
 			t.Fatalf("%s response=(%d,%q,%q)", method, response.Code, response.Header(), body)
@@ -41,7 +41,7 @@ func TestHandlerServesRecoverableConsoleNotFoundPage(t *testing.T) {
 		}
 	}
 	stylesheet := httptest.NewRecorder()
-	NewHandler().ServeHTTP(stylesheet, httptest.NewRequest(http.MethodGet, "https://trestle.test/console/not-found.css", nil))
+	NewHandler().ServeHTTP(stylesheet, httptest.NewRequest(http.MethodGet, "https://yu.test/console/not-found.css", nil))
 	if stylesheet.Code != http.StatusOK || !strings.Contains(stylesheet.Header().Get("Content-Type"), "text/css") || !strings.Contains(stylesheet.Body.String(), ".not-found") {
 		t.Fatalf("stylesheet=(%d,%q,%q)", stylesheet.Code, stylesheet.Header(), stylesheet.Body.String())
 	}
@@ -54,7 +54,7 @@ func TestHandlerRestrictsMethodsQueriesAndUnknownAssets(t *testing.T) {
 		status       int
 	}{{http.MethodPost, "/console/", http.StatusMethodNotAllowed}, {http.MethodGet, "/console/?token=secret", http.StatusBadRequest}, {http.MethodGet, "/console/assets/missing.js", http.StatusNotFound}, {http.MethodGet, "/console/assets/../index.html", http.StatusBadRequest}, {http.MethodGet, "/other", http.StatusNotFound}} {
 		response := httptest.NewRecorder()
-		handler.ServeHTTP(response, httptest.NewRequest(tc.method, "https://trestle.test"+tc.path, nil))
+		handler.ServeHTTP(response, httptest.NewRequest(tc.method, "https://yu.test"+tc.path, nil))
 		if response.Code != tc.status {
 			t.Errorf("%s %s=%d", tc.method, tc.path, response.Code)
 		}
@@ -65,7 +65,7 @@ func TestHandlerRestrictsMethodsQueriesAndUnknownAssets(t *testing.T) {
 }
 func TestHandlerRedirectsCanonicalConsolePath(t *testing.T) {
 	response := httptest.NewRecorder()
-	NewHandler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "https://trestle.test/console", nil))
+	NewHandler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "https://yu.test/console", nil))
 	if response.Code != http.StatusPermanentRedirect || response.Header().Get("Location") != "/console/" {
 		t.Fatalf("response=(%d,%q)", response.Code, response.Header().Get("Location"))
 	}
@@ -78,7 +78,7 @@ func TestHandlerServesHashedAssetsAsImmutable(t *testing.T) {
 	}
 	for _, match := range matches {
 		response := httptest.NewRecorder()
-		NewHandler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "https://trestle.test/console/assets/"+filepath.Base(match), nil))
+		NewHandler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "https://yu.test/console/assets/"+filepath.Base(match), nil))
 		if response.Code != http.StatusOK || response.Header().Get("Cache-Control") != "public, max-age=31536000, immutable" || !strings.Contains(response.Header().Get("Content-Type"), "javascript") {
 			t.Fatalf("response=(%d,%q,%q)", response.Code, response.Header(), response.Body.String())
 		}
@@ -100,7 +100,7 @@ func TestHandlerRejectsNonDistributionArtifactsEvenWhenPresent(t *testing.T) {
 	for name := range filesystem {
 		for _, method := range []string{http.MethodGet, http.MethodHead} {
 			response := httptest.NewRecorder()
-			handler.ServeHTTP(response, httptest.NewRequest(method, "https://trestle.test/console/"+name, nil))
+			handler.ServeHTTP(response, httptest.NewRequest(method, "https://yu.test/console/"+name, nil))
 			if response.Code != http.StatusNotFound || response.Header().Get("Cache-Control") != "no-store" {
 				t.Errorf("%s %s=(%d,%q)", method, name, response.Code, response.Header())
 			}
@@ -118,7 +118,7 @@ func TestHandlerServesOnlyRegularHashedAssetNames(t *testing.T) {
 	for name := range filesystem {
 		for _, method := range []string{http.MethodGet, http.MethodHead} {
 			response := httptest.NewRecorder()
-			handler.ServeHTTP(response, httptest.NewRequest(method, "https://trestle.test/console/"+name, nil))
+			handler.ServeHTTP(response, httptest.NewRequest(method, "https://yu.test/console/"+name, nil))
 			if response.Code != http.StatusOK {
 				t.Errorf("%s %s=%d", method, name, response.Code)
 			}
@@ -152,7 +152,7 @@ func TestHandlerServesExactDistributionBytes(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			for _, method := range []string{http.MethodGet, http.MethodHead} {
 				response := httptest.NewRecorder()
-				NewHandler().ServeHTTP(response, httptest.NewRequest(method, "https://trestle.test"+url, nil))
+				NewHandler().ServeHTTP(response, httptest.NewRequest(method, "https://yu.test"+url, nil))
 				if response.Code != status || response.Header().Get("Content-Length") != strconv.Itoa(len(content)) {
 					t.Fatalf("%s %s=(%d,%q), want status %d and length %d", method, url, response.Code, response.Header(), status, len(content))
 				}

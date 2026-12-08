@@ -122,7 +122,7 @@ export function SetupScreen({
 // withoutInit is rows without the command that the setup button stands for.
 export function withoutInit(rows: Row[]): Row[] {
   return rows.map((row) =>
-    row.next?.includes("trestle init") ? { ...row, next: undefined } : row,
+    row.next?.includes("yu init") ? { ...row, next: undefined } : row,
   );
 }
 
@@ -131,7 +131,7 @@ function TerminalAlternative() {
   return (
     <div className="setup-terminal">
       <p className="caption">Or run this in a terminal:</p>
-      <Command command="trestle init" />
+      <Command command="yu init" />
     </div>
   );
 }
@@ -517,7 +517,7 @@ const heads = [
   ["Should reviews run this repository's tests?", ""],
   [
     "Review and save",
-    "Check the settings below before you save. Open Trestle cannot verify the statements you confirm here.",
+    "Check the settings below before you save. Da Yu cannot verify the statements you confirm here.",
   ],
 ] as const;
 
@@ -648,7 +648,7 @@ function ProviderStep({
       {(state.routes ?? []).length > 0 && (
         <fieldset className="card setup-group">
           <legend className="headline">
-            How should Open Trestle reach Ollama Cloud?
+            How should Da Yu reach Ollama Cloud?
           </legend>
           <div className="options">
             {state.routes?.map((route) => (

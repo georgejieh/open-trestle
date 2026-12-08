@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 // Model-written checks are tests the checker wrote for its verified findings
@@ -49,7 +49,7 @@ type ModelWrittenCheck struct {
 	Tests           []string `json:"tests"`
 }
 
-var modelCheckName = regexp.MustCompile(`^(trestle_check_[1-9][0-9]*_test\.go|test_trestle_check_[1-9][0-9]*\.py)$`)
+var modelCheckName = regexp.MustCompile(`^(yu_check_[1-9][0-9]*_test\.go|test_yu_check_[1-9][0-9]*\.py)$`)
 
 // NewModelWrittenChecks bounds the kept checks for a result: at most 16 test
 // IDs each, shown as the walkthrough shows repository text. A check whose

@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/diagnostics"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/diagnostics"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 func TestReadingOrder(t *testing.T) {

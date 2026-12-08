@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:diagnostics:set:v8",
-  "title": "Open Trestle verified diagnostic set v8",
+  "$id": "urn:da-yu:schema:diagnostics:set:v8",
+  "title": "Da Yu verified diagnostic set v8",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -21,7 +21,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/review-diagnostic-set"
+      "const": "da-yu/review-diagnostic-set"
     },
     "schema_version": {
       "const": 8

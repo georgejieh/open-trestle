@@ -14,13 +14,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/memory"
-	"github.com/georgejieh/open-trestle/internal/policy"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/memory"
+	"github.com/georgejieh/da-yu/internal/policy"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 func v4Check(t *testing.T, err error) {
@@ -261,7 +261,7 @@ func TestInvestigationContextCurrentControlAndCanonicalV4Contract(t *testing.T) 
 	if wire.Version != 8 || wire.Instructions != nil || wire.IdentityBind != modelInstructionsIdentity(investigationContract) || wire.Tools != "host_admitted_snapshot_read_v1" || wire.Investigation.Mode != "fixed_generation_route_v1" || wire.Investigation.Memory != "empty_not_ingested" || wire.Investigation.Head != f.binding.HeadSnapshotIdentity {
 		t.Fatal("explicit v4 profile or claimed fixed head changed")
 	}
-	if !bytes.Equal(wire.Schema, InvestigationOutputSchema()) || wire.SchemaID != v4Hash(wire.Schema) || wire.SchemaID != "77367fd94611f87d36e4490729096db927b8d27b9d687a4b6ab515db70e2bbc4" || v4Hash([]byte(InvestigationInstructions())) != "990e881d4038ea3c222c4c0aed5b6dad7dbff547faa5f30ff067b3ac18072c8c" || bytes.Contains(request.Payload(), []byte("Return only one JSON object")) {
+	if !bytes.Equal(wire.Schema, InvestigationOutputSchema()) || wire.SchemaID != v4Hash(wire.Schema) || wire.SchemaID != "a7a7831b999d528947441ed05fc0abc359d62471e20c2f36371de9e7ddd5e3c3" || v4Hash([]byte(InvestigationInstructions())) != "990e881d4038ea3c222c4c0aed5b6dad7dbff547faa5f30ff067b3ac18072c8c" || bytes.Contains(request.Payload(), []byte("Return only one JSON object")) {
 		t.Fatal("readable proposed host schema/instructions are not exact canonical assets")
 	}
 	copy := InvestigationOutputSchema()
@@ -734,7 +734,7 @@ func TestInvestigationContextBindingExactNonCircularIdentityPreimage(t *testing.
 			zones = append(zones, z.String())
 		}
 	}
-	preimage := []any{"open-trestle/investigation-session", 2, investigationOmittedWires(o.OmittedSources), o.OmittedSourcesNotListed, "fixed_generation_route_v1", o.HostSessionIdentity, o.Scope.Identity(), o.Policy.Identity(), o.HeadSnapshotArtifactIdentity, o.HeadSnapshotIdentity, o.HeadManifestIdentity, o.HeadRevisionIdentity, o.InitialContext.Identity(), o.InitialSnapshot.Identity(), o.Deadline.UnixMilli(), o.Routing.CatalogIdentity, o.Routing.RegistryRevision, o.Routing.PerformanceRevision, descriptor(o.Routing.Generation), vd, pd, o.Routing.VerificationRanking.Identity(), o.Routing.Independence.Identity(), o.Routing.Requirements.MinContextTokens(), o.Routing.Requirements.MinOutputTokens(), features, string(o.Routing.Constraints.Classification()), zones, o.Routing.Constraints.ContentLoggingAllowed(), o.Routing.Budget.EstimatedInputTokens(), o.Routing.Budget.MaxOutputTokens(), o.Routing.Budget.MaxCostMicroUSD()}
+	preimage := []any{"da-yu/investigation-session", 2, investigationOmittedWires(o.OmittedSources), o.OmittedSourcesNotListed, "fixed_generation_route_v1", o.HostSessionIdentity, o.Scope.Identity(), o.Policy.Identity(), o.HeadSnapshotArtifactIdentity, o.HeadSnapshotIdentity, o.HeadManifestIdentity, o.HeadRevisionIdentity, o.InitialContext.Identity(), o.InitialSnapshot.Identity(), o.Deadline.UnixMilli(), o.Routing.CatalogIdentity, o.Routing.RegistryRevision, o.Routing.PerformanceRevision, descriptor(o.Routing.Generation), vd, pd, o.Routing.VerificationRanking.Identity(), o.Routing.Independence.Identity(), o.Routing.Requirements.MinContextTokens(), o.Routing.Requirements.MinOutputTokens(), features, string(o.Routing.Constraints.Classification()), zones, o.Routing.Constraints.ContentLoggingAllowed(), o.Routing.Budget.EstimatedInputTokens(), o.Routing.Budget.MaxOutputTokens(), o.Routing.Budget.MaxCostMicroUSD()}
 	if binding.Identity() != v4Hash(v4JSON(t, preimage)) {
 		t.Fatal("session identity omitted raw inputs or included future route/turn/result authority")
 	}

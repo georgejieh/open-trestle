@@ -10,11 +10,11 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 // ErrInvalidGenerationRejection identifies incomplete or cross-wired rejection evidence.
@@ -42,7 +42,7 @@ func (r GenerationRejection) Validate() error {
 	return nil
 }
 func (r GenerationRejection) deriveIdentity() string {
-	encoded, err := json.Marshal([]any{"open-trestle/model-generation-rejection", 1, r.inputArtifactIdentity, r.contextArtifactIdentity, r.contextIdentity, r.handlerIdentity, r.attempt.Identity(), "candidate_document_shape"})
+	encoded, err := json.Marshal([]any{"da-yu/model-generation-rejection", 1, r.inputArtifactIdentity, r.contextArtifactIdentity, r.contextIdentity, r.handlerIdentity, r.attempt.Identity(), "candidate_document_shape"})
 	if err != nil {
 		return ""
 	}
@@ -70,7 +70,7 @@ func encodeGenerationRejection(r GenerationRejection) ([]byte, error) {
 	if err != nil {
 		return nil, ErrInvalidGenerationRejection
 	}
-	encoded, err := json.Marshal(generationRejectionWire{"open-trestle/model-generation-rejection", 1, r.Identity(), r.inputArtifactIdentity, r.contextArtifactIdentity, r.contextIdentity, r.handlerIdentity, "candidate_document_shape", attempt})
+	encoded, err := json.Marshal(generationRejectionWire{"da-yu/model-generation-rejection", 1, r.Identity(), r.inputArtifactIdentity, r.contextArtifactIdentity, r.contextIdentity, r.handlerIdentity, "candidate_document_shape", attempt})
 	if err != nil || len(encoded) > maximumGenerationInputBytes {
 		return nil, ErrInvalidGenerationRejection
 	}
@@ -107,7 +107,7 @@ func ParseGenerationRejectionArtifact(value, inputArtifact, contextArtifact arti
 	var wire generationRejectionWire
 	decoder := json.NewDecoder(bytes.NewReader(payload))
 	decoder.DisallowUnknownFields()
-	if decoder.Decode(&wire) != nil || wire.Contract != "open-trestle/model-generation-rejection" || wire.SchemaVersion != 1 || wire.FailureClass != "candidate_document_shape" || wire.InputArtifactIdentity != inputArtifact.Identity() || wire.ContextArtifactIdentity != contextArtifact.Identity() || wire.ContextIdentity != input.ContextIdentity() {
+	if decoder.Decode(&wire) != nil || wire.Contract != "da-yu/model-generation-rejection" || wire.SchemaVersion != 1 || wire.FailureClass != "candidate_document_shape" || wire.InputArtifactIdentity != inputArtifact.Identity() || wire.ContextArtifactIdentity != contextArtifact.Identity() || wire.ContextIdentity != input.ContextIdentity() {
 		return fail()
 	}
 	attempt, err := gateway.ParseCompletedRouteAttemptRecord(wire.Attempt)

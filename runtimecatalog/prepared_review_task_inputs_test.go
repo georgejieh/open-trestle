@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/controlplane"
+	"github.com/georgejieh/da-yu/controlplane"
 )
 
 func taskInputRecipePrepared(t *testing.T, deterministic bool) PreparedReviewRun {
@@ -81,7 +81,7 @@ func TestPreparedReviewPlanTaskInputsFullAndDeterministic(t *testing.T) {
 				dependency, _ := plan.Task(key)
 				deps = append(deps, dependency.Identity())
 			}
-			want := preparedDigest([]any{"open-trestle/prepared-review-task-input", 1, plan.RequestIdentity(), task.Kind().String(), deps})
+			want := preparedDigest([]any{"da-yu/prepared-review-task-input", 1, plan.RequestIdentity(), task.Kind().String(), deps})
 			if task.InputIdentity() != want {
 				t.Fatal("builder recipe changed", task.Key())
 			}

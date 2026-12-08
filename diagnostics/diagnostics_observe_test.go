@@ -9,7 +9,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/da-yu/audit"
 )
 
 // observerSetFixture builds a private store root, a scope and one valid diagnostic

@@ -7,7 +7,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/georgejieh/open-trestle/internal/varcodec"
+	"github.com/georgejieh/da-yu/internal/varcodec"
 )
 
 // A segment file holds blob records, written once and never changed:

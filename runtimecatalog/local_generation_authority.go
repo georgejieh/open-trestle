@@ -9,12 +9,12 @@ import (
 	"reflect"
 	"time"
 
-	"github.com/georgejieh/open-trestle/adapters/providers/openai"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/runtimeconfig"
+	"github.com/georgejieh/da-yu/adapters/providers/openai"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/runtimeconfig"
 )
 
 var ErrInvalidLocalGenerationRoutePair = errors.New("invalid local generation route pair")
@@ -64,7 +64,7 @@ func localPairIdentity(p LocalGenerationRoutePair) string {
 		RegistryRevision, PerformanceRevision                                 uint64
 		GenerationRoute, VerificationRoute                                    route
 		LocalOnly, LoggingDisabled                                            bool
-	}{"open-trestle/local-generation-route-pair", 1, p.policyIdentity, p.inventoryIdentity, p.generationRecordIdentity, p.verificationRecordIdentity, p.independence.Identity(), p.registryRevision, p.performanceRevision, ref(p.generationRoute), ref(p.verificationRoute), true, true})
+	}{"da-yu/local-generation-route-pair", 1, p.policyIdentity, p.inventoryIdentity, p.generationRecordIdentity, p.verificationRecordIdentity, p.independence.Identity(), p.registryRevision, p.performanceRevision, ref(p.generationRoute), ref(p.verificationRoute), true, true})
 	sum := sha256.Sum256(payload)
 	return hex.EncodeToString(sum[:])
 }

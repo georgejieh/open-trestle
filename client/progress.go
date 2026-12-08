@@ -12,8 +12,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
 )
 
 // RunProgress binds read-only coverage to one canonical receipt revision.
@@ -84,13 +84,13 @@ func (c *Client) GetRunProgress(ctx context.Context, scope audit.ReviewScope) (R
 	}
 	request.Header.Set("Accept", "application/json")
 	request.Header.Set("Authorization", "Bearer "+c.credential)
-	request.Header.Set("User-Agent", "open-trestle-client/1")
+	request.Header.Set("User-Agent", "da-yu-client/1")
 	response, err := c.httpClient.Do(request)
 	if err != nil {
 		if errors.Is(err, ErrRedirectRejected) {
 			return RunProgress{}, ErrRedirectRejected
 		}
-		return RunProgress{}, fmt.Errorf("Open Trestle API request: %w", err)
+		return RunProgress{}, fmt.Errorf("Da Yu API request: %w", err)
 	}
 	defer response.Body.Close()
 	encoded, tooLarge, err := readClientBody(response.Body)
@@ -120,7 +120,7 @@ func parseRunProgress(encoded []byte, scope audit.ReviewScope) (RunProgress, err
 	}
 	decoder := json.NewDecoder(bytes.NewReader(encoded))
 	decoder.DisallowUnknownFields()
-	if decoder.Decode(&envelope) != nil || decoder.Decode(&struct{}{}) != io.EOF || envelope.Contract != "open-trestle/run-progress-response" || envelope.SchemaVersion != 1 || !validResponseValue(envelope.RequestID, 128) {
+	if decoder.Decode(&envelope) != nil || decoder.Decode(&struct{}{}) != io.EOF || envelope.Contract != "da-yu/run-progress-response" || envelope.SchemaVersion != 1 || !validResponseValue(envelope.RequestID, 128) {
 		return RunProgress{}, ErrInvalidResponse
 	}
 	receipt, err := controlplane.ParseReviewRunReceipt(envelope.Run)

@@ -3,7 +3,7 @@ package localreview
 import "strings"
 
 // ReviewConfigPath is where a repository keeps its review config.
-const ReviewConfigPath = ".trestle/config.yaml"
+const ReviewConfigPath = ".da-yu/config.yaml"
 
 // ReviewConfig records how a review used the repository's config file. A
 // result carries it only when the review ignored the file or the reviewed

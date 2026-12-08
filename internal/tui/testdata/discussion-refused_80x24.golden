@@ -1,4 +1,4 @@
- ◆ Open Trestle  Discussion                                   review of 2222222
+ ◆ Da Yu  Discussion                                          review of 2222222
  ╭─ Finding 1 ────────────────────────────────────────────────────────────────╮
  │ HIGH  Division by zero                                                     │
  │ calc/calc.go:4                                                             │
@@ -7,7 +7,7 @@
  │ ✗ review 20261127T091200Z-222222222222 does not say which model proposed   │
  │   this finding. Nothing was sent; run the review again to discuss its      │
  │   findings.                                                                │
- │   → trestle review                                                         │
+ │   → yu review                                                              │
  │                                                                            │
  │                                                                            │
  │                                                                            │

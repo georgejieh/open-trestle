@@ -8,14 +8,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 // Golden identities. A change here means a profile, skill, scoring row, or
 // catalog contract changed; bump CatalogVersion or the profile version and
 // update these deliberately.
 const (
-	goldenCatalogIdentity = "e4336fdaff34f85cabed98e0ddfc35158d67b8faa16c00c1999a3a65fdbc33c6"
+	goldenCatalogIdentity = "dccdf45d33eb7080320ca8ad90ff132466cc01a5e2deb7e33fde10311429f629"
 )
 
 func TestProfileDefaultCatalogValidatesAllNineProfiles(t *testing.T) {

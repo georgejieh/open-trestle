@@ -1,4 +1,4 @@
- ◆ Open Trestle  Findings                 2 confirmed  1111111 → 2222222  $0.41
+ ◆ Da Yu  Findings                        2 confirmed  1111111 → 2222222  $0.41
  ╭─ Findings by rank ─────────────────────────────────────────────────────────╮
  │   HIGH      Division by zero                                calc/calc.go:4 │
  │ ▌ MEDIUM    Old guard removed                     calc/old.go:9 · advisory │
@@ -11,8 +11,8 @@
  │                                                                            │
  │ ! The code cannot be shown: not in that commit                             │
  │                                                                            │
- │ Check the fix against the source before you apply it. Open Trestle never   │
- │ edits your files.                                                          │
+ │ Check the fix against the source before you apply it. Da Yu never edits    │
+ │ your files.                                                                │
  │                                                                            │
  │ Tests that passed on base and fail on head                                 │
  │ ✗ calc.TestDivide                                                          │

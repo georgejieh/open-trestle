@@ -153,7 +153,7 @@ func permissionBrokerNewFixture(t *testing.T, key *permissionBrokerKey, options 
 		defer f.mu.Unlock()
 		f.keyReads++
 		f.events = append(f.events, "key")
-		if environment != "OPEN_TRESTLE_GITHUB_APP_PRIVATE_KEY" || f.keyReads != 1 {
+		if environment != "DA_YU_GITHUB_APP_PRIVATE_KEY" || f.keyReads != 1 {
 			f.failures = append(f.failures, "unexpected key read")
 			return ""
 		}
@@ -232,7 +232,7 @@ func (f *permissionBrokerFixture) permissionBrokerServeHTTP(w http.ResponseWrite
 	if r.URL.Path == f.options.basePath+"/user/installations" {
 		page := f.userGETs + 1
 		query := r.URL.Query()
-		if r.Method != http.MethodGet || r.Header.Get("Authorization") != "Bearer github-token" || r.Header.Get("User-Agent") != "open-trestle/setup-permission-inspector" || len(query) != 2 || !reflect.DeepEqual(query["per_page"], []string{"100"}) || !reflect.DeepEqual(query["page"], []string{strconv.Itoa(page)}) || page > len(f.options.pages) || f.keyReads != 0 || f.appGETs != 0 || f.posts != 0 {
+		if r.Method != http.MethodGet || r.Header.Get("Authorization") != "Bearer github-token" || r.Header.Get("User-Agent") != "da-yu/setup-permission-inspector" || len(query) != 2 || !reflect.DeepEqual(query["per_page"], []string{"100"}) || !reflect.DeepEqual(query["page"], []string{strconv.Itoa(page)}) || page > len(f.options.pages) || f.keyReads != 0 || f.appGETs != 0 || f.posts != 0 {
 			reject("user request authority, page or order mismatch")
 			return
 		}
@@ -251,7 +251,7 @@ func (f *permissionBrokerFixture) permissionBrokerServeHTTP(w http.ResponseWrite
 		_, _ = io.WriteString(w, f.options.pages[page-1])
 		return
 	}
-	if fixtureAppJWTError(r, &f.key.key.PublicKey, 7, f.at) != nil || r.URL.RawQuery != "" || r.Header.Get("User-Agent") != "open-trestle/github-installation-broker" {
+	if fixtureAppJWTError(r, &f.key.key.PublicKey, 7, f.at) != nil || r.URL.RawQuery != "" || r.Header.Get("User-Agent") != "da-yu/github-installation-broker" {
 		reject("issuer JWT, query or user agent mismatch")
 		return
 	}

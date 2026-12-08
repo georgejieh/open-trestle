@@ -6,7 +6,7 @@ import (
 	"sort"
 	"sync"
 
-	"github.com/georgejieh/open-trestle/agentprofile"
+	"github.com/georgejieh/da-yu/agentprofile"
 )
 
 // ErrInvalidContextSpecialist identifies an unknown, non-model, or altered specialist profile.
@@ -133,7 +133,7 @@ func RecordedContextSpecialist(payload []byte) (ContextSpecialist, bool, error) 
 		return ContextSpecialist{}, false, ErrInvalidContextPacketRequest
 	}
 	wire, err := decodeGenerationContextWire(payload)
-	if err != nil || wire.Contract != "open-trestle/review-context-packet" || !validGenerationContextSpecialist(wire) ||
+	if err != nil || wire.Contract != "da-yu/review-context-packet" || !validGenerationContextSpecialist(wire) ||
 		!validModelOutputContract(wire.SchemaVersion, wire.Instructions, wire.InstructionsIdentity, wire.OutputSchema, false) ||
 		wire.OutputSchemaIdentity != ModelCandidateBatchSchemaIdentity {
 		return ContextSpecialist{}, false, ErrInvalidContextPacketRequest

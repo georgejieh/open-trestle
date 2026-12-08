@@ -18,7 +18,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/internal/checksandbox"
+	"github.com/georgejieh/da-yu/internal/checksandbox"
 )
 
 // Model-written checks are test files a verifier wrote for its verified
@@ -269,7 +269,7 @@ func authoredCheck(head string, n int, authored Authored) (Check, string, error)
 	}
 	switch authored.Framework {
 	case "go_test":
-		name := path.Join(dir, fmt.Sprintf("trestle_check_%d_test.go", n))
+		name := path.Join(dir, fmt.Sprintf("yu_check_%d_test.go", n))
 		module, found := goModuleFolder(head, dir)
 		if !found {
 			return Check{}, "", errors.New("its folder is in no Go module")
@@ -283,7 +283,7 @@ func authoredCheck(head string, n int, authored Authored) (Check, string, error)
 		vendored := isFile(filepath.Join(head, filepath.FromSlash(module), "vendor", "modules.txt"))
 		return Check{Name: "go test " + pattern, Stack: "go", Tool: "go", Dir: module, Args: args, Packages: []string{pattern}, Vendored: vendored, Format: FormatGoJSON}, name, nil
 	case "pytest", "unittest":
-		name := path.Join(dir, fmt.Sprintf("test_trestle_check_%d.py", n))
+		name := path.Join(dir, fmt.Sprintf("test_yu_check_%d.py", n))
 		if word := deniedPython.FindString(authored.Content); word != "" {
 			return Check{}, "", fmt.Errorf("it uses %s", word)
 		}

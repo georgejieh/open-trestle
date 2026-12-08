@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 703" role="img" aria-labelledby="t d">
 <title id="t">A review in a terminal</title>
-<desc id="d">Abridged output of trestle review on a change with a seeded defect: the stages it ran, two tests that regressed in the repository's own checks, and one confirmed finding with its file, line and suggested fix.</desc>
+<desc id="d">Abridged output of yu review on a change with a seeded defect: the stages it ran, two tests that regressed in the repository's own checks, and one confirmed finding with its file, line and suggested fix.</desc>
 <rect width="880" height="703" rx="14" fill="#1b2a30"/>
 <path d="M0 36h880" stroke="#2d454d"/>
 <circle cx="22" cy="18" r="6" fill="#496069"/><circle cx="42" cy="18" r="6" fill="#496069"/><circle cx="62" cy="18" r="6" fill="#496069"/>
-<text x="440.0" y="23" text-anchor="middle" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12.5" fill="#8fa3a8">trestle review</text>
+<text x="440.0" y="23" text-anchor="middle" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12.5" fill="#8fa3a8">yu review</text>
 <g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,Liberation Mono,monospace" font-size="13">
-<text x="24" y="58"><tspan fill="#8fa3a8">$ </tspan><tspan fill="#e8ece8">trestle review</tspan></text>
+<text x="24" y="58"><tspan fill="#8fa3a8">$ </tspan><tspan fill="#e8ece8">yu review</tspan></text>
 <text x="24" y="77"><tspan fill="#7fc7a6">✓</tspan><tspan fill="#e8ece8"> Indexing the repository · 0s</tspan></text>
 <text x="24" y="96"><tspan fill="#7fc7a6">✓</tspan><tspan fill="#e8ece8"> Repository checks · 2m 11s</tspan></text>
 <text x="24" y="115"><tspan fill="#e8ece8">ran 2 of 2 checks in the sandbox: 2 regressions, 0 flaky dropped</tspan></text>
@@ -34,5 +34,5 @@
 <text x="24" y="590"><tspan fill="#e8ece8">     exceeds the limit.</tspan></text>
 <text x="24" y="628"><tspan fill="#e8ece8">  Checked:  secret scan clean · checker confirmed 1 of 1</tspan></text>
 <text x="24" y="647"><tspan fill="#e8ece8">            candidate</tspan></text>
-<text x="24" y="666"><tspan fill="#8fa3a8">  Not a complete audit. Details: trestle review --verbose</tspan></text>
+<text x="24" y="666"><tspan fill="#8fa3a8">  Not a complete audit. Details: yu review --verbose</tspan></text>
 </g></svg>

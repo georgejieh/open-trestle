@@ -144,7 +144,7 @@ func deriveRouteRegistryRecordIdentity(revision uint64, candidate RouteCandidate
 		Status                 string   `json:"status"`
 		EvidenceManifestDigest string   `json:"evidence_manifest_digest"`
 	}{
-		Contract:               "open-trestle/route-registry-record",
+		Contract:               "da-yu/route-registry-record",
 		SchemaVersion:          1,
 		RegistryRevision:       revision,
 		ProviderZone:           route.Zone().String(),

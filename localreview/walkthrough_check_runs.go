@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 // Check-runs listing bounds, in characters for text.

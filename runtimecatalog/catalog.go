@@ -8,7 +8,7 @@ import (
 	"errors"
 	"sort"
 
-	"github.com/georgejieh/open-trestle/controlplane"
+	"github.com/georgejieh/da-yu/controlplane"
 )
 
 var ErrInvalidPipelineCatalog = errors.New("invalid runtime pipeline catalog")
@@ -109,7 +109,7 @@ func deriveIdentity(c PipelineCatalog) string {
 		Version  int    `json:"version"`
 		Mode     string `json:"mode"`
 		Bindings []wire `json:"bindings"`
-	}{"open-trestle/runtime-pipeline-catalog", 1, c.mode.String(), bindings})
+	}{"da-yu/runtime-pipeline-catalog", 1, c.mode.String(), bindings})
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:])
 }

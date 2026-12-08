@@ -4,14 +4,14 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/internal/pathglob"
-	"github.com/georgejieh/open-trestle/internal/patternhygiene"
-	"github.com/georgejieh/open-trestle/repoprofile"
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/internal/pathglob"
+	"github.com/georgejieh/da-yu/internal/patternhygiene"
+	"github.com/georgejieh/da-yu/repoprofile"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // protectedFolders are the folders, in lowercase, whose files are protected.
-var protectedFolders = []string{".github", ".trestle", ".circleci", ".buildkite", ".husky"}
+var protectedFolders = []string{".github", ".da-yu", ".circleci", ".buildkite", ".husky"}
 
 // securityGlobs are the path globs of the security reviewer's profile.
 var securityGlobs = []string{"**/*.key", "**/*.pem", "**/.env", "**/.env.*"}
@@ -19,7 +19,7 @@ var securityGlobs = []string{"**/*.key", "**/*.pem", "**/.env", "**/.env.*"}
 // protectedExamples are paths of each kind of protected file. An exclude
 // glob that matches one, or that starts with a protected folder, is refused.
 var protectedExamples = []string{
-	".github/workflows/ci.yml", ".trestle/config.yaml", ".circleci/config.yml", ".buildkite/pipeline.yml", ".husky/pre-commit",
+	".github/workflows/ci.yml", ".da-yu/config.yaml", ".circleci/config.yml", ".buildkite/pipeline.yml", ".husky/pre-commit",
 	".gitlab-ci.yml", "azure-pipelines.yml", "Jenkinsfile", ".pre-commit-config.yaml", "lefthook.yml",
 	"AGENTS.md", "CLAUDE.md", "GEMINI.md", "SKILL.md", ".cursorrules", ".cursor/rules/review.mdc", "skills/review.md",
 	".windsurfrules", ".clinerules", ".clinerules/review.md", ".claude/rules/review.md",
@@ -36,7 +36,7 @@ var protectedExamples = []string{
 
 // Protected reports whether a review always reads a changed file, whatever
 // paths.exclude says: CI and pre-commit configuration, the files under
-// .github and .trestle, instruction and agent rule files, dependency
+// .github and .da-yu, instruction and agent rule files, dependency
 // manifests and lock files, Dockerfiles, and the files the security
 // reviewer's path globs match.
 func Protected(filePath string) bool {

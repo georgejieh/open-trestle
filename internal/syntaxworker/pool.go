@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // Config describes how a Pool starts and bounds its workers.
@@ -194,4 +194,4 @@ func (p *Pool) Close() {
 }
 
 // Identity names the pool in the gaps it reports for a failed worker.
-const Identity = "open-trestle/syntax/worker/v1"
+const Identity = "da-yu/syntax/worker/v1"

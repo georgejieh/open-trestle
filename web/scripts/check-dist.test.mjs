@@ -7,7 +7,7 @@ import { checkDistribution } from "./check-dist.mjs";
 
 const expectedAssets = ["index-Abc_123-.js", "index-Abc_123-.css"];
 async function fixture(t) {
-  const root = await mkdtemp(join(tmpdir(), "trestle-dist-"));
+  const root = await mkdtemp(join(tmpdir(), "yu-dist-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   const dist = join(root, "dist");
   const publicDirectory = join(root, "public");

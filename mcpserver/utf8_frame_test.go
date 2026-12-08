@@ -19,7 +19,7 @@ func TestServerRejectsInvalidUTF8BeforeDispatch(t *testing.T) {
 			meta["io.modelcontextprotocol/clientCapabilities"] = map[string]any{"invalid_marker": true}
 			params := map[string]any{"_meta": meta}
 			if method == "tools/call" {
-				params["name"] = "open_trestle.run_status"
+				params["name"] = "da_yu.run_status"
 				params["arguments"] = map[string]any{"tenant_id": "tenant-a", "repository_id": "repo-a", "review_run_id": "run-a"}
 			}
 			input := bytes.Replace(requestLine(1, method, params), []byte("invalid_marker"), []byte{0xff}, 1)

@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/memory"
-	"github.com/georgejieh/open-trestle/runtimeconfig"
+	"github.com/georgejieh/da-yu/internal/memory"
+	"github.com/georgejieh/da-yu/runtimeconfig"
 )
 
 // retainedMemoryRetriever exposes search, not mutation, to the memory handler.

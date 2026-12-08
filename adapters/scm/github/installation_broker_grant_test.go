@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 const grantValidationInstallation = `{"id":42,"app_id":7,"account":{"login":"owner"},"repository_selection":"selected","permissions":{"metadata":"read","contents":"read","pull_requests":"read"},"events":["pull_request"],"suspended_at":null}`
@@ -298,7 +298,7 @@ func TestInstallationBrokerValidatesNativeGrant(t *testing.T) {
 				keyMu.Lock()
 				defer keyMu.Unlock()
 				keyReads++
-				if name != "OPEN_TRESTLE_GITHUB_APP_PRIVATE_KEY" {
+				if name != "DA_YU_GITHUB_APP_PRIVATE_KEY" {
 					unexpectedKeyRead = true
 					return ""
 				}

@@ -14,15 +14,15 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/agentprofile"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/patternhygiene"
-	"github.com/georgejieh/open-trestle/internal/repochecks"
-	"github.com/georgejieh/open-trestle/internal/syntaxwasm"
-	"github.com/georgejieh/open-trestle/repoindex"
-	"github.com/georgejieh/open-trestle/repoprofile"
-	"github.com/georgejieh/open-trestle/semanticimpact"
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/agentprofile"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/patternhygiene"
+	"github.com/georgejieh/da-yu/internal/repochecks"
+	"github.com/georgejieh/da-yu/internal/syntaxwasm"
+	"github.com/georgejieh/da-yu/repoindex"
+	"github.com/georgejieh/da-yu/repoprofile"
+	"github.com/georgejieh/da-yu/semanticimpact"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // parityFixture names the files of one language's fixture repository in

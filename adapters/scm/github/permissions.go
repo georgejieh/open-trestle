@@ -21,7 +21,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	providerconfig "github.com/georgejieh/open-trestle/internal/provider"
+	providerconfig "github.com/georgejieh/da-yu/internal/provider"
 )
 
 const (
@@ -34,7 +34,7 @@ const (
 	maxObservedInstallations                = 1000
 	permissionUserPath                      = "/user/installations"
 	permissionRuntimePath                   = "/installation/repositories"
-	permissionUserAgent                     = "open-trestle/setup-permission-inspector"
+	permissionUserAgent                     = "da-yu/setup-permission-inspector"
 	permissionAccept                        = "application/vnd.github+json"
 	permissionResponseMediaType             = "application/json"
 	permissionDialTimeout                   = 10 * time.Second
@@ -226,7 +226,7 @@ func derivePermissionAuthority(i *PermissionInspector) string {
 		RepositorySelection         string            `json:"repository_selection"`
 		Permissions                 map[string]string `json:"permissions"`
 		Events                      []string          `json:"events"`
-	}{Contract: "open-trestle/github-permission-authority", Version: permissionAuthorityVersion, Endpoint: i.endpoint.String(), APIVersion: i.apiVersion, InstallationID: i.installationID, RepositoryFullName: i.repositoryFullName, UserCredentialIdentity: i.userCredentialIdentity, RuntimeCredentialIdentity: i.runtimeCredentialIdentity, TimeoutMillis: i.timeout.Milliseconds(), MaxResponseBytes: maxPermissionResponseBytes, MaxInstallationPages: maxInstallationPages, InstallationPageSize: permissionPageSize, InstallationFirstPage: 1, RepositoryPageSize: permissionRepositoryPageSize, RepositoryPage: 1, MaxRequests: maxPermissionRequests, MaxIdentifier: maxPermissionIdentifier, UserMethod: http.MethodGet, UserPath: permissionUserPath, RuntimeMethod: http.MethodGet, RuntimePath: permissionRuntimePath, Accept: permissionAccept, AuthorizationScheme: "Bearer", APIVersionHeader: "X-GitHub-Api-Version", PaginationParameters: []string{"page", "per_page"}, ResponseMediaType: permissionResponseMediaType, SuccessStatus: http.StatusOK, UserAgent: permissionUserAgent, ProxyEnabled: false, KeepAlivesEnabled: false, HTTP2Enabled: false, CookiesEnabled: false, TCPKeepAliveEnabled: false, CompressionEnabled: true, TLSMinimumVersion: tls.VersionTLS12, DialTimeoutMillis: permissionDialTimeout.Milliseconds(), TLSHandshakeTimeoutMillis: permissionTLSHandshakeTimeout.Milliseconds(), SystemTrustRoots: true, ResponseHeaderTimeoutMillis: permissionResponseHeaderTimeout.Milliseconds(), MaxResponseHeaderBytes: permissionMaxResponseHeaderBytes, MaxInstallations: maxObservedInstallations, RepositorySelection: "selected", Permissions: requiredGitHubPermissions(), Events: []string{"pull_request"}}
+	}{Contract: "da-yu/github-permission-authority", Version: permissionAuthorityVersion, Endpoint: i.endpoint.String(), APIVersion: i.apiVersion, InstallationID: i.installationID, RepositoryFullName: i.repositoryFullName, UserCredentialIdentity: i.userCredentialIdentity, RuntimeCredentialIdentity: i.runtimeCredentialIdentity, TimeoutMillis: i.timeout.Milliseconds(), MaxResponseBytes: maxPermissionResponseBytes, MaxInstallationPages: maxInstallationPages, InstallationPageSize: permissionPageSize, InstallationFirstPage: 1, RepositoryPageSize: permissionRepositoryPageSize, RepositoryPage: 1, MaxRequests: maxPermissionRequests, MaxIdentifier: maxPermissionIdentifier, UserMethod: http.MethodGet, UserPath: permissionUserPath, RuntimeMethod: http.MethodGet, RuntimePath: permissionRuntimePath, Accept: permissionAccept, AuthorizationScheme: "Bearer", APIVersionHeader: "X-GitHub-Api-Version", PaginationParameters: []string{"page", "per_page"}, ResponseMediaType: permissionResponseMediaType, SuccessStatus: http.StatusOK, UserAgent: permissionUserAgent, ProxyEnabled: false, KeepAlivesEnabled: false, HTTP2Enabled: false, CookiesEnabled: false, TCPKeepAliveEnabled: false, CompressionEnabled: true, TLSMinimumVersion: tls.VersionTLS12, DialTimeoutMillis: permissionDialTimeout.Milliseconds(), TLSHandshakeTimeoutMillis: permissionTLSHandshakeTimeout.Milliseconds(), SystemTrustRoots: true, ResponseHeaderTimeoutMillis: permissionResponseHeaderTimeout.Milliseconds(), MaxResponseHeaderBytes: permissionMaxResponseHeaderBytes, MaxInstallations: maxObservedInstallations, RepositorySelection: "selected", Permissions: requiredGitHubPermissions(), Events: []string{"pull_request"}}
 	encoded, _ := json.Marshal(wire)
 	sum := sha256.Sum256(encoded)
 	return hex.EncodeToString(sum[:])
@@ -297,7 +297,7 @@ func BrokeredPermissionAuthorityIdentity(authority InstallationBrokerAuthority, 
 	if err != nil {
 		return "", ErrInvalidPermissionConfig
 	}
-	return brokerDigest("open-trestle/github-permission-authority/v2", struct {
+	return brokerDigest("da-yu/github-permission-authority/v2", struct {
 		Broker, SetupLane, UserCredentialIdentity string
 		TimeoutNanos                              int64
 		Policy                                    string
@@ -534,7 +534,7 @@ func validResponseRepositorySlug(value string) bool {
 }
 func derivePermissionObservationIdentity(o PermissionObservation) string {
 	if o.verified {
-		return brokerDigest("open-trestle/github-permission-observation/v2", struct {
+		return brokerDigest("da-yu/github-permission-observation/v2", struct {
 			Authority, Broker, Lane, Attempt string
 			InstallationID, RepositoryID     uint64
 			ExpiresAt                        time.Time
@@ -546,7 +546,7 @@ func derivePermissionObservationIdentity(o PermissionObservation) string {
 		Authority      string `json:"authority_identity"`
 		InstallationID uint64 `json:"installation_id"`
 		RepositoryID   uint64 `json:"repository_id"`
-	}{"open-trestle/github-permission-observation", 1, o.authorityIdentity, o.installationID, o.repositoryID})
+	}{"da-yu/github-permission-observation", 1, o.authorityIdentity, o.installationID, o.repositoryID})
 	sum := sha256.Sum256(encoded)
 	return hex.EncodeToString(sum[:])
 }

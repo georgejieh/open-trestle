@@ -122,7 +122,7 @@ func deriveDeterministicCheckIdentity(c DeterministicCheck) string {
 		CheckedFiles     uint32 `json:"checked_files"`
 		CheckedRanges    uint32 `json:"checked_ranges"`
 		Matches          uint32 `json:"matches"`
-	}{"open-trestle/deterministic-check", 1, staticDebugCheckKey, staticDebugCheckRuleVersion, c.changeIdentity, c.state.String(), c.applicableFiles, c.applicableRanges, c.checkedFiles, c.checkedRanges, c.matches})
+	}{"da-yu/deterministic-check", 1, staticDebugCheckKey, staticDebugCheckRuleVersion, c.changeIdentity, c.state.String(), c.applicableFiles, c.applicableRanges, c.checkedFiles, c.checkedRanges, c.matches})
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:])
 }

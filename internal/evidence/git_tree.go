@@ -70,7 +70,7 @@ func ParseVerifiedGitTree(revision RevisionIdentity, commitVerification GitCommi
 		TreeDigest               string            `json:"tree_digest"`
 		EntryCount               int               `json:"entry_count"`
 	}{
-		Contract:                 "open-trestle/git-tree",
+		Contract:                 "da-yu/git-tree",
 		SchemaVersion:            1,
 		GitCommitIdentity:        canonicalVerification.GitCommitIdentity(),
 		TreeVerificationIdentity: canonicalVerification.Identity(),

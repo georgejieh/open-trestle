@@ -90,7 +90,7 @@ func fetchWithCredentials(ctx context.Context, source Source, resolver Credentia
 		return Snapshot{}, err
 	}
 	request.Header.Set("Accept", "application/json")
-	request.Header.Set("User-Agent", "open-trestle/modelcatalog")
+	request.Header.Set("User-Agent", "da-yu/modelcatalog")
 	if source.CredentialEnvironment != "" {
 		if resolver == nil {
 			return Snapshot{}, ErrInvalid
@@ -124,7 +124,7 @@ func fetchWithCredentials(ctx context.Context, source Source, resolver Credentia
 }
 
 func validCredentialReference(value string) bool {
-	if len(value) < 23 || len(value) > 128 || !strings.HasPrefix(value, "OPEN_TRESTLE_PROVIDER_") {
+	if len(value) < 16 || len(value) > 128 || !strings.HasPrefix(value, "DA_YU_PROVIDER_") {
 		return false
 	}
 	for _, r := range value {

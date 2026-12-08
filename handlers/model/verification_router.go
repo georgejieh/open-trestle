@@ -8,12 +8,12 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/policy"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/policy"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 const maximumVerificationRoutes = 64
@@ -94,7 +94,7 @@ func deriveVerificationRouteSnapshotIdentity(snapshot VerificationRouteSnapshot)
 		PerformanceRevision uint64   `json:"performance_revision"`
 		Routes              []string `json:"routes"`
 		Observations        []string `json:"observations"`
-	}{"open-trestle/verification-route-snapshot", 1, snapshot.registryRevision, snapshot.performanceRevision, routes, observations})
+	}{"da-yu/verification-route-snapshot", 1, snapshot.registryRevision, snapshot.performanceRevision, routes, observations})
 	if err != nil {
 		return ""
 	}
@@ -351,7 +351,7 @@ func derivePolicyVerificationAuthorizerIdentity(a *PolicyVerificationAuthorizer)
 		MaxCost              uint64   `json:"max_cost"`
 		Ranking              string   `json:"ranking"`
 		Independence         string   `json:"independence"`
-	}{"open-trestle/policy-verification-authorizer", version, a.inventory.Identity(), a.requirements.MinContextTokens(), a.requirements.MinOutputTokens(), features, string(a.constraints.Classification()), zones, a.constraints.ContentLoggingAllowed(), a.budget.EstimatedInputTokens(), review.ModelRequestBudgetVersion, transport, a.budget.MaxOutputTokens(), a.budget.MaxCostMicroUSD(), a.ranking.Identity(), a.independence.Identity()})
+	}{"da-yu/policy-verification-authorizer", version, a.inventory.Identity(), a.requirements.MinContextTokens(), a.requirements.MinOutputTokens(), features, string(a.constraints.Classification()), zones, a.constraints.ContentLoggingAllowed(), a.budget.EstimatedInputTokens(), review.ModelRequestBudgetVersion, transport, a.budget.MaxOutputTokens(), a.budget.MaxCostMicroUSD(), a.ranking.Identity(), a.independence.Identity()})
 	if err != nil {
 		return ""
 	}

@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 func ollamaSigninFixture(t *testing.T, zone provider.ProviderZone, providerID, model string) (RouteInventory, map[string]any) {
@@ -56,7 +56,7 @@ func TestOllamaSigninProfileAdmitsOnlyItsClosedLoopbackRemoteShape(t *testing.T)
 	for name, mutate := range map[string]func(map[string]any, map[string]any){
 		"bearer credential": func(_, c map[string]any) {
 			delete(c, "credential_mode")
-			c["credential_environment"] = "OPEN_TRESTLE_PROVIDER_OLLAMA"
+			c["credential_environment"] = "DA_YU_PROVIDER_OLLAMA"
 		},
 		"implicit credential":    func(_, c map[string]any) { delete(c, "credential_mode") },
 		"responses protocol":     func(_, c map[string]any) { c["implementation"] = "openai_responses" },
@@ -123,7 +123,7 @@ func TestLoopbackRemoteZoneRefusedForEveryOtherProfile(t *testing.T) {
 					}
 					if mode == "bearer" {
 						c["credential_mode"] = "bearer"
-						c["credential_environment"] = "OPEN_TRESTLE_PROVIDER_LOOPBACK"
+						c["credential_environment"] = "DA_YU_PROVIDER_LOOPBACK"
 					}
 					if _, err := decodeOllamaSigninDoc(inventory, doc); err == nil {
 						t.Fatalf("zone %s profile %q version %d mode %s admitted a loopback endpoint", zone, profile, version, mode)

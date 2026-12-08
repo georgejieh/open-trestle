@@ -1,8 +1,8 @@
 # Read-only LSP diagnostics
 
-New review features land in `trestle review` first. The daemon and the surfaces that depend on it keep working. For reviews, use `trestle review`, the `trestle` terminal app or the [VS Code command](vscode.md).
+New review features land in `yu review` first. The daemon and the surfaces that depend on it keep working. For reviews, use `yu review`, the `yu` terminal app or the [VS Code command](vscode.md).
 
-`trestle lsp` is a Language Server Protocol 3.17 server that shows Open Trestle's verified review findings as diagnostics in an editor. It is read-only, so it cannot start a review, edit files or publish anything. It serves the findings of existing reviews through the protocol's pull-diagnostic interface.
+`yu lsp` is a Language Server Protocol 3.17 server that shows Da Yu's verified review findings as diagnostics in an editor. It is read-only, so it cannot start a review, edit files or publish anything. It serves the findings of existing reviews through the protocol's pull-diagnostic interface.
 
 The server returns only verified findings, and it handles each diagnostic-set version as follows:
 
@@ -13,14 +13,14 @@ The server returns only verified findings, and it handles each diagnostic-set ve
 To fetch diagnostics from a running daemon:
 
 ```sh
-export OPEN_TRESTLE_API_TOKEN="replace-with-the-daemon-credential"
-trestle lsp --server http://127.0.0.1:8741
+export DA_YU_API_TOKEN="replace-with-the-daemon-credential"
+yu lsp --server http://127.0.0.1:8741
 ```
 
 To read an exported, unchanging file instead, with no daemon:
 
 ```sh
-trestle lsp --diagnostics verified-diagnostics.json
+yu lsp --diagnostics verified-diagnostics.json
 ```
 
 ## Protocol behavior
@@ -62,7 +62,7 @@ The public transport contracts are the schemas `schemas/diagnostics/verified-dia
 
 The internal review adapter creates version 9, or version 5 when there is no verified finding, only when the verification receipt, the verified finding set, the snapshot and the review scope all match. The deterministic analysis path creates version 6 without verification.
 
-The server shows nothing about the run as a whole. It does not report the terminal outcome, a refusal to route context, or a result recorded after its evidence expired (`evidence_expired`, which has no verified portion and so gives an empty item list). Use `trestle runs status` or the web console to see the run-level result.
+The server shows nothing about the run as a whole. It does not report the terminal outcome, a refusal to route context, or a result recorded after its evidence expired (`evidence_expired`, which has no verified portion and so gives an empty item list). Use `yu runs status` or the web console to see the run-level result.
 
 In versions 8 and 9, a finding on removed base lines is marked `"side":"base"` and has an optional `head_line`. A set with such a finding is version 9, or version 8 when its findings record no review severity, and final version 7 may embed either in place of version 5. Because the open document in the editor holds head lines, the server does not place base lines on it. A finding on the base side becomes a file-level diagnostic (range 0:0) with these properties:
 

@@ -6,7 +6,7 @@ package routehint
 import (
 	"fmt"
 
-	"github.com/georgejieh/open-trestle/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/gateway"
 )
 
 const (
@@ -46,7 +46,7 @@ var providerRefusals = map[gateway.RouteFailureClass]providerRefusal{
 	gateway.RouteFailureAuthentication:   {"provider_authentication_failed", "Provider authentication failed", "the provider did not accept the credential", "check the API key the route names (for ollama-signin, run `ollama signin`), then retry"},
 	gateway.RouteFailureAuthorization:    {"provider_authorization_denied", "Provider authorization denied", "the provider refused this account access to the model or endpoint", "check the account's access, or choose another route"},
 	gateway.RouteFailureRateLimited:      {"provider_rate_limited", "Provider rate limited", "the provider rate-limited the request on its last attempt", "wait and run the review again, or choose another route"},
-	gateway.RouteFailureInvalidResponse:  {"provider_response_invalid", "Provider reply refused", "the provider answered, but its reply did not match what Open Trestle accepts, for example malformed or truncated output, an unrecognized field or an unexpected HTTP status", "run the review again; if it repeats, choose another model or route and report it"},
+	gateway.RouteFailureInvalidResponse:  {"provider_response_invalid", "Provider reply refused", "the provider answered, but its reply did not match what Da Yu accepts, for example malformed or truncated output, an unrecognized field or an unexpected HTTP status", "run the review again; if it repeats, choose another model or route and report it"},
 	gateway.RouteFailureRequestRejected:  {"provider_request_rejected", "Provider request rejected", "the provider rejected the request as invalid, for example an unknown model ID or a parameter the model or endpoint does not accept", "check the model ID, the endpoint and its transport, and that the model and endpoint accept structured output and the requested output allowance; then re-run setup"},
 }
 

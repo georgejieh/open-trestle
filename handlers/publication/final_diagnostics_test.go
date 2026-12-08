@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
 )
 
 func TestBuildFinalDiagnosticPartsDoesNotInventEvidence(t *testing.T) {

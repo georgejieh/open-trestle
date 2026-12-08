@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/routehint"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/routehint"
 )
 
 func observedRefusal(t *testing.T, failure gateway.RouteFailureClass, safety gateway.RouteReplaySafety) gateway.RouteDispatchResult {
@@ -108,7 +108,7 @@ func TestRenderResultNamesTheProviderRefusalAndItsHint(t *testing.T) {
 		{"policy", "provider_payment_required", "failure: policy (task candidates): provider_payment_required\nhint: the provider refused the request for billing: add credit or a subscription to the provider account, or choose another route\n"},
 		{"policy", "provider_model_retired", "failure: policy (task candidates): provider_model_retired\nhint: the provider no longer serves this model: choose a model the provider lists as available and re-run setup\n"},
 		{"transient", "provider_rate_limited", "failure: transient (task candidates): provider_rate_limited\nhint: the provider rate-limited the request on its last attempt: wait and run the review again, or choose another route\n"},
-		{"internal", FailureDetailProviderResponseInvalid, "failure: internal (task candidates): provider_response_invalid\nhint: the provider answered, but its reply did not match what Open Trestle accepts, for example malformed or truncated output, an unrecognized field or an unexpected HTTP status: run the review again; if it repeats, choose another model or route and report it\n"},
+		{"internal", FailureDetailProviderResponseInvalid, "failure: internal (task candidates): provider_response_invalid\nhint: the provider answered, but its reply did not match what Da Yu accepts, for example malformed or truncated output, an unrecognized field or an unexpected HTTP status: run the review again; if it repeats, choose another model or route and report it\n"},
 		{"policy", "provider_request_rejected", "failure: policy (task candidates): provider_request_rejected\nhint: the provider rejected the request as invalid, for example an unknown model ID or a parameter the model or endpoint does not accept: check the model ID, the endpoint and its transport, and that the model and endpoint accept structured output and the requested output allowance; then re-run setup\n"},
 	} {
 		result := Result{valid: true, wire: resultWire{Status: "refused", CI: "blocked", RunStatus: "failed", Failure: test.failure, FailureDetail: test.detail, Tasks: []taskResult{{Key: "context", Status: "succeeded"}, {Key: "candidates", Status: "failed"}, {Key: "verification", Status: "skipped"}}}}

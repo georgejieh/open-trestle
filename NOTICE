@@ -1,7 +1,7 @@
-Open Trestle
+Da Yu
 Copyright 2026 George Jieh
 
-Open Trestle is distributed under the license in LICENSE.
+Da Yu is distributed under the license in LICENSE.
 
 Binary, web UI and web-console distributions include third-party components under their own licenses. Complete license texts are provided in THIRD_PARTY_LICENSES.
 
@@ -19,4 +19,4 @@ Runtime components:
 
 The extension package includes complete license texts for its bundled runtime components.
 
-Development and test dependencies remain identified by go.mod, go.sum, web/package.json, and web/package-lock.json. Their inclusion in source or build environments does not change the Open Trestle project license.
+Development and test dependencies remain identified by go.mod, go.sum, web/package.json, and web/package-lock.json. Their inclusion in source or build environments does not change the Da Yu project license.

@@ -7,7 +7,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/da-yu/audit"
 )
 
 func (c *Investigation) appendToolEvent(ctx context.Context, kind audit.EventKind, subject string, parents []string, operation string, at time.Time) error {

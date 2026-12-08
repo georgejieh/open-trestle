@@ -11,12 +11,12 @@ class ModelCatalogWrapperTests(unittest.TestCase):
     def test_refresh_executes_only_product_cli(self) -> None:
         with patch("model_catalog.os.execv") as execute:
             model_catalog.main([
-                "--trestle", "/opt/trestle/bin/trestle", "refresh",
+                "--yu", "/opt/yu/bin/yu", "refresh",
                 "--sources", "/private/sources.json", "--current", "/private/models.json",
                 "--proposal", "/private/proposal.json", "--allow-remote",
             ])
-        execute.assert_called_once_with("/opt/trestle/bin/trestle", [
-            "/opt/trestle/bin/trestle", "config", "models", "refresh",
+        execute.assert_called_once_with("/opt/yu/bin/yu", [
+            "/opt/yu/bin/yu", "config", "models", "refresh",
             "--sources", "/private/sources.json", "--current", "/private/models.json",
             "--proposal", "/private/proposal.json", "--allow-remote",
         ])
@@ -24,7 +24,7 @@ class ModelCatalogWrapperTests(unittest.TestCase):
     def test_apply_passes_review_digests(self) -> None:
         with patch("model_catalog.os.execv") as execute:
             model_catalog.main([
-                "--trestle", "/opt/trestle/bin/trestle", "apply",
+                "--yu", "/opt/yu/bin/yu", "apply",
                 "--sources", "sources", "--current", "models", "--proposal", "proposal",
                 "--expected-proposal", "a" * 64, "--expected-current", "absent",
             ])
@@ -34,8 +34,8 @@ class ModelCatalogWrapperTests(unittest.TestCase):
 
     def test_rejects_auth_and_incomplete_apply(self) -> None:
         for args in [
-            ["--trestle", "/opt/trestle", "refresh", "--api-key", "secret"],
-            ["--trestle", "/opt/trestle", "apply", "--sources", "s", "--current", "c", "--proposal", "p"],
+            ["--yu", "/opt/yu", "refresh", "--api-key", "secret"],
+            ["--yu", "/opt/yu", "apply", "--sources", "s", "--current", "c", "--proposal", "p"],
         ]:
             with patch("model_catalog.os.execv") as execute, self.assertRaises(SystemExit):
                 model_catalog.main(args)

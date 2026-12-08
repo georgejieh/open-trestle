@@ -8,14 +8,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
-	reviewschema "github.com/georgejieh/open-trestle/schemas/review"
+	"github.com/georgejieh/da-yu/internal/provider"
+	reviewschema "github.com/georgejieh/da-yu/schemas/review"
 )
 
 const discussionMessage = "n is always padded by the caller, so the short read cannot happen."
 
 // discussionInstructionsIdentity pins the finding discussion contract.
-const discussionInstructionsIdentity = "15c333723cc88614bf689e87bee4dd4833ed80751c85ae04a479fbcac2c201ba"
+const discussionInstructionsIdentity = "1cce52477cd5f383d95621083ac7c9d81ad31816c657302ad15cbcdcb2e38abe"
 
 func discussionFinding() RecordedFinding {
 	return RecordedFinding{Title: "Candidate", Claim: "The selected line may return the wrong value.", Category: "correctness", Severity: SeverityMedium, Path: "internal/example.go", StartLine: 10, EndLine: 10}

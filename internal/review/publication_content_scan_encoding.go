@@ -76,7 +76,7 @@ func ParsePublicationContentScanReceipt(encoded []byte) (PublicationContentScanR
 		return PublicationContentScanReceipt{}, ErrInvalidPublicationContentScan
 	}
 	canonical, err := json.Marshal(wire)
-	if err != nil || !bytes.Equal(canonical, encoded) || wire.Contract != "open-trestle/publication-content-scan-receipt" || wire.SchemaVersion != 1 {
+	if err != nil || !bytes.Equal(canonical, encoded) || wire.Contract != "da-yu/publication-content-scan-receipt" || wire.SchemaVersion != 1 {
 		return PublicationContentScanReceipt{}, ErrInvalidPublicationContentScan
 	}
 	scanner := wire.Scanner
@@ -136,7 +136,7 @@ func publicationContentScanReceiptWireValue(receipt PublicationContentScanReceip
 		riskFields[index] = publicationRiskFieldWire{field.Kind.String(), field.Ordinal, field.FindingIdentity}
 	}
 	return publicationContentScanReceiptWire{
-		Contract: "open-trestle/publication-content-scan-receipt", SchemaVersion: 1, Identity: receipt.Identity(),
+		Contract: "da-yu/publication-content-scan-receipt", SchemaVersion: 1, Identity: receipt.Identity(),
 		ReviewScopeIdentity: receipt.ReviewScopeIdentity(), VerifiedFindingSetIdentity: receipt.VerifiedFindingSetIdentity(), SelectionIdentity: receipt.SelectionIdentity(), PublicationPolicyIdentity: receipt.PolicyIdentity(), VerificationContextIdentity: receipt.VerificationContextIdentity(), ScannerAuthorityIdentity: receipt.ScannerAuthorityIdentity(),
 		Scanner: publicationContentScannerWire{scanner.WorkerProtocol, scanner.Scanner, scanner.ScannerVersion, scanner.ScannerCommit, scanner.RulesetIdentity, scanner.RulesetRuleCount, scanner.BuildProfile, scanner.HelperSHA256},
 		Initial: publicationScanCompletionWire{initial.Complete, initial.FieldCount, initial.ScannedByteCount, initial.MatchCount}, Residual: publicationScanCompletionWire{residual.Complete, residual.FieldCount, residual.ScannedByteCount, residual.MatchCount},

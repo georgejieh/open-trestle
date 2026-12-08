@@ -7,9 +7,9 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 // VerificationAuthority binds a distinct verifier route to one generation execution and request.
@@ -93,7 +93,7 @@ func deriveVerificationAuthorityIdentity(authority VerificationAuthority) string
 		Authorization           string `json:"authorization"`
 		IndependencePolicy      string `json:"independence_policy"`
 	}{
-		"open-trestle/verification-authority", 1, authority.requestIdentity,
+		"da-yu/verification-authority", 1, authority.requestIdentity,
 		authority.generationExecutionIdentity, authority.generationAuthorization.Identity(),
 		authority.authorization.Identity(), authority.independencePolicy.Identity(),
 	})

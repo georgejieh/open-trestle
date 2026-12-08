@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 func TestLocalGitPackedFailedCatalogBuildDoesNotAccumulatePackIndexFDs(t *testing.T) {

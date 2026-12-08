@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/runtimeconfig"
+	"github.com/georgejieh/da-yu/runtimeconfig"
 )
 
 func setupRuntimeDocuments(t *testing.T, zone string, endpoints []string, maxCost uint64, contentLogging bool) ([]byte, []byte) {
@@ -30,7 +30,7 @@ func setupRuntimeDocuments(t *testing.T, zone string, endpoints []string, maxCos
 	connections := make([]map[string]any, len(endpoints))
 	for i, endpoint := range endpoints {
 		suffix := string(rune('a' + i))
-		connections[i] = map[string]any{"implementation": "openai_responses", "adapter_id": "adapter-" + suffix, "endpoint": endpoint, "credential_environment": "OPEN_TRESTLE_PROVIDER_LOCAL_" + strings.ToUpper(suffix)}
+		connections[i] = map[string]any{"implementation": "openai_responses", "adapter_id": "adapter-" + suffix, "endpoint": endpoint, "credential_environment": "DA_YU_PROVIDER_LOCAL_" + strings.ToUpper(suffix)}
 	}
 	policyDocument, _ := json.Marshal(map[string]any{"schema_version": 1, "inventory_identity": inventory.Identity(), "review_policy_identity": strings.Repeat("a", 64), "min_context_tokens": 32000, "min_output_tokens": 4096, "required_features": []string{"structured_output"}, "classification": "confidential", "allowed_zones": []string{zone}, "content_logging_allowed": contentLogging, "estimated_input_tokens": 1000, "max_output_tokens": 4096, "max_cost_micro_usd": maxCost, "pinned_route_record_identity": "", "preferred_route_record_identities": []string{}, "verification_independence": "distinct_provider", "publication_minimum_severity": "medium", "publication_max_inline_findings": 20, "publication_minimum_independence": "distinct_provider", "publication_block_on_inconclusive": true, "connections": connections})
 	return inventoryDocument, policyDocument
@@ -134,7 +134,7 @@ func TestRuntimePolicyCheckerPersistsOnlyCanonicalEvidence(t *testing.T) {
 		t.Fatalf("run=%s %d %v", receipt.State(), next.Revision(), err)
 	}
 	encoded, _ := EncodeCheckReceipt(receipt)
-	if bytes.Contains(encoded, []byte("127.0.0.1")) || bytes.Contains(encoded, []byte("OPEN_TRESTLE_PROVIDER")) {
+	if bytes.Contains(encoded, []byte("127.0.0.1")) || bytes.Contains(encoded, []byte("DA_YU_PROVIDER")) {
 		t.Fatal("configuration leaked")
 	}
 }

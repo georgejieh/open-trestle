@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/diagnostics"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/diagnostics"
 )
 
 func TestServerOffersAuthenticatedTaskNotificationLease(t *testing.T) {
@@ -23,12 +23,12 @@ func TestServerOffersAuthenticatedTaskNotificationLease(t *testing.T) {
 	}
 	encodedPlan, _ := controlplane.EncodeReviewRunPlan(plan)
 	submit := httptest.NewRecorder()
-	server.ServeHTTP(submit, authenticatedRequest(http.MethodPost, "https://trestle.test/api/v1/runs", encodedPlan))
+	server.ServeHTTP(submit, authenticatedRequest(http.MethodPost, "https://yu.test/api/v1/runs", encodedPlan))
 	if submit.Code != http.StatusAccepted {
 		t.Fatalf("submit=%d %s", submit.Code, submit.Body.String())
 	}
-	claimBody, _ := json.Marshal(taskNotificationClaimRequestRecord{Contract: "open-trestle/task-notification-claim-request", SchemaVersion: 1, WaitMilliseconds: 0, LeaseDurationMilliseconds: 1000})
-	path := "https://trestle.test/api/v1/tenants/tenant-a/repositories/repo-a/runs/run-a/worker/notifications/claim"
+	claimBody, _ := json.Marshal(taskNotificationClaimRequestRecord{Contract: "da-yu/task-notification-claim-request", SchemaVersion: 1, WaitMilliseconds: 0, LeaseDurationMilliseconds: 1000})
+	path := "https://yu.test/api/v1/tenants/tenant-a/repositories/repo-a/runs/run-a/worker/notifications/claim"
 	claim := httptest.NewRecorder()
 	server.ServeHTTP(claim, authenticatedRequest(http.MethodPost, path, claimBody))
 	if claim.Code != http.StatusOK {
@@ -43,7 +43,7 @@ func TestServerOffersAuthenticatedTaskNotificationLease(t *testing.T) {
 		t.Fatalf("lease=(%#v,%v)", lease, err)
 	}
 	encodedLease, _ := controlplane.EncodeTaskNotificationLease(lease)
-	ackPath := "https://trestle.test/api/v1/tenants/tenant-a/repositories/repo-a/runs/run-a/worker/notifications/acknowledge"
+	ackPath := "https://yu.test/api/v1/tenants/tenant-a/repositories/repo-a/runs/run-a/worker/notifications/acknowledge"
 	ack := httptest.NewRecorder()
 	server.ServeHTTP(ack, authenticatedRequest(http.MethodPost, ackPath, encodedLease))
 	if ack.Code != http.StatusNoContent || ack.Body.Len() != 0 {

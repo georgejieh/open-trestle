@@ -1,7 +1,7 @@
 {
-  "contract": "open-trestle/deterministic-corpus-manifest",
+  "contract": "da-yu/deterministic-corpus-manifest",
   "schema_version": 1,
-  "corpus_identity": "4babb0e544c70eab43d931709f52651fe27be74efffd7249a0d6025e803e2058",
+  "corpus_identity": "f30cb73b79456832bb770d2d38afce9d9206eaae21dbe8af3ff0e605fafafb49",
   "corpus_version": 1,
   "license": "Apache-2.0",
   "review_state": "pending",
@@ -64,8 +64,8 @@
   ],
   "origin": {
     "path": "ORIGIN.md",
-    "sha256": "738188b4340a5ee4a8f35aeb7d249fcf264ce00b9ee4b3dbfad4f78afd26e6c4",
-    "bytes": 240
+    "sha256": "1e651fb6cab994076432543e66bb266cabf2bba79c0098bc9072518db8ef6dbe",
+    "bytes": 233
   },
   "cases": [
     {

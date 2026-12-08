@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 const maximumGenerationInputBytes = 256 << 10
@@ -300,7 +300,7 @@ func ParseGenerationInput(encoded []byte) (GenerationInput, error) {
 		return GenerationInput{}, ErrInvalidGenerationInput
 	}
 	canonical, err := json.Marshal(wire)
-	if err != nil || !bytes.Equal(canonical, encoded) || wire.Contract != "open-trestle/model-generation-input" ||
+	if err != nil || !bytes.Equal(canonical, encoded) || wire.Contract != "da-yu/model-generation-input" ||
 		(wire.SchemaVersion != 1 && wire.SchemaVersion != 3 && wire.SchemaVersion != 4) ||
 		wire.OutputSchemaIdentity != review.ModelCandidateBatchSchemaIdentity {
 		return GenerationInput{}, ErrInvalidGenerationInput
@@ -383,7 +383,7 @@ func generationInputWireValue(input GenerationInput) (generationInputWire, error
 		version = 4
 	}
 	return generationInputWire{
-		Contract: "open-trestle/model-generation-input", SchemaVersion: version, Identity: input.Identity(),
+		Contract: "da-yu/model-generation-input", SchemaVersion: version, Identity: input.Identity(),
 		ReviewScopeIdentity: input.reviewScopeIdentity, ContextArtifactIdentity: input.contextArtifactIdentity,
 		ContextIdentity: input.contextIdentity, MemoryScopeIdentity: input.memoryScopeIdentity, MemoryIdentity: input.memoryIdentity,
 		SanitizedRequestArtifactIdentity: input.sanitizedRequestArtifactIdentity, SanitizedEgressReceiptArtifactIdentity: input.sanitizedEgressReceiptArtifactIdentity, SanitizedEgressReceiptIdentity: input.sanitizedEgressReceiptIdentity, OutputSchemaIdentity: input.outputSchemaIdentity,

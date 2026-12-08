@@ -9,7 +9,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/da-yu/audit"
 )
 
 // requireScopeIntentSupport skips the test where the scope intent marker

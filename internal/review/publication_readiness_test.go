@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/gateway"
 )
 
 func verifiedSetContextFixture(t *testing.T, outcome string, level gateway.RouteIndependenceLevel) (IndependentVerificationReceipt, VerifiedFindingSet, VerificationContextPacket) {

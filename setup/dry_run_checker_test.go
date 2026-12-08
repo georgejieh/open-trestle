@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	reviewcore "github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/provider"
+	reviewcore "github.com/georgejieh/da-yu/internal/review"
 )
 
 func policyCheckedPlan(t *testing.T, plan Plan, checker *RuntimePolicyChecker) Plan {

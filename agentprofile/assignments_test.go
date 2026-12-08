@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/gateway"
 )
 
 const routeLight = `{"zone":"local","provider_id":"ollama","adapter_id":"chat-completions","connection_id":"local/ollama","model_id":"qwen3:8b","model_version":""}`
@@ -13,7 +13,7 @@ const routeDeep = `{"zone":"local","provider_id":"ollama","adapter_id":"chat-com
 const routeVerifier = `{"zone":"local","provider_id":"llamacpp","adapter_id":"chat-completions","connection_id":"local/llamacpp","model_id":"gemma-3-27b","model_version":""}`
 
 func validAssignmentsJSON() string {
-	return `{"schema":"open-trestle/agent-profile-assignments","version":1,"independence":"distinct_provider",` +
+	return `{"schema":"da-yu/agent-profile-assignments","version":1,"independence":"distinct_provider",` +
 		`"tiers":{"light":` + routeLight + `,"deep":` + routeDeep + `},` +
 		`"verifier_tiers":{"light":` + routeVerifier + `},` +
 		`"profiles":{"security_probe":{"tiers":{"light":` + routeDeep + `}}},` +
@@ -52,7 +52,7 @@ func TestProfileAssignmentsIdentityIsIndependentOfKeyOrder(t *testing.T) {
 		`"profiles":{"security_probe":{"tiers":{"light":` + routeDeep + `}}},` +
 		`"verifier_tiers":{"light":` + routeVerifier + `},` +
 		`"tiers":{"deep":` + routeDeep + `,"light":` + routeLight + `},` +
-		`"independence":"distinct_provider","version":1,"schema":"open-trestle/agent-profile-assignments"}`
+		`"independence":"distinct_provider","version":1,"schema":"da-yu/agent-profile-assignments"}`
 	first, err := ParseAssignments(catalog, []byte(validAssignmentsJSON()))
 	if err != nil {
 		t.Fatal(err)
@@ -102,7 +102,7 @@ func TestProfileParseAssignmentsRejectsInvalidDocuments(t *testing.T) {
 		{"unknown escalation tier", replace(`["light","standard","deep"]`, `["light","huge"]`), ErrInvalidAssignments},
 		{"budget too large", replace(`500000`, `2199023255553`), ErrInvalidAssignments},
 		{"negative budget", replace(`500000`, `-1`), ErrInvalidAssignments},
-		{"no generator routes", `{"schema":"open-trestle/agent-profile-assignments","version":1,"independence":"distinct_route","verifier_tiers":{"light":` + routeVerifier + `}}`, ErrInvalidAssignments},
+		{"no generator routes", `{"schema":"da-yu/agent-profile-assignments","version":1,"independence":"distinct_route","verifier_tiers":{"light":` + routeVerifier + `}}`, ErrInvalidAssignments},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			if _, err := ParseAssignments(catalog, []byte(test.document)); !errors.Is(err, test.want) {

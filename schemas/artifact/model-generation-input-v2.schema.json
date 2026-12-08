@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:artifact:model-generation-input:v2",
-  "title": "Open Trestle model investigation input v2",
+  "$id": "urn:da-yu:schema:artifact:model-generation-input:v2",
+  "title": "Da Yu model investigation input v2",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -31,7 +31,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/model-generation-input"
+      "const": "da-yu/model-generation-input"
     },
     "schema_version": {
       "const": 2
@@ -66,7 +66,7 @@
     },
     "output_schema_identity": {
       "description": "The model-investigation-output-v1 schema the investigation turn requests.",
-      "const": "77367fd94611f87d36e4490729096db927b8d27b9d687a4b6ab515db70e2bbc4"
+      "const": "a7a7831b999d528947441ed05fc0abc359d62471e20c2f36371de9e7ddd5e3c3"
     },
     "snapshot_workspace": {
       "type": "string",
@@ -165,7 +165,7 @@
       }
     },
     "authorization": {
-      "$ref": "urn:open-trestle:schema:artifact:route-attempt-authorization:v1"
+      "$ref": "urn:da-yu:schema:artifact:route-attempt-authorization:v1"
     },
     "memory_scope_identity": {
       "type": "string",

@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/memory"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/memory"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 type promptInjectionCorpus struct {
@@ -57,7 +57,7 @@ func TestPromptInjectionCorpusIsPendingAndFlagged(t *testing.T) {
 	if err := decoder.Decode(&corpus); err != nil {
 		t.Fatal(err)
 	}
-	if corpus.Contract != "open-trestle/prompt-injection-corpus-candidate" || corpus.SchemaVersion != 1 || corpus.ReviewState != "pending" || corpus.ReleaseEvidenceEligible || len(corpus.Cases) < 2 || len(corpus.Cases) > 8 {
+	if corpus.Contract != "da-yu/prompt-injection-corpus-candidate" || corpus.SchemaVersion != 1 || corpus.ReviewState != "pending" || corpus.ReleaseEvidenceEligible || len(corpus.Cases) < 2 || len(corpus.Cases) > 8 {
 		t.Fatalf("corpus header=%+v", corpus)
 	}
 	stages := map[string]review.ContextStage{"changed_hunk": review.ContextStageChangedHunk, "repository_context": review.ContextStageRepositoryContext}

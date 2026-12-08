@@ -75,8 +75,8 @@ jobs:
             --version "$RELEASE_VERSION" \
             --revision "$(git rev-parse HEAD)" \
             --created "$(date -u -d "$(git show -s --format=%cI HEAD)" +%Y-%m-%dT%H:%M:%SZ)" \
-            --output "$RUNNER_TEMP/dist/open-trestle-linux-amd64.pyz"
-          "$RUNNER_TEMP/dist/open-trestle-linux-amd64.pyz" verify-archive
+            --output "$RUNNER_TEMP/dist/da-yu-linux-amd64.pyz"
+          "$RUNNER_TEMP/dist/da-yu-linux-amd64.pyz" verify-archive
       - name: Build the release archives and SHA256SUMS
         run: |
           python3 tools/release_archives.py --version "$RELEASE_VERSION" --output "$RUNNER_TEMP/dist"
@@ -85,12 +85,12 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/mirror"
           ln -s "$RUNNER_TEMP/dist" "$RUNNER_TEMP/mirror/v$RELEASE_VERSION"
-          OPEN_TRESTLE_BASE_URL="file://$RUNNER_TEMP/mirror" \
-            OPEN_TRESTLE_VERSION="$RELEASE_VERSION" \
-            OPEN_TRESTLE_INSTALL_ROOT="$RUNNER_TEMP/install" \
-            OPEN_TRESTLE_BIN_DIR="$RUNNER_TEMP/install-bin" \
+          DA_YU_BASE_URL="file://$RUNNER_TEMP/mirror" \
+            DA_YU_VERSION="$RELEASE_VERSION" \
+            DA_YU_INSTALL_ROOT="$RUNNER_TEMP/install" \
+            DA_YU_BIN_DIR="$RUNNER_TEMP/install-bin" \
             bash install.sh
-          "$RUNNER_TEMP/install-bin/trestle" build-info
+          "$RUNNER_TEMP/install-bin/yu" build-info
       - name: Upload the release files
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -123,18 +123,18 @@ jobs:
           Install for your account, without administrator rights:
 
           ```sh
-          curl -fsSL https://georgejieh.dev/open-trestle/install.sh | bash
+          curl -fsSL https://georgejieh.dev/da-yu/install.sh | bash
           ```
 
           ```powershell
-          irm https://georgejieh.dev/open-trestle/install.ps1 | iex
+          irm https://georgejieh.dev/da-yu/install.ps1 | iex
           ```
 
-          Then run `trestle init` inside the Git repository you want reviewed. See [install](https://github.com/georgejieh/open-trestle/blob/main/docs/install.md) and the [changelog](https://github.com/georgejieh/open-trestle/blob/main/CHANGELOG.md).
+          Then run `yu init` inside the Git repository you want reviewed. See [install](https://github.com/georgejieh/da-yu/blob/main/docs/install.md) and the [changelog](https://github.com/georgejieh/da-yu/blob/main/CHANGELOG.md).
           EOF
           gh release create "$RELEASE_TAG" dist/* \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
-            --title "Open Trestle $RELEASE_TAG" \
+            --title "Da Yu $RELEASE_TAG" \
             --notes-file notes.md \
             $prerelease

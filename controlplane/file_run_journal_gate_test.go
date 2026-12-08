@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/georgejieh/open-trestle/internal/filelock"
+	"github.com/georgejieh/da-yu/internal/filelock"
 	"path/filepath"
 	"testing"
 	"time"

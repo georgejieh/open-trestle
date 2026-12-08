@@ -1,4 +1,4 @@
-// Package brand draws the Open Trestle mark in a terminal: a span resting on
+// Package brand draws the Da Yu mark in a terminal: a span resting on
 // two piers, with the gap under the span and between the piers forming a T.
 package brand
 

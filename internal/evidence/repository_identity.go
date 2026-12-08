@@ -56,7 +56,7 @@ func NewRepositoryIdentity(authority string, namespace []string, name string) (R
 		Namespace     []string `json:"namespace"`
 		Name          string   `json:"name"`
 	}{
-		Contract:      "open-trestle/repository-identity",
+		Contract:      "da-yu/repository-identity",
 		SchemaVersion: 1,
 		Authority:     authority,
 		Namespace:     canonicalNamespace,

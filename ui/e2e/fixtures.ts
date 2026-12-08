@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
 // The fixture server reads the scenario from the session token: its name in
-// hex, padded with zeros to the 64 characters trestle ui uses.
+// hex, padded with zeros to the 64 characters yu ui uses.
 export function tokenFor(scenario: string): string {
   return Array.from(new TextEncoder().encode(scenario), (byte) =>
     byte.toString(16).padStart(2, "0"),
@@ -320,7 +320,7 @@ export const screens: Record<string, Screen> = {
         page.getByRole("button", { name: "Set up this repository" }),
       ).toBeVisible();
       await expect(page.getByText("Setup needed")).toBeVisible();
-      await expect(page.getByText("trestle init")).toHaveCount(1);
+      await expect(page.getByText("yu init")).toHaveCount(1);
       await expect(page.getByRole("navigation")).toHaveCount(0);
     },
   },
@@ -462,7 +462,7 @@ export const screens: Record<string, Screen> = {
   "setup-evidence": setup("setup-evidence", "Redirected to"),
   "setup-saved": setup(
     "setup-saved",
-    /The key was not saved in ~\/\.config\/open-trestle\/credentials/,
+    /The key was not saved in ~\/\.config\/da-yu\/credentials/,
   ),
   "setup-change": setup("setup-change", "Change setup"),
   "setup-change-key": setup(
@@ -476,7 +476,7 @@ export const screens: Record<string, Screen> = {
     (page) => press(page, "Change: Repository checks"),
   ),
   "setup-changed": setup("setup-changed", /^Saved a \$12\.00/),
-  "setup-blocked": setup("setup-blocked", /no finished Open Trestle setup/),
+  "setup-blocked": setup("setup-blocked", /no finished Da Yu setup/),
   "setup-refused": {
     scenario: "setup-refused",
     expected: /status of 409/,
@@ -539,7 +539,7 @@ export const screens: Record<string, Screen> = {
     open: async (page) => {
       await page.getByRole("button", { name: /Review running/ }).click();
       await expect(
-        page.getByText("Lost the connection to trestle ui. Trying again."),
+        page.getByText("Lost the connection to yu ui. Trying again."),
       ).toBeVisible();
     },
   },
@@ -650,7 +650,7 @@ export const screens: Record<string, Screen> = {
           "An API key of this setup is at its spending limit. Nothing was sent.",
         ),
       ).toBeVisible();
-      await expect(chat.getByText("trestle usage")).toBeVisible();
+      await expect(chat.getByText("yu usage")).toBeVisible();
       await expect(
         chat.getByRole("textbox", { name: "Your message" }),
       ).toHaveValue(/^Padding happens/);
@@ -684,7 +684,7 @@ export const screens: Record<string, Screen> = {
     open: async (page) => {
       const chat = await openChat(page);
       await expect(
-        chat.getByText("Lost the connection to trestle ui. Trying again."),
+        chat.getByText("Lost the connection to yu ui. Trying again."),
       ).toBeVisible();
     },
   },

@@ -6,7 +6,7 @@ import (
 	"errors"
 	"io"
 
-	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/da-yu/audit"
 )
 
 const maxEncodedReviewRunPlanBytes = 128 << 10
@@ -70,7 +70,7 @@ func ParseReviewRunPlan(encoded []byte) (ReviewRunPlan, error) {
 	if err != nil || !bytes.Equal(canonical, encoded) {
 		return ReviewRunPlan{}, ErrInvalidReviewRunPlanEncoding
 	}
-	if record.Contract != "open-trestle/review-run-plan-record" || record.SchemaVersion != 1 {
+	if record.Contract != "da-yu/review-run-plan-record" || record.SchemaVersion != 1 {
 		return ReviewRunPlan{}, ErrInvalidReviewRunPlanEncoding
 	}
 	scope, err := audit.NewReviewScope(record.TenantID, record.RepositoryID, record.ReviewRunID)
@@ -123,7 +123,7 @@ func reviewRunPlanToRecord(plan ReviewRunPlan) reviewRunPlanRecord {
 		}
 	}
 	return reviewRunPlanRecord{
-		Contract: "open-trestle/review-run-plan-record", SchemaVersion: 1,
+		Contract: "da-yu/review-run-plan-record", SchemaVersion: 1,
 		Identity: plan.Identity(), TenantID: plan.Scope().TenantID(),
 		RepositoryID: plan.Scope().RepositoryID(), ReviewRunID: plan.Scope().ReviewRunID(),
 		RequestIdentity: plan.RequestIdentity(), PolicyIdentity: plan.PolicyIdentity(),

@@ -12,8 +12,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/georgejieh/open-trestle/diagnostics"
-	"github.com/georgejieh/open-trestle/internal/reviewapp"
+	"github.com/georgejieh/da-yu/diagnostics"
+	"github.com/georgejieh/da-yu/internal/reviewapp"
 )
 
 const (
@@ -74,7 +74,7 @@ func (f *fakeBackend) Discuss(ctx context.Context, request reviewapp.DiscussionR
 }
 
 func (f *fakeBackend) Doctor(context.Context) []reviewapp.Section {
-	return []reviewapp.Section{{Title: "Install", Rows: []reviewapp.Row{{Label: "Scanner", Value: "missing", State: "fail", Next: []string{"trestle update"}}}}}
+	return []reviewapp.Section{{Title: "Install", Rows: []reviewapp.Row{{Label: "Scanner", Value: "missing", State: "fail", Next: []string{"yu update"}}}}}
 }
 
 func (f *fakeBackend) Editor(path string, line uint32) (*exec.Cmd, error) {
@@ -94,7 +94,7 @@ func readyHome() reviewapp.Home {
 			{Label: "Repository", Value: "~/src/calc", State: "ok"},
 			{Label: "Models", Value: "finder model-a · checker model-b", State: "ok"},
 			{Label: "Runs on", Value: "OpenRouter, zero data retention required on every request", State: "ok"},
-			{Label: "Key", Value: "OPEN_TRESTLE_PROVIDER_OPENROUTER (not set)", State: "fail", Next: []string{"trestle keys set OPEN_TRESTLE_PROVIDER_OPENROUTER"}},
+			{Label: "Key", Value: "DA_YU_PROVIDER_OPENROUTER (not set)", State: "fail", Next: []string{"yu keys set DA_YU_PROVIDER_OPENROUTER"}},
 		},
 		History: []reviewapp.Record{{ID: "20261127T091200Z-222222222222", RecordedAt: time.Date(2026, 11, 27, 9, 12, 0, 0, time.UTC), Review: review()}},
 	}
@@ -108,7 +108,7 @@ func review() reviewapp.Review {
 			{Rank: 2, Identity: "f2", Severity: "medium", Title: "Old guard removed", Claim: "The removed guard was documented.", Path: "calc/old.go", Side: "base", StartLine: 9, EndLine: 9},
 		},
 		Regressions: []reviewapp.Regression{{Check: "go test ./...", Test: "calc.TestDivide"}},
-		ModelChecks: []reviewapp.ModelCheck{{Finding: "f1", Status: "regression", Path: "calc/trestle_check_1_test.go", Content: "package calc\n\nfunc TestTrestleDivide(t *testing.T) {}\n", Tests: []string{"TestTrestleDivide"}}},
+		ModelChecks: []reviewapp.ModelCheck{{Finding: "f1", Status: "regression", Path: "calc/yu_check_1_test.go", Content: "package calc\n\nfunc TestYuDivide(t *testing.T) {}\n", Tests: []string{"TestYuDivide"}}},
 	}
 }
 
@@ -158,7 +158,7 @@ func run(a *app, cmd tea.Cmd) {
 func TestHomeShowsSetupHistoryAndWhatToFix(t *testing.T) {
 	a := newTestApp(t, &fakeBackend{home: readyHome()})
 	screen := view(a)
-	for _, want := range []string{"◆ Open Trestle", "fix/divide → main", "finder model-a", "→ trestle keys set OPEN_TRESTLE_PROVIDER_OPENROUTER", "Recent reviews", "1111111 → 2222222", "2 confirmed", "$0.41", "r review"} {
+	for _, want := range []string{"◆ Da Yu", "fix/divide → main", "finder model-a", "→ yu keys set DA_YU_PROVIDER_OPENROUTER", "Recent reviews", "1111111 → 2222222", "2 confirmed", "$0.41", "r review"} {
 		if !strings.Contains(screen, want) {
 			t.Fatalf("home lacks %q:\n%s", want, screen)
 		}
@@ -174,7 +174,7 @@ func TestHomeShowsSetupHistoryAndWhatToFix(t *testing.T) {
 }
 
 func TestHomeWithoutASetupOffersSetup(t *testing.T) {
-	backend := &fakeBackend{home: reviewapp.Home{Title: "calc", Rows: []reviewapp.Row{{Label: "Setup", Value: "none yet", State: "fail", Next: []string{"trestle init"}}}, History: []reviewapp.Record{}}}
+	backend := &fakeBackend{home: reviewapp.Home{Title: "calc", Rows: []reviewapp.Row{{Label: "Setup", Value: "none yet", State: "fail", Next: []string{"yu init"}}}, History: []reviewapp.Record{}}}
 	a := newTestApp(t, backend)
 	a.Update(press("r"))
 	if a.current != screenHome || !strings.Contains(view(a), "set up this repository first") || !strings.Contains(view(a), "Set up this repository") {
@@ -227,7 +227,7 @@ func TestReviewRunsWithProgressAndOpensItsFindings(t *testing.T) {
 	}
 	run(a, a.loadSource())
 	screen = view(a)
-	for _, want := range []string{"HIGH", "Division by zero", "calc/calc.go:4", "found by general", "Divide no longer checks b.", "    4 ", "return a / b", "Return an error when b is zero.", "Proof", "✓ calc/trestle_check_1_test.go", "calc.TestDivide", "1 of 2"} {
+	for _, want := range []string{"HIGH", "Division by zero", "calc/calc.go:4", "found by general", "Divide no longer checks b.", "    4 ", "return a / b", "Return an error when b is zero.", "Proof", "✓ calc/yu_check_1_test.go", "calc.TestDivide", "1 of 2"} {
 		if !strings.Contains(screen, want) {
 			t.Fatalf("findings lack %q:\n%s", want, screen)
 		}
@@ -258,9 +258,9 @@ func TestAReviewThatDoesNotRunSaysWhy(t *testing.T) {
 	a := newTestApp(t, backend)
 	a.Update(press("r"))
 	a.Update(press("enter"))
-	run(a, a.runEvents(runMsg{done: true, result: reviewapp.Result{Code: 3, Problem: "the spending limit is reached.", Hint: "trestle usage"}}))
+	run(a, a.runEvents(runMsg{done: true, result: reviewapp.Result{Code: 3, Problem: "the spending limit is reached.", Hint: "yu usage"}}))
 	screen := view(a)
-	if a.current != screenHome || !strings.Contains(screen, "The last review did not run") || !strings.Contains(screen, "the spending limit is reached.") || !strings.Contains(screen, "→ trestle usage") {
+	if a.current != screenHome || !strings.Contains(screen, "The last review did not run") || !strings.Contains(screen, "the spending limit is reached.") || !strings.Contains(screen, "→ yu usage") {
 		t.Fatalf("screen %d:\n%s", a.current, screen)
 	}
 }
@@ -413,7 +413,7 @@ func TestDoctorListsProblemsWithTheirFix(t *testing.T) {
 	a := newTestApp(t, backend)
 	run(a, a.key("d"))
 	screen := view(a)
-	if a.current != screenDoctor || !strings.Contains(screen, "✗ Scanner") || !strings.Contains(screen, "→ trestle update") || !strings.Contains(screen, "1 problem") {
+	if a.current != screenDoctor || !strings.Contains(screen, "✗ Scanner") || !strings.Contains(screen, "→ yu update") || !strings.Contains(screen, "1 problem") {
 		t.Fatalf("doctor:\n%s", screen)
 	}
 }

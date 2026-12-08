@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/testsupport"
+	"github.com/georgejieh/da-yu/internal/testsupport"
 )
 
 func TestReadManifestFromAShebangArchive(t *testing.T) {
@@ -16,7 +16,7 @@ func TestReadManifestFromAShebangArchive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if version.String() != "0.2.0" || manifest.Name != "open-trestle" || manifest.Target != Target || manifest.Revision != strings.Repeat("a", 40) {
+	if version.String() != "0.2.0" || manifest.Name != "da-yu" || manifest.Target != Target || manifest.Revision != strings.Repeat("a", 40) {
 		t.Fatalf("manifest=%+v version=%s", manifest, version)
 	}
 }
@@ -29,7 +29,7 @@ func TestReadManifestRefusals(t *testing.T) {
 		}
 		return raw
 	}
-	good := map[string]any{"name": "open-trestle", "version": "0.2.0", "target": Target, "revision": strings.Repeat("a", 40), "created": "x", "files": []any{}, "schema_version": 2}
+	good := map[string]any{"name": "da-yu", "version": "0.2.0", "target": Target, "revision": strings.Repeat("a", 40), "created": "x", "files": []any{}, "schema_version": 2}
 	with := func(key string, value any) []byte {
 		changed := map[string]any{}
 		for k, v := range good {
@@ -50,7 +50,7 @@ func TestReadManifestRefusals(t *testing.T) {
 		"other name":       testsupport.UpdateArchiveWith(map[string][]byte{"manifest.json": with("name", "other")}),
 		"no version":       testsupport.UpdateArchiveWith(map[string][]byte{"manifest.json": with("version", nil)}),
 		"bad revision":     testsupport.UpdateArchiveWith(map[string][]byte{"manifest.json": with("revision", "HEAD")}),
-		"not an object":    testsupport.UpdateArchiveWith(map[string][]byte{"manifest.json": []byte(`["open-trestle"]`)}),
+		"not an object":    testsupport.UpdateArchiveWith(map[string][]byte{"manifest.json": []byte(`["da-yu"]`)}),
 		"trailing data":    testsupport.UpdateArchiveWith(map[string][]byte{"manifest.json": append(encode(good), []byte(" {}")...)}),
 		"oversized":        testsupport.UpdateArchiveWith(map[string][]byte{"manifest.json": append(encode(good), bytes.Repeat([]byte(" "), maxManifestBytes)...)}),
 		"version not text": testsupport.UpdateArchiveWith(map[string][]byte{"manifest.json": with("version", 2)}),

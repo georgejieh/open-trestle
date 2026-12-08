@@ -37,7 +37,7 @@ const (
 	// FailureOutputCapped is a stream the client stopped at its output limit.
 	// The answer is truncated.
 	FailureOutputCapped
-	// FailureNotAccepted is a stream that ended in an answer Open Trestle did
+	// FailureNotAccepted is a stream that ended in an answer Da Yu did
 	// not accept. PlanError.Rejection says why.
 	FailureNotAccepted
 )
@@ -62,7 +62,7 @@ func (f Failure) String() string {
 	return ""
 }
 
-// Rejection is why Open Trestle did not accept an answer of the plan route.
+// Rejection is why Da Yu did not accept an answer of the plan route.
 // It is decided by comparing the answer with what was asked for, so it holds
 // no text of the answer.
 type Rejection uint8
@@ -242,7 +242,7 @@ type PlanError struct {
 	Param string
 	// Reason is incomplete_details.reason of an incomplete response.
 	Reason string
-	// Rejection is why Open Trestle did not accept the answer, or zero.
+	// Rejection is why Da Yu did not accept the answer, or zero.
 	Rejection Rejection
 	// RequestID is the x-request-id header of the answer.
 	RequestID string

@@ -19,7 +19,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/adapters/providers/openai"
+	"github.com/georgejieh/da-yu/adapters/providers/openai"
 )
 
 const (

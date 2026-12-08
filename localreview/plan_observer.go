@@ -1,6 +1,6 @@
 package localreview
 
-import "github.com/georgejieh/open-trestle/runtimecatalog"
+import "github.com/georgejieh/da-yu/runtimecatalog"
 
 // observedPlanResolver is a credential resolver that also serves ChatGPT plan
 // connections; the reasoning tokens their responses report are added to the

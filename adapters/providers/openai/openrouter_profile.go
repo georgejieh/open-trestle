@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 // RequestProfile selects a closed service-specific request contract.
@@ -162,7 +162,7 @@ func (a *Adapter) profileIdentityPreimage(configuration []byte) []byte {
 			RequireParameters bool            `json:"require_parameters"`
 			ReasoningEffort   string          `json:"reasoning_effort,omitempty"`
 			Structured        bool            `json:"structured_verification,omitempty"`
-		}{"open-trestle/openrouter-zdr-chat-adapter", 5, configuration, a.requestProfile, a.protocol, a.credentialMode,
+		}{"da-yu/openrouter-zdr-chat-adapter", 5, configuration, a.requestProfile, a.protocol, a.credentialMode,
 			[]string{authority.Route.Zone().String(), authority.Route.ProviderID(), authority.Route.AdapterID(), authority.Route.ConnectionID(), authority.Route.ModelID(), authority.Route.ModelVersion()}, authority.RouteRecordIdentity, authority.EvidenceIdentity,
 			authority.TenantID, authority.RepositoryID, append([]string{}, authority.ProviderSlugs...), true, false, true, true, a.reasoningEffort(), authority.StructuredVerification})
 		return encoded
@@ -186,7 +186,7 @@ func (a *Adapter) profileIdentityPreimage(configuration []byte) []byte {
 		ZDR               bool            `json:"zdr"`
 		AllowFallbacks    bool            `json:"allow_fallbacks"`
 		RequireParameters bool            `json:"require_parameters"`
-	}{"open-trestle/openrouter-zdr-chat-adapter", 2, configuration, a.requestProfile, a.protocol, a.credentialMode,
+	}{"da-yu/openrouter-zdr-chat-adapter", 2, configuration, a.requestProfile, a.protocol, a.credentialMode,
 		[]string{authority.Route.Zone().String(), authority.Route.ProviderID(), authority.Route.AdapterID(), authority.Route.ConnectionID(), authority.Route.ModelID(), authority.Route.ModelVersion()}, authority.RouteRecordIdentity, authority.EvidenceIdentity, authority.AccountPolicyIdentity,
 		authority.TenantID, authority.RepositoryID, authority.ProviderSlug, authority.ValidFrom, authority.ValidUntil, true, false, true})
 	return encoded

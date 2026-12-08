@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:controlplane:review-task-lease:v1",
-  "title": "Open Trestle review task lease v1",
+  "$id": "urn:da-yu:schema:controlplane:review-task-lease:v1",
+  "title": "Da Yu review task lease v1",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -21,7 +21,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/review-task-lease"
+      "const": "da-yu/review-task-lease"
     },
     "schema_version": {
       "const": 1

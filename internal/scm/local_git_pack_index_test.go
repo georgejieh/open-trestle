@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 func TestLocalGitPackedRevisionReadsSHA1AndSHA256CommitTreeBlob(t *testing.T) {

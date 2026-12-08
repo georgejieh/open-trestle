@@ -26,7 +26,7 @@ def _package(root: Path, name: str, files: dict[str, str] | None = None, license
 
 class DesktopLicensesTest(unittest.TestCase):
     def test_reads_the_crates_from_cargo_tree(self):
-        output = "open-trestle-desktop v0.1.0 (/src/desktop)\nserde v1.0.228\nlibc v0.2.177\n\nserde v1.0.228 (*)\n"
+        output = "da-yu-desktop v0.1.0 (/src/desktop)\nserde v1.0.228\nlibc v0.2.177\n\nserde v1.0.228 (*)\n"
         self.assertEqual(desktop_licenses.parse_tree(output), {("serde", "1.0.228"), ("libc", "0.2.177")})
         with self.assertRaisesRegex(ValueError, "unexpected cargo tree line"):
             desktop_licenses.parse_tree(output + "forked v1.0.0 (https://example.com/forked)\n")

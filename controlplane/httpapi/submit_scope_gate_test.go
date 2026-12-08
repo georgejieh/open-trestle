@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/controlplane"
+	"github.com/georgejieh/da-yu/controlplane"
 )
 
 func TestServerSubmitWaitsForInFlightScopeEffect(t *testing.T) {
@@ -61,7 +61,7 @@ func TestServerSubmitWaitsForInFlightScopeEffect(t *testing.T) {
 	submitted := make(chan *httptest.ResponseRecorder, 1)
 	go func() {
 		response := httptest.NewRecorder()
-		server.ServeHTTP(response, authenticatedRequest(http.MethodPost, "https://trestle.test/api/v1/runs", encodedPlan))
+		server.ServeHTTP(response, authenticatedRequest(http.MethodPost, "https://yu.test/api/v1/runs", encodedPlan))
 		submitted <- response
 	}()
 	select {

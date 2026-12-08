@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/adapters/providers/openai"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/runtimeconfig"
+	"github.com/georgejieh/da-yu/adapters/providers/openai"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/runtimeconfig"
 )
 
 type catalogCredentialProvider struct{ key openai.APIKey }
@@ -86,7 +86,7 @@ func TestEnvironmentOpenAIResolverDefersAndRedactsCredentialRead(t *testing.T) {
 	secret := "local-secret"
 	resolver, err := NewEnvironmentOpenAICredentialResolver(func(name string) string {
 		calls++
-		if name != "OPEN_TRESTLE_PROVIDER_LOCAL_A" {
+		if name != "DA_YU_PROVIDER_LOCAL_A" {
 			t.Fatalf("name=%s", name)
 		}
 		return secret
@@ -94,7 +94,7 @@ func TestEnvironmentOpenAIResolverDefersAndRedactsCredentialRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	provider, err := resolver.ResolveOpenAICredentials("OPEN_TRESTLE_PROVIDER_LOCAL_A")
+	provider, err := resolver.ResolveOpenAICredentials("DA_YU_PROVIDER_LOCAL_A")
 	if err != nil || calls != 0 {
 		t.Fatalf("resolve=%v calls=%d", err, calls)
 	}
@@ -111,7 +111,7 @@ func TestEnvironmentOpenAIResolverDefersAndRedactsCredentialRead(t *testing.T) {
 }
 func TestEnvironmentOpenAIResolverFailsClosedAtRetrieval(t *testing.T) {
 	resolver, _ := NewEnvironmentOpenAICredentialResolver(func(string) string { return "" })
-	provider, _ := resolver.ResolveOpenAICredentials("OPEN_TRESTLE_PROVIDER_LOCAL_A")
+	provider, _ := resolver.ResolveOpenAICredentials("DA_YU_PROVIDER_LOCAL_A")
 	if _, err := provider.Retrieve(context.Background()); !errors.Is(err, openai.ErrCredentialsUnavailable) {
 		t.Fatalf("empty=%v", err)
 	}
