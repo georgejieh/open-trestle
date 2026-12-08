@@ -520,3 +520,22 @@ func TestReviewStagedChanges(t *testing.T) {
 		t.Fatalf("build folders left: %v", folders)
 	}
 }
+
+func TestTheIndexCopyKeepsItsModificationTime(t *testing.T) {
+	dir := t.TempDir()
+	index, copied := filepath.Join(dir, "index"), filepath.Join(dir, "copy")
+	if err := os.WriteFile(index, []byte("index"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	written := time.Now().Add(-time.Hour).Truncate(time.Second)
+	if err := os.Chtimes(index, written, written); err != nil {
+		t.Fatal(err)
+	}
+	if found, err := copyIndex(index, copied); err != nil || !found {
+		t.Fatalf("copyIndex: found=%v, %v", found, err)
+	}
+	info, err := os.Stat(copied)
+	if err != nil || !info.ModTime().Equal(written) {
+		t.Fatalf("the copy was modified at %v, want %v (%v)", info.ModTime(), written, err)
+	}
+}
