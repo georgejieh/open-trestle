@@ -355,17 +355,20 @@ type modelReviewOutcome struct {
 	// unfinished names each reviewer of a set that ran but did not finish,
 	// with its failure.
 	unfinished []string
+	// recheck sends the recheck of a review since your last review of the
+	// branch (see review_recheck.go); nil for any other review.
+	recheck recheckRunner
 }
 
 // advisoryOutcomeNote follows the finished-review line of an advisory review.
 const advisoryOutcomeNote = " None of them blocks CI: each is low severity or on lines the change did not touch."
 
 // observeModelResult reports a single run's result, made with the routes of
-// inventory, to observe, when set, and returns the result with the findings
-// observe ignored marked and the findings it carried added, and its render
-// options with the keys observe returned. The outcome's view follows the
-// marked result.
-func observeModelResult(observe modelReviewObserver, result localreview.Result, inventory runtimeconfig.RouteInventory, render localreview.RenderOptions) (localreview.Result, localreview.RenderOptions) {
+// inventory and with recheck, to observe, when set, and returns the result
+// with the findings observe ignored marked and the findings it carried added,
+// and its render options with the keys observe returned. The outcome's view
+// follows the marked result.
+func observeModelResult(observe modelReviewObserver, result localreview.Result, inventory runtimeconfig.RouteInventory, recheck recheckRunner, render localreview.RenderOptions) (localreview.Result, localreview.RenderOptions) {
 	if observe == nil {
 		return result, render
 	}
@@ -373,7 +376,7 @@ func observeModelResult(observe modelReviewObserver, result localreview.Result, 
 	if err != nil {
 		return result, render
 	}
-	outcome := modelReviewOutcome{status: report.Status, findings: len(report.Findings), advisory: report.Status == "findings" && report.CIDisposition == "inconclusive", view: singleReviewView(report)}
+	outcome := modelReviewOutcome{status: report.Status, findings: len(report.Findings), advisory: report.Status == "findings" && report.CIDisposition == "inconclusive", view: singleReviewView(report), recheck: recheck}
 	outcome.view.routes = inventoryRoutes(inventory)
 	if report.CheckRegressions != nil {
 		outcome.regressions = report.CheckRegressions.Count
@@ -412,7 +415,7 @@ func runLocalGitModelReviewObserved(ctx context.Context, args []string, stdout, 
 			return 1
 		}
 		result = localreview.WithDependencyAdvisories(localreview.WithReviewConfig(localreview.WithCheckRegressions(result, checks), reviewConfigOf(ctx)), advisories)
-		result, render := observeModelResult(observe, result, runtimeconfig.RouteInventory{}, options.renderOptions())
+		result, render := observeModelResult(observe, result, runtimeconfig.RouteInventory{}, nil, options.renderOptions())
 		return writeLocalModelResultWithOptions(options.format, options.exitPolicy, render, result, stdout, stderr)
 	}
 	if ctx == nil {
@@ -470,8 +473,9 @@ func runLocalGitModelReviewObserved(ctx context.Context, args []string, stdout, 
 	if member.partialCheckout {
 		fmt.Fprintln(stderr, partialCheckoutHint)
 	}
+	// The recheck runs in observe, so the spending lines follow it.
+	result, render := observeModelResult(observe, result, inputs.inventory, newRecheckRunner(execution, options, inputs), options.renderOptions())
 	inputs.spending.finish()
-	result, render := observeModelResult(observe, result, inputs.inventory, options.renderOptions())
 	return writeLocalModelResultWithOptions(options.format, options.exitPolicy, render, result, stdout, stderr)
 }
 

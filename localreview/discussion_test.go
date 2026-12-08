@@ -362,3 +362,83 @@ func TestDiscussionMemoryIsOfTheFindingsFile(t *testing.T) {
 		}
 	}
 }
+
+// A recheck rebuilds the review's whole context, never sends the finder's
+// request, and sends the checker one ordinary verification request of the
+// saved findings that a source holds; each verdict comes back by the
+// finding's index.
+func TestRecheckSendsOneVerificationRequest(t *testing.T) {
+	f := newRmModelFixture(t, rmModelFixtureOptions{verificationMode: "rejected"})
+	s := rmSession(t, rmOptions(t, f, rmNewClock()))
+	if _, err := s.Run(context.Background(), rmPrepare(t, s, f, "review")); err != nil {
+		t.Fatal(err)
+	}
+	_, reviewed := f.verification.snapshot()
+	finding := rmSavedFinding()
+	for _, source := range reviewed[0].Packet.Sources {
+		if source.Path == "a.go" || source.Path == "caller.go" {
+			finding.Evidence = append(finding.Evidence, source.ID)
+		}
+	}
+	missing := finding
+	missing.StartLine, missing.EndLine = 40, 41
+	options := rmOptions(t, f, rmNewClock())
+	rechecked, err := NewRecheckSession(options, []review.RecordedFinding{missing, finding}, rmFinders(t, options, "adapter-a"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { rmClose(t, rechecked) })
+	generations, _ := f.generation.snapshot()
+	result, err := rechecked.Recheck(context.Background(), rmPrepare(t, rechecked, f, "recheck"))
+	if err != nil || result.Status != DiscussionAnswered || len(result.Outcomes) != 1 || result.Outcomes[1] != review.VerificationRejected {
+		t.Fatalf("result = %+v, %v", result, err)
+	}
+	after, _ := f.generation.snapshot()
+	verifications, captures := f.verification.snapshot()
+	if after != generations || verifications != 2 || len(captures) != 2 {
+		t.Fatalf("%d finder and %d checker requests", after-generations, verifications-1)
+	}
+	if packet := captures[1].Packet; packet.Task != "candidate_verification" || len(packet.Candidates) != 1 || packet.Discussion != nil {
+		t.Fatalf("checker request: task %s, %d candidates, discussion %s", packet.Task, len(packet.Candidates), packet.Discussion)
+	}
+	if rechecked.discussing || !rechecked.rechecking {
+		t.Fatal("a recheck session is not marked as one")
+	}
+}
+
+// A recheck session refuses no finding, more than 16, findings without their
+// finders and check runs; one whose findings no source holds sends nothing.
+func TestRecheckSessionBounds(t *testing.T) {
+	f := newRmModelFixture(t, rmModelFixtureOptions{})
+	options := rmOptions(t, f, rmNewClock())
+	finders := rmFinders(t, options, "adapter-a")
+	for name, findings := range map[string][]review.RecordedFinding{"none": nil, "seventeen": slices.Repeat([]review.RecordedFinding{rmSavedFinding()}, review.MaxRecordedCandidates+1)} {
+		if _, err := NewRecheckSession(options, findings, finders); err == nil {
+			t.Fatalf("%s: a recheck session was made", name)
+		}
+	}
+	if _, err := NewRecheckSession(options, []review.RecordedFinding{rmSavedFinding()}, nil); err == nil {
+		t.Fatal("a recheck session took findings without their finders")
+	}
+	runs, err := review.NewCheckRuns(f.base, f.head, review.CheckRunsChangedOnly, []review.CheckRun{{Name: "go test ./p", State: review.CheckRunRan, Tests: 1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	options.CheckRuns = &runs
+	if _, err := NewRecheckSession(options, []review.RecordedFinding{rmSavedFinding()}, finders); err == nil {
+		t.Fatal("a recheck session took check runs")
+	}
+	missing := rmSavedFinding()
+	missing.StartLine, missing.EndLine = 40, 41
+	options = rmOptions(t, f, rmNewClock())
+	s, err := NewRecheckSession(options, []review.RecordedFinding{missing}, finders)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { rmClose(t, s) })
+	result, err := s.Recheck(context.Background(), rmPrepare(t, s, f, "unavailable"))
+	if err != nil || result.Status != DiscussionUnavailable {
+		t.Fatalf("result = %+v, %v", result, err)
+	}
+	rmNoCalls(t, f)
+}

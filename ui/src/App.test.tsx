@@ -1188,7 +1188,10 @@ describe("findings", () => {
               carried: [
                 { ...carried, key: "F-00000000000a", state: "open" },
                 { ...carried, key: "F-00000000000b", state: "not_rechecked" },
+                { ...carried, key: "F-00000000000d", state: "no_longer_found" },
               ],
+              recheck:
+                "Rechecked 2 earlier findings: 1 not rechecked, 1 no longer found.",
             }),
           },
           home().history[1],
@@ -1201,9 +1204,18 @@ describe("findings", () => {
       name: "Still open since 3f2a9c1",
     });
     expect(open).toHaveTextContent("F-00000000000a");
+    expect(open).not.toHaveTextContent("F-00000000000d");
     expect(
       screen.getByRole("region", { name: "Not rechecked" }),
     ).toHaveTextContent("F-00000000000b");
+    const gone = screen.getByRole("region", { name: "No longer found" });
+    expect(gone).toHaveTextContent("F-00000000000d");
+    expect(gone).toHaveTextContent("That is not proof they are fixed.");
+    expect(
+      screen.getByText(
+        "Rechecked 2 earlier findings: 1 not rechecked, 1 no longer found.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("reads removed lines from the base commit", async () => {

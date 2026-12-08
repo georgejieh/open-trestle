@@ -268,7 +268,7 @@ nothing.
 
 ```text
 Review state: /home/you/.local/state/da-yu/repositories/app-0123456789abcdef
-Tracked findings: 3 open, 1 ignored, 1 gone, 2 not reported (7 in all)
+Tracked findings: 3 open, 1 ignored, 1 gone, 2 not reported, 0 no longer found (7 in all)
 ```
 
 It exits `0`, or `1` when `findings.json` cannot be read, `2` outside a Git
@@ -282,7 +282,8 @@ yu findings ignore KEY --reason TEXT
 yu findings reopen KEY
 ```
 
-Without a subcommand, lists this repository's tracked findings by state: key,
+Without a subcommand, lists this repository's tracked findings by state (open,
+ignored by you, gone, not reported again, and no longer found): key,
 severity, last location and title, and for each one you ignored, when, at what
 severity and why. `ignore` ignores the finding with that key in later reviews,
 up to the severity it has now; `reopen` ends the ignore. See

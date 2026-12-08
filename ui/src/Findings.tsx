@@ -119,7 +119,8 @@ interface CarriedSection {
 }
 
 // carriedSections are the findings carried from your last review of the
-// branch: those still open since it, and those not rechecked.
+// branch: those still open since it, those not rechecked and those no longer
+// found.
 function carriedSections(review: Review): CarriedSection[] {
   const carried = review.carried ?? [];
   const sections: CarriedSection[] = [
@@ -127,13 +128,21 @@ function carriedSections(review: Review): CarriedSection[] {
       id: "carried-open",
       title: `Still open since ${shortCommit(review.since ?? "")}`,
       note: "Carried from your last review of the branch; they count as if found now.",
-      findings: carried.filter((item) => item.state !== "not_rechecked"),
+      findings: carried.filter(
+        (item) => item.state === "open" || item.state === "ignored",
+      ),
     },
     {
       id: "carried-not-rechecked",
       title: "Not rechecked",
-      note: "The commits since changed their lines and nothing checked them again, so they count as if found now; yu review --branch checks them again.",
+      note: "The commits since changed or deleted their lines and the checker did not confirm or rule them out, so they count as if found now; yu review --branch checks them again.",
       findings: carried.filter((item) => item.state === "not_rechecked"),
+    },
+    {
+      id: "carried-no-longer-found",
+      title: "No longer found",
+      note: "The commits since changed or deleted their lines and the checker did not find them when it looked again, so they do not count. That is not proof they are fixed.",
+      findings: carried.filter((item) => item.state === "no_longer_found"),
     },
   ];
   return sections.filter((section) => section.findings.length > 0);
@@ -538,6 +547,9 @@ export function Findings({
           )}{" "}
           not listed; yu findings lists them.
         </p>
+      )}
+      {review.recheck && (
+        <p className="caption muted list-section">{review.recheck}</p>
       )}
       {(excluded.length > 0 || (review.excluded_not_listed ?? 0) > 0) && (
         <section className="list-section" aria-labelledby="excluded-title">

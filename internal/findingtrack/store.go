@@ -43,7 +43,7 @@ var (
 	labelPattern  = regexp.MustCompile(`^[a-z_]{0,32}$`)
 	hashPattern   = regexp.MustCompile(`^[0-9a-f]{64}$`)
 	severities    = []string{"critical", "high", "medium", "low", "hint"}
-	states        = []string{StateOpen, StateIgnored, StateGone, StateNotReported}
+	states        = []string{StateOpen, StateIgnored, StateGone, StateNotReported, StateFixed}
 )
 
 type storeFile struct {

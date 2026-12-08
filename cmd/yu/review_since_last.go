@@ -253,9 +253,15 @@ func (t *findingTracker) incremental() *localreview.Incremental {
 	}
 	carried := make([]localreview.CarriedFinding, 0, len(t.carried))
 	for _, value := range t.carried {
-		carried = append(carried, localreview.CarriedFinding{Key: value.Key, Severity: value.Severity, Category: value.Category, Title: value.Title, Path: value.Path, StartLine: value.StartLine, EndLine: value.EndLine, PreExisting: value.PreExisting, State: value.Status})
+		state := value.Status
+		if state == findingtrack.StateFixed {
+			state = localreview.CarriedNoLongerFound
+		}
+		carried = append(carried, localreview.CarriedFinding{Key: value.Key, Severity: value.Severity, Category: value.Category, Title: value.Title, Path: value.Path, StartLine: value.StartLine, EndLine: value.EndLine, PreExisting: value.PreExisting, State: state})
 	}
-	return localreview.NewIncremental(t.since.entry.Head, carried)
+	incremental := localreview.NewIncremental(t.since.entry.Head, carried)
+	incremental.Recheck = t.recheckLine
+	return incremental
 }
 
 // openOnBranch are the keys of the findings open or ignored on the branch

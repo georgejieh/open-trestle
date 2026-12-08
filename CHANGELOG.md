@@ -6,6 +6,14 @@ All notable changes to released versions of Da Yu will be documented in this fil
 
 ### Added
 
+- A review of the commits since your last review of a branch now asks the checker once more about
+  the carried open findings whose lines those commits changed or deleted, at most 16 in one
+  ordinary verification request with its own run ID in `yu usage`. A finding the checker confirms
+  is still open at its new lines; one it does not find is listed as "no longer found", is stored
+  as `fixed` in `findings.json`, does not count and opens again when reported; the rest stay not
+  rechecked. One line says what came of it, also as `incremental.recheck` in the JSON result, and
+  a recheck that does not happen never fails the review. A carried finding whose lines changed now
+  moves to its new lines. See [review state](docs/review-state.md).
 - The checker now sets each finding's severity itself, by one rubric that defines critical, high,
   medium and low by impact and by how the defect is reached; the finder, the checker and finding
   discussions all receive it. The checker gives a short reason tied to its cited evidence and says

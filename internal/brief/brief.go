@@ -94,6 +94,7 @@ func Render(ctx context.Context, review reviewapp.Review, options Options) []byt
 		out.WriteString(commitLine(review, options.Repository))
 		out.WriteString(regressionSection(review.Regressions))
 		out.WriteString(carried)
+		out.WriteString(recheckNote(review))
 		out.WriteString(ignoredNote(options.Ignored))
 		return out.Bytes()
 	}
@@ -114,7 +115,7 @@ func Render(ctx context.Context, review reviewapp.Review, options Options) []byt
 		}
 		tail = fmt.Sprintf("\n%d more finding%s %s not listed; `yu brief --all` lists every finding.\n", hidden, plural(hidden), verb)
 	}
-	tail += carried + ignoredNote(options.Ignored)
+	tail += carried + recheckNote(review) + ignoredNote(options.Ignored)
 	summaries := make([]string, len(listed))
 	after := make([]int, len(listed)+1)
 	for index := len(listed) - 1; index >= 0; index-- {
@@ -158,6 +159,31 @@ func ignoredNote(count int) string {
 	return fmt.Sprintf("\n%d findings you ignored are left out; `yu findings` lists them.\n", count)
 }
 
+// recheckNote is the review's recheck line and how many carried findings the
+// checker no longer found the brief leaves out, or is empty.
+func recheckNote(review reviewapp.Review) string {
+	var lines []string
+	if line := inline(review.Recheck, 300); line != "" {
+		lines = append(lines, line)
+	}
+	count := 0
+	for _, value := range review.Carried {
+		if value.State == localreview.CarriedNoLongerFound {
+			count++
+		}
+	}
+	switch {
+	case count == 1:
+		lines = append(lines, "1 earlier finding the checker no longer found is left out; `yu findings` lists it.")
+	case count > 1:
+		lines = append(lines, fmt.Sprintf("%d earlier findings the checker no longer found are left out; `yu findings` lists them.", count))
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	return "\n" + strings.Join(lines, "\n") + "\n"
+}
+
 // maxCarriedListed bounds the carried findings a brief lists; the rest are
 // counted.
 const maxCarriedListed = 50
@@ -165,7 +191,8 @@ const maxCarriedListed = 50
 // carriedSection lists the findings carried from your last review of the
 // branch that still count, those still open since it and then those not
 // rechecked, each on one line with its key, or is empty. Ignored ones are
-// left out, as the review's own are.
+// left out, as the review's own are, and so are those no longer found (see
+// recheckNote).
 func carriedSection(review reviewapp.Review) string {
 	var open, notRechecked []string
 	for _, value := range review.Carried {

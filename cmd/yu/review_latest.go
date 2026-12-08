@@ -904,6 +904,9 @@ func runLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, o
 			return findingMarks{}
 		}
 		result.view.keys = tracker.assign(ctx, result.view, source.head)
+		if result.view.finished {
+			tracker.recheck(result.recheck)
+		}
 		result.view.resembles = tracker.resembles
 		return findingMarks{keys: result.view.keys, ignored: tracker.ignored, resembles: tracker.resembles, incremental: tracker.incremental()}
 	})

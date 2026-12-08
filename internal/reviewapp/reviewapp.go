@@ -183,17 +183,23 @@ type Review struct {
 	ReadingOrderMore int      `json:"reading_order_more,omitempty"`
 	// Since is the head of your last review of the branch, for a review of
 	// the commits since it. Carried are the findings of that review this
-	// one did not report, counted ones first, and CarriedNotListed the ones
-	// the result had no room to list.
+	// one did not report, counted ones first, CarriedNotListed the ones the
+	// result had no room to list, and Recheck one line on the checker's
+	// second look at the ones whose lines the commits since changed or
+	// deleted.
 	Since            string           `json:"since,omitempty"`
 	Carried          []CarriedFinding `json:"carried,omitempty"`
 	CarriedNotListed int              `json:"carried_not_listed,omitempty"`
+	Recheck          string           `json:"recheck,omitempty"`
 }
 
 // CarriedFinding is a finding carried from your last review of the branch:
 // State is open or ignored when the commits since left its lines as they
-// were, and not_rechecked when they changed them. Open and not rechecked
-// ones count as if the review had found them.
+// were. When they changed or deleted them it is open when the checker
+// confirmed it again, no_longer_found when the checker did not find it
+// again, and otherwise not_rechecked. Open and not rechecked ones count as if
+// the review had found them; one no longer found does not, and is never
+// proven fixed.
 type CarriedFinding struct {
 	Key         string `json:"key"`
 	Severity    string `json:"severity"`

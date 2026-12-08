@@ -56,6 +56,10 @@ type reviewSpending struct {
 	// review.MaxAuthoredChecks, once for the invocation, a review set
 	// included; zero without --model-checks.
 	checks uint64
+	// recheck is the most the recheck of a review since your last review of
+	// the branch may cost: the per-request bound of its one request; zero for
+	// any other review.
+	recheck uint64
 	// runs is how many review runs the invocation may start: 1, or for a
 	// specialist review set the general review plus every specialist it may
 	// select. The first check warns for all of them.
@@ -141,7 +145,11 @@ func newReviewSpending(inputs localModelReviewInputs, options localModelReviewOp
 	} else if options.modelChecks {
 		checks = timesRuns(bound, review.MaxAuthoredChecks)
 	}
-	s := &reviewSpending{scopes: scopes, models: models, planModels: planModels, policy: inputs.policy.Identity(), worst: worst, checks: checks, runs: invocationRuns(options), text: options.format == "text", stderr: stderr, shown: map[spending.Scope]bool{}}
+	recheck := uint64(0)
+	if inputs.sinceLast && options.investigation == "" {
+		recheck = bound
+	}
+	s := &reviewSpending{scopes: scopes, models: models, planModels: planModels, policy: inputs.policy.Identity(), worst: worst, checks: checks, recheck: recheck, runs: invocationRuns(options), text: options.format == "text", stderr: stderr, shown: map[spending.Scope]bool{}}
 	dir, err := spending.DefaultDirectory(os.Getenv)
 	if err == nil {
 		s.store, err = spending.NewStore(dir)
@@ -206,6 +214,9 @@ func (s *reviewSpending) refuse() bool {
 			if s.checks > 0 {
 				lines = append(lines, fmt.Sprintf("That counts up to %d model-written check requests too, up to %s together.", review.MaxAuthoredChecks, spending.FormatUSD(s.checks)))
 			}
+			if s.recheck > 0 {
+				lines = append(lines, fmt.Sprintf("That counts the checker's second look at earlier findings too, up to %s.", spending.FormatUSD(s.recheck)))
+			}
 		}
 	}
 	if len(lines) != 0 {
@@ -249,10 +260,13 @@ func (s *reviewSpending) allowAnswerRetry(reserved uint64) bool {
 }
 
 // invocationWorst is the most the invocation may cost: every review run it
-// may start and its model-written check requests, saturating.
+// may start, its model-written check requests and its recheck, saturating.
 func (s *reviewSpending) invocationWorst() uint64 {
 	worst := timesRuns(s.worst, s.runs)
-	return min(worst, ^uint64(0)-s.checks) + s.checks
+	for _, add := range []uint64{s.checks, s.recheck} {
+		worst = min(worst, ^uint64(0)-add) + add
+	}
+	return worst
 }
 
 // limitReached reports whether a limited key is at or over its limit, or its

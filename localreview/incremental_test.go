@@ -45,6 +45,7 @@ func TestCarriedFindingsCountUnderEveryExitPolicy(t *testing.T) {
 		{"open medium", carried("F-000000000004", "medium", CarriedOpen, false), "blocked", [4]int{4, 0, 4, 0}},
 		{"open low", carried("F-000000000005", "low", CarriedOpen, false), "inconclusive", [4]int{3, 0, 3, 0}},
 		{"pre-existing high", carried("F-000000000006", "high", CarriedOpen, true), "inconclusive", [4]int{3, 0, 3, 0}},
+		{"no longer found critical", carried("F-000000000008", "critical", CarriedNoLongerFound, false), "inconclusive", [4]int{3, 0, 0, 0}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			result := WithCarriedFindings(plain, NewIncremental(carriedSince, []CarriedFinding{test.finding}))
@@ -89,6 +90,45 @@ func TestCarriedFindingsAreListedWithTheirKeys(t *testing.T) {
 	}
 	if report, err := result.Report(); err != nil || report.Incremental == nil || len(report.Incremental.Carried) != 3 {
 		t.Fatalf("report: %+v %v", report.Incremental, err)
+	}
+}
+
+// Findings the checker no longer found are listed in a section of their own
+// after the counted ones, with the recheck line, in every output.
+func TestNoLongerFoundFindingsAreListedApart(t *testing.T) {
+	incremental := NewIncremental(carriedSince, []CarriedFinding{
+		carried("F-00000000000d", "critical", CarriedNoLongerFound, false),
+		carried("F-00000000000e", "low", CarriedNotRechecked, false),
+	})
+	incremental.Recheck = "Rechecked 2 earlier findings: 1 still open, 1 no longer found."
+	if incremental.Carried[0].Key != "F-00000000000e" {
+		t.Fatalf("a finding no longer found is listed before a counted one: %+v", incremental.Carried)
+	}
+	result := WithCarriedFindings(cleanResult(t), incremental)
+	encoded, text, markdown := renderedResult(t, result)
+	if !strings.Contains(encoded, `"state":"no_longer_found"}],"recheck":"Rechecked 2 earlier findings: 1 still open, 1 no longer found."}`) {
+		t.Fatalf("JSON:\n%s", encoded)
+	}
+	for _, want := range []string{"no longer found: 1\nnote: " + CarriedNoLongerFoundNote + "\n", "key: F-00000000000d\n", "recheck: Rechecked 2 earlier findings"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("text lacks %q:\n%s", want, text)
+		}
+	}
+	if !strings.Contains(markdown, "### No longer found") || !strings.Contains(markdown, "Rechecked 2 earlier findings") {
+		t.Fatalf("Markdown:\n%s", markdown)
+	}
+	if _, _, gone := result.wire.Incremental.Sections(); len(gone) != 1 || gone[0].Key != "F-00000000000d" {
+		t.Fatalf("sections: %+v", gone)
+	}
+	raised, err := EncodeResult(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ParseCompletedResult(raised); err != nil {
+		t.Fatalf("a result with a finding no longer found was refused: %v", err)
+	}
+	if _, err := ParseCompletedResult(bytes.Replace(raised, []byte("1 no longer found."), []byte("1 no longer found.\\n"), 1)); err == nil {
+		t.Fatal("a recheck line of two lines was imported")
 	}
 }
 

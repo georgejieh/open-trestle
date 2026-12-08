@@ -444,8 +444,9 @@ func (s *Session) readResult(ctx context.Context, p runtimecatalog.PreparedRevie
 	result := s.unstarted(p, "incomplete")
 	w := &result.wire
 	w.RunStatus = state.Status().String()
-	// A discussion run has no review result; Discuss reads its answer.
-	if s.discussing {
+	// A discussion or recheck run has no review result; Discuss or Recheck
+	// reads its answer.
+	if s.discussing || s.rechecking {
 		return result, nil
 	}
 	w.Output = state.OutputIdentity()

@@ -647,10 +647,12 @@ func runLocalModelReviewSet(ctx, execution context.Context, options localModelRe
 	if regressions := localreview.NewCheckRegressions(inputs.checks); regressions != nil {
 		set.CheckRegressions, set.CI = regressions, "blocked"
 	}
-	inputs.spending.finish()
 	render := options.renderOptions()
 	if observe != nil {
 		outcome := modelReviewOutcome{status: set.Status, findings: len(set.Findings), advisory: set.Status == "findings" && set.CI == "inconclusive", view: setReviewView(set)}
+		if preparedStatus == "" {
+			outcome.recheck = newRecheckRunner(execution, options, inputs)
+		}
 		outcome.view.routes = inventoryRoutes(inputs.inventory)
 		if set.CheckRegressions != nil {
 			outcome.regressions = set.CheckRegressions.Count
@@ -676,6 +678,8 @@ func runLocalModelReviewSet(ctx, execution context.Context, options localModelRe
 		set.carry(marks.incremental)
 		outcome.view.ci, outcome.view.ignored, outcome.view.incremental = set.CI, set.ignoredReasons(), set.Incremental
 	}
+	// The recheck runs in observe, so the spending lines follow it.
+	inputs.spending.finish()
 	return writeModelReviewSet(options.format, options.exitPolicy, render, set, stdout, stderr)
 }
 

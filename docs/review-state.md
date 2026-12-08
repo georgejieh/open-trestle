@@ -27,7 +27,7 @@ share a folder.
 
 ```text
 Review state: /home/you/.local/state/da-yu/repositories/app-0123456789abcdef
-Tracked findings: 3 open, 1 ignored, 1 gone, 2 not reported (7 in all)
+Tracked findings: 3 open, 1 ignored, 1 gone, 2 not reported, 0 no longer found (7 in all)
 ```
 
 ## What is kept
@@ -48,7 +48,7 @@ keeps when you ignored it, your reason, and the severity and the hash of its
 lines then.
 
 It never keeps source, prompts, model replies or keys. It keeps at most 2,000
-findings; a closed finding (`gone` or `not_reported`) is dropped 90 days after
+findings; a closed finding (`gone`, `not_reported` or `fixed`) is dropped 90 days after
 a review last reported it, and past the bound the closed ones go first, oldest
 first. Open and ignored findings are never dropped for their age.
 
@@ -79,11 +79,12 @@ it. The JSON result carries it only for the findings you ignored.
 | `ignored` | You ignored it. See [ignoring a finding](#ignoring-a-finding). |
 | `gone` | A later review covered its file and every one of its lines was deleted. |
 | `not_reported` | A later review covered its file and did not report it. Model runs vary, so this does not mean it is fixed. |
+| `fixed` | Shown as "no longer found": the commits since your last review changed or deleted its lines, and the checker did not find it when it looked again. It does not count, but this is not proof it is fixed. |
 
 A review covers a file when it finished, reviewed every changed file and left
 no source out, the file is one of the change's files, and the review's head is
 the finding's last commit or descends from it. A finding that is reported again
-is `open` again, unless you ignored it.
+is `open` again, unless you ignored it; that includes a `fixed` one.
 
 ## Reviewing the commits since your last review
 
@@ -125,15 +126,44 @@ carried:
   review had found it: it blocks CI and sets the exit code under every
   `--exit-code-policy`. A finding you ignored is listed there too and never
   blocks.
-- A finding whose lines the commits since deleted is `gone`.
-- A finding whose lines the commits since changed is listed under "Not
-  rechecked" and still counts as if found now. `yu review --branch`
+- An open finding whose lines the commits since changed or deleted goes to
+  the checker again (see below). A changed one moves to its new lines first.
+- A finding you ignored whose lines the commits since deleted is `gone`; one
+  whose lines they changed moves to its new lines and is listed under "Not
+  rechecked". It still never blocks.
+
+When the review finishes, it sends the checker one more request: the open
+findings whose lines changed or were deleted, at most 16, the most severe
+first and then by key. The checker is never a model that reported any of
+them, by the [review history](environment-and-files.md). A changed finding is
+sent at its new lines. A deleted one is sent at its removed lines when the
+review's source holds them, as it does for a deleted file. A finding whose
+first review is no longer in the history, or whose lines cannot be followed,
+is not sent. The request is secret-scanned, checked against your spending
+limits and recorded in `yu usage` under a run ID of its own, as a review's
+checker request is. Then:
+
+- A finding the checker confirms is listed under "Still open since" at its
+  new lines and counts as if found now.
+- A finding the checker does not find is listed under "No longer found" and
+  does not count. Its state becomes `fixed`. That never means it is proven
+  fixed; a later review that reports it opens it again.
+- Every other finding, including one the checker cannot tell, one past the
+  first 16, or every one when the request is refused or fails, is listed under
+  "Not rechecked" and still counts as if found now. `yu review --branch`
   checks it again.
 
-Text, Markdown, the terminal view and the [brief](brief.md) list both sections,
-and the JSON result carries them under `incremental` (see
+One line says what came of the recheck, such as `Rechecked 3 earlier findings
+whose lines changed: 1 still open, 2 no longer found, 0 not rechecked.`, with
+its cost, or that it did not happen and why. A recheck that does not happen
+never fails the review.
+
+Text, Markdown, the terminal view and the web UI list the three sections and
+the line; the [brief](brief.md) lists the counted ones and says how many it
+left out. The JSON result carries them under `incremental` (see
 [local model review](local-model-review.md)). A review of the commits since
-never closes a finding it did not report.
+never closes a finding it did not report, except one the checker no longer
+found.
 
 ## Ignoring a finding
 

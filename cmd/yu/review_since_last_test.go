@@ -1,16 +1,21 @@
 package main
 
 import (
+	"encoding/json"
+	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/georgejieh/da-yu/internal/fileauthority"
 	"github.com/georgejieh/da-yu/internal/findingtrack"
 	"github.com/georgejieh/da-yu/internal/reviewapp"
 	"github.com/georgejieh/da-yu/localreview"
+	"github.com/georgejieh/da-yu/spending"
 )
 
 // sinceLastFixture is a checkout with a setup in dir whose branch review
@@ -93,36 +98,209 @@ func TestReviewSinceTheLastReviewCarriesUntouchedFindings(t *testing.T) {
 	}
 }
 
-// A finding whose lines the commits since changed is not rechecked and still
-// counts; one whose lines they deleted is gone. A change that only deletes
-// lines leaves no head lines to analyse, so that review is incomplete.
-func TestReviewSinceTheLastReviewFollowsChangedAndDeletedLines(t *testing.T) {
+// changedLine is a.go of the fixture with the line of its finding changed.
+const changedLine = "package p\nfunc Changed(x int) int { return 20 / x }\n// " + localModelSecret + "\n"
+
+// ledgerEntries are the usage ledger's entries of the test's fixed day.
+func ledgerEntries(t *testing.T) []spending.Entry {
+	t.Helper()
+	store, err := spending.NewStore(filepath.Join(os.Getenv("XDG_STATE_HOME"), "da-yu", "usage"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries, err := store.Entries(spendingTestNow.Add(-24*time.Hour), spendingTestNow.Add(24*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return entries
+}
+
+// trackedState is the state the review state keeps for a finding key.
+func trackedState(t *testing.T, checkout, key string) string {
+	t.Helper()
+	findings, err := readTrackedFindings(filepath.Join(reviewStateFolderFor(t, checkout), findingsFileName))
+	value, ok := findingByKey(findings, key)
+	if err != nil || !ok {
+		t.Fatalf("finding %s: %v", key, err)
+	}
+	return value.State
+}
+
+// A finding whose lines the commits since changed is sent to the checker
+// again, after the review's own requests (its checker request is sent even
+// with no candidates), in one verification request of its own with an entry
+// of its own in the usage ledger. One it confirms is still
+// open at its new lines and counts; one it does not find is no longer found,
+// fixed in the store, off the branch's record and no longer blocks, and opens
+// again when a later review reports it; one it cannot tell stays not
+// rechecked and counts.
+func TestReviewSinceTheLastReviewRechecksChangedLines(t *testing.T) {
 	for _, test := range []struct {
-		name, content  string
+		name, outcome  string
 		code           int
-		want, unwanted string
+		section, state string
+		recheck        string
 	}{
-		{"changed", "package p\nfunc Changed(x int) int { return 20 / x }\n// " + localModelSecret + "\n", 4, "not rechecked: 1\n", "still open since"},
-		{"deleted", "package p\n// " + localModelSecret + "\n", 3, "status: incomplete\n", "carried: "},
+		{"confirmed", "verified", 4, "still open since ", findingtrack.StateOpen, "1 still open, 0 no longer found, 0 not rechecked."},
+		{"rejected", "rejected", 3, "no longer found: 1\n", findingtrack.StateFixed, "0 still open, 1 no longer found, 0 not rechecked."},
+		{"inconclusive", "inconclusive", 4, "not rechecked: 1\n", findingtrack.StateOpen, "0 still open, 0 no longer found, 1 not rechecked."},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			f := sinceLastCheckout(t)
-			commitFiles(t, f.checkout, map[string]string{"a.go": test.content})
-			f.transport.generation = "empty"
+			commitFiles(t, f.checkout, map[string]string{"a.go": changedLine})
+			f.transport.generation, f.transport.verificationOutcomes = "empty", []string{test.outcome}
+			sent, entries := len(f.transport.requests), len(ledgerEntries(t))
 			code, stdout, stderr := runReviewCommand(t, f.checkout)
-			if code != test.code || !strings.Contains(stdout, test.want) || strings.Contains(stdout, test.unwanted) {
+			if code != test.code || !strings.Contains(stdout, test.section) || !strings.Contains(stdout, "source: a.go:2-2\nkey: "+f.key+"\n") || !strings.Contains(stdout, "recheck: Rechecked 1 earlier finding whose lines changed: "+test.recheck) {
 				t.Fatalf("exit=%d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 			}
-			if test.code == 4 && !strings.Contains(stdout, "key: "+f.key+"\n") {
-				t.Fatalf("the not rechecked finding has no key:\n%s", stdout)
+			if requests := f.transport.requests[sent:]; !slices.Equal(requests, []string{"candidate_generation:gemma4:31b", "candidate_verification:qwen3.5:397b", "candidate_verification:qwen3.5:397b"}) {
+				t.Fatalf("requests %v", requests)
 			}
-			if test.code == 3 {
-				findings, err := readTrackedFindings(filepath.Join(reviewStateFolderFor(t, f.checkout), findingsFileName))
-				if value, ok := findingByKey(findings, f.key); err != nil || !ok || value.State != findingtrack.StateGone {
-					t.Fatalf("the finding on deleted lines: %+v %v", value, err)
-				}
+			if after := ledgerEntries(t); len(after) != entries+2 || after[len(after)-1].ReviewRunID == after[len(after)-2].ReviewRunID {
+				t.Fatalf("the recheck has no ledger entry of its own: %+v", after)
+			}
+			if state := trackedState(t, f.checkout, f.key); state != test.state {
+				t.Fatalf("state %s, want %s", state, test.state)
+			}
+			if entry, _ := findingtrack.Branch(branchReviewsOf(t, f.checkout), "review"); slices.Contains(entry.Open, f.key) != (test.state == findingtrack.StateOpen) {
+				t.Fatalf("the branch record: %+v", entry)
+			}
+			if test.state != findingtrack.StateFixed {
+				return
+			}
+			f.transport.generation, f.transport.verificationOutcomes = "", nil
+			if code, stdout, stderr := runReviewCommand(t, f.checkout, "--branch"); code != 4 || !strings.Contains(stdout, "key: "+f.key+"\n") || trackedState(t, f.checkout, f.key) != findingtrack.StateOpen {
+				t.Fatalf("reported again: exit=%d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 			}
 		})
+	}
+}
+
+// A recheck whose request fails, after the review's own checker request
+// succeeded, never fails the review: the finding stays
+// not rechecked and counts, and the result says in one line that the recheck
+// did not happen and why.
+func TestReviewSinceTheLastReviewFinishesWhenTheRecheckFails(t *testing.T) {
+	f := sinceLastCheckout(t)
+	commitFiles(t, f.checkout, map[string]string{"a.go": changedLine})
+	f.transport.generation, f.transport.verificationStatuses = "empty", []int{0, 500}
+	code, stdout, stderr := runReviewCommand(t, f.checkout)
+	if code != 4 || !strings.Contains(stdout, "status: no_candidates\n") || !strings.Contains(stdout, "run: succeeded\n") || !strings.Contains(stdout, "not rechecked: 1\n") || !strings.Contains(stdout, "recheck: The recheck of 1 earlier finding whose lines changed did not happen: the checker request ") {
+		t.Fatalf("exit=%d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+	}
+	if entry, ok := findingtrack.Branch(branchReviewsOf(t, f.checkout), "review"); !ok || entry.Head != checkoutGit(t, f.checkout, "rev-parse", "HEAD") || !slices.Equal(entry.Open, []string{f.key}) {
+		t.Fatalf("the branch record: %+v", entry)
+	}
+}
+
+// A key that reaches its spending limit during the review refuses the
+// recheck before it is sent; the review, already sent, still finishes and is
+// not said to be refused.
+func TestReviewSinceTheLastReviewRecheckKeepsToTheSpendingLimit(t *testing.T) {
+	f := sinceLastCheckout(t)
+	commitFiles(t, f.checkout, map[string]string{"a.go": changedLine})
+	store, err := spending.NewStore(filepath.Join(os.Getenv("XDG_STATE_HOME"), "da-yu", "usage"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	spendingTestLimit(t, store, 10_000, []int{80})
+	f.transport.generation = "empty"
+	f.transport.generationHook = func() {
+		entry := spending.Entry{RecordedAt: spendingTestNow.Add(-time.Minute), ReviewRunID: "local-elsewhere", RuntimePolicyIdentity: strings.Repeat("ab", 32), Scopes: []spending.Scope{spendingTestScope(t)}, Models: []string{"gemma4:31b"}, RequestsSent: 1, UsageKnown: true, CostMicroUSD: 10_000}
+		if err := store.Append(t.Context(), entry); err != nil {
+			t.Error(err)
+		}
+	}
+	sent := len(f.transport.requests)
+	code, stdout, stderr := runReviewCommand(t, f.checkout)
+	if code != 4 || !strings.Contains(stdout, "not rechecked: 1\n") || !strings.Contains(stdout, "recheck: The recheck of 1 earlier finding whose lines changed did not happen: an API key of this setup is at its spending limit, or its limit could not be read.") || !slices.Equal(f.transport.requests[sent:], []string{"candidate_generation:gemma4:31b", "candidate_verification:qwen3.5:397b"}) || strings.Contains(stderr, "this review was not started") {
+		t.Fatalf("exit=%d requests=%v\nstdout:\n%s\nstderr:\n%s", code, f.transport.requests[sent:], stdout, stderr)
+	}
+}
+
+// At most 16 carried findings are rechecked in one review, the most severe
+// first and then by key; the rest stay not rechecked and count.
+func TestReviewSinceTheLastReviewRechecksAtMostSixteen(t *testing.T) {
+	f := sinceLastCheckout(t)
+	path := filepath.Join(reviewStateFolderFor(t, f.checkout), findingsFileName)
+	findings, err := readTrackedFindings(path)
+	original, ok := findingByKey(findings, f.key)
+	records := readReviewHistory(f.dir)
+	if err != nil || !ok || len(records) != 1 || len(records[0].Review.Findings) != 1 {
+		t.Fatalf("the branch review: %v %+v", err, records)
+	}
+	record, reported := records[0], records[0].Review.Findings[0]
+	record.Review.Findings = nil
+	var tracked []findingtrack.Tracked
+	var keys []string
+	for index := range 17 {
+		value, finding := original, reported
+		value.Key, value.Title = fmt.Sprintf("F-%012x", index+1), fmt.Sprintf("Finding %d", index+1)
+		finding.Key, finding.Title, finding.Identity, finding.Rank = value.Key, value.Title, fmt.Sprintf("%s-%d", reported.Identity, index), index+1
+		if index == 0 {
+			value.Severity, finding.Severity = "low", "low"
+		}
+		tracked, keys = append(tracked, value), append(keys, value.Key)
+		record.Review.Findings = append(record.Review.Findings, finding)
+	}
+	encoded, err := findingtrack.Encode(tracked, spendingTestNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := fileauthority.ReplaceProtectedFile(t.Context(), path, encoded, findingtrack.MaxBytes, nil); err != nil {
+		t.Fatal(err)
+	}
+	kept, err := json.Marshal(reviewRecordFile{Contract: reviewRecordContract, Version: reviewRecordVersion, Record: record})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := fileauthority.ReplaceProtectedFile(t.Context(), filepath.Join(f.dir, "reviews", record.ID+".json"), append(kept, '\n'), maxReviewRecordBytes, nil); err != nil {
+		t.Fatal(err)
+	}
+	rewriteBranchReview(t, f.checkout, func(entry *findingtrack.BranchReview) { entry.Open = keys })
+	commitFiles(t, f.checkout, map[string]string{"a.go": changedLine})
+	f.transport.generation, f.transport.verificationOutcomes, f.transport.payloads = "empty", []string{"verified"}, nil
+	code, stdout, stderr := runReviewCommand(t, f.checkout)
+	if code != 4 || !strings.Contains(stdout, "recheck: Rechecked 16 of 17 earlier findings whose lines changed: 16 still open, 0 no longer found, 1 not rechecked. At most 16 are rechecked in one review.") || !strings.Contains(stdout, "not rechecked: 1\n") || !strings.Contains(stdout, "carried: low Finding 1\n") {
+		t.Fatalf("exit=%d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+	}
+	var packet localModelPacket
+	if len(f.transport.payloads) != 3 || json.Unmarshal([]byte(f.transport.payloads[2]), &packet) != nil || packet.Task != "candidate_verification" || len(packet.Candidates) != 16 {
+		t.Fatalf("the recheck request: %d requests", len(f.transport.payloads))
+	}
+}
+
+// A finding whose lines the commits since deleted is sent to the checker at
+// its removed lines when the review's source holds them, as it does for a
+// deleted file; one the checker no longer finds there is no longer found.
+func TestReviewSinceTheLastReviewRechecksDeletedLines(t *testing.T) {
+	f := sinceLastCheckout(t)
+	checkoutGit(t, f.checkout, "rm", "-q", "a.go")
+	commitFiles(t, f.checkout, map[string]string{"b.go": "package p\nfunc Other() int { return 1 }\n"})
+	f.transport.generation, f.transport.otherFiles, f.transport.verificationOutcomes = "empty", true, []string{"rejected"}
+	code, stdout, stderr := runReviewCommand(t, f.checkout)
+	if code != 3 || !strings.Contains(stdout, "no longer found: 1\n") || !strings.Contains(stdout, "source: a.go:2-2\nkey: "+f.key+"\n") || !strings.Contains(stdout, "recheck: Rechecked 1 earlier finding whose lines changed: 0 still open, 1 no longer found, 0 not rechecked.") {
+		t.Fatalf("exit=%d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+	}
+	if state := trackedState(t, f.checkout, f.key); state != findingtrack.StateFixed {
+		t.Fatalf("state %s", state)
+	}
+}
+
+// A review whose run fails rechecks nothing: a finding whose lines the
+// commits since changed stays not rechecked and open in the store.
+func TestReviewSinceTheLastReviewThatDidNotFinishRechecksNothing(t *testing.T) {
+	f := sinceLastCheckout(t)
+	commitFiles(t, f.checkout, map[string]string{"a.go": changedLine})
+	f.transport.generation = "malformed"
+	sent := len(f.transport.requests)
+	code, stdout, stderr := runReviewCommand(t, f.checkout)
+	if code != 1 || !strings.Contains(stdout, "status: failed\n") || !strings.Contains(stdout, "not rechecked: 1\n") || strings.Contains(stdout, "recheck: ") || slices.Contains(f.transport.requests[sent:], "candidate_verification:qwen3.5:397b") {
+		t.Fatalf("exit=%d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+	}
+	if state := trackedState(t, f.checkout, f.key); state != findingtrack.StateOpen {
+		t.Fatalf("the finding on changed lines: %s", state)
 	}
 }
 

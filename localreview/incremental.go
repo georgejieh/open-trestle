@@ -23,8 +23,13 @@ const (
 	// left as they were. It never blocks.
 	CarriedIgnored = "ignored"
 	// CarriedNotRechecked is a finding whose lines the commits since
-	// changed, and that nothing checked again. It counts as open.
+	// changed or deleted, and that the checker did not confirm or rule out.
+	// It counts as open.
 	CarriedNotRechecked = "not_rechecked"
+	// CarriedNoLongerFound is a finding whose lines the commits since changed
+	// or deleted, and that the checker did not find when it looked at it again
+	// at the new code. It does not count, and it never means proven fixed.
+	CarriedNoLongerFound = "no_longer_found"
 )
 
 // CarriedFinding is a finding of your last review of the branch that a
@@ -44,12 +49,15 @@ type CarriedFinding struct {
 
 // Incremental is what `yu review` carried into a review of the commits
 // since your last review of the branch: Since is that review's head commit,
-// Carried its findings this review did not report, counted ones first, and
-// Unlisted the carried findings the result had no room to list.
+// Carried its findings this review did not report, counted ones first,
+// Unlisted the carried findings the result had no room to list, and Recheck
+// one line on the checker's second look at the carried findings whose lines
+// the commits since changed or deleted, when one was due.
 type Incremental struct {
 	Since    string           `json:"since"`
 	Carried  []CarriedFinding `json:"carried"`
 	Unlisted int              `json:"unlisted,omitempty"`
+	Recheck  string           `json:"recheck,omitempty"`
 }
 
 // CarriedCount says what the counted carried findings, the open and not
@@ -62,7 +70,7 @@ type CarriedCount struct {
 
 var (
 	carriedSeverities = []string{"critical", "high", "medium", "low", "hint"}
-	carriedStates     = []string{CarriedOpen, CarriedIgnored, CarriedNotRechecked}
+	carriedStates     = []string{CarriedOpen, CarriedIgnored, CarriedNotRechecked, CarriedNoLongerFound}
 	carriedCommit     = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 	carriedCategory   = regexp.MustCompile(`^[a-z_]{0,32}$`)
 )
@@ -117,7 +125,7 @@ func (i *Incremental) Count() CarriedCount {
 // rest counted in Unlisted.
 func (i *Incremental) Listed(limit int) *Incremental {
 	limit = min(max(limit, 0), len(i.Carried))
-	return &Incremental{Since: i.Since, Carried: slices.Clone(i.Carried[:limit]), Unlisted: i.Unlisted + len(i.Carried) - limit}
+	return &Incremental{Since: i.Since, Carried: slices.Clone(i.Carried[:limit]), Unlisted: i.Unlisted + len(i.Carried) - limit, Recheck: i.Recheck}
 }
 
 func (i *Incremental) clone() *Incremental {
@@ -163,20 +171,19 @@ func fitsOutputBounds(result Result) bool {
 	return err == nil && RenderResultWithOptions(&text, result, maximalText) == nil && RenderResultMarkdown(&markdown, result, maximalText) == nil
 }
 
-// valid checks a parsed incremental record: a commit, and carried findings
-// with distinct keys, known severities and states, one line of text and
-// repository paths.
+// valid checks a parsed incremental record: a commit, carried findings with
+// distinct keys, known severities and states, one line of text and
+// repository paths, and a recheck line of one line of text.
 func (i *Incremental) valid() bool {
 	if i == nil {
 		return true
 	}
-	if !carriedCommit.MatchString(i.Since) || i.Carried == nil || i.Unlisted < 0 {
+	if !carriedCommit.MatchString(i.Since) || i.Carried == nil || i.Unlisted < 0 || i.Recheck != "" && !carriedLine(i.Recheck) {
 		return false
 	}
 	keys := map[string]bool{}
 	for _, value := range i.Carried {
-		text := value.Title != "" && len(value.Title) <= maxCarriedTextBytes && utf8.ValidString(value.Title) && !strings.ContainsFunc(value.Title, unicode.IsControl)
-		if keys[value.Key] || !reviewapp.ValidFindingKey(value.Key) || !slices.Contains(carriedSeverities, value.Severity) || !carriedCategory.MatchString(value.Category) || !text || !carriedPath(value.Path) || value.StartLine == 0 || value.EndLine < value.StartLine || !slices.Contains(carriedStates, value.State) {
+		if keys[value.Key] || !reviewapp.ValidFindingKey(value.Key) || !slices.Contains(carriedSeverities, value.Severity) || !carriedCategory.MatchString(value.Category) || !carriedLine(value.Title) || !carriedPath(value.Path) || value.StartLine == 0 || value.EndLine < value.StartLine || !slices.Contains(carriedStates, value.State) {
 			return false
 		}
 		keys[value.Key] = true
@@ -190,21 +197,30 @@ func (i *Incremental) raises() bool {
 	return i != nil && (i.Count().Blocking || i.Unlisted > 0)
 }
 
+// carriedLine reports one line of text, not empty and within the bound.
+func carriedLine(value string) bool {
+	return value != "" && len(value) <= maxCarriedTextBytes && utf8.ValidString(value) && !strings.ContainsFunc(value, unicode.IsControl)
+}
+
 func carriedPath(value string) bool {
 	return value != "" && len(value) <= 4096 && utf8.ValidString(value) && !strings.ContainsRune(value, 0) && path.Clean(value) == value && !path.IsAbs(value) && value != ".." && !strings.HasPrefix(value, "../")
 }
 
 // Sections splits the listed findings into the open and ignored ones, still
-// open since the earlier review, and the not rechecked ones.
-func (i *Incremental) Sections() (open, notRechecked []CarriedFinding) {
+// open since the earlier review, the not rechecked ones and the ones no
+// longer found.
+func (i *Incremental) Sections() (open, notRechecked, noLongerFound []CarriedFinding) {
 	for _, value := range i.Carried {
-		if value.State == CarriedNotRechecked {
+		switch value.State {
+		case CarriedNotRechecked:
 			notRechecked = append(notRechecked, value)
-		} else {
+		case CarriedNoLongerFound:
+			noLongerFound = append(noLongerFound, value)
+		default:
 			open = append(open, value)
 		}
 	}
-	return open, notRechecked
+	return open, notRechecked, noLongerFound
 }
 
 // shortCommit is the first 12 hex digits of a commit, as review output
@@ -227,8 +243,9 @@ func CarriedNote(value CarriedFinding) string {
 
 // Carried section texts, shared by every output.
 const (
-	CarriedOpenNote         = "Carried from your last review of the branch; they count as if found now."
-	CarriedNotRecheckedNote = "The commits since changed their lines and nothing checked them again, so they count as if found now; yu review --branch checks them again."
+	CarriedOpenNote          = "Carried from your last review of the branch; they count as if found now."
+	CarriedNotRecheckedNote  = "The commits since changed or deleted their lines and the checker did not confirm or rule them out, so they count as if found now; yu review --branch checks them again."
+	CarriedNoLongerFoundNote = "The commits since changed or deleted their lines and the checker did not find them when it looked again, so they do not count. That is not proof they are fixed."
 )
 
 // CarriedUnlistedNote counts the carried findings the result had no room to
@@ -246,7 +263,7 @@ func IncrementalText(incremental *Incremental) string {
 		return ""
 	}
 	var buffer bytes.Buffer
-	open, notRechecked := incremental.Sections()
+	open, notRechecked, noLongerFound := incremental.Sections()
 	write := func(heading, note string, values []CarriedFinding) {
 		if len(values) == 0 {
 			return
@@ -264,8 +281,12 @@ func IncrementalText(incremental *Incremental) string {
 	}
 	write("still open since "+shortCommit(incremental.Since), CarriedOpenNote, open)
 	write("not rechecked", CarriedNotRecheckedNote, notRechecked)
+	write("no longer found", CarriedNoLongerFoundNote, noLongerFound)
 	if note := CarriedUnlistedNote(incremental.Unlisted); note != "" {
 		buffer.WriteString("carried, not listed: " + note + "\n")
+	}
+	if incremental.Recheck != "" {
+		buffer.WriteString("recheck: " + incremental.Recheck + "\n")
 	}
 	return buffer.String()
 }
@@ -277,7 +298,7 @@ func IncrementalMarkdown(incremental *Incremental) string {
 		return ""
 	}
 	var buffer bytes.Buffer
-	open, notRechecked := incremental.Sections()
+	open, notRechecked, noLongerFound := incremental.Sections()
 	write := func(heading, note string, values []CarriedFinding) {
 		if len(values) == 0 {
 			return
@@ -296,8 +317,12 @@ func IncrementalMarkdown(incremental *Incremental) string {
 	}
 	write("Still open since "+MarkdownCode(shortCommit(incremental.Since)), CarriedOpenNote, open)
 	write("Not rechecked", CarriedNotRecheckedNote, notRechecked)
+	write("No longer found", CarriedNoLongerFoundNote, noLongerFound)
 	if note := CarriedUnlistedNote(incremental.Unlisted); note != "" {
 		buffer.WriteString("\n_" + strings.ToUpper(note[:1]) + MarkdownText(note[1:]) + "._\n")
+	}
+	if incremental.Recheck != "" {
+		buffer.WriteString("\n_" + MarkdownText(incremental.Recheck) + "_\n")
 	}
 	return buffer.String()
 }

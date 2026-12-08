@@ -82,7 +82,9 @@ type findingTracker struct {
 	// unusable says why the store is not used for this review.
 	unusable error
 	lock     *filelock.Lock
-	at       time.Time
+	// at is when the review is tracked, and head its head commit.
+	at   time.Time
+	head string
 	// updated is the store to save, nil when there is nothing to save.
 	updated []findingtrack.Tracked
 	// ignored is your reason for each finding of the review, by identity,
@@ -95,10 +97,12 @@ type findingTracker struct {
 	resembles map[string]string
 	// keys are the review's finding keys by identity.
 	keys map[string]string
-	// since is set for a review since your last review of the branch, and
-	// carried are the findings of that review it carried.
-	since   *sinceLastReview
-	carried []findingtrack.Carried
+	// since is set for a review since your last review of the branch,
+	// carried are the findings of that review it carried, and recheckLine
+	// says what came of the checker's second look at them (see recheck).
+	since       *sinceLastReview
+	carried     []findingtrack.Carried
+	recheckLine string
 	// branch, when set before save, is recorded as the branch's last review.
 	branch *findingtrack.BranchReview
 }
@@ -114,7 +118,7 @@ func newFindingTracker(repository evidence.RepositoryIdentity, checkout, setup s
 // them from the findings read when it was chosen when the store cannot be
 // used now, and then keeps nothing.
 func (t *findingTracker) assign(ctx context.Context, view *reviewView, head string) map[string]string {
-	t.at = spendingNow().UTC().Truncate(time.Second)
+	t.at, t.head = spendingNow().UTC().Truncate(time.Second), head
 	stored, err := t.load(ctx)
 	var source *trackingSource
 	if err != nil {
@@ -138,6 +142,7 @@ func (t *findingTracker) assign(ctx context.Context, view *reviewView, head stri
 		Covered: func(tracked findingtrack.Tracked, path string) bool {
 			return t.since == nil && files[path] && source.descends(tracked.LastSeen.Commit)
 		},
+		LinesHash: source.linesHash,
 	}
 	keys, updated, resembles := findingtrack.Track(stored, review)
 	if t.since != nil {
@@ -569,6 +574,6 @@ func runState(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 	for _, value := range tracked {
 		counts[value.State]++
 	}
-	fmt.Fprintf(stdout, "Tracked findings: %d open, %d ignored, %d gone, %d not reported (%d in all)\n", counts[findingtrack.StateOpen], counts[findingtrack.StateIgnored], counts[findingtrack.StateGone], counts[findingtrack.StateNotReported], len(tracked))
+	fmt.Fprintf(stdout, "Tracked findings: %d open, %d ignored, %d gone, %d not reported, %d no longer found (%d in all)\n", counts[findingtrack.StateOpen], counts[findingtrack.StateIgnored], counts[findingtrack.StateGone], counts[findingtrack.StateNotReported], counts[findingtrack.StateFixed], len(tracked))
 	return 0
 }
