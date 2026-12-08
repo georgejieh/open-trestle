@@ -74,27 +74,29 @@ func TestParseVerificationBatchAcceptsEmptyCandidateBatch(t *testing.T) {
 }
 
 func TestVerificationSyntaxMatchesPublishedFixtures(t *testing.T) {
-	encoded, err := os.ReadFile("../../schemas/review/fixtures/model-verification-batch-v1.cases.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var manifest struct {
-		Cases []struct {
-			Name          string          `json:"name"`
-			ExpectedValid bool            `json:"expected_valid"`
-			Instance      json.RawMessage `json:"instance"`
-		} `json:"cases"`
-	}
-	if err := json.Unmarshal(encoded, &manifest); err != nil {
-		t.Fatal(err)
-	}
-	for _, test := range manifest.Cases {
-		t.Run(test.Name, func(t *testing.T) {
-			err := ValidateVerificationDocumentSyntax(test.Instance)
-			if (err == nil) != test.ExpectedValid {
-				t.Fatalf("ValidateVerificationDocumentSyntax() = %v, expected_valid=%t", err, test.ExpectedValid)
-			}
-		})
+	for _, version := range []string{"v1", "v3"} {
+		encoded, err := os.ReadFile("../../schemas/review/fixtures/model-verification-batch-" + version + ".cases.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var manifest struct {
+			Cases []struct {
+				Name          string          `json:"name"`
+				ExpectedValid bool            `json:"expected_valid"`
+				Instance      json.RawMessage `json:"instance"`
+			} `json:"cases"`
+		}
+		if err := json.Unmarshal(encoded, &manifest); err != nil {
+			t.Fatal(err)
+		}
+		for _, test := range manifest.Cases {
+			t.Run(version+"/"+test.Name, func(t *testing.T) {
+				err := ValidateVerificationDocumentSyntax(test.Instance)
+				if (err == nil) != test.ExpectedValid {
+					t.Fatalf("ValidateVerificationDocumentSyntax() = %v, expected_valid=%t", err, test.ExpectedValid)
+				}
+			})
+		}
 	}
 }
 

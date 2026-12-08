@@ -6,8 +6,8 @@ import _ "embed"
 //go:embed model-candidate-batch-v2.schema.json
 var candidateBatchV2 string
 
-//go:embed model-verification-batch-v1.schema.json
-var verificationBatchV1 string
+//go:embed model-verification-batch-v3.schema.json
+var verificationBatchV3 string
 
 //go:embed model-finding-discussion-v1.schema.json
 var findingDiscussionV1 string
@@ -16,12 +16,12 @@ var findingDiscussionV1 string
 var checkAuthoringV1 string
 
 // CandidateBatchV2 returns model-candidate-batch-v2, the output schema of
-// generation contexts; VerificationBatch returns model-verification-batch-v1,
+// generation contexts; VerificationBatch returns model-verification-batch-v3,
 // that of verification contexts; FindingDiscussion returns
 // model-finding-discussion-v1, that of a verification context that carries a
 // discussion; CheckAuthoring returns model-check-authoring-v1, that of a
 // verification context whose task is check_authoring.
 func CandidateBatchV2() []byte  { return []byte(candidateBatchV2) }
-func VerificationBatch() []byte { return []byte(verificationBatchV1) }
+func VerificationBatch() []byte { return []byte(verificationBatchV3) }
 func FindingDiscussion() []byte { return []byte(findingDiscussionV1) }
 func CheckAuthoring() []byte    { return []byte(checkAuthoringV1) }

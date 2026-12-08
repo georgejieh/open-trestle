@@ -150,6 +150,7 @@
         "false_positive_rate",
         "near_miss_false_positive_rate",
         "outcome_agreement",
+        "severity_agreement",
         "abstention",
         "latency_ns",
         "cost_micro_usd",
@@ -296,6 +297,33 @@
         "outcome_agreement": {
           "$ref": "#/$defs/ratio",
           "description": "Completed runs whose observed outcome equals the expected outcome / completed runs."
+        },
+        "severity_agreement": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "label_status",
+            "exact",
+            "within_one_level",
+            "skipped_without_label_severity"
+          ],
+          "properties": {
+            "label_status": {
+              "const": "labels_pending_human_review"
+            },
+            "exact": {
+              "$ref": "#/$defs/ratio"
+            },
+            "within_one_level": {
+              "$ref": "#/$defs/ratio"
+            },
+            "skipped_without_label_severity": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000
+            }
+          },
+          "description": "Over matched findings whose label has a severity: reported severity equal to the label severity, and within one level of it. Matches whose label has no severity are skipped and counted."
         },
         "abstention": {
           "type": "object",
@@ -832,11 +860,12 @@
                   "low",
                   "medium",
                   "high",
-                  "critical"
+                  "critical",
+                  null
                 ]
               },
               "observed_severity": {
-                "description": "The review severity a diagnostic set version 9 records, or the one an earlier set's diagnostic severity derives: high for error, medium for warning, low for information and hint.",
+                "description": "The severity the result reports for the finding, else the review severity a diagnostic set version 9 records, else the one an earlier set's diagnostic severity derives: high for error, medium for warning, low for information and hint.",
                 "enum": [
                   "critical",
                   "high",
@@ -911,7 +940,7 @@
                 ]
               },
               "severity": {
-                "description": "The review severity a diagnostic set version 9 records, or the one an earlier set's diagnostic severity derives: high for error, medium for warning, low for information and hint.",
+                "description": "The severity the result reports for the finding, else the review severity a diagnostic set version 9 records, else the one an earlier set's diagnostic severity derives: high for error, medium for warning, low for information and hint.",
                 "enum": [
                   "critical",
                   "high",

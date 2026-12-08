@@ -232,6 +232,9 @@ func findingSection(ctx context.Context, finding reviewapp.Finding, head string,
 	if finding.Ignored {
 		blocks = append(blocks, "You ignored this finding, so later reviews never block on it. Your reason:\n"+quoted(finding.IgnoreReason))
 	}
+	if note := inline(finding.SeverityNote, 200); note != "" {
+		blocks = append(blocks, "Severity: "+note+".\n")
+	}
 	switch {
 	case code == nil:
 	case code.missing:

@@ -984,6 +984,68 @@ describe("findings", () => {
     expect(screen.getByText("Use math.RoundToEven(x).")).toBeInTheDocument();
   });
 
+  it("says why a level was lowered, and a proposed level that differs", async () => {
+    const withSeverity = (finding: Partial<Review["findings"][number]>) => ({
+      ...home(),
+      history: [
+        {
+          id: "r1",
+          recorded_at: new Date().toISOString(),
+          review: review({
+            findings: [{ ...review().findings[0]!, ...finding }],
+          }),
+        },
+      ],
+    });
+    mockServer({
+      ...defaults(),
+      "GET /api/home": () =>
+        withSeverity({
+          severity: "medium",
+          severity_note:
+            "the host lowered the level from high to medium: the finding is in a test file",
+          severity_reason: "Only tests call it.",
+          proposed_severity: "critical",
+        }),
+    });
+    const { unmount } = render(<App hasToken />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Blocked/ }));
+    expect(
+      await screen.findByText(
+        /The host lowered the level from high to medium: the finding is in a test file\./,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Reason the checker gave for its level: Only tests call it.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("The finder proposed critical."),
+    ).toBeInTheDocument();
+    unmount();
+
+    // A proposed level shows alone when it differs, and not when it agrees.
+    mockServer({
+      ...defaults(),
+      "GET /api/home": () => withSeverity({ proposed_severity: "critical" }),
+    });
+    const second = render(<App hasToken />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Blocked/ }));
+    expect(
+      await screen.findByText("The finder proposed critical."),
+    ).toBeInTheDocument();
+    second.unmount();
+    mockServer({
+      ...defaults(),
+      "GET /api/home": () => withSeverity({ proposed_severity: "high" }),
+    });
+    render(<App hasToken />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Blocked/ }));
+    await screen.findByRole("heading", { name: /^Rounding/ });
+    expect(screen.queryByText(/The finder proposed/)).toBeNull();
+  });
+
   it("names the branch of a past review, or its time when none was kept", async () => {
     mockServer({
       ...defaults(),

@@ -306,6 +306,14 @@ type Finding struct {
 	// review saved without them keeps neither.
 	Finders  []Route  `json:"finders,omitempty"`
 	Evidence []string `json:"evidence,omitempty"`
+	// SeverityNote, when set, says that the host changed the checker's level,
+	// from what to what and why; Severity is then the host's level.
+	// ProposedSeverity is the finder's proposed level and SeverityReason the
+	// checker's reason for its level, model text a front end shows as plain
+	// text. All are empty in older records.
+	SeverityNote     string `json:"severity_note,omitempty"`
+	ProposedSeverity string `json:"proposed_severity,omitempty"`
+	SeverityReason   string `json:"severity_reason,omitempty"`
 }
 
 // MaxIgnoreReasonBytes bounds the reason for ignoring a finding.

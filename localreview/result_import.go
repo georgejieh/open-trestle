@@ -31,7 +31,9 @@ type CompletedResultMetadata struct {
 // them and may carry the recorded judgement (rank, checked against its own
 // diagnostics, and an advisory pre_existing list), a walkthrough, check
 // regressions, and model-written checks with the token usage of the requests
-// that wrote them, not candidate or diagnostic JSON.
+// that wrote them, and finding_severity, from which the host's bounds must
+// give the bound each diagnostic finding records, not candidate or diagnostic
+// JSON.
 // Structural consistency and a capture hash do not authenticate its producer.
 //
 // It is the strict reader: the CI disposition must be the one the recorded
@@ -87,7 +89,7 @@ func parseCompletedResult(encoded []byte, observe bool) (Result, error) {
 	if err != nil || set.SchemaVersion() == 7 && set.Outcome() != diagnostics.FinalOutcomeCompleted || set.Scope().Identity() != wire.Scope || set.Scope().ReviewRunID() != wire.Run || set.VerificationContextIdentity() != wire.VerificationContext || int(set.CandidateCount()) != len(wire.CandidateIDs) {
 		return Result{}, ErrInvalidResult
 	}
-	if !validImportedGuidance(wire.Guidance, set) {
+	if !validImportedGuidance(wire.Guidance, set) || wire.FindingSeverity != nil && wire.Version != tokenUsageResultVersion || !validFindingSeverity(wire.FindingSeverity, set, wire.Guidance) {
 		return Result{}, ErrInvalidResult
 	}
 	algorithm := evidence.RevisionAlgorithmSHA1
@@ -110,7 +112,13 @@ func parseCompletedResult(encoded []byte, observe bool) (Result, error) {
 	// (recordedRelaxation).
 	// Check regressions only ever block, so a version 6 result that lists
 	// them must be blocked.
-	expected := expectedImportedCI(wire.Version, set.Findings(), ci)
+	// CI reads the merged findings, as the review set does: a merge that
+	// relabels a defect security can raise its level above every member's.
+	merged, err := Result{wire: wire, diagnostics: set, valid: true}.Report()
+	if err != nil {
+		return Result{}, ErrInvalidResult
+	}
+	expected := expectedImportedCI(wire.Version, mergedSeverities(merged.Ranked), ci)
 	if wire.CheckRegressions != nil {
 		if wire.Version != tokenUsageResultVersion || !wire.CheckRegressions.valid() {
 			return Result{}, ErrInvalidResult
@@ -120,7 +128,7 @@ func parseCompletedResult(encoded []byte, observe bool) (Result, error) {
 	// Version 0.1.0-alpha.1 recorded a result whose every candidate was
 	// rejected as incomplete; such a capture still imports.
 	allRejected := status == "no_candidates" && set.CandidateCount() > 0 && wire.Status == "incomplete"
-	if wire.Status != status && !allRejected || wire.CI != expected && !(observe && wire.CheckRegressions == nil && recordedRelaxation(wire, set.Findings(), ci)) || !wire.UsageKnown && wire.ActualCostMicroUSD != 0 {
+	if wire.Status != status && !allRejected || wire.CI != expected && !(observe && wire.CheckRegressions == nil && recordedRelaxation(wire, merged.Ranked, ci)) || !wire.UsageKnown && wire.ActualCostMicroUSD != 0 {
 		return Result{}, ErrInvalidResult
 	}
 	if wire.ModelWrittenChecks != nil && (wire.Version != tokenUsageResultVersion || !wire.ModelWrittenChecks.valid(func(id string) bool {
@@ -195,16 +203,21 @@ func parseCompletedResult(encoded []byte, observe bool) (Result, error) {
 
 // recordedRelaxation reports a version 6 result whose findings status and
 // inconclusive disposition its recorded pre_existing list explains: the
-// readiness disposition is blocked, and every finding that would block (see
-// BlocksCI) is listed as pre-existing. validRecordedJudgement still checks
-// the list itself.
-func recordedRelaxation(wire resultWire, findings []diagnostics.Finding, readinessCI string) bool {
-	if wire.Version != tokenUsageResultVersion || wire.Status != "findings" || readinessCI != "blocked" || wire.CI != "inconclusive" || len(findings) == 0 {
+// readiness disposition is blocked, and every member of each merged finding
+// that would block (see BlocksCI) is listed as pre-existing.
+// validRecordedJudgement still checks the list itself.
+func recordedRelaxation(wire resultWire, groups []MergedFinding, readinessCI string) bool {
+	if wire.Version != tokenUsageResultVersion || wire.Status != "findings" || readinessCI != "blocked" || wire.CI != "inconclusive" || len(groups) == 0 {
 		return false
 	}
-	for _, finding := range findings {
-		if BlocksCI(finding.Severity(), false) && !slices.Contains(wire.PreExisting, finding.Identity()) {
-			return false
+	for _, group := range groups {
+		if !BlocksCI(group.Finding.Severity, false) {
+			continue
+		}
+		for _, contributor := range group.Contributors {
+			if !slices.Contains(wire.PreExisting, contributor.Identity) {
+				return false
+			}
 		}
 	}
 	return true

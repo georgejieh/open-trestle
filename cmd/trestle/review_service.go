@@ -115,6 +115,7 @@ func appReview(view *reviewView, base, head string) *reviewapp.Review {
 			Path: reviewViewText(finding.Path), Side: finding.Side.String(), StartLine: finding.StartLine, EndLine: finding.EndLine, HeadLine: finding.HeadLine,
 			PreExisting: group.PreExisting(), UnprovenOrigin: group.UnprovenOrigin(), Blocking: group.Blocking(), Reviewers: group.OriginLabels(),
 			Finders: view.finders(group), Evidence: finding.EvidenceIDs,
+			SeverityNote: localreview.SeverityNoteText(finding.SeverityNote), ProposedSeverity: finding.ProposedSeverity, SeverityReason: appText(finding.SeverityReason),
 		}
 		item.IgnoreReason, item.Ignored = view.ignored[finding.Identity]
 		if !item.Ignored {

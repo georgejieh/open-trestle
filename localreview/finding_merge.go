@@ -6,6 +6,7 @@ import (
 	"unicode"
 
 	"github.com/georgejieh/open-trestle/diagnostics"
+	"github.com/georgejieh/open-trestle/internal/review"
 )
 
 // Finding deduplication and ranking: the deterministic judgement that runs
@@ -33,9 +34,11 @@ type FindingContributor struct {
 	Origin   string
 	Identity string
 	// Severity is the diagnostic severity and ReviewSeverity the review's own
-	// level (ReportFinding.Level).
+	// level (ReportFinding.Level), with the host's note when it changed the
+	// checker's level.
 	Severity       diagnostics.Severity
 	ReviewSeverity diagnostics.ReviewSeverity
+	SeverityNote   *SeverityNote
 	StartLine      uint32
 	EndLine        uint32
 	Side           diagnostics.LineSide
@@ -51,6 +54,9 @@ type FindingContributor struct {
 	// it is empty for the representative, and for a contributor of a recorded
 	// rank, which does not record rules.
 	MergedBy string
+	// noImpactPath is ReportFinding.noImpactPath, which bounds the level
+	// again when the merged defect is relabelled security.
+	noImpactPath bool
 
 	// stage is the index of the near-identical group the contributor joined
 	// first, and order its position among all findings, which keeps
@@ -95,8 +101,9 @@ func (a FindingAnchor) set() bool { return a.StartLine != 0 }
 // MergedFinding is one distinct defect after deduplication.
 type MergedFinding struct {
 	// Finding is the representative: the contributor with the strongest
-	// verified evidence (see strongerFinding). Its own title, claim, severity
-	// and location are reported.
+	// verified evidence (see strongerFinding). Its own title, claim and
+	// location are reported, and its level unless a security relabel raised
+	// another contributor's (LevelSource).
 	Finding ReportFinding
 	// Contributors lists every merged verified finding, the representative
 	// included, in origin order and then in finding order.
@@ -132,6 +139,47 @@ func (m MergedFinding) AlsoReportedAs() []FindingContributor {
 		out = append(out, contributor)
 	}
 	return out
+}
+
+// LevelSource returns the contributor whose verified level the merged
+// finding reports: the one with the highest reported level, the
+// representative first among equals. The representative is chosen highest
+// level first (see strongerFinding), so it is the representative unless a
+// security relabel raised another contributor's level (relabelSecurity).
+func (m MergedFinding) LevelSource() FindingContributor {
+	var source FindingContributor
+	for _, contributor := range m.Contributors {
+		if contributor.Identity == m.Finding.Identity {
+			source = contributor
+			break
+		}
+	}
+	for _, contributor := range m.Contributors {
+		if contributor.Level().Rank() > source.Level().Rank() {
+			source = contributor
+		}
+	}
+	return source
+}
+
+// relabelSecurity gives a merged defect with a security contributor the
+// security category. A security finding gets no file bound, so each lowered
+// contributor is bounded again as security, and the merged finding takes the
+// highest level among them (LevelSource).
+func (m *MergedFinding) relabelSecurity() {
+	m.Finding.Category = review.CandidateCategorySecurity.String()
+	for index := range m.Contributors {
+		contributor := &m.Contributors[index]
+		if contributor.SeverityNote == nil {
+			continue
+		}
+		checker := diagnostics.ReviewSeverity(contributor.SeverityNote.From)
+		level, bound := review.BoundedSeverity(review.Severity(checker), m.Finding.Path, review.CandidateCategorySecurity, contributor.noImpactPath)
+		reported := diagnostics.ReviewSeverity(level)
+		contributor.ReviewSeverity, contributor.Severity, contributor.SeverityNote = reported, reported.Severity(), severityNote(checker, bound)
+	}
+	source := m.LevelSource()
+	m.Finding.ReviewSeverity, m.Finding.Severity, m.Finding.SeverityNote = source.Level(), source.Severity, source.SeverityNote
 }
 
 // MergedIdentities returns the identities of the findings merged into the
@@ -230,7 +278,8 @@ func MergedDuplicates(findings []MergedFinding) int {
 // a division by zero and an integer truncation on one line stay two
 // findings. Two security findings merge with each other only by the strict
 // rule. A merged defect with a security contributor reports the security
-// category and the representative's severity, the highest of the group.
+// category and the highest level of the group once each contributor is
+// bounded as security (relabelSecurity).
 //
 // Only a representative's own range, statement and anchor decide a match, so
 // a finding never joins a group through a finding the group already absorbed.
@@ -271,7 +320,8 @@ func deduplicateFindings(origins []FindingOrigin, rule mergeRule) []MergedFindin
 		sort.SliceStable(ordered, func(i, j int) bool { return locationLess(ordered[i], ordered[j]) })
 		for _, finding := range ordered {
 			tokens := DefectStatementTokens(finding.Title, finding.Claim)
-			contributor := FindingContributor{Origin: origin.Label, Identity: finding.Identity, Severity: finding.Severity, ReviewSeverity: finding.Level(), StartLine: finding.StartLine, EndLine: finding.EndLine, Side: finding.Side, PreExisting: finding.PreExisting, UnprovenOrigin: finding.UnprovenOrigin, Title: finding.Title, Claim: finding.Claim, order: order}
+			contributor := contributorOf(finding, origin.Label)
+			contributor.order = order
 			order++
 			var group *MergedFinding
 			for _, candidate := range groups {
@@ -354,7 +404,7 @@ func deduplicateFindings(origins []FindingOrigin, rule mergeRule) []MergedFindin
 			}
 		}
 		if group.security && rule == currentMerge {
-			group.Finding.Category = "security"
+			group.relabelSecurity()
 		}
 		out = append(out, *group)
 	}

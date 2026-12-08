@@ -61,7 +61,7 @@ def tokens(input_tokens: int, output_tokens: int, cached: int) -> dict:
     return {**count(2, (input_tokens, output_tokens, cached)), "generation": count(1, generation), "verification": count(1, verification)}
 
 
-def result(*findings: dict, status: str | None = None, inconclusive: int = 0, rejected: int = 0, version: int = 4, usage_known: bool = True, cost: int = 100, diagnostics: bool = True, token_usage: dict | None = None) -> bytes:
+def result(*findings: dict, status: str | None = None, inconclusive: int = 0, rejected: int = 0, version: int = 4, usage_known: bool = True, cost: int = 100, diagnostics: bool = True, token_usage: dict | None = None, severities: list | None = None) -> bytes:
     clean = [{key: item for key, item in value.items() if key != "_category"} for value in findings]
     guidance = [{"finding_identity": value["source_identity"], "category": value["_category"]} for value in findings if value["_category"]]
     status = status or ("findings" if findings else ("incomplete" if inconclusive or rejected else "no_candidates"))
@@ -87,6 +87,8 @@ def result(*findings: dict, status: str | None = None, inconclusive: int = 0, re
     }
     if guidance and version >= 4:
         document["finding_guidance"] = guidance
+    if severities is not None:
+        document["finding_severity"] = severities
     if token_usage is not None:
         document["token_usage"] = token_usage
     return (json.dumps(document, separators=(",", ":")) + "\n").encode()
@@ -189,6 +191,42 @@ class ReadReviewTest(unittest.TestCase):
         document["diagnostics"]["findings"][0]["review_severity"] = "high"
         self.assertEqual(read_review(json.dumps(document).encode() + b"\n").completion, "unreadable")
 
+    def test_a_host_bound_reports_the_lowered_level(self) -> None:
+        critical = {**finding("page.go", 33, 35, side="base"), "review_severity": "critical"}
+        lowered = {**critical, "reported_severity": "low", "severity_bound": "documentation_files"}
+        plain = {**finding("a.go", 1, 1), "review_severity": "high"}
+        records = [{"finding_identity": lowered["source_identity"], "proposed": "high", "reason": "synthetic", "no_impact_path": True}]
+        self.assertEqual([item.severity for item in read_review(result(lowered, severities=records)).findings], ["low"])
+        self.assertEqual([item.severity for item in read_review(result(plain, critical)).findings], ["high", "critical"])
+        for forged in (
+            {**critical, "reported_severity": "low"},
+            {**critical, "severity_bound": "documentation_files"},
+            {**lowered, "reported_severity": "medium"},
+            {**lowered, "severity_bound": "style"},
+            {**lowered, "severity_bound": None},
+            {**critical, "review_severity": "low", "severity": "information", "reported_severity": "low", "severity_bound": "documentation_files"},
+        ):
+            with self.subTest(forged=forged):
+                self.assertEqual(read_review(result(forged)).completion, "unreadable")
+        # A bound needs a version 9 set.
+        document = json.loads(result(lowered))
+        document["diagnostics"]["schema_version"] = 8
+        self.assertEqual(read_review(json.dumps(document).encode() + b"\n").completion, "unreadable")
+        for invalid in ({"proposed": "high"}, {"finding_identity": 3}, "low"):
+            with self.subTest(invalid=invalid):
+                self.assertEqual(read_review(result(plain, severities=[invalid])).completion, "unreadable")
+        document = json.loads(result(plain))
+        document["finding_severity"] = {"finding_identity": plain["source_identity"]}
+        self.assertEqual(read_review(json.dumps(document).encode() + b"\n").completion, "unreadable")
+
+    def test_the_result_shape_trestle_writes_is_read(self) -> None:
+        # localreview's TestScorerFixtureHasTheResultShape checks that this
+        # fixture has the keys and bound a run writes.
+        fixture = json.loads((Path(__file__).resolve().parents[3] / "localreview/testdata/finding-severity-wire.json").read_text(encoding="utf-8"))
+        review = read_review((json.dumps(fixture, separators=(",", ":")) + "\n").encode())
+        self.assertEqual(review.completion, "completed")
+        self.assertEqual([(item.severity, item.category) for item in review.findings], [("medium", "correctness")])
+
     def test_a_version_9_set_without_findings_is_unreadable(self) -> None:
         for capture in (result(), result(rejected=2), result(inconclusive=1)):
             self.assertEqual(read_review(capture).completion, "completed")
@@ -287,6 +325,37 @@ class ScoreBundleTest(unittest.TestCase):
         self.assertEqual(runs[0]["matches"][0]["observed_severity"], "critical")
         self.assertEqual(runs[1]["false_positives"][0]["severity"], "high")
         self.assertEqual(runs[2]["matches"][0]["observed_severity"], "high")
+
+    def test_severity_agreement_counts_exact_and_within_one_level(self) -> None:
+        # The label of defect_off_by_one says high.
+        def at(level: str) -> bytes:
+            item = {**finding("tail.go", 25, 26, severity={"low": "information", "medium": "warning"}.get(level, "error")), "review_severity": level}
+            return result(item, severities=[{"finding_identity": item["source_identity"], "proposed": "high"}])
+
+        report = self.score({"defect_off_by_one": [(at("high"), 1), (at("critical"), 1), (at("low"), 1)]})
+        for metrics in (report["cases"][0]["metrics"], report["aggregate"]):
+            self.assertEqual(metrics["severity_agreement"], {
+                "label_status": LABEL_STATUS,
+                "exact": {"label_status": LABEL_STATUS, "numerator": 1, "denominator": 3},
+                "within_one_level": {"label_status": LABEL_STATUS, "numerator": 2, "denominator": 3},
+                "skipped_without_label_severity": 0,
+            })
+        self.assertEqual([run["matches"][0]["observed_severity"] for run in report["cases"][0]["runs"]], ["high", "critical", "low"])
+
+    def test_a_label_without_a_severity_is_skipped_and_counted(self) -> None:
+        case = CORPUS.case("defect_off_by_one")
+        unlabelled = dataclasses.replace(case, expected_findings=tuple(dataclasses.replace(item, severity_hint=None) for item in case.expected_findings))
+        corpus = dataclasses.replace(CORPUS, cases=tuple(unlabelled if item.id == case.id else item for item in CORPUS.cases))
+        bundle_dir = write_bundle(self.root, {"defect_off_by_one": [(result(finding("tail.go", 25, 26)), 1), (result(finding("tail.go", 25, 26)), 1), (result(), 1)]})
+        report = score_bundle(corpus, bundle_dir)
+        validate(SCORE_SCHEMA, report)
+        self.assertEqual(report["cases"][0]["runs"][0]["matches"][0]["severity_hint"], None)
+        self.assertEqual(report["aggregate"]["severity_agreement"], {
+            "label_status": LABEL_STATUS,
+            "exact": {"label_status": LABEL_STATUS, "numerator": 0, "denominator": 0},
+            "within_one_level": {"label_status": LABEL_STATUS, "numerator": 0, "denominator": 0},
+            "skipped_without_label_severity": 2,
+        })
 
     def test_classifies_false_positives(self) -> None:
         report = self.score({

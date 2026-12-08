@@ -56,7 +56,7 @@ func TestRequestsOfAReviewShareTheirPrefix(t *testing.T) {
 		_, captures := f.verification.snapshot()
 		sent := [][]byte{}
 		for _, capture := range captures {
-			if !bytes.HasPrefix(capture.Payload, []byte(`{"contract":"open-trestle/verification-context-packet","schema_version":16,"codebase":{`)) {
+			if !bytes.HasPrefix(capture.Payload, []byte(`{"contract":"open-trestle/verification-context-packet","schema_version":17,"codebase":{`)) {
 				t.Fatalf("a checker request does not open with the codebase facts: %.160s", capture.Payload)
 			}
 			sent = append(sent, sentRequest(t, capture.Payload))

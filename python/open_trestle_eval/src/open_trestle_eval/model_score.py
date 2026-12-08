@@ -65,6 +65,9 @@ SEVERITIES = ("error", "warning", "information", "hint")
 REVIEW_SEVERITIES = {"critical": ("error",), "high": ("error",), "medium": ("warning",), "low": ("information", "hint")}
 # The review severity an earlier set's diagnostic severity shows.
 DERIVED_REVIEW_SEVERITIES = {"error": "high", "warning": "medium", "information": "low", "hint": "low"}
+SEVERITY_RANKS = {"low": 0, "medium": 1, "high": 2, "critical": 3}
+# The level a host bound reports a finding at (diagnostic set version 9).
+BOUND_CEILINGS = {"no_impact_path": "medium", "test_files": "medium", "documentation_files": "low", "generated_or_vendored_files": "low"}
 LIMITATIONS = (
     "labels_pending_human_review",
     "location_and_category_matching_not_claim_semantics",
@@ -166,6 +169,11 @@ def read_review(stdout: bytes) -> Review:
             if not isinstance(entry, dict) or entry.get("category") not in CATEGORIES or not isinstance(entry.get("finding_identity"), str):
                 raise ScoreError("invalid finding guidance")
             categories[entry["finding_identity"]] = entry["category"]
+        # finding_severity holds the finder's proposed level and the checker's
+        # reason; the reported level is on the diagnostic finding.
+        severities = value.get("finding_severity", [])
+        if not isinstance(severities, list) or not all(isinstance(entry, dict) and isinstance(entry.get("finding_identity"), str) for entry in severities):
+            raise ScoreError("invalid finding severity")
         leveled = diagnostics["schema_version"] == REVIEW_SEVERITY_VERSION
         findings = []
         for raw in diagnostics["findings"]:
@@ -173,6 +181,8 @@ def read_review(stdout: bytes) -> Review:
             path = raw["path"]
             start, end = _int(raw["start_line"], 1), _int(raw["end_line"], 1)
             level = raw.get("review_severity")
+            bound = raw.get("severity_bound")
+            bounded = "severity_bound" in raw or "reported_severity" in raw
             if (
                 side not in ("head", "base")
                 or not isinstance(path, str)
@@ -181,15 +191,25 @@ def read_review(stdout: bytes) -> Review:
                 or raw.get("severity") not in SEVERITIES
                 or leveled != ("review_severity" in raw)
                 or (leveled and (not isinstance(level, str) or raw["severity"] not in REVIEW_SEVERITIES.get(level, ())))
+                or (bounded and (not leveled or not isinstance(bound, str) or bound not in BOUND_CEILINGS or raw.get("reported_severity") != BOUND_CEILINGS[bound] or SEVERITY_RANKS[level] <= SEVERITY_RANKS[raw["reported_severity"]]))
                 or not isinstance(raw.get("identity"), str)
                 or not _DIGEST.match(raw["identity"])
                 or not isinstance(raw.get("source_identity"), str)
             ):
                 raise ScoreError("invalid diagnostic finding")
-            # The review severity the set records, else the one its
-            # diagnostic severity derives.
+            # The level a host bound lowered the finding to, else the review
+            # severity the set records, else the one its diagnostic severity
+            # derives.
             findings.append(
-                ObservedFinding(raw["identity"], path, side, start, end, categories.get(raw["source_identity"]), level if leveled else DERIVED_REVIEW_SEVERITIES[raw["severity"]])
+                ObservedFinding(
+                    raw["identity"],
+                    path,
+                    side,
+                    start,
+                    end,
+                    categories.get(raw["source_identity"]),
+                    raw["reported_severity"] if bounded else level if leveled else DERIVED_REVIEW_SEVERITIES[raw["severity"]],
+                )
             )
         # Version 9 is written only for a set with findings.
         if leveled and not findings:
@@ -314,6 +334,7 @@ class _Tally:
         )
         self.outcomes = {"findings": 0, "no_finding": 0, "abstention": 0}
         self.agreement = [0, 0]
+        self.severity = {"exact": 0, "within": 0, "compared": 0, "skipped": 0}
         self.clean_runs = [0, 0]
         self.near_miss_runs = [0, 0]
         self.abstention = {"correct": 0, "overclaimed": 0, "silent": 0, "total": 0}
@@ -335,6 +356,14 @@ class _Tally:
         for key, kind in (("near_miss_false_positive", "near_miss"), ("duplicate_false_positive", "duplicate"), ("category_mismatch_false_positive", "category_mismatch")):
             self.counts[key] += sum(item["class"] == kind for item in positives)
         self.counts["category_unchecked_true_positive"] += sum(not item["category_checked"] for item in matched["matches"])
+        for item in matched["matches"]:
+            if item["severity_hint"] is None:
+                self.severity["skipped"] += 1
+                continue
+            gap = abs(SEVERITY_RANKS[item["severity_hint"]] - SEVERITY_RANKS[item["observed_severity"]])
+            self.severity["compared"] += 1
+            self.severity["exact"] += gap == 0
+            self.severity["within"] += gap <= 1
         self.outcomes[review.outcome] += 1
         self.agreement[0] += review.outcome == case.expected_outcome
         self.agreement[1] += 1
@@ -371,6 +400,12 @@ class _Tally:
             "false_positive_rate": _ratio(status, *self.clean_runs),
             "near_miss_false_positive_rate": _ratio(status, *self.near_miss_runs),
             "outcome_agreement": _ratio(status, *self.agreement),
+            "severity_agreement": {
+                "label_status": status,
+                "exact": _ratio(status, self.severity["exact"], self.severity["compared"]),
+                "within_one_level": _ratio(status, self.severity["within"], self.severity["compared"]),
+                "skipped_without_label_severity": self.severity["skipped"],
+            },
             "abstention": {
                 "label_status": status,
                 "correct": self.abstention["correct"],

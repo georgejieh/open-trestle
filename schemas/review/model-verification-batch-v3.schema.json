@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:open-trestle:schema:review:model-verification-batch:v3",
+  "title": "Open Trestle Model Verification Batch v3",
+  "description": "Canonical syntax for untrusted independent-verifier verdicts with the checker's own severity, its reason, and whether the cited evidence shows a path to impact. Admission binds every verdict to a host-issued candidate and exact evidence.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "verdicts"
+  ],
+  "$defs": {
+    "reference_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9]",
+      "not": {
+        "pattern": "[^A-Za-z0-9._:-]"
+      }
+    },
+    "candidate_id": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 3,
+      "pattern": "^c([1-9]|1[0-6])$"
+    },
+    "verdict": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "candidate_id",
+        "outcome",
+        "severity",
+        "severity_reason",
+        "impact_shown",
+        "rationale",
+        "evidence_ids"
+      ],
+      "properties": {
+        "candidate_id": {
+          "$ref": "#/$defs/candidate_id"
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "verified",
+            "rejected",
+            "inconclusive"
+          ]
+        },
+        "severity": {
+          "type": "string",
+          "enum": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "critical"
+          ]
+        },
+        "severity_reason": {
+          "type": "string",
+          "maxLength": 512,
+          "description": "For a verified verdict, why the cited evidence supports this level: how the defect is reached and what it harms. Empty for other verdicts."
+        },
+        "impact_shown": {
+          "type": "boolean",
+          "description": "True when the cited sources show the path by which the defect is reached and does harm. A verified verdict without it is reported at medium at most."
+        },
+        "rationale": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "pattern": "[^\\u0009\\u000a\\u000b\\u000c\\u000d\\u0020]"
+        },
+        "evidence_ids": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/reference_id"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "verified"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "severity": {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high",
+                  "critical"
+                ]
+              },
+              "severity_reason": {
+                "minLength": 1,
+                "pattern": "[^\\u0009\\u000a\\u000b\\u000c\\u000d\\u0020]"
+              },
+              "evidence_ids": {
+                "minItems": 1
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "severity": {
+                "const": "none"
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 3
+    },
+    "verdicts": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 16,
+      "items": {
+        "$ref": "#/$defs/verdict"
+      }
+    }
+  }
+}

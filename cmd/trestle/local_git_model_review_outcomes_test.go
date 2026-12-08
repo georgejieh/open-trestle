@@ -487,3 +487,22 @@ func TestMergeVerifiedFindingsKeepsNearMissesApart(t *testing.T) {
 		t.Fatal("different categories merged")
 	}
 }
+
+// A merged set finding takes the highest level among its members, names the
+// member that gave it in level_from and carries that member's note: here a
+// critical finding in a test file that the host lowered to medium, over a
+// low one.
+func TestMergedSetFindingNamesTheSourceOfItsLevel(t *testing.T) {
+	general := localreview.ReportFinding{Identity: "g1", Title: "Avg may divide by zero", Claim: "Avg divides by len(xs) without checking for an empty slice.", Severity: diagnostics.SeverityWarning, ReviewSeverity: diagnostics.ReviewSeverityMedium, Path: "calc_test.go", StartLine: 10, EndLine: 18, EvidenceIDs: []string{"e1", "e2"}, Category: "correctness",
+		SeverityNote: &localreview.SeverityNote{From: "critical", To: "medium", Reason: string(diagnostics.SeverityBoundTestFiles)}}
+	bugHunter := general
+	bugHunter.Identity, bugHunter.Severity, bugHunter.ReviewSeverity, bugHunter.SeverityNote, bugHunter.EvidenceIDs = "b1", diagnostics.SeverityInformation, diagnostics.ReviewSeverityLow, nil, []string{"e1"}
+	merged, duplicates := mergeVerifiedFindings([]string{"general", "bug_hunter"}, [][]localreview.ReportFinding{{general}, {bugHunter}})
+	if len(merged) != 1 || duplicates != 1 || merged[0].ReviewSeverity != "medium" || merged[0].LevelFrom != (setLevelFromWire{Member: "general", FindingIdentity: "g1"}) || merged[0].SeverityNote == nil || merged[0].SeverityNote.From != "critical" {
+		t.Fatalf("merged: %+v", merged)
+	}
+	encoded, err := json.Marshal(merged[0])
+	if err != nil || !bytes.Contains(encoded, []byte(`"level_from":{"member":"general","finding_identity":"g1"}`)) || !bytes.Contains(encoded, []byte(`"severity_note":{"from":"critical","to":"medium","reason":"test_files"}`)) {
+		t.Fatalf("set finding JSON: %s (%v)", encoded, err)
+	}
+}

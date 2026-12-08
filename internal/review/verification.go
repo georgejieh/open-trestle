@@ -9,12 +9,24 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"unicode/utf8"
 
 	"github.com/georgejieh/open-trestle/internal/evidence"
 	"github.com/georgejieh/open-trestle/internal/provider"
 )
 
-const maxVerificationRationaleRunes = 1_024
+const (
+	maxVerificationRationaleRunes = 1_024
+	// maxSeverityReasonRunes bounds the reason of a version 3 verdict.
+	maxSeverityReasonRunes = 512
+)
+
+// ValidSeverityReason reports a checker's reason for its level that admission
+// accepts: valid UTF-8 of at most 512 runes with visible text, and no control
+// or format character other than tab and line breaks.
+func ValidSeverityReason(value string) bool {
+	return validCandidateFreeText(value, maxSeverityReasonRunes)
+}
 
 var (
 	// ErrInvalidVerificationResponseEnvelope identifies incomplete, non-structured, or multipart verifier output.
@@ -99,8 +111,13 @@ type VerificationResult struct {
 	outcome           VerificationOutcome
 	finalSeverity     Severity
 	rationale         string
-	sourceRange       evidence.SourceRange
-	evidenceBindings  []candidateEvidenceBinding
+	// severityReason is the checker's reason for a verified verdict's level,
+	// and noImpactPath marks a verified verdict whose cited sources show no
+	// path to impact. Both come only from a version 3 answer.
+	severityReason   string
+	noImpactPath     bool
+	sourceRange      evidence.SourceRange
+	evidenceBindings []candidateEvidenceBinding
 	// side is the candidate's location side. Bindings record a side only for
 	// a verdict on a categorized (v2) candidate.
 	side LineSide
@@ -113,6 +130,13 @@ func (r VerificationResult) CandidateIdentity() string    { return r.candidateId
 func (r VerificationResult) Outcome() VerificationOutcome { return r.outcome }
 func (r VerificationResult) FinalSeverity() Severity      { return r.finalSeverity }
 func (r VerificationResult) Rationale() string            { return r.rationale }
+
+// SeverityReason is the checker's reason for its level, or empty.
+func (r VerificationResult) SeverityReason() string { return r.severityReason }
+
+// NoImpactPath reports a verified verdict whose cited sources, by the
+// checker's own account, show no path by which the defect does harm.
+func (r VerificationResult) NoImpactPath() bool { return r.noImpactPath }
 
 // Side returns the side of the candidate location the verdict answers.
 func (r VerificationResult) Side() LineSide { return r.side }
@@ -159,7 +183,10 @@ func (r VerificationResult) Validate() error {
 		if len(r.evidenceBindings) == 0 || !citedRange {
 			return ErrVerificationEvidenceRangeMismatch
 		}
-	} else if r.finalSeverity != "" {
+		if r.severityReason != "" && !ValidSeverityReason(r.severityReason) || r.noImpactPath && r.severityReason == "" {
+			return ErrInvalidVerificationSeverity
+		}
+	} else if r.finalSeverity != "" || r.severityReason != "" || r.noImpactPath {
 		return ErrInvalidVerificationSeverity
 	}
 	if r.identity != deriveVerificationResultIdentity(r) {
@@ -225,19 +252,23 @@ type verificationDocument struct {
 }
 
 type verificationVerdictDocument struct {
-	CandidateID string   `json:"candidate_id"`
-	Outcome     string   `json:"outcome"`
-	Severity    string   `json:"severity"`
-	Rationale   string   `json:"rationale"`
-	EvidenceIDs []string `json:"evidence_ids"`
+	CandidateID string `json:"candidate_id"`
+	Outcome     string `json:"outcome"`
+	Severity    string `json:"severity"`
+	// SeverityReason and ImpactShown exist only in a version 3 verdict.
+	SeverityReason string   `json:"severity_reason,omitempty"`
+	ImpactShown    bool     `json:"impact_shown,omitempty"`
+	Rationale      string   `json:"rationale"`
+	EvidenceIDs    []string `json:"evidence_ids"`
 	// Check is the optional check of a version 2 verdict. Nothing reads it,
 	// so its content never refuses the verdict.
 	Check json.RawMessage `json:"check,omitempty"`
 }
 
 // ValidateVerificationDocumentSyntax enforces the public
-// model-verification-batch-v1 schema syntax. A model-verification-batch-v2
-// document is accepted too; the optional check of its verdicts is not read.
+// model-verification-batch-v3 schema syntax. A model-verification-batch-v1
+// or v2 document is accepted too, without a severity reason; the optional
+// check of a v2 verdict is not read.
 func ValidateVerificationDocumentSyntax(payload []byte) error {
 	if err := rejectDuplicateCandidateJSONKeys(payload); err != nil {
 		if errors.Is(err, ErrDuplicateCandidateDocumentKey) {
@@ -258,6 +289,10 @@ func ValidateVerificationDocumentSyntax(payload []byte) error {
 	}
 	var version int
 	_ = json.Unmarshal(root["schema_version"], &version)
+	keys := []string{"candidate_id", "outcome", "severity", "rationale", "evidence_ids"}
+	if version == 3 {
+		keys = append(keys, "severity_reason", "impact_shown")
+	}
 	for _, encoded := range rawVerdicts {
 		var verdict map[string]json.RawMessage
 		if err := json.Unmarshal(encoded, &verdict); err != nil {
@@ -266,7 +301,11 @@ func ValidateVerificationDocumentSyntax(payload []byte) error {
 		if _, checked := verdict["check"]; checked && version == 2 {
 			delete(verdict, "check")
 		}
-		if !exactJSONKeys(verdict, "candidate_id", "outcome", "severity", "rationale", "evidence_ids") || firstNonSpace(verdict["evidence_ids"]) != '[' {
+		if !exactJSONKeys(verdict, keys...) || firstNonSpace(verdict["evidence_ids"]) != '[' {
+			return ErrInvalidVerificationDocumentShape
+		}
+		// A null would decode as an empty reason or a false impact_shown.
+		if impact := string(bytes.TrimSpace(verdict["impact_shown"])); version == 3 && (firstNonSpace(verdict["severity_reason"]) != '"' || impact != "true" && impact != "false") {
 			return ErrInvalidVerificationDocumentShape
 		}
 	}
@@ -276,7 +315,7 @@ func ValidateVerificationDocumentSyntax(payload []byte) error {
 	if err := decoder.Decode(&document); err != nil {
 		return ErrInvalidVerificationDocumentJSON
 	}
-	if document.SchemaVersion != 1 && document.SchemaVersion != 2 {
+	if document.SchemaVersion < 1 || document.SchemaVersion > 3 {
 		return ErrInvalidVerificationSchemaVersion
 	}
 	for _, verdict := range document.Verdicts {
@@ -307,7 +346,10 @@ func ValidateVerificationDocumentSyntax(payload []byte) error {
 			if !isKnownSeverity(Severity(verdict.Severity)) || len(verdict.EvidenceIDs) == 0 {
 				return ErrInvalidVerificationSeverity
 			}
-		} else if verdict.Severity != "none" {
+			if document.SchemaVersion == 3 && !ValidSeverityReason(verdict.SeverityReason) {
+				return ErrInvalidVerificationSeverity
+			}
+		} else if verdict.Severity != "none" || utf8.RuneCountInString(verdict.SeverityReason) > maxSeverityReasonRunes {
 			return ErrInvalidVerificationSeverity
 		}
 	}
@@ -483,14 +525,18 @@ func newVerificationResult(responseIdentity, snapshotIdentity string, candidate 
 		bindings = append(bindings, binding)
 	}
 	sort.Slice(bindings, func(left, right int) bool { return bindings[left].identity < bindings[right].identity })
-	severity := Severity("")
+	severity, reason, noImpactPath := Severity(""), "", false
 	if outcome == VerificationVerified {
 		severity = Severity(verdict.Severity)
+		// Only a version 3 verdict states a reason; its absence elsewhere
+		// claims no path to impact either way.
+		reason, noImpactPath = verdict.SeverityReason, verdict.SeverityReason != "" && !verdict.ImpactShown
 	}
 	result := VerificationResult{
 		responseIdentity: responseIdentity, snapshotIdentity: snapshotIdentity,
 		candidateIdentity: candidate.Identity(), outcome: outcome, finalSeverity: severity,
-		rationale: verdict.Rationale, sourceRange: candidate.SourceRange(), evidenceBindings: bindings, side: candidate.side,
+		rationale: verdict.Rationale, severityReason: reason, noImpactPath: noImpactPath,
+		sourceRange: candidate.SourceRange(), evidenceBindings: bindings, side: candidate.side,
 	}
 	if outcome == VerificationVerified {
 		cited := false
@@ -552,11 +598,16 @@ func deriveVerificationResultIdentity(result VerificationResult) string {
 		RationaleDigest string           `json:"rationale_digest"`
 		RationaleBytes  int              `json:"rationale_bytes"`
 		Evidence        []evidenceRecord `json:"evidence"`
+		// SeverityReason and NoImpactPath are present only for a version 3
+		// verdict, so earlier results keep their preimage.
+		SeverityReason string `json:"severity_reason,omitempty"`
+		NoImpactPath   bool   `json:"no_impact_path,omitempty"`
 	}{
 		Contract: "open-trestle/verification-result", Version: 1,
 		Response: result.responseIdentity, Snapshot: result.snapshotIdentity,
 		Candidate: result.candidateIdentity, Outcome: result.outcome.String(), Severity: string(result.finalSeverity),
 		RationaleDigest: hex.EncodeToString(rationaleDigest[:]), RationaleBytes: len(result.rationale), Evidence: evidenceValues,
+		SeverityReason: result.severityReason, NoImpactPath: result.noImpactPath,
 	}
 	encoded, _ := json.Marshal(preimage)
 	digest := sha256.Sum256(encoded)

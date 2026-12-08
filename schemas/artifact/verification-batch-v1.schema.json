@@ -114,6 +114,16 @@
             "minLength": 1,
             "maxLength": 8192
           },
+          "severity_reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "description": "The checker's reason for the level of a verified verdict, present only for a model-verification-batch-v3 answer."
+          },
+          "no_impact_path": {
+            "const": true,
+            "description": "Present only for a verified verdict of a model-verification-batch-v3 answer whose cited sources, by the checker's account, show no path to impact."
+          },
           "path": {
             "type": "string",
             "minLength": 1,

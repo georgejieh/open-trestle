@@ -197,7 +197,7 @@ For a pull request, pin the commits with `github.event.pull_request.base.sha` an
 | `locations[0].physicalLocation` | repository-relative path and start and end line |
 | `fingerprints` | `openTrestleVerifiedFindingId/v1`, the run-specific finding identity |
 | `partialFingerprints` | `openTrestleFindingFingerprint/v1` and `openTrestleContentHash/v1` (path, category, title and claim, plus `side=base` for a finding on a removed base line); from `trestle review`, also `openTrestleFindingKey/v1`, the finding's [key](review-state.md#the-key) |
-| `properties` | category, severity (`trestleSeverity`, on the `level` scale), `trestleReviewSeverity` (`critical`, `high`, `medium` or `low`; for a diagnostic set before version 9, the level the severity derives), verification independence, evidence IDs, `trestleRank`, `trestlePreExisting` and `trestleUnprovenOrigin` (the last two only when true), and `trestleFixGuidance` with `trestleFixAuthority: unverified_model_guidance` |
+| `properties` | category, severity (`trestleSeverity`, on the `level` scale), `trestleReviewSeverity` (`critical`, `high`, `medium` or `low`; for a diagnostic set before version 9, the level the severity derives), verification independence, evidence IDs, `trestleRank`, `trestlePreExisting` and `trestleUnprovenOrigin` (the last two only when true), and `trestleFixGuidance` with `trestleFixAuthority: unverified_model_guidance`, and `trestleSeverityNote` (`from`, `to`, `reason`) when the host lowered the checker's level ([severity](severity.md#host-bounds)) |
 | run `properties` | status, CI disposition, run status, failure, sorted limitations, counts, source coverage and omissions, `trestleComprehensiveClearance: false`, and the [style advice](#style-recommendations) |
 
 A group of findings that the review merged into one defect is one result, under the group's category and severity (a group with a security finding reports `open-trestle/security`), the same as in the other formats. The other members' regions are `relatedLocations`, and the rule IDs that any member was reported under, when they differ from the result's own, are in `trestleMergedRuleIds`. The result keeps the representative's identity and `openTrestleFindingFingerprint/v1`. When the group's category differs from the representative's own, `openTrestleContentHash/v1` and the rule change with it, so code scanning treats that result as a new alert. Findings that are not merged keep their results and identities unchanged.
@@ -216,7 +216,7 @@ Titles, claims, fix text, paths and declaration names are escaped, so they canno
 
 ### Exit-code policy
 
-By default the exit status is never 0 (see [Exit codes](#exit-codes)). A CI step that must pass on a completed review without blocking findings can opt in with `--exit-code-policy`. With `findings`, a successful run exits with 0 when no verified finding is high or critical and there is no check regression. With `strict`, it does so only when the status is also `no_candidates`: nothing was proposed, or the checker rejected every proposal. With `always-zero`, the command exits with 0 whenever a valid result was written. The flag changes only the process exit status, and the output is identical under every policy. [Exit-code policy](exit-codes.md#exit-code-policy) gives the exact conditions and explains why `always-zero` needs the SARIF or JSON status beside it.
+By default the exit status is never 0 (see [Exit codes](#exit-codes)). A CI step that must pass on a completed review without blocking findings can opt in with `--exit-code-policy`. With `findings`, a successful run exits with 0 when no introduced merged finding is high or critical and there is no check regression. With `strict`, it does so only when the status is also `no_candidates`: nothing was proposed, or the checker rejected every proposal. With `always-zero`, the command exits with 0 whenever a valid result was written. The flag changes only the process exit status, and the output is identical under every policy. [Exit-code policy](exit-codes.md#exit-code-policy) gives the exact conditions and explains why `always-zero` needs the SARIF or JSON status beside it.
 
 ### Shallow and pull-request checkouts
 
@@ -466,6 +466,8 @@ After verification, the command, not a model, decides which findings survive. A 
 - `declaration_anchors`: the changed Go declaration that holds each anchored finding.
 - `walkthrough`: the [walkthrough](#walkthrough).
 
+Every completed run with verified findings also adds `finding_severity`: for each finding, the finder's proposed level, the checker's reason and whether the checker showed no path to impact (see [severity](severity.md)).
+
 Results without verified findings carry only the walkthrough.
 
 ### Duplicates
@@ -474,11 +476,11 @@ One function decides duplicates wherever several verified findings can describe 
 
 A second pass merges paraphrases of one defect at one place. Both findings must be inside the same changed declaration (or within a few lines of each other when no declaration holds them), their categories must be compatible, and their statements must share enough wording. Enough means half of their words with no differing identifier or number, or a fifth of their words when the findings come from different reviewers or runs, which describe one defect in different detail. A security finding always needs half of the words, and two security findings merge with each other only in the first pass. The place alone does not merge findings, so two different defects on one line stay two findings.
 
-The representative of a merged finding is the most severe one, and then the one that cites the most distinct evidence. When a security finding merges with a finding of another category, the merged finding keeps the `security` category and the higher severity. A merge never hides another wording. Text and Markdown list the other titles on an `also reported as:` line, and the JSON of a set finding has a `merged[]` list with each contributor and the rule that merged it (`near_identical`, `same_declaration` or `same_lines`). A merge never relaxes a CI disposition or an exit code.
+The representative of a merged finding is the most severe one, and then the one that cites the most distinct evidence. The merged finding takes the highest level among its members, and the JSON of a set finding names the member that gave it in `level_from`. When a security finding merges with a finding of another category, the merged finding keeps the `security` category and the higher severity. A merge never hides another wording. Text and Markdown list the other titles on an `also reported as:` line, and the JSON of a set finding has a `merged[]` list with each contributor and the rule that merged it (`near_identical`, `same_declaration` or `same_lines`). A merge never relaxes a CI disposition or an exit code.
 
 ### Severity levels
 
-Each verified finding has one of four review severities. This is what Open Trestle does with each:
+Each verified finding has one of four review severities. [Severity](severity.md) defines them, says that the checker sets the level and the host lowers it in files whose names mark them as tests, documentation, generated or vendored code, and when no path to impact is shown, and how a merged finding gets its level. This is what Open Trestle does with each:
 
 | Severity | Listed by default and by `--strictness serious` | Blocks CI when introduced | Fails `--exit-code-policy findings` | SARIF `level` |
 | --- | --- | --- | --- | --- |
@@ -487,7 +489,7 @@ Each verified finding has one of four review severities. This is what Open Trest
 | `medium` | yes | yes | no | `warning` |
 | `low` | no, only as a count or when nothing higher is listed | no | no | `note` |
 
-Critical ranks above high, both in the [rank](#rank) and when a merge picks the representative. Text, Markdown, the terminal view, the [terminal app](terminal-app.md), the [web UI](web-ui.md), the [web console](web-console.md), the [brief](brief.md), the review history and the [finding store](review-state.md) name the four levels. The JSON of a single review carries the diagnostic set, whose findings record `review_severity` from diagnostic set version 9 on. A set of an earlier version shows the level its diagnostic severity gives: `error` as high, `warning` as medium, and `information` and `hint` as low. The diagnostic `severity` and SARIF `level` keep their scale, and the editor (LSP) diagnostics send `Error` for both critical and high.
+Critical ranks above high, both in the [rank](#rank) and when a merge picks the representative. Text, Markdown, the terminal view, the [terminal app](terminal-app.md), the [web UI](web-ui.md), the [web console](web-console.md), the [brief](brief.md), the review history and the [finding store](review-state.md) name the four levels. The JSON of a single review carries the diagnostic set, whose findings record `review_severity` from diagnostic set version 9 on. That is the checker's level. When the host lowered it, the finding also records `reported_severity` and `severity_bound`, and every output shows the reported level with a note. A set of an earlier version shows the level its diagnostic severity gives: `error` as high, `warning` as medium, and `information` and `hint` as low. The diagnostic `severity` and SARIF `level` keep their scale, and the editor (LSP) diagnostics send `Error` for both critical and high.
 
 ### Rank
 

@@ -60,28 +60,26 @@ func (r Result) ExitCodeFor(policy ExitPolicy) int {
 	return r.ExitCode()
 }
 
-// hasBlockingFinding reports a verified high or critical finding that the
-// change introduced. Both have the error diagnostic severity. A finding
-// this process classified pre-existing never blocks; a parsed result's
-// pre_existing list is untrusted and never relaxes this, and neither does its
-// ignored_findings list; a finding this process marked ignored never blocks.
-// A findings status whose diagnostics are unavailable is treated as blocking
-// rather than guessed to be minor.
+// hasBlockingFinding reports a merged finding at high or critical that the
+// change introduced, as the review set's exit reads it. Both have the error
+// diagnostic severity. A finding this process classified pre-existing never
+// blocks; a parsed result's pre_existing list is untrusted and never relaxes
+// this, and neither does its ignored_findings list; a finding this process
+// marked ignored never blocks. A findings status whose diagnostics or
+// judgement are unavailable is treated as blocking rather than guessed to be
+// minor.
 func (r Result) hasBlockingFinding() bool {
 	if r.wire.Status != "findings" {
 		return false
 	}
-	findings := r.diagnostics.Findings()
-	if len(findings) == 0 {
+	report, err := r.Report()
+	if err != nil || len(report.Ranked) == 0 {
 		return true
 	}
 	ignored := r.ignoredIdentities()
-	for _, finding := range findings {
-		if finding.Severity() == diagnostics.SeverityError && !(r.judged && slices.Contains(r.wire.PreExisting, finding.Identity())) && !ignored[finding.Identity()] {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(report.Ranked, func(group MergedFinding) bool {
+		return group.Finding.Severity == diagnostics.SeverityError && !group.PreExisting() && !ignored[group.Finding.Identity]
+	})
 }
 
 // onlyIgnored reports a findings result whose every finding this process
@@ -116,6 +114,16 @@ type ReportFinding struct {
 	EvidenceIDs    []string
 	Category       string
 	Fix            string
+	// ProposedSeverity is the finder's proposed level and SeverityReason the
+	// checker's reason for its level; each is empty when the result records
+	// none. SeverityNote is set when the host changed the checker's level,
+	// and ReviewSeverity and Severity are then the host's.
+	ProposedSeverity string
+	SeverityReason   string
+	SeverityNote     *SeverityNote
+	// noImpactPath records that the checker showed no path to impact, which
+	// bounds the level again when a merge relabels the finding security.
+	noImpactPath bool
 	// Side tells whether Path, StartLine and EndLine are head lines or removed
 	// lines of the base revision. HeadLine is, for a base-side finding at a
 	// deletion point, the head line beside which the lines were removed; 0
@@ -288,12 +296,16 @@ func (r Result) Report() (Report, error) {
 	for _, value := range r.wire.Guidance {
 		guidance[value.FindingIdentity] = value
 	}
+	severities := make(map[string]findingSeverityWire, len(r.wire.FindingSeverity))
+	for _, value := range r.wire.FindingSeverity {
+		severities[value.FindingIdentity] = value
+	}
 	for _, finding := range set.Findings() {
 		item := ReportFinding{
 			Identity: finding.Identity(), SourceIdentity: finding.SourceIdentity(), Fingerprint: finding.Fingerprint(),
-			Title: finding.Title(), Claim: finding.Message(), Severity: finding.Severity(), ReviewSeverity: finding.ReviewSeverity(), Path: finding.Path(),
+			Title: finding.Title(), Claim: finding.Message(), Severity: finding.ReportedSeverity(), ReviewSeverity: finding.ReportedReviewSeverity(), Path: finding.Path(),
 			StartLine: finding.StartLine(), EndLine: finding.EndLine(), EvidenceIDs: finding.EvidenceIDs(),
-			Side: finding.Side(), HeadLine: finding.HeadLine(),
+			Side: finding.Side(), HeadLine: finding.HeadLine(), SeverityNote: SeverityNoteOf(finding),
 		}
 		if value, ok := guidance[finding.SourceIdentity()]; ok {
 			item.Category = value.Category
@@ -302,10 +314,14 @@ func (r Result) Report() (Report, error) {
 			}
 			delete(guidance, finding.SourceIdentity())
 		}
+		if value, ok := severities[finding.SourceIdentity()]; ok {
+			item.ProposedSeverity, item.SeverityReason, item.noImpactPath = value.Proposed, value.Reason, value.NoImpactPath
+			delete(severities, finding.SourceIdentity())
+		}
 		report.Findings = append(report.Findings, item)
 	}
-	if len(guidance) != 0 {
-		return Report{}, fmt.Errorf("%w: guidance does not bind a diagnostic finding", ErrInvalidResult)
+	if len(guidance) != 0 || len(severities) != 0 {
+		return Report{}, fmt.Errorf("%w: guidance or a severity record does not bind a diagnostic finding", ErrInvalidResult)
 	}
 	if err := report.applyJudgement(r.wire, r.judged); err != nil {
 		return Report{}, fmt.Errorf("%w: rank or pre_existing does not cover the diagnostic findings", ErrInvalidResult)

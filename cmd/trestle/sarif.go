@@ -221,6 +221,9 @@ type sarifResultProperties struct {
 	Side          string  `json:"trestleSide,omitempty"`
 	BaseStartLine *uint32 `json:"trestleBaseStartLine,omitempty"`
 	BaseEndLine   *uint32 `json:"trestleBaseEndLine,omitempty"`
+	// SeverityNote is set when the host changed the checker's level: from
+	// what, to what and why. ReviewSeverity is then the host's level.
+	SeverityNote *localreview.SeverityNote `json:"trestleSeverityNote,omitempty"`
 }
 
 // placeVerifiedFinding places one verified finding for SARIF, whose regions
@@ -256,12 +259,13 @@ func verifiedDiagnosticSARIFResults(findings []diagnostics.Finding) ([]sarifResu
 	results := make([]sarifResult, 0, len(findings))
 	var notifications []sarifNotification
 	for _, finding := range findings {
-		level, err := diagnosticSARIFLevel(finding.Severity())
+		level, err := diagnosticSARIFLevel(finding.ReportedSeverity())
 		if err != nil {
 			return nil, nil, err
 		}
-		// The recorded level, or for an earlier set the derived one.
-		properties := sarifResultProperties{EvidenceIDs: finding.EvidenceIDs(), ReviewSeverity: string(finding.ReviewSeverity())}
+		// The reported level: the recorded one, the one a bound lowered it
+		// to, or for an earlier set the derived one.
+		properties := sarifResultProperties{EvidenceIDs: finding.EvidenceIDs(), ReviewSeverity: string(finding.ReportedReviewSeverity()), SeverityNote: localreview.SeverityNoteOf(finding)}
 		result, notification := placeVerifiedFinding(finding.Path(), finding.Side(), finding.StartLine(), finding.EndLine(), finding.HeadLine(), finding.Title()+": "+finding.Message(), sarifResult{
 			RuleID: verifiedFindingSARIFRule, Level: level,
 			Fingerprints: map[string]string{

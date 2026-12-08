@@ -7,7 +7,8 @@ import (
 )
 
 const fixture = `{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"urn:test:record","type":"object","additionalProperties":false,"required":["name","count"],
-"properties":{"name":{"type":"string","pattern":"^[a-z]+$","maxLength":5},"count":{"type":"integer","minimum":1,"maximum":3},"tags":{"type":"array","items":{"enum":["a","b"]},"uniqueItems":true},"detail":{"$ref":"#/$defs/detail"}},
+"properties":{"name":{"type":"string","pattern":"^[a-z]+$","maxLength":5},"count":{"type":"integer","minimum":1,"maximum":3},"tags":{"type":"array","items":{"enum":["a","b"]},"uniqueItems":true},"detail":{"$ref":"#/$defs/detail"},
+"labels":{"type":"object","minProperties":1,"maxProperties":2,"propertyNames":{"pattern":"^[a-z]+$"},"additionalProperties":{"type":"string"}}},
 "$defs":{"detail":{"type":"object","required":["kind"],"properties":{"kind":{"const":"x"}}}},
 "allOf":[{"if":{"required":["detail"]},"then":{"properties":{"count":{"const":2}}},"else":{"not":{"required":["tags"]}}}]}`
 
@@ -21,7 +22,7 @@ func TestValidatorEnforcesKeywords(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, valid := range []string{`{"name":"ab","count":1}`, `{"name":"ab","count":2,"detail":{"kind":"x"},"tags":["a","b"]}`} {
+	for _, valid := range []string{`{"name":"ab","count":1}`, `{"name":"ab","count":2,"detail":{"kind":"x"},"tags":["a","b"]}`, `{"name":"ab","count":1,"labels":{"a":"x","b":"y"}}`} {
 		if err := registry.Validate("urn:test:record", []byte(valid)); err != nil {
 			t.Fatalf("%s: %v", valid, err)
 		}
@@ -30,6 +31,7 @@ func TestValidatorEnforcesKeywords(t *testing.T) {
 		`{"name":"ab"}`, `{"name":"AB","count":1}`, `{"name":"abcdef","count":1}`, `{"name":"ab","count":4}`,
 		`{"name":"ab","count":1.5}`, `{"name":"ab","count":1,"extra":true}`, `{"name":"ab","count":2,"detail":{"kind":"y"}}`,
 		`{"name":"ab","count":1,"detail":{"kind":"x"}}`, `{"name":"ab","count":1,"tags":["a"]}`, `{"name":"ab","count":2,"detail":{"kind":"x"},"tags":["a","a"]}`,
+		`{"name":"ab","count":1,"labels":{}}`, `{"name":"ab","count":1,"labels":{"a":"x","b":"y","c":"z"}}`, `{"name":"ab","count":1,"labels":{"A":"x"}}`,
 	} {
 		if err := registry.Validate("urn:test:record", []byte(invalid)); err == nil {
 			t.Fatalf("%s accepted", invalid)

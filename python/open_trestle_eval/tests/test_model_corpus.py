@@ -213,6 +213,12 @@ class CorpusTamperTest(unittest.TestCase):
         self.edit_labels("defect_off_by_one", lambda labels: labels["expected_findings"][0].update(path="other.go"))
         self.assert_refused('outside its file')
 
+    def test_a_label_may_have_no_severity_but_not_an_unknown_one(self) -> None:
+        self.edit_labels("defect_off_by_one", lambda labels: labels["expected_findings"][0].update(severity_hint=None))
+        self.assertIsNone(load_corpus(self.root).case("defect_off_by_one").expected_findings[0].severity_hint)
+        self.edit_labels("defect_off_by_one", lambda labels: labels["expected_findings"][0].update(severity_hint="severe"))
+        self.assert_refused("invalid expected finding classification")
+
     def test_refuses_an_outcome_that_does_not_fit_the_kind(self) -> None:
         self.edit_labels("clean_rename", lambda labels: labels.update(expected_outcome="abstention", abstention_reason="x"))
         self.assert_refused('does not fit the case kind')

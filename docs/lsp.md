@@ -58,7 +58,7 @@ The public transport contracts are the schemas `schemas/diagnostics/verified-dia
 - Version 6 replaces the verified-finding fields with an analysis-result identity and the deterministic observations.
 - Version 7 is the final result. It keeps the terminal outcome and any verified portion.
 - Version 8 is version 5 plus findings on removed base lines, described below.
-- Version 9 is version 8 plus each finding's review severity (`critical`, `high`, `medium` or `low`). The review writes it whenever it has a verified finding. The server still sends the protocol severity, `Error` for both critical and high.
+- Version 9 is version 8 plus each finding's review severity (`critical`, `high`, `medium` or `low`). The review writes it whenever it has a verified finding. The server still sends the protocol severity, `Error` for both critical and high. When a [host bound](severity.md#host-bounds) lowered a finding's level, the server sends the reported level's severity and adds a `Severity:` line with the note to the message.
 
 The internal review adapter creates version 9, or version 5 when there is no verified finding, only when the verification receipt, the verified finding set, the snapshot and the review scope all match. The deterministic analysis path creates version 6 without verification.
 

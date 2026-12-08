@@ -423,12 +423,14 @@ func ParseVerificationResultArtifact(
 	if err != nil || independent.Identity() != wire.IndependentReceiptIdentity {
 		return VerificationResult{}, ErrInvalidVerificationResult
 	}
-	findings, err := review.ParseEncodedVerifiedFindingSet(wire.VerifiedFindingSet)
-	if err != nil || findings.Identity() != wire.VerifiedFindingSetIdentity {
+	parsedFindings, err := review.ParseEncodedVerifiedFindingSet(wire.VerifiedFindingSet)
+	if err != nil || parsedFindings.Identity() != wire.VerifiedFindingSetIdentity {
 		return VerificationResult{}, ErrInvalidVerificationResult
 	}
-	expectedFindings, err := review.PromoteVerifiedCandidates(independent, generation.Candidates(), verification)
-	if err != nil || expectedFindings.Identity() != findings.Identity() {
+	// The promoted findings keep what the verdicts record beyond the
+	// encoding, such as a verdict that showed no path to impact.
+	findings, err := review.PromoteVerifiedCandidates(independent, generation.Candidates(), verification)
+	if err != nil || findings.Identity() != parsedFindings.Identity() {
 		return VerificationResult{}, ErrInvalidVerificationResult
 	}
 	var result VerificationResult

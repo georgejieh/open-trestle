@@ -212,7 +212,7 @@ func TestVerifierReceivesRemovedLinesAtADeletionPoint(t *testing.T) {
 		t.Fatal(err)
 	}
 	verifier := request.Payload()
-	if string(modelContractFields(t, verifier)["schema_version"]) != "16" {
+	if string(modelContractFields(t, verifier)["schema_version"]) != "17" {
 		t.Fatal("verifier request for a removed_lines context is not version 9")
 	}
 	requireRemovedLinesSource(t, "verification", verifier, removed, []string{})

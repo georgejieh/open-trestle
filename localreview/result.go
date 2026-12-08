@@ -20,6 +20,7 @@ import (
 	"github.com/georgejieh/open-trestle/runtimeconfig"
 	"github.com/georgejieh/open-trestle/semanticimpact"
 	"io"
+	"maps"
 	"slices"
 	"strings"
 )
@@ -84,6 +85,11 @@ type resultWire struct {
 	Investigation          *investigationResultWire `json:"investigation,omitempty"`
 	Specialist             *specialistResultWire    `json:"specialist,omitempty"`
 	Guidance               []findingGuidanceWire    `json:"finding_guidance,omitempty"`
+	// FindingSeverity records, for each verified finding in diagnostic
+	// order, the finder's proposed level, the checker's reason and the
+	// reported level with the host's note when it changed the checker's (see
+	// severity.go). Omitted when empty.
+	FindingSeverity []findingSeverityWire `json:"finding_severity,omitempty"`
 	// InstructionContextOmitted counts repository instruction files not supplied
 	// as advisory context (changed in the head, truncated, oversized,
 	// unauthorized, or over budget). They are not changed sources and never make
@@ -822,11 +828,19 @@ func (s *Session) readResult(ctx context.Context, p runtimecatalog.PreparedRevie
 			Policy               string          `json:"publication_policy_identity"`
 			Status               string          `json:"status"`
 			ContentScan          json.RawMessage `json:"content_scan"`
+
+			// SeverityBounds are the host bounds the readiness applied; a
+			// readiness stored before bounds has none.
+			SeverityBounds map[string]diagnostics.SeverityBound `json:"severity_bounds"`
 		}
 		if json.Unmarshal(readinessArtifact.Payload(), &recorded) != nil || recorded.Contract != "open-trestle/publication-readiness-result" || recorded.Version != 2 {
 			return Result{}, ErrInvalidResult
 		}
-		selection, err := review.SelectPublicationFindings(s.options.Policy.Publication(), verification.IndependentReceipt(), verification.VerifiedFindings())
+		verified, err := verification.VerifiedFindings().WithSeverityBounds(recorded.SeverityBounds)
+		if err != nil {
+			return Result{}, ErrInvalidResult
+		}
+		selection, err := review.SelectPublicationFindings(s.options.Policy.Publication(), verification.IndependentReceipt(), verified)
 		if err != nil {
 			return Result{}, ErrInvalidResult
 		}
@@ -839,12 +853,13 @@ func (s *Session) readResult(ctx context.Context, p runtimecatalog.PreparedRevie
 		} else if !bytes.Equal(recorded.ContentScan, []byte("null")) {
 			return Result{}, ErrInvalidResult
 		}
-		readiness, err := review.EvaluatePublicationReadiness(s.options.Policy.Publication(), verification.IndependentReceipt(), verification.VerifiedFindings(), verification.VerificationContext(), selection, contentScan)
+		readiness, err := review.EvaluatePublicationReadiness(s.options.Policy.Publication(), verification.IndependentReceipt(), verified, verification.VerificationContext(), selection, contentScan)
 		if err != nil || recorded.Readiness != readiness.Identity() || recorded.VerificationArtifact != verificationArtifact.Identity() || recorded.VerificationResult != verification.Identity() || recorded.Policy != s.options.Policy.Publication().Identity() || recorded.Status != readiness.Status().String() {
 			return Result{}, ErrInvalidResult
 		}
 		set, err := s.diagnostics.GetDiagnosticSet(ctx, p.Plan().Scope())
-		if err != nil || set.Validate() != nil || set.Scope().Identity() != w.Scope || set.VerificationContextIdentity() != w.VerificationContext || set.VerifiedSetIdentity() != verification.VerifiedFindings().Identity() {
+		// The readiness and the set must report each finding from the same bounds.
+		if err != nil || set.Validate() != nil || set.Scope().Identity() != w.Scope || set.VerificationContextIdentity() != w.VerificationContext || set.VerifiedSetIdentity() != verification.VerifiedFindings().Identity() || !maps.Equal(recorded.SeverityBounds, set.SeverityBounds()) {
 			return Result{}, ErrInvalidResult
 		}
 		headInput, err := sourcehandler.ParseInput(p.Inputs()[1].Payload())
@@ -861,8 +876,11 @@ func (s *Session) readResult(ctx context.Context, p runtimecatalog.PreparedRevie
 			if result, err = withFindingGuidance(result, verification.VerifiedFindings()); err != nil {
 				return Result{}, err
 			}
-			w = &result.wire
 		}
+		if result, err = withFindingSeverity(result, verification); err != nil {
+			return Result{}, err
+		}
+		w = &result.wire
 		w.Readiness = recorded.Readiness
 		if state.Status() != controlplane.ReviewRunSucceeded {
 			return Result{}, ErrInvalidResult

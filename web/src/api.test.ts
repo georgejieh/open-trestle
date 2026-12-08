@@ -771,8 +771,30 @@ describe("API client", () => {
         ),
       ).toThrow(ApiError);
     }
+    // A host bound lowers the level to its ceiling, beside the checker's.
+    const bounded = {
+      ...critical,
+      reported_severity: "medium",
+      severity_bound: "test_files",
+    };
+    const withBound = parseDiagnosticEnvelope(
+      { ...envelope, diagnostics: { ...leveled, findings: [bounded] } },
+      scope,
+    );
+    if (withBound.schema_version !== 9) throw new Error("expected v9");
+    expect(withBound.findings[0]?.reported_severity).toBe("medium");
     const none = { ...diagnostics.coverage, candidate_count: 0 };
     for (const forged of [
+      { ...leveled, findings: [{ ...bounded, reported_severity: "low" }] },
+      { ...leveled, findings: [{ ...bounded, severity_bound: "style" }] },
+      { ...leveled, findings: [{ ...critical, severity_bound: "test_files" }] },
+      {
+        ...leveled,
+        findings: [
+          { ...bounded, review_severity: "medium", severity: "warning" },
+        ],
+      },
+      { ...diagnostics, findings: [{ ...finding, ...bounded }] },
       { ...leveled, findings: [finding] },
       { ...leveled, findings: [], coverage: { ...none, verified_count: 0 } },
       { ...leveled, findings: [{ ...critical, review_severity: "severe" }] },

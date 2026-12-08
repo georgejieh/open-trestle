@@ -20,6 +20,7 @@ what is out of scope.
 - [API keys](keys.md): save, list and remove provider keys.
 - [Spending limits](spending-limits.md): per-key limits and `trestle usage`.
 - [Review output and options](local-model-review.md): text, JSON, SARIF and Markdown results, ranking, the walkthrough and specialists.
+- [Severity](severity.md): what critical, high, medium and low mean, who sets a finding's level and when Open Trestle lowers it.
 - [Review config](config.md): `.trestle/config.yaml`, the settings a repository commits for its reviews, and `trestle config check`.
 - [Review state](review-state.md): the finding keys that later reviews keep, and `trestle state`.
 - [Brief for a coding agent](brief.md): `trestle brief` prints a review's findings as Markdown to hand to a coding agent.

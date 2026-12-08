@@ -2,7 +2,10 @@ package publication
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +16,7 @@ import (
 	analysishandler "github.com/georgejieh/open-trestle/handlers/analysis"
 	"github.com/georgejieh/open-trestle/internal/gateway"
 	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/open-trestle/internal/schemacheck"
 )
 
 type fixedClock struct{ at time.Time }
@@ -94,5 +98,58 @@ func TestDiagnosticDeterministicCheckPreservesExactAnalysisState(t *testing.T) {
 func TestDiagnosticWriteFailureClassifiesSetEncodingLimit(t *testing.T) {
 	if got := diagnosticWriteFailure(context.Background(), diagnostics.ErrSetResourceLimit); got != controlplane.RunFailureResourceLimit {
 		t.Fatalf("diagnostic set limit mapped to %s", got)
+	}
+}
+
+// The published schema takes the bounds a result records: at least one and
+// at most one per verified finding, each keyed by a finding identity.
+func TestReadinessSchemaChecksSeverityBounds(t *testing.T) {
+	registry, err := schemacheck.Load(filepath.Join("..", "..", "schemas"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := Result{identity: strings.Repeat("1", 64), verificationArtifactIdentity: strings.Repeat("2", 64), verificationResultIdentity: strings.Repeat("3", 64),
+		publicationPolicyIdentity: strings.Repeat("4", 64), readinessIdentity: strings.Repeat("5", 64), status: review.PublicationBelowThreshold, verified: 1, belowThreshold: 1}
+	encode := func(bounds any) []byte {
+		encoded, err := json.Marshal(toWire(result))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var wire map[string]any
+		if err := json.Unmarshal(encoded, &wire); err != nil {
+			t.Fatal(err)
+		}
+		if bounds != nil {
+			wire["severity_bounds"] = bounds
+		}
+		if encoded, err = json.Marshal(wire); err != nil {
+			t.Fatal(err)
+		}
+		return encoded
+	}
+	const id = "urn:open-trestle:schema:artifact:publication-readiness-result:v2"
+	many := map[string]string{}
+	for index := range 17 {
+		many[fmt.Sprintf("%064x", index+1)] = "test_files"
+	}
+	for name, bounds := range map[string]any{
+		"none": nil,
+		"one":  map[string]string{strings.Repeat("a", 64): "test_files"},
+	} {
+		if err := registry.Validate(id, encode(bounds)); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+	for name, bounds := range map[string]any{
+		"empty":           map[string]string{},
+		"short identity":  map[string]string{"abc": "test_files"},
+		"upper case":      map[string]string{strings.Repeat("A", 64): "test_files"},
+		"zero identity":   map[string]string{strings.Repeat("0", 64): "test_files"},
+		"unknown bound":   map[string]string{strings.Repeat("a", 64): "style"},
+		"more than a set": many,
+	} {
+		if err := registry.Validate(id, encode(bounds)); err == nil {
+			t.Fatalf("%s: accepted", name)
+		}
 	}
 }

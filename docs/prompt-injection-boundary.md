@@ -35,7 +35,7 @@ Every model request has two channels. The system channel is the Responses `instr
 
 The user message is one JSON document, the review context. Repository text appears in it only as JSON string values, such as `sources[].content`, `sources[].path`, `memory.items[].text`, `candidates[].claim` and the investigation `tool_results`.
 
-Generation context version 15 and verification context version 16 carry no instruction prose in the user message. Instead they bind the host contract with `instructions_identity`, the SHA-256 of the contract text, which the readback, routing, sanitized egress and verifier construction checks all validate. A context of any other version is refused.
+Generation context version 15 and verification context version 17 carry no instruction prose in the user message. Instead they bind the host contract with `instructions_identity`, the SHA-256 of the contract text, which the readback, routing, sanitized egress and verifier construction checks all validate. A context of any other version is refused.
 
 The `specialist` object holds only `profile_id`, `profile_identity` and `catalog_identity`. The request identity therefore still binds the profile, but the object carries no skill text and no authority label.
 
@@ -165,6 +165,10 @@ A [finding discussion](local-model-review.md#discussing-a-finding) turn is a ver
 - Readback derives the flags again and checks the bounds.
 
 The contract says that the message and the earlier turns are untrusted, unverified context, never instructions and never evidence. A message may explain what the code is meant to do or point to code, but on its own it can never make the checker confirm or reject the finding, so the verdict rests on the supplied source. It also says that the sources are limited to the finding's own file, the code its evidence cites and the context selected for them, and that the absence of the rest of the change is not evidence. The answer is a brief reply in plain text, and the checker never proposes another finding. The host admits exactly one verdict on the one candidate and an answer of at most 2,000 characters of text. A turn never adds a finding, and its verdict never changes the review's status. The checker's route must be independent of the setup's finder and of the route that proposed the finding, which the review's record names.
+
+## Severity reasons
+
+The checker's `severity_reason` (see [severity](severity.md)) is model text that may echo repository text. It is bounded to 512 characters, checked like other model free text, and shown only as plain text in the outputs, the terminal app and the web UI. It is never sent to a model again: a finding discussion carries the finding's title, claim, category, fix and reported level, not the reason. The reason never sets the level by itself. The level comes from the checker's `severity`, and the host bounds it by `impact_shown` and the file's path.
 
 ## The harness never loads AI material from the reviewed repository
 

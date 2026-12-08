@@ -61,7 +61,7 @@ func buildModelReviewSARIFWithContributors(report localreview.Report, contributo
 		}
 		group, merged := groups[finding.Identity]
 		if merged {
-			finding.Category = group.Finding.Category
+			finding.Category, finding.Severity, finding.ReviewSeverity, finding.SeverityNote = group.Finding.Category, group.Finding.Severity, group.Finding.ReviewSeverity, group.Finding.SeverityNote
 		}
 		level, err := diagnosticSARIFLevel(finding.Severity)
 		if err != nil {
@@ -74,7 +74,7 @@ func buildModelReviewSARIFWithContributors(report localreview.Report, contributo
 		}
 		properties := sarifResultProperties{
 			EvidenceIDs: finding.EvidenceIDs, Category: finding.Category, Severity: finding.Severity.String(), ReviewSeverity: string(finding.Level()),
-			VerifierIndependence: report.Independence,
+			VerifierIndependence: report.Independence, SeverityNote: finding.SeverityNote,
 		}
 		if finding.Fix != "" {
 			properties.FixGuidance, properties.FixAuthority = finding.Fix, localreview.FixAuthority

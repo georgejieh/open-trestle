@@ -38,7 +38,7 @@ under every policy, so exit `0` is only a decision about the CI step.
 | Policy | Exit `0` when | Otherwise |
 | --- | --- | --- |
 | `default` (when the flag is absent) | never | `4`, `3`, `2` or `1` as above |
-| `findings` | the run succeeded, no verified finding that is not pre-existing or ignored has high or critical severity, and there is no check regression | the default code |
+| `findings` | the run succeeded, no merged finding that is not pre-existing or ignored has high or critical severity, and there is no check regression | the default code |
 | `strict` | the run succeeded with status `no_candidates` (nothing proposed, or every proposal rejected), or with findings you all ignored, and no check regression | the default code, so any other verified finding or check regression fails the step |
 | `always-zero` | a valid result was written, including a refused or failed run (for a review set, the general review must have succeeded) | `1` if the result could not be written, `2` for invalid usage |
 

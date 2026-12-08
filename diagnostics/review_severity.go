@@ -77,7 +77,7 @@ func (f Finding) WithReviewSeverity(level ReviewSeverity) (Finding, error) {
 	if f.Validate() != nil || f.reviewSeverity != "" || level == "" {
 		return Finding{}, ErrInvalidFinding
 	}
-	return newFinding(f.sourceIdentity, f.fingerprint, f.title, f.message, f.severity, level, f.path, f.side, f.startLine, f.endLine, f.headLine, f.evidenceIDs)
+	return newFinding(f.sourceIdentity, f.fingerprint, f.title, f.message, f.severity, level, "", f.path, f.side, f.startLine, f.endLine, f.headLine, f.evidenceIDs)
 }
 
 // ReviewSeverity returns the recorded level, or for a finding recorded
@@ -92,3 +92,97 @@ func (f Finding) ReviewSeverity() ReviewSeverity {
 // RecordsReviewSeverity reports a finding that records the review's own
 // level.
 func (f Finding) RecordsReviewSeverity() bool { return f.reviewSeverity != "" }
+
+// SeverityBound names the host rule that lowered a finding's review severity
+// below the checker's. The host then reports the bound's ceiling.
+type SeverityBound string
+
+const (
+	// SeverityBoundNoImpactPath: the checker showed no path to impact.
+	SeverityBoundNoImpactPath SeverityBound = "no_impact_path"
+	// SeverityBoundTestFiles: the finding is in a test file.
+	SeverityBoundTestFiles SeverityBound = "test_files"
+	// SeverityBoundDocumentationFiles: the finding is in a documentation file.
+	SeverityBoundDocumentationFiles SeverityBound = "documentation_files"
+	// SeverityBoundGeneratedFiles: the finding is in a generated or vendored
+	// file.
+	SeverityBoundGeneratedFiles SeverityBound = "generated_or_vendored_files"
+)
+
+// Ceiling is the highest level the bound allows: medium without a path to
+// impact or in a test file, low in a documentation, generated or vendored
+// file, and "" for any other value.
+func (b SeverityBound) Ceiling() ReviewSeverity {
+	switch b {
+	case SeverityBoundNoImpactPath, SeverityBoundTestFiles:
+		return ReviewSeverityMedium
+	case SeverityBoundDocumentationFiles, SeverityBoundGeneratedFiles:
+		return ReviewSeverityLow
+	}
+	return ""
+}
+
+var severityBoundText = map[SeverityBound]string{
+	SeverityBoundNoImpactPath:       "the checker showed no path to impact",
+	SeverityBoundTestFiles:          "the finding is in a test file",
+	SeverityBoundDocumentationFiles: "the finding is in a documentation file",
+	SeverityBoundGeneratedFiles:     "the finding is in a generated or vendored file",
+}
+
+// SeverityNoteText words a level a bound lowered, such as "the host lowered
+// the level from high to medium: the finding is in a test file".
+func SeverityNoteText(from ReviewSeverity, bound SeverityBound) string {
+	return "the host lowered the level from " + string(from) + " to " + string(bound.Ceiling()) + ": " + severityBoundText[bound]
+}
+
+// WithSeverityBound returns the finding, which records the checker's review
+// severity, reported at the bound's ceiling under a new identity. The
+// ceiling must be below the checker's level.
+func (f Finding) WithSeverityBound(bound SeverityBound) (Finding, error) {
+	if f.Validate() != nil || f.severityBound != "" || bound == "" {
+		return Finding{}, ErrInvalidFinding
+	}
+	return newFinding(f.sourceIdentity, f.fingerprint, f.title, f.message, f.severity, f.reviewSeverity, bound, f.path, f.side, f.startLine, f.endLine, f.headLine, f.evidenceIDs)
+}
+
+// SeverityBound returns the bound that lowered the checker's level, or "".
+func (f Finding) SeverityBound() SeverityBound { return f.severityBound }
+
+// SeverityBounds maps the source identity of each finding a bound lowered to
+// that bound.
+func (s Set) SeverityBounds() map[string]SeverityBound {
+	bounds := map[string]SeverityBound{}
+	for _, finding := range s.findings {
+		if finding.severityBound != "" {
+			bounds[finding.sourceIdentity] = finding.severityBound
+		}
+	}
+	return bounds
+}
+
+// ReportedReviewSeverity is the level the host reports: the bound's ceiling
+// when a bound lowered the checker's level, otherwise ReviewSeverity.
+func (f Finding) ReportedReviewSeverity() ReviewSeverity {
+	if f.severityBound != "" {
+		return f.severityBound.Ceiling()
+	}
+	return f.ReviewSeverity()
+}
+
+// ReportedSeverity is the diagnostic severity of the reported level, which
+// is Severity unless a bound lowered the level.
+func (f Finding) ReportedSeverity() Severity {
+	if f.severityBound != "" {
+		return f.severityBound.Ceiling().Severity()
+	}
+	return f.severity
+}
+
+// SeverityNote words the bound that lowered the checker's level
+// (SeverityNoteText), or is "" when the checker's level stands.
+func (f Finding) SeverityNote() string {
+	if f.severityBound == "" {
+		return ""
+	}
+	return SeverityNoteText(f.reviewSeverity, f.severityBound)
+}

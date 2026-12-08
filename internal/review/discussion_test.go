@@ -15,7 +15,7 @@ import (
 const discussionMessage = "n is always padded by the caller, so the short read cannot happen."
 
 // discussionInstructionsIdentity pins the finding discussion contract.
-const discussionInstructionsIdentity = "a33edb63e642dcbfffa328158832e715dd47ba3980066a3823efb424feabf28a"
+const discussionInstructionsIdentity = "15c333723cc88614bf689e87bee4dd4833ed80751c85ae04a479fbcac2c201ba"
 
 func discussionFinding() RecordedFinding {
 	return RecordedFinding{Title: "Candidate", Claim: "The selected line may return the wrong value.", Category: "correctness", Severity: SeverityMedium, Path: "internal/example.go", StartLine: 10, EndLine: 10}

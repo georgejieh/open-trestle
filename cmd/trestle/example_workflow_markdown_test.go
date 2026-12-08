@@ -115,7 +115,8 @@ func TestActionEscapesUntrustedText(t *testing.T) {
 					"locations":  []any{map[string]any{"physicalLocation": map[string]any{"artifactLocation": map[string]any{"uri": path}, "region": map[string]any{"startLine": 3, "endLine": 4}}}},
 					"properties": map[string]any{"trestleFixGuidance": fix, "trestleReviewSeverity": "critical"}},
 				map[string]any{"ruleId": "open-trestle/style", "level": "note", "message": map[string]any{"text": "Plain wording."},
-					"locations": []any{map[string]any{"physicalLocation": map[string]any{"artifactLocation": map[string]any{"uri": "a.go"}, "region": map[string]any{"startLine": 9, "endLine": 9}}}}},
+					"locations":  []any{map[string]any{"physicalLocation": map[string]any{"artifactLocation": map[string]any{"uri": "a.go"}, "region": map[string]any{"startLine": 9, "endLine": 9}}}},
+					"properties": map[string]any{"trestleSeverityNote": map[string]any{"from": "high", "to": "low", "reason": "documentation_files"}}},
 			},
 		}},
 	}
@@ -160,7 +161,7 @@ func TestActionEscapesUntrustedText(t *testing.T) {
 		"> note: " + localreview.MarkdownText("Limitations: no_publication <i>x</i> @here") + "\n",
 		// The review severity when the result names one, else the SARIF level.
 		"- **critical** " + localreview.MarkdownCode(path+":3") + " " + localreview.MarkdownText(message) + "\n  - Unverified model guidance: " + localreview.MarkdownText(fix) + "\n",
-		"- **note** `a.go:9` Plain wording.\n",
+		"- **note** `a.go:9` Plain wording.\n  - Severity: the host lowered the level from high to low (" + localreview.MarkdownText("documentation_files") + ")\n",
 		"_The review is bounded and is not a clearance.",
 	} {
 		if !strings.Contains(summary, want) {

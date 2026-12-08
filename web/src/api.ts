@@ -548,9 +548,24 @@ const reviewSeverities: Record<string, string[]> = {
   medium: ["warning"],
   low: ["information", "hint"],
 };
+const reviewRanks: Record<string, number> = {
+  low: 1,
+  medium: 2,
+  high: 3,
+  critical: 4,
+};
+// severityCeilings is the level each host bound reports a finding at.
+const severityCeilings: Record<string, string> = {
+  no_impact_path: "medium",
+  test_files: "medium",
+  documentation_files: "low",
+  generated_or_vendored_files: "low",
+};
 // sided admits the version 8 "side" field: present only as "base", for
 // removed lines of the base revision; absent means head lines. leveled
-// requires the version 9 "review_severity" field.
+// requires the version 9 "review_severity" field and admits the
+// "reported_severity" and "severity_bound" pair, which must lower it to the
+// bound's ceiling.
 function parseDiagnostic(
   value: unknown,
   observation = false,
@@ -566,6 +581,9 @@ function parseDiagnostic(
     "message",
     "severity",
     ...(leveled ? ["review_severity"] : []),
+    ...(leveled && record(value) && Object.hasOwn(value, "severity_bound")
+      ? ["reported_severity", "severity_bound"]
+      : []),
     "path",
     "start_line",
     "end_line",
@@ -597,6 +615,12 @@ function parseDiagnostic(
         !(reviewSeverities[value.review_severity] ?? []).includes(
           value.severity,
         ))) ||
+    (Object.hasOwn(value, "severity_bound") &&
+      (typeof value.severity_bound !== "string" ||
+        !Object.hasOwn(severityCeilings, value.severity_bound) ||
+        value.reported_severity !== severityCeilings[value.severity_bound] ||
+        (reviewRanks[value.review_severity as string] ?? 0) <=
+          (reviewRanks[value.reported_severity as string] ?? 0))) ||
     !nonemptyString(value.path, 1024) ||
     !integer(value.start_line, 1, 10000000) ||
     !integer(value.end_line, value.start_line as number, 10000000) ||

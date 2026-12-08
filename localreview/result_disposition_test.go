@@ -95,7 +95,7 @@ func TestExpectedImportedCIRederivesFromSeverities(t *testing.T) {
 		{guidanceResultVersion, []diagnostics.Finding{low}, "blocked"},
 		{1, []diagnostics.Finding{low}, "blocked"},
 	} {
-		if got := expectedImportedCI(test.version, test.findings, "blocked"); got != test.want {
+		if got := expectedImportedCI(test.version, reportedSeverities(test.findings), "blocked"); got != test.want {
 			t.Fatalf("version %d with %d findings: %s, want %s", test.version, len(test.findings), got, test.want)
 		}
 	}

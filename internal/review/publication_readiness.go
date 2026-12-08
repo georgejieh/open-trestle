@@ -171,7 +171,7 @@ func SelectPublicationFindings(policy PublicationPolicy, receipt IndependentVeri
 	}
 	eligible := make([]VerifiedFinding, 0, len(set.findings))
 	for _, finding := range set.findings {
-		if severityRank(finding.Severity()) < severityRank(policy.MinimumSeverity()) {
+		if reportedRank(finding) < severityRank(policy.MinimumSeverity()) {
 			selection.belowThresholdCount++
 			continue
 		}
@@ -289,7 +289,7 @@ func (s PublicationSelection) Validate() error {
 	seen := map[string]struct{}{}
 	for group, findings := range [][]VerifiedFinding{s.inlineFindings, s.summaryOnlyFindings} {
 		for _, finding := range findings {
-			if finding.Validate() != nil || finding.snapshotIdentity != s.snapshotIdentity || severityRank(finding.Severity()) < severityRank(s.policy.MinimumSeverity()) || previous.Identity() != "" && publicationFindingLess(finding, previous) || group == 0 && finding.Side() != LineSideHead {
+			if finding.Validate() != nil || finding.snapshotIdentity != s.snapshotIdentity || reportedRank(finding) < severityRank(s.policy.MinimumSeverity()) || previous.Identity() != "" && publicationFindingLess(finding, previous) || group == 0 && finding.Side() != LineSideHead {
 				return ErrInvalidPublicationSelection
 			}
 			if _, exists := seen[finding.Identity()]; exists {
@@ -524,7 +524,7 @@ func (r PublicationReadiness) validateSelections() error {
 			return err
 		}
 		wrongSnapshot := finding.snapshotIdentity != r.snapshotIdentity
-		belowThreshold := severityRank(finding.Severity()) < severityRank(r.policy.MinimumSeverity())
+		belowThreshold := reportedRank(finding) < severityRank(r.policy.MinimumSeverity())
 		outOfOrder := index > 0 && publicationFindingLess(finding, r.inlineFindings[index-1])
 		if wrongSnapshot || belowThreshold || outOfOrder {
 			return ErrInvalidPublicationReadiness
@@ -539,7 +539,7 @@ func (r PublicationReadiness) validateSelections() error {
 			return err
 		}
 		wrongSnapshot := finding.snapshotIdentity != r.snapshotIdentity
-		belowThreshold := severityRank(finding.Severity()) < severityRank(r.policy.MinimumSeverity())
+		belowThreshold := reportedRank(finding) < severityRank(r.policy.MinimumSeverity())
 		outOfOrder := index > 0 && publicationFindingLess(finding, r.summaryOnlyFindings[index-1])
 		if wrongSnapshot || belowThreshold || outOfOrder {
 			return ErrInvalidPublicationReadiness
@@ -576,14 +576,23 @@ func severityRank(s Severity) uint8 {
 	return 0
 }
 
+// reportedRank ranks the level the host reports for a finding
+// (VerifiedFinding.ReportedSeverity), which the minimum severity and the
+// order of publication read.
+func reportedRank(finding VerifiedFinding) uint8 {
+	level, _ := finding.ReportedSeverity()
+	return severityRank(level)
+}
+
 // publicationFindingLess orders head findings before findings on removed base
-// lines, then by severity, path, and lines. Head-only order is unchanged.
+// lines, then by reported severity, path, and lines. Head-only order is
+// unchanged.
 func publicationFindingLess(a, b VerifiedFinding) bool {
 	if a.Side() != b.Side() {
 		return a.Side() < b.Side()
 	}
-	if severityRank(a.Severity()) != severityRank(b.Severity()) {
-		return severityRank(a.Severity()) > severityRank(b.Severity())
+	if reportedRank(a) != reportedRank(b) {
+		return reportedRank(a) > reportedRank(b)
 	}
 	if a.SourceRange().Path() != b.SourceRange().Path() {
 		return a.SourceRange().Path() < b.SourceRange().Path()

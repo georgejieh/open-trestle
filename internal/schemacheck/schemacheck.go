@@ -95,7 +95,7 @@ var known = map[string]bool{
 	"$schema": true, "$id": true, "$defs": true, "$ref": true, "title": true, "description": true,
 	"type": true, "const": true, "enum": true, "minLength": true, "maxLength": true, "pattern": true,
 	"minimum": true, "maximum": true, "required": true, "properties": true, "additionalProperties": true,
-	"dependentRequired": true, "items": true, "minItems": true, "maxItems": true, "uniqueItems": true,
+	"dependentRequired": true, "minProperties": true, "maxProperties": true, "propertyNames": true, "items": true, "minItems": true, "maxItems": true, "uniqueItems": true,
 	"contains": true, "allOf": true, "anyOf": true, "oneOf": true, "not": true, "if": true, "then": true, "else": true,
 }
 
@@ -310,8 +310,21 @@ func (r *Registry) checkObject(s map[string]any, root, value any, at string) err
 			}
 		}
 	}
+	count := big.NewRat(int64(len(object)), 1)
+	if limit, ok := bound(s, "minProperties"); ok && count.Cmp(limit) < 0 {
+		return fmt.Errorf("%s: fewer than minProperties", at)
+	}
+	if limit, ok := bound(s, "maxProperties"); ok && count.Cmp(limit) > 0 {
+		return fmt.Errorf("%s: more than maxProperties", at)
+	}
+	names, checksNames := s["propertyNames"]
 	properties, _ := s["properties"].(map[string]any)
 	for name, member := range object {
+		if checksNames {
+			if err := r.check(names, root, name, at+"."+name); err != nil {
+				return err
+			}
+		}
 		if property, declared := properties[name]; declared {
 			if err := r.check(property, root, member, at+"."+name); err != nil {
 				return err

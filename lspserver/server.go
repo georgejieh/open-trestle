@@ -232,7 +232,7 @@ func toLSPDiagnostic(set diagnostics.Set, finding diagnostics.Finding) lspDiagno
 			Start: lspPosition{Line: finding.StartLine() - 1},
 			End:   lspPosition{Line: finding.EndLine()},
 		},
-		Severity: int(finding.Severity()), Code: finding.Fingerprint(), Source: "open-trestle",
+		Severity: int(finding.ReportedSeverity()), Code: finding.Fingerprint(), Source: "open-trestle",
 		Message: finding.Title() + ": " + finding.Message(),
 		Data: map[string]any{
 			"diagnostic_identity": finding.Identity(), "source_identity": finding.SourceIdentity(),
@@ -248,6 +248,9 @@ func toLSPDiagnostic(set diagnostics.Set, finding diagnostics.Finding) lspDiagno
 		diagnostic.Data["side"] = "base"
 		diagnostic.Data["base_start_line"] = finding.StartLine()
 		diagnostic.Data["base_end_line"] = finding.EndLine()
+	}
+	if note := finding.SeverityNote(); note != "" {
+		diagnostic.Message += "\nSeverity: " + note + "."
 	}
 	diagnostic.Message += "\n\n[untrusted review output; verify before editing]"
 	return diagnostic

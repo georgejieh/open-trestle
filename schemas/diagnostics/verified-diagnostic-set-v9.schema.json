@@ -327,6 +327,22 @@
             ],
             "description": "The review's own level. severity is derived from it: error for high and critical, warning for medium, information or hint for low."
           },
+          "reported_severity": {
+            "enum": [
+              "low",
+              "medium"
+            ],
+            "description": "Present only beside severity_bound: the level the host reports, the bound's ceiling, which is below review_severity."
+          },
+          "severity_bound": {
+            "enum": [
+              "no_impact_path",
+              "test_files",
+              "documentation_files",
+              "generated_or_vendored_files"
+            ],
+            "description": "Present only when the host lowered review_severity: no_impact_path when the checker showed no path to impact and test_files for a test file, both at most medium; documentation_files for a documentation file and generated_or_vendored_files for a generated or vendored file, both at most low."
+          },
           "path": {
             "type": "string",
             "minLength": 1,
@@ -367,6 +383,12 @@
         "dependentRequired": {
           "head_line": [
             "side"
+          ],
+          "reported_severity": [
+            "severity_bound"
+          ],
+          "severity_bound": [
+            "reported_severity"
           ]
         },
         "allOf": [
@@ -423,11 +445,68 @@
                 }
               }
             }
+          },
+          {
+            "if": {
+              "properties": {
+                "severity_bound": {
+                  "enum": [
+                    "no_impact_path",
+                    "test_files"
+                  ]
+                }
+              },
+              "required": [
+                "severity_bound"
+              ]
+            },
+            "then": {
+              "properties": {
+                "reported_severity": {
+                  "const": "medium"
+                },
+                "review_severity": {
+                  "enum": [
+                    "high",
+                    "critical"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "severity_bound": {
+                  "enum": [
+                    "documentation_files",
+                    "generated_or_vendored_files"
+                  ]
+                }
+              },
+              "required": [
+                "severity_bound"
+              ]
+            },
+            "then": {
+              "properties": {
+                "reported_severity": {
+                  "const": "low"
+                },
+                "review_severity": {
+                  "enum": [
+                    "medium",
+                    "high",
+                    "critical"
+                  ]
+                }
+              }
+            }
           }
         ]
       },
       "minItems": 1,
-      "description": "Version 9 is version 8 plus the review's own severity on every finding; it is used exactly when the findings record one. A set without them stays version 5, or version 8 with a base-side finding."
+      "description": "Version 9 is version 8 plus the review's own severity on every finding, and the level the host reports where a bound lowered it; it is used exactly when the findings record one. A set without them stays version 5, or version 8 with a base-side finding."
     }
   }
 }

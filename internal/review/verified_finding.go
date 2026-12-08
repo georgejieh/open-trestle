@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/georgejieh/open-trestle/diagnostics"
 	"github.com/georgejieh/open-trestle/internal/evidence"
 	"github.com/georgejieh/open-trestle/internal/gateway"
 )
@@ -334,6 +335,10 @@ type VerifiedFinding struct {
 	// a base-side location's deletion point; both are copied from the candidate.
 	side     LineSide
 	headLine int
+	// bound is the host bound that lowers the checker's level, or "". Only
+	// promotion computes it (BoundedSeverity); a stored artifact supplies the
+	// bounds it recorded (WithSeverityBounds). It is not part of the identity.
+	bound diagnostics.SeverityBound
 }
 
 func (f VerifiedFinding) Identity() string                  { return f.identity }
@@ -359,6 +364,15 @@ func (f VerifiedFinding) Category() CandidateCategory { return f.category }
 // Fix returns untrusted, unverified model fix guidance; the empty string means none.
 // The verifier verified the claim, not this text, and nothing applies it.
 func (f VerifiedFinding) Fix() string { return f.fix }
+
+// ReportedSeverity is the level the host reports for the finding, with the
+// bound that lowered the checker's level, or the checker's level and "".
+func (f VerifiedFinding) ReportedSeverity() (Severity, diagnostics.SeverityBound) {
+	if f.bound == "" {
+		return f.severity, ""
+	}
+	return Severity(f.bound.Ceiling()), f.bound
+}
 func (f VerifiedFinding) EvidenceIDs() []string {
 	identities := make([]string, len(f.evidenceBindings))
 	for index, binding := range f.evidenceBindings {
@@ -453,6 +467,7 @@ func PromoteVerifiedCandidates(receipt IndependentVerificationReceipt, candidate
 			sourceRange: candidate.SourceRange(), evidenceBindings: append([]candidateEvidenceBinding(nil), result.evidenceBindings...),
 			category: candidate.Category(), fix: candidate.Fix(), side: candidate.side, headLine: candidate.headLine,
 		}
+		_, finding.bound = BoundedSeverity(finding.severity, finding.sourceRange.Path(), finding.category, result.NoImpactPath())
 		finding.fingerprint = deriveVerifiedFindingFingerprint(finding)
 		finding.identity = deriveVerifiedFindingIdentity(finding)
 		if err := finding.Validate(); err != nil {
@@ -485,6 +500,44 @@ func (s VerifiedFindingSet) RejectedCount() uint8               { return s.rejec
 func (s VerifiedFindingSet) InconclusiveCount() uint8           { return s.inconclusiveCount }
 func (s VerifiedFindingSet) Findings() []VerifiedFinding {
 	return append([]VerifiedFinding(nil), s.findings...)
+}
+
+// SeverityBounds maps the identity of each finding a host bound lowers to
+// that bound.
+func (s VerifiedFindingSet) SeverityBounds() map[string]diagnostics.SeverityBound {
+	bounds := map[string]diagnostics.SeverityBound{}
+	for _, finding := range s.findings {
+		if finding.bound != "" {
+			bounds[finding.identity] = finding.bound
+		}
+	}
+	return bounds
+}
+
+// WithSeverityBounds returns the set with exactly the given bounds, keyed by
+// finding identity, as a stored artifact recorded them: a finding without
+// one keeps the checker's level. Each bound must name a finding and lower
+// its level, and a file bound may lower only a finding of known category
+// other than security (BoundedSeverity). The identity is unchanged.
+func (s VerifiedFindingSet) WithSeverityBounds(bounds map[string]diagnostics.SeverityBound) (VerifiedFindingSet, error) {
+	s.findings = append([]VerifiedFinding(nil), s.findings...)
+	applied := 0
+	for index := range s.findings {
+		finding := &s.findings[index]
+		bound, ok := bounds[finding.identity]
+		byFile := bound != diagnostics.SeverityBoundNoImpactPath
+		if ok && (bound.Ceiling() == "" || severityRank(Severity(bound.Ceiling())) >= severityRank(finding.severity) || byFile && (finding.category == "" || finding.category == CandidateCategorySecurity)) {
+			return VerifiedFindingSet{}, ErrInvalidVerifiedFindingSet
+		}
+		finding.bound = bound
+		if ok {
+			applied++
+		}
+	}
+	if applied != len(bounds) {
+		return VerifiedFindingSet{}, ErrInvalidVerifiedFindingSet
+	}
+	return s, nil
 }
 func (s VerifiedFindingSet) String() string   { return "verified finding set" }
 func (s VerifiedFindingSet) GoString() string { return "review.VerifiedFindingSet{<redacted>}" }

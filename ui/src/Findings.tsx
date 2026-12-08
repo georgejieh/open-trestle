@@ -765,6 +765,29 @@ function Detail({
           closely enough for the ignore to hold, so it is reported.
         </p>
       )}
+      {(finding.severity_note ||
+        finding.severity_reason ||
+        (finding.proposed_severity &&
+          finding.proposed_severity !== finding.severity)) && (
+        <p className="caption muted" data-align="detail">
+          {finding.severity_note && (
+            <span>
+              {finding.severity_note.charAt(0).toUpperCase() +
+                finding.severity_note.slice(1)}
+              .{" "}
+            </span>
+          )}
+          {finding.severity_reason && (
+            <span className="prewrap">
+              Reason the checker gave for its level: {finding.severity_reason}
+            </span>
+          )}
+          {finding.proposed_severity &&
+            finding.proposed_severity !== finding.severity && (
+              <span> The finder proposed {finding.proposed_severity}.</span>
+            )}
+        </p>
+      )}
       <IgnoreControl finding={finding} onIgnore={onIgnore} />
       <p className="claim prewrap" data-align="detail">
         {finding.claim}

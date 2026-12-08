@@ -515,3 +515,20 @@ func TestVCyclesTheStrictnessLevel(t *testing.T) {
 		t.Fatalf("level %s lists %d findings, want all 5", a.findings.level, len(a.findings.shown))
 	}
 }
+
+func TestAFindingSaysHowItGotItsLevel(t *testing.T) {
+	finding := reviewapp.Finding{Severity: "medium", ProposedSeverity: "high", SeverityReason: "Only tests call it.", SeverityNote: "the host lowered the level from high to medium: the finding is in a test file"}
+	if got := severityText(finding); got != "The host lowered the level from high to medium: the finding is in a test file. Reason the checker gave for its level: Only tests call it. The finder proposed high." {
+		t.Fatalf("severity text %q", got)
+	}
+	if got := severityText(reviewapp.Finding{Severity: "high", ProposedSeverity: "high"}); got != "" {
+		t.Fatalf("severity text of a finding at its proposed level %q", got)
+	}
+	home := readyHome()
+	home.History[0].Review.Findings[0].SeverityNote = finding.SeverityNote
+	a := newTestApp(t, &fakeBackend{home: home})
+	a.Update(press("f"))
+	if screen := view(a); !strings.Contains(screen, "The host lowered") {
+		t.Fatalf("the finding:\n%s", screen)
+	}
+}

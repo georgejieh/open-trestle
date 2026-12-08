@@ -281,6 +281,9 @@ func (v *reviewView) renderFinding(p outPrinter, group localreview.MergedFinding
 	if finding.Fix != "" {
 		say("Fix: "+reviewViewText(finding.Fix), initToneBody)
 	}
+	if note := localreview.SeverityNoteText(finding.SeverityNote); note != "" {
+		say("Severity: "+note+".", initToneDim)
+	}
 	if v.modelChecks != nil {
 		for _, check := range v.modelChecks.Kept {
 			named := func(contributor localreview.FindingContributor) bool {

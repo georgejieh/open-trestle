@@ -63,8 +63,8 @@ func rankedResultWith(t *testing.T, base Result, findings []diagnostics.Finding,
 		wire.CandidateIDs = append(wire.CandidateIDs, fmt.Sprintf("%064x", index+1))
 	}
 	status, ci := localReadinessDisposition(uint32(len(findings)), set.SourceOmittedCount(), 0)
-	wire.Status, wire.CI = status, expectedImportedCI(tokenUsageResultVersion, set.Findings(), ci)
-	wire.Guidance, wire.PreExisting, wire.UnprovenOrigin, wire.Anchors = nil, nil, nil, nil
+	wire.Status, wire.CI = status, expectedImportedCI(tokenUsageResultVersion, reportedSeverities(set.Findings()), ci)
+	wire.Guidance, wire.PreExisting, wire.UnprovenOrigin, wire.Anchors, wire.FindingSeverity = nil, nil, nil, nil, nil
 	wire.Walkthrough, wire.CheckRegressions, wire.ModelWrittenChecks = nil, nil, nil
 	wire.Rank = nil
 	for index, path := range paths {

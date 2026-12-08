@@ -399,9 +399,10 @@
             "low",
             "medium",
             "high",
-            "critical"
+            "critical",
+            null
           ],
-          "description": "Informational. The scorer reports the observed severity beside it and never matches on it."
+          "description": "The scorer compares it with the reported severity of a matched finding; null means the label has no severity and is skipped. It never decides a match."
         },
         "defect": {
           "$ref": "#/$defs/text"
