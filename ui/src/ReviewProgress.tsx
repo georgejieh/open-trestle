@@ -164,7 +164,7 @@ export function ReviewProgress({
 
       {run.lost && !run.done && (
         <p className="callout tone-box-medium" role="status" data-align="page">
-          Lost the connection to trestle ui. Trying again.
+          Lost the connection to yu ui. Trying again.
         </p>
       )}
 

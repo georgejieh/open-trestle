@@ -9,9 +9,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/internal/wallclock"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/internal/wallclock"
 )
 
 const (

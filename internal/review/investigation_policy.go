@@ -8,7 +8,7 @@ import (
 	"errors"
 	"io"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 var ErrInvalidInvestigationPolicy = errors.New("invalid snapshot investigation policy")
@@ -64,7 +64,7 @@ func EncodeInvestigationPolicy(value InvestigationPolicy) ([]byte, error) {
 }
 
 func validInvestigationPolicy(w investigationPolicyWire) bool {
-	return w.Contract == "open-trestle/investigation-policy" && w.SchemaVersion == 1 && w.Profile == "snapshot-read-v1" &&
+	return w.Contract == "da-yu/investigation-policy" && w.SchemaVersion == 1 && w.Profile == "snapshot-read-v1" &&
 		w.MaxFiles > 0 && w.MaxFiles <= 64 && w.MaxLinesPerRead > 0 && w.MaxLinesPerRead <= 256 &&
 		w.MaxMatches > 0 && w.MaxMatches <= 64 && w.MaxModelTurns > 0 && w.MaxModelTurns <= 8 &&
 		w.MaxToolCalls > 0 && w.MaxToolCalls <= 6 && w.MaxResultBytes > 0 && w.MaxResultBytes <= 65536 &&

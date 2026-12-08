@@ -36,11 +36,11 @@ const runtimeConfiguration = {
 };
 const runtimeStatus = (observed_at, componentState = "ready") => {
   const configuration_identity = hash(
-    "open-trestle/runtime-configuration/v1\0",
+    "da-yu/runtime-configuration/v1\0",
     runtimeConfiguration,
   );
   const unsigned = {
-    contract: "open-trestle/runtime-status",
+    contract: "da-yu/runtime-status",
     schema_version: 1,
     identity: "",
     configuration_identity,
@@ -56,11 +56,11 @@ const runtimeStatus = (observed_at, componentState = "ready") => {
   };
   return {
     ...unsigned,
-    identity: hash("open-trestle/runtime-status/v1\0", unsigned),
+    identity: hash("da-yu/runtime-status/v1\0", unsigned),
   };
 };
 const runtimeEnvelope = (status, request_id) => ({
-  contract: "open-trestle/runtime-status-response",
+  contract: "da-yu/runtime-status-response",
   schema_version: 1,
   request_id,
   status,
@@ -252,12 +252,12 @@ test("rejects stale, substituted, and capture-mutated Runtime evidence", () => {
 
 test("matches Go runtimeadmin identity golden", () => {
   const status = {
-    contract: "open-trestle/runtime-status",
+    contract: "da-yu/runtime-status",
     schema_version: 1,
     identity:
-      "7140112d9eee5bd9287fe98dc1a2985e79ebf4c00baf33975504c8691830c576",
+      "cc01ce3a04bc8814b35ec96c2188d0351bc4624591644c88f8103774d3cbf33e",
     configuration_identity:
-      "f89cbad323eb45449637dd40eba77f7eb63a987754270b85c2f9ec2db5c9be98",
+      "f5c582f1c537a565a18c40d8885be825c7208f5612d3a2c6b86a0d265968cbd3",
     tenant_id: "tenant-a",
     repository_id: "repository-a",
     observed_at: "2026-10-03T05:00:00Z",
@@ -300,12 +300,12 @@ test("reconstructs Go handler key order independent of JSON object order", () =>
 
 test("normalizes Go runtimeadmin null handlers after identity validation", () => {
   const status = {
-    contract: "open-trestle/runtime-status",
+    contract: "da-yu/runtime-status",
     schema_version: 1,
     identity:
-      "8e915eaca0878ba00b7acc3c2ed907333b13e1ff1b825f60c43b8ab0832dd931",
+      "0e91daa15fa1168a28672b5513676c909e45bdad24b763eef29b025525df3b7d",
     configuration_identity:
-      "26ab6e2eb1f2b47d3c8e7f6b8eacb65c76d3594a223a7c9c73ac23f8b08b2d5a",
+      "033b8c144f637795f4ce7055f7890674d0e1040d2cca890680d207393db61a2c",
     tenant_id: "tenant-a",
     repository_id: "repository-a",
     observed_at: "2026-10-03T05:00:00Z",

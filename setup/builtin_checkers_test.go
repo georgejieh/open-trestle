@@ -76,7 +76,7 @@ func TestObserverCheckerDoesNotPersistCredentialMaterial(t *testing.T) {
 	operator := "operator-" + strings.Repeat("a", 32)
 	observer := "observer-" + strings.Repeat("b", 32)
 	checker, _ := NewObserverCredentialPostureChecker(func(key string) string {
-		if key == "OPEN_TRESTLE_API_TOKEN" {
+		if key == "DA_YU_API_TOKEN" {
 			return operator
 		}
 		return observer

@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 // RepositoryClassificationSummary counts exact signals in a classification receipt.
@@ -92,7 +92,7 @@ func NewRepositoryClassificationSummary(manifest evidence.RepositoryManifest, re
 		VendorPathFileCount  int    `json:"vendor_path_file_count"`
 		GoTestPathFileCount  int    `json:"go_test_path_file_count"`
 	}{
-		Contract:             "open-trestle/repository-classification-summary",
+		Contract:             "da-yu/repository-classification-summary",
 		SchemaVersion:        1,
 		ReceiptIdentity:      receipt.Identity(),
 		ManifestIdentity:     canonicalManifest.Identity(),

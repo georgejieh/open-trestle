@@ -5,13 +5,13 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 // Assignments wire contract and bounds.
 const (
-	AssignmentsSchema  = "open-trestle/agent-profile-assignments"
+	AssignmentsSchema  = "da-yu/agent-profile-assignments"
 	AssignmentsVersion = 1
 
 	// MaxAssignmentsBytes bounds one encoded assignments document.

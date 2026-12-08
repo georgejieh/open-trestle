@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"net/url"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/scm"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/scm"
 )
 
 // ResolveMergeBase reads the merge base GitHub uses for a pull request diff

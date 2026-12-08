@@ -7,8 +7,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/repoindex"
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/repoindex"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // Frameworks whose routes and pages come from file paths.

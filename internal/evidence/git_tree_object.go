@@ -78,7 +78,7 @@ func VerifyGitTreeObject(revision RevisionIdentity, commitVerification GitCommit
 		ObjectType         string            `json:"object_type"`
 		FramingVersion     string            `json:"framing_version"`
 	}{
-		Contract:           "open-trestle/git-tree-object-verification",
+		Contract:           "da-yu/git-tree-object-verification",
 		SchemaVersion:      1,
 		GitCommitIdentity:  canonicalCommit.Identity(),
 		RevisionIdentity:   canonicalRevision.Identity(),

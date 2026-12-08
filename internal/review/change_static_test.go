@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 func TestReviewDebugOutputChangeCoversEveryFile(t *testing.T) {
@@ -291,7 +291,7 @@ func expectedDebugOutputChangeResultIdentity(result DebugOutputChangeResult, lim
 		Files           []fileWire `json:"files"`
 		FindingIDs      []string   `json:"finding_ids"`
 		EvidenceIDs     []string   `json:"evidence_ids"`
-	}{"open-trestle/debug-output-change-review", 1, staticDebugRuleID, "1", result.ChangeIdentity(), limits.MaxFiles, limits.MaxBytesPerFile, limits.MaxTotalBytes, limits.MaxFindings, make([]fileWire, len(files)), make([]string, len(findings)), make([]string, len(items))}
+	}{"da-yu/debug-output-change-review", 1, staticDebugRuleID, "1", result.ChangeIdentity(), limits.MaxFiles, limits.MaxBytesPerFile, limits.MaxTotalBytes, limits.MaxFindings, make([]fileWire, len(files)), make([]string, len(findings)), make([]string, len(items))}
 	for i, file := range files {
 		preimage.Files[i] = fileWire{file.Path(), file.Outcome(), file.Reason(), file.HeadDigest(), file.MatchCount()}
 	}

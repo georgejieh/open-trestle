@@ -3,7 +3,7 @@ package openai
 import (
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 func ollamaSigninTestRoute(t *testing.T, model string) provider.RouteReference {

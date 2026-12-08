@@ -40,7 +40,7 @@ Because names are not resolved to declarations, a candidate can belong to anothe
 
 The dependents of a change start from its changed definitions: each definition, in the head or the base commit, that holds a changed line outside its child definitions. The closure follows reference candidates backwards, breadth first: definitions holding candidates of a changed definition have depth 1, those holding candidates of a depth-1 dependent have depth 2, and so on. It stops at depth 3, 1,000 dependents, 2,000 candidates per definition or 2,000,000 references checked, and records what each limit cut. Changed files without a complete analysis are listed as gaps. A definition in a file the head no longer has is still matched in its package and in the files that imported that file in the base, and a definition that lost its export is still matched in the files that imported it.
 
-`trestle index query dependents` finds the changed files by comparing the two snapshots. A deleted and an added file with the same blob are a move without a change, matched one to one. A deleted and an added file with the same base name, which no other deleted or added file has, are a move with an edit. Any other deletion, while an addition remains, is recorded as a possible move (`unmatched_move`). The changed lines come from diffing each modified file's base and head blobs, up to 256 MiB in all. A file past that budget (`diff_budget`), or one the diff cannot represent (`diff_unavailable`), counts as changed throughout. A review also treats a file moved without an edit as removed from its old path, so the files that imported it there become its dependents.
+`yu index query dependents` finds the changed files by comparing the two snapshots. A deleted and an added file with the same blob are a move without a change, matched one to one. A deleted and an added file with the same base name, which no other deleted or added file has, are a move with an edit. Any other deletion, while an addition remains, is recorded as a possible move (`unmatched_move`). The changed lines come from diffing each modified file's base and head blobs, up to 256 MiB in all. A file past that budget (`diff_budget`), or one the diff cannot represent (`diff_unavailable`), counts as changed throughout. A review also treats a file moved without an edit as removed from its old path, so the files that imported it there become its dependents.
 
 ## Ranking
 
@@ -56,7 +56,7 @@ The index lives under `index/` in the setup folder (see [environment variables a
 - `snap-*.otx` files hold one commit's file list and coverage.
 - `compiled/` holds compiled grammar modules on Linux.
 
-Every file starts with the format and the analysis identity (the SHA-256 of the `trestle` program file), and a build that opens the index removes the files of any other build. Any damage, such as a file that fails its check or a missing record that a snapshot needs, clears the index, and the build or query starts over. Only one process uses the index at a time.
+Every file starts with the format and the analysis identity (the SHA-256 of the `yu` program file), and a build that opens the index removes the files of any other build. Any damage, such as a file that fails its check or a missing record that a snapshot needs, clears the index, and the build or query starts over. Only one process uses the index at a time.
 
 ## Limits
 
@@ -76,14 +76,14 @@ Files are analyzed in worker processes, one per CPU, within half of the machine'
 ## Commands
 
 ```sh
-trestle index build [--commit REF] [--directory PATH]
-trestle index status [--commit REF] [--directory PATH]
-trestle index query definitions NAME [--commit REF] [--directory PATH]
-trestle index query references NAME [--commit REF] [--directory PATH]
-trestle index query tests NAME [--commit REF] [--directory PATH]
-trestle index query imports PATH [--commit REF] [--directory PATH]
-trestle index query dependents --base REF [--commit REF] [--directory PATH]
-trestle index query boundaries --base REF [--commit REF] [--directory PATH]
+yu index build [--commit REF] [--directory PATH]
+yu index status [--commit REF] [--directory PATH]
+yu index query definitions NAME [--commit REF] [--directory PATH]
+yu index query references NAME [--commit REF] [--directory PATH]
+yu index query tests NAME [--commit REF] [--directory PATH]
+yu index query imports PATH [--commit REF] [--directory PATH]
+yu index query dependents --base REF [--commit REF] [--directory PATH]
+yu index query boundaries --base REF [--commit REF] [--directory PATH]
 ```
 
 `boundaries` answers with the boundary breaches of the commit and the edges between modules that changed direction since the base, from the [codebase](codebase.md#changes-of-direction) maps of both commits; its `complete` is that of both maps.

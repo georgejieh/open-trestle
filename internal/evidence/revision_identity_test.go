@@ -49,7 +49,7 @@ func TestRevisionIdentityUsesCanonicalPreimage(t *testing.T) {
 			if err != nil {
 				t.Fatalf("NewRevisionIdentity() error = %v", err)
 			}
-			preimage := fmt.Sprintf(`{"contract":"open-trestle/revision-identity","schema_version":1,"kind":"git_commit","algorithm":"%s","digest":"%s"}`, testCase.algorithm, testCase.digest)
+			preimage := fmt.Sprintf(`{"contract":"da-yu/revision-identity","schema_version":1,"kind":"git_commit","algorithm":"%s","digest":"%s"}`, testCase.algorithm, testCase.digest)
 			digest := sha256.Sum256([]byte(preimage))
 			if want := hex.EncodeToString(digest[:]); revision.Identity() != want {
 				t.Fatalf("Identity() = %q, want SHA-256 of %s", revision.Identity(), preimage)

@@ -4,7 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 	"net/http"
 	"strings"
 	"testing"
@@ -28,9 +28,9 @@ func TestOpenRouterProfileDoesNotRehashLegacyBearerAdapters(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			contract, version := "open-trestle/openai-responses-adapter", 4
+			contract, version := "da-yu/openai-responses-adapter", 4
 			if protocol == ProtocolChatCompletions {
-				contract, version = "open-trestle/openai-chat-completions-adapter", 1
+				contract, version = "da-yu/openai-chat-completions-adapter", 1
 			}
 			preimage, err := json.Marshal(struct {
 				Contract            string `json:"contract"`

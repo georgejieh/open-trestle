@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 func openCodeConsoleStaticFixture(t *testing.T, mutateManifest func([]byte) []byte) (RouteInventory, map[string]any) {
@@ -39,14 +39,14 @@ func openCodeConsoleStaticFixture(t *testing.T, mutateManifest func([]byte) []by
 		PrivacyTraining             string `json:"privacy_training"`
 		AutoRecharge                string `json:"auto_recharge"`
 		ReviewEvidence              source `json:"review_evidence"`
-	}{"synthetic Console single-member account, not live approval", digest("open-trestle/provider-credential-environment/OPEN_TRESTLE_PROVIDER_OPENCODE_CONSOLE"), "prepaid_balance", "personal", true, "single_member", "disabled", "disabled", source{"https://account-review.fixture.invalid/console/prepaid-privacy", "2026-10-29T00:00:00Z", digest("synthetic prepaid account privacy and auto-recharge off review")}}
+	}{"synthetic Console single-member account, not live approval", digest("da-yu/provider-credential-environment/DA_YU_PROVIDER_OPENCODE_CONSOLE"), "prepaid_balance", "personal", true, "single_member", "disabled", "disabled", source{"https://account-review.fixture.invalid/console/prepaid-privacy", "2026-10-29T00:00:00Z", digest("synthetic prepaid account privacy and auto-recharge off review")}}
 	accountPreimage := struct {
 		Contract string `json:"contract"`
 		Version  int    `json:"version"`
 		Account  any    `json:"account"`
-	}{"open-trestle/opencode-console-account-policy", 1, account}
+	}{"da-yu/opencode-console-account-policy", 1, account}
 	var manifest map[string]any
-	if err := json.Unmarshal([]byte(`{"opencode_console_privacy":{"contract":"open-trestle/opencode-console-privacy-witness","schema_version":1,"route":{"zone":"brokered_remote","provider_id":"opencode-console","adapter_id":"adapter-a","connection_id":"primary/opencode-console","model_id":"glm-5.3-flash","model_version":"","effective_selector":"glm-5.3-flash"},"endpoint":"https://opencode.ai/inference/openai/v1","request_profile":"opencode_console_chat_v1","protocol":"openai_chat_completions","credential_mode":"bearer","model_privacy":{"training":"disabled","retention_days":0},"broker_privacy":{"retention_contract":"model_specific_documented_zero_days"},"tenant_id":"tenant-a","repository_id":"repository-a","reviewed_at":"2026-10-29T00:00:00Z","valid_from":"2026-10-29T00:00:00Z","valid_until":"2026-11-01T00:00:00Z","byok":"excluded","tools":"excluded","plugins":"excluded","streaming":"excluded","client":{"user_agent":"open-trestle/1","session_derivation":"authorized_review_scope_sha256_v1"}}}`), &manifest); err != nil {
+	if err := json.Unmarshal([]byte(`{"opencode_console_privacy":{"contract":"da-yu/opencode-console-privacy-witness","schema_version":1,"route":{"zone":"brokered_remote","provider_id":"opencode-console","adapter_id":"adapter-a","connection_id":"primary/opencode-console","model_id":"glm-5.3-flash","model_version":"","effective_selector":"glm-5.3-flash"},"endpoint":"https://opencode.ai/inference/openai/v1","request_profile":"opencode_console_chat_v1","protocol":"openai_chat_completions","credential_mode":"bearer","model_privacy":{"training":"disabled","retention_days":0},"broker_privacy":{"retention_contract":"model_specific_documented_zero_days"},"tenant_id":"tenant-a","repository_id":"repository-a","reviewed_at":"2026-10-29T00:00:00Z","valid_from":"2026-10-29T00:00:00Z","valid_until":"2026-11-01T00:00:00Z","byok":"excluded","tools":"excluded","plugins":"excluded","streaming":"excluded","client":{"user_agent":"da-yu/1","session_derivation":"authorized_review_scope_sha256_v1"}}}`), &manifest); err != nil {
 		t.Fatal(err)
 	}
 	witness := manifest["opencode_console_privacy"].(map[string]any)
@@ -88,8 +88,8 @@ func openCodeConsoleStaticFixture(t *testing.T, mutateManifest func([]byte) []by
 	policyWire["schema_version"], policyWire["allowed_zones"] = 5, []string{"brokered_remote", "private_remote"}
 	policyWire["pinned_route_record_identity"], policyWire["preferred_route_record_identities"], policyWire["verification_route_record_identity"] = recordID, []string{}, verifierID
 	policyWire["connections"] = []any{
-		map[string]any{"implementation": "openai_chat_completions", "adapter_id": "adapter-a", "endpoint": "https://opencode.ai/inference/openai/v1", "credential_environment": "OPEN_TRESTLE_PROVIDER_OPENCODE_CONSOLE", "request_profile": "opencode_console_chat_v1", "opencode_console_authority": map[string]any{"route_record_identity": recordID, "evidence_manifest_digest": evidenceID, "account_policy_identity": digest(string(marshal(accountPreimage))), "tenant_id": "tenant-a", "repository_id": "repository-a", "valid_from": "2026-10-29T00:00:00Z", "valid_until": "2026-11-01T00:00:00Z"}},
-		map[string]any{"implementation": "openai_responses", "adapter_id": "verifier", "endpoint": "https://direct.example/v1", "credential_environment": "OPEN_TRESTLE_PROVIDER_DIRECT"},
+		map[string]any{"implementation": "openai_chat_completions", "adapter_id": "adapter-a", "endpoint": "https://opencode.ai/inference/openai/v1", "credential_environment": "DA_YU_PROVIDER_OPENCODE_CONSOLE", "request_profile": "opencode_console_chat_v1", "opencode_console_authority": map[string]any{"route_record_identity": recordID, "evidence_manifest_digest": evidenceID, "account_policy_identity": digest(string(marshal(accountPreimage))), "tenant_id": "tenant-a", "repository_id": "repository-a", "valid_from": "2026-10-29T00:00:00Z", "valid_until": "2026-11-01T00:00:00Z"}},
+		map[string]any{"implementation": "openai_responses", "adapter_id": "verifier", "endpoint": "https://direct.example/v1", "credential_environment": "DA_YU_PROVIDER_DIRECT"},
 	}
 	return inventory, policyWire
 }
@@ -161,7 +161,7 @@ func TestOpenCodeConsoleStaticRefusesMalformedWitness(t *testing.T) {
 			return strings.Replace(s, `"reviewed_at":"2026-10-29T00:00:00Z"`, `"reviewed_at":"2026-10-30T00:00:00Z"`, 1)
 		},
 		"unknown client": func(s string) string {
-			return strings.Replace(s, `"user_agent":"open-trestle/1"`, `"user_agent":"open-trestle/1","extra":true`, 1)
+			return strings.Replace(s, `"user_agent":"da-yu/1"`, `"user_agent":"da-yu/1","extra":true`, 1)
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -187,7 +187,7 @@ func TestOpenCodeConsoleStaticRefusesPolicyOnlyChangesAndHistoricalPresence(t *t
 			authority := connection["opencode_console_authority"].(map[string]any)
 			switch field {
 			case "credential_environment":
-				connection[field] = "OPEN_TRESTLE_PROVIDER_DIFFERENT"
+				connection[field] = "DA_YU_PROVIDER_DIFFERENT"
 			case "both authorities":
 				connection["brokered_route_authority"] = map[string]any{}
 			case "extra field":

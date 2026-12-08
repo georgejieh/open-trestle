@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/controlplane/httpapi"
-	"github.com/georgejieh/open-trestle/diagnostics"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/controlplane/httpapi"
+	"github.com/georgejieh/da-yu/diagnostics"
 )
 
 func boundaryDiagnosticSet(t *testing.T, scope audit.ReviewScope) diagnostics.Set {
@@ -29,7 +29,7 @@ func boundaryDiagnosticSet(t *testing.T, scope audit.ReviewScope) diagnostics.Se
 			}
 			candidate = append(candidate, finding)
 		}
-		check, _ := diagnostics.NewDeterministicCheck("3f01f93e51003eb3a0deca04719a3957d6e367c97c33bdfea105174d95698092", strings.Repeat("8", 64), strings.Repeat("7", 64), diagnostics.CheckPassed, 1, 2, 1, 2, 0)
+		check, _ := diagnostics.NewDeterministicCheck("ed49f8ad1cfbbf92849964a834151249fcc784992e7391008fabb50cbd405eb0", strings.Repeat("8", 64), strings.Repeat("7", 64), diagnostics.CheckPassed, 1, 2, 1, 2, 0)
 		set, err := diagnostics.NewSetWithDeterministicChecks(scope, strings.Repeat("d", 64), strings.Repeat("1", 40), strings.Repeat("e", 64), strings.Repeat("f", 64), uint16(len(candidate)), 0, 0, 1, 1, 0, nil, []diagnostics.DeterministicCheck{check}, candidate)
 		if err != nil {
 			t.Fatal(err)
@@ -70,7 +70,7 @@ func TestClientAcceptsMaximumDiagnosticsInsideAPIEnvelope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	envelope, err := json.Marshal(map[string]any{"contract": "open-trestle/api-response", "schema_version": 1, "request_id": "request-1", "diagnostics": json.RawMessage(encoded)})
+	envelope, err := json.Marshal(map[string]any{"contract": "da-yu/api-response", "schema_version": 1, "request_id": "request-1", "diagnostics": json.RawMessage(encoded)})
 	if err != nil || len(envelope) <= 1<<20 {
 		t.Fatal("fixture does not cross old whole-body bound")
 	}

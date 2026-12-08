@@ -1,7 +1,7 @@
 {
-  "productName": "Open Trestle",
-  "mainBinaryName": "open-trestle",
-  "identifier": "dev.georgejieh.opentrestle",
+  "productName": "Da Yu",
+  "mainBinaryName": "da-yu",
+  "identifier": "dev.georgejieh.dayu",
   "build": {
     "frontendDist": "ui"
   },
@@ -24,7 +24,7 @@
       "icons/icon.ico"
     ],
     "category": "DeveloperTool",
-    "shortDescription": "A window for the Open Trestle web UI",
+    "shortDescription": "A window for the Da Yu web UI",
     "publisher": "George Jieh",
     "copyright": "Copyright 2026 George Jieh",
     "license": "Apache-2.0",

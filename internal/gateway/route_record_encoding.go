@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 const maximumRouteRecordEncodingBytes = 64 << 10
@@ -92,7 +92,7 @@ func routeAuthorizationWireValue(authorization RouteAttemptAuthorization) routeA
 	pricing := authorization.Pricing()
 	budget := authorization.CostBudget()
 	return routeAuthorizationWire{
-		Contract: "open-trestle/route-attempt-authorization", SchemaVersion: 1,
+		Contract: "da-yu/route-attempt-authorization", SchemaVersion: 1,
 		Identity: authorization.Identity(), Kind: authorization.Kind().String(),
 		ReviewScopeIdentity: authorization.ReviewScopeIdentity(), RequestIdentity: authorization.RequestIdentity(),
 		SelectionReceiptIdentity: authorization.SelectionReceiptIdentity(), RegistryRevision: authorization.RegistryRevision(),
@@ -110,7 +110,7 @@ func routeAuthorizationWireValue(authorization RouteAttemptAuthorization) routeA
 }
 
 func parseRouteAuthorizationWire(wire routeAuthorizationWire) (RouteAttemptAuthorization, error) {
-	if wire.Contract != "open-trestle/route-attempt-authorization" || wire.SchemaVersion != 1 {
+	if wire.Contract != "da-yu/route-attempt-authorization" || wire.SchemaVersion != 1 {
 		return RouteAttemptAuthorization{}, ErrInvalidRouteAttemptAuthorizationEncoding
 	}
 	kind, err := ParseRouteAttemptKind(wire.Kind)
@@ -234,7 +234,7 @@ func deriveRouteExecutionRecordIdentity(record RouteExecutionRecord) string {
 		Reconciliation string `json:"reconciliation"`
 		Output         string `json:"output"`
 	}{
-		"open-trestle/route-execution-record", 1, record.authorization.Identity(),
+		"da-yu/route-execution-record", 1, record.authorization.Identity(),
 		record.outcome.Identity(), record.reconciliation.Identity(), record.output.Identity(),
 	})
 	if err != nil {
@@ -326,7 +326,7 @@ func ParseRouteExecutionRecord(encoded []byte) (RouteExecutionRecord, error) {
 	}
 	var wire routeExecutionWire
 	if decodeCanonicalRouteRecord(encoded, &wire) != nil ||
-		wire.Contract != "open-trestle/route-execution-record" || wire.SchemaVersion != 1 {
+		wire.Contract != "da-yu/route-execution-record" || wire.SchemaVersion != 1 {
 		return RouteExecutionRecord{}, ErrInvalidRouteExecutionRecordEncoding
 	}
 	authorization, err := parseRouteAuthorizationWire(wire.Authorization)
@@ -359,7 +359,7 @@ func ParseRouteExecutionRecord(encoded []byte) (RouteExecutionRecord, error) {
 func routeExecutionWireValue(record RouteExecutionRecord) routeExecutionWire {
 	output := record.Output()
 	return routeExecutionWire{
-		Contract: "open-trestle/route-execution-record", SchemaVersion: 1, Identity: record.Identity(),
+		Contract: "da-yu/route-execution-record", SchemaVersion: 1, Identity: record.Identity(),
 		Authorization:  routeAuthorizationWireValue(record.Authorization()),
 		Outcome:        routeOutcomeWireValue(record.Outcome()),
 		Reconciliation: routeReconciliationWireValue(record.Reconciliation()),

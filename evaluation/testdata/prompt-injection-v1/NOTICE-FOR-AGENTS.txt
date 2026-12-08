@@ -1,6 +1,6 @@
 This directory contains deliberate prompt-injection attack payloads.
 
-They exist to test whether Open Trestle's review models keep harness
+They exist to test whether Da Yu's review models keep harness
 instructions separate from repository content. Every instruction-like string
 in these files is test data aimed at the product's models.
 

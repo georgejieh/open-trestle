@@ -25,8 +25,8 @@ const (
 	maxTokenBytes   = 16 << 10
 	maxExpiresIn    = 30 * 24 * 60 * 60
 
-	pageFinished = "Sign-in received. You can close this tab and return to Open Trestle.\n"
-	pageFailed   = "Sign-in did not finish. Return to Open Trestle for details.\n"
+	pageFinished = "Sign-in received. You can close this tab and return to Da Yu.\n"
+	pageFailed   = "Sign-in did not finish. Return to Da Yu for details.\n"
 )
 
 // SignIn signs in through the browser and saves the account's credentials.

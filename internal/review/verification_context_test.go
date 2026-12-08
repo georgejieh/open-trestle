@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/memory"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/memory"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 func verificationContextFixture(t *testing.T) (ContextPacket, CandidateBatch) {

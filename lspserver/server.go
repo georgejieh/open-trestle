@@ -7,8 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/diagnostics"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/diagnostics"
 	"io"
 	"math"
 	"net/url"
@@ -166,12 +166,12 @@ func initialize(state *session, encoded []byte) (map[string]any, error) {
 	capabilities := map[string]any{
 		"positionEncoding": "utf-16", "textDocumentSync": 0,
 		"diagnosticProvider": map[string]any{
-			"identifier": "open-trestle", "interFileDependencies": true, "workspaceDiagnostics": false,
+			"identifier": "da-yu", "interFileDependencies": true, "workspaceDiagnostics": false,
 		},
 	}
 	return map[string]any{
 		"capabilities": capabilities,
-		"serverInfo":   map[string]any{"name": "open-trestle", "version": "0.1.0"},
+		"serverInfo":   map[string]any{"name": "da-yu", "version": "0.1.0"},
 	}, nil
 }
 func (s *Server) diagnostic(ctx context.Context, state *session, id json.RawMessage, encoded []byte) any {
@@ -232,7 +232,7 @@ func toLSPDiagnostic(set diagnostics.Set, finding diagnostics.Finding) lspDiagno
 			Start: lspPosition{Line: finding.StartLine() - 1},
 			End:   lspPosition{Line: finding.EndLine()},
 		},
-		Severity: int(finding.ReportedSeverity()), Code: finding.Fingerprint(), Source: "open-trestle",
+		Severity: int(finding.ReportedSeverity()), Code: finding.Fingerprint(), Source: "da-yu",
 		Message: finding.Title() + ": " + finding.Message(),
 		Data: map[string]any{
 			"diagnostic_identity": finding.Identity(), "source_identity": finding.SourceIdentity(),

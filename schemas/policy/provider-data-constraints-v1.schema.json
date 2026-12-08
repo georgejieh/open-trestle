@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:policy:provider-data-constraints:v1",
-  "title": "Open Trestle Provider Data Constraints v1",
+  "$id": "urn:da-yu:schema:policy:provider-data-constraints:v1",
+  "title": "Da Yu Provider Data Constraints v1",
   "description": "Canonical interchange shape for provider data constraints. Validation does not prove classification accuracy, policy authority, or provider behavior.",
   "type": "object",
   "additionalProperties": false,

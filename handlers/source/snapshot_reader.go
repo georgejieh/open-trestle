@@ -12,9 +12,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 var ErrSnapshotRead = errors.New("snapshot read unavailable or outside bounds")
@@ -113,7 +113,7 @@ func NewSnapshotReader(ctx context.Context, store SnapshotArtifactReader, clock 
 	r := &SnapshotReader{store: store, clock: clock, scope: scope, snapshot: snapshot, limits: limits, byRef: make(map[string]SnapshotFileRef), created: value.CreatedAt(), expires: value.ExpiresAt()}
 	files := snapshot.Files()
 	for _, file := range files[:min(len(files), limits.MaxFiles)] {
-		encoded, err := json.Marshal([]any{"open-trestle/snapshot-file-ref", 1, scope.Identity(), snapshot.ArtifactIdentity(), snapshot.Identity(), snapshot.AcquisitionExecutionIdentity(), file.ArtifactIdentity(), file.Path(), file.Digest(), file.SizeBytes()})
+		encoded, err := json.Marshal([]any{"da-yu/snapshot-file-ref", 1, scope.Identity(), snapshot.ArtifactIdentity(), snapshot.Identity(), snapshot.AcquisitionExecutionIdentity(), file.ArtifactIdentity(), file.Path(), file.Digest(), file.SizeBytes()})
 		if err != nil {
 			return nil, ErrSnapshotRead
 		}

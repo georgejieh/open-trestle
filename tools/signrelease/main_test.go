@@ -15,8 +15,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/testsupport"
-	"github.com/georgejieh/open-trestle/internal/update"
+	"github.com/georgejieh/da-yu/internal/testsupport"
+	"github.com/georgejieh/da-yu/internal/update"
 )
 
 // Every key here is generated for the test, written to its temporary folder
@@ -97,7 +97,7 @@ func TestSignWritesAVerifyingSignature(t *testing.T) {
 	if err := os.WriteFile(keysPath, []byte(mustPublicKey(t, keyPath)), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if code, out, errOut := runTool("verify", "--keys", keysPath, "--archive", archivePath); code != 0 || !strings.Contains(out, "verified open-trestle-linux-amd64.pyz 0.2.0 (v0.2.0)") {
+	if code, out, errOut := runTool("verify", "--keys", keysPath, "--archive", archivePath); code != 0 || !strings.Contains(out, "verified da-yu-linux-amd64.pyz 0.2.0 (v0.2.0)") {
 		t.Fatalf("verify: exit=%d\n%s%s", code, out, errOut)
 	}
 	other := t.TempDir()
@@ -163,7 +163,7 @@ func TestSignRefusals(t *testing.T) {
 				t.Fatal(err)
 			}
 			return []string{"--key", writeKey(t, dir, private, 0o600), "--archive", renamed, "--tag", "v0.2.0"}
-		}, "must be named open-trestle-linux-amd64.pyz"},
+		}, "must be named da-yu-linux-amd64.pyz"},
 		"sidecar mismatch": {func(t *testing.T, dir string) []string {
 			archive, _ := writeRelease(t, dir, "0.2.0")
 			if err := os.Chmod(archive+".sha256", 0o644); err != nil {
@@ -180,7 +180,7 @@ func TestSignRefusals(t *testing.T) {
 				t.Fatal(err)
 			}
 			return []string{"--key", writeKey(t, dir, private, 0o600), "--archive", archive, "--tag", "v0.2.0"}
-		}, "not a packaged Open Trestle archive"},
+		}, "not a packaged Da Yu archive"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()

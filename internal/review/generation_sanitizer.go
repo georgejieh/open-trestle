@@ -9,8 +9,8 @@ import (
 	"errors"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/secretscan"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/secretscan"
 )
 
 var ErrSanitizedEgressUnavailable = errors.New("sanitized egress unavailable")
@@ -237,7 +237,7 @@ func deriveGenerationRequestSanitizerIdentity(expected ScannerBinaryDigests) str
 		Scanner  string `json:"scanner"`
 		Profile  string `json:"profile"`
 		Helper   string `json:"helper"`
-	}{"open-trestle/generation-request-sanitizer", 1, SanitizationPolicyIdentity, secretscan.ScannerName, secretscan.BuildProfile, expected.HelperSHA256})
+	}{"da-yu/generation-request-sanitizer", 1, SanitizationPolicyIdentity, secretscan.ScannerName, secretscan.BuildProfile, expected.HelperSHA256})
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:])
 }

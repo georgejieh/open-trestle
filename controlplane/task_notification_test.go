@@ -47,7 +47,7 @@ func TestTaskNotificationCanonicalEncodingRoundTrips(t *testing.T) {
 	if fmt.Sprint(notice) != "task notification" || fmt.Sprintf("%#v", notice) != "controlplane.TaskNotification{<redacted>}" {
 		t.Fatalf("format=%v/%#v", notice, notice)
 	}
-	for _, mutated := range [][]byte{append(append([]byte(nil), encoded...), byte(' ')), []byte(`{"contract":"open-trestle/task-notification"}`), bytes.Replace(encoded, []byte(`"attempt":1`), []byte(`"attempt":2`), 1)} {
+	for _, mutated := range [][]byte{append(append([]byte(nil), encoded...), byte(' ')), []byte(`{"contract":"da-yu/task-notification"}`), bytes.Replace(encoded, []byte(`"attempt":1`), []byte(`"attempt":2`), 1)} {
 		if _, err := ParseTaskNotification(mutated); !errors.Is(err, ErrInvalidTaskNotificationEncoding) {
 			t.Fatalf("mutation err=%v", err)
 		}
@@ -212,7 +212,7 @@ func TestTaskNotificationLeaseLifetimeRejectsOverflow(t *testing.T) {
 	}
 	valid.expiresAtMillis = expiry.UnixMilli()
 	valid.identity = deriveTaskNotificationLeaseIdentity(valid)
-	record := taskNotificationLeaseRecord{"open-trestle/task-notification-lease", 1, valid.identity, taskNotificationToRecord(valid.notification), valid.workerIdentity, valid.token, valid.tokenIdentity, valid.delivery, valid.leasedAtMillis, valid.expiresAtMillis}
+	record := taskNotificationLeaseRecord{"da-yu/task-notification-lease", 1, valid.identity, taskNotificationToRecord(valid.notification), valid.workerIdentity, valid.token, valid.tokenIdentity, valid.delivery, valid.leasedAtMillis, valid.expiresAtMillis}
 	encoded, err := json.Marshal(record)
 	if err != nil {
 		t.Fatal(err)

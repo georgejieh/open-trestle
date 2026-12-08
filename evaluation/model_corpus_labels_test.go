@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/schemacheck"
+	"github.com/georgejieh/da-yu/internal/schemacheck"
 )
 
-const modelCorpusLabelsSchema = "urn:open-trestle:schema:evaluation:model-corpus-labels:v1"
+const modelCorpusLabelsSchema = "urn:da-yu:schema:evaluation:model-corpus-labels:v1"
 
 func syntheticModelCorpusLabels() map[string]any {
 	location := func(side string, start, end int) map[string]any {
@@ -25,9 +25,9 @@ func syntheticModelCorpusLabels() map[string]any {
 	finding["defect"] = "Synthetic defect statement."
 	finding["rationale"] = "Synthetic rationale."
 	return map[string]any{
-		"contract": "open-trestle/model-corpus-labels", "schema_version": 1, "case_id": "synthetic_case",
+		"contract": "da-yu/model-corpus-labels", "schema_version": 1, "case_id": "synthetic_case",
 		"case_kind": "deletion_defect", "review_state": "pending", "reviewer_identifier": nil, "review_date": nil,
-		"fixture_author_identifier": "open-trestle-maintainers", "go_version": "1.22", "go_semantics": "Synthetic.",
+		"fixture_author_identifier": "da-yu-maintainers", "go_version": "1.22", "go_semantics": "Synthetic.",
 		"expected_outcome": "findings", "expected_findings": []any{finding}, "false_positive_traps": []any{},
 		"abstention_reason": nil,
 	}
@@ -108,12 +108,12 @@ func TestModelCorpusLabelsSchemaAdmitsOnlyPendingConsistentLabels(t *testing.T) 
 			}
 		})
 	}
-	if !strings.HasPrefix(modelCorpusLabelsSchema, "urn:open-trestle:schema:evaluation:") || !registry.Has(modelCorpusLabelsSchema) {
+	if !strings.HasPrefix(modelCorpusLabelsSchema, "urn:da-yu:schema:evaluation:") || !registry.Has(modelCorpusLabelsSchema) {
 		t.Fatal("labels schema not published under the evaluation namespace")
 	}
 }
 
-// The Python loader in open_trestle_eval.model_corpus checks digests, file
+// The Python loader in yugong.model_corpus checks digests, file
 // inventory and line bounds; this test checks every committed label set
 // against the published schema with an independent checker.
 func TestModelCorpusV1LabelsSatisfyThePublishedSchema(t *testing.T) {

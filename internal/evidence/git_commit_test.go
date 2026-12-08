@@ -34,7 +34,7 @@ func TestGitCommitUsesCanonicalPreimage(t *testing.T) {
 	content := []byte("tree " + strings.Repeat("1", 40) + "\nparent " + parentDigest + "\nauthor A\ncommitter C\n\nhello\n")
 	revision, verification, commit := mustGitCommitInputs(t, RevisionAlgorithmSHA1, content)
 	parent := commit.Parents()[0]
-	preimage := fmt.Sprintf(`{"contract":"open-trestle/git-commit","schema_version":1,"revision_identity":"%s","object_verification_identity":"%s","tree_algorithm":"sha1","tree_digest":"%s","parent_revision_identities":["%s"],"encoding":"","header_count":4,"message_size_bytes":6,"message_digest":"5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03"}`, revision.Identity(), verification.Identity(), strings.Repeat("1", 40), parent.Identity())
+	preimage := fmt.Sprintf(`{"contract":"da-yu/git-commit","schema_version":1,"revision_identity":"%s","object_verification_identity":"%s","tree_algorithm":"sha1","tree_digest":"%s","parent_revision_identities":["%s"],"encoding":"","header_count":4,"message_size_bytes":6,"message_digest":"5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03"}`, revision.Identity(), verification.Identity(), strings.Repeat("1", 40), parent.Identity())
 	digest := sha256.Sum256([]byte(preimage))
 	if want := hex.EncodeToString(digest[:]); commit.Identity() != want {
 		t.Fatalf("Identity() = %q, want SHA-256 of %s", commit.Identity(), preimage)

@@ -12,17 +12,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	changehandler "github.com/georgejieh/open-trestle/handlers/change"
-	memoryhandler "github.com/georgejieh/open-trestle/handlers/memory"
-	modelhandler "github.com/georgejieh/open-trestle/handlers/model"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/memory"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/runtimecatalog"
-	"github.com/georgejieh/open-trestle/runtimeconfig"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	changehandler "github.com/georgejieh/da-yu/handlers/change"
+	memoryhandler "github.com/georgejieh/da-yu/handlers/memory"
+	modelhandler "github.com/georgejieh/da-yu/handlers/model"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/memory"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/runtimecatalog"
+	"github.com/georgejieh/da-yu/runtimeconfig"
 )
 
 func rmNewClock() *rmClock { return &rmClock{at: time.Now().UTC().Truncate(time.Millisecond)} }
@@ -367,7 +367,7 @@ func TestRetainedSessionConstructorRefusesBeforeCredentialsAndKeepsRoot(t *testi
 			var s *Session
 			var e error
 			if kind == "investigation" {
-				policy, e2 := review.ParseInvestigationPolicy(rmJSON(t, map[string]any{"contract": "open-trestle/investigation-policy", "schema_version": 1, "profile": "snapshot-read-v1", "max_model_turns": 5, "max_tool_calls": 3, "max_returned_bytes": 32768, "max_scanned_bytes": 65536, "max_files": 16, "max_lines_per_read": 20, "max_matches": 8, "max_result_bytes": 8192, "max_cost_micro_usd": 0, "timeout_milliseconds": 5000}))
+				policy, e2 := review.ParseInvestigationPolicy(rmJSON(t, map[string]any{"contract": "da-yu/investigation-policy", "schema_version": 1, "profile": "snapshot-read-v1", "max_model_turns": 5, "max_tool_calls": 3, "max_returned_bytes": 32768, "max_scanned_bytes": 65536, "max_files": 16, "max_lines_per_read": 20, "max_matches": 8, "max_result_bytes": 8192, "max_cost_micro_usd": 0, "timeout_milliseconds": 5000}))
 				if e2 != nil || validateInvestigationSessionPolicy(o, policy) != nil {
 					t.Fatal("investigation negative lacks an otherwise valid policy")
 				}

@@ -17,9 +17,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/adapters/providers/chatgpt"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/adapters/providers/chatgpt"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 // planCanary is part of the synthetic access token, which may appear only in
@@ -570,7 +570,7 @@ func TestChatGPTPlanTokenFailures(t *testing.T) {
 	}
 }
 
-// An answer Open Trestle does not accept is reported with the reason, and
+// An answer Da Yu does not accept is reported with the reason, and
 // nothing of the answer is kept: every field of the fake answer holds a
 // canary. The result keeps its class and replay safety, and nothing pauses.
 func TestChatGPTPlanRejectionsNameTheirReason(t *testing.T) {

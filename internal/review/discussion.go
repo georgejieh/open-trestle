@@ -9,8 +9,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 // A finding discussion is one turn of a conversation about a finding that a
@@ -22,7 +22,7 @@ import (
 
 const (
 	// ModelFindingDiscussionSchemaIdentity is the SHA-256 identity of canonical model-finding-discussion-v1 JSON Schema.
-	ModelFindingDiscussionSchemaIdentity = "5ba0262e20f027367101aedc635dae8ff20883dd680457329e1365bc6af0ae19"
+	ModelFindingDiscussionSchemaIdentity = "44c148b3167e864d3c009a257b89cc1d0bc6f0b4e75e5bd5ded9d529271a8c42"
 
 	// MaxDiscussionMessageBytes bounds a message after trimming.
 	MaxDiscussionMessageBytes = 2 << 10

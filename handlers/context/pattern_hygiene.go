@@ -7,13 +7,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/internal/changecodec"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/patternhygiene"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/internal/sourceoutput"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/internal/changecodec"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/patternhygiene"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/internal/sourceoutput"
 )
 
 // Pattern-hygiene bounds. A directory past a bound is not compared at all, so

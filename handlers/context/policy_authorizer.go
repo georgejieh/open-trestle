@@ -9,11 +9,11 @@ import (
 	"sort"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/policy"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/policy"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 var ErrInvalidPolicyAuthorizer = errors.New("invalid context policy authorizer")
@@ -198,7 +198,7 @@ func derivePolicyAuthorizerIdentity(a *PolicyAuthorizer) string {
 		Ranking              string            `json:"ranking_policy"`
 		Routes               []routeWire       `json:"routes"`
 		Observations         []observationWire `json:"observations"`
-	}{Contract: "open-trestle/context-policy-authorizer", Version: 4, InputEstimateVersion: review.ModelRequestBudgetVersion, InputTransport: transport, Policy: a.policyIdentity, MinContext: a.requirements.MinContextTokens(), MinOutput: a.requirements.MinOutputTokens(), Features: featureTokens, Classification: string(a.constraints.Classification()), Zones: zones, Logging: a.constraints.ContentLoggingAllowed(), InputTokens: a.budget.EstimatedInputTokens(), MaxOutput: a.budget.MaxOutputTokens(), Cost: a.budget.MaxCostMicroUSD(), Registry: a.registryRevision, Performance: a.performanceRevision, Ranking: a.rankingPolicy.Identity(), Routes: routes, Observations: observations})
+	}{Contract: "da-yu/context-policy-authorizer", Version: 4, InputEstimateVersion: review.ModelRequestBudgetVersion, InputTransport: transport, Policy: a.policyIdentity, MinContext: a.requirements.MinContextTokens(), MinOutput: a.requirements.MinOutputTokens(), Features: featureTokens, Classification: string(a.constraints.Classification()), Zones: zones, Logging: a.constraints.ContentLoggingAllowed(), InputTokens: a.budget.EstimatedInputTokens(), MaxOutput: a.budget.MaxOutputTokens(), Cost: a.budget.MaxCostMicroUSD(), Registry: a.registryRevision, Performance: a.performanceRevision, Ranking: a.rankingPolicy.Identity(), Routes: routes, Observations: observations})
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:])
 }

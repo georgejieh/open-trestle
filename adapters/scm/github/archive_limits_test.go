@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 func skippedEntryArchive(t *testing.T, rootFile bool, directories int) []byte {

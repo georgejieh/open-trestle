@@ -1,9 +1,9 @@
 package localreview
 
 import (
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/runtimeconfig"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/runtimeconfig"
 )
 
 // routeContextBudget derives the packet's token budget from the smallest

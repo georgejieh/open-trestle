@@ -11,7 +11,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/da-yu/audit"
 )
 
 const (
@@ -202,7 +202,7 @@ func wireConfiguration(o ConfigurationOptions) configurationWire {
 }
 func configurationIdentity(o ConfigurationOptions) string {
 	encoded, _ := json.Marshal(wireConfiguration(o))
-	sum := sha256.Sum256(append([]byte("open-trestle/runtime-configuration/v1\x00"), encoded...))
+	sum := sha256.Sum256(append([]byte("da-yu/runtime-configuration/v1\x00"), encoded...))
 	return hex.EncodeToString(sum[:])
 }
 
@@ -310,13 +310,13 @@ func wireSnapshot(s Snapshot, identity bool) snapshotWire {
 	if identity {
 		id = s.identity
 	}
-	return snapshotWire{"open-trestle/runtime-status", 1, id, s.configurationIdentity, s.tenantID, s.repositoryID, s.observedAt.Format(time.RFC3339Nano), s.ready, wireConfiguration(s.configuration.options), components}
+	return snapshotWire{"da-yu/runtime-status", 1, id, s.configurationIdentity, s.tenantID, s.repositoryID, s.observedAt.Format(time.RFC3339Nano), s.ready, wireConfiguration(s.configuration.options), components}
 }
 func snapshotIdentity(s Snapshot) string {
 	wire := wireSnapshot(s, false)
 	wire.Identity = ""
 	encoded, _ := json.Marshal(wire)
-	sum := sha256.Sum256(append([]byte("open-trestle/runtime-status/v1\x00"), encoded...))
+	sum := sha256.Sum256(append([]byte("da-yu/runtime-status/v1\x00"), encoded...))
 	return hex.EncodeToString(sum[:])
 }
 func (s Snapshot) Validate() error {
@@ -365,7 +365,7 @@ func DecodeSnapshot(payload []byte) (Snapshot, error) {
 		components[i] = Component{c.Name, c.State}
 	}
 	snapshot := Snapshot{identity: wire.Identity, configurationIdentity: wire.ConfigurationIdentity, tenantID: wire.TenantID, repositoryID: wire.RepositoryID, observedAt: at, ready: wire.Ready, configuration: configuration, components: components}
-	if wire.Contract != "open-trestle/runtime-status" || wire.SchemaVersion != 1 || snapshot.Validate() != nil {
+	if wire.Contract != "da-yu/runtime-status" || wire.SchemaVersion != 1 || snapshot.Validate() != nil {
 		return Snapshot{}, ErrInvalidSnapshot
 	}
 	canonical, _ := json.Marshal(snapshot)

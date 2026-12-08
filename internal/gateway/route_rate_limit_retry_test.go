@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 // rateLimitedAttempt settles a rate-limited, no-side-effect attempt under

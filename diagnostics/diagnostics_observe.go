@@ -8,8 +8,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/fileauthority"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/fileauthority"
 )
 
 // ObserveFileSet reads one stored diagnostic set through a borrowed private root.

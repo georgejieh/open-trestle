@@ -10,12 +10,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	reviewcore "github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/runtimeconfig"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/provider"
+	reviewcore "github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/runtimeconfig"
 )
 
 const setupDryRunTimeout = 5 * time.Second
@@ -162,7 +162,7 @@ func executeSetupDryRun(ctx context.Context, plan Plan, inventory runtimeconfig.
 	if err != nil {
 		return "", err
 	}
-	generationRequest, err := provider.NewRequest(provider.CapabilityReviewV1, "application/json", []byte(`{"contract":"open-trestle/setup-dry-run","task":"candidate_generation"}`))
+	generationRequest, err := provider.NewRequest(provider.CapabilityReviewV1, "application/json", []byte(`{"contract":"da-yu/setup-dry-run","task":"candidate_generation"}`))
 	if err != nil {
 		return "", err
 	}
@@ -181,7 +181,7 @@ func executeSetupDryRun(ctx context.Context, plan Plan, inventory runtimeconfig.
 	if err != nil {
 		return "", err
 	}
-	verificationRequest, err := provider.NewRequest(provider.CapabilityReviewV1, "application/json", []byte(`{"contract":"open-trestle/setup-dry-run","task":"independent_verification"}`))
+	verificationRequest, err := provider.NewRequest(provider.CapabilityReviewV1, "application/json", []byte(`{"contract":"da-yu/setup-dry-run","task":"independent_verification"}`))
 	if err != nil {
 		return "", err
 	}
@@ -304,7 +304,7 @@ func dryRunIdentity(values ...string) string {
 		Contract string   `json:"contract"`
 		Version  int      `json:"version"`
 		Values   []string `json:"values"`
-	}{"open-trestle/setup-dry-run-evidence", 1, values})
+	}{"da-yu/setup-dry-run-evidence", 1, values})
 	sum := sha256.Sum256(encoded)
 	return hex.EncodeToString(sum[:])
 }

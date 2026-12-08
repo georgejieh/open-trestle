@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	memorycore "github.com/georgejieh/open-trestle/internal/memory"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	memorycore "github.com/georgejieh/da-yu/internal/memory"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 const (

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 func newObservedRoute(t *testing.T, revision uint64, zone provider.ProviderZone, logging provider.ContentLoggingMode, status provider.RouteRegistryStatus, pricing provider.RoutePricing, health provider.RouteHealth, quota provider.RouteQuota, contextTokens, outputTokens uint64, features ...provider.ModelFeature) ObservedRouteCandidate {

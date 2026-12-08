@@ -2,7 +2,7 @@
 
 ## Our pledge
 
-We pledge to make participation in Open Trestle welcoming, respectful, and free from harassment.
+We pledge to make participation in Da Yu welcoming, respectful, and free from harassment.
 
 ## Expected behavior
 

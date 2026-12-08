@@ -5,11 +5,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/internal/changecodec"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/sourceoutput"
-	"github.com/georgejieh/open-trestle/semanticimpact"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/internal/changecodec"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/sourceoutput"
+	"github.com/georgejieh/da-yu/semanticimpact"
 )
 
 // deletionContextAnalysis builds a version 6 result for "guard\nkeep\n" ->

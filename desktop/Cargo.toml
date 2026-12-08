@@ -1,14 +1,14 @@
 [package]
-name = "open-trestle-desktop"
+name = "da-yu-desktop"
 version = "0.1.0"
-description = "A desktop window for the local web UI of Open Trestle"
+description = "A desktop window for the local web UI of Da Yu"
 license = "Apache-2.0"
 edition = "2024"
 rust-version = "1.90"
 publish = false
 
 [[bin]]
-name = "open-trestle"
+name = "da-yu"
 path = "src/main.rs"
 
 [build-dependencies]

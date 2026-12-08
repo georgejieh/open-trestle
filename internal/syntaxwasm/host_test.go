@@ -14,7 +14,7 @@ import (
 
 	"github.com/tetratelabs/wazero"
 
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 var _ syntaxanalysis.Analyzer = (*Analyzer)(nil)

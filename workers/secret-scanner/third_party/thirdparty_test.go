@@ -229,7 +229,7 @@ func TestScanGuestAndHelperModulesAreInTheLicenseInventory(t *testing.T) {
 		pkg       string
 	}{
 		{filepath.Join("..", "guest"), []string{"GOOS=wasip1", "GOARCH=wasm"}, "."},
-		{"..", nil, "./cmd/open-trestle-scan-helper"},
+		{"..", nil, "./cmd/da-yu-scan-helper"},
 	} {
 		command := exec.Command("go", "list", "-deps", "-f", format, linked.pkg)
 		command.Dir = linked.directory
@@ -242,7 +242,7 @@ func TestScanGuestAndHelperModulesAreInTheLicenseInventory(t *testing.T) {
 		for _, line := range strings.Split(string(output), "\n") {
 			module, replacement, isReplaced := strings.Cut(line, " => ")
 			fields := strings.Fields(module)
-			if len(fields) != 2 || strings.HasPrefix(fields[0], "github.com/georgejieh/open-trestle/") {
+			if len(fields) != 2 || strings.HasPrefix(fields[0], "github.com/georgejieh/da-yu/") {
 				continue
 			}
 			if !reviewed[fields[0]+" "+fields[1]] {

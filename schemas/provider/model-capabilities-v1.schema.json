@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:provider:model-capabilities:v1",
-  "title": "Open Trestle Model Capabilities v1",
+  "$id": "urn:da-yu:schema:provider:model-capabilities:v1",
+  "title": "Da Yu Model Capabilities v1",
   "description": "Canonical interchange shape for declared model capabilities. Runtime validation must also require max_output_tokens to be less than or equal to max_context_tokens. Schema validation does not enforce that cross-field rule or prove provider claims.",
   "type": "object",
   "additionalProperties": false,

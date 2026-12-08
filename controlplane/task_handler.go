@@ -107,7 +107,7 @@ func deriveTaskDependencyOutputIdentity(output TaskDependencyOutput) string {
 		Output    string `json:"output"`
 		Available bool   `json:"available"`
 		Failure   string `json:"failure"`
-	}{"open-trestle/task-dependency-output", 1, output.planIdentity, output.taskKey, output.taskIdentity, output.outputIdentity, output.available, output.failure.String()})
+	}{"da-yu/task-dependency-output", 1, output.planIdentity, output.taskKey, output.taskIdentity, output.outputIdentity, output.available, output.failure.String()})
 }
 
 // TaskExecutionRequest releases only immutable identities and the exact lease to a handler.
@@ -323,7 +323,7 @@ func deriveTaskExecutionRequestIdentity(request TaskExecutionRequest) string {
 		Handler      string   `json:"handler"`
 		Dependencies []string `json:"dependencies"`
 	}{
-		Contract: "open-trestle/task-execution-request", Version: 1,
+		Contract: "da-yu/task-execution-request", Version: 1,
 		Plan: request.plan.Identity(), Task: request.task.Identity(), Lease: request.lease.Identity(),
 		Input: request.task.InputIdentity(), Handler: request.task.HandlerIdentity(),
 		Dependencies: taskDependencyOutputIdentities(request.dependencyOutputs),

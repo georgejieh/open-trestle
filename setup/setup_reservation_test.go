@@ -10,9 +10,9 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 // The probe must reserve what each request sends, as review planning does, and
@@ -70,7 +70,7 @@ func TestLocalInferenceProbeRunsOverTheStructuredOutputTransport(t *testing.T) {
 				if calls.Add(1) == 2 {
 					role = "verification"
 				}
-				if bytes.Contains(wire["response_format"], []byte(`"open_trestle_review"`)) {
+				if bytes.Contains(wire["response_format"], []byte(`"da_yu_review"`)) {
 					formats.Add(1)
 				}
 				w.Header().Set("Content-Type", "application/json")
@@ -116,11 +116,11 @@ func TestDryRunReservesWhatEachRequestSends(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	generation, err := provider.NewRequest(provider.CapabilityReviewV1, "application/json", []byte(`{"contract":"open-trestle/setup-dry-run","task":"candidate_generation"}`))
+	generation, err := provider.NewRequest(provider.CapabilityReviewV1, "application/json", []byte(`{"contract":"da-yu/setup-dry-run","task":"candidate_generation"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	verification, err := provider.NewRequest(provider.CapabilityReviewV1, "application/json", []byte(`{"contract":"open-trestle/setup-dry-run","task":"independent_verification"}`))
+	verification, err := provider.NewRequest(provider.CapabilityReviewV1, "application/json", []byte(`{"contract":"da-yu/setup-dry-run","task":"independent_verification"}`))
 	if err != nil {
 		t.Fatal(err)
 	}

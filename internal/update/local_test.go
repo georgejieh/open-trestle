@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/testsupport"
+	"github.com/georgejieh/da-yu/internal/testsupport"
 )
 
 func writeFile(t *testing.T, path string, content []byte, mode os.FileMode) {
@@ -89,17 +89,17 @@ func TestReadReceipt(t *testing.T) {
 	}
 }
 
-func TestReadReceiptNamesTheInstalledTrestle(t *testing.T) {
+func TestReadReceiptNamesTheInstalledYu(t *testing.T) {
 	fields := goodReceipt()
 	fields["files"] = []any{
-		map[string]any{"elf": true, "mode": 365, "path": "usr/local/bin/trestled", "sha256": strings.Repeat("3", 64), "size": 10},
-		map[string]any{"elf": true, "mode": 365, "path": "usr/local/bin/trestle", "sha256": strings.Repeat("4", 64), "size": 20},
+		map[string]any{"elf": true, "mode": 365, "path": "usr/local/bin/wenming", "sha256": strings.Repeat("3", 64), "size": 10},
+		map[string]any{"elf": true, "mode": 365, "path": "usr/local/bin/yu", "sha256": strings.Repeat("4", 64), "size": 20},
 	}
 	installed, err := ReadReceipt(writeReceipt(t, fields, 0o444), uint32(os.Getuid()))
-	if err != nil || installed.Trestle != (InstalledFile{SHA256: strings.Repeat("4", 64), Size: 20}) {
+	if err != nil || installed.Yu != (InstalledFile{SHA256: strings.Repeat("4", 64), Size: 20}) {
 		t.Fatalf("installed=%+v err=%v", installed, err)
 	}
-	if installed, err := ReadReceipt(writeReceipt(t, goodReceipt(), 0o444), uint32(os.Getuid())); err != nil || installed.Trestle != (InstalledFile{}) {
+	if installed, err := ReadReceipt(writeReceipt(t, goodReceipt(), 0o444), uint32(os.Getuid())); err != nil || installed.Yu != (InstalledFile{}) {
 		t.Fatalf("installed=%+v err=%v", installed, err)
 	}
 }
@@ -112,9 +112,9 @@ func TestLocalDirectory(t *testing.T) {
 		values map[string]string
 		want   string
 	}{
-		{map[string]string{"XDG_DATA_HOME": "/data/", "HOME": "/home/me"}, "/data/open-trestle/updates"},
-		{map[string]string{"XDG_DATA_HOME": "relative", "HOME": "/home/me"}, "/home/me/.local/share/open-trestle/updates"},
-		{map[string]string{"HOME": "/home/me"}, "/home/me/.local/share/open-trestle/updates"},
+		{map[string]string{"XDG_DATA_HOME": "/data/", "HOME": "/home/me"}, "/data/da-yu/updates"},
+		{map[string]string{"XDG_DATA_HOME": "relative", "HOME": "/home/me"}, "/home/me/.local/share/da-yu/updates"},
+		{map[string]string{"HOME": "/home/me"}, "/home/me/.local/share/da-yu/updates"},
 	} {
 		if got, err := LocalDirectory(env(test.values)); err != nil || got != test.want {
 			t.Fatalf("%v: %q %v", test.values, got, err)
@@ -168,7 +168,7 @@ func TestFindLocal(t *testing.T) {
 			os.Remove(filepath.Join(dir, SidecarName))
 			os.Symlink("/etc/hostname", filepath.Join(dir, SidecarName))
 		}, "is a symbolic link"},
-		"no sidecar":       {func(dir string) { os.Remove(filepath.Join(dir, SidecarName)) }, "has no open-trestle-linux-amd64.pyz.sha256 beside it"},
+		"no sidecar":       {func(dir string) { os.Remove(filepath.Join(dir, SidecarName)) }, "has no da-yu-linux-amd64.pyz.sha256 beside it"},
 		"archive writable": {func(dir string) { os.Chmod(filepath.Join(dir, ArchiveName), 0o775) }, "not writable by others"},
 		"archive not a file": {func(dir string) {
 			os.Remove(filepath.Join(dir, ArchiveName))
@@ -177,7 +177,7 @@ func TestFindLocal(t *testing.T) {
 		"other target": {func(dir string) {
 			os.Remove(filepath.Join(dir, ArchiveName))
 			writeFile(t, filepath.Join(dir, ArchiveName), testsupport.UpdateArchive("0.1.6-dev", "linux-arm64"), 0o555)
-		}, "not a packaged Open Trestle archive"},
+		}, "not a packaged Da Yu archive"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := localFolder(t, "0.1.6-dev")
@@ -199,7 +199,7 @@ func TestFindLocal(t *testing.T) {
 func TestFindFile(t *testing.T) {
 	dir := t.TempDir()
 	archive := testsupport.UpdateArchive("0.2.0", Target)
-	path := filepath.Join(dir, "open-trestle-linux-amd64-new.pyz")
+	path := filepath.Join(dir, "da-yu-linux-amd64-new.pyz")
 	writeFile(t, path, archive, 0o555)
 	writeFile(t, path+".sha256", testsupport.UpdateSidecar(archive, filepath.Base(path)), 0o444)
 	build, err := FindFile(path)

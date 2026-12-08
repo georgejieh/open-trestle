@@ -3,7 +3,7 @@ package syntaxwasm
 import (
 	"sort"
 
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // removeDefinitions deletes the marked definitions in one pass. Records

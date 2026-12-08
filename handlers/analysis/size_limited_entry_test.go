@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/analysiscodec"
+	"github.com/georgejieh/da-yu/internal/analysiscodec"
 )
 
 // A file over the 1 MiB change-model diff bound is a resource_limit entry

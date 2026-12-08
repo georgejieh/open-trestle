@@ -3,7 +3,7 @@ package review
 import (
 	"errors"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 // ErrModelOutputInvalid marks a candidate or verification parse failure that

@@ -71,7 +71,7 @@ func TestParseVerifiedGitTreeUsesRawObjectIDs(t *testing.T) {
 func TestGitTreeUsesCanonicalPreimage(t *testing.T) {
 	content := encodeGitTreeEntryForTest(GitTreeModeRegular, []byte("file"), bytes.Repeat([]byte{1}, 20))
 	revision, _, _, commit, treeVerification, tree := mustGitTreeInputs(t, RevisionAlgorithmSHA1, content)
-	preimage := fmt.Sprintf(`{"contract":"open-trestle/git-tree","schema_version":1,"git_commit_identity":"%s","tree_verification_identity":"%s","tree_algorithm":"sha1","tree_digest":"%s","entry_count":1}`, commit.Identity(), treeVerification.Identity(), treeVerification.ComputedTreeDigest())
+	preimage := fmt.Sprintf(`{"contract":"da-yu/git-tree","schema_version":1,"git_commit_identity":"%s","tree_verification_identity":"%s","tree_algorithm":"sha1","tree_digest":"%s","entry_count":1}`, commit.Identity(), treeVerification.Identity(), treeVerification.ComputedTreeDigest())
 	digest := sha256.Sum256([]byte(preimage))
 	if want := hex.EncodeToString(digest[:]); tree.Identity() != want || tree.GitCommitIdentity() != commit.Identity() || tree.TreeVerificationIdentity() != treeVerification.Identity() || tree.TreeDigest() != treeVerification.ComputedTreeDigest() || tree.TreeAlgorithm() != revision.Algorithm() {
 		t.Fatalf("tree = %#v, want SHA-256 of %s", tree, preimage)

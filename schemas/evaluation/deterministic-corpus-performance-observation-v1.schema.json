@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:evaluation:deterministic-corpus-performance-observation:v1",
-  "title": "Open Trestle deterministic corpus performance observation v1",
+  "$id": "urn:da-yu:schema:evaluation:deterministic-corpus-performance-observation:v1",
+  "title": "Da Yu deterministic corpus performance observation v1",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -22,7 +22,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/deterministic-corpus-performance-observation"
+      "const": "da-yu/deterministic-corpus-performance-observation"
     },
     "schema_version": {
       "const": 1

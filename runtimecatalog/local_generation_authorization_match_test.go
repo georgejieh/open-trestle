@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/runtimeconfig"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/runtimeconfig"
 )
 
 func TestMatchesLocalGenerationAuthorizationChecksCompleteGrant(t *testing.T) {

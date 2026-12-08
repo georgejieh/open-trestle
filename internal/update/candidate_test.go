@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/testsupport"
+	"github.com/georgejieh/da-yu/internal/testsupport"
 )
 
 func newWorkspace(t *testing.T) *Workspace {
@@ -49,7 +49,7 @@ func digest(content []byte) string {
 
 func TestNewWorkspaceIsPrivate(t *testing.T) {
 	workspace := newWorkspace(t)
-	if mode(t, workspace.Dir()) != 0o700 || !strings.HasPrefix(filepath.Base(workspace.Dir()), "open-trestle-update-") {
+	if mode(t, workspace.Dir()) != 0o700 || !strings.HasPrefix(filepath.Base(workspace.Dir()), "da-yu-update-") {
 		t.Fatalf("workspace %s mode %v", workspace.Dir(), mode(t, workspace.Dir()))
 	}
 	if err := workspace.Remove(); err != nil {
@@ -185,7 +185,7 @@ func TestPrepareLocalChecksASignatureBesideIt(t *testing.T) {
 func fakeRelease(t *testing.T, private ed25519.PrivateKey, version string, archive []byte) (*testsupport.FakeGitHub, Release) {
 	t.Helper()
 	tag := "v" + version
-	prefix := "https://github.com/georgejieh/open-trestle/releases/download/" + tag + "/"
+	prefix := "https://github.com/georgejieh/da-yu/releases/download/" + tag + "/"
 	signature := signedStatement(t, private, archive, version)
 	sidecar := testsupport.UpdateSidecar(archive, ArchiveName)
 	fake := testsupport.NewFakeGitHub()
@@ -346,8 +346,8 @@ func TestRecheckBeforeTheCopyRuns(t *testing.T) {
 func TestCheckRootFile(t *testing.T) {
 	self := uint32(os.Getuid())
 	dir := t.TempDir()
-	path := filepath.Join(dir, "trestle")
-	content := []byte("trestle binary")
+	path := filepath.Join(dir, "yu")
+	content := []byte("yu binary")
 	writeFile(t, path, content, 0o555)
 	want := InstalledFile{SHA256: digest(content), Size: int64(len(content))}
 	if err := CheckRootFile(path, self, want); err != nil {

@@ -13,7 +13,7 @@ import (
 )
 
 // goGraphSchema records declaration differences only.
-const goGraphSchema = "open-trestle/semantic-impact/go-ast-graph/v2"
+const goGraphSchema = "da-yu/semantic-impact/go-ast-graph/v2"
 
 var goAdapterIdentity = hashJSON(struct{ Implementation, Version, Graph string }{"go/parser", "1", goGraphSchema})
 

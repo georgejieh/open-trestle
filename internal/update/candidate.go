@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/fileauthority"
+	"github.com/georgejieh/da-yu/internal/fileauthority"
 )
 
 // A candidate is copied into a fresh private folder first and verified
@@ -38,7 +38,7 @@ type Workspace struct {
 
 // NewWorkspace creates a mode-0700 folder under the temporary folder.
 func NewWorkspace() (*Workspace, error) {
-	dir, err := os.MkdirTemp("", "open-trestle-update-")
+	dir, err := os.MkdirTemp("", "da-yu-update-")
 	if err != nil {
 		return nil, fmt.Errorf("a private temporary folder cannot be created: %w", err)
 	}

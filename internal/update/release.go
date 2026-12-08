@@ -23,7 +23,7 @@ import (
 
 const (
 	// Repository is the GitHub repository whose releases are read.
-	Repository = "georgejieh/open-trestle"
+	Repository = "georgejieh/da-yu"
 	// ReleasesURL is the one request an update check makes.
 	ReleasesURL = "https://api.github.com/repos/" + Repository + "/releases?per_page=20"
 	// MaxReleasesBytes bounds the release list.
@@ -34,7 +34,7 @@ const (
 	downloadPrefix    = "https://github.com/" + Repository + "/releases/download/"
 	maxListedReleases = 100
 	maxRedirects      = 5
-	userAgent         = "open-trestle-update"
+	userAgent         = "da-yu-update"
 )
 
 var (

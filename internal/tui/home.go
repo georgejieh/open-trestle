@@ -10,8 +10,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"github.com/georgejieh/open-trestle/internal/brand"
-	"github.com/georgejieh/open-trestle/internal/reviewapp"
+	"github.com/georgejieh/da-yu/internal/brand"
+	"github.com/georgejieh/da-yu/internal/reviewapp"
 )
 
 // homeRowsHidden are status rows the home screen shows elsewhere: the

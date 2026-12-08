@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/diagnostics"
+	"github.com/georgejieh/da-yu/diagnostics"
 )
 
 func mergeFixture(identity, title, claim string, severity diagnostics.Severity, path string, start, end uint32, category string, evidence ...string) ReportFinding {

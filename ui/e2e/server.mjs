@@ -1,5 +1,5 @@
 // The fixture server for the end-to-end checks. It serves the built page
-// with the headers trestle ui sends and answers the API with fixed data.
+// with the headers yu ui sends and answers the API with fixed data.
 // The session token picks the scenario: it is the scenario's name in hex,
 // padded with zeros (see fixtures.ts). It holds no secrets.
 import { readFileSync } from "node:fs";
@@ -12,7 +12,7 @@ const dist = join(
   dirname(fileURLToPath(import.meta.url)),
   "../../internal/webui/dist",
 );
-const port = Number(process.env.OPEN_TRESTLE_E2E_PORT ?? 4174);
+const port = Number(process.env.DA_YU_E2E_PORT ?? 4174);
 
 // The headers of internal/webui/server.go.
 const headers = {
@@ -89,10 +89,10 @@ const review = {
     {
       finding: "f1",
       status: "passes_on_base",
-      path: "ledger/round_trestle_test.go",
+      path: "ledger/round_yu_test.go",
       content:
-        'func TestTrestleRoundNegative(t *testing.T) {\n\tif got := RoundHalfEven(-2.5); got != -2 {\n\t\tt.Fatalf("got %d", got)\n\t}\n}',
-      tests: ["TestTrestleRoundNegative"],
+        'func TestYuRoundNegative(t *testing.T) {\n\tif got := RoundHalfEven(-2.5); got != -2 {\n\t\tt.Fatalf("got %d", got)\n\t}\n}',
+      tests: ["TestYuRoundNegative"],
     },
   ],
   cost_micro_usd: 410000,
@@ -125,7 +125,7 @@ const history = [
 
 const rows = [
   { label: "Repository", value: "~/src/ledger", state: "ok" },
-  { label: "Setup", value: "~/.config/open-trestle/ledger", state: "ok" },
+  { label: "Setup", value: "~/.config/da-yu/ledger", state: "ok" },
   { label: "Runs on", value: "OpenRouter, zero data retention", state: "ok" },
   { label: "Finder", value: "deepseek-v4-flash", state: "ok" },
   { label: "Checker", value: "claude-haiku-5.5", state: "ok" },
@@ -138,13 +138,13 @@ const rows = [
     label: "Update",
     value: "A newer version is available: 0.1.1",
     state: "attention",
-    next: ["trestle update"],
+    next: ["yu update"],
   },
 ];
 
 // key is what one API key spent of a limit of $20.00 a month.
 function key({ name = "OPENROUTER", ...rest } = {}) {
-  const variable = `OPEN_TRESTLE_PROVIDER_${name}`;
+  const variable = `DA_YU_PROVIDER_${name}`;
   return {
     label: `${variable} (openrouter)`,
     period: "month",
@@ -153,7 +153,7 @@ function key({ name = "OPENROUTER", ...rest } = {}) {
     percent: 19,
     alerts: "80% and 100%",
     state: "ok",
-    next: `trestle usage set --credential-env ${variable} --limit USD`,
+    next: `yu usage set --credential-env ${variable} --limit USD`,
     ...rest,
   };
 }
@@ -199,7 +199,7 @@ const doctor = [
         label: "Update",
         value: "0.1.1 is available",
         state: "attention",
-        next: ["trestle update"],
+        next: ["yu update"],
       },
     ],
   },
@@ -210,7 +210,7 @@ const doctor = [
         label: "OpenRouter",
         value: "OPENROUTER_API_KEY is not set",
         state: "fail",
-        next: ["trestle keys"],
+        next: ["yu keys"],
       },
     ],
   },
@@ -374,13 +374,13 @@ const scenarios = {
   unreadable: {
     home: home(history, [
       {
-        label: "OPEN_TRESTLE_PROVIDER_OPENROUTER (openrouter)",
+        label: "DA_YU_PROVIDER_OPENROUTER (openrouter)",
         period: "",
         spent: "",
         percent: 0,
         state: "fail",
         problem: "the usage folder cannot be used: a record is not valid",
-        next: "trestle usage",
+        next: "yu usage",
       },
     ]),
   },
@@ -413,7 +413,7 @@ const unset = {
       label: "Setup",
       value: "none yet",
       state: "fail",
-      next: ["trestle init"],
+      next: ["yu init"],
     },
   ],
 };
@@ -468,7 +468,7 @@ const refused = {
   code: 3,
   problem:
     "an API key of this setup is at its spending limit. Nothing was sent.",
-  hint: "trestle usage",
+  hint: "yu usage",
   notices: [
     "A turn sends the finding, its code and your message to OpenRouter.",
   ],
@@ -656,7 +656,7 @@ createServer((request, response) => {
         result,
       });
     }
-    // A running review holds the long poll open, as trestle ui does.
+    // A running review holds the long poll open, as yu ui does.
     const timer = setTimeout(
       () =>
         json(response, 200, { events: [], next: events.length, done: false }),

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/schemacheck"
+	"github.com/georgejieh/da-yu/internal/schemacheck"
 )
 
 func readSchemaFixture(t *testing.T, parts ...string) map[string]any {
@@ -25,7 +25,7 @@ func readSchemaFixture(t *testing.T, parts ...string) map[string]any {
 func TestVerifiedDiagnosticSetV9SchemaAddsReviewSeverity(t *testing.T) {
 	v8 := readSchemaFixture(t, "diagnostics", "verified-diagnostic-set-v8.schema.json")
 	v9 := readSchemaFixture(t, "diagnostics", "verified-diagnostic-set-v9.schema.json")
-	if v9["$id"] != "urn:open-trestle:schema:diagnostics:set:v9" || v9["additionalProperties"] != false || !reflect.DeepEqual(v9["required"], v8["required"]) {
+	if v9["$id"] != "urn:da-yu:schema:diagnostics:set:v9" || v9["additionalProperties"] != false || !reflect.DeepEqual(v9["required"], v8["required"]) {
 		t.Fatal("v9 scope, closure or required fields")
 	}
 	properties, previous := schemaFixtureMap(t, v9["properties"]), schemaFixtureMap(t, v8["properties"])
@@ -114,7 +114,7 @@ func TestVerifiedDiagnosticSetV9SchemaTiesTheReportedLevelToTheBound(t *testing.
 		}
 		return encoded
 	}
-	const items = "urn:open-trestle:schema:diagnostics:set:v9#/properties/findings/items"
+	const items = "urn:da-yu:schema:diagnostics:set:v9#/properties/findings/items"
 	for _, valid := range [][]byte{
 		finding("error", "high", "", ""),
 		finding("error", "critical", "medium", "no_impact_path"),
@@ -140,7 +140,7 @@ func TestVerifiedDiagnosticSetV9SchemaTiesTheReportedLevelToTheBound(t *testing.
 }
 
 func TestDiagnosticSetReferencesIncludeV9(t *testing.T) {
-	v9 := map[string]any{"$ref": "urn:open-trestle:schema:diagnostics:set:v9"}
+	v9 := map[string]any{"$ref": "urn:da-yu:schema:diagnostics:set:v9"}
 	final := schemaFixtureMap(t, readSchemaFixture(t, "diagnostics", "full-review-diagnostic-set-v7.schema.json")["properties"])
 	verified, ok := schemaFixtureMap(t, final["verified"])["oneOf"].([]any)
 	if !ok || !slices.ContainsFunc(verified, func(value any) bool { return reflect.DeepEqual(value, v9) }) {

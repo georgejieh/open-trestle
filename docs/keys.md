@@ -1,45 +1,45 @@
 # API keys
 
 A remote provider (OpenRouter, Ollama Cloud or OpenCode Go) needs an API key.
-This page explains where Open Trestle looks for the key, how to save, list and
+This page explains where Da Yu looks for the key, how to save, list and
 remove keys, and how it keeps them private.
 
 A setup on your ChatGPT plan needs no API key. Its sign-in is described in
 [the ChatGPT sign-in](#the-chatgpt-sign-in) below.
 
 Setups and policies name only the key's variable, such as
-`OPEN_TRESTLE_PROVIDER_OPENROUTER`, and never the key itself. Open Trestle looks
+`DA_YU_PROVIDER_OPENROUTER`, and never the key itself. Da Yu looks
 for the key for that variable in this order:
 
 1. the environment variable, when it is set in the shell that runs the review;
-2. the key saved in the credential store by `trestle init`, the setup of the
-   [web UI](web-ui.md#setup) or `trestle keys set`;
-3. a key typed into the current `trestle init` run, until it is saved with the
-   setup (or for that run only, if it cannot be saved). `trestle ui` uses a key
+2. the key saved in the credential store by `yu init`, the setup of the
+   [web UI](web-ui.md#setup) or `yu keys set`;
+3. a key typed into the current `yu init` run, until it is saved with the
+   setup (or for that run only, if it cannot be saved). `yu ui` uses a key
    typed there only if it cannot be saved, and until it stops.
 
-Model reviews, the setup checks, `trestle usage`, `trestle review` and the home
-screen all use this order. The `trestled` daemon still reads keys from its own
+Model reviews, the setup checks, `yu usage`, `yu review` and the home
+screen all use this order. The `wenming` daemon still reads keys from its own
 environment only.
 
-## Typing the key in `trestle init`
+## Typing the key in `yu init`
 
 When the variable has no key yet and standard input is an interactive terminal,
 the wizard asks for the key right after you choose the models:
 
 ```text
-  API key: OPEN_TRESTLE_PROVIDER_OPENROUTER has no key in
-  this shell or in ~/.config/open-trestle/credentials. Paste
+  API key: DA_YU_PROVIDER_OPENROUTER has no key in
+  this shell or in ~/.config/da-yu/credentials. Paste
   the key from your OpenRouter account. Each character shows
   as *; afterwards only its length and last four characters
-  are shown. It is saved there with the setup, and Open
-  Trestle never logs it or puts it in a model request. Press
+  are shown. It is saved there with the setup, and Da
+  Yu never logs it or puts it in a model request. Press
   Enter on an empty line to skip.
   API key for OpenRouter: …********************************
     Received ********9f2c (73 characters).
   ✓ OpenRouter accepted the key (one GET /api/v1/key, which
     costs nothing and sends no source).
-  It will be saved in ~/.config/open-trestle/credentials
+  It will be saved in ~/.config/da-yu/credentials
   (owner-only, mode 0600) once the setup is saved.
 ```
 
@@ -47,11 +47,11 @@ Once the setup is saved, the wizard saves the key and prints how to change or
 remove it:
 
 ```text
-  ✓ Saved the key for OPEN_TRESTLE_PROVIDER_OPENROUTER in
-  ~/.config/open-trestle/credentials (owner-only, mode 0600).
+  ✓ Saved the key for DA_YU_PROVIDER_OPENROUTER in
+  ~/.config/da-yu/credentials (owner-only, mode 0600).
   To change it or remove it:
-    trestle keys set OPEN_TRESTLE_PROVIDER_OPENROUTER
-    trestle keys remove OPEN_TRESTLE_PROVIDER_OPENROUTER
+    yu keys set DA_YU_PROVIDER_OPENROUTER
+    yu keys remove DA_YU_PROVIDER_OPENROUTER
 ```
 
 How the prompt behaves:
@@ -83,29 +83,29 @@ How the prompt behaves:
   saved. If you do not confirm the setup, or you stop early, nothing is
   written. To keep a key out of the store, skip it here and export it in your
   shell instead (`read -rs NAME && export NAME` does that without showing it),
-  or remove it later with `trestle keys remove NAME`.
+  or remove it later with `yu keys remove NAME`.
 
-If you run `trestle init` again in a configured repository and the setup's key
+If you run `yu init` again in a configured repository and the setup's key
 is missing, it asks in the same way and saves the key at once.
 
-## `trestle keys`
+## `yu keys`
 
 ```sh
-trestle keys                                          # or: trestle keys list
-trestle keys set OPEN_TRESTLE_PROVIDER_OPENROUTER     # type the key (hidden), check it, save it
-trestle keys remove OPEN_TRESTLE_PROVIDER_OPENROUTER  # delete the saved key
+yu keys                                          # or: yu keys list
+yu keys set DA_YU_PROVIDER_OPENROUTER     # type the key (hidden), check it, save it
+yu keys remove DA_YU_PROVIDER_OPENROUTER  # delete the saved key
 ```
 
 `list` shows three groups of variables: every saved key, every
-`OPEN_TRESTLE_PROVIDER_` variable set in this shell, and the variables that this
+`DA_YU_PROVIDER_` variable set in this shell, and the variables that this
 repository's setup names. For each one it says where the key comes from and, for
 a key of 24 characters or more, shows its last four characters:
 
 ```text
-API keys (the environment first, then the keys saved in ~/.config/open-trestle/credentials):
-  OPEN_TRESTLE_PROVIDER_OLLAMA_CLOUD  from the environment; a saved key exists too, and the environment wins · ends in …9f2c
-  OPEN_TRESTLE_PROVIDER_OPENROUTER    saved in ~/.config/open-trestle/credentials · ends in …a41e
-Change one: trestle keys set NAME · delete a saved one: trestle keys remove NAME
+API keys (the environment first, then the keys saved in ~/.config/da-yu/credentials):
+  DA_YU_PROVIDER_OLLAMA_CLOUD  from the environment; a saved key exists too, and the environment wins · ends in …9f2c
+  DA_YU_PROVIDER_OPENROUTER    saved in ~/.config/da-yu/credentials · ends in …a41e
+Change one: yu keys set NAME · delete a saved one: yu keys remove NAME
 ```
 
 That is the text printed without a terminal, for scripts. On a terminal, each
@@ -115,19 +115,19 @@ its state beneath, followed by the commands:
 ```text
 API keys
   The environment first, then the keys saved in
-  ~/.config/open-trestle/credentials.
-  ✗ OPEN_TRESTLE_PROVIDER_OPENCODE_GO
+  ~/.config/da-yu/credentials.
+  ✗ DA_YU_PROVIDER_OPENCODE_GO
     not set
-  ✓ OPEN_TRESTLE_PROVIDER_OPENROUTER
+  ✓ DA_YU_PROVIDER_OPENROUTER
     saved · ends in …a41e
-  -> trestle keys set NAME
-  -> trestle keys remove NAME
+  -> yu keys set NAME
+  -> yu keys remove NAME
 ```
 
 `set` saves a new key or replaces a saved one in one step. On a terminal it
 asks with hidden input, which shows nothing while you type or paste and then
 behaves as the wizard's prompt does. Otherwise it reads one line from a pipe
-(`pass show openrouter | trestle keys set OPEN_TRESTLE_PROVIDER_OPENROUTER`), so
+(`pass show openrouter | yu keys set DA_YU_PROVIDER_OPENROUTER`), so
 the key is never an argument. It checks an OpenRouter key as the wizard does,
 and saves nothing when OpenRouter refuses the key (exit 4). A key is one line
 of printable ASCII without spaces, at most 4096 bytes.
@@ -136,14 +136,14 @@ of printable ASCII without spaces, at most 4096 bytes.
 used. The other exit codes are in
 [exit codes](exit-codes.md#keys-usage-and-the-terminal-app).
 
-In the [terminal app](terminal-app.md), `k` runs `trestle keys`, and a key
-row that needs action names the `trestle keys set` command to run.
+In the [terminal app](terminal-app.md), `k` runs `yu keys`, and a key
+row that needs action names the `yu keys set` command to run.
 
 ## The ChatGPT sign-in
 
-`trestle init` saves the sign-in of "Continue with ChatGPT" in
-`$XDG_CONFIG_HOME/open-trestle/chatgpt` when `XDG_CONFIG_HOME` is an absolute
-path, and otherwise in `~/.config/open-trestle/chatgpt` (on Windows, the
+`yu init` saves the sign-in of "Continue with ChatGPT" in
+`$XDG_CONFIG_HOME/da-yu/chatgpt` when `XDG_CONFIG_HOME` is an absolute
+path, and otherwise in `~/.config/da-yu/chatgpt` (on Windows, the
 `.config` folder of your user profile): beside the credential folder and
 protected the same way, with one owner-only file per account. That file keeps
 the client ID OpenAI issued at the first sign-in, which belongs to your ChatGPT
@@ -153,41 +153,41 @@ serve several machines. This machine's own identifier is kept apart, in the
 token is renewed when it is due, one program at a time.
 
 ```sh
-trestle keys                              # also lists each ChatGPT account
-trestle keys sign-out chatgpt             # sign out the signed-in account
-trestle keys sign-out chatgpt TAG         # when more than one is signed in
+yu keys                              # also lists each ChatGPT account
+yu keys sign-out chatgpt             # sign out the signed-in account
+yu keys sign-out chatgpt TAG         # when more than one is signed in
 ```
 
-`trestle keys` lists each account by a short tag that tells accounts apart,
+`yu keys` lists each account by a short tag that tells accounts apart,
 never by its email, whether it is signed in, and whether the sign-in allows
 ChatGPT plan usage. The tag also names the account in
-`trestle init --chatgpt-account TAG`, and `sign-out chatgpt` takes the tag or
+`yu init --chatgpt-account TAG`, and `sign-out chatgpt` takes the tag or
 the account's email.
 
 ```text
-ChatGPT sign-in (saved in ~/.config/open-trestle/chatgpt):
+ChatGPT sign-in (saved in ~/.config/da-yu/chatgpt):
   ChatGPT account 3f9a61c2  signed in · ChatGPT plan usage allowed
-Sign out: trestle keys sign-out chatgpt · sign in again: trestle init
+Sign out: yu keys sign-out chatgpt · sign in again: yu init
 ```
 
 `sign-out chatgpt` asks OpenAI to revoke the sign-in and deletes its tokens on
 this machine. It says whether OpenAI confirmed the revocation; when it did not,
 the tokens are still deleted here. The account's client ID is kept, so the next
-`trestle init` signs in to the same registration. To sign in again, run
-`trestle init`.
+`yu init` signs in to the same registration. To sign in again, run
+`yu init`.
 
 ## Where keys are stored
 
-The credential store is `$XDG_CONFIG_HOME/open-trestle/credentials` when
+The credential store is `$XDG_CONFIG_HOME/da-yu/credentials` when
 `XDG_CONFIG_HOME` is an absolute path, and otherwise
-`~/.config/open-trestle/credentials`.
+`~/.config/da-yu/credentials`.
 
 - The folder is created with mode `0700`. Each key is one file named after its
   variable, with mode `0600`, and holds exactly the key's bytes.
-- Open Trestle refuses to use a folder or file with broader permissions,
+- Da Yu refuses to use a folder or file with broader permissions,
   another owner, or a parent folder that others can write to. It also refuses a
-  symbolic link in place of either. `trestle keys` and the setup check say why.
-- To replace a key, Open Trestle writes a new protected temporary file in the
+  symbolic link in place of either. `yu keys` and the setup check say why.
+- To replace a key, Da Yu writes a new protected temporary file in the
   same folder and renames it, so a reader sees the old key or the new one,
   never part of either. To remove a key, it checks the file first and then
   syncs the folder.
@@ -208,12 +208,12 @@ Administrators and TrustedInstaller) can open them (see
 
 ## What never happens
 
-Open Trestle never shows the key, never writes it to scrollback, never passes it
+Da Yu never shows the key, never writes it to scrollback, never passes it
 as a command argument, and never writes it to the setup folder, `NEXT-STEPS.txt`,
 the usage ledger, a review result, or any log. It sends the key to the provider
 only as the `Authorization` bearer credential, and never in a model request body.
 
 The same holds for the ChatGPT tokens, which also never appear in the browser
 command: the browser opens a one-time `127.0.0.1` address that redirects to
-OpenAI's sign-in page. The setup in `trestle ui` signs in the same way, and its
+OpenAI's sign-in page. The setup in `yu ui` signs in the same way, and its
 page never receives a token, code or client ID.

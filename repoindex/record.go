@@ -5,8 +5,8 @@ import (
 	"path"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/internal/varcodec"
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/internal/varcodec"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // Key names one stored analysis: a blob analysed as one language. A C or

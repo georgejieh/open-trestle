@@ -1,19 +1,19 @@
 // No console window on Windows for the release build.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-//! The Open Trestle desktop app: a window around the web UI of `trestle ui`.
+//! The Da Yu desktop app: a window around the web UI of `yu ui`.
 //!
 //! The window starts on a bundled page that lists the recent repositories.
-//! For the one you choose, the app starts `trestle ui` there and shows its
+//! For the one you choose, the app starts `yu ui` there and shows its
 //! page. That page gets no access to the app, and the window shows nothing
-//! but the bundled page and the address of the running `trestle ui`.
+//! but the bundled page and the address of the running `yu ui`.
 
 mod picker;
 mod recent;
 mod session;
 #[cfg(windows)]
 mod shortcuts;
-mod trestle;
+mod yu;
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -30,22 +30,22 @@ use tauri::{
 };
 
 use session::{Ready, Session};
-use trestle::{EXIT_WAIT, Failure, Output, READY_WAIT, STOP_WAIT, Server};
+use yu::{EXIT_WAIT, Failure, Output, READY_WAIT, STOP_WAIT, Server};
 
 const WINDOW: &str = "main";
 const RELOAD: &str = "reload";
 const SWITCH: &str = "switch";
 const QUIT: &str = "quit";
-/// Makes a load of the address the page already has a new load. `trestle ui`
+/// Makes a load of the address the page already has a new load. `yu ui`
 /// ignores it.
 const RELOAD_QUERY: &str = "reload";
 
 #[cfg(windows)]
-const INSTALL: &str = "irm https://georgejieh.dev/open-trestle/install.ps1 | iex";
+const INSTALL: &str = "irm https://georgejieh.dev/da-yu/install.ps1 | iex";
 #[cfg(not(windows))]
-const INSTALL: &str = "curl -fsSL https://georgejieh.dev/open-trestle/install.sh | bash";
+const INSTALL: &str = "curl -fsSL https://georgejieh.dev/da-yu/install.sh | bash";
 
-const NEEDS: &str = "The app needs a trestle whose ui command has --stop-on-eof. Install the newest release in a terminal, then choose the repository again:";
+const NEEDS: &str = "The app needs a yu whose ui command has --stop-on-eof. Install the newest release in a terminal, then choose the repository again:";
 
 /// The first WebView2 with a private mode. An older one ignores the request
 /// for it.
@@ -98,11 +98,11 @@ struct Desktop {
     /// The bundled page.
     picker: Url,
     /// The page the window may show: the bundled page, or the address of
-    /// the running `trestle ui`. The navigation handler reads it.
+    /// the running `yu ui`. The navigation handler reads it.
     allowed: Arc<Mutex<Url>>,
     /// Held while the page the window shows changes with it.
     session: Mutex<Session<Server>>,
-    /// The threads that stop a `trestle ui`.
+    /// The threads that stop a `yu ui`.
     stopping: Mutex<Vec<JoinHandle<()>>>,
 }
 
@@ -119,7 +119,7 @@ fn same_origin(a: &Url, b: &Url) -> bool {
 }
 
 /// Reports whether the window may load url while allowed is the page it shows.
-/// The `trestle ui` page drops its key from the address once it has read it,
+/// The `yu ui` page drops its key from the address once it has read it,
 /// so loading the address it then has, as the web view's own reload does,
 /// would lose the key.
 fn may_load(allowed: &Url, url: &Url) -> bool {
@@ -258,7 +258,7 @@ async fn open_recent(app: AppHandle, path: String, visit: u64) -> Result<(), Pro
 
 fn already_starting() -> Problem {
     Problem::new(
-        "trestle ui is already starting",
+        "yu ui is already starting",
         "",
         "Wait for it to finish.",
         "",
@@ -298,7 +298,7 @@ async fn start(app: &AppHandle, folder: &Path, id: u64) -> Result<(), Problem> {
             "",
         ));
     }
-    if !trestle::is_repository(folder) {
+    if !yu::is_repository(folder) {
         return Err(Problem::new(
             format!("{shown} is not in a Git repository"),
             "",
@@ -318,11 +318,11 @@ async fn start(app: &AppHandle, folder: &Path, id: u64) -> Result<(), Problem> {
             "winget install Microsoft.EdgeWebView2Runtime",
         ));
     }
-    let Some(program) = trestle::find() else {
+    let Some(program) = yu::find() else {
         return Err(Problem::new(
-            "The trestle command was not found",
+            "The yu command was not found",
             "",
-            "The app looked on your PATH and where the install script puts it. Install Open Trestle in a terminal, then choose the repository again:",
+            "The app looked on your PATH and where the install script puts it. Install Da Yu in a terminal, then choose the repository again:",
             INSTALL,
         ));
     };
@@ -332,7 +332,7 @@ async fn start(app: &AppHandle, folder: &Path, id: u64) -> Result<(), Problem> {
         tauri::async_runtime::spawn_blocking(move || run_server(&handle, &program, &in_folder, id))
             .await
             .map_err(|error| {
-                Problem::new("trestle ui could not be started", error.to_string(), "", "")
+                Problem::new("yu ui could not be started", error.to_string(), "", "")
             })??;
     let Some(address) = address else {
         return Ok(());
@@ -354,7 +354,7 @@ async fn start(app: &AppHandle, folder: &Path, id: u64) -> Result<(), Problem> {
     Ok(())
 }
 
-/// Starts `trestle ui` and waits for its address. Run it off the main thread.
+/// Starts `yu ui` and waits for its address. Run it off the main thread.
 /// None means the start was dropped meanwhile.
 fn run_server(
     app: &AppHandle,
@@ -364,7 +364,7 @@ fn run_server(
 ) -> Result<Option<Url>, Problem> {
     let output = spawn(app, program, folder, id).map_err(|error| {
         Problem::new(
-            "trestle could not be started",
+            "yu could not be started",
             error.to_string(),
             "Check that this program runs in a terminal:",
             program.display().to_string(),
@@ -377,7 +377,7 @@ fn run_server(
     match output.address(READY_WAIT, move |error| exited(&handle, id, error)) {
         Ok(address) => Ok(Some(address)),
         Err(Failure::NoAddress) => Err(Problem::new(
-            "trestle ui did not print its address",
+            "yu ui did not print its address",
             "",
             NEEDS,
             INSTALL,
@@ -408,23 +408,23 @@ fn spawn(app: &AppHandle, program: &Path, folder: &Path, id: u64) -> io::Result<
     receiver.recv().map_err(io::Error::other)?
 }
 
-/// The problem of a trestle that exited before it printed its address.
+/// The problem of a yu that exited before it printed its address.
 fn early_exit(code: Option<i32>, error: String) -> Problem {
-    if code == Some(trestle::USAGE) {
-        return Problem::new("This trestle is too old", error, NEEDS, INSTALL);
+    if code == Some(yu::USAGE) {
+        return Problem::new("This yu is too old", error, NEEDS, INSTALL);
     }
     Problem::new(
-        "trestle ui stopped before it was ready",
+        "yu ui stopped before it was ready",
         error,
         "To see more, run this in a terminal in that folder:",
-        "trestle ui",
+        "yu ui",
     )
 }
 
-/// Called when a `trestle ui` whose address was read stops.
+/// Called when a `yu ui` whose address was read stops.
 fn exited(app: &AppHandle, id: u64, error: String) {
     let problem = Problem::new(
-        "trestle ui stopped",
+        "yu ui stopped",
         error,
         "Choose the repository to start it again.",
         "",
@@ -477,7 +477,7 @@ fn on_menu(app: &AppHandle, id: &str) {
             show(app, &desktop.picker);
             leave(app, &mut session);
         }
-        // Closed first, so it is gone while a `trestle ui` stops.
+        // Closed first, so it is gone while a `yu ui` stops.
         QUIT => match app.get_webview_window(WINDOW) {
             Some(window) => {
                 let _ = window.close();
@@ -523,7 +523,7 @@ fn main() {
             let menu = MenuBuilder::new(app).item(&file).build()?;
             let window =
                 WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into()))
-                    .title("Open Trestle")
+                    .title("Da Yu")
                     .inner_size(1200.0, 800.0)
                     .min_inner_size(480.0, 360.0)
                     .menu(menu)
@@ -631,15 +631,15 @@ mod tests {
     }
 
     #[test]
-    fn a_trestle_that_exits_with_its_usage_is_too_old() {
+    fn a_yu_that_exits_with_its_usage_is_too_old() {
         let problem = early_exit(Some(2), "usage".to_owned());
-        assert_eq!(problem.title, "This trestle is too old");
+        assert_eq!(problem.title, "This yu is too old");
         assert_eq!(
             (problem.next.as_str(), problem.command.as_str()),
             (NEEDS, INSTALL)
         );
         for code in [None, Some(1)] {
-            assert_eq!(early_exit(code, String::new()).command, "trestle ui");
+            assert_eq!(early_exit(code, String::new()).command, "yu ui");
         }
     }
 }

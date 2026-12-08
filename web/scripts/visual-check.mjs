@@ -47,7 +47,7 @@ const tasks = [
   retry_at_milliseconds: 0,
 }));
 const run = {
-  contract: "open-trestle/review-run-receipt",
+  contract: "da-yu/review-run-receipt",
   schema_version: 1,
   identity: digest,
   plan_identity: digest,
@@ -63,7 +63,7 @@ const run = {
   tasks,
 };
 const diagnostics = {
-  contract: "open-trestle/review-diagnostic-set",
+  contract: "da-yu/review-diagnostic-set",
   schema_version: 5,
   identity: digest,
   tenant_id: "tenant-a",
@@ -134,7 +134,7 @@ const diagnostics = {
   ],
 };
 const runtimeStatus = {
-  contract: "open-trestle/runtime-status",
+  contract: "da-yu/runtime-status",
   schema_version: 1,
   identity: "6b2a8a50e5c3b6a7e6586205747a325b0b7ac9962383af6f59dfa51f4a75fbca",
   configuration_identity:
@@ -196,7 +196,7 @@ const server = createServer(async (request, response) => {
       response.statusCode = 401;
       response.end(
         JSON.stringify({
-          contract: "open-trestle/api-response",
+          contract: "da-yu/api-response",
           schema_version: 1,
           request_id: "visual",
           error: { code: "unauthenticated", message: "unauthenticated" },
@@ -206,20 +206,20 @@ const server = createServer(async (request, response) => {
     }
     const payload = url.pathname.endsWith("/diagnostics")
       ? {
-          contract: "open-trestle/api-response",
+          contract: "da-yu/api-response",
           schema_version: 1,
           request_id: "visual",
           diagnostics,
         }
       : url.pathname.endsWith("/runtime")
         ? {
-            contract: "open-trestle/runtime-status-response",
+            contract: "da-yu/runtime-status-response",
             schema_version: 1,
             request_id: "visual",
             status: runtimeStatus,
           }
         : {
-            contract: "open-trestle/api-response",
+            contract: "da-yu/api-response",
             schema_version: 1,
             request_id: "visual",
             run,
@@ -255,7 +255,7 @@ const server = createServer(async (request, response) => {
 let browser;
 let desktopOverflow = false,
   mobileOverflow = false;
-const output = process.env.OPEN_TRESTLE_VISUAL_OUTPUT ?? "/tmp";
+const output = process.env.DA_YU_VISUAL_OUTPUT ?? "/tmp";
 const errors = [];
 try {
   await new Promise((resolve, reject) => {
@@ -452,7 +452,7 @@ try {
     ".section-head button",
   ]);
   await desktop.screenshot({
-    path: join(output, "open-trestle-console-desktop.png"),
+    path: join(output, "da-yu-console-desktop.png"),
     fullPage: true,
   });
   await desktop.getByRole("button", { name: /Review 2/i }).click();
@@ -463,13 +463,13 @@ try {
     ".rail-foot button",
   ]);
   await desktop.screenshot({
-    path: join(output, "open-trestle-console-findings-desktop.png"),
+    path: join(output, "da-yu-console-findings-desktop.png"),
     fullPage: true,
   });
   await desktop.getByRole("button", { name: /Runtime ready/i }).click();
   await desktop.getByRole("heading", { name: "Runtime state" }).waitFor();
   await desktop.screenshot({
-    path: join(output, "open-trestle-console-runtime.png"),
+    path: join(output, "da-yu-console-runtime.png"),
     fullPage: true,
   });
   desktopOverflow = await desktop.evaluate(
@@ -485,7 +485,7 @@ try {
     .getByRole("heading", { name: "Execution in progress" })
     .waitFor();
   await desktop.screenshot({
-    path: join(output, "open-trestle-console-tablet.png"),
+    path: join(output, "da-yu-console-tablet.png"),
     fullPage: true,
   });
   if (
@@ -514,7 +514,7 @@ try {
     ".mobile-head button",
   ]);
   await mobile.screenshot({
-    path: join(output, "open-trestle-console-mobile.png"),
+    path: join(output, "da-yu-console-mobile.png"),
     fullPage: true,
   });
   mobileOverflow = await mobile.evaluate(
@@ -538,10 +538,10 @@ if (errors.length || desktopOverflow || mobileOverflow) {
 }
 console.log(
   JSON.stringify({
-    desktop: join(output, "open-trestle-console-desktop.png"),
-    findingsDesktop: join(output, "open-trestle-console-findings-desktop.png"),
-    mobile: join(output, "open-trestle-console-mobile.png"),
-    runtime: join(output, "open-trestle-console-runtime.png"),
+    desktop: join(output, "da-yu-console-desktop.png"),
+    findingsDesktop: join(output, "da-yu-console-findings-desktop.png"),
+    mobile: join(output, "da-yu-console-mobile.png"),
+    runtime: join(output, "da-yu-console-runtime.png"),
     unexpectedEgress: 0,
     consoleErrors: 0,
     horizontalOverflow: false,

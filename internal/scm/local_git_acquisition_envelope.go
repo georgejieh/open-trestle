@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 // LocalGitAcquisitionEnvelope jointly identifies structural binding and profiling.
@@ -130,7 +130,7 @@ func newLocalGitAcquisitionEnvelope(profiled RepositoryAcquisitionProfileExecuti
 		ProfiledAcquisitionExecutionIdentity string `json:"profiled_acquisition_execution_identity"`
 		EvidenceBindingIdentity              string `json:"evidence_binding_identity"`
 	}{
-		Contract:                             "open-trestle/local-git-acquisition-envelope",
+		Contract:                             "da-yu/local-git-acquisition-envelope",
 		SchemaVersion:                        1,
 		ProfiledAcquisitionExecutionIdentity: profiled.Identity(),
 		EvidenceBindingIdentity:              binding.Identity(),

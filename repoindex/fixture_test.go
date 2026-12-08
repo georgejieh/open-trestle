@@ -10,11 +10,11 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/scm"
-	"github.com/georgejieh/open-trestle/internal/syntaxwasm"
-	"github.com/georgejieh/open-trestle/semanticimpact"
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/scm"
+	"github.com/georgejieh/da-yu/internal/syntaxwasm"
+	"github.com/georgejieh/da-yu/semanticimpact"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 var testIdentity = [32]byte{1, 2, 3}

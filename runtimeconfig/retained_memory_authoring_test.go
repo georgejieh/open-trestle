@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/memory"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/memory"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 func rmaInputs(t *testing.T) (memory.Scope, evidence.RepositoryIdentity, evidence.RevisionIdentity, RuntimePolicy, []RetainedMemoryFeedback, time.Time, time.Time, rmEnvelopeWire) {
@@ -37,7 +37,7 @@ func rmaInputs(t *testing.T) (memory.Scope, evidence.RepositoryIdentity, evidenc
 		{Path: "src/alpha.go", Text: "first operator note"},
 	}
 	want := rmEnvelopeWire{
-		Contract:    "open-trestle/retained-memory-input",
+		Contract:    "da-yu/retained-memory-input",
 		Version:     1,
 		Attestation: "operator_attested_advisory_feedback",
 		Scope: rmScopeWire{

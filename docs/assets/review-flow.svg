@@ -1,33 +1,52 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 300" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1076 250" role="img" aria-labelledby="t d">
 <title id="t">How a review runs</title>
-<desc id="d">Five stages: index the repository, scope the change, run the repository's tests in a sandbox, find problems with one model, verify each with a second model. Code decides the first three, models judge the last two, and only confirmed problems are reported.</desc>
-<rect width="1000" height="300" rx="18" fill="#1b2a30"/>
-<path d="M26 52h560" stroke="#7fc7a6" stroke-width="3" stroke-linecap="round"/><text x="26" y="38" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="700" fill="#7fc7a6" letter-spacing="1">DECIDED BY CODE</text>
-<path d="M608 52h366" stroke="#77b7ff" stroke-width="3" stroke-linecap="round"/><text x="608" y="38" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="700" fill="#77b7ff" letter-spacing="1">JUDGED BY MODELS</text>
-<rect x="26" y="84" width="172" height="112" rx="12" fill="#22343b" stroke="#496069"/>
-<circle cx="52" cy="112" r="13" fill="none" stroke="#7fc7a6" stroke-width="2"/><text x="52" y="117" text-anchor="middle" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="700" fill="#7fc7a6">1</text>
-<text x="74" y="118" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="18" font-weight="700" fill="#f7f4ea">Index</text>
-<text x="40" y="152" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12.5" fill="#c8d2d2">Symbols, callers, tests</text><text x="40" y="172" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12.5" fill="#c8d2d2">and CI of the repository</text>
-<path d="M201 140h14m-5 -5l5 5l-5 5" fill="none" stroke="#8fa3a8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="220" y="84" width="172" height="112" rx="12" fill="#22343b" stroke="#496069"/>
-<circle cx="246" cy="112" r="13" fill="none" stroke="#7fc7a6" stroke-width="2"/><text x="246" y="117" text-anchor="middle" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="700" fill="#7fc7a6">2</text>
-<text x="268" y="118" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="18" font-weight="700" fill="#f7f4ea">Scope</text>
-<text x="234" y="152" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12.5" fill="#c8d2d2">What the change touches</text><text x="234" y="172" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12.5" fill="#c8d2d2">and what depends on it</text>
-<path d="M395 140h14m-5 -5l5 5l-5 5" fill="none" stroke="#8fa3a8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="414" y="84" width="172" height="112" rx="12" fill="#22343b" stroke="#496069"/>
-<circle cx="440" cy="112" r="13" fill="none" stroke="#7fc7a6" stroke-width="2"/><text x="440" y="117" text-anchor="middle" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="700" fill="#7fc7a6">3</text>
-<text x="462" y="118" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="18" font-weight="700" fill="#f7f4ea">Check</text>
-<text x="428" y="152" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12.5" fill="#c8d2d2">Your tests, sandboxed,</text><text x="428" y="172" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12.5" fill="#c8d2d2">on base and on head</text>
-<path d="M589 140h14m-5 -5l5 5l-5 5" fill="none" stroke="#8fa3a8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="608" y="84" width="172" height="112" rx="12" fill="#22343b" stroke="#496069"/>
-<circle cx="634" cy="112" r="13" fill="none" stroke="#77b7ff" stroke-width="2"/><text x="634" y="117" text-anchor="middle" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="700" fill="#77b7ff">4</text>
-<text x="656" y="118" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="18" font-weight="700" fill="#f7f4ea">Find</text>
-<text x="622" y="152" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12.5" fill="#c8d2d2">One model proposes</text><text x="622" y="172" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12.5" fill="#c8d2d2">problems, with evidence</text>
-<path d="M783 140h14m-5 -5l5 5l-5 5" fill="none" stroke="#8fa3a8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="802" y="84" width="172" height="112" rx="12" fill="#22343b" stroke="#496069"/>
-<circle cx="828" cy="112" r="13" fill="none" stroke="#77b7ff" stroke-width="2"/><text x="828" y="117" text-anchor="middle" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="700" fill="#77b7ff">5</text>
-<text x="850" y="118" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="18" font-weight="700" fill="#f7f4ea">Verify</text>
-<text x="816" y="152" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12.5" fill="#c8d2d2">A second model family</text><text x="816" y="172" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12.5" fill="#c8d2d2">confirms or rejects each</text>
-<path d="M888.0 196v26" stroke="#8fa3a8" stroke-width="2" stroke-linecap="round"/><path d="M883.0 217l5 5l5 -5" fill="none" stroke="#8fa3a8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="26" y="234" width="948" height="44" rx="12" fill="#f7f4ea"/><text x="44" y="262" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="700" fill="#182329">Report</text><text x="110" y="262" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" fill="#34474e">Only confirmed problems, most important first: terminal, JSON, SARIF or Markdown</text>
+<desc id="d">Seven stages in order: indexing, repository checks, preparing, finding problems, checking findings, model-written checks and finishing. Repository checks and model-written checks run only when allowed or asked for. A model works in finding problems, checking findings and model-written checks.</desc>
+<rect width="1076" height="250" rx="18" fill="#181c38"/>
+<rect x="22" y="30" width="132" height="150" rx="12" fill="#10132a" stroke="#5f6699"/>
+<circle cx="46" cy="56" r="13" fill="none" stroke="#3be4dc" stroke-width="2"/><text x="46" y="61" text-anchor="middle" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="700" fill="#3be4dc">1</text>
+<text x="34" y="96" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="16" font-weight="700" fill="#f2f3f7">Indexing</text>
+<text x="34" y="126" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" fill="#b7bbd3">Symbols, callers,</text>
+<text x="34" y="143" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" fill="#b7bbd3">tests and CI</text>
+<path d="M156 105h12m-4 -4l4 4l-4 4" fill="none" stroke="#9ea3bd" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="172" y="30" width="132" height="150" rx="12" fill="#10132a" stroke="#5f6699" stroke-dasharray="6 5"/>
+<circle cx="196" cy="56" r="13" fill="none" stroke="#3be4dc" stroke-width="2"/><text x="196" y="61" text-anchor="middle" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="700" fill="#3be4dc">2</text>
+<text x="184" y="96" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="16" font-weight="700" fill="#f2f3f7">Repository</text>
+<text x="184" y="116" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="16" font-weight="700" fill="#f2f3f7">checks</text>
+<text x="184" y="146" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" fill="#b7bbd3">Your tests, sandboxed,</text>
+<text x="184" y="163" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" fill="#b7bbd3">on base and head</text>
+<path d="M306 105h12m-4 -4l4 4l-4 4" fill="none" stroke="#9ea3bd" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="322" y="30" width="132" height="150" rx="12" fill="#10132a" stroke="#5f6699"/>
+<circle cx="346" cy="56" r="13" fill="none" stroke="#3be4dc" stroke-width="2"/><text x="346" y="61" text-anchor="middle" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="700" fill="#3be4dc">3</text>
+<text x="334" y="96" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="16" font-weight="700" fill="#f2f3f7">Preparing</text>
+<text x="334" y="126" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" fill="#b7bbd3">Gets the review and</text>
+<text x="334" y="143" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" fill="#b7bbd3">secret scanner ready</text>
+<path d="M456 105h12m-4 -4l4 4l-4 4" fill="none" stroke="#9ea3bd" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="472" y="30" width="132" height="150" rx="12" fill="#10132a" stroke="#5f6699"/>
+<circle cx="496" cy="56" r="13" fill="none" stroke="#ff5fd2" stroke-width="2"/><text x="496" y="61" text-anchor="middle" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="700" fill="#ff5fd2">4</text>
+<text x="484" y="96" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="16" font-weight="700" fill="#f2f3f7">Finding</text>
+<text x="484" y="116" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="16" font-weight="700" fill="#f2f3f7">problems</text>
+<text x="484" y="146" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" fill="#b7bbd3">A model proposes</text>
+<text x="484" y="163" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" fill="#b7bbd3">problems</text>
+<path d="M606 105h12m-4 -4l4 4l-4 4" fill="none" stroke="#9ea3bd" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="622" y="30" width="132" height="150" rx="12" fill="#10132a" stroke="#5f6699"/>
+<circle cx="646" cy="56" r="13" fill="none" stroke="#ff5fd2" stroke-width="2"/><text x="646" y="61" text-anchor="middle" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="700" fill="#ff5fd2">5</text>
+<text x="634" y="96" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="16" font-weight="700" fill="#f2f3f7">Checking</text>
+<text x="634" y="116" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="16" font-weight="700" fill="#f2f3f7">findings</text>
+<text x="634" y="146" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" fill="#b7bbd3">A second model keeps</text>
+<text x="634" y="163" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" fill="#b7bbd3">or rejects each one</text>
+<path d="M756 105h12m-4 -4l4 4l-4 4" fill="none" stroke="#9ea3bd" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="772" y="30" width="132" height="150" rx="12" fill="#10132a" stroke="#5f6699" stroke-dasharray="6 5"/>
+<circle cx="796" cy="56" r="13" fill="none" stroke="#ff5fd2" stroke-width="2"/><text x="796" y="61" text-anchor="middle" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="700" fill="#ff5fd2">6</text>
+<text x="784" y="96" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="16" font-weight="700" fill="#f2f3f7">Model-written</text>
+<text x="784" y="116" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="16" font-weight="700" fill="#f2f3f7">checks</text>
+<text x="784" y="146" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" fill="#b7bbd3">A test for the top</text>
+<text x="784" y="163" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" fill="#b7bbd3">confirmed findings</text>
+<path d="M906 105h12m-4 -4l4 4l-4 4" fill="none" stroke="#9ea3bd" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="922" y="30" width="132" height="150" rx="12" fill="#10132a" stroke="#5f6699"/>
+<circle cx="946" cy="56" r="13" fill="none" stroke="#3be4dc" stroke-width="2"/><text x="946" y="61" text-anchor="middle" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="700" fill="#3be4dc">7</text>
+<text x="934" y="96" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="16" font-weight="700" fill="#f2f3f7">Finishing</text>
+<text x="934" y="126" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" fill="#b7bbd3">Ranks the findings</text>
+<text x="934" y="143" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" fill="#b7bbd3">and writes the result</text>
+<circle cx="30" cy="214" r="6" fill="none" stroke="#ff5fd2" stroke-width="2"/><text x="44" y="218" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12.5" fill="#b7bbd3">A model works in this stage</text>
+<rect x="250" y="208" width="22" height="12" rx="3" fill="none" stroke="#5f6699" stroke-dasharray="4 3"/><text x="280" y="218" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12.5" fill="#b7bbd3">Runs only when you allow it or ask for it</text>
 </svg>

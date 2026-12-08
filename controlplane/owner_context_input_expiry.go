@@ -9,8 +9,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
 )
 
 // TerminateExpiredOwnerContextInput is a no-output recovery for a complete v5.

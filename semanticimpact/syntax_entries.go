@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // goRouteWords maps the method names that register a route, per router, to

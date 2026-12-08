@@ -8,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/checksandbox"
+	"github.com/georgejieh/da-yu/internal/checksandbox"
 )
 
 func writeTree(t *testing.T, files map[string]string) string {

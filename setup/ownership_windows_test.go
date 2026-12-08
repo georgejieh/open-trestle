@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/ownersonly/ownersonlytest"
+	"github.com/georgejieh/da-yu/internal/ownersonly/ownersonlytest"
 )
 
 func TestWindowsStateFilesAreOwnerOnlyBelowAReadableParent(t *testing.T) {

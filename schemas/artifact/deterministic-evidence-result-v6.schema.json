@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:artifact:deterministic-evidence-result:v6",
-  "title": "Open Trestle deterministic evidence result v6",
+  "$id": "urn:da-yu:schema:artifact:deterministic-evidence-result:v6",
+  "title": "Da Yu deterministic evidence result v6",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -27,7 +27,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/deterministic-evidence-result"
+      "const": "da-yu/deterministic-evidence-result"
     },
     "schema_version": {
       "const": 6
@@ -338,7 +338,7 @@
       }
     },
     "semantic_impact": {
-      "$ref": "urn:open-trestle:schema:artifact:semantic-impact-profile:v2"
+      "$ref": "urn:da-yu:schema:artifact:semantic-impact-profile:v2"
     },
     "observations": {
       "type": "array",

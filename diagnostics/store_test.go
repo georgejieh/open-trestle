@@ -11,7 +11,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/da-yu/audit"
 )
 
 func diagnosticSetFixture(t *testing.T) Set { t.Helper(); return mustDiagnosticSet(t, "run-a", nil) }

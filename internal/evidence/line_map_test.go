@@ -332,7 +332,7 @@ func TestLineMapIdentityUsesVersionedCanonicalPreimage(t *testing.T) {
 	hunk := mustHunk(t, change, 3, 2, 3, 3)
 	lineMap := mustLineMap(t, change, 8, 9, []Hunk{hunk})
 	preimage := fmt.Sprintf(
-		`{"contract":"open-trestle/line-map","schema_version":1,"file_change_identity":"%s","path":"main.go","base_line_count":8,"head_line_count":9,"hunk_identities":["%s"]}`,
+		`{"contract":"da-yu/line-map","schema_version":1,"file_change_identity":"%s","path":"main.go","base_line_count":8,"head_line_count":9,"hunk_identities":["%s"]}`,
 		change.Identity(), hunk.Identity(),
 	)
 	digest := sha256.Sum256([]byte(preimage))

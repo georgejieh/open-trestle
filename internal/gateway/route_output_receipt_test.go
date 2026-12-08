@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 func TestNewSuccessfulRouteOutputReceiptBindsRequestResponseAndArtifact(t *testing.T) {

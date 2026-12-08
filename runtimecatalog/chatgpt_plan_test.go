@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/adapters/providers/chatgpt"
-	"github.com/georgejieh/open-trestle/adapters/providers/openai"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/runtimeconfig"
+	"github.com/georgejieh/da-yu/adapters/providers/chatgpt"
+	"github.com/georgejieh/da-yu/adapters/providers/openai"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/runtimeconfig"
 )
 
 type planTestTokens struct{}

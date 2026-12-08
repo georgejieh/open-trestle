@@ -8,7 +8,7 @@ import (
 	"runtime"
 	"slices"
 
-	"github.com/georgejieh/open-trestle/internal/checksandbox"
+	"github.com/georgejieh/da-yu/internal/checksandbox"
 )
 
 // toolchain is what a check needs from the host: where its programs are,

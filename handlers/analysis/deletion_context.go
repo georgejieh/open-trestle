@@ -6,12 +6,12 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	changehandler "github.com/georgejieh/open-trestle/handlers/change"
-	"github.com/georgejieh/open-trestle/handlers/source"
-	"github.com/georgejieh/open-trestle/internal/analysiscodec"
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	changehandler "github.com/georgejieh/da-yu/handlers/change"
+	"github.com/georgejieh/da-yu/handlers/source"
+	"github.com/georgejieh/da-yu/internal/analysiscodec"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 const (

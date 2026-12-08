@@ -19,28 +19,28 @@ from package_secret_scanner import (
 
 TARGETS = (("linux", "amd64"), ("windows", "amd64"))
 SUMS_NAME = "SHA256SUMS"
-README = """Open Trestle {version} for {goos}/{goarch}
+README = """Da Yu {version} for {goos}/{goarch}
 
 This archive is an unsigned pre-release. Its SHA-256 in SHA256SUMS shows only
 that a download matches the release; it does not say who built it.
 
-  bin/trestle{exe}       the command-line program
-  bin/trestled{exe}      the local daemon
-  libexec/open-trestle/open-trestle-scan-helper{exe}
+  bin/yu{exe}       the command-line program
+  bin/wenming{exe}      the local daemon
+  libexec/da-yu/da-yu-scan-helper{exe}
                          the secret scan helper; keep it at this path next
                          to bin, or every review is refused
 
 The install scripts in the repository place this folder and put bin on PATH:
-https://github.com/georgejieh/open-trestle/blob/main/docs/install.md
+https://github.com/georgejieh/da-yu/blob/main/docs/install.md
 
-Check the copy with: bin/trestle{exe} build-info
-Then, inside a Git repository: trestle init
+Check the copy with: bin/yu{exe} build-info
+Then, inside a Git repository: yu init
 """
 
 
 def archive_name(version: str, target: tuple[str, str]) -> str:
     suffix = ".zip" if target[0] == "windows" else ".tar.gz"
-    return f"open-trestle-{version}-{target[0]}-{target[1]}{suffix}"
+    return f"da-yu-{version}-{target[0]}-{target[1]}{suffix}"
 
 
 def archive_entries(repository: Path, build: Path, version: str, target: tuple[str, str]) -> list[tuple[str, bytes, int]]:
@@ -48,10 +48,10 @@ def archive_entries(repository: Path, build: Path, version: str, target: tuple[s
     exe = ".exe" if target[0] == "windows" else ""
     top = archive_name(version, target).removesuffix(".zip").removesuffix(".tar.gz")
     files = {
-        f"bin/trestle{exe}": (build / f"bin/trestle{exe}", 0o555),
-        f"bin/trestled{exe}": (build / f"bin/trestled{exe}", 0o555),
-        f"libexec/open-trestle/open-trestle-scan-helper{exe}": (
-            build / f"libexec/open-trestle/open-trestle-scan-helper{exe}", 0o555,
+        f"bin/yu{exe}": (build / f"bin/yu{exe}", 0o555),
+        f"bin/wenming{exe}": (build / f"bin/wenming{exe}", 0o555),
+        f"libexec/da-yu/da-yu-scan-helper{exe}": (
+            build / f"libexec/da-yu/da-yu-scan-helper{exe}", 0o555,
         ),
         "LICENSE": (repository / "LICENSE", 0o444),
         "NOTICE": (repository / "NOTICE", 0o444),
@@ -125,7 +125,7 @@ def build(repository: Path, version: str, output: Path, targets: list[tuple[str,
     output = output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     mtime = int(_run(["git", "show", "-s", "--format=%ct", "HEAD"], cwd=repository).strip())
-    with tempfile.TemporaryDirectory(prefix=".open-trestle-release-", dir=output) as directory:
+    with tempfile.TemporaryDirectory(prefix=".da-yu-release-", dir=output) as directory:
         for target in targets:
             work = Path(directory) / f"{target[0]}-{target[1]}"
             build_development(repository, work, target, version)

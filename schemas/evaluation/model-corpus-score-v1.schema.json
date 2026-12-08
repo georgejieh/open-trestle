@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:evaluation:model-corpus-score:v1",
-  "title": "Open Trestle model-review corpus score v1",
+  "$id": "urn:da-yu:schema:evaluation:model-corpus-score:v1",
+  "title": "Da Yu model-review corpus score v1",
   "description": "Counts and ratios from matching the verified findings of captured model-review runs to the pending fixture-author labels: same path, same side, overlapping lines and a compatible category. Every number is labelled labels_pending_human_review, and the report is never release evidence or a golden. A match is location and category agreement, not proof that the finding states the labelled defect.",
   "type": "object",
   "additionalProperties": false,
@@ -24,7 +24,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/model-corpus-score"
+      "const": "da-yu/model-corpus-score"
     },
     "schema_version": {
       "const": 1
@@ -42,7 +42,7 @@
       "const": "prohibited_pending_human_review"
     },
     "scorer": {
-      "const": "open_trestle_eval.model_score/1"
+      "const": "yugong.model_score/1"
     },
     "corpus_identity": {
       "type": "string",

@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // finishCSharp applies the rules the syntax spells out only in part.

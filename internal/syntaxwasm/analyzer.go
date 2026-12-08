@@ -44,7 +44,7 @@ import (
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // compilerAvailable is compilerSupported; tests replace it to exercise the
@@ -52,7 +52,7 @@ import (
 var compilerAvailable = compilerSupported
 
 // Identity names this analyzer in FileAnalysis.Analyzer.
-const Identity = "open-trestle/syntax/tree-sitter-wasm/v1"
+const Identity = "da-yu/syntax/tree-sitter-wasm/v1"
 
 const (
 	// DefaultMemoryLimitPages caps each instance at 256 MiB of linear

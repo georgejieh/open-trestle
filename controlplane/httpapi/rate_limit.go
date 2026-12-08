@@ -8,7 +8,7 @@ import (
 	"unicode/utf8"
 )
 
-import "github.com/georgejieh/open-trestle/internal/apilimit"
+import "github.com/georgejieh/da-yu/internal/apilimit"
 
 const (
 	maxRateLimit         = 10000

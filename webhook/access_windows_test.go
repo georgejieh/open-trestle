@@ -5,7 +5,7 @@ package webhook
 import (
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/ownersonly/ownersonlytest"
+	"github.com/georgejieh/da-yu/internal/ownersonly/ownersonlytest"
 )
 
 // linkToDirectory makes link a junction to the directory target.

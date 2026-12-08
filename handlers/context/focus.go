@@ -11,14 +11,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/internal/analysiscodec"
-	"github.com/georgejieh/open-trestle/internal/changecodec"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	memorycore "github.com/georgejieh/open-trestle/internal/memory"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/internal/sourceoutput"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/internal/analysiscodec"
+	"github.com/georgejieh/da-yu/internal/changecodec"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	memorycore "github.com/georgejieh/da-yu/internal/memory"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/internal/sourceoutput"
 )
 
 // maximumFocusEvidence bounds the evidence IDs of a focused handler.
@@ -64,7 +64,7 @@ func (f findingFocus) bindIdentity(handler string) string {
 		Handler  string   `json:"handler"`
 		Path     string   `json:"path"`
 		Evidence []string `json:"evidence"`
-	}{"open-trestle/focused-context-assembly-handler", 1, handler, f.path, f.evidence})
+	}{"da-yu/focused-context-assembly-handler", 1, handler, f.path, f.evidence})
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:])
 }

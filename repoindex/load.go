@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // GraphCoverage says how much of a commit a graph covers. Complete is false

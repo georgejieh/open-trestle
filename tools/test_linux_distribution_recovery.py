@@ -114,11 +114,11 @@ def _schema_1_envelope(plan: dict[str, object]) -> bytes:
 class RecoveryIdentityTest(unittest.TestCase):
     def test_generation_identity_is_canonical_and_domain_separated(self):
         files = (
-            runtime.InstalledFile("usr/local/bin/trestle", 0o555, 3, "1" * 64, True),
+            runtime.InstalledFile("usr/local/bin/yu", 0o555, 3, "1" * 64, True),
         )
         core = runtime._generation_core("2" * 64, "3" * 64, "1.0.0", files)
         expected = hashlib.sha256(
-            b"open-trestle-linux-generation-v1\0" + runtime._canonical_json(core)
+            b"da-yu-linux-generation-v1\0" + runtime._canonical_json(core)
         ).hexdigest()
         self.assertEqual(runtime._generation_identity(core), expected)
         self.assertNotEqual(expected, hashlib.sha256(runtime._canonical_json(core)).hexdigest())
@@ -137,7 +137,7 @@ class RecoveryIdentityTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             runtime._parse_transaction_envelope(b"x" * ((1 << 20) + 1))
         unsafe_directories = _synthetic_install_plan("d" * 32)
-        unsafe_directories["created_directories"] = ["etc/open-trestle"]
+        unsafe_directories["created_directories"] = ["etc/da-yu"]
         with self.assertRaises(ValueError):
             runtime._transaction_envelope(unsafe_directories)
 
@@ -256,7 +256,7 @@ class RecoveryStateTest(unittest.TestCase):
             archive, _ = _build(root / "build", b"one", "1.0.0")
             destdir = root / "root"
             destdir.mkdir()
-            operator = destdir / "etc/open-trestle/config.json"
+            operator = destdir / "etc/da-yu/config.json"
             operator.parent.mkdir(parents=True)
             operator.write_text("operator\n")
 
@@ -304,7 +304,7 @@ class RecoveryStateTest(unittest.TestCase):
             root = Path(directory)
             archive, _ = _build(root / "build", b"one", "1.0.0")
             destdir = root / "root"
-            debris = destdir / ("usr/local/bin/.trestle.open-trestle-old-" + "e" * 32)
+            debris = destdir / ("usr/local/bin/.yu.da-yu-old-" + "e" * 32)
             debris.parent.mkdir(parents=True)
             debris.write_bytes(b"operator")
             before = debris.read_bytes()
@@ -317,7 +317,7 @@ class RecoveryStateTest(unittest.TestCase):
         for fault in ("digest", "symlink", "unexpected"):
             with self.subTest(fault=fault), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
-                parent = root / "usr/local/share/open-trestle/distribution"
+                parent = root / "usr/local/share/da-yu/distribution"
                 parent.mkdir(parents=True)
                 transaction = "c" * 32
                 body = b"expected\n"
@@ -325,7 +325,7 @@ class RecoveryStateTest(unittest.TestCase):
                 entry = plan["paths"][1]
                 runtime._start_transaction(root, plan)
                 if fault == "unexpected":
-                    target = parent / ".operator.open-trestle-unknown"
+                    target = parent / ".operator.da-yu-unknown"
                     target.write_bytes(b"keep")
                 else:
                     target = root / entry["staged"]
@@ -417,8 +417,8 @@ class CrashMatrixTest(unittest.TestCase):
     )
 
     @unittest.skipUnless(
-        os.environ.get("OPEN_TRESTLE_RUN_CRASH_MATRIX") == "1",
-        "set OPEN_TRESTLE_RUN_CRASH_MATRIX=1 for SIGKILL coverage",
+        os.environ.get("DA_YU_RUN_CRASH_MATRIX") == "1",
+        "set DA_YU_RUN_CRASH_MATRIX=1 for SIGKILL coverage",
     )
     def test_sigkill_after_every_fsync_and_rename_for_lifecycle_and_recovery(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -497,7 +497,7 @@ class CrashMatrixTest(unittest.TestCase):
                             slot_parent = recovery_template / PurePosixPath(runtime.PREVIOUS_ARCHIVE_PATH).parent
                             quarantined = sorted(
                                 path.name for path in slot_parent.iterdir()
-                                if path.name.startswith(".previous") and ".open-trestle-old-" in path.name
+                                if path.name.startswith(".previous") and ".da-yu-old-" in path.name
                             )
                             self.assertEqual(len(quarantined), 4, quarantined)
                         discovery = root / f"{action}-{state_name}-recovery-discovery"
@@ -559,9 +559,9 @@ class CrashMatrixTest(unittest.TestCase):
     def _prepare(self, destdir: Path, setup: tuple[tuple[str, str], ...], archives: dict[str, Path]) -> None:
         destdir.mkdir()
         for relative in (
-            "etc/open-trestle/config.json",
-            "var/lib/open-trestle/state",
-            "usr/local/share/open-trestle/operator-note",
+            "etc/da-yu/config.json",
+            "var/lib/da-yu/state",
+            "usr/local/share/da-yu/operator-note",
         ):
             path = destdir / relative
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -586,9 +586,9 @@ class CrashMatrixTest(unittest.TestCase):
         for name in expected.absent:
             self.assertNotIn(hashlib.sha256(archives[name].read_bytes()).hexdigest(), present, name)
         for relative in (
-            "etc/open-trestle/config.json",
-            "var/lib/open-trestle/state",
-            "usr/local/share/open-trestle/operator-note",
+            "etc/da-yu/config.json",
+            "var/lib/da-yu/state",
+            "usr/local/share/da-yu/operator-note",
         ):
             self.assertEqual((destdir / relative).read_text(), "operator\n")
 
@@ -596,7 +596,7 @@ class CrashMatrixTest(unittest.TestCase):
         self.assertIsNone(runtime._active_transaction(destdir))
         leftovers = [
             path for path in destdir.rglob("*")
-            if ".open-trestle-" in path.name
+            if ".da-yu-" in path.name
         ]
         self.assertEqual(leftovers, [])
 

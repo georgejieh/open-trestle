@@ -2,10 +2,10 @@ package client
 
 import (
 	"context"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/controlplane/httpapi"
-	"github.com/georgejieh/open-trestle/diagnostics"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/controlplane/httpapi"
+	"github.com/georgejieh/da-yu/diagnostics"
 	"net/http/httptest"
 	"strings"
 	"testing"

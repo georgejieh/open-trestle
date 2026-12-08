@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:webhook:response:v1",
-  "title": "Open Trestle webhook response v1",
+  "$id": "urn:da-yu:schema:webhook:response:v1",
+  "title": "Da Yu webhook response v1",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -10,7 +10,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/webhook-response"
+      "const": "da-yu/webhook-response"
     },
     "schema_version": {
       "const": 1

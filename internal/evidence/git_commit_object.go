@@ -68,7 +68,7 @@ func VerifyGitCommitObject(revision RevisionIdentity, content []byte) (GitCommit
 		ContentSizeBytes int               `json:"content_size_bytes"`
 		FramingVersion   string            `json:"framing_version"`
 	}{
-		Contract:         "open-trestle/git-commit-object-verification",
+		Contract:         "da-yu/git-commit-object-verification",
 		SchemaVersion:    1,
 		RevisionIdentity: canonicalRevision.Identity(),
 		ObjectType:       "commit",

@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/schemacheck"
+	"github.com/georgejieh/da-yu/internal/schemacheck"
 )
 
 func severityVerdictDocument(version int, outcome, severity, extra string) string {
@@ -46,7 +46,7 @@ func TestVersion3VerdictCarriesTheCheckersLevel(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := schemas.Validate("urn:open-trestle:schema:artifact:verification-batch:v1", encoded); err != nil {
+			if err := schemas.Validate("urn:da-yu:schema:artifact:verification-batch:v1", encoded); err != nil {
 				t.Fatalf("the stored batch schema refuses a reason: %v", err)
 			}
 			decoded, err := ParseEncodedVerificationBatch(encoded)
@@ -99,7 +99,7 @@ func TestVersion1VerdictHasNoSeverityReason(t *testing.T) {
 		RationaleDigest string           `json:"rationale_digest"`
 		RationaleBytes  int              `json:"rationale_bytes"`
 		Evidence        []evidenceRecord `json:"evidence"`
-	}{"open-trestle/verification-result", 1, result.responseIdentity, result.snapshotIdentity, result.candidateIdentity, result.outcome.String(), string(result.finalSeverity), hex.EncodeToString(rationale[:]), len(result.rationale), evidence})
+	}{"da-yu/verification-result", 1, result.responseIdentity, result.snapshotIdentity, result.candidateIdentity, result.outcome.String(), string(result.finalSeverity), hex.EncodeToString(rationale[:]), len(result.rationale), evidence})
 	if err != nil {
 		t.Fatal(err)
 	}

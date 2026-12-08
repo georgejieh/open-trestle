@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/schemacheck"
+	"github.com/georgejieh/da-yu/internal/schemacheck"
 )
 
 // modelTaskLease succeeds every task before key and claims key at at.

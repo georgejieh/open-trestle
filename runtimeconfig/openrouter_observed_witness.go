@@ -8,8 +8,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 // OpenRouterZDRChatV2Profile is the OpenRouter Chat contract whose privacy
@@ -240,7 +240,7 @@ func (o openRouterObservation) structuredOutputs(slugs []string) bool {
 }
 
 func (w openRouterObservedWitness) valid() bool {
-	if w.Contract != "open-trestle/openrouter-privacy-witness" || w.SchemaVersion != openRouterObservedWitnessVersion || w.Endpoint != "https://openrouter.ai/api/v1" || w.RequestProfile != OpenRouterZDRChatV2Profile || w.Protocol != "openai_chat_completions" || w.CredentialMode != "bearer" || !nonzeroDigest(w.CredentialReferenceIdentity) || w.ZeroDataRetention != "required_per_request" || w.ProviderSlugs == nil || !validOpenRouterSlugList(w.ProviderSlugs) {
+	if w.Contract != "da-yu/openrouter-privacy-witness" || w.SchemaVersion != openRouterObservedWitnessVersion || w.Endpoint != "https://openrouter.ai/api/v1" || w.RequestProfile != OpenRouterZDRChatV2Profile || w.Protocol != "openai_chat_completions" || w.CredentialMode != "bearer" || !nonzeroDigest(w.CredentialReferenceIdentity) || w.ZeroDataRetention != "required_per_request" || w.ProviderSlugs == nil || !validOpenRouterSlugList(w.ProviderSlugs) {
 		return false
 	}
 	if _, err := audit.NewReviewScope(w.TenantID, w.RepositoryID, "profile-validation"); err != nil {

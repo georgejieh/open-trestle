@@ -10,7 +10,7 @@ from collections.abc import Sequence
 
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--trestle", required=True, type=Path, help="Installed product executable")
+    parser.add_argument("--yu", required=True, type=Path, help="Installed product executable")
     commands = parser.add_subparsers(dest="command", required=True)
     for name in ("refresh", "apply"):
         command = commands.add_parser(name)
@@ -23,7 +23,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             command.add_argument("--expected-proposal", required=True)
             command.add_argument("--expected-current", required=True)
     args = parser.parse_args(argv)
-    executable = str(args.trestle.absolute())
+    executable = str(args.yu.absolute())
     command = [executable, "config", "models", args.command,
                "--sources", args.sources, "--current", args.current, "--proposal", args.proposal]
     if args.command == "refresh":

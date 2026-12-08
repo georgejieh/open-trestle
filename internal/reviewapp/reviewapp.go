@@ -1,6 +1,6 @@
 // Package reviewapp holds what the terminal app and the local web UI share:
 // the events of a running review, the run that collects them, and a
-// finished review as a person reads it. The trestle command implements the
+// finished review as a person reads it. The yu command implements the
 // operations; this package has no terminal, network or file access.
 package reviewapp
 
@@ -122,7 +122,7 @@ func (r *Run) Cancel() {
 	}
 }
 
-// Result is how a review ended. Code is the exit code `trestle review`
+// Result is how a review ended. Code is the exit code `yu review`
 // would return. Problem is set when no review started, for example without
 // a setup, with Hint naming the command that fixes it. Review is set when a
 // review ran.
@@ -249,11 +249,11 @@ type Discussion struct {
 	Turns     []DiscussionTurn `json:"turns"`
 }
 
-// DiscussionResult is how a turn ended. Code is the exit code `trestle
+// DiscussionResult is how a turn ended. Code is the exit code `yu
 // discuss` returns. Problem and Hint say why no answer came, as Result's do.
 // Turn is the turn when the checker answered, and Discussion the finding's
 // whole conversation once the turn was kept. When the checker answered but
-// the turn could not be kept, Code is 1 and Problem is set beside Turn. Notices are the lines `trestle
+// the turn could not be kept, Code is 1 and Problem is set beside Turn. Notices are the lines `yu
 // discuss` prints on standard error, such as a spending warning.
 type DiscussionResult struct {
 	Code       int             `json:"code"`
@@ -413,9 +413,9 @@ const (
 )
 
 // ReviewRequest is what a front end asks for. Kind is the kind of review,
-// or empty to choose it as `trestle review` does without a kind flag. Base
+// or empty to choose it as `yu review` does without a kind flag. Base
 // and Head are set only for KindCommits, where Head defaults to HEAD.
-// Checks is "run" or "skip", or empty for the answer saved with `trestle
+// Checks is "run" or "skip", or empty for the answer saved with `yu
 // checks`. Note is the reviewer's note for both models: at most 4 KiB of
 // text after trimming, or empty for none.
 type ReviewRequest struct {
@@ -436,13 +436,13 @@ type Row struct {
 	Next  []string `json:"next,omitempty"`
 }
 
-// Section is a titled group of rows, as `trestle doctor` prints them.
+// Section is a titled group of rows, as `yu doctor` prints them.
 type Section struct {
 	Title string `json:"title"`
 	Rows  []Row  `json:"rows"`
 }
 
-// KeySpending is the recorded spending of one API key, as `trestle usage`
+// KeySpending is the recorded spending of one API key, as `yu usage`
 // reports it: Spent of Limit (empty when none is set) in the Period, "week",
 // "month" or "year", that contains now. Both are amounts in dollars, such as
 // "$3.94". Label names the key's variable and its provider, never the key.
@@ -478,7 +478,7 @@ type KindChoice struct {
 	Reason    string `json:"reason,omitempty"`
 }
 
-// ReviewChoice is what a review would cover. Auto is the kind `trestle
+// ReviewChoice is what a review would cover. Auto is the kind `yu
 // review` chooses without a kind flag, with the Summary and Reason it
 // prints, or empty when no review can run, with Problem saying why. Kinds
 // are the kinds a front end offers, in order.
@@ -492,7 +492,7 @@ type ReviewChoice struct {
 
 // Home is what a front end shows first for a repository: its name, whether
 // it has a usable setup, the change a review would cover, the status rows
-// of `trestle status`, the spending of the setup's keys, and the review
+// of `yu status`, the spending of the setup's keys, and the review
 // history. Spending is empty for a setup without keys that cost money, and
 // Choice is nil outside a Git checkout.
 type Home struct {

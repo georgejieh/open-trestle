@@ -3,8 +3,8 @@ package localreview
 import (
 	"slices"
 
-	"github.com/georgejieh/open-trestle/diagnostics"
-	"github.com/georgejieh/open-trestle/semanticimpact"
+	"github.com/georgejieh/da-yu/diagnostics"
+	"github.com/georgejieh/da-yu/semanticimpact"
 )
 
 // The deterministic judgement of a completed review: after independent

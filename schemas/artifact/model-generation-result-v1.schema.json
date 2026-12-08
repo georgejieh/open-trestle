@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:artifact:model-generation-result:v1",
-  "title": "Open Trestle model generation result v1",
+  "$id": "urn:da-yu:schema:artifact:model-generation-result:v1",
+  "title": "Da Yu model generation result v1",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -18,7 +18,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/model-generation-result"
+      "const": "da-yu/model-generation-result"
     },
     "schema_version": {
       "const": 1
@@ -69,18 +69,18 @@
       "description": "The admitted candidates, recorded as candidate-batch v1, v2 (categorized) or v3 (uncategorized, recording removed base lines).",
       "oneOf": [
         {
-          "$ref": "urn:open-trestle:schema:artifact:candidate-batch:v1"
+          "$ref": "urn:da-yu:schema:artifact:candidate-batch:v1"
         },
         {
-          "$ref": "urn:open-trestle:schema:artifact:candidate-batch:v2"
+          "$ref": "urn:da-yu:schema:artifact:candidate-batch:v2"
         },
         {
-          "$ref": "urn:open-trestle:schema:artifact:candidate-batch:v3"
+          "$ref": "urn:da-yu:schema:artifact:candidate-batch:v3"
         }
       ]
     },
     "route_execution": {
-      "$ref": "urn:open-trestle:schema:artifact:route-execution-record:v1"
+      "$ref": "urn:da-yu:schema:artifact:route-execution-record:v1"
     }
   }
 }

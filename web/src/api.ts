@@ -191,7 +191,7 @@ export function invalidResponse(): never {
 function parseAPIError(value: Record<string, unknown>): never {
   if (
     !exact(value, ["contract", "schema_version", "request_id", "error"]) ||
-    value.contract !== "open-trestle/api-response" ||
+    value.contract !== "da-yu/api-response" ||
     value.schema_version !== 1 ||
     !nonemptyString(value.request_id, 128) ||
     !record(value.error) ||
@@ -319,7 +319,7 @@ function parseRun(value: unknown): RunReceipt {
   if (
     !record(value) ||
     !exact(value, keys) ||
-    value.contract !== "open-trestle/review-run-receipt" ||
+    value.contract !== "da-yu/review-run-receipt" ||
     ![1, 2, 3].includes(value.schema_version as number) ||
     !validDigest(value.identity) ||
     !validDigest(value.plan_identity) ||
@@ -365,7 +365,7 @@ export function parseRunEnvelope(value: unknown, scope?: Scope): RunReceipt {
   if ("error" in value) parseAPIError(value);
   if (
     !exact(value, ["contract", "schema_version", "request_id", "run"]) ||
-    value.contract !== "open-trestle/api-response" ||
+    value.contract !== "da-yu/api-response" ||
     value.schema_version !== 1 ||
     !nonemptyString(value.request_id, 128)
   ) {
@@ -399,7 +399,7 @@ export function parseRunProgressEnvelope(
       "run",
       "progress",
     ]) ||
-    value.contract !== "open-trestle/run-progress-response" ||
+    value.contract !== "da-yu/run-progress-response" ||
     value.schema_version !== 1 ||
     !nonemptyString(value.request_id, 128) ||
     !record(value.progress)
@@ -407,7 +407,7 @@ export function parseRunProgressEnvelope(
     invalidResponse();
   const run = parseRunEnvelope(
     {
-      contract: "open-trestle/api-response",
+      contract: "da-yu/api-response",
       schema_version: 1,
       request_id: value.request_id,
       run: value.run,
@@ -705,7 +705,7 @@ function validDiagnosticSetCommon(
   scope: Scope,
 ): boolean {
   return (
-    value.contract === "open-trestle/review-diagnostic-set" &&
+    value.contract === "da-yu/review-diagnostic-set" &&
     validDigest(value.identity) &&
     value.tenant_id === scope.tenant &&
     value.repository_id === scope.repository &&
@@ -729,7 +729,7 @@ export function parseDiagnosticEnvelope(
       "request_id",
       "diagnostics",
     ]) ||
-    value.contract !== "open-trestle/api-response" ||
+    value.contract !== "da-yu/api-response" ||
     value.schema_version !== 1 ||
     !nonemptyString(value.request_id, 128) ||
     !record(value.diagnostics)
@@ -759,7 +759,7 @@ export function parseDiagnosticEnvelope(
       /^[0-9a-f]{40}$|^[0-9a-f]{64}$/.test(d.head_revision);
     if (
       !exact(d, keys) ||
-      d.contract !== "open-trestle/review-diagnostic-set" ||
+      d.contract !== "da-yu/review-diagnostic-set" ||
       !validDigest(d.identity) ||
       d.tenant_id !== scope.tenant ||
       d.repository_id !== scope.repository ||
@@ -790,7 +790,7 @@ export function parseDiagnosticEnvelope(
     const parsePart = (part: unknown, ...versions: number[]) => {
       const parsed = parseDiagnosticEnvelope(
         {
-          contract: "open-trestle/api-response",
+          contract: "da-yu/api-response",
           schema_version: 1,
           request_id: value.request_id,
           diagnostics: part,
@@ -892,7 +892,7 @@ export function parseDiagnosticEnvelope(
           : [...baseKeys, "coverage", "source_coverage", "findings"];
   if (
     !exact(d, keys) ||
-    d.contract !== "open-trestle/review-diagnostic-set" ||
+    d.contract !== "da-yu/review-diagnostic-set" ||
     (d.schema_version !== 1 &&
       d.schema_version !== 2 &&
       d.schema_version !== 3 &&
@@ -1067,7 +1067,7 @@ export async function parseRuntimeStatusEnvelope(
   if ("error" in value) parseAPIError(value);
   if (
     !exact(value, ["contract", "schema_version", "request_id", "status"]) ||
-    value.contract !== "open-trestle/runtime-status-response" ||
+    value.contract !== "da-yu/runtime-status-response" ||
     value.schema_version !== 1 ||
     !nonemptyString(value.request_id, 128) ||
     !record(value.status)
@@ -1087,7 +1087,7 @@ export async function parseRuntimeStatusEnvelope(
       "configuration",
       "components",
     ]) ||
-    status.contract !== "open-trestle/runtime-status" ||
+    status.contract !== "da-yu/runtime-status" ||
     status.schema_version !== 1 ||
     !validDigest(status.identity) ||
     !validDigest(status.configuration_identity) ||
@@ -1477,7 +1477,7 @@ export function parseDeliveryRefusalEnvelope(
   if ("error" in value) parseAPIError(value);
   if (
     !exact(value, ["contract", "schema_version", "request_id", "refusal"]) ||
-    value.contract !== "open-trestle/delivery-refusal-response" ||
+    value.contract !== "da-yu/delivery-refusal-response" ||
     value.schema_version !== 1 ||
     !nonemptyString(value.request_id, 128)
   )
@@ -1498,7 +1498,7 @@ export function parseDeliveryRefusalEnvelope(
       "reason",
       "refused_at_milliseconds",
     ]) ||
-    refusal.contract !== "open-trestle/webhook-delivery-refusal" ||
+    refusal.contract !== "da-yu/webhook-delivery-refusal" ||
     refusal.schema_version !== 1 ||
     !validDigest(refusal.identity) ||
     refusal.tenant_id !== scope.tenant ||

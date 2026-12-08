@@ -50,7 +50,7 @@ export const canonicalRuntimeConfiguration = (
 
 export const runtimeConfigurationIdentity = (
   configuration: RuntimeConfigurationWire,
-) => runtimeSHA256("open-trestle/runtime-configuration/v1", configuration);
+) => runtimeSHA256("da-yu/runtime-configuration/v1", configuration);
 
 export const runtimeStatusIdentity = (value: {
   configuration_identity: string;
@@ -61,8 +61,8 @@ export const runtimeStatusIdentity = (value: {
   configuration: RuntimeConfigurationWire;
   components: RuntimeComponentWire[];
 }) =>
-  runtimeSHA256("open-trestle/runtime-status/v1", {
-    contract: "open-trestle/runtime-status",
+  runtimeSHA256("da-yu/runtime-status/v1", {
+    contract: "da-yu/runtime-status",
     schema_version: 1,
     identity: "",
     configuration_identity: value.configuration_identity,

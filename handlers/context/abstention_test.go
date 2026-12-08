@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 func TestContextAbstentionOmissionBounds(t *testing.T) {

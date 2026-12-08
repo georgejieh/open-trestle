@@ -17,7 +17,7 @@ import {
 
 const digest = "a".repeat(64);
 const run = {
-  contract: "open-trestle/review-run-receipt",
+  contract: "da-yu/review-run-receipt",
   schema_version: 1,
   identity: digest,
   plan_identity: digest,
@@ -50,11 +50,11 @@ const run = {
 };
 
 const runtimeStatus = {
-  contract: "open-trestle/runtime-status",
+  contract: "da-yu/runtime-status",
   schema_version: 1,
-  identity: "5d7b86d0e18ba6c26c49d349221b99e41f0dc78994cd36477b12b6f11aab64fd",
+  identity: "bc22b9e265bf7e1ec2f93925fe051f837038af59e262d050ad78c9a1aebceb82",
   configuration_identity:
-    "d625957a083abd5743f09c5ee719c15afc19b2615c144644b8394bf5b85d3256",
+    "ce90bb8d2e73c3aaff84862a095f0731cbbca85921afb517991650a553284b02",
   tenant_id: "tenant-a",
   repository_id: "repo-a",
   observed_at: "2026-09-03T12:00:00Z",
@@ -82,7 +82,7 @@ describe("API client", () => {
   it("accepts an exact scoped run envelope", () => {
     expect(
       parseRunEnvelope({
-        contract: "open-trestle/api-response",
+        contract: "da-yu/api-response",
         schema_version: 1,
         request_id: "request-a",
         run,
@@ -92,7 +92,7 @@ describe("API client", () => {
   it("rejects unknown and cross-scoped response fields", () => {
     expect(() =>
       parseRunEnvelope({
-        contract: "open-trestle/api-response",
+        contract: "da-yu/api-response",
         schema_version: 1,
         request_id: "request-a",
         run: { ...run, extra: true },
@@ -101,7 +101,7 @@ describe("API client", () => {
     expect(() =>
       parseRunEnvelope(
         {
-          contract: "open-trestle/api-response",
+          contract: "da-yu/api-response",
           schema_version: 1,
           request_id: "request-a",
           run: { ...run, tenant_id: "tenant-b" },
@@ -112,7 +112,7 @@ describe("API client", () => {
   });
   it("accepts recorded failure reasons and context abstentions by receipt version", () => {
     const envelope = (value: unknown) => ({
-      contract: "open-trestle/api-response",
+      contract: "da-yu/api-response",
       schema_version: 1,
       request_id: "request-a",
       run: value,
@@ -175,7 +175,7 @@ describe("API client", () => {
   });
   it("accepts a provider refusal reason only on a model task with its failure", () => {
     const envelope = (value: unknown) => ({
-      contract: "open-trestle/api-response",
+      contract: "da-yu/api-response",
       schema_version: 1,
       request_id: "request-a",
       run: value,
@@ -244,7 +244,7 @@ describe("API client", () => {
       run: `webhook-${key}`,
     };
     const refusal = {
-      contract: "open-trestle/webhook-delivery-refusal",
+      contract: "da-yu/webhook-delivery-refusal",
       schema_version: 1,
       identity: digest,
       tenant_id: "tenant-a",
@@ -257,7 +257,7 @@ describe("API client", () => {
       refused_at_milliseconds: 2000,
     };
     const envelope = (value: unknown) => ({
-      contract: "open-trestle/delivery-refusal-response",
+      contract: "da-yu/delivery-refusal-response",
       schema_version: 1,
       request_id: "request-a",
       refusal: value,
@@ -279,7 +279,7 @@ describe("API client", () => {
   });
   it("accepts a context route refusal with its counts only on context assembly", () => {
     const envelope = (value: unknown) => ({
-      contract: "open-trestle/api-response",
+      contract: "da-yu/api-response",
       schema_version: 1,
       request_id: "request-a",
       run: value,
@@ -359,7 +359,7 @@ describe("API client", () => {
   it("rejects duplicate durable task identities", () => {
     expect(() =>
       parseRunEnvelope({
-        contract: "open-trestle/api-response",
+        contract: "da-yu/api-response",
         schema_version: 1,
         request_id: "request-a",
         run: { ...run, tasks: [run.tasks[0], run.tasks[0]] },
@@ -380,7 +380,7 @@ describe("API client", () => {
       evidence_ids: ["evidence"],
     };
     const diagnostics = {
-      contract: "open-trestle/review-diagnostic-set",
+      contract: "da-yu/review-diagnostic-set",
       schema_version: 2,
       identity: "f".repeat(64),
       tenant_id: "tenant-a",
@@ -398,7 +398,7 @@ describe("API client", () => {
       findings: [diagnostic],
     };
     const envelope = {
-      contract: "open-trestle/api-response",
+      contract: "da-yu/api-response",
       schema_version: 1,
       request_id: "request-a",
       diagnostics,
@@ -428,7 +428,7 @@ describe("API client", () => {
 
   it("parses diagnostic v3 source coverage and rejects impossible accounting", () => {
     const diagnostics = {
-      contract: "open-trestle/review-diagnostic-set",
+      contract: "da-yu/review-diagnostic-set",
       schema_version: 3,
       identity: "f".repeat(64),
       tenant_id: "tenant-a",
@@ -452,7 +452,7 @@ describe("API client", () => {
       findings: [],
     };
     const envelope = {
-      contract: "open-trestle/api-response",
+      contract: "da-yu/api-response",
       schema_version: 1,
       request_id: "request-a",
       diagnostics,
@@ -514,7 +514,7 @@ describe("API client", () => {
 
   it("parses diagnostic v4 omission reasons and rejects noncanonical summaries", () => {
     const diagnostics = {
-      contract: "open-trestle/review-diagnostic-set",
+      contract: "da-yu/review-diagnostic-set",
       schema_version: 4,
       identity: "f".repeat(64),
       tenant_id: "tenant-a",
@@ -542,7 +542,7 @@ describe("API client", () => {
       findings: [],
     };
     const envelope = {
-      contract: "open-trestle/api-response",
+      contract: "da-yu/api-response",
       schema_version: 1,
       request_id: "request-a",
       diagnostics,
@@ -578,7 +578,7 @@ describe("API client", () => {
 
   it("parses diagnostic v5 deterministic checks and rejects impossible state", () => {
     const diagnostics = {
-      contract: "open-trestle/review-diagnostic-set",
+      contract: "da-yu/review-diagnostic-set",
       schema_version: 5,
       identity: "f".repeat(64),
       tenant_id: "tenant-a",
@@ -619,7 +619,7 @@ describe("API client", () => {
       findings: [],
     };
     const envelope = {
-      contract: "open-trestle/api-response",
+      contract: "da-yu/api-response",
       schema_version: 1,
       request_id: "request-a",
       diagnostics,
@@ -663,7 +663,7 @@ describe("API client", () => {
       evidence_ids: ["d".repeat(64)],
     };
     const diagnostics = {
-      contract: "open-trestle/review-diagnostic-set",
+      contract: "da-yu/review-diagnostic-set",
       schema_version: 8,
       identity: "f".repeat(64),
       tenant_id: "tenant-a",
@@ -704,7 +704,7 @@ describe("API client", () => {
       findings: [finding],
     };
     const envelope = {
-      contract: "open-trestle/api-response",
+      contract: "da-yu/api-response",
       schema_version: 1,
       request_id: "request-a",
       diagnostics,
@@ -813,7 +813,7 @@ describe("API client", () => {
       async () =>
         new Response(
           JSON.stringify({
-            contract: "open-trestle/api-response",
+            contract: "da-yu/api-response",
             schema_version: 1,
             request_id: "request-a",
             run,
@@ -840,7 +840,7 @@ describe("API client", () => {
 
   it("allows bounded API framing beyond a one MiB payload", async () => {
     const envelope = JSON.stringify({
-      contract: "open-trestle/api-response",
+      contract: "da-yu/api-response",
       schema_version: 1,
       request_id: "request-a",
       run,
@@ -886,7 +886,7 @@ describe("API client", () => {
   });
   it("rejects forged Runtime configuration and status identities", async () => {
     const envelope = {
-      contract: "open-trestle/runtime-status-response",
+      contract: "da-yu/runtime-status-response",
       schema_version: 1,
       request_id: "request-forged",
       status: {
@@ -905,7 +905,7 @@ describe("API client", () => {
 
   it("accepts exact scoped runtime status and rejects cross-scope metadata", async () => {
     const envelope = {
-      contract: "open-trestle/runtime-status-response",
+      contract: "da-yu/runtime-status-response",
       schema_version: 1,
       request_id: "request-a",
       status: runtimeStatus,
@@ -955,7 +955,7 @@ describe("API client", () => {
     };
     const parsed = await parseRuntimeStatusEnvelope(
       {
-        contract: "open-trestle/runtime-status-response",
+        contract: "da-yu/runtime-status-response",
         schema_version: 1,
         request_id: "request-disabled",
         status,
@@ -994,7 +994,7 @@ describe("API client", () => {
     const configuration_identity =
       await runtimeConfigurationIdentity(configuration);
     const signed = {
-      contract: "open-trestle/runtime-status",
+      contract: "da-yu/runtime-status",
       schema_version: 1,
       identity: await runtimeStatusIdentity({
         configuration_identity,
@@ -1019,7 +1019,7 @@ describe("API client", () => {
     ) =>
       parseRuntimeStatusEnvelope(
         {
-          contract: "open-trestle/runtime-status-response",
+          contract: "da-yu/runtime-status-response",
           schema_version: 1,
           request_id: "hostile",
           status,
@@ -1093,7 +1093,7 @@ describe("API client", () => {
 
   it("rejects impossible runtime state and normalized calendar dates", async () => {
     const envelope = (status: unknown) => ({
-      contract: "open-trestle/runtime-status-response",
+      contract: "da-yu/runtime-status-response",
       schema_version: 1,
       request_id: "request-a",
       status,
@@ -1137,7 +1137,7 @@ describe("API client", () => {
       async (_input: string, _init: RequestInit) =>
         new Response(
           JSON.stringify({
-            contract: "open-trestle/runtime-status-response",
+            contract: "da-yu/runtime-status-response",
             schema_version: 1,
             request_id: "request-a",
             status: runtimeStatus,
@@ -1156,7 +1156,7 @@ describe("API client", () => {
   });
 
   it("rejects duplicate response keys and malformed JSON media types", async () => {
-    const duplicate = `{"contract":"open-trestle/api-response","contract":"open-trestle/api-response","schema_version":1,"request_id":"request-a","run":${JSON.stringify(run)}}`;
+    const duplicate = `{"contract":"da-yu/api-response","contract":"da-yu/api-response","schema_version":1,"request_id":"request-a","run":${JSON.stringify(run)}}`;
     const duplicateFetcher = vi.fn(
       async () =>
         new Response(duplicate, {
@@ -1175,7 +1175,7 @@ describe("API client", () => {
       async () =>
         new Response(
           JSON.stringify({
-            contract: "open-trestle/api-response",
+            contract: "da-yu/api-response",
             schema_version: 1,
             request_id: "request-a",
             run,
@@ -1197,7 +1197,7 @@ describe("API client", () => {
 
   it("rejects escaped and nested duplicate response members", async () => {
     const scope = { tenant: "tenant-a", repository: "repo-a", run: "run-a" };
-    const escaped = String.raw`{"contract":"open-trestle/api-response","schema_version":1,"schema_version":1,"request_id":"request-a","run":${JSON.stringify(run)}}`;
+    const escaped = String.raw`{"contract":"da-yu/api-response","schema_version":1,"schema_version":1,"request_id":"request-a","run":${JSON.stringify(run)}}`;
     const fetcher = vi.fn(
       async () =>
         new Response(escaped, {
@@ -1208,7 +1208,7 @@ describe("API client", () => {
     await expect(fetchRun(scope, "x".repeat(32), fetcher)).rejects.toThrow(
       ApiError,
     );
-    const nested = `{"contract":"open-trestle/api-response","schema_version":1,"request_id":"request-a","run":{"x":1,"x":1}}`;
+    const nested = `{"contract":"da-yu/api-response","schema_version":1,"request_id":"request-a","run":{"x":1,"x":1}}`;
     const nestedFetcher = vi.fn(
       async () =>
         new Response(nested, {
@@ -1252,11 +1252,11 @@ describe("API client", () => {
       evidence_ids: [digest("2")],
     };
     const envelope = {
-      contract: "open-trestle/api-response",
+      contract: "da-yu/api-response",
       schema_version: 1,
       request_id: "request-v6",
       diagnostics: {
-        contract: "open-trestle/review-diagnostic-set",
+        contract: "da-yu/review-diagnostic-set",
         schema_version: 6,
         identity: digest("3"),
         tenant_id: "tenant-a",
@@ -1328,7 +1328,7 @@ describe("API client", () => {
     const hex = (char: string) => char.repeat(64);
     const scope = { tenant: "tenant-a", repository: "repo-a", run: "run-a" };
     const root = {
-      contract: "open-trestle/review-diagnostic-set",
+      contract: "da-yu/review-diagnostic-set",
       schema_version: 7,
       identity: hex("1"),
       tenant_id: scope.tenant,
@@ -1411,7 +1411,7 @@ describe("API client", () => {
       ],
     };
     const envelope = (diagnostics: unknown) => ({
-      contract: "open-trestle/api-response",
+      contract: "da-yu/api-response",
       schema_version: 1,
       request_id: "request-v7",
       diagnostics,

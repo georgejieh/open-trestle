@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // Analyze implements syntaxanalysis.Analyzer. Every analysis failure is a

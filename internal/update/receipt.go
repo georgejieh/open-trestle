@@ -11,35 +11,35 @@ import (
 	"io/fs"
 	"os"
 
-	"github.com/georgejieh/open-trestle/internal/fileauthority"
+	"github.com/georgejieh/da-yu/internal/fileauthority"
 )
 
 const (
 	// ReceiptPath is the packaged install's receipt, which the lifecycle
 	// writes root-owned and mode 0444 on every install, upgrade and version
 	// rollback.
-	ReceiptPath     = "/usr/local/share/open-trestle/distribution/receipt.json"
+	ReceiptPath     = "/usr/local/share/da-yu/distribution/receipt.json"
 	maxReceiptBytes = 1 << 20
 )
 
 var (
 	// ErrNotInstalled is a machine without the packaged install's receipt.
-	ErrNotInstalled = errors.New("Open Trestle is not installed as a package on this machine")
+	ErrNotInstalled = errors.New("Da Yu is not installed as a package on this machine")
 	// ErrReceiptUnusable is a receipt that exists but cannot be trusted or
 	// read.
 	ErrReceiptUnusable = errors.New("the package receipt cannot be used")
 )
 
-// TrestlePath is where the packaged install puts trestle.
-const TrestlePath = "/usr/local/bin/trestle"
+// YuPath is where the packaged install puts yu.
+const YuPath = "/usr/local/bin/yu"
 
 // Installed is what the receipt says is installed.
 type Installed struct {
 	Version       Version
 	ArchiveSHA256 string
-	// Trestle is the receipt's SHA-256 and size of TrestlePath, or a zero
+	// Yu is the receipt's SHA-256 and size of YuPath, or a zero
 	// value when the receipt lists none.
-	Trestle InstalledFile
+	Yu InstalledFile
 }
 
 // InstalledFile is one file the receipt binds.
@@ -105,8 +105,8 @@ func ReadReceipt(path string, owner uint32) (Installed, error) {
 	}
 	installed := Installed{Version: version, ArchiveSHA256: *fields.ArchiveSHA256}
 	for _, file := range fields.Files {
-		if "/"+file.Path == TrestlePath && sha256Pattern.MatchString(file.SHA256) && file.Size > 0 {
-			installed.Trestle = InstalledFile{SHA256: file.SHA256, Size: file.Size}
+		if "/"+file.Path == YuPath && sha256Pattern.MatchString(file.SHA256) && file.Size > 0 {
+			installed.Yu = InstalledFile{SHA256: file.SHA256, Size: file.Size}
 		}
 	}
 	return installed, nil

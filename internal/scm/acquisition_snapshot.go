@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 // RepositoryAcquisitionSnapshotExecution retains exact validated content for artifact persistence.
@@ -155,7 +155,7 @@ func deriveRepositoryAcquisitionSnapshotIdentity(snapshot RepositoryAcquisitionS
 		Outcome           string `json:"outcome"`
 		ManifestIdentity  string `json:"manifest_identity"`
 	}{
-		Contract: "open-trestle/repository-acquisition-snapshot-execution", SchemaVersion: 1,
+		Contract: "da-yu/repository-acquisition-snapshot-execution", SchemaVersion: 1,
 		ExecutionIdentity: snapshot.execution.Identity(), Outcome: string(snapshot.execution.Outcome()),
 		ManifestIdentity: manifestIdentity,
 	})

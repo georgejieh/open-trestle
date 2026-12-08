@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/controlplane"
+	"github.com/georgejieh/da-yu/controlplane"
 )
 
 // Every task completion request the daemon accepts validates against the
@@ -52,14 +52,14 @@ func TestTaskCompletionRequestsMatchThePublishedSchema(t *testing.T) {
 		if err := json.Unmarshal(encodedCompletion, &header); err != nil || header.SchemaVersion != version {
 			t.Fatalf("fixture did not produce completion v%d: got v%d", version, header.SchemaVersion)
 		}
-		request, err := json.Marshal(taskCompletionRequestRecord{Contract: "open-trestle/task-completion-request", SchemaVersion: 1, Lease: encodedLease, Completion: encodedCompletion})
+		request, err := json.Marshal(taskCompletionRequestRecord{Contract: "da-yu/task-completion-request", SchemaVersion: 1, Lease: encodedLease, Completion: encodedCompletion})
 		if err != nil {
 			t.Fatal(err)
 		}
 		if _, _, err := parseTaskCompletionRequest(request); err != nil {
 			t.Fatalf("the daemon refused a completion v%d request: %v", version, err)
 		}
-		if err := validatePublished(t, schemas, "urn:open-trestle:schema:controlplane:task-completion-request:v1", request); err != nil {
+		if err := validatePublished(t, schemas, "urn:da-yu:schema:controlplane:task-completion-request:v1", request); err != nil {
 			t.Errorf("task completion request with completion v%d does not match its schema: %v", version, err)
 		}
 	}

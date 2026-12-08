@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/reviewapp"
+	"github.com/georgejieh/da-yu/internal/reviewapp"
 )
 
 // turn is one message about a finding on its way to the checker. The server

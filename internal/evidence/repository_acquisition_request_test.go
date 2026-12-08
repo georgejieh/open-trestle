@@ -75,7 +75,7 @@ func TestRepositoryAcquisitionRequestUsesCanonicalPreimage(t *testing.T) {
 			if err != nil {
 				t.Fatalf("NewRepositoryAcquisitionRequest() error = %v", err)
 			}
-			preimage := fmt.Sprintf(`{"contract":"open-trestle/repository-acquisition-request","schema_version":1,"repository_identity":"%s","revision_identity":"%s","source_adapter_identity":"%s","artifact":"%s","effect":"read_only","required_capabilities":[%s]}`, repository.Identity(), revision.Identity(), adapter.Identity(), testCase.artifact, testCase.requirements)
+			preimage := fmt.Sprintf(`{"contract":"da-yu/repository-acquisition-request","schema_version":1,"repository_identity":"%s","revision_identity":"%s","source_adapter_identity":"%s","artifact":"%s","effect":"read_only","required_capabilities":[%s]}`, repository.Identity(), revision.Identity(), adapter.Identity(), testCase.artifact, testCase.requirements)
 			digest := sha256.Sum256([]byte(preimage))
 			if want := hex.EncodeToString(digest[:]); request.Identity() != want {
 				t.Fatalf("Identity() = %q, want SHA-256 of %s", request.Identity(), preimage)

@@ -7,12 +7,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 // goldenPlanIdentity pins broadChange planned with fullAssignments against the packaged catalog.
-const goldenPlanIdentity = "33ad6012b546000700edf9ec8c1c5353f527672f4dd10629d72f04c55ba28369"
+const goldenPlanIdentity = "551e63833edaca84a13d0236d1ec0cbac29701d0e107447461e0681387cb5957"
 
 func goChangeWithTest(addedLines uint32) ChangeFeaturesSpec {
 	return ChangeFeaturesSpec{Files: []ChangedFileSpec{
@@ -69,7 +69,7 @@ func TestProfileActivation(t *testing.T) {
 		},
 		{
 			name: "intent document alone activates drift",
-			spec: ChangeFeaturesSpec{Files: goChangeWithTest(3).Files, Intent: IntentSpec{LinkedDocPaths: []string{".trestle/scope.md"}}},
+			spec: ChangeFeaturesSpec{Files: goChangeWithTest(3).Files, Intent: IntentSpec{LinkedDocPaths: []string{".da-yu/scope.md"}}},
 			want: map[ProfileID]EntryStatus{ProfileDriftAuditor: EntryPlanned},
 		},
 		{

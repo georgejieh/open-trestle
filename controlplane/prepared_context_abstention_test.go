@@ -78,7 +78,7 @@ func TestPreparedContextAbstentionRequiresDurableIntent(t *testing.T) {
 func preparedTestArtifact(t *testing.T, plan ReviewRunPlan, payload []byte) []byte {
 	t.Helper()
 	digest := sha256.Sum256(payload)
-	r := preparedArtifactRecord{Contract: "open-trestle/runtime-artifact", SchemaVersion: 1, TenantID: plan.Scope().TenantID(), RepositoryID: plan.Scope().RepositoryID(), ReviewRunID: plan.Scope().ReviewRunID(), Kind: "deterministic_evidence", MediaType: "application/json", Classification: "internal", Origin: "deterministic_tool", Protection: "process_private", Provenance: []string{strings.Repeat("a", 64)}, PayloadDigest: hex.EncodeToString(digest[:]), Payload: payload, CreatedAtMilliseconds: 100, ExpiresAtMilliseconds: 3600100}
+	r := preparedArtifactRecord{Contract: "da-yu/runtime-artifact", SchemaVersion: 1, TenantID: plan.Scope().TenantID(), RepositoryID: plan.Scope().RepositoryID(), ReviewRunID: plan.Scope().ReviewRunID(), Kind: "deterministic_evidence", MediaType: "application/json", Classification: "internal", Origin: "deterministic_tool", Protection: "process_private", Provenance: []string{strings.Repeat("a", 64)}, PayloadDigest: hex.EncodeToString(digest[:]), Payload: payload, CreatedAtMilliseconds: 100, ExpiresAtMilliseconds: 3600100}
 	preimage := struct {
 		ScopeIdentity         string   `json:"scope_identity"`
 		Kind                  string   `json:"kind"`

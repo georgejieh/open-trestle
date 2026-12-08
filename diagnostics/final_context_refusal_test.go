@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/schemacheck"
+	"github.com/georgejieh/da-yu/internal/schemacheck"
 )
 
 var testContextShortfall = ContextRefusal{Reason: ContextRefusalRouteContextInsufficient, RequiredTokens: 14282, EstimatedInputTokens: 10186, MaxOutputTokens: 4096, DeclaredContextTokens: 4097}
@@ -116,7 +116,7 @@ func assertFinalSetValidates(t *testing.T, encoded []byte) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := registry.Validate("urn:open-trestle:schema:diagnostics:set:v7", encoded); err != nil {
+	if err := registry.Validate("urn:da-yu:schema:diagnostics:set:v7", encoded); err != nil {
 		t.Fatalf("v7 set does not validate: %v\n%s", err, encoded)
 	}
 }
@@ -128,7 +128,7 @@ func assertFinalSetRefused(t *testing.T, name string, encoded []byte) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := registry.Validate("urn:open-trestle:schema:diagnostics:set:v7", encoded); err == nil {
+	if err := registry.Validate("urn:da-yu:schema:diagnostics:set:v7", encoded); err == nil {
 		t.Fatalf("%s validated against the v7 schema:\n%s", name, encoded)
 	}
 }

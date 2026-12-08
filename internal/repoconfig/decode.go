@@ -9,8 +9,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/internal/pathglob"
-	"github.com/georgejieh/open-trestle/internal/yamlsubset"
+	"github.com/georgejieh/da-yu/internal/pathglob"
+	"github.com/georgejieh/da-yu/internal/yamlsubset"
 )
 
 type node = yamlsubset.Node
@@ -78,7 +78,7 @@ func checkVersion(root *node) error {
 		version, _ := strconv.Atoi(n.Value)
 		switch {
 		case version > 1:
-			return refuse(entry.Line, "this config needs a newer Open Trestle")
+			return refuse(entry.Line, "this config needs a newer Da Yu")
 		case version < 1:
 			return refuse(entry.Line, "version must be 1")
 		}

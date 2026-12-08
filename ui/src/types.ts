@@ -1,4 +1,4 @@
-// The JSON the trestle ui server sends, as internal/reviewapp defines it.
+// The JSON the yu ui server sends, as internal/reviewapp defines it.
 // Every string in it is model output or repository text: it is shown as
 // plain text only.
 
@@ -265,7 +265,7 @@ export interface ReviewRequest {
   note?: string;
 }
 
-// SetupState is a setup session, the steps of trestle init as a form. A key's
+// SetupState is a setup session, the steps of yu init as a form. A key's
 // text is never in it.
 export interface SetupState {
   session: string;

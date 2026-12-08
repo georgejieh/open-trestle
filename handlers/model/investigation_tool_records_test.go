@@ -16,18 +16,18 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	source "github.com/georgejieh/open-trestle/handlers/source"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/memory"
-	"github.com/georgejieh/open-trestle/internal/policy"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/internal/scm"
-	"github.com/georgejieh/open-trestle/runtimeconfig"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	source "github.com/georgejieh/da-yu/handlers/source"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/memory"
+	"github.com/georgejieh/da-yu/internal/policy"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/internal/scm"
+	"github.com/georgejieh/da-yu/runtimeconfig"
 )
 
 const toolRecordChanged = "package p\nfunc Changed(x int) int { return 10 / x }\n"
@@ -578,7 +578,7 @@ func (f *toolRecordFixture) capture(ctx context.Context, op InvestigationToolOpe
 func toolRecordOperationPreimage(e InvestigationToolExpectations, proposal review.InvestigationProposal) []any {
 	refs := append([]string{}, proposal.FileRefs()...)
 	slices.Sort(refs)
-	return []any{"open-trestle/investigation-tool-operation", 1, e.Scope.Identity(), e.SessionIdentity, e.PolicyIdentity, e.HeadArtifactIdentity, e.HeadSnapshotIdentity, e.HeadManifestIdentity, proposal.SnapshotRef(), proposal.Tool(), proposal.FileRef(), proposal.StartLine(), proposal.EndLine(), refs, proposal.Literal()}
+	return []any{"da-yu/investigation-tool-operation", 1, e.Scope.Identity(), e.SessionIdentity, e.PolicyIdentity, e.HeadArtifactIdentity, e.HeadSnapshotIdentity, e.HeadManifestIdentity, proposal.SnapshotRef(), proposal.Tool(), proposal.FileRef(), proposal.StartLine(), proposal.EndLine(), refs, proposal.Literal()}
 }
 func toolRecordOperation(t *testing.T, bundle InvestigationToolEvidence, expected InvestigationToolExpectations, proposal review.InvestigationProposal, at time.Time) InvestigationToolOperation {
 	t.Helper()
@@ -605,7 +605,7 @@ func toolRecordResultPayload(t *testing.T, op InvestigationToolOperation, bundle
 		sources = append(sources, map[string]any{"file_ref": value.File().Ref(), "path": span.Path(), "start_line": span.StartLine(), "end_line": span.EndLine(), "content": string(value.Content()), "binding_identity": binding.Identity(), "repository_file_identity": binding.RepositoryFileIdentity(), "repository_file_digest": binding.RepositoryFileDigest(), "slice_digest": binding.SliceDigest(), "slice_bytes": binding.SliceBytes()})
 	}
 	wire := map[string]any{
-		"contract": "open-trestle/investigation-tool-result", "schema_version": 1,
+		"contract": "da-yu/investigation-tool-result", "schema_version": 1,
 		"scope_identity": expected.Scope.Identity(), "session_identity": expected.SessionIdentity, "policy_identity": expected.PolicyIdentity, "owner_identity": expected.OwnerIdentity,
 		"context_artifact_identity": expected.ContextArtifactIdentity, "context_identity": expected.ContextIdentity, "request_identity": expected.RequestIdentity,
 		"snapshot_artifact_identity": expected.HeadArtifactIdentity, "snapshot_identity": expected.HeadSnapshotIdentity, "manifest_identity": expected.HeadManifestIdentity, "snapshot_ref": proposal.SnapshotRef(),
@@ -644,7 +644,7 @@ func toolRecordParseResult(value artifact.Artifact, op InvestigationToolOperatio
 func (f *toolRecordFixture) result(op InvestigationToolOperation, bundle InvestigationToolEvidence, expected InvestigationToolExpectations, proposal review.InvestigationProposal, captured toolRecordCapture) (artifact.Artifact, InvestigationToolResult, InvestigationToolExpectations) {
 	t := f.t
 	limits := f.limits
-	preimage := []any{"open-trestle/investigation-tool-invocation", 1, op.Identity(), expected.TurnIdentity, captured.ordinal, captured.started.UnixMilli(), captured.finished.UnixMilli(), []any{limits.MaxFiles, limits.MaxLines, limits.MaxResultBytes, limits.MaxMatches, limits.MaxScannedBytes}, captured.sourceIDs, toolRecordHash(captured.projection)}
+	preimage := []any{"da-yu/investigation-tool-invocation", 1, op.Identity(), expected.TurnIdentity, captured.ordinal, captured.started.UnixMilli(), captured.finished.UnixMilli(), []any{limits.MaxFiles, limits.MaxLines, limits.MaxResultBytes, limits.MaxMatches, limits.MaxScannedBytes}, captured.sourceIDs, toolRecordHash(captured.projection)}
 	if len(preimage) != 10 || captured.invocation.Identity() != toolRecordHash(toolRecordJSON(t, preimage)) || captured.invocation.Validate() != nil {
 		t.Fatal("captured invocation lost exact ten-element association")
 	}

@@ -7,13 +7,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 func runtimePolicyDocument(t *testing.T, inventory RouteInventory) []byte {
 	t.Helper()
 	record := inventory.Candidates()[0].ResolvedRecord().RouteRegistryRecord().Identity()
-	wire := runtimePolicyWire{SchemaVersion: 1, InventoryIdentity: inventory.Identity(), ReviewPolicyIdentity: strings.Repeat("a", 64), MinContextTokens: 32000, MinOutputTokens: 4096, RequiredFeatures: []string{"structured_output"}, Classification: "confidential", AllowedZones: []string{"private_remote"}, ContentLoggingAllowed: false, EstimatedInputTokens: 8000, MaxOutputTokens: 4096, MaxCostMicroUSD: 100000, PinnedRouteRecordIdentity: "", PreferredRouteRecordIdentities: []string{record}, VerificationIndependence: "distinct_provider", PublicationMinimumSeverity: "medium", PublicationMaxInlineFindings: 20, PublicationMinimumIndependence: "distinct_provider", PublicationBlockOnInconclusive: true, Connections: []providerConnectionWire{{Implementation: "openai_responses", AdapterID: "adapter-a", Endpoint: "https://api.openai.com/v1", CredentialEnvironment: "OPEN_TRESTLE_PROVIDER_OPENAI_PRIMARY"}}}
+	wire := runtimePolicyWire{SchemaVersion: 1, InventoryIdentity: inventory.Identity(), ReviewPolicyIdentity: strings.Repeat("a", 64), MinContextTokens: 32000, MinOutputTokens: 4096, RequiredFeatures: []string{"structured_output"}, Classification: "confidential", AllowedZones: []string{"private_remote"}, ContentLoggingAllowed: false, EstimatedInputTokens: 8000, MaxOutputTokens: 4096, MaxCostMicroUSD: 100000, PinnedRouteRecordIdentity: "", PreferredRouteRecordIdentities: []string{record}, VerificationIndependence: "distinct_provider", PublicationMinimumSeverity: "medium", PublicationMaxInlineFindings: 20, PublicationMinimumIndependence: "distinct_provider", PublicationBlockOnInconclusive: true, Connections: []providerConnectionWire{{Implementation: "openai_responses", AdapterID: "adapter-a", Endpoint: "https://api.openai.com/v1", CredentialEnvironment: "DA_YU_PROVIDER_OPENAI_PRIMARY"}}}
 	encoded, err := json.Marshal(wire)
 	if err != nil {
 		t.Fatal(err)
@@ -30,7 +30,7 @@ func TestDecodeRuntimePolicyBindsInventoryPolicyAndCredentialAuthority(t *testin
 		t.Fatalf("policy=(%#v,%v)", policy, err)
 	}
 	connection := policy.Connections()[0]
-	if connection.CredentialIdentity() == "" || connection.CredentialIdentity() == strings.Repeat("a", 64) || connection.CredentialEnvironment() != "OPEN_TRESTLE_PROVIDER_OPENAI_PRIMARY" {
+	if connection.CredentialIdentity() == "" || connection.CredentialIdentity() == strings.Repeat("a", 64) || connection.CredentialEnvironment() != "DA_YU_PROVIDER_OPENAI_PRIMARY" {
 		t.Fatal("credential authority was not derived from its reference")
 	}
 }
@@ -40,8 +40,8 @@ func TestDecodeRuntimePolicyRejectsCrossWiringAndAmbiguity(t *testing.T) {
 		t.Fatal(err)
 	}
 	valid := runtimePolicyDocument(t, inventory)
-	tests := map[string][]byte{"wrong inventory": bytes.Replace(valid, []byte(inventory.Identity()), []byte(strings.Repeat("b", 64)), 1), "zero policy": bytes.Replace(valid, []byte(strings.Repeat("a", 64)), []byte(strings.Repeat("0", 64)), 1), "bad credential reference": bytes.Replace(valid, []byte("OPEN_TRESTLE_PROVIDER_OPENAI_PRIMARY"), []byte("HOME"), 1),
-		"cross-authority credential reference": bytes.Replace(valid, []byte("OPEN_TRESTLE_PROVIDER_OPENAI_PRIMARY"), []byte("OPEN_TRESTLE_API_TOKEN"), 1),
+	tests := map[string][]byte{"wrong inventory": bytes.Replace(valid, []byte(inventory.Identity()), []byte(strings.Repeat("b", 64)), 1), "zero policy": bytes.Replace(valid, []byte(strings.Repeat("a", 64)), []byte(strings.Repeat("0", 64)), 1), "bad credential reference": bytes.Replace(valid, []byte("DA_YU_PROVIDER_OPENAI_PRIMARY"), []byte("HOME"), 1),
+		"cross-authority credential reference": bytes.Replace(valid, []byte("DA_YU_PROVIDER_OPENAI_PRIMARY"), []byte("DA_YU_API_TOKEN"), 1),
 		"remote plaintext endpoint":            bytes.Replace(valid, []byte("https://api.openai.com/v1"), []byte("http://example.com/v1"), 1),
 		"remote localhost endpoint":            bytes.Replace(valid, []byte("https://api.openai.com/v1"), []byte("https://localhost/v1"), 1),
 		"remote loopback endpoint":             bytes.Replace(valid, []byte("https://api.openai.com/v1"), []byte("https://127.0.0.1/v1"), 1),
@@ -91,7 +91,7 @@ func TestRuntimePolicyV2ExplicitVerifierGrantAndV1Identity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const oldIdentity = "6cb218e80d4983aeaed4daa8a1a74e1717b9ff19885c56346af4ab9a3840a3d6"
+	const oldIdentity = "d7272a4c23a2b01a1ddb74b1496c394b79ee9b6092a4909110ef25f1e9694ca2"
 	if old.Identity() != oldIdentity {
 		t.Fatalf("v1 identity=%s, expected %s", old.Identity(), oldIdentity)
 	}

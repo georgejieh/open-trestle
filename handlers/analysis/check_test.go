@@ -26,7 +26,7 @@ func TestDeterministicCheckStatesBindExactCoverage(t *testing.T) {
 		}
 	}
 	golden, _ := NewDeterministicCheck(change, CheckPassed, 2, 3, 2, 3, 0)
-	if golden.Identity() != "7d14e06842bbf9ba2db3c600f146d2e497bcaacd1664a1bdcb02b52e7b3d1a96" {
+	if golden.Identity() != "7a4fcc71e329f331d042b17d0764aaed638d7b1dbba4ad946d5707df0b8bd7e5" {
 		t.Fatalf("identity=%s", golden.Identity())
 	}
 }

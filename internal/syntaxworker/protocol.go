@@ -17,8 +17,8 @@ import (
 	"errors"
 	"io"
 
-	"github.com/georgejieh/open-trestle/internal/varcodec"
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/internal/varcodec"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // maxFrameBytes bounds one frame: a file within the largest per-file limit,

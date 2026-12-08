@@ -1,7 +1,7 @@
 {
   "id": "chatcmpl-offline-refusal",
   "object": "chat.completion",
-  "model": "trestle-generation",
+  "model": "yu-generation",
   "choices": [
     {
       "index": 0,

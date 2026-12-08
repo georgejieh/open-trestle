@@ -10,7 +10,7 @@ const entry = (name: string) => ({
   place: `~/${name}`,
 });
 const problem = {
-  title: "trestle ui stopped",
+  title: "yu ui stopped",
   detail: "<b>why</b>",
   next: "",
   command: "",

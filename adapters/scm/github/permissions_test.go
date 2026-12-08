@@ -163,7 +163,7 @@ func TestPermissionAuthorityBindsBothCredentialReferencesAndLimits(t *testing.T)
 	}
 	same, _ := PermissionAuthorityIdentity("https://api.github.com/", "2026-03-10", 42, "owner/repo", strings.Repeat("a", 64), strings.Repeat("c", 64), 30*time.Second)
 	changed, _ := PermissionAuthorityIdentity("https://api.github.com", "2026-03-10", 42, "owner/repo", strings.Repeat("a", 64), strings.Repeat("d", 64), 30*time.Second)
-	if first != "15e63a31ee3f71e831be841246d5c4bca725de4466b8e92414dac70a88770467" || same != first || changed == first {
+	if first != "c8817f8276712b6a58b8c5e1cc0fd5d73b2cbb8f8e2f992e896246a1e0d50a01" || same != first || changed == first {
 		t.Fatalf("identities=%s/%s/%s", first, same, changed)
 	}
 }

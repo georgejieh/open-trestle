@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/controlplane"
-	publicationhandler "github.com/georgejieh/open-trestle/handlers/publication"
-	sourcehandler "github.com/georgejieh/open-trestle/handlers/source"
-	"github.com/georgejieh/open-trestle/webhook"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/controlplane"
+	publicationhandler "github.com/georgejieh/da-yu/handlers/publication"
+	sourcehandler "github.com/georgejieh/da-yu/handlers/source"
+	"github.com/georgejieh/da-yu/webhook"
 )
 
 func plannerBindings() []TaskHandlerBinding {
@@ -42,7 +42,7 @@ func TestPullRequestPlannerBuildsStableBoundPlan(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if planner.Identity() != "7a76ea3f65d705f48c699c1f1c19eea04256fb592a05da3dd7ee8ae395da1588" {
+	if planner.Identity() != "6ec94d48284acc07d6d1b8e02ab8e6aa2370f840c4c2f5f874f6bb826e2f3ec2" {
 		t.Fatalf("planner identity=%s", planner.Identity())
 	}
 	payload := `{"action":"synchronize","number":42,"repository":{"full_name":"Owner/Repository"},"pull_request":{"base":{"sha":"1111111111111111111111111111111111111111","repo":{"full_name":"owner/repository"}},"head":{"sha":"2222222222222222222222222222222222222222","repo":{"full_name":"owner/repository"}}}}`

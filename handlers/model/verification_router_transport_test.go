@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/policy"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/policy"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 // The standard transport keeps the exact version 2 identity preimage; the local
@@ -51,7 +51,7 @@ func TestPolicyVerificationAuthorizerIdentityBindsTheTransport(t *testing.T) {
 			MaxCost              uint64   `json:"max_cost"`
 			Ranking              string   `json:"ranking"`
 			Independence         string   `json:"independence"`
-		}{"open-trestle/policy-verification-authorizer", version, inventory.identity, 1, 1, []string{"structured_output"}, "confidential", []string{"local"}, false, 7, review.ModelRequestBudgetVersion, transport, 100, 0, ranking.Identity(), independence.Identity()})
+		}{"da-yu/policy-verification-authorizer", version, inventory.identity, 1, 1, []string{"structured_output"}, "confidential", []string{"local"}, false, 7, review.ModelRequestBudgetVersion, transport, 100, 0, ranking.Identity(), independence.Identity()})
 		if err != nil {
 			t.Fatal(err)
 		}

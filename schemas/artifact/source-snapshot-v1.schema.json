@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:artifact:source-snapshot:v1",
-  "title": "Open Trestle source snapshot v1",
+  "$id": "urn:da-yu:schema:artifact:source-snapshot:v1",
+  "title": "Da Yu source snapshot v1",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -19,7 +19,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/source-snapshot"
+      "const": "da-yu/source-snapshot"
     },
     "schema_version": {
       "const": 1

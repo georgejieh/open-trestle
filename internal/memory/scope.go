@@ -256,7 +256,7 @@ func deriveScopeIdentity(scope Scope) string {
 		RefSetIdentity string   `json:"ref_set_identity"`
 		PathPrefixes   []string `json:"path_prefixes"`
 	}{
-		Contract: "open-trestle/memory-scope", Version: 1,
+		Contract: "da-yu/memory-scope", Version: 1,
 		Tenant: scope.tenantID, Repository: scope.repositoryID, Actor: scope.actorID,
 		RefVisibility: scope.refVisibility.String(), RefSetIdentity: scope.refSetIdentity,
 		PathPrefixes: scope.pathPrefixes,

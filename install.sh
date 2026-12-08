@@ -1,26 +1,26 @@
 #!/usr/bin/env bash
-# Install Open Trestle for the current user from a GitHub release.
+# Install Da Yu for the current user from a GitHub release.
 #
-#   curl -fsSL https://georgejieh.dev/open-trestle/install.sh | bash
+#   curl -fsSL https://georgejieh.dev/da-yu/install.sh | bash
 #   bash install.sh [--version VERSION] [--uninstall]
 #
-# Environment: OPEN_TRESTLE_VERSION (a release, such as 0.1.0-alpha.1),
-# OPEN_TRESTLE_INSTALL_ROOT, OPEN_TRESTLE_BIN_DIR, NO_COLOR. For testing a
-# mirror: OPEN_TRESTLE_BASE_URL (files at BASE/vVERSION/NAME) and
-# OPEN_TRESTLE_API_URL (a GitHub release list).
+# Environment: DA_YU_VERSION (a release, such as 0.1.0-alpha.1),
+# DA_YU_INSTALL_ROOT, DA_YU_BIN_DIR, NO_COLOR. For testing a
+# mirror: DA_YU_BASE_URL (files at BASE/vVERSION/NAME) and
+# DA_YU_API_URL (a GitHub release list).
 #
 # Everything is inside one function that the last line calls, so a download
 # cut short inside it runs nothing. Nothing reads standard input.
 
-open_trestle_install() {
+da_yu_install() {
     set -u
     set -o pipefail
 
-    local repository="georgejieh/open-trestle"
-    local base_url="${OPEN_TRESTLE_BASE_URL:-https://github.com/$repository/releases/download}"
-    local api_url="${OPEN_TRESTLE_API_URL:-https://api.github.com/repos/$repository/releases?per_page=10}"
+    local repository="georgejieh/da-yu"
+    local base_url="${DA_YU_BASE_URL:-https://github.com/$repository/releases/download}"
+    local api_url="${DA_YU_API_URL:-https://api.github.com/repos/$repository/releases?per_page=10}"
     local semver='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$'
-    local version="${OPEN_TRESTLE_VERSION:-}" uninstall=false
+    local version="${DA_YU_VERSION:-}" uninstall=false
 
     while [ "$#" -gt 0 ]; do
         case "$1" in
@@ -53,12 +53,12 @@ open_trestle_install() {
         return 1
     }
 
-    say "${bold}Open Trestle $dot install${reset}"
+    say "${bold}Da Yu $dot install${reset}"
 
     case "$(uname -s)" in
         Linux) ;;
-        Darwin) fail "macOS is not supported yet. Open Trestle runs on Linux and Windows."; return 1 ;;
-        *) fail "This installer is for Linux; on Windows, run in PowerShell: irm https://georgejieh.dev/open-trestle/install.ps1 | iex"; return 1 ;;
+        Darwin) fail "macOS is not supported yet. Da Yu runs on Linux and Windows."; return 1 ;;
+        *) fail "This installer is for Linux; on Windows, run in PowerShell: irm https://georgejieh.dev/da-yu/install.ps1 | iex"; return 1 ;;
     esac
     case "$(uname -m)" in
         x86_64|amd64) ;;
@@ -71,17 +71,17 @@ open_trestle_install() {
     esac
     local data="$HOME/.local/share"
     case "${XDG_DATA_HOME:-}" in /*) data="$XDG_DATA_HOME" ;; esac
-    local root="${OPEN_TRESTLE_INSTALL_ROOT:-$data/open-trestle}"
-    local bin="${OPEN_TRESTLE_BIN_DIR:-$HOME/.local/bin}"
-    case "$root" in /*) ;; *) fail "OPEN_TRESTLE_INSTALL_ROOT must be an absolute path."; return 1 ;; esac
-    case "$bin" in /*) ;; *) fail "OPEN_TRESTLE_BIN_DIR must be an absolute path."; return 1 ;; esac
+    local root="${DA_YU_INSTALL_ROOT:-$data/da-yu}"
+    local bin="${DA_YU_BIN_DIR:-$HOME/.local/bin}"
+    case "$root" in /*) ;; *) fail "DA_YU_INSTALL_ROOT must be an absolute path."; return 1 ;; esac
+    case "$bin" in /*) ;; *) fail "DA_YU_BIN_DIR must be an absolute path."; return 1 ;; esac
     root="${root%/}" bin="${bin%/}"
 
     # An install folder is one this script made: a version name holding
-    # bin/trestle and the archive's README.txt.
+    # bin/yu and the archive's README.txt.
     is_install() {
         [ -d "$1" ] && [ ! -L "$1" ] && [[ "$(basename "$1")" =~ $semver ]] \
-            && [ -f "$1/bin/trestle" ] && head -n 1 "$1/README.txt" 2>/dev/null | grep -q '^Open Trestle '
+            && [ -f "$1/bin/yu" ] && head -n 1 "$1/README.txt" 2>/dev/null | grep -q '^Da Yu '
     }
     our_link() {
         [ -L "$1" ] && case "$(readlink "$1")" in "$root"/*) true ;; *) false ;; esac
@@ -89,7 +89,7 @@ open_trestle_install() {
 
     if [ "$uninstall" = true ]; then
         local removed=false name entry
-        for name in trestle trestled; do
+        for name in yu wenming; do
             if our_link "$bin/$name"; then rm -f "$bin/$name" && removed=true; fi
         done
         if [ -L "$root/current" ]; then rm -f "$root/current" && removed=true; fi
@@ -101,13 +101,13 @@ open_trestle_install() {
         rm -f "$root/install.log"
         rmdir "$root" 2>/dev/null || true
         if [ "$removed" = true ]; then
-            done_step "Removed Open Trestle from $root and its links in $bin."
+            done_step "Removed Da Yu from $root and its links in $bin."
         else
             done_step "Nothing to remove: no install by this script was found in $root."
         fi
-        say "  Kept your setup and usage records (~/.local/state/open-trestle),"
-        say "  saved keys (~/.config/open-trestle/credentials) and the scanner"
-        say "  cache (~/.cache/open-trestle, safe to delete)."
+        say "  Kept your setup and usage records (~/.local/state/da-yu),"
+        say "  saved keys (~/.config/da-yu/credentials) and the scanner"
+        say "  cache (~/.cache/da-yu, safe to delete)."
         return 0
     fi
 
@@ -123,7 +123,7 @@ open_trestle_install() {
     # curl holds the default GitHub addresses, redirects included, to HTTPS;
     # a test mirror may be served from this machine.
     local https_only=false
-    [ -z "${OPEN_TRESTLE_BASE_URL:-}${OPEN_TRESTLE_API_URL:-}" ] && https_only=true
+    [ -z "${DA_YU_BASE_URL:-}${DA_YU_API_URL:-}" ] && https_only=true
     fetch() {
         if [ "$fetcher" = curl ]; then
             if [ "$https_only" = true ]; then
@@ -137,7 +137,7 @@ open_trestle_install() {
     }
 
     local program
-    for program in trestle trestled; do
+    for program in yu wenming; do
         if { [ -e "$bin/$program" ] || [ -L "$bin/$program" ]; } && ! our_link "$bin/$program"; then
             fail "$bin/$program already exists and was not made by this installer. Move it away and run the installer again. Nothing was changed."
             return 1
@@ -180,14 +180,14 @@ open_trestle_install() {
         printf '%s' "$info" | sed -n 's/.*"source_revision":"\([0-9a-f]\{12\}\).*/\1/p'
     }
 
-    local name="open-trestle-$version-linux-amd64"
+    local name="da-yu-$version-linux-amd64"
     local revision previous=""
     [ -L "$root/current" ] && previous="$(readlink "$root/current")"
-    if [ "$previous" = "$version" ] && is_install "$root/$version" && revision="$(reports_version "$root/$version/bin/trestle")"; then
-        done_step "Open Trestle $version is already installed (source revision $revision)."
+    if [ "$previous" = "$version" ] && is_install "$root/$version" && revision="$(reports_version "$root/$version/bin/yu")"; then
+        done_step "Da Yu $version is already installed (source revision $revision)."
     else
         local archive="$name.tar.gz"
-        step "Downloading Open Trestle $version"
+        step "Downloading Da Yu $version"
         run "Downloading $archive" fetch "$base_url/v$version/$archive" "$staging/$archive" || return 1
         run "Downloading SHA256SUMS" fetch "$base_url/v$version/SHA256SUMS" "$staging/SHA256SUMS" || return 1
         local expected actual
@@ -201,8 +201,8 @@ open_trestle_install() {
 
         mkdir "$staging/x" && run "Unpacking $archive" tar -xzf "$staging/$archive" -C "$staging/x" --no-same-owner || return 1
         local new="$staging/x/$name"
-        local helper="$new/libexec/open-trestle/open-trestle-scan-helper"
-        if ! [ -f "$new/bin/trestle" ] || ! [ -f "$new/bin/trestled" ] || ! [ -f "$helper" ] || [ -L "$helper" ]; then
+        local helper="$new/libexec/da-yu/da-yu-scan-helper"
+        if ! [ -f "$new/bin/yu" ] || ! [ -f "$new/bin/wenming" ] || ! [ -f "$helper" ] || [ -L "$helper" ]; then
             fail "$archive does not hold the expected programs. Nothing was changed."
             return 1
         fi
@@ -212,15 +212,15 @@ open_trestle_install() {
         local owner mode
         read -r owner mode < <(stat -c '%u %a' "$helper")
         if { [ "$owner" != "$(id -u)" ] && [ "$owner" != 0 ]; } || (( 8#$mode & 07222 )); then
-            fail "The secret scan helper has owner $owner and mode $mode, which Open Trestle refuses. Nothing was changed."
+            fail "The secret scan helper has owner $owner and mode $mode, which Da Yu refuses. Nothing was changed."
             return 1
         fi
-        if ! revision="$(reports_version "$new/bin/trestle")"; then
-            fail "The downloaded trestle does not run or does not report version $version. Nothing was changed."
+        if ! revision="$(reports_version "$new/bin/yu")"; then
+            fail "The downloaded yu does not run or does not report version $version. Nothing was changed."
             tail -n 15 "$log" | sed 's/^/      /' >&2
             return 1
         fi
-        done_step "Unpacked and checked: trestle build-info reports $version (source revision $revision)."
+        done_step "Unpacked and checked: yu build-info reports $version (source revision $revision)."
 
         if [ -e "$root/$version" ] || [ -L "$root/$version" ]; then
             mv "$root/$version" "$staging/replaced" || { fail "Cannot move the old $root/$version aside."; return 1; }
@@ -231,15 +231,15 @@ open_trestle_install() {
     fi
 
     mkdir -p "$bin" || { fail "Cannot create $bin."; return 1; }
-    for program in trestle trestled; do
+    for program in yu wenming; do
         ln -sfn "$root/current/bin/$program" "$bin/$program" || { fail "Cannot link $bin/$program."; return 1; }
     done
-    if ! reports_version "$bin/trestle" >/dev/null; then
+    if ! reports_version "$bin/yu" >/dev/null; then
         if [ -n "$previous" ] && [ "$previous" != "$version" ] && is_install "$root/$previous"; then
             ln -sfn "$previous" "$staging/current" && mv -fT "$staging/current" "$root/current"
-            fail "trestle $version did not start from $bin. Kept $previous."
+            fail "yu $version did not start from $bin. Kept $previous."
         else
-            fail "trestle $version did not start from $bin."
+            fail "yu $version did not start from $bin."
         fi
         return 1
     fi
@@ -252,16 +252,16 @@ open_trestle_install() {
     if [ -n "$previous" ] && [ "$previous" != "$version" ]; then
         done_step "Replaced $previous with $version."
     fi
-    done_step "Installed in $root/$version and linked trestle and trestled in $bin."
+    done_step "Installed in $root/$version and linked yu and wenming in $bin."
 
-    local next="trestle init"
+    local next="yu init"
     case ":${PATH:-}:" in
         *":$bin:"*)
             local found
-            found="$(command -v trestle 2>/dev/null || true)"
-            if [ -n "$found" ] && [ "$found" != "$bin/trestle" ]; then
-                say "  Note: $found comes before $bin on your PATH, so trestle runs that one."
-                next="$bin/trestle init"
+            found="$(command -v yu 2>/dev/null || true)"
+            if [ -n "$found" ] && [ "$found" != "$bin/yu" ]; then
+                say "  Note: $found comes before $bin on your PATH, so yu runs that one."
+                next="$bin/yu init"
             fi
             ;;
         *)
@@ -271,11 +271,11 @@ open_trestle_install() {
                 fish) say "    fish_add_path $bin" ;;
                 *) say "    echo 'export PATH=\"$bin:\$PATH\"' >> ~/.bashrc" ;;
             esac
-            next="$bin/trestle init"
+            next="$bin/yu init"
             ;;
     esac
     say ""
     say "${bold}Next, inside the Git repository you want reviewed:${reset} $next"
 }
 
-open_trestle_install "$@"
+da_yu_install "$@"

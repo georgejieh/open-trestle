@@ -1,6 +1,6 @@
 # Terminal app
 
-Run `trestle` on its own, in a terminal, inside the Git repository you want
+Run `yu` on its own, in a terminal, inside the Git repository you want
 reviewed. It opens a full-screen app with this repository's setup, its recent
 reviews and a review you can start and watch, and it lets you read each
 finding next to its code. Press `q` to quit, and `?` on any screen without a
@@ -10,17 +10,17 @@ The app needs a terminal of at least 60 columns and 20 rows. From 98 columns on,
 the home, a review and the findings show two columns; a narrower terminal shows
 one.
 
-Without a terminal, or when `TERM=dumb` is set, `trestle` prints the usage text
+Without a terminal, or when `TERM=dumb` is set, `yu` prints the usage text
 and exits `2` instead, so scripts are not affected. Every
-screen is also a command: `trestle review`, `trestle status`, `trestle doctor`,
-`trestle init`, `trestle keys` and `trestle usage`.
+screen is also a command: `yu review`, `yu status`, `yu doctor`,
+`yu init`, `yu keys` and `yu usage`.
 
 ## Home
 
 The home screen shows the setup, with the models, where reviews run, the key
 and any newer release. A row that needs action is marked `✗` or `!`, with the
 command that fixes it beneath it. Below it is what each API key of the setup
-spent of its limit, as [`trestle usage`](spending-limits.md#seeing-the-state)
+spent of its limit, as [`yu usage`](spending-limits.md#seeing-the-state)
 works it out, with the command that sets the limit when there is room for it. It
 is read from the usage folder only, so it leaves out OpenRouter's own figures,
 which `u` shows. A setup without an API key has no spending. With the setup are
@@ -32,11 +32,11 @@ A review that did not run says why at the top.
 | `r` | Review this branch (see [starting a review](#starting-a-review)). |
 | `f` | Open the findings of the last review. |
 | `↑` `↓`, `Enter` | Choose a recent review and open its findings. |
-| `s` | Run `trestle init` to set up or check this repository. |
-| `k` | Run `trestle keys`. |
-| `u` | Run `trestle usage`. |
+| `s` | Run `yu init` to set up or check this repository. |
+| `k` | Run `yu keys`. |
+| `u` | Run `yu usage`. |
 | `d` | Run the [doctor](#doctor) checks. |
-| `U` | Run `trestle update`, when a newer release is available. |
+| `U` | Run `yu update`, when a newer release is available. |
 | `/` | List every action of this screen with its key. Type to filter by name, `↑` `↓` choose, `Enter` runs the action as its key would, `Esc` closes the list. |
 | `Esc` | Close the notice of a review that did not run. |
 | `q` | Quit. While a review or an answer of the checker is on its way, the app asks first, then stops it and quits when it has ended. |
@@ -48,14 +48,14 @@ finish. Press Enter afterwards to return to the app.
 
 Before a review starts, a screen shows what it will do. At the top you choose
 what to review, the same
-[kinds of review](commands.md#trestle-review) as `trestle review`:
+[kinds of review](commands.md#yu-review) as `yu review`:
 
-- **Automatic** is what `trestle review` chooses without a flag, with the
+- **Automatic** is what `yu review` chooses without a flag, with the
   reason under it.
 - **This branch** is the branch against its merge base with the default branch.
 - **Last commit** is HEAD against its first parent.
 - **Uncommitted** is your staged, unstaged and untracked changes against HEAD,
-  as `trestle review --uncommitted` reviews them. It is listed only when you
+  as `yu review --uncommitted` reviews them. It is listed only when you
   have such changes.
 - **Two commits** is a base and a head you type. The head is HEAD when you leave
   it empty.
@@ -68,14 +68,14 @@ uncommitted changes out.
 | --- | --- |
 | `↑` `↓` | Choose what to review. |
 | `b`, `h` | Type the base or the head of a review of two commits. `Tab` moves from the base to the head, and `Enter` or `Esc` ends typing. |
-| `c` | Turn the [repository checks](repository-checks.md) on or off for this review. They start on when you have allowed them with `trestle checks on`, and off otherwise. |
+| `c` | Turn the [repository checks](repository-checks.md) on or off for this review. They start on when you have allowed them with `yu checks on`, and off otherwise. |
 | `m` | Turn the [model-written checks](repository-checks.md#model-written-checks) on or off. They need the repository checks. |
 | `n` | Write a [note for the reviewers](local-model-review.md#the-reviewer-note): Enter starts a new line, the arrow keys move, Ctrl-U clears it and Esc ends it. Pasting works too. |
 | `Enter` | Start the review. For two commits without a base, type the base first. |
 | `Esc` | Go back without starting. |
 
 The screen also says where the source is sent. A choice made here applies to
-this review only; `trestle checks` saves one.
+this review only; `yu checks` saves one.
 
 ## A review in progress
 
@@ -85,7 +85,7 @@ done, a spinner while running, `○ waiting`, `· skipped`, or `✗ stopped` whe
 the review ended during it. In the row a done stage is solid, the running one
 shaded, a waiting one dashed, a skipped one dotted and a stopped one crossed.
 Below are each reviewer of a [specialist review](agent-profiles.md) with what it
-is doing, and the lines that `trestle review` prints, such as a spending
+is doing, and the lines that `yu review` prints, such as a spending
 warning.
 
 | Key | Action |
@@ -129,7 +129,7 @@ lines shows the base commit's lines.
 | `/` | List every action of this screen; type to filter, and `Enter` runs one. |
 | `Esc` | Go back to the home screen. |
 
-`b` and `B` build the brief as `trestle brief` does, from the saved review, and
+`b` and `B` build the brief as `yu brief` does, from the saved review, and
 copy it when it is ready. `B` lists the findings of the standard level, or the
 level the review config set, without those a discussion withdrew.
 
@@ -165,7 +165,7 @@ source before you use it.
 ## Discussing a finding
 
 `a` on the findings screen opens a discussion of the selected finding with the
-checker, as [`trestle discuss`](local-model-review.md#discussing-a-finding)
+checker, as [`yu discuss`](local-model-review.md#discussing-a-finding)
 does. It works for a finding of any review in the
 [review history](#review-history), and for a review that just finished. A
 review that could not be saved has no discussion.
@@ -188,7 +188,7 @@ and marked as not kept. One message is answered at a time.
 | Key | Action |
 | --- | --- |
 | `Enter` | Send the message as a question. |
-| `Ctrl-R` | Send the message and ask the checker to check the finding again with it in mind, as `trestle discuss --recheck` does. |
+| `Ctrl-R` | Send the message and ask the checker to check the finding again with it in mind, as `yu discuss --recheck` does. |
 | `Shift-Enter`, `Alt-Enter`, `Ctrl-J` | Start a new line. A terminal that does not tell `Shift-Enter` from `Enter` needs one of the other two. |
 | Arrows, `Home`, `End`, `Backspace`, `Delete`, `Ctrl-W`, `Ctrl-U` | Edit the message; `Ctrl-W` deletes a word and `Ctrl-U` clears the box. Pasting works too. |
 | `PgUp` `PgDn` | Scroll the discussion. |
@@ -197,7 +197,7 @@ and marked as not kept. One message is answered at a time.
 
 ## Doctor
 
-`d` runs the checks of [`trestle doctor`](commands.md#trestle-doctor) without
+`d` runs the checks of [`yu doctor`](commands.md#yu-doctor) without
 the live network checks, and lists each problem with the command that fixes
 it.
 
@@ -205,12 +205,12 @@ it.
 | --- | --- |
 | `↑` `↓`, `PgUp` `PgDn` | Scroll. |
 | `r` | Run the checks again. |
-| `s` | Run `trestle init`. |
+| `s` | Run `yu init`. |
 | `Esc` | Go back to the home screen. |
 
 ## Review history
 
-Every review that `trestle review` or the app runs is kept in the setup
+Every review that `yu review` or the app runs is kept in the setup
 folder's `reviews` folder, the 50 newest of them. Each record holds the review
 as you read it, never source, prompts, model replies or keys. The
 [discussions](local-model-review.md#discussing-a-finding) of its findings are
@@ -226,6 +226,6 @@ gets its own cyan and magenta. `NO_COLOR`, set to anything, turns color off. No
 meaning depends on color alone: severities, results and states are words or
 marks, and the selected row has a bar at its start.
 
-While the home screen has no review to list, it shows the Open Trestle mark in
+While the home screen has no review to list, it shows the Da Yu mark in
 the space below: a span in cyan on two piers, the left one in the text color and
 the right one magenta.

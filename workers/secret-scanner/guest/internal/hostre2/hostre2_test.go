@@ -9,7 +9,7 @@ import (
 	"testing"
 	"unsafe"
 
-	"github.com/georgejieh/open-trestle/workers/secret-scanner/internal/regexabi"
+	"github.com/georgejieh/da-yu/workers/secret-scanner/internal/regexabi"
 )
 
 type exited struct{ code int }

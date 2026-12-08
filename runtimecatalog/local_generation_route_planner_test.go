@@ -9,13 +9,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/memory"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/runtimeconfig"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/memory"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/runtimeconfig"
 )
 
 func TestPlanLocalGenerationRouteBindsActualSanitizedRequest(t *testing.T) {
@@ -251,7 +251,7 @@ func TestPlanLocalGenerationRouteNeverFallsBackFromIneligiblePinnedRecord(t *tes
 		t.Fatal(err)
 	}
 	policy := localPairPolicy(t, inventory, true, []string{"adapter-b"}, "distinct_provider", func(doc map[string]any) {
-		doc["connections"] = append(doc["connections"].([]map[string]string), map[string]string{"implementation": "openai_responses", "adapter_id": "adapter-c", "endpoint": "http://127.0.0.1:11436/v1", "credential_environment": "OPEN_TRESTLE_PROVIDER_FIXTURE_C"})
+		doc["connections"] = append(doc["connections"].([]map[string]string), map[string]string{"implementation": "openai_responses", "adapter_id": "adapter-c", "endpoint": "http://127.0.0.1:11436/v1", "credential_environment": "DA_YU_PROVIDER_FIXTURE_C"})
 	})
 	pair, err := ResolveLocalGenerationRoutePair(policy, inventory)
 	if err != nil {

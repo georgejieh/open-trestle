@@ -3,7 +3,7 @@ package agentprofile
 import (
 	"sync"
 
-	"github.com/georgejieh/open-trestle/internal/pathglob"
+	"github.com/georgejieh/da-yu/internal/pathglob"
 )
 
 var packagedCatalog = sync.OnceValues(DefaultCatalog)

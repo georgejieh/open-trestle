@@ -1,6 +1,6 @@
 package localreview
 
-import "github.com/georgejieh/open-trestle/internal/routehint"
+import "github.com/georgejieh/da-yu/internal/routehint"
 
 // FailureDetailModelOutputExhausted records that a model route finished with
 // a length stop and no complete answer: the model spent its whole output
@@ -29,7 +29,7 @@ const FailureDetailModelOutputInvalid = routehint.ModelOutputInvalid
 
 // FailureDetailProviderNoAllowedEndpoint records that OpenRouter answered the
 // last request with HTTP 404: it serves no endpoint for the model that the
-// request may use. With zero data retention required, by Open Trestle on
+// request may use. With zero data retention required, by Da Yu on
 // every request or by the OpenRouter account or key, a model without a
 // zero-data-retention endpoint is refused this way.
 const FailureDetailProviderNoAllowedEndpoint = "provider_no_allowed_endpoint"
@@ -75,14 +75,14 @@ var failureHints = map[string]string{
 
 // taskFailureHints refine a class hint for a specific failing task.
 var taskFailureHints = map[[2]string]string{
-	{"policy", "context"}:         "usually no changed source could be supplied to the model (every source was omitted, unsupported, not authorized, or left out by the paths.exclude globs of .trestle/config.yaml); see the context task's source omissions",
+	{"policy", "context"}:         "usually no changed source could be supplied to the model (every source was omitted, unsupported, not authorized, or left out by the paths.exclude globs of .da-yu/config.yaml); see the context task's source omissions",
 	{"resource_limit", "context"}: "usually the changed source did not fit the context packet budget",
 }
 
 var failureDetailHints = map[string]string{
-	FailureDetailModelOutputExhausted:      "the model used its whole output allowance, usually on reasoning, before finishing its answer; choose a non-reasoning model for this role, or set up again with a larger output allowance (trestle init --directory NEW_FOLDER --max-output-tokens N)",
-	FailureDetailProviderNoAllowedEndpoint: "OpenRouter has no endpoint for this model that the request may use: if zero data retention is required (by this setup or by your OpenRouter account or key settings), choose a model with zero-data-retention endpoints and run trestle init again (https://openrouter.ai/docs/guides/features/zdr); otherwise check the model ID",
-	FailureDetailSpendingLimitReached:      "the spend recorded for an API key this review uses has reached its spending limit for the current period, so the review was not started and nothing was sent: run trestle usage to see it, then raise or clear the limit (trestle usage set, trestle usage clear) or wait for the next period; the figures are Open Trestle's upper-bound estimate at the highest pinned price, not a bill, and the limit is best effort, so your provider's own limit is the guarantee",
+	FailureDetailModelOutputExhausted:      "the model used its whole output allowance, usually on reasoning, before finishing its answer; choose a non-reasoning model for this role, or set up again with a larger output allowance (yu init --directory NEW_FOLDER --max-output-tokens N)",
+	FailureDetailProviderNoAllowedEndpoint: "OpenRouter has no endpoint for this model that the request may use: if zero data retention is required (by this setup or by your OpenRouter account or key settings), choose a model with zero-data-retention endpoints and run yu init again (https://openrouter.ai/docs/guides/features/zdr); otherwise check the model ID",
+	FailureDetailSpendingLimitReached:      "the spend recorded for an API key this review uses has reached its spending limit for the current period, so the review was not started and nothing was sent: run yu usage to see it, then raise or clear the limit (yu usage set, yu usage clear) or wait for the next period; the figures are Da Yu's upper-bound estimate at the highest pinned price, not a bill, and the limit is best effort, so your provider's own limit is the guarantee",
 }
 
 // failureTask returns the key of the first task, in plan order, that failed.

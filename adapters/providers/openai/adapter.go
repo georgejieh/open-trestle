@@ -21,12 +21,12 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/adapters/providers/chatgpt"
-	"github.com/georgejieh/open-trestle/artifact"
-	modelhandler "github.com/georgejieh/open-trestle/handlers/model"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/adapters/providers/chatgpt"
+	"github.com/georgejieh/da-yu/artifact"
+	modelhandler "github.com/georgejieh/da-yu/handlers/model"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 const (
@@ -338,9 +338,9 @@ func deriveConfigurationIdentity(a *Adapter) string {
 	if a == nil || a.endpoint == nil {
 		return ""
 	}
-	contract, version := "open-trestle/openai-responses-adapter", 4
+	contract, version := "da-yu/openai-responses-adapter", 4
 	if a.protocol == ProtocolChatCompletions {
-		contract, version = "open-trestle/openai-chat-completions-adapter", 1
+		contract, version = "da-yu/openai-chat-completions-adapter", 1
 	}
 	encoded, _ := json.Marshal(struct {
 		Contract            string `json:"contract"`
@@ -362,7 +362,7 @@ func deriveConfigurationIdentity(a *Adapter) string {
 			Configuration  json.RawMessage `json:"configuration"`
 			Protocol       Protocol        `json:"protocol"`
 			CredentialMode CredentialMode  `json:"credential_mode"`
-		}{"open-trestle/openai-no-auth-adapter", 1, encoded, a.protocol, a.credentialMode})
+		}{"da-yu/openai-no-auth-adapter", 1, encoded, a.protocol, a.credentialMode})
 	}
 	if a.requestProfile != "" {
 		if !a.validServiceProfile() {
@@ -376,7 +376,7 @@ func deriveConfigurationIdentity(a *Adapter) string {
 			Version       int             `json:"version"`
 			Configuration json.RawMessage `json:"configuration"`
 			Enabled       bool            `json:"local_structured_output"`
-		}{"open-trestle/openai-local-structured-output-adapter", 1, encoded, true})
+		}{"da-yu/openai-local-structured-output-adapter", 1, encoded, true})
 	}
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:])
@@ -395,7 +395,7 @@ func defaultHTTPClientIdentity() string {
 		MinimumRequestTimeout int64  `json:"minimum_request_timeout_milliseconds"`
 		MaximumHeaders        int64  `json:"maximum_header_bytes"`
 		MinimumTLS            uint16 `json:"minimum_tls_version"`
-	}{"open-trestle/openai-default-http-client", 3, maximumRequestTimeout.Milliseconds(), defaultRequestTimeout.Milliseconds(), requestTimeoutOutputTokens, defaultRequestTimeout.Milliseconds(), maximumHeaderBytes, tls.VersionTLS12})
+	}{"da-yu/openai-default-http-client", 3, maximumRequestTimeout.Milliseconds(), defaultRequestTimeout.Milliseconds(), requestTimeoutOutputTokens, defaultRequestTimeout.Milliseconds(), maximumHeaderBytes, tls.VersionTLS12})
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:])
 }

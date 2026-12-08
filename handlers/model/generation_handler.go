@@ -11,13 +11,13 @@ import (
 	"sort"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/internal/secretscan"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/internal/secretscan"
 )
 
 // GenerationHandler dispatches one authorized model attempt and admits candidate output.
@@ -124,7 +124,7 @@ func deriveGenerationHandlerIdentity(catalogIdentity string, expected review.Sca
 		SanitizationPolicy string `json:"sanitization_policy"`
 		Scanner            string `json:"scanner"`
 		BuildProfile       string `json:"build_profile"`
-	}{"open-trestle/model-generation-handler", 4, catalogIdentity, expected.HelperSHA256, true, review.SanitizationPolicyIdentity, secretscan.ScannerName, secretscan.BuildProfile})
+	}{"da-yu/model-generation-handler", 4, catalogIdentity, expected.HelperSHA256, true, review.SanitizationPolicyIdentity, secretscan.ScannerName, secretscan.BuildProfile})
 	if err != nil {
 		return ""
 	}
@@ -132,7 +132,7 @@ func deriveGenerationHandlerIdentity(catalogIdentity string, expected review.Sca
 		Contract string          `json:"contract"`
 		Version  int             `json:"version"`
 		Handler  json.RawMessage `json:"handler"`
-	}{"open-trestle/repository-scoped-generation-handler", 1, encoded})
+	}{"da-yu/repository-scoped-generation-handler", 1, encoded})
 	if err != nil {
 		return ""
 	}

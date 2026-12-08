@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 func TestCompletedAttemptDispatchIdentityMatchesActualDispatch(t *testing.T) {

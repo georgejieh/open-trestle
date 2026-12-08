@@ -1,6 +1,6 @@
 # Getting started
 
-This page walks you through your first review. Run `trestle init` inside the
+This page walks you through your first review. Run `yu init` inside the
 Git repository you want reviewed. The wizard asks only the questions it cannot
 answer for itself, shows every setting in one panel, and saves a protected
 configuration. It then runs the setup checks and offers to run your first
@@ -14,21 +14,21 @@ sending it, whether the models run on this machine or with a remote provider
 binary built with a plain `go build` pins no helper, so it refuses to run any
 review. The [install scripts](install.md) install a release that includes the
 helper. [Platforms](platforms.md) says what works on each system today, and
-[prerequisite 1](remote-model-review.md#prerequisite-1-a-trestle-with-its-secret-scanner)
+[prerequisite 1](remote-model-review.md#prerequisite-1-a-yu-with-its-secret-scanner)
 explains the scanner requirement.
 
 ```sh
 cd path/to/your-repository
-trestle init
+yu init
 ```
 
-`trestle ui` asks the same questions [in your browser](web-ui.md#setup).
+`yu ui` asks the same questions [in your browser](web-ui.md#setup).
 
 The wizard is a front end for the
 [local-first bootstrap](local-first-bootstrap.md) and
 [remote model review](remote-model-review.md) commands. It runs the same
-`trestle setup bootstrap init` and `check` code inside its own process, and the
-same `trestle local-git model-review` command that those commands print. It
+`yu setup bootstrap init` and `check` code inside its own process, and the
+same `yu local-git model-review` command that those commands print. It
 shows you anything it fills in before you agree to it.
 
 ## Before you start
@@ -36,7 +36,7 @@ shows you anything it fills in before you agree to it.
 You need three things.
 
 1. A Git checkout with committed changes. A review compares exactly two
-   commits and never fetches; `trestle review --uncommitted` reviews your
+   commits and never fetches; `yu review --uncommitted` reviews your
    uncommitted edits instead. By default, the base is the merge base of your default branch
    and `HEAD`, which is the commit a pull request is compared against.
 2. Somewhere to run two models. One model looks for problems, and a different
@@ -51,21 +51,21 @@ You need three things.
      your plan. See [ChatGPT plan](remote-model-review.md#chatgpt-plan).
    - A model server on this machine: Ollama, llama.cpp, vLLM or LM Studio (any
      OpenAI-compatible server on `127.0.0.1`).
-3. A `trestle` binary with its secret scan helper. Install a release with one
+3. A `yu` binary with its secret scan helper. Install a release with one
    command:
 
    ```sh
-   curl -fsSL https://georgejieh.dev/open-trestle/install.sh | bash   # Linux
+   curl -fsSL https://georgejieh.dev/da-yu/install.sh | bash   # Linux
    ```
 
    ```powershell
-   irm https://georgejieh.dev/open-trestle/install.ps1 | iex          # Windows
+   irm https://georgejieh.dev/da-yu/install.ps1 | iex          # Windows
    ```
 
    The first releases are unsigned pre-releases. To build from source instead,
    see [install](install.md#build-from-source).
 
-If you start `trestle init` with a binary from a plain `go build`, the wizard
+If you start `yu init` with a binary from a plain `go build`, the wizard
 notices before you choose a provider and explains why it cannot continue. It
 shows the `--development` command and, on Linux, the packaged install commands
 from
@@ -98,7 +98,7 @@ only the OpenRouter key check sends a key:
   only if you agree.
 - With "Continue with ChatGPT", it signs in with ChatGPT in your browser (at
   `auth.openai.com`, answered on `127.0.0.1`) and reads your plan's model list
-  from `api.openai.com`. The setup in `trestle ui` does the same.
+  from `api.openai.com`. The setup in `yu ui` does the same.
 
 Your source goes to the models only when you agree to run a review. See
 [privacy](privacy.md) for what a review sends.
@@ -123,7 +123,7 @@ The wizard runs in four steps:
 
 ```text
    |X|\            /|X|
- __|X| \___----___/ |X|__   Open Trestle · setup
+ __|X| \___----___/ |X|__   Da Yu · setup
 ===|X|=|==|==|==|===|X|===
 
   Two AI models review your change: one lists possible
@@ -234,7 +234,7 @@ What happens next depends on the provider:
   models your plan lists. There is no key, price or spending limit to set,
   because usage counts against your plan's own limits. With `--no-input`, an
   account must already be signed in, and `--chatgpt-account TAG` picks it by
-  the tag `trestle keys` shows.
+  the tag `yu keys` shows.
 - With Ollama Cloud and OpenCode Go, the wizard asks for the limits when the
   model list does not state them, and it asks whether your plan charges per
   token.
@@ -243,9 +243,9 @@ If the provider's key variable has no key yet, in the environment or saved,
 and the wizard is running in a terminal, it asks for the key. Each character
 shows as `*`, and an OpenRouter key is checked with one free call. Once the
 setup is saved, the wizard saves the key without asking and prints the commands
-that change or remove it, `trestle keys set NAME` and
-`trestle keys remove NAME`. Without a terminal, or with `--no-input`, it never
-asks. [API keys](keys.md#typing-the-key-in-trestle-init) describes the prompt
+that change or remove it, `yu keys set NAME` and
+`yu keys remove NAME`. Without a terminal, or with `--no-input`, it never
+asks. [API keys](keys.md#typing-the-key-in-yu-init) describes the prompt
 in full.
 
 The wizard does not ask how much a single model request may cost. It uses the
@@ -256,7 +256,7 @@ For a provider that charges per token, the wizard then asks for a spending
 limit for the key. Enter accepts $20 a month, `none` means no limit, and the
 limit alerts at 80% and again when it is reached. For OpenRouter, when the key
 variable is set, the wizard first shows OpenRouter's own figures for the key.
-Open Trestle checks the limit before each review against its own upper-bound
+Da Yu checks the limit before each review against its own upper-bound
 estimate, not a bill, so set a limit with your provider as well.
 [Spending limits](spending-limits.md#setting-a-limit) covers the question, the
 flags and what a review does at the limit.
@@ -284,15 +284,15 @@ by one question:
 │              reviews                                     │
 │ Spending     $20.00 a month for this key · alerts at 80% │
 │              and 100%                                    │
-│ Key          OPEN_TRESTLE_PROVIDER_OPENROUTER (from the  │
+│ Key          DA_YU_PROVIDER_OPENROUTER (from the  │
 │              environment)                                │
 │ Source       github.com/owner/project                    │
 │ Names        tenant personal · repository project ·      │
 │              owner you                                   │
-│ Folder       ~/.local/state/open-trestle/project-1a2b3c4d │
+│ Folder       ~/.local/state/da-yu/project-1a2b3c4d │
 └──────────────────────────────────────────────────────────┘
 
-  Open Trestle records what you state below; it cannot check
+  Da Yu records what you state below; it cannot check
   it for you.
 
   Declaration: sending your source to OpenRouter
@@ -315,7 +315,7 @@ In this example, the endpoints allow 16000 output tokens, fewer than the 16384
 that setup aims for, so the `Limits` and `Cost` rows use 16000.
 
 The key variable has the provider's usual name. The `Key` row says where its
-key comes from: the environment, `~/.config/open-trestle/credentials`, a key to
+key comes from: the environment, `~/.config/da-yu/credentials`, a key to
 be saved with the setup, or not set yet. The key itself is never written to the
 setup folder. The names come from the URL of `origin` (its host, namespace and
 name, ignoring any credential in the URL) or from the folder name, and the
@@ -327,7 +327,7 @@ limits and prices, and then shows the panel and the
 declarations again. Its last option stops without writing anything. Every value
 also has a flag (see [non-interactive use](#non-interactive-use)). The spending
 limit is saved after the setup, in the usage folder that all setups share, and
-`trestle usage` shows and changes it.
+`yu usage` shows and changes it.
 
 What you confirm depends on the provider:
 
@@ -351,7 +351,7 @@ What you confirm depends on the provider:
 - For "Continue with ChatGPT", you confirm that each review sends your source,
   after secret scanning, to OpenAI under your ChatGPT plan. Requests are
   sent with `store` set to false, and the sign-in gives no access to your
-  ChatGPT conversations or memories (`--declare-chatgpt-plan`). Open Trestle
+  ChatGPT conversations or memories (`--declare-chatgpt-plan`). Da Yu
   treats the plan route as not zero data retention, as its own cautious
   choice; it makes no claim about what OpenAI keeps.
 - For a local server, you confirm the
@@ -360,14 +360,14 @@ What you confirm depends on the provider:
 ### Step 4: save and check
 
 The wizard writes the configuration into a new private folder, by default
-`~/.local/state/open-trestle/<repository>-<8 hex characters>` (mode `0700`,
+`~/.local/state/da-yu/<repository>-<8 hex characters>` (mode `0700`,
 with files `0600`). It does not overwrite existing files. If you typed a key,
 it is saved now, after the setup.
 
 If no key is found for the key variable, the check says so and shows two
-commands: `trestle keys set NAME` saves the key with hidden input, and
+commands: `yu keys set NAME` saves the key with hidden input, and
 `read -rs NAME && export NAME` exports it without echoing it. After either one,
-run `trestle init` again.
+run `yu init` again.
 
 ### How it looks
 
@@ -406,12 +406,12 @@ For a remote provider, the checks confirm that:
 - the secret scan helper is present and matches the one the program pins.
 
 For OpenRouter, a last line says whether zero data retention is required on
-every request or not required by Open Trestle. For the Ollama Cloud sign-in
+every request or not required by Da Yu. For the Ollama Cloud sign-in
 option, a different check replaces the key check: it confirms that your local
 Ollama lists both models as Ollama Cloud models.
 
 For a local server, the checks run in the bootstrap's direct-review scope
-(`trestle setup bootstrap check --scope direct-review`). They confirm that the
+(`yu setup bootstrap check --scope direct-review`). They confirm that the
 setup folder is private, that you are its owner, that the model configuration
 is approved, and that a dry run without models passes. The wizard shows the
 daemon tokens and backup as one optional line, because they belong to the
@@ -424,7 +424,7 @@ fails, you must fix the problem before the wizard offers a review.
 
 ## The first review
 
-The first review picks the change as `trestle review` does (see
+The first review picks the change as `yu review` does (see
 [running it again](#running-it-again)). The wizard shows that command, which you
 use from now on to review your latest change, and saves it with the check
 command in `NEXT-STEPS.txt` in the setup folder. Then it asks:
@@ -435,7 +435,7 @@ command in `NEXT-STEPS.txt` in the setup folder. Then it asks:
 ```
 
 Only `y` runs it. When `HEAD` is the only commit, there is nothing to compare
-yet: setup ends successfully and says to run `trestle review` after your next
+yet: setup ends successfully and says to run `yu review` after your next
 commit. The review runs in the foreground, keeps nothing for resume,
 and can take several minutes, so a line on the terminal shows the current stage
 and how long it has taken (see [progress](local-model-review.md#progress)). The
@@ -449,21 +449,21 @@ this repository's tests inside a sandbox on this machine? It has no network and
 no access to your home folder or keys." The answer is saved in `checks.json` in
 the setup folder, and the default is no. If no review runs, the wizard does not
 ask, and a later review without a saved answer asks in the terminal. With
-`--no-input`, `--checks` answers yes. Later, `trestle checks on`, `off` and
+`--no-input`, `--checks` answers yes. Later, `yu checks on`, `off` and
 `status` change or show the answer. See [repository checks](repository-checks.md).
 
 A new setup runs specialist reviews by default. The general review runs first,
 followed by up to three specialist reviews (such as `bug_hunter` or
-`security_probe`). Open Trestle picks the specialists from the change without
+`security_probe`). Da Yu picks the specialists from the change without
 calling a model, and each one is a full review with its own check. With remote
 models, the specialists run at the same time, up to three at once. With a model
 on this machine, they run one after another. To use the general review only,
-run `trestle init --specialists none` (the `Specialists` row then starts with
-`off:` instead of `on:`), or `trestle review --specialists none` for a single
+run `yu init --specialists none` (the `Specialists` row then starts with
+`off:` instead of `on:`), or `yu review --specialists none` for a single
 review. The spending warning counts every review the command may run. See
 [specialist review set](local-model-review.md#specialist-review-set-opt-in).
 
-On a terminal, `trestle review` prints a short view: the verdict and exit
+On a terminal, `yu review` prints a short view: the verdict and exit
 status first, then the findings, and then a line on what was checked (see
 [the result on a terminal](local-model-review.md#the-result-on-a-terminal)).
 With `--verbose`, or when the output is not a terminal, it prints the full text
@@ -501,7 +501,7 @@ comprehensive clearance: false
 ```
 
 When two reviews describe the same problem at the same place in different
-words, Open Trestle lists it once and adds the other wording on an
+words, Da Yu lists it once and adds the other wording on an
 `also reported as:` line. A review that did not finish gets a `not finished:`
 line with a `hint:`. `--verbose` also shows how the specialists were picked,
 each review's status, and the list of limitations.
@@ -517,8 +517,8 @@ each review's status, and the list of limitations.
   entries the models saw alongside the changed code, and a `check runs:` line
   says what ran when [repository checks](#repository-checks) were on.
 - `confirmed findings (ranked)`: High, critical and medium findings, most
-  important first. `trestle review --all` lists the lower-severity findings
-  that a `hidden:` line counts, and `trestle review --strictness serious`
+  important first. `yu review --all` lists the lower-severity findings
+  that a `hidden:` line counts, and `yu review --strictness serious`
   lists only the high, critical and medium ones.
 - `pre-existing findings`: Confirmed problems on unchanged lines that the
   change provably cannot reach. They never make the review blocking.
@@ -549,10 +549,10 @@ After setup, you review your latest change with one command, which you can run
 from anywhere in the repository:
 
 ```sh
-trestle review
+yu review
 ```
 
-The command finds the setup the same way `trestle init` does, and runs the same
+The command finds the setup the same way `yu init` does, and runs the same
 review with the setup's routes, policy, names and egress. It picks the two
 commits on every run, since the setup saves none. A setup saved by an earlier
 version keeps working after the commits it saved are rewritten or
@@ -581,50 +581,50 @@ it sends anything.
   not fetch.
 - The result goes to standard output in the setup's text format, or as JSON,
   SARIF or a pull request summary with `--format`. Every other line goes to
-  standard error. [`trestle review`](commands.md#trestle-review) lists the
-  flags, and [exit codes](exit-codes.md#trestle-review-and-trestle-local-git-model-review)
+  standard error. [`yu review`](commands.md#yu-review) lists the
+  flags, and [exit codes](exit-codes.md#yu-review-and-yu-local-git-model-review)
   lists what it returns. For example, a review blocked by a confirmed medium,
   high or critical finding exits `4`.
-- Nothing is sent when the repository has no setup (run `trestle init`), when
+- Nothing is sent when the repository has no setup (run `yu init`), when
   `HEAD` is the first commit and has nothing to compare with, or when no API
   key is found
-  (`trestle keys set NAME`). In each case, `trestle review` says so and exits
+  (`yu keys set NAME`). In each case, `yu review` says so and exits
   `3`.
 
-`trestle init`, `trestle review` and the terminal app use the most recently
-saved setup for this repository in `~/.local/state/open-trestle`, whether it is
+`yu init`, `yu review` and the terminal app use the most recently
+saved setup for this repository in `~/.local/state/da-yu`, whether it is
 in the folder that setup proposes or in another folder beside it. A setup made
 with `--directory` in that location needs no flag later, but a setup saved
 anywhere else needs the same `--directory PATH` every time.
 
 ### The terminal app
 
-Running `trestle` on its own in a terminal opens the
+Running `yu` on its own in a terminal opens the
 [terminal app](terminal-app.md). It shows the setup with anything that needs
 fixing, this repository's recent reviews, a review you can start and watch, and
 the findings next to their code. It reads only local files: the setup folder,
 the usage folder and the credential store. Each review is kept in the setup
 folder's `reviews` folder, and `last-review.json` records the last one for
-[`trestle status`](commands.md#trestle-status). A review that you run directly
-with `trestle local-git model-review` is not recorded.
+[`yu status`](commands.md#yu-status). A review that you run directly
+with `yu local-git model-review` is not recorded.
 
 ### Check your setup
 
-`trestle doctor` checks the install, this repository and its setup, the key,
+`yu doctor` checks the install, this repository and its setup, the key,
 the spending limit, the repository checks and the cached update notice. It
 changes nothing and sends no source, and it names the command that fixes each
 problem:
 
 ```sh
-trestle doctor          # exits 1 when something needs fixing
-trestle doctor --live   # also reads the provider's model list with the key
+yu doctor          # exits 1 when something needs fixing
+yu doctor --live   # also reads the provider's model list with the key
 ```
 
-See [`trestle doctor`](commands.md#trestle-doctor) for each section.
+See [`yu doctor`](commands.md#yu-doctor) for each section.
 
 ### Changing the setup
 
-Run `trestle init` again in the same repository to re-check or change the
+Run `yu init` again in the same repository to re-check or change the
 setup. It offers:
 
 ```text
@@ -635,7 +635,7 @@ setup. It offers:
 ```
 
 The first choice re-runs the checks and then reviews the latest change exactly
-as `trestle review` does, and with `--no-input`, `--run-review` does the same.
+as `yu review` does, and with `--no-input`, `--run-review` does the same.
 If the setup's key is missing, the wizard asks for it first. This choice does
 not re-initialize the setup or change the saved files.
 
@@ -646,8 +646,8 @@ only about the one you pick, proposing its current value:
   the wizard makes a new setup in the next free folder beside it
   (`<repository>-<8 hex characters>-2`, then `-3`). It goes through steps 1 to
   4 and the same consent as a first setup, proposing the current provider and
-  models. The earlier folder stays as it was, and from then on `trestle review`,
-  the terminal app and `trestle init` use the newest setup.
+  models. The earlier folder stays as it was, and from then on `yu review`,
+  the terminal app and `yu init` use the newest setup.
 - **API key.** It asks for the new key (one `*` per character), checks it as a
   first setup does, and saves it in the credential store at once. Enter on an
   empty line keeps the current key. A key exported in the shell still takes
@@ -659,26 +659,26 @@ only about the one you pick, proposing its current value:
   answer selected, and saves the answer in `checks.json`.
 
 Esc (or `b`) at the list returns to the first menu. To keep a setup and make
-another one beside it, pass a new folder: `trestle init --directory NEW_FOLDER`.
+another one beside it, pass a new folder: `yu init --directory NEW_FOLDER`.
 
 On a terminal, a finished setup or a changed setting ends with the commands for
 everyday use:
 
 ```text
 Next commands
-    trestle review          review your latest change
-    trestle                 the terminal app
-    trestle keys set NAME   replace the API key
-    trestle usage           spending and limits
-    trestle init            change a setting
+    yu review          review your latest change
+    yu                 the terminal app
+    yu keys set NAME   replace the API key
+    yu usage           spending and limits
+    yu init            change a setting
 ```
 
 ## Updating
 
-On the packaged Linux amd64 install, one command updates Open Trestle:
+On the packaged Linux amd64 install, one command updates Da Yu:
 
 ```sh
-trestle update
+yu update
 ```
 
 It shows the newer version, asks you to confirm, and then runs that version's
@@ -709,9 +709,9 @@ in, but facts that you must declare are never filled in. A complete
 | Review output allowance (optional, not asked) | `--max-output-tokens N`, from 4096 up to `--output-tokens` (default 4096; OpenRouter: 16384 or the most every pinned endpoint allows) |
 | Prices (remote) | `--input-micro-usd-per-million-tokens N`, `--output-micro-usd-per-million-tokens N` (OpenRouter: detected unless given) |
 | Per-request cost bound (optional, not asked) | `--max-cost-micro-usd N` (1 USD = 1000000; default: the cost of a request that fills the whole context, rounded up to a cent) |
-| Specialist reviews (optional, not asked) | `--specialists auto\|none` (default `auto`: the general review, then up to three specialist reviews; `none`: the general review only). `trestle setup bootstrap init` takes the same flag. |
+| Specialist reviews (optional, not asked) | `--specialists auto\|none` (default `auto`: the general review, then up to three specialist reviews; `none`: the general review only). `yu setup bootstrap init` takes the same flag. |
 | Spending limit for the key (optional) | `--spending-limit USD`, `--spending-alert PERCENT` (default 80, plus an alert at the limit). Only for a remote provider that charges per token. With `--no-input` and no `--spending-limit`, there is no limit. |
-| Key variable (default: the provider's usual name) | `--credential-env OPEN_TRESTLE_PROVIDER_NAME` |
+| Key variable (default: the provider's usual name) | `--credential-env DA_YU_PROVIDER_NAME` |
 | Names (default: from `origin`, the folder and `$USER`) | `--owner`, `--tenant`, `--repository`, `--repository-authority`, `--repository-namespace`, `--repository-name` |
 | OpenRouter | `--without-zdr` (do not require zero data retention; the wizard never asks, so this flag also applies interactively), `--generation-provider-slug SLUG[,SLUG]` and `--verification-provider-slug SLUG[,SLUG]` (override the detected ZDR endpoints) |
 | OpenCode Go | `--generation-model-evidence`, `--verification-model-evidence` |
@@ -721,31 +721,31 @@ in, but facts that you must declare are never filled in. A complete
 | Repository checks (optional) | `--checks` (run the repository's tests in a sandbox; without it, the answer is no) |
 | Consent to review | `--run-review` |
 
-Setup takes no commits: `--base` and `--head` belong to `trestle review`, and
-`trestle init` refuses them with a usage error.
+Setup takes no commits: `--base` and `--head` belong to `yu review`, and
+`yu init` refuses them with a usage error.
 
 There is no blanket "yes to everything" flag. Each declaration is its own
 bootstrap flag, and the review runs only with `--run-review`. Evidence values
 take the form `HTTPS_URL,SHA256`, as for the bootstrap.
 
 ```sh
-trestle init --no-input --provider ollama-cloud \
+yu init --no-input --provider ollama-cloud \
   --generation-model YOUR_OLLAMA_GENERATION_MODEL \
   --verification-model YOUR_DIFFERENT_OLLAMA_MODEL \
   --context-tokens 128000 --output-tokens 8192 \
   --input-micro-usd-per-million-tokens 0 --output-micro-usd-per-million-tokens 0 \
-  --credential-env OPEN_TRESTLE_PROVIDER_OLLAMA_CLOUD \
+  --credential-env DA_YU_PROVIDER_OLLAMA_CLOUD \
   --declare-remote-route
 ```
 
 For OpenRouter, the model facts come from its API:
 
 ```sh
-trestle init --no-input --provider openrouter \
+yu init --no-input --provider openrouter \
   --generation-model YOUR_OPENROUTER_GENERATION_MODEL \
   --verification-model YOUR_DIFFERENT_OPENROUTER_MODEL \
   --spending-limit 10 \
-  --credential-env OPEN_TRESTLE_PROVIDER_OPENROUTER \
+  --credential-env DA_YU_PROVIDER_OPENROUTER \
   --declare-remote-route
 ```
 
@@ -758,8 +758,8 @@ recommendations.
 
 ## Exit codes
 
-[Exit codes](exit-codes.md#trestle-init) lists the codes of `trestle init`, and
-its first review uses those codes rather than the ones for `trestle review`.
+[Exit codes](exit-codes.md#yu-init) lists the codes of `yu init`, and
+its first review uses those codes rather than the ones for `yu review`.
 End of input (Ctrl-D) and three unusable answers to one question both exit `2`,
 and they stop the wizard without writing anything if the setup has not been
 saved yet.
@@ -773,7 +773,7 @@ saved yet.
   wizard makes no claim either way.
 - The wizard does not install software, download models, start servers,
   provision keys or change repository permissions.
-- A spending limit is Open Trestle's own best-effort check of its upper-bound
+- A spending limit is Da Yu's own best-effort check of its upper-bound
   estimate. It is not your provider's bill or limit.
 - The local model list and the remote catalogs show what is available. A
   loopback address does not mean that a model runs locally, so the wizard flags

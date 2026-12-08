@@ -1,5 +1,5 @@
 {
-  "contract": "open-trestle/betterleaks-qualification-coverage",
+  "contract": "da-yu/betterleaks-qualification-coverage",
   "schema_version": 1,
   "scanner_identity": {
     "scanner": "betterleaks",

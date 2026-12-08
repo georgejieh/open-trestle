@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/georgejieh/open-trestle/adapters/providers/chatgpt"
-	modelhandler "github.com/georgejieh/open-trestle/handlers/model"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/adapters/providers/chatgpt"
+	modelhandler "github.com/georgejieh/da-yu/handlers/model"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 // RequestProfileChatGPTPlanResponsesV1 sends streaming Responses requests to
@@ -96,6 +96,6 @@ func (a *Adapter) chatGPTPlanIdentityPreimage(configuration []byte) []byte {
 		Protocol       Protocol        `json:"protocol"`
 		CredentialMode CredentialMode  `json:"credential_mode"`
 		OutputBytes    int             `json:"output_bytes_per_token"`
-	}{"open-trestle/chatgpt-plan-responses-adapter", 1, configuration, a.requestProfile, a.protocol, a.credentialMode, planOutputBytesPerToken})
+	}{"da-yu/chatgpt-plan-responses-adapter", 1, configuration, a.requestProfile, a.protocol, a.credentialMode, planOutputBytesPerToken})
 	return encoded
 }

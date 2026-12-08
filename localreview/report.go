@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/georgejieh/open-trestle/diagnostics"
+	"github.com/georgejieh/da-yu/diagnostics"
 )
 
 // ExitPolicy selects how a terminal result maps to the process exit status. The

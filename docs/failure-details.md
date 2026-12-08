@@ -1,13 +1,13 @@
 # Failure details
 
 A review that did not succeed prints a `failure:` line and a `hint:` line. This
-page explains what each `failure_detail` value means and what Open Trestle
+page explains what each `failure_detail` value means and what Da Yu
 suggests.
 
 The JSON result carries the same facts as `failure` and `failure_detail`, and a
 review set repeats them for each member. `failure` is one of seven classes
 (`policy`, `resource_limit`, `transient`, `invalid_input`, `canceled`,
-`dependency`, `internal`). When Open Trestle could observe why the review failed,
+`dependency`, `internal`). When Da Yu could observe why the review failed,
 `failure_detail` adds one of the values below.
 
 ```text
@@ -29,15 +29,15 @@ and the field is absent when no value applies. For the process exit status, see
 | `provider_authentication_failed` | `policy`, `4` | HTTP 401: the provider did not accept the key. | the provider did not accept the credential: check the API key the route names (for ollama-signin, run `ollama signin`), then retry |
 | `provider_authorization_denied` | `policy`, `4` | HTTP 403: the account may not use the model or endpoint. | the provider refused this account access to the model or endpoint: check the account's access, or choose another route |
 | `provider_model_unavailable` | `policy`, `4` | HTTP 404: the provider does not serve this model at this endpoint. | the provider does not serve this model at this endpoint: check the model name and endpoint, choose a model the provider lists as available, and re-run setup |
-| `provider_no_allowed_endpoint` | `policy`, `4` | OpenRouter answered 404: it has no endpoint for the model that the request may use. With zero data retention required, a model without a zero-data-retention endpoint is refused this way. | OpenRouter has no endpoint for this model that the request may use: if zero data retention is required (by this setup or by your OpenRouter account or key settings), choose a model with zero-data-retention endpoints and run trestle init again (https://openrouter.ai/docs/guides/features/zdr); otherwise check the model ID |
+| `provider_no_allowed_endpoint` | `policy`, `4` | OpenRouter answered 404: it has no endpoint for the model that the request may use. With zero data retention required, a model without a zero-data-retention endpoint is refused this way. | OpenRouter has no endpoint for this model that the request may use: if zero data retention is required (by this setup or by your OpenRouter account or key settings), choose a model with zero-data-retention endpoints and run yu init again (https://openrouter.ai/docs/guides/features/zdr); otherwise check the model ID |
 | `provider_model_retired` | `policy`, `4` | HTTP 410: the model is retired. | the provider no longer serves this model: choose a model the provider lists as available and re-run setup |
 | `provider_request_rejected` | `policy`, `4` | HTTP 400, 405, 415 or 422: the provider rejected the request itself, for example an unknown model ID or a parameter the endpoint does not accept. | the provider rejected the request as invalid, for example an unknown model ID or a parameter the model or endpoint does not accept: check the model ID, the endpoint and its transport, and that the model and endpoint accept structured output and the requested output allowance; then re-run setup |
 | `provider_rate_limited` | `transient`, `1` | HTTP 429, or 503 with a `Retry-After` in seconds, on the last of up to two retries. | the provider rate-limited the request on its last attempt: wait and run the review again, or choose another route |
-| `provider_response_invalid` | `internal`, `1` | The provider answered, but the reply was malformed, truncated, empty, oversized, had an unrecognized field, or came with an unclassified HTTP status. | the provider answered, but its reply did not match what Open Trestle accepts, for example malformed or truncated output, an unrecognized field or an unexpected HTTP status: run the review again; if it repeats, choose another model or route and report it |
-| `model_output_invalid` | `internal`, `1` | The reply ended normally, but the model's answer was not a valid review document, also on the one retry that `trestle review` sends for any class but `refusal`. The JSON result adds `model_output_problem` with the class of the last answer (see below). | the model's answer was not a valid review document (CLASS: WORDS): run the review again; if it repeats, choose another model |
-| `model_output_exhausted` | `internal`, `1` | The model used its whole output allowance, usually on reasoning, before finishing. This applies to the last answer that `trestle review` received, after its one retry. | the model used its whole output allowance, usually on reasoning, before finishing its answer; choose a non-reasoning model for this role, or set up again with a larger output allowance (trestle init --directory NEW_FOLDER --max-output-tokens N) |
+| `provider_response_invalid` | `internal`, `1` | The provider answered, but the reply was malformed, truncated, empty, oversized, had an unrecognized field, or came with an unclassified HTTP status. | the provider answered, but its reply did not match what Da Yu accepts, for example malformed or truncated output, an unrecognized field or an unexpected HTTP status: run the review again; if it repeats, choose another model or route and report it |
+| `model_output_invalid` | `internal`, `1` | The reply ended normally, but the model's answer was not a valid review document, also on the one retry that `yu review` sends for any class but `refusal`. The JSON result adds `model_output_problem` with the class of the last answer (see below). | the model's answer was not a valid review document (CLASS: WORDS): run the review again; if it repeats, choose another model |
+| `model_output_exhausted` | `internal`, `1` | The model used its whole output allowance, usually on reasoning, before finishing. This applies to the last answer that `yu review` received, after its one retry. | the model used its whole output allowance, usually on reasoning, before finishing its answer; choose a non-reasoning model for this role, or set up again with a larger output allowance (yu init --directory NEW_FOLDER --max-output-tokens N) |
 | `route_context_insufficient` | `policy`, `4` | The request is estimated over the context ceiling of every configured route. The JSON result adds `context_shortfall` with the counts. | the review needs about N tokens (an estimate: I input plus O output) but the routes allow at most D (the input ceiling plus the output); raise max_context_tokens on the route and the model server's context length to at least W (docs/named-local-runtimes.md#context-length) |
-| `spending_limit_reached` | `policy`, `4` | The recorded spend for a key the review uses is at or over its limit, so nothing was sent. The run status is `not_opened`. | the spend recorded for an API key this review uses has reached its spending limit for the current period, so the review was not started and nothing was sent: run trestle usage to see it, then raise or clear the limit (trestle usage set, trestle usage clear) or wait for the next period; the figures are Open Trestle's upper-bound estimate at the highest pinned price, not a bill, and the limit is best effort, so your provider's own limit is the guarantee |
+| `spending_limit_reached` | `policy`, `4` | The recorded spend for a key the review uses is at or over its limit, so nothing was sent. The run status is `not_opened`. | the spend recorded for an API key this review uses has reached its spending limit for the current period, so the review was not started and nothing was sent: run yu usage to see it, then raise or clear the limit (yu usage set, yu usage clear) or wait for the next period; the figures are Da Yu's upper-bound estimate at the highest pinned price, not a bill, and the limit is best effort, so your provider's own limit is the guarantee |
 
 `model_output_problem` names what was wrong with the answer but never quotes
 it.
@@ -53,10 +53,10 @@ it.
 | `unknown_evidence` | it cited a source ID that is not in the request |
 | `evidence_mismatch` | the cited evidence does not cover the reported lines |
 
-`trestle review` and `trestle local-git model-review` record the class, while
+`yu review` and `yu local-git model-review` record the class, while
 a daemon run records only `model_output_invalid`.
 
-`trestle review` sends a request once more after an answer that ends as
+`yu review` sends a request once more after an answer that ends as
 `model_output_invalid` (any class but `refusal`) or `model_output_exhausted`,
 once for the finder and once for the checker. A review that then completes
 carries `model_answer_retried` in `limitations` and prints

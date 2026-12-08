@@ -351,7 +351,7 @@ func deriveProviderResponseIdentity(response Response) string {
 		CachedTokens            uint32                           `json:"cached_tokens"`
 		ReportedDebitUpperBound *reportedDebitUpperBoundIdentity `json:"reported_debit_upper_bound,omitempty"`
 	}{
-		Contract: "open-trestle/provider-response", SchemaVersion: 1,
+		Contract: "da-yu/provider-response", SchemaVersion: 1,
 		Capability: response.capability.String(), FinishReason: response.finishReason.String(), Parts: parts,
 		UsageKnown: response.usage.IsKnown(), InputTokens: response.usage.InputTokens(),
 		OutputTokens: response.usage.OutputTokens(), CachedTokens: response.usage.CachedInputTokens(),

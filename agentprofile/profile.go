@@ -11,8 +11,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/internal/pathglob"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/pathglob"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 // Profile bounds.
@@ -428,7 +428,7 @@ type profileIdentityWire struct {
 
 func (p Profile) identityWire() profileIdentityWire {
 	wire := profileIdentityWire{
-		Contract: "open-trestle/agent-profile", ID: string(p.id), Version: p.version, Purpose: p.purpose,
+		Contract: "da-yu/agent-profile", ID: string(p.id), Version: p.version, Purpose: p.purpose,
 		Priority: p.priority, ModelCall: string(p.modelCall), Thresholds: thresholdsWire(p.thresholds),
 		Authority: Authority{}.wire(), SkillDigest: p.skillDigest,
 		Activation: activationWire{

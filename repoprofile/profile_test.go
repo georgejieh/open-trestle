@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/repoindex"
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/repoindex"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden files")

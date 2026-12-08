@@ -3,8 +3,8 @@
 //
 //	go run ./internal/cmd/build-scan-helper -o <directory> [-goos <os> -goarch <arch>]
 //
-// It writes <directory>/open-trestle-scan-guest.wasm and
-// <directory>/open-trestle-scan-helper (with .exe for Windows), built for
+// It writes <directory>/da-yu-scan-guest.wasm and
+// <directory>/da-yu-scan-helper (with .exe for Windows), built for
 // the host unless -goos and -goarch name another target, and prints the
 // helper's path.
 package main
@@ -15,7 +15,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/georgejieh/open-trestle/workers/secret-scanner/internal/helperbuild"
+	"github.com/georgejieh/da-yu/workers/secret-scanner/internal/helperbuild"
 )
 
 func main() {

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 func contextAssemblyIdentityPreimage(t *testing.T, version int, authorizer, sanitizer string) string {
@@ -18,7 +18,7 @@ func contextAssemblyIdentityPreimage(t *testing.T, version int, authorizer, sani
 		Version    int    `json:"version"`
 		Authorizer string `json:"authorizer"`
 		Sanitizer  string `json:"sanitizer,omitempty"`
-	}{"open-trestle/context-assembly-handler", version, authorizer, sanitizer})
+	}{"da-yu/context-assembly-handler", version, authorizer, sanitizer})
 	if err != nil {
 		t.Fatal(err)
 	}

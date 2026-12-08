@@ -6,7 +6,7 @@ import (
 	"errors"
 	"io"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 type localVerificationEnvelopeWire struct {
@@ -24,7 +24,7 @@ func NewLocalVerificationRequest(raw provider.Request, reviewScopeIdentity strin
 		return provider.Request{}, ErrInvalidModelRequestContract
 	}
 	wire := localVerificationEnvelopeWire{
-		Contract: "open-trestle/local-verification-envelope", SchemaVersion: 1,
+		Contract: "da-yu/local-verification-envelope", SchemaVersion: 1,
 		ReviewScopeIdentity: reviewScopeIdentity, RawRequestIdentity: raw.Identity(),
 		Capability: raw.Capability().String(), MediaType: raw.MediaType(), Payload: raw.Payload(),
 	}
@@ -69,7 +69,7 @@ func parseLocalVerificationRequest(request provider.Request, reviewScopeIdentity
 		return provider.Request{}, ErrInvalidModelRequestContract
 	}
 	canonical, err := json.Marshal(wire)
-	if err != nil || !bytes.Equal(canonical, request.Payload()) || wire.Contract != "open-trestle/local-verification-envelope" || wire.SchemaVersion != 1 || wire.ReviewScopeIdentity != reviewScopeIdentity || wire.Capability != provider.CapabilityReviewV1.String() || wire.MediaType != "application/json" || !validCandidateDigest(wire.RawRequestIdentity) {
+	if err != nil || !bytes.Equal(canonical, request.Payload()) || wire.Contract != "da-yu/local-verification-envelope" || wire.SchemaVersion != 1 || wire.ReviewScopeIdentity != reviewScopeIdentity || wire.Capability != provider.CapabilityReviewV1.String() || wire.MediaType != "application/json" || !validCandidateDigest(wire.RawRequestIdentity) {
 		return provider.Request{}, ErrInvalidModelRequestContract
 	}
 	raw, err := provider.NewRequest(provider.CapabilityReviewV1, wire.MediaType, wire.Payload)

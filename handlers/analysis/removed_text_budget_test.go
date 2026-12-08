@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/analysiscodec"
+	"github.com/georgejieh/da-yu/internal/analysiscodec"
 )
 
 // budgetLines returns count lines of exactly 1 KiB each.

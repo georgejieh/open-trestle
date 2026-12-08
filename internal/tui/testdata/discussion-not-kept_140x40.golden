@@ -1,4 +1,4 @@
- ◆ Open Trestle  Discussion                                                                                               review of 2222222
+ ◆ Da Yu  Discussion                                                                                                      review of 2222222
  ╭─ Finding 1 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
  │ HIGH  Division by zero                                                                                                                 │
  │ calc/calc.go:4                                                                                                                         │

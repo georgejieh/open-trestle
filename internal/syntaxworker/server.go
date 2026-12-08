@@ -7,9 +7,9 @@ import (
 	"flag"
 	"io"
 
-	"github.com/georgejieh/open-trestle/internal/syntaxwasm"
-	"github.com/georgejieh/open-trestle/semanticimpact"
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/internal/syntaxwasm"
+	"github.com/georgejieh/da-yu/semanticimpact"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // Serve answers requests from in on out until in ends. abandoned reports

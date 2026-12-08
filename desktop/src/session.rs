@@ -1,4 +1,4 @@
-//! Which `trestle ui` the window is starting or showing.
+//! Which `yu ui` the window is starting or showing.
 //!
 //! A child belongs to the session from the moment it is started until the
 //! session hands it out to be stopped. The app makes each change together
@@ -8,7 +8,7 @@ use std::io;
 
 use crate::Problem;
 
-/// S is the child: a running `trestle ui`.
+/// S is the child: a running `yu ui`.
 pub struct Session<S> {
     /// How many starts there were. The number of a start is its id.
     starts: u64,

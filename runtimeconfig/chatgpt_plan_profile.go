@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 // ChatGPTPlanProfile names a connection that sends review requests to
@@ -46,7 +46,7 @@ func ChatGPTAccountIdentity(clientID string) (identity string, ok bool) {
 }
 
 func chatGPTAccountIdentity(clientID string) string {
-	sum := sha256.Sum256([]byte("open-trestle/chatgpt-account/" + clientID))
+	sum := sha256.Sum256([]byte("da-yu/chatgpt-account/" + clientID))
 	return hex.EncodeToString(sum[:])
 }
 

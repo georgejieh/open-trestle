@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 func TestReportedDebitLegacyBaseline(t *testing.T) {
@@ -43,7 +43,7 @@ func TestReportedDebitLegacyBaseline(t *testing.T) {
 		cb, _ := EncodeCompletedRouteAttemptRecord(completed)
 		ab, _ := EncodeRouteAttemptAuthorization(a)
 		got := strings.Join([]string{response.Identity(), result.Identity(), outcome.Identity(), cost.Identity(), a.Identity(), fmt.Sprintf("%x %x %x", sha256.Sum256(eb), sha256.Sum256(cb), sha256.Sum256(ab))}, " ")
-		want := map[bool]string{false: "11dc60a6638985d2a0acf288baa296e2d9f00693af724a02a8c503c9ab0daa7d 9dd484c9743e4f00210eb35fdac562ab53b4a8470b83a950689f193ff01aad79 2b604f42bf58ea3dcee2b129072d4fd1a3b63fc8128c09e4ea311898e4d745d6 bc4c5a9aeed2e69e3d56151dd0aaaf2d9f6383fe43995e0a0518fa0b8bac20c7 a1ddbb8aa4d6a0459de31569d2856338414d74791c915425868da66ea0a1383b 4a6c180b08fdf7991c6eaeb8ab2d9242a1cd9495063ebaa38db59d6637f61dcc 4c23240eb17fa321e639e9d574a4825f8d7d7d203c45dc55be24d0fb2a435606 4f818d636b732eaad6d66f49f401861255b59017fd2565c096e5f933dde3e7b1", true: "46010ddd3409394a55ac8762e610c21cea2a56d56b3cf479d44cc5f1f6e26a61 b6db9141af5549f2c57939ca97635d396dc1da936e67227099f8eb6c6961b9af 07fa3326363ad8cfdd88968ea995817db6b287f09b3d6a4eceb9fa88eb31d7bd 85e1b35436873c1d2ade72ba494feab25fcc08cc3bbde9478754d1112714d490 a1ddbb8aa4d6a0459de31569d2856338414d74791c915425868da66ea0a1383b 95cf601665e1a5c2bbc73e82900d2132ab1eb7a4d850027e920782c742c638ae d03a3c11b14cbc4b76fd29d0ff94d7195cd2fff128b8a0d1328f84b16b73fbf2 4f818d636b732eaad6d66f49f401861255b59017fd2565c096e5f933dde3e7b1"}[known]
+		want := map[bool]string{false: "a6569df423cb96277f7f3924d4cf33d961824857a8edb50513566f8855200d48 849d46a4b940a264e8c2906b62006e7e9c3335177e8b43c59fc7b9264a23d59e 982afce75ff15484a5cb2dbdbc25d123e1c41f3bf1b4b5974ee9c23ea9199c52 e11ba5045e30c729b65bf0b5148b4179c6ba9fd40ef737159663dc6a53e808b9 5cce3139d2e0c16b93e38447a1bad6d00213bc8ae51c56f7cf95b8fb4a2fef46 3bcb91424ddf6171f60cc40cc6f326eb12835790199f87d9281b0393a8325be6 4bc4120df7ac281cddb93c9404c1ff0e3de089295430895c37eeb9fd6ede7931 e3621705a7f770bf47bec5be67eb744eab649581a13c08fb9dd564c041ef3238", true: "f8ffaf39af88723c4b875a5044faf84320a5a2827f5ad71d002af2b2f0f3c99a 0c348e19007e0a03986efbb4892e75b25023cb9381a671afa05aa6fcbe6b7661 fb566dad0c5f6bd2ddeb89722bb406f1105a6039ef58551f69fa6dfb6f2a41ef bf53c0a2703b577bf9f0437e1e25d79733e1afae08df3f76f80be16b3886f6f1 5cce3139d2e0c16b93e38447a1bad6d00213bc8ae51c56f7cf95b8fb4a2fef46 e725c7368ac1501dc7226456775fac64d9c5a853d3a3f3bf8446cbdf09572365 14fc5cc03ba079dd37169afe1d2d1ee6736fa17eb96646247dbb575b79b765cb e3621705a7f770bf47bec5be67eb744eab649581a13c08fb9dd564c041ef3238"}[known]
 		if got != want {
 			t.Fatalf("legacy identity or bytes changed: %t %s", known, got)
 		}
@@ -53,7 +53,7 @@ func TestReportedDebitLegacyBaseline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := fmt.Sprintf("%s %x", turn.Identity(), sha256.Sum256(encoded)); got != "a3102a372a2dd15048ea1b737f09fea5741d2bccf00b11554a3bea5b6055634a 4902ced67b2adc1040161443472f1141189114bc5bc69eebb3d6b0d5c163ee64" {
+	if got := fmt.Sprintf("%s %x", turn.Identity(), sha256.Sum256(encoded)); got != "f29fb171060baf6cd3252226b86362536351d9c8c9d6df518080f12645960163 cb176674eb9a9d24eaaec527b7412fd5a00f2926f672c0c38ffc8b9ec2462427" {
 		t.Fatal("estimate version 2 investigation bytes changed", got)
 	}
 }

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/policy"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/policy"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 type selectionFixture struct {

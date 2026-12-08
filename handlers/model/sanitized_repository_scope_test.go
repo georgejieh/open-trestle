@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 func repositoryProofFixture(t *testing.T, run string) (audit.ReviewScope, SanitizedDispatchProof, string) {
@@ -110,7 +110,7 @@ func TestUnattestedSanitizedProofKeepsV1Preimage(t *testing.T) {
 		Scope    string `json:"scope"`
 		Request  string `json:"request"`
 		Receipt  string `json:"receipt"`
-	}{"open-trestle/sanitized-egress-dispatch-proof", 1, string(proof.kind), proof.reviewScopeIdentity, proof.requestIdentity, proof.receiptIdentity})
+	}{"da-yu/sanitized-egress-dispatch-proof", 1, string(proof.kind), proof.reviewScopeIdentity, proof.requestIdentity, proof.receiptIdentity})
 	if err != nil {
 		t.Fatal(err)
 	}

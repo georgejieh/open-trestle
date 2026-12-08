@@ -17,8 +17,8 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"github.com/georgejieh/open-trestle/internal/jobobject"
-	"github.com/georgejieh/open-trestle/internal/ownersonly"
+	"github.com/georgejieh/da-yu/internal/jobobject"
+	"github.com/georgejieh/da-yu/internal/ownersonly"
 )
 
 const (

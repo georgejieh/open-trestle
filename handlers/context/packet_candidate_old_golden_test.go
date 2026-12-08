@@ -10,14 +10,14 @@ import (
 	"slices"
 	"strings"
 
-	analysiscodec "github.com/georgejieh/open-trestle/internal/analysiscodec"
-	memorycodec "github.com/georgejieh/open-trestle/internal/memorycodec"
+	analysiscodec "github.com/georgejieh/da-yu/internal/analysiscodec"
+	memorycodec "github.com/georgejieh/da-yu/internal/memorycodec"
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/controlplane"
-	sourcehandler "github.com/georgejieh/open-trestle/handlers/source"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/controlplane"
+	sourcehandler "github.com/georgejieh/da-yu/handlers/source"
 )
 
 func TestOldCodePacketCandidateGoldenWithIndexedMemory(t *testing.T) {

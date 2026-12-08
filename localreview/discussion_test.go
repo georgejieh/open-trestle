@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/controlplane"
-	contexthandler "github.com/georgejieh/open-trestle/handlers/context"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/controlplane"
+	contexthandler "github.com/georgejieh/da-yu/handlers/context"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 const rmDiscussionAnswer = "Consume still passes zero, so the division panics."

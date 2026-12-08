@@ -10,8 +10,8 @@ import (
 	"io"
 	"sort"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 var ErrInvalidOutput = errors.New("invalid source acquisition output")
@@ -203,7 +203,7 @@ func EncodeFile(
 		return nil, ErrInvalidOutput
 	}
 	encoded, err := json.Marshal(fileWire{
-		Contract: "open-trestle/source-file", SchemaVersion: 1,
+		Contract: "da-yu/source-file", SchemaVersion: 1,
 		AcquisitionExecutionIdentity: acquisitionExecutionIdentity,
 		Path:                         file.Path(), Digest: file.Digest(), SizeBytes: file.SizeBytes(), Content: content,
 	})
@@ -240,7 +240,7 @@ func ParseFileArtifact(value artifact.Artifact, snapshot Snapshot, reference Fil
 		return File{}, ErrInvalidOutput
 	}
 	canonical, err := json.Marshal(wire)
-	if err != nil || !bytes.Equal(canonical, payload) || wire.Contract != "open-trestle/source-file" ||
+	if err != nil || !bytes.Equal(canonical, payload) || wire.Contract != "da-yu/source-file" ||
 		wire.SchemaVersion != 1 || wire.AcquisitionExecutionIdentity != expectedAcquisitionExecution ||
 		wire.SizeBytes < 0 || wire.SizeBytes > maximumSourceFileContentBytes || wire.SizeBytes != len(wire.Content) {
 		return File{}, ErrInvalidOutput
@@ -366,7 +366,7 @@ func ParseSnapshotArtifact(value artifact.Artifact) (Snapshot, error) {
 		return Snapshot{}, ErrInvalidOutput
 	}
 	canonical, err := json.Marshal(wire)
-	if err != nil || !bytes.Equal(canonical, payload) || wire.Contract != "open-trestle/source-snapshot" || (wire.SchemaVersion != 1 && wire.SchemaVersion != 2) || (wire.SchemaVersion == 2) != (wire.RevisionDerivation != nil) ||
+	if err != nil || !bytes.Equal(canonical, payload) || wire.Contract != "da-yu/source-snapshot" || (wire.SchemaVersion != 1 && wire.SchemaVersion != 2) || (wire.SchemaVersion == 2) != (wire.RevisionDerivation != nil) ||
 		!hasProvenance(value.Provenance(), wire.AcquisitionExecutionIdentity) {
 		return Snapshot{}, ErrInvalidOutput
 	}
@@ -415,7 +415,7 @@ func snapshotWireValue(snapshot Snapshot) snapshotWire {
 		}
 	}
 	wire := snapshotWire{
-		Contract: "open-trestle/source-snapshot", SchemaVersion: snapshot.SchemaVersion(), Identity: snapshot.identity,
+		Contract: "da-yu/source-snapshot", SchemaVersion: snapshot.SchemaVersion(), Identity: snapshot.identity,
 		AcquisitionRequestIdentity:   snapshot.acquisitionRequest,
 		AcquisitionReceiptIdentity:   snapshot.acquisitionReceipt,
 		AcquisitionExecutionIdentity: snapshot.acquisitionExec,

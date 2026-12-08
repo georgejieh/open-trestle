@@ -15,27 +15,27 @@ class ArtifactCollectionTest(unittest.TestCase):
     def test_files_and_directory_members_are_sorted_and_content_addressed(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / "trestle").write_bytes(b"binary")
+            (root / "yu").write_bytes(b"binary")
             (root / "dist" / "assets").mkdir(parents=True)
-            (root / "dist" / "index.html").write_text("<main>Open Trestle</main>\n")
+            (root / "dist" / "index.html").write_text("<main>Da Yu</main>\n")
             (root / "dist" / "assets" / "app.js").write_text("export {};\n")
 
             artifacts = release_evidence.collect_artifacts(
-                ("web=dist", "trestle=trestle"), root
+                ("web=dist", "yu=yu"), root
             )
 
             self.assertEqual(
                 [artifact.name for artifact in artifacts],
-                ["trestle", "web/assets/app.js", "web/index.html"],
+                ["web/assets/app.js", "web/index.html", "yu"],
             )
             self.assertEqual(
-                artifacts[0].sha1, hashlib.sha1(b"binary").hexdigest()
+                artifacts[2].sha1, hashlib.sha1(b"binary").hexdigest()
             )
             self.assertEqual(
-                artifacts[0].sha256, hashlib.sha256(b"binary").hexdigest()
+                artifacts[2].sha256, hashlib.sha256(b"binary").hexdigest()
             )
-            self.assertEqual(artifacts[0].size, 6)
-            self.assertEqual(artifacts[1].size, len(b"export {};\n"))
+            self.assertEqual(artifacts[2].size, 6)
+            self.assertEqual(artifacts[0].size, len(b"export {};\n"))
 
     def test_symlinked_artifact_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -47,7 +47,7 @@ class ArtifactCollectionTest(unittest.TestCase):
             with self.assertRaisesRegex(
                 ValueError, "artifact path must not be a symlink"
             ):
-                release_evidence.collect_artifacts(("trestle=release",), root)
+                release_evidence.collect_artifacts(("yu=release",), root)
 
     def test_artifact_source_must_remain_inside_root(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -57,7 +57,7 @@ class ArtifactCollectionTest(unittest.TestCase):
             (parent / "outside").write_bytes(b"private")
 
             with self.assertRaisesRegex(ValueError, "artifact path.*escapes root"):
-                release_evidence.collect_artifacts(("trestle=../outside",), root)
+                release_evidence.collect_artifacts(("yu=../outside",), root)
 
     def test_duplicate_logical_name_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -65,9 +65,9 @@ class ArtifactCollectionTest(unittest.TestCase):
             (root / "first").write_bytes(b"first")
             (root / "second").write_bytes(b"second")
 
-            with self.assertRaisesRegex(ValueError, "duplicate artifact name: trestle"):
+            with self.assertRaisesRegex(ValueError, "duplicate artifact name: yu"):
                 release_evidence.collect_artifacts(
-                    ("trestle=first", "trestle=second"), root
+                    ("yu=first", "yu=second"), root
                 )
 
     def test_logical_names_are_relative_portable_paths(self):
@@ -105,7 +105,7 @@ class ArtifactCollectionTest(unittest.TestCase):
             with self.assertRaisesRegex(
                 ValueError, "artifact path must not be a symlink"
             ):
-                release_evidence.collect_artifacts(("trestle=linked/artifact",), root)
+                release_evidence.collect_artifacts(("yu=linked/artifact",), root)
 
     def test_empty_file_and_directory_are_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -150,11 +150,11 @@ class ArtifactCollectionTest(unittest.TestCase):
             root = Path(directory)
             staging = root / ".container"
             staging.mkdir()
-            (staging / "trestle").write_bytes(b"runtime")
+            (staging / "yu").write_bytes(b"runtime")
 
             artifacts = release_evidence.collect_artifacts(("container=.container",), root)
 
-            self.assertEqual([artifact.name for artifact in artifacts], ["container/trestle"])
+            self.assertEqual([artifact.name for artifact in artifacts], ["container/yu"])
 
     def test_repository_parent_named_references_is_not_treated_as_an_artifact(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -162,9 +162,9 @@ class ArtifactCollectionTest(unittest.TestCase):
             root.mkdir(parents=True)
             (root / "artifact").write_bytes(b"release")
 
-            artifacts = release_evidence.collect_artifacts(("trestle=artifact",), root)
+            artifacts = release_evidence.collect_artifacts(("yu=artifact",), root)
 
-            self.assertEqual([artifact.name for artifact in artifacts], ["trestle"])
+            self.assertEqual([artifact.name for artifact in artifacts], ["yu"])
 
     @patch.object(Path, "read_bytes", side_effect=AssertionError("whole-file read"))
     def test_artifacts_are_hashed_without_loading_whole_file(self, _read):
@@ -172,7 +172,7 @@ class ArtifactCollectionTest(unittest.TestCase):
             root = Path(directory)
             (root / "artifact").write_bytes(b"release")
 
-            artifacts = release_evidence.collect_artifacts(("trestle=artifact",), root)
+            artifacts = release_evidence.collect_artifacts(("yu=artifact",), root)
 
             self.assertEqual(artifacts[0].size, 7)
 
@@ -185,9 +185,9 @@ class ArtifactCollectionTest(unittest.TestCase):
                 Path, "open", side_effect=PermissionError("/private/path")
             ):
                 with self.assertRaisesRegex(
-                    ValueError, "artifact could not be read: trestle"
+                    ValueError, "artifact could not be read: yu"
                 ) as raised:
-                    release_evidence.collect_artifacts(("trestle=artifact",), root)
+                    release_evidence.collect_artifacts(("yu=artifact",), root)
             self.assertNotIn("/private/path", str(raised.exception))
 
     def test_artifact_change_during_hashing_is_rejected(self):
@@ -227,7 +227,7 @@ class ArtifactCollectionTest(unittest.TestCase):
 
             with patch.object(Path, "open", new=changing_open):
                 with self.assertRaisesRegex(ValueError, "artifact changed while read"):
-                    release_evidence.collect_artifacts(("trestle=artifact",), root)
+                    release_evidence.collect_artifacts(("yu=artifact",), root)
 
     @patch("release_evidence.os.walk", side_effect=PermissionError("/private/path"))
     def test_directory_walk_failure_reports_only_logical_name(self, _walk):
@@ -256,7 +256,7 @@ class ArtifactCollectionTest(unittest.TestCase):
 
     def test_spdx_inventory_is_deterministic_and_exact(self):
         artifacts = (
-            release_evidence.Artifact("trestle", "1" * 40, "a" * 64, 100),
+            release_evidence.Artifact("yu", "1" * 40, "a" * 64, 100),
             release_evidence.Artifact("web/index.html", "2" * 40, "b" * 64, 25),
         )
 
@@ -291,7 +291,7 @@ class ArtifactCollectionTest(unittest.TestCase):
         self.assertEqual(document["creationInfo"]["created"], "2026-09-15T00:00:00Z")
         self.assertEqual(
             [item["fileName"] for item in document["files"]],
-            ["./trestle", "./web/index.html"],
+            ["./web/index.html", "./yu"],
         )
         self.assertTrue(
             all(
@@ -300,19 +300,19 @@ class ArtifactCollectionTest(unittest.TestCase):
             )
         )
         self.assertEqual(
-            document["files"][0]["checksums"],
+            document["files"][1]["checksums"],
             [
                 {"algorithm": "SHA1", "checksumValue": "1" * 40},
                 {"algorithm": "SHA256", "checksumValue": "a" * 64},
             ],
         )
         self.assertEqual(
-            document["documentDescribes"], ["SPDXRef-Package-Open-Trestle"]
+            document["documentDescribes"], ["SPDXRef-Package-Da-Yu"]
         )
         self.assertEqual(
             [(item["name"], item["versionInfo"]) for item in document["packages"]],
             [
-                ("Open Trestle", "0.1.0"),
+                ("Da Yu", "0.1.0"),
                 ("github.com/jackc/pgx/v5", "v5.9.2"),
                 ("golang.org/x/sync", "v0.22.0"),
                 ("golang.org/x/text", "v0.41.0"),
@@ -340,26 +340,26 @@ class ArtifactCollectionTest(unittest.TestCase):
         self.assertIn("unsigned local inventory", document["comment"].lower())
 
     def test_spdx_inventory_rejects_invalid_metadata_and_artifacts(self):
-        valid = release_evidence.Artifact("trestle", "1" * 40, "a" * 64, 1)
+        valid = release_evidence.Artifact("yu", "1" * 40, "a" * 64, 1)
         cases = (
             ((), "0.1.0", "1" * 40, "2026-09-15T00:00:00Z"),
             ((valid,), "latest", "1" * 40, "2026-09-15T00:00:00Z"),
             ((valid,), "0.1.0", "ABC", "2026-09-15T00:00:00Z"),
             ((valid,), "0.1.0", "1" * 40, "2026-09-15 00:00:00"),
             (
-                (release_evidence.Artifact("trestle", "Z" * 40, "a" * 64, 1),),
+                (release_evidence.Artifact("yu", "Z" * 40, "a" * 64, 1),),
                 "0.1.0",
                 "1" * 40,
                 "2026-09-15T00:00:00Z",
             ),
             (
-                (release_evidence.Artifact("trestle", "1" * 40, "A" * 64, 1),),
+                (release_evidence.Artifact("yu", "1" * 40, "A" * 64, 1),),
                 "0.1.0",
                 "1" * 40,
                 "2026-09-15T00:00:00Z",
             ),
             (
-                (release_evidence.Artifact("trestle", "1" * 40, "a" * 64, 0),),
+                (release_evidence.Artifact("yu", "1" * 40, "a" * 64, 0),),
                 "0.1.0",
                 "1" * 40,
                 "2026-09-15T00:00:00Z",
@@ -376,7 +376,7 @@ class ArtifactCollectionTest(unittest.TestCase):
                     )
 
     def test_spdx_inventory_rejects_duplicate_or_unsafe_components(self):
-        artifact = (release_evidence.Artifact("trestle", "1" * 40, "a" * 64, 1),)
+        artifact = (release_evidence.Artifact("yu", "1" * 40, "a" * 64, 1),)
         valid = release_evidence.Component("npm", "react", "19.2.8", "MIT")
         cases = (
             (valid, valid),
@@ -398,7 +398,7 @@ class ArtifactCollectionTest(unittest.TestCase):
     def test_release_evidence_directory_is_complete_and_not_overwritten(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "evidence"
-            artifacts = (release_evidence.Artifact("trestle", "1" * 40, "a" * 64, 1),)
+            artifacts = (release_evidence.Artifact("yu", "1" * 40, "a" * 64, 1),)
 
             release_notes = b"candidate notes\n"
             release_evidence.write_release_evidence(
@@ -417,7 +417,7 @@ class ArtifactCollectionTest(unittest.TestCase):
             )
             self.assertEqual((output / "release-notes.md").read_bytes(), release_notes)
             self.assertEqual(
-                (output / "SHA256SUMS").read_text(), ("a" * 64) + "  trestle\n"
+                (output / "SHA256SUMS").read_text(), ("a" * 64) + "  yu\n"
             )
             before = (output / "sbom.spdx.json").read_bytes()
             with self.assertRaisesRegex(ValueError, "output path already exists"):
@@ -438,7 +438,7 @@ class ArtifactCollectionTest(unittest.TestCase):
             target = root / "target"
             target.mkdir()
             (root / "linked").symlink_to(target, target_is_directory=True)
-            artifact = (release_evidence.Artifact("trestle", "1" * 40, "a" * 64, 1),)
+            artifact = (release_evidence.Artifact("yu", "1" * 40, "a" * 64, 1),)
 
             with self.assertRaisesRegex(
                 ValueError, "output path must not be symlinked"
@@ -459,7 +459,7 @@ class ArtifactCollectionTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             output = root / "evidence"
-            artifact = (release_evidence.Artifact("trestle", "1" * 40, "a" * 64, 1),)
+            artifact = (release_evidence.Artifact("yu", "1" * 40, "a" * 64, 1),)
 
             with self.assertRaises(OSError):
                 release_evidence.write_release_evidence(
@@ -479,7 +479,7 @@ class ArtifactCollectionTest(unittest.TestCase):
             parent = Path(directory)
             root = parent / "project"
             root.mkdir()
-            (root / "trestle").write_bytes(b"binary")
+            (root / "yu").write_bytes(b"binary")
             (root / "CHANGELOG.md").write_text(
                 "## Unreleased\n\n### Added\n\n- Candidate.\n",
                 encoding="utf-8",
@@ -493,7 +493,7 @@ class ArtifactCollectionTest(unittest.TestCase):
                 code = release_evidence.main(
                     [
                         "--artifact",
-                        "trestle=trestle",
+                        "yu=yu",
                         "--npm-lock",
                         "../outside-lock.json",
                         "--changelog",
@@ -519,7 +519,7 @@ class ArtifactCollectionTest(unittest.TestCase):
     def test_cli_writes_local_artifact_and_runtime_component_evidence(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / "trestle").write_bytes(b"binary")
+            (root / "yu").write_bytes(b"binary")
             (root / "CHANGELOG.md").write_text(
                 "## Unreleased\n\n### Added\n\n- Candidate evidence notes.\n",
                 encoding="utf-8",
@@ -542,7 +542,7 @@ class ArtifactCollectionTest(unittest.TestCase):
             code = release_evidence.main(
                 [
                     "--artifact",
-                    "trestle=trestle",
+                    "yu=yu",
                     "--npm-lock",
                     "package-lock.json",
                     "--changelog",
@@ -563,7 +563,7 @@ class ArtifactCollectionTest(unittest.TestCase):
             document = json.loads((root / "evidence" / "sbom.spdx.json").read_bytes())
             self.assertEqual(
                 [(item["name"], item["versionInfo"]) for item in document["packages"]],
-                [("Open Trestle", "0.1.0"), ("runtime", "1.0.0")],
+                [("Da Yu", "0.1.0"), ("runtime", "1.0.0")],
             )
             self.assertIn(
                 "- Candidate evidence notes.\n",
@@ -598,7 +598,7 @@ class ReleaseNotesTest(unittest.TestCase):
 
             self.assertEqual(
                 notes.decode("utf-8"),
-                "# Open Trestle 0.1.0-dev release candidate\n\n"
+                "# Da Yu 0.1.0-dev release candidate\n\n"
                 "Revision: `" + ("1" * 40) + "`\n\n"
                 "Created: `2026-09-15T00:00:00Z`\n\n"
                 "> This is an unsigned candidate, not a supported release. "
@@ -682,7 +682,7 @@ class ReleaseNotesTest(unittest.TestCase):
                 release_evidence.main(
                     [
                         "--artifact",
-                        "trestle=trestle",
+                        "yu=yu",
                         "--version",
                         "0.1.0",
                         "--revision",
@@ -704,7 +704,7 @@ class ReleaseNotesTest(unittest.TestCase):
             parent = Path(directory)
             root = parent / "project"
             root.mkdir()
-            (root / "trestle").write_bytes(b"binary")
+            (root / "yu").write_bytes(b"binary")
             (parent / "CHANGELOG.md").write_text(
                 "## Unreleased\n\n### Added\n\n- Candidate.\n",
                 encoding="utf-8",
@@ -714,7 +714,7 @@ class ReleaseNotesTest(unittest.TestCase):
                 code = release_evidence.main(
                     [
                         "--artifact",
-                        "trestle=trestle",
+                        "yu=yu",
                         "--changelog",
                         "../CHANGELOG.md",
                         "--version",
@@ -810,10 +810,10 @@ class ComponentInventoryTest(unittest.TestCase):
     @patch("release_evidence.subprocess.run")
     def test_go_binary_inventory_reads_embedded_build_info(self, run):
         with tempfile.TemporaryDirectory() as directory:
-            binary = Path(directory) / "trestle"
+            binary = Path(directory) / "yu"
             binary.write_bytes(b"binary")
             run.return_value.stdout = (
-                "trestle: go1.26.11\n"
+                "yu: go1.26.11\n"
                 "\tdep\texample.org/runtime\tv1.2.3\th1:sum\n"
             )
 
@@ -845,7 +845,7 @@ class ComponentInventoryTest(unittest.TestCase):
 
     def test_go_build_info_replacements_fail_closed(self):
         build_info = (
-            "trestle: go1.26.11\n"
+            "yu: go1.26.11\n"
             "\tdep\texample.org/runtime\tv1.2.3\th1:sum\n"
             "\t=>\t../local-runtime\t(devel)\t\n"
         )
@@ -874,10 +874,10 @@ class ReleaseWorkflowTest(unittest.TestCase):
         for required in (
             "--artifact container=.container",
             "--artifact web=web/dist",
-            "--artifact vscode=extensions/vscode/dist/open-trestle.vsix",
-            "--go-binary .container/trestle",
-            "--go-binary .container/trestled",
-            "--go-binary .container/libexec/open-trestle/open-trestle-scan-helper",
+            "--artifact vscode=extensions/vscode/dist/da-yu.vsix",
+            "--go-binary .container/yu",
+            "--go-binary .container/wenming",
+            "--go-binary .container/libexec/da-yu/da-yu-scan-helper",
             "--npm-lock web/package-lock.json",
             "--npm-lock extensions/vscode/package-lock.json",
             "diff -r",
@@ -885,7 +885,7 @@ class ReleaseWorkflowTest(unittest.TestCase):
             "tools/spdx-validator-requirements.txt",
             "spdx_tools.spdx.clitools.pyspdxtools",
             ".container/release/secret-scanner.spdx.json",
-            "open-trestle-release-evidence-a/sbom.spdx.json",
+            "da-yu-release-evidence-a/sbom.spdx.json",
         ):
             self.assertIn(required, workflow)
 

@@ -70,7 +70,7 @@ func NewRepositoryAcquisitionRequest(repository RepositoryIdentity, revision Rev
 		Effect                RepositoryAcquisitionEffect   `json:"effect"`
 		RequiredCapabilities  []SourceAdapterCapability     `json:"required_capabilities"`
 	}{
-		Contract:              "open-trestle/repository-acquisition-request",
+		Contract:              "da-yu/repository-acquisition-request",
 		SchemaVersion:         1,
 		RepositoryIdentity:    canonicalRepository.Identity(),
 		RevisionIdentity:      canonicalRevision.Identity(),

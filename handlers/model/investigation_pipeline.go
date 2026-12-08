@@ -11,18 +11,18 @@ import (
 	"sync"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	analysis "github.com/georgejieh/open-trestle/handlers/analysis"
-	change "github.com/georgejieh/open-trestle/handlers/change"
-	source "github.com/georgejieh/open-trestle/handlers/source"
-	"github.com/georgejieh/open-trestle/internal/contextpacket"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	memorycodec "github.com/georgejieh/open-trestle/internal/memorycodec"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/internal/scm"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	analysis "github.com/georgejieh/da-yu/handlers/analysis"
+	change "github.com/georgejieh/da-yu/handlers/change"
+	source "github.com/georgejieh/da-yu/handlers/source"
+	"github.com/georgejieh/da-yu/internal/contextpacket"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	memorycodec "github.com/georgejieh/da-yu/internal/memorycodec"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/internal/scm"
 )
 
 var ErrInvestigationPipeline = errors.New("investigation pipeline unavailable or inconsistent")
@@ -112,7 +112,7 @@ func NewInvestigationPipelineProfile(o InvestigationPipelineProfileOptions) (Inv
 			zones = append(zones, z.String())
 		}
 	}
-	preimage := []any{"open-trestle/investigation-pipeline-profile", 1, o.RuntimePolicyIdentity, o.InventoryIdentity, o.ReviewPolicyIdentity, o.PublicationPolicyIdentity, o.Policy.Identity(), o.DispatcherCatalogIdentity, gp.Identity(), vp.Identity(), []any{r.Requirements.MinContextTokens(), r.Requirements.MinOutputTokens(), features}, []any{string(r.Constraints.Classification()), zones, r.Constraints.ContentLoggingAllowed()}, []any{r.Budget.EstimatedInputTokens(), r.Budget.MaxOutputTokens(), r.Budget.MaxCostMicroUSD()}, r.Independence.Identity(), "fixed_generation_route_v1", "foreground_single_runner_v1", "initial_selected_only_v1", "full_then_half_raw_overflow_v1", "live_journal_custody_v1"}
+	preimage := []any{"da-yu/investigation-pipeline-profile", 1, o.RuntimePolicyIdentity, o.InventoryIdentity, o.ReviewPolicyIdentity, o.PublicationPolicyIdentity, o.Policy.Identity(), o.DispatcherCatalogIdentity, gp.Identity(), vp.Identity(), []any{r.Requirements.MinContextTokens(), r.Requirements.MinOutputTokens(), features}, []any{string(r.Constraints.Classification()), zones, r.Constraints.ContentLoggingAllowed()}, []any{r.Budget.EstimatedInputTokens(), r.Budget.MaxOutputTokens(), r.Budget.MaxCostMicroUSD()}, r.Independence.Identity(), "fixed_generation_route_v1", "foreground_single_runner_v1", "initial_selected_only_v1", "full_then_half_raw_overflow_v1", "live_journal_custody_v1"}
 	// A profile whose roles reserve structured-output framing binds both role
 	// transports under version 2; version 1 identities are unchanged.
 	if r.GenerationTransport != review.ModelRequestTransportStandard || r.VerificationTransport != review.ModelRequestTransportStandard {
@@ -216,7 +216,7 @@ func NewInvestigationPipeline(o InvestigationPipelineOptions) (*InvestigationPip
 	if err != nil {
 		return nil, ErrInvestigationPipeline
 	}
-	p := &InvestigationPipeline{options: o, coordinator: co, identity: toolRecordIdentity([]any{"open-trestle/investigation-pipeline", 2, o.Profile.Identity(), o.Support.PublicationScanner}), captures: map[string]*pipelineCaptureEntry{}}
+	p := &InvestigationPipeline{options: o, coordinator: co, identity: toolRecordIdentity([]any{"da-yu/investigation-pipeline", 2, o.Profile.Identity(), o.Support.PublicationScanner}), captures: map[string]*pipelineCaptureEntry{}}
 	p.capture = &pipelineCaptureStore{p}
 	p.acquisition, err = NewInvestigationAcquisitionHandler(p.capture, o.Source, o.Clock)
 	if err != nil {
@@ -243,7 +243,7 @@ func (p *InvestigationPipeline) PublicationScannerIdentity() string {
 	return p.options.Support.PublicationScanner
 }
 func (p *InvestigationPipeline) Validate() error {
-	if p == nil || p.options.Profile.Validate() != nil || p.acquisition == nil || p.acquisition.Validate() != nil || p.capture == nil || p.capture.owner != p || p.identity != toolRecordIdentity([]any{"open-trestle/investigation-pipeline", 2, p.options.Profile.Identity(), p.options.Support.PublicationScanner}) || nilInterface(p.options.Store) || nilInterface(p.options.Ledger) || nilInterface(p.options.Journal) || nilInterface(p.options.Clock) || p.options.Catalog.Validate() != nil {
+	if p == nil || p.options.Profile.Validate() != nil || p.acquisition == nil || p.acquisition.Validate() != nil || p.capture == nil || p.capture.owner != p || p.identity != toolRecordIdentity([]any{"da-yu/investigation-pipeline", 2, p.options.Profile.Identity(), p.options.Support.PublicationScanner}) || nilInterface(p.options.Store) || nilInterface(p.options.Ledger) || nilInterface(p.options.Journal) || nilInterface(p.options.Clock) || p.options.Catalog.Validate() != nil {
 		return ErrInvestigationPipeline
 	}
 	return nil
@@ -263,13 +263,13 @@ func (p *InvestigationPipeline) HandlerIdentity(kind controlplane.TaskKind) (str
 	case controlplane.TaskRetrieveContext:
 		return p.options.Support.Memory, nil
 	case controlplane.TaskAssembleContext:
-		return toolRecordIdentity([]any{"open-trestle/investigation-context-task-handler", 1, profile.Identity()}), nil
+		return toolRecordIdentity([]any{"da-yu/investigation-context-task-handler", 1, profile.Identity()}), nil
 	case controlplane.TaskGenerateCandidates:
-		return toolRecordIdentity([]any{"open-trestle/investigation-generation-task-handler", 1, profile.Identity()}), nil
+		return toolRecordIdentity([]any{"da-yu/investigation-generation-task-handler", 1, profile.Identity()}), nil
 	case controlplane.TaskVerifyCandidates:
-		return toolRecordIdentity([]any{"open-trestle/investigation-verification-task-handler", 1, profile.Identity()}), nil
+		return toolRecordIdentity([]any{"da-yu/investigation-verification-task-handler", 1, profile.Identity()}), nil
 	case controlplane.TaskEvaluatePublication:
-		return toolRecordIdentity([]any{"open-trestle/investigation-readiness-task-handler", 2, p.Identity(), p.options.Support.PublicationScanner}), nil
+		return toolRecordIdentity([]any{"da-yu/investigation-readiness-task-handler", 2, p.Identity(), p.options.Support.PublicationScanner}), nil
 	}
 	return "", ErrInvestigationPipeline
 }
@@ -435,7 +435,7 @@ func pipelineLeaseMatches(l controlplane.TaskLease, tokenIdentity string) bool {
 		Event    string `json:"event"`
 		Attempt  uint8  `json:"attempt"`
 		Expires  int64  `json:"expires"`
-	}{"open-trestle/task-lease", 1, l.PlanIdentity(), l.TaskKey(), l.TaskIdentity(), l.HandlerIdentity(), l.WorkerIdentity(), tokenIdentity, l.EventIdentity(), l.Attempt(), l.ExpiresAt().UnixMilli()}
+	}{"da-yu/task-lease", 1, l.PlanIdentity(), l.TaskKey(), l.TaskIdentity(), l.HandlerIdentity(), l.WorkerIdentity(), tokenIdentity, l.EventIdentity(), l.Attempt(), l.ExpiresAt().UnixMilli()}
 	return l.Validate() == nil && toolRecordIdentity(value) == l.Identity()
 }
 
@@ -922,7 +922,7 @@ func (p *InvestigationPipeline) intentPayload(a InvestigationAssembly) ([]byte, 
 	task := func(key string) string { v, _ := p.plan.Task(key); return v.Identity() }
 	headTask, _ := p.plan.Task("source-head")
 	contextID, _ := p.HandlerIdentity(controlplane.TaskAssembleContext)
-	values := map[string]any{"contract": "open-trestle/investigation-context-intent", "schema_version": 1, "profile_identity": p.options.Profile.Identity(), "scope_identity": p.plan.Scope().Identity(), "plan_identity": p.plan.Identity(), "context_task_identity": task("context"), "context_handler_identity": contextID, "initial_context_artifact_identity": a.InitialContextArtifact.Identity(), "initial_context_identity": a.Packet.Identity(), "initial_snapshot_identity": a.Snapshot.Identity(), "memory_scope_identity": a.MemoryScope.Identity(), "memory_identity": a.Packet.MemoryIdentity(), "analysis_task_identity": task("analysis"), "analysis_artifact_identity": a.AnalysisArtifact.Identity(), "memory_task_identity": task("memory"), "memory_artifact_identity": a.MemoryArtifact.Identity(), "change_task_identity": task("change"), "change_artifact_identity": a.ChangeArtifact.Identity(), "source_head_task_identity": headTask.Identity(), "source_head_input_artifact_identity": headTask.InputIdentity(), "head_snapshot_artifact_identity": a.HeadSnapshotArtifact.Identity(), "head_snapshot_identity": p.headHandle.snapshot.Identity(), "head_manifest_identity": p.headHandle.snapshot.ManifestIdentity(), "deadline_milliseconds": p.deadline.UnixMilli()}
+	values := map[string]any{"contract": "da-yu/investigation-context-intent", "schema_version": 1, "profile_identity": p.options.Profile.Identity(), "scope_identity": p.plan.Scope().Identity(), "plan_identity": p.plan.Identity(), "context_task_identity": task("context"), "context_handler_identity": contextID, "initial_context_artifact_identity": a.InitialContextArtifact.Identity(), "initial_context_identity": a.Packet.Identity(), "initial_snapshot_identity": a.Snapshot.Identity(), "memory_scope_identity": a.MemoryScope.Identity(), "memory_identity": a.Packet.MemoryIdentity(), "analysis_task_identity": task("analysis"), "analysis_artifact_identity": a.AnalysisArtifact.Identity(), "memory_task_identity": task("memory"), "memory_artifact_identity": a.MemoryArtifact.Identity(), "change_task_identity": task("change"), "change_artifact_identity": a.ChangeArtifact.Identity(), "source_head_task_identity": headTask.Identity(), "source_head_input_artifact_identity": headTask.InputIdentity(), "head_snapshot_artifact_identity": a.HeadSnapshotArtifact.Identity(), "head_snapshot_identity": p.headHandle.snapshot.Identity(), "head_manifest_identity": p.headHandle.snapshot.ManifestIdentity(), "deadline_milliseconds": p.deadline.UnixMilli()}
 	values["identity"] = toolRecordIdentity(values)
 	wire, err := json.Marshal(values)
 	if err != nil || len(wire) > 64<<10 {
@@ -1029,7 +1029,7 @@ func (p *InvestigationPipeline) generate(ctx context.Context, r controlplane.Tas
 	}
 	contextTask, _ := p.plan.Task("context")
 	headTask, _ := p.plan.Task("source-head")
-	host := toolRecordIdentity([]any{"open-trestle/investigation-run-host", 1, p.options.Profile.Identity(), p.plan.Identity(), p.plan.RequestIdentity(), headTask.Identity(), p.assembly.HeadSnapshotArtifact.Identity(), contextTask.Identity(), p.intent.Identity()})
+	host := toolRecordIdentity([]any{"da-yu/investigation-run-host", 1, p.options.Profile.Identity(), p.plan.Identity(), p.plan.RequestIdentity(), headTask.Identity(), p.assembly.HeadSnapshotArtifact.Identity(), contextTask.Identity(), p.intent.Identity()})
 	op := ctx.Value(pipelineOperationKey{})
 	constructorCtx := context.WithValue(p.root, pipelineOperationKey{}, op)
 	stop := context.AfterFunc(ctx, p.fail)

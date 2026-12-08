@@ -5,8 +5,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/georgejieh/open-trestle/diagnostics"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/diagnostics"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 // Finding deduplication and ranking: the deterministic judgement that runs

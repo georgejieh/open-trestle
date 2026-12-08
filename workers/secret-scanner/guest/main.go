@@ -1,4 +1,4 @@
-// Command open-trestle-scan-guest is the secret scanner built for
+// Command da-yu-scan-guest is the secret scanner built for
 // GOOS=wasip1 GOARCH=wasm. It runs inside the scan helper, which evaluates
 // its regular expressions through the host regex interface.
 //
@@ -18,11 +18,11 @@ import (
 	"runtime/debug"
 
 	"github.com/betterleaks/betterleaks/detect"
-	"github.com/georgejieh/open-trestle/workers/secret-scanner/guest/internal/bpe"
-	"github.com/georgejieh/open-trestle/workers/secret-scanner/guest/internal/hostre2"
-	"github.com/georgejieh/open-trestle/workers/secret-scanner/internal/adapter"
-	"github.com/georgejieh/open-trestle/workers/secret-scanner/internal/protocol"
-	"github.com/georgejieh/open-trestle/workers/secret-scanner/internal/workerio"
+	"github.com/georgejieh/da-yu/workers/secret-scanner/guest/internal/bpe"
+	"github.com/georgejieh/da-yu/workers/secret-scanner/guest/internal/hostre2"
+	"github.com/georgejieh/da-yu/workers/secret-scanner/internal/adapter"
+	"github.com/georgejieh/da-yu/workers/secret-scanner/internal/protocol"
+	"github.com/georgejieh/da-yu/workers/secret-scanner/internal/workerio"
 )
 
 const singleArgument = "--sandboxed-stdio-v1"

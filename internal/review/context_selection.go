@@ -383,7 +383,7 @@ func deriveContextSourceSelectionIdentity(selection ContextSourceSelection) stri
 		SelectedBytes  uint32        `json:"selected_bytes"`
 		Entries        []entryRecord `json:"entries"`
 	}{
-		Contract: "open-trestle/review-context-source-selection", Version: 1,
+		Contract: "da-yu/review-context-source-selection", Version: 1,
 		MaxSourceBytes: selection.limits.MaxSourceBytes(), MaxSources: maxSelectedContextSources,
 		SelectedBytes: selection.selectedBytes, Entries: entries,
 	}

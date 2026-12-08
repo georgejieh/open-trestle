@@ -32,7 +32,7 @@ describe("Runtime Go identity parity", () => {
     const configuration_identity =
       await runtimeConfigurationIdentity(configuration);
     expect(configuration_identity).toBe(
-      "d625957a083abd5743f09c5ee719c15afc19b2615c144644b8394bf5b85d3256",
+      "ce90bb8d2e73c3aaff84862a095f0731cbbca85921afb517991650a553284b02",
     );
     expect(
       await runtimeStatusIdentity({
@@ -44,7 +44,7 @@ describe("Runtime Go identity parity", () => {
         configuration,
         components: [],
       }),
-    ).toBe("5d7b86d0e18ba6c26c49d349221b99e41f0dc78994cd36477b12b6f11aab64fd");
+    ).toBe("bc22b9e265bf7e1ec2f93925fe051f837038af59e262d050ad78c9a1aebceb82");
   });
 
   it("matches the packaged local single-node Go golden", async () => {
@@ -67,7 +67,7 @@ describe("Runtime Go identity parity", () => {
     const configuration_identity =
       await runtimeConfigurationIdentity(configuration);
     expect(configuration_identity).toBe(
-      "f89cbad323eb45449637dd40eba77f7eb63a987754270b85c2f9ec2db5c9be98",
+      "f5c582f1c537a565a18c40d8885be825c7208f5612d3a2c6b86a0d265968cbd3",
     );
     expect(
       await runtimeStatusIdentity({
@@ -82,7 +82,7 @@ describe("Runtime Go identity parity", () => {
           { name: "task_notifications", state: "ready" },
         ],
       }),
-    ).toBe("7140112d9eee5bd9287fe98dc1a2985e79ebf4c00baf33975504c8691830c576");
+    ).toBe("cc01ce3a04bc8814b35ec96c2188d0351bc4624591644c88f8103774d3cbf33e");
   });
 
   it("matches the empty disabled Go golden with null handlers", async () => {
@@ -105,7 +105,7 @@ describe("Runtime Go identity parity", () => {
     const configuration_identity =
       await runtimeConfigurationIdentity(configuration);
     expect(configuration_identity).toBe(
-      "26ab6e2eb1f2b47d3c8e7f6b8eacb65c76d3594a223a7c9c73ac23f8b08b2d5a",
+      "033b8c144f637795f4ce7055f7890674d0e1040d2cca890680d207393db61a2c",
     );
     expect(
       await runtimeStatusIdentity({
@@ -117,6 +117,6 @@ describe("Runtime Go identity parity", () => {
         configuration,
         components: [],
       }),
-    ).toBe("8e915eaca0878ba00b7acc3c2ed907333b13e1ff1b825f60c43b8ab0832dd931");
+    ).toBe("0e91daa15fa1168a28672b5513676c909e45bdad24b763eef29b025525df3b7d");
   });
 });

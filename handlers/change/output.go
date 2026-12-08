@@ -1,8 +1,8 @@
 package change
 
 import (
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/internal/changecodec"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/internal/changecodec"
 )
 
 type Range = changecodec.Range

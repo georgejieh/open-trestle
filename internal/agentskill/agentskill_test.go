@@ -7,15 +7,15 @@ import (
 
 func TestTextForEachAgent(t *testing.T) {
 	claude, _ := Text("claude")
-	if !strings.HasPrefix(claude, "---\nname: open-trestle-review\ndescription: ") || !strings.Contains(claude, "\n---\n\n# Open Trestle review\n") {
+	if !strings.HasPrefix(claude, "---\nname: da-yu-review\ndescription: ") || !strings.Contains(claude, "\n---\n\n# Da Yu review\n") {
 		t.Fatalf("claude text:\n%s", claude)
 	}
 	cursor, _ := Text("cursor")
-	if !strings.HasPrefix(cursor, "---\ndescription: ") || !strings.Contains(cursor, "\nalwaysApply: false\n---\n\n# Open Trestle review\n") {
+	if !strings.HasPrefix(cursor, "---\ndescription: ") || !strings.Contains(cursor, "\nalwaysApply: false\n---\n\n# Da Yu review\n") {
 		t.Fatalf("cursor text:\n%s", cursor)
 	}
 	for _, agent := range []string{"codex", "gemini"} {
-		if text, ok := Text(agent); !ok || !strings.HasPrefix(text, "# Open Trestle review\n") {
+		if text, ok := Text(agent); !ok || !strings.HasPrefix(text, "# Da Yu review\n") {
 			t.Fatalf("%s text:\n%s", agent, text)
 		}
 	}
@@ -42,7 +42,7 @@ func TestShippedHoldsTheCurrentText(t *testing.T) {
 
 func TestTextStatesTheExitCodesAndTheLimits(t *testing.T) {
 	text, _ := Text("codex")
-	for _, want := range []string{"trestle review --uncommitted --format brief", "- 4: blocked", "- 3: inconclusive", "at most two rounds", "--exit-code-policy"} {
+	for _, want := range []string{"yu review --uncommitted --format brief", "- 4: blocked", "- 3: inconclusive", "at most two rounds", "--exit-code-policy"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("the text lacks %q", want)
 		}

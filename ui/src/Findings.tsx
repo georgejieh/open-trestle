@@ -464,7 +464,7 @@ export function Findings({
       {(excluded.length > 0 || (review.excluded_not_listed ?? 0) > 0) && (
         <section className="list-section" aria-labelledby="excluded-title">
           <h2 id="excluded-title" className="label muted" data-align="findings">
-            Not reviewed: excluded by .trestle/config.yaml
+            Not reviewed: excluded by .da-yu/config.yaml
           </h2>
           <ul>
             {excluded.map((file) => (
@@ -514,7 +514,7 @@ export function Findings({
             <BriefButtons
               label="Copy brief"
               onBrief={() => brief()}
-              download={`open-trestle-brief-${recordId}.md`}
+              download={`da-yu-brief-${recordId}.md`}
             />
           </div>
         )}
@@ -871,8 +871,8 @@ function Detail({
       <About finding={finding} />
 
       <p className="caption muted" data-align="detail">
-        Check the fix against the source before you apply it. Open Trestle never
-        edits your files.
+        Check the fix against the source before you apply it. Da Yu never edits
+        your files.
       </p>
     </article>
   );

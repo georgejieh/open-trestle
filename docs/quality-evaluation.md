@@ -1,12 +1,12 @@
 # Static-debug quality evaluation
 
-This page describes the evaluation commands that Open Trestle uses to measure its own review quality. It is for maintainers and contributors who run or change them. It covers a fixed static-debug suite, a deterministic corpus, model response fixtures, and a corpus for the model-backed reviewer. Apart from the static-debug suite, the corpora and fixtures stay pending until an independent human reviews them.
+This page describes the evaluation commands that Da Yu uses to measure its own review quality. It is for maintainers and contributors who run or change them. It covers a fixed static-debug suite, a deterministic corpus, model response fixtures, and a corpus for the model-backed reviewer. Apart from the static-debug suite, the corpora and fixtures stay pending until an independent human reviews them.
 
-`trestle evaluate static-debug` runs a fixed local version 1 suite against the changed-range static-debug detector. It reads no repository and makes no network request or model call. It runs no dynamic command, changes no source, and publishes nothing.
+`yu evaluate static-debug` runs a fixed local version 1 suite against the changed-range static-debug detector. It reads no repository and makes no network request or model call. It runs no dynamic command, changes no source, and publishes nothing.
 
 The suite has eight cases that you can inspect, and they are compiled into the evaluator. They cover direct and aliased `fmt` imports, a multiline call, a call outside the selected range, a different literal, comment and string text, a dot import, and a shadowed `fmt` identifier. A match is an exact path, start and end range. Three ranges are expected, and five cases are negative.
 
-On success the command writes one canonical `open-trestle/static-debug-evaluation-result` version 1 JSON record followed by a newline. The strict public schema is `schemas/evaluation/static-debug-evaluation-result-v1.schema.json`. The report contains only the following, and no suite source:
+On success the command writes one canonical `da-yu/static-debug-evaluation-result` version 1 JSON record followed by a newline. The strict public schema is `schemas/evaluation/static-debug-evaluation-result-v1.schema.json`. The report contains only the following, and no suite source:
 
 - the suite, evaluator and report identities;
 - the rule key and version;
@@ -18,9 +18,9 @@ The canonical public report is `evaluation/testdata/static-debug-report-v1.json`
 
 The current identity goldens are:
 
-- suite: `f01adf2b13140ca6958d3d6f5fbce50e1bcf4503069e019e66ba68e24c515c84`;
-- evaluator: `41df5d0d0878b75954482e7bcfa67bdacbefb00a22300c3b61e768ff5914cc48`;
-- passing report: `87af89b956ad96762bdba67dd8be0d7f7f112cf758b7d985fc1d4f9e3bcc791e`.
+- suite: `f23cee27dcc52cd91b32f9eafc7bab3106c5c7853612b9730c60bc60fad695d6`;
+- evaluator: `e8a387dc33e3f201b4119398d08bc48b6a4e1920af27f80a629afb938678cbe8`;
+- passing report: `60b58860e07df7bcbd03c2ca444430bfaeb84d0db111857d2dba39ef24ea220e`.
 
 The exit codes are:
 
@@ -34,7 +34,7 @@ Precision is `true_positive / (true_positive + false_positive)`. Recall is `true
 
 ## Pending deterministic corpus candidate
 
-`trestle evaluate deterministic-corpus-candidate` runs a separate corpus of six synthetic cases that is embedded in the binary. It exercises the `static_debug_output` finding rule and seven structural analyzer targets through their production Go APIs. The fixture tree, the exact base and head bytes, the changed ranges, the target labels and the pending review record are under `evaluation/testdata/deterministic-corpus-v1/`.
+`yu evaluate deterministic-corpus-candidate` runs a separate corpus of six synthetic cases that is embedded in the binary. It exercises the `static_debug_output` finding rule and seven structural analyzer targets through their production Go APIs. The fixture tree, the exact base and head bytes, the changed ranges, the target labels and the pending review record are under `evaluation/testdata/deterministic-corpus-v1/`.
 
 No one has adjudicated the candidate. Its `adjudication.json` has `review_state: pending`, no reviewer identifier and no review date. The CLI report therefore sets `release_evidence_eligible` to false and `golden_status` to `prohibited_pending_human_review`, and no golden report for the deterministic corpus is committed. The pending labels distinguish two actual test references from same-name identifiers. The `syntactic_reference_candidate` target scores the repository index's reference candidates, which come from the case's head Go files analyzed in memory and leave out the same-name identifiers. Exit code `3` means that the complete candidate has one or more label or coverage mismatches, and exit code `4` means that it matched the pending labels. Neither code means approval.
 
@@ -48,7 +48,7 @@ Each evaluation target has its own closed match key and score, and the report do
 
 A zero denominator is `0/0`. The report does not derive true negatives, accuracy, specificity, confidence or calibration. Coverage is `analyzed / (analyzed + abstained)`, and the abstention rate is `abstained / (analyzed + abstained)`. Unsupported and not-applicable units stay visible but do not enter those denominators. Expected positives in an abstained applicable unit remain false negatives.
 
-The Linux-only Python wrapper `open_trestle_eval.performance` measures the performance of a CLI that you build once. It runs the CLI for at least one warm-up and ten measured processes, and it follows these rules:
+The Linux-only Python wrapper `yugong.performance` measures the performance of a CLI that you build once. It runs the CLI for at least one warm-up and ten measured processes, and it follows these rules:
 
 - It waits for each process to exit with `os.waitid(WNOWAIT)` and keeps the direct candidate unreaped until the report is validated and any group signalling has finished. It then reaps the candidate with `os.wait4`, which gives the CPU time and peak RSS of that one process.
 - Wall time uses `time.perf_counter_ns`. It ends after the wrapper has seen the exit and closed the capture, and before it validates the report and does the final reap.
@@ -63,14 +63,14 @@ The pending candidate does not satisfy the quality release gate in the roadmap. 
 
 ## Pending model response contract candidate
 
-`trestle evaluate model-contract-candidate` runs twelve compiled synthetic response fixtures through the production candidate and verification parsers. Eight of them use candidate batch v1, the uncategorized batch. They cover verified, rejected, inconclusive and empty responses, missing evidence, an out-of-range near miss and a missing verdict. The other four use candidate batch v2 against a version 8 generation context, which is the executable contract. They cover a verified response, an empty response, an unknown category, and a candidate located in a `repository_context` source, which the parser drops and counts. The report records the expected and observed structural outcomes, a corpus identity and a report identity. It contains no source text and no model response text.
+`yu evaluate model-contract-candidate` runs twelve compiled synthetic response fixtures through the production candidate and verification parsers. Eight of them use candidate batch v1, the uncategorized batch. They cover verified, rejected, inconclusive and empty responses, missing evidence, an out-of-range near miss and a missing verdict. The other four use candidate batch v2 against a version 8 generation context, which is the executable contract. They cover a verified response, an empty response, an unknown category, and a candidate located in a `repository_context` source, which the parser drops and counts. The report records the expected and observed structural outcomes, a corpus identity and a report identity. It contains no source text and no model response text.
 
 The command makes no model call, and its fixtures are synthetic assertions about the contract, not adjudicated findings. `review_state` stays `pending`, and `release_evidence_eligible` and `quality_measured` are false. Exit code `4` means that the command wrote the candidate report, and the `passed` field says whether the structural outcomes matched. The report measures no precision, recall, token cost or model latency.
 
 
 ## Importing declared human review of the deterministic labels
 
-`trestle evaluate adjudication --adjudication PATH --adjudication-sha256 SHA256 --observed PATH` reads a review document that a human wrote, together with the exact deterministic candidate report that was captured earlier. The command makes no model, daemon or network call. It changes no source, label, pending adjudication, configuration or approval state, and it does not generate labels, select a reviewer or approve a threshold. Each input is limited to 1 MiB, and a captured report may have one more byte for its final LF. The output is one score record followed by an LF.
+`yu evaluate adjudication --adjudication PATH --adjudication-sha256 SHA256 --observed PATH` reads a review document that a human wrote, together with the exact deterministic candidate report that was captured earlier. The command makes no model, daemon or network call. It changes no source, label, pending adjudication, configuration or approval state, and it does not generate labels, select a reviewer or approve a threshold. Each input is limited to 1 MiB, and a captured report may have one more byte for its final LF. The output is one score record followed by an LF.
 
 The closed input schema is `schemas/evaluation/evaluation-adjudication-v1.schema.json`. The human must supply:
 
@@ -97,7 +97,7 @@ This command records only a human confirmation of the existing deterministic lab
 
 ## Pending model-review corpus
 
-`evaluation/testdata/model-corpus-v1/` is an evaluation set for the model-backed reviewer, `trestle local-git model-review`. Its 37 small cases, 24 in Go and 13 in other launch languages, are original synthetic material, and no one has adjudicated its labels.
+`evaluation/testdata/model-corpus-v1/` is an evaluation set for the model-backed reviewer, `yu local-git model-review`. Its 37 small cases, 24 in Go and 13 in other launch languages, are original synthetic material, and no one has adjudicated its labels.
 
 The Python commands in this section, `model_corpus`, `model_adjudication`, `model_runs` and `model_score`, need Linux or macOS. They open files without following symbolic links, and on Windows they exit with an error before doing any work. On Windows, run them inside WSL.
 
@@ -129,13 +129,13 @@ The labels follow the closed schema `schemas/evaluation/model-corpus-labels-v1.s
 - a one-sentence statement of the defect;
 - a rationale.
 
-A near miss or an abstention also records false-positive traps, which name the specific wrong finding and why it is wrong. A defect may record them too, as `defect_undeclared_default_change` does. Version 1 accepts only `review_state: pending`, a null `reviewer_identifier` and `review_date`, and the declared fixture author `open-trestle-maintainers`, so a version 1 label set is not adjudicated. `manifest.json` pins every file, README, label set and commit message by SHA-256 and derives the corpus identity from them. `adjudication.json` records the corpus review as pending.
+A near miss or an abstention also records false-positive traps, which name the specific wrong finding and why it is wrong. A defect may record them too, as `defect_undeclared_default_change` does. Version 1 accepts only `review_state: pending`, a null `reviewer_identifier` and `review_date`, and the declared fixture author `da-yu-maintainers`, so a version 1 label set is not adjudicated. `manifest.json` pins every file, README, label set and commit message by SHA-256 and derives the corpus identity from them. `adjudication.json` records the corpus review as pending.
 
 To check the corpus, or to inspect one case as a bare Git repository, run these commands from the repository root:
 
 ```sh
-PYTHONPATH=python/open_trestle_eval/src python3 -m open_trestle_eval.model_corpus verify
-PYTHONPATH=python/open_trestle_eval/src python3 -m open_trestle_eval.model_corpus \
+PYTHONPATH=python/yugong/src python3 -m yugong.model_corpus verify
+PYTHONPATH=python/yugong/src python3 -m yugong.model_corpus \
   materialize --case near_miss_time_after_go123 --output /owned/new/case.git
 git --git-dir /owned/new/case.git log -p base..main
 ```
@@ -158,9 +158,9 @@ A model must not supply this review.
 
 The reviewer writes the record by hand, following the closed schema `schemas/evaluation/model-corpus-human-adjudication-v1.schema.json`. No command generates, fills in or edits it. Keep it outside the corpus directory, because the corpus accepts no unlisted file and its `adjudication.json` stays pending. The record holds:
 
-- `contract` `open-trestle/model-corpus-human-adjudication` and `schema_version` 1;
+- `contract` `da-yu/model-corpus-human-adjudication` and `schema_version` 1;
 - `corpus_identity`, as `model_corpus verify` prints it, and `manifest_sha256`, the SHA-256 of the exact `manifest.json` bytes that the reviewer read;
-- `reviewer_identifier`, the reviewer's own lowercase identifier, which must differ from `fixture_author_identifier`, always `open-trestle-maintainers` for version 1 labels;
+- `reviewer_identifier`, the reviewer's own lowercase identifier, which must differ from `fixture_author_identifier`, always `da-yu-maintainers` for version 1 labels;
 - `review_date`, a calendar date written `YYYY-MM-DD`;
 - `method` `independent_human_review`, `source_first` `true`, and `prior_run_output_exposure` `none_declared`, which declares that the reviewer saw no model run output for this corpus before completing the review;
 - `cases`, one row per case in manifest order: its `case_id`, the `labels_sha256` that `manifest.json` lists for it, and its `decision`. A `confirmed` row holds nothing more. A `revised` or `rejected` row adds a `reason` of 1 to 1024 characters.
@@ -168,7 +168,7 @@ The reviewer writes the record by hand, following the closed schema `schemas/eva
 The reviewer hands over the record together with the SHA-256 of its exact bytes, for example from `sha256sum`. The reviewer chooses the whitespace, but the pin covers it, so any later edit needs a new pin. To check the record without a bundle, run:
 
 ```sh
-PYTHONPATH=python/open_trestle_eval/src python3 -m open_trestle_eval.model_adjudication \
+PYTHONPATH=python/yugong/src python3 -m yugong.model_adjudication \
   check --adjudication /owned/record.json --adjudication-sha256 "$RECORD_SHA256"
 ```
 
@@ -185,11 +185,11 @@ As with the deterministic labels, a matching pin and a distinct identifier do no
 
 ### Running the driver
 
-`open_trestle_eval.model_runs` makes real model requests. Run it only with a `trestle` binary, routes, credentials and spend that you have approved separately. It writes each selected case as a throwaway repository and runs `trestle local-git model-review --format json` against it, three times per case by default, round-robin over the cases. The repository labels are `corpus.invalid`, `model-corpus-v1` and `case-NN`, and the commit messages are `base` and either `head` or the case's stated intent, so the driver passes no case identifier to trestle. If you put `--repository-authority` and `--repository-namespace` before `--`, they change the first two labels. `--work-dir` sets the parent directory of the throwaway repositories, which the driver removes afterwards. Pass your existing setup flags after `--`:
+`yugong.model_runs` makes real model requests. Run it only with a `yu` binary, routes, credentials and spend that you have approved separately. It writes each selected case as a throwaway repository and runs `yu local-git model-review --format json` against it, three times per case by default, round-robin over the cases. The repository labels are `corpus.invalid`, `model-corpus-v1` and `case-NN`, and the commit messages are `base` and either `head` or the case's stated intent, so the driver passes no case identifier to yu. If you put `--repository-authority` and `--repository-namespace` before `--`, they change the first two labels. `--work-dir` sets the parent directory of the throwaway repositories, which the driver removes afterwards. Pass your existing setup flags after `--`:
 
 ```sh
-PYTHONPATH=python/open_trestle_eval/src python3 -m open_trestle_eval.model_runs \
-  --trestle /approved/trestle --output /owned/new-bundle \
+PYTHONPATH=python/yugong/src python3 -m yugong.model_runs \
+  --yu /approved/yu --output /owned/new-bundle \
   -- --tenant "$TENANT" --repository "$REPOSITORY_SCOPE" \
   --route-inventory /protected/routes.json --runtime-policy /protected/policy.json \
   --egress local-only --timeout 5m
@@ -197,22 +197,22 @@ PYTHONPATH=python/open_trestle_eval/src python3 -m open_trestle_eval.model_runs 
 
 You pass `--tenant`, `--repository`, `--route-inventory`, `--runtime-policy`, `--egress` and `--timeout`, with an optional `--profile`. The driver sets the source, revision and format flags itself and refuses them. It also refuses `--specialists`, `--max-specialists`, `--investigation-policy`, `--retained-memory-input` and `--exit-code-policy`. This corpus does not score the output of the first three, and the advisory memory behind the last two could already know these cases. `--runs` (1 to 10) and repeated `--case ID` narrow the batch.
 
-Before anything runs, the driver prints its plan: the path and SHA-256 of trestle, the number of invocations, what the egress mode allows, the zone, provider, model and content-logging fields of every route that the inventory declares, every `endpoint` that the runtime policy names, and the changed files and size of every case.
+Before anything runs, the driver prints its plan: the path and SHA-256 of yu, the number of invocations, what the egress mode allows, the zone, provider, model and content-logging fields of every route that the inventory declares, every `endpoint` that the runtime policy names, and the changed files and size of every case.
 
 Without `--confirm-model-calls`, the driver stops after the plan with exit 2 and makes no call. With it, the driver prints the same plan and then starts the runs. Exit 0 means that every planned run was recorded, exit 1 that the batch failed or was interrupted, and exit 2 invalid usage or a missing confirmation. None of these codes says anything about the quality of a review.
 
-The default batch is 37 cases by 3 runs, which is 111 invocations. Each invocation normally makes one candidate-generation request and one verification request, and a run that is refused before dispatch makes none. With `--egress local-only`, trestle accepts only local routes on numeric loopback endpoints. With `--egress policy-approved`, trestle selects sanitized, secret-scanned source from each case, and that source leaves the machine for the approved `private_remote` or `brokered_remote` routes, under those providers' terms. The corpus contains no private code. The driver itself opens no network connection. It reads the inventory and the policy only to print the summary, and it passes its environment to trestle so that the credential references in the policy resolve as they do in an ordinary review.
+The default batch is 37 cases by 3 runs, which is 111 invocations. Each invocation normally makes one candidate-generation request and one verification request, and a run that is refused before dispatch makes none. With `--egress local-only`, yu accepts only local routes on numeric loopback endpoints. With `--egress policy-approved`, yu selects sanitized, secret-scanned source from each case, and that source leaves the machine for the approved `private_remote` or `brokered_remote` routes, under those providers' terms. The corpus contains no private code. The driver itself opens no network connection. It reads the inventory and the policy only to print the summary, and it passes its environment to yu so that the credential references in the policy resolve as they do in an ordinary review.
 
-The output directory must be new. `bundle.json` follows `schemas/evaluation/model-corpus-run-bundle-v1.schema.json`, and the driver rewrites it after every run. It binds the corpus identity, the manifest digest, the label digests, the revisions, the trestle digest and the flags you passed. Each run has its exact stdout and stderr in new `0600` files under `runs/CASE/`. The bundle records their SHA-256, the exit status or signal, the wall-clock latency, and the status, `usage_known`, `actual_cost_micro_usd`, any `context_shortfall` and `token_usage` copied from the result.
+The output directory must be new. `bundle.json` follows `schemas/evaluation/model-corpus-run-bundle-v1.schema.json`, and the driver rewrites it after every run. It binds the corpus identity, the manifest digest, the label digests, the revisions, the yu digest and the flags you passed. Each run has its exact stdout and stderr in new `0600` files under `runs/CASE/`. The bundle records their SHA-256, the exit status or signal, the wall-clock latency, and the status, `usage_known`, `actual_cost_micro_usd`, any `context_shortfall` and `token_usage` copied from the result.
 
 `token_usage` holds the input, output and cached-input tokens that the provider reported, with generation and verification shares, a `check_writing` share for a run that asked for model-written checks, and the host's `estimated_input_tokens` when the result records them. A version 6 result sums them over the route attempts of the run (see [token usage](local-model-review.md#token-usage)). The field is null when the result reports none or reports it in a malformed way, and its counts are absent, never zero, when the result says they are not known.
 
-If stdout goes beyond 256 KiB, if stderr goes beyond 64 KiB, or if a run lasts longer than the timeout plus 60 seconds, the driver signals the process group and records `output_limit` or `timed_out`. A changed trestle executable stops the batch. [`trestle evaluate model-result`](model-result-evaluation.md) accepts only deterministic corpus cases, so the link between a capture and its source is the driver's record of the revisions that it materialized, which anyone can reproduce with `materialize`.
+If stdout goes beyond 256 KiB, if stderr goes beyond 64 KiB, or if a run lasts longer than the timeout plus 60 seconds, the driver signals the process group and records `output_limit` or `timed_out`. A changed yu executable stops the batch. [`yu evaluate model-result`](model-result-evaluation.md) accepts only deterministic corpus cases, so the link between a capture and its source is the driver's record of the revisions that it materialized, which anyone can reproduce with `materialize`.
 
 ### Scoring and what the numbers mean
 
 ```sh
-PYTHONPATH=python/open_trestle_eval/src python3 -m open_trestle_eval.model_score \
+PYTHONPATH=python/yugong/src python3 -m yugong.model_score \
   --bundle /owned/new-bundle --output /owned/new-score.json
 ```
 
@@ -233,14 +233,14 @@ Ratios are integer numerator and denominator pairs, and `0/0` is not a success. 
 
 Without an imported adjudication, these numbers describe how far the results agree with pending labels from the fixture author on 37 synthetic cases. With three runs per case, a rate is a count, not an estimate with a confidence interval. A match is an agreement of location and category, so read the matched claims.
 
-Latency is the end-to-end wall-clock time of one command on one machine, including start-up, source acquisition and both model requests. It is not inference latency. Cost is what the route reconciliation of the result reports, and it is unknown when `usage_known` is false. Tokens are the `token_usage` totals that the provider reported over the route attempts of the run. Open Trestle does not tokenize anything itself (`token_counts_provider_reported`). A completed run counts in the `unknown_count` of each token spread, never as zero, if its result says that its tokens are not known, or if its result is earlier than version 6 and reports none.
+Latency is the end-to-end wall-clock time of one command on one machine, including start-up, source acquisition and both model requests. It is not inference latency. Cost is what the route reconciliation of the result reports, and it is unknown when `usage_known` is false. Tokens are the `token_usage` totals that the provider reported over the route attempts of the run. Da Yu does not tokenize anything itself (`token_counts_provider_reported`). A completed run counts in the `unknown_count` of each token spread, never as zero, if its result says that its tokens are not known, or if its result is earlier than version 6 and reports none.
 
 The scorer reads the tokens and the cost from the pinned stdout and refuses a bundle whose recorded `token_usage` copy disagrees with it. A version 6 result without `token_usage`, or an earlier result with it, is unreadable. The report evaluates no threshold and does not verify the sealed identities of the result again.
 
 ### Scoring with an imported adjudication
 
 ```sh
-PYTHONPATH=python/open_trestle_eval/src python3 -m open_trestle_eval.model_score \
+PYTHONPATH=python/yugong/src python3 -m yugong.model_score \
   --bundle /owned/new-bundle --adjudication /owned/record.json \
   --adjudication-sha256 "$RECORD_SHA256" --output /owned/new-adjudicated-score.json
 ```

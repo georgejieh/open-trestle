@@ -1,16 +1,16 @@
 # Design rationale
 
-This page gives the reasons behind five of Open Trestle's design choices.
-Other pages say what Open Trestle does and link here for the reasons.
+This page gives the reasons behind five of Da Yu's design choices.
+Other pages say what Da Yu does and link here for the reasons.
 
 ## Local models and zero-data-retention providers are recommended
 
 A review sends source code to a model: the changed code, context from the
 repository around the change, and the commit messages. The
-[privacy](privacy.md) page lists the details. Open Trestle recommends routes
+[privacy](privacy.md) page lists the details. Da Yu recommends routes
 where that code is not kept afterwards, for three reasons.
 
-- With a model server on your own machine, Open Trestle sends the review only
+- With a model server on your own machine, Da Yu sends the review only
   to a loopback address on that machine. What happens to it afterwards is up to
   a server that you run.
 - With zero data retention (ZDR) on OpenRouter, the request is routed only to
@@ -30,7 +30,7 @@ ZDR as the default and asks you to confirm before it continues without it.
 ZDR is a recommendation, not a condition of use.
 
 - Not every model has a ZDR endpoint, and a review needs two models.
-- Open Trestle sends a ZDR requirement only to OpenRouter. On the other remote
+- Da Yu sends a ZDR requirement only to OpenRouter. On the other remote
   providers it supports, retention is governed by the provider's terms and your
   account settings.
 - Some people use one provider or one plan for every tool they run, and a
@@ -58,13 +58,13 @@ family. Two published results motivate the recommendation.
 
 Neither study tested code review. The first also found that the most accurate
 models make correlated errors even across developers, so a second family may
-reduce shared mistakes but cannot remove them. Open Trestle has not yet
+reduce shared mistakes but cannot remove them. Da Yu has not yet
 measured the effect on its own reviews, which is why a different family is
 recommended and not required.
 
 ## Scripted checks run before model judgment
 
-Open Trestle analyzes the change with scripted checks before it asks a model
+Da Yu analyzes the change with scripted checks before it asks a model
 anything, and gives the results to the models. The
 [architecture](architecture.md#canonical-flow) page lists the checks that exist
 today.
@@ -74,7 +74,7 @@ today.
   runs.
 - Running a scripted check uses no model tokens.
 - Text in the reviewed repository cannot talk a script into following different
-  instructions. A model reads that text, and although Open Trestle presents it
+  instructions. A model reads that text, and although Da Yu presents it
   to the model as data, no instruction can guarantee that a model treats it
   that way. See the [prompt-injection boundary](prompt-injection-boundary.md).
 - The models are meant to start from checked results, not from guesses. The
@@ -111,7 +111,7 @@ and what was left out.
 
 - The generation request leaves the output allowance free because the
   checker's request repeats its sources and adds the finder's candidates.
-- Open Trestle has no tokenizer for every model it may call. A route's token
+- Da Yu has no tokenizer for every model it may call. A route's token
   count is estimated from the request's bytes, starting high at one token per
   two bytes, and is then corrected from the input tokens the provider reports
   for the bytes that were sent. The ratios are kept per setup, so the first
@@ -129,7 +129,7 @@ lower price. Text after the first difference is not reused. The requests of one
 review repeat most of their content, so the order of what is sent decides how
 much of it can be reused.
 
-- In the chat requests Open Trestle sends, the system message comes first, and
+- In the chat requests Da Yu sends, the system message comes first, and
   it must stay the trusted host contract, so
   requests with different contracts share no more than that contract's opening.
   The finder and each specialist differ in their specialist guidance at the end

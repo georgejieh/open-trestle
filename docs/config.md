@@ -1,6 +1,6 @@
 # Review config
 
-A repository can commit a review config, `.trestle/config.yaml`. `trestle
+A repository can commit a review config, `.da-yu/config.yaml`. `yu
 review` reads it before it sends anything. A repository without the file
 gets the defaults.
 
@@ -24,8 +24,8 @@ intent:
 
 | Key | Values | Today |
 | --- | --- | --- |
-| `version` | `1` | Required. A higher number stops the review: this config needs a newer Open Trestle. |
-| `review.strictness` | `serious`, `standard`, `all` | The default level of the review's text and Markdown output, of the [terminal app](terminal-app.md) for that review, and of [`trestle brief`](brief.md). `--strictness` and `--all` win. Default: `standard`. |
+| `version` | `1` | Required. A higher number stops the review: this config needs a newer Da Yu. |
+| `review.strictness` | `serious`, `standard`, `all` | The default level of the review's text and Markdown output, of the [terminal app](terminal-app.md) for that review, and of [`yu brief`](brief.md). `--strictness` and `--all` win. Default: `standard`. |
 | `paths.exclude` | 0 to 32 globs | The review leaves out the changed files they match, in every language. [Protected files](#protected-files) are always reviewed. |
 | `instructions` | 0 to 16 items, each with `paths` (1 to 16 globs) and `text` (at most 1 KiB) | Sent to both models with the reviewed changed files the globs match. See [instructions](#instructions). |
 | `checks` | 0 to 16 items with `name`, `paths`, `mode` (`error` or `warning`) and `text` (at most 2 KiB) | Refused. This version does not run custom checks yet, so a config that lists any stops the review with exit `2` instead of skipping a check that should block. |
@@ -53,7 +53,7 @@ The entries sent take at most 8 KiB, counted against the 24 KiB that the
 instruction files share, and against the review's source budget after the
 changed code. An entry that does not fit, and every matching entry after it,
 is left out and counted. The walkthrough says how many entries were sent:
-`path instructions from .trestle/config.yaml: 2 applied`, with `, 1 left out
+`path instructions from .da-yu/config.yaml: 2 applied`, with `, 1 left out
 to fit their bound` added when one was left out.
 
 A discussion of a finding sends the same entries as the review it discusses.
@@ -74,7 +74,7 @@ Findings are never reported in an excluded file, changed or not. Context from
 one is marked `not_reviewed`, the models are told not to report defects in it,
 and a candidate finding located in it is dropped. A finding in a reviewed file
 can still cite it as evidence. The review counts the dropped candidates:
-`file: 1 candidate finding dropped: located in files excluded by .trestle/config.yaml`
+`file: 1 candidate finding dropped: located in files excluded by .da-yu/config.yaml`
 in the walkthrough, and `walkthrough.candidates_excluded` and
 `excluded_path_candidates_omitted` in the JSON result.
 
@@ -82,14 +82,14 @@ The review records an excluded changed file as left out, with the reason
 `path_filter`, and shows it wherever it shows what it left out:
 
 - On standard error before the review starts:
-  `paths.exclude in .trestle/config.yaml leaves out 2 changed files: docs/generated/api.md, docs/generated/cli.md.`
+  `paths.exclude in .da-yu/config.yaml leaves out 2 changed files: docs/generated/api.md, docs/generated/cli.md.`
 - In the walkthrough of the text and Markdown output:
-  `file: docs/generated/api.md modified +3 -1; not reviewed: excluded by .trestle/config.yaml (docs/generated/**)`,
-  and a count, `file: 2 changed files not reviewed: excluded by .trestle/config.yaml`.
+  `file: docs/generated/api.md modified +3 -1; not reviewed: excluded by .da-yu/config.yaml (docs/generated/**)`,
+  and a count, `file: 2 changed files not reviewed: excluded by .da-yu/config.yaml`.
 - In the JSON result, as `excluded_by` on the file in `walkthrough.files` and
   the count `walkthrough.files_excluded`.
 - In the [terminal app](terminal-app.md) and the [web UI](web-ui.md), under
-  "Not reviewed: excluded by .trestle/config.yaml".
+  "Not reviewed: excluded by .da-yu/config.yaml".
 
 If the globs leave out every changed file, nothing is sent: the review stops
 and says that no changed source could be supplied to the model.
@@ -99,7 +99,7 @@ and says that no changed source could be supplied to the model.
 Some files steer the review or the build, so a review always reads them when
 they change, whatever `paths.exclude` says:
 
-- the files under `.github/`, `.trestle/`, `.circleci/`, `.buildkite/` and
+- the files under `.github/`, `.da-yu/`, `.circleci/`, `.buildkite/` and
   `.husky/`, and the CI and pre-commit configuration the review reads
   elsewhere, such as `.gitlab-ci.yml`, `Jenkinsfile` and
   `.pre-commit-config.yaml`;
@@ -118,18 +118,18 @@ A glob that names a protected folder or matches a protected file at the root,
 such as `**`, `*.md`, `.github/**` or `.claude/**`, is an error:
 
 ```text
-  ✗ .trestle/config.yaml line 5: exclude glob "**/*.json" covers package.json,
+  ✗ .da-yu/config.yaml line 5: exclude glob "**/*.json" covers package.json,
     which reviews always read; narrow the glob to the files to leave out
     (version at 8f39c8f2a1b4, the merge base with main). Nothing was sent. Fix
-    the file, or run trestle review --ignore-config.
+    the file, or run yu review --ignore-config.
 ```
 
 A narrower glob can still match a protected file deeper in the tree, as
 `docs/generated/**` matches `docs/generated/package.json`. That file is
-reviewed, and the review and `trestle config check` say so:
+reviewed, and the review and `yu config check` say so:
 
 ```text
-  … paths.exclude in .trestle/config.yaml matches docs/generated/package.json, which is always reviewed: protected files are never left out.
+  … paths.exclude in .da-yu/config.yaml matches docs/generated/package.json, which is always reviewed: protected files are never left out.
 ```
 
 ## The file
@@ -162,11 +162,11 @@ The same commit gives the review its `instructions`, its repository
 instruction files, such as `AGENTS.md`, its project intent documents, the checks the repository's CI
 enforces, and its style configuration.
 
-So a change that edits `.trestle/config.yaml` does not apply to its own review.
+So a change that edits `.da-yu/config.yaml` does not apply to its own review.
 The file is reviewed as code, and the result says which version was used:
 
 ```text
-review config: the change edits .trestle/config.yaml; the review used the version at 8f39c8f2a1b4
+review config: the change edits .da-yu/config.yaml; the review used the version at 8f39c8f2a1b4
 ```
 
 ## Errors
@@ -175,33 +175,33 @@ An invalid file stops the review before anything is sent. It exits `2` and
 names the file, the line and the reason:
 
 ```text
-  ✗ .trestle/config.yaml line 14: unknown key "exlude" (version at 8f39c8f2a1b4,
-    the merge base with main). Nothing was sent. Fix the file, or run trestle
+  ✗ .da-yu/config.yaml line 14: unknown key "exlude" (version at 8f39c8f2a1b4,
+    the merge base with main). Nothing was sent. Fix the file, or run yu
     review --ignore-config.
 ```
 
 ## `--ignore-config`
 
-`trestle review --ignore-config` does not read or check the file and uses the
+`yu review --ignore-config` does not read or check the file and uses the
 defaults, so no `instructions` are sent. The text output says `review config:
 ignored (--ignore-config); the review used the defaults`, and the JSON result
 has `"review_config": {"ignored": true}`.
 
-## `trestle config check`
+## `yu config check`
 
 ```text
-trestle config check [--file PATH | --ref REF]
+yu config check [--file PATH | --ref REF]
 ```
 
 Checks the config and prints each setting as a review reads it. It reads the
-working copy's `.trestle/config.yaml`, the file at `--file PATH`, or the
+working copy's `.da-yu/config.yaml`, the file at `--file PATH`, or the
 version in the commit `--ref REF`. Each glob is listed with the files that the
 current branch changes since its merge base with the default branch and that
 it matches. An `instructions` entry counts only the changed files that
 `paths.exclude` does not leave out, since only those reach the models:
 
 ```text
-.trestle/config.yaml is valid.
+.da-yu/config.yaml is valid.
 review.strictness: standard
 Changed files of this branch: 4.
 paths.exclude:

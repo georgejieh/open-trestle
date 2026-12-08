@@ -3,7 +3,7 @@ package gateway
 import (
 	"errors"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 var (

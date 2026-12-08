@@ -6,12 +6,12 @@ import (
 	"path"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/diagnostics"
-	sourcehandler "github.com/georgejieh/open-trestle/handlers/source"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/semanticimpact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/diagnostics"
+	sourcehandler "github.com/georgejieh/da-yu/handlers/source"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/semanticimpact"
 )
 
 // Change-line accounting: which head lines the reviewed change touched, per

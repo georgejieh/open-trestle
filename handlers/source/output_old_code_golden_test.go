@@ -13,22 +13,22 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
 )
 
 // Pinned snapshot payloads and their hashes. A change to any of them changes recorded bytes.
 const (
-	oldSnapshotPayload                  = `{"contract":"open-trestle/source-snapshot","schema_version":1,"identity":"f50d4c8b27d72f755168b2e01b2e37dd90b00f275be45fc6223782c33157a226","acquisition_request_identity":"3b4fb65236f3cb0f2e5ebed3d6eb962c8df51522556e2147f465e537e91be891","acquisition_receipt_identity":"6c8680ef2147de64b87ed222f933aaf17b19bd6d8a9fc9c0be6fdc099988b76a","acquisition_execution_identity":"e552b581ba8929c4e85edd958a790381cc7e3491776c443a65fa9621093402bb","repository_identity":"cd867fa3f5f79345873f8b6dca79ee854722ad13ca567ae191755208f9095435","revision_identity":"48a8e29ccc988d91ac800034e3e172d79d0442e3921dae16cf57599baffe0075","source_adapter_identity":"c70fe7801224f5d9b67e403caff995c3d6cd8746993d81c3fea3f679f4ec0dbe","manifest_identity":"f45e813330e30bdc83738a0f42731193203d028ad569177f5f21045279dfc0d3","files":[{"path":"empty.txt","digest":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","size_bytes":0,"artifact_identity":"77b01ab57b9e2633827850a14feb8a81156772722674aba055a2433768aecf59"},{"path":"src/main.go","digest":"df1d036cbbf3df46e2045071e082245ece204c7f53ecf0a4e022bff9bb228f47","size_bytes":13,"artifact_identity":"54c65b26fc0fc35778804372a87211266a10b72e17f5a28a983efeb177f0a63d"}]}`
-	oldSnapshotPayloadSHA256            = "8ae8e9c3c8f4b0843bedc35ccebbc8edf1a7f38e9c54c9da755a101dc7396784"
-	oldSnapshotPayloadArtifactIdentity  = "72b4405d23e5cf155589ee701b76ac8efdccedf9db4244bf787854696cff052e"
-	oldEmptyFilePayload                 = `{"contract":"open-trestle/source-file","schema_version":1,"acquisition_execution_identity":"e552b581ba8929c4e85edd958a790381cc7e3491776c443a65fa9621093402bb","path":"empty.txt","digest":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","size_bytes":0,"content":null}`
-	oldEmptyFilePayloadSHA256           = "25be788f9c1ce31a1c135d804aa31f705b61d757be5aaae6892f06016d54c313"
-	oldEmptyFilePayloadArtifactIdentity = "77b01ab57b9e2633827850a14feb8a81156772722674aba055a2433768aecf59"
-	oldMainFilePayload                  = `{"contract":"open-trestle/source-file","schema_version":1,"acquisition_execution_identity":"e552b581ba8929c4e85edd958a790381cc7e3491776c443a65fa9621093402bb","path":"src/main.go","digest":"df1d036cbbf3df46e2045071e082245ece204c7f53ecf0a4e022bff9bb228f47","size_bytes":13,"content":"cGFja2FnZSBtYWluCg=="}`
-	oldMainFilePayloadSHA256            = "2f7d2b3c0a4f1da288f8e2efd5ef8e5b024efc9fad24742046a122ff26986639"
-	oldMainFilePayloadArtifactIdentity  = "54c65b26fc0fc35778804372a87211266a10b72e17f5a28a983efeb177f0a63d"
+	oldSnapshotPayload                  = `{"contract":"da-yu/source-snapshot","schema_version":1,"identity":"bdae44cf867f1d8f80fa4496601e110f4f658fc80cd4d422d6644c42f05f2fff","acquisition_request_identity":"16816b615492a960edd9e165ecf1c406be54239d38a8721c79eebe127cad2130","acquisition_receipt_identity":"b65a6820ea62d2f87019f3b6655fd85e556206bb4364eed5cc7071526c237ace","acquisition_execution_identity":"4ae54eea7ea04331e6a829a1f8a6c03f294953e9aa75b0ac9a6598d78b20fc8e","repository_identity":"6c4957b5bb450bf62d0e05024292259215c47426f784b00fad95ffa4e77877d5","revision_identity":"4d80ef896bfb0314489b885ca2d93796df50ae5ad53999b9fe421a884de3c350","source_adapter_identity":"2c066108f3a44437d5e9017b440505f59cb61828fa1d8c607f09be10225b61a7","manifest_identity":"299da2a88561cf019cd23d902f5ef452b4d459f9ac03e05d2bbda397dbaa46ac","files":[{"path":"empty.txt","digest":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","size_bytes":0,"artifact_identity":"5ff1436587c2d2137eba419e08f7352104cd306a4a99eb2e3545de65a602cc2e"},{"path":"src/main.go","digest":"df1d036cbbf3df46e2045071e082245ece204c7f53ecf0a4e022bff9bb228f47","size_bytes":13,"artifact_identity":"674a0504f720b1b96f3220569634a3c2ace644e4d8a5c0cc1d2da42acc0837fa"}]}`
+	oldSnapshotPayloadSHA256            = "805368d3654b21f0c33d3748aaa0f39d7970f1704b243fe2f942de53fb27a81e"
+	oldSnapshotPayloadArtifactIdentity  = "36c4641d1302de16b7e1f237cb65f32e541754e5729786cfa189b2a38fd9be2d"
+	oldEmptyFilePayload                 = `{"contract":"da-yu/source-file","schema_version":1,"acquisition_execution_identity":"4ae54eea7ea04331e6a829a1f8a6c03f294953e9aa75b0ac9a6598d78b20fc8e","path":"empty.txt","digest":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","size_bytes":0,"content":null}`
+	oldEmptyFilePayloadSHA256           = "9cdaaf6d774afc326d6506b0c4062f1f720f50f9d890a2666c57db7a3a10b3d0"
+	oldEmptyFilePayloadArtifactIdentity = "5ff1436587c2d2137eba419e08f7352104cd306a4a99eb2e3545de65a602cc2e"
+	oldMainFilePayload                  = `{"contract":"da-yu/source-file","schema_version":1,"acquisition_execution_identity":"4ae54eea7ea04331e6a829a1f8a6c03f294953e9aa75b0ac9a6598d78b20fc8e","path":"src/main.go","digest":"df1d036cbbf3df46e2045071e082245ece204c7f53ecf0a4e022bff9bb228f47","size_bytes":13,"content":"cGFja2FnZSBtYWluCg=="}`
+	oldMainFilePayloadSHA256            = "d66d9c4b27b1ada290579ee8732852585efbaa057768af828602a294b402c787"
+	oldMainFilePayloadArtifactIdentity  = "674a0504f720b1b96f3220569634a3c2ace644e4d8a5c0cc1d2da42acc0837fa"
 )
 
 func oldGoldenArtifact(t *testing.T, scope audit.ReviewScope, kind artifact.Kind, provenance []string, payload []byte) artifact.Artifact {
@@ -48,7 +48,7 @@ func assertOldGoldenEnvelope(t *testing.T, value artifact.Artifact, scope audit.
 	if !bytes.Equal(value.Payload(), []byte(payload)) || hex.EncodeToString(hash[:]) != digest || value.PayloadDigest() != digest || value.Identity() != identity {
 		t.Fatalf("%s old-code payload, SHA-256 or artifact identity changed", kind)
 	}
-	if value.Validate() != nil || value.Scope().Identity() != scope.Identity() || value.Scope().Identity() != "7af12a50a9bbf8a474716edd4f56d36e1cd86789aa0eda88b6b902864625d273" ||
+	if value.Validate() != nil || value.Scope().Identity() != scope.Identity() || value.Scope().Identity() != "4c0f8675266a1ddb706c0ce5a3c73fadd3e794d08dc3b0d7d0a34aea08f14290" ||
 		value.Kind() != kind || value.MediaType() != "application/json" || value.Classification() != artifact.ClassificationConfidential ||
 		value.Protection() != artifact.ProtectionProcessPrivate || value.Origin() != artifact.OriginRepository ||
 		!reflect.DeepEqual(value.Provenance(), provenance) || !value.CreatedAt().Equal(time.UnixMilli(200)) || !value.ExpiresAt().Equal(time.UnixMilli(10000)) {
@@ -93,7 +93,7 @@ func TestOldCodeSourceOutputGolden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if inputArtifact.Identity() != "3950b50961a448bdb87f235ef23c79295d514581d0157ff89334ba1a007d09b9" {
+	if inputArtifact.Identity() != "e526fbaa084b522dfd7823a25417f5b79e8a0c1064cbb428b28203442d715890" {
 		t.Fatal("fixture input identity changed")
 	}
 	if created, err := store.Put(context.Background(), inputArtifact, time.UnixMilli(100)); err != nil || !created {
@@ -108,22 +108,22 @@ func TestOldCodeSourceOutputGolden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	provenance := []string{inputArtifact.Identity(), "e552b581ba8929c4e85edd958a790381cc7e3491776c443a65fa9621093402bb"}
+	provenance := []string{"4ae54eea7ea04331e6a829a1f8a6c03f294953e9aa75b0ac9a6598d78b20fc8e", inputArtifact.Identity()}
 	assertOldGoldenEnvelope(t, output, scope, artifact.KindSourceSnapshot, provenance, oldSnapshotPayload, oldSnapshotPayloadSHA256, oldSnapshotPayloadArtifactIdentity)
 	snapshot, err := ParseSnapshotArtifact(output)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snapshot.Identity() != "f50d4c8b27d72f755168b2e01b2e37dd90b00f275be45fc6223782c33157a226" ||
+	if snapshot.Identity() != "bdae44cf867f1d8f80fa4496601e110f4f658fc80cd4d422d6644c42f05f2fff" ||
 		snapshot.ArtifactIdentity() != output.Identity() || snapshot.ScopeIdentity() != scope.Identity() ||
 		snapshot.Classification() != artifact.ClassificationConfidential || snapshot.Protection() != artifact.ProtectionProcessPrivate ||
-		snapshot.AcquisitionRequestIdentity() != "3b4fb65236f3cb0f2e5ebed3d6eb962c8df51522556e2147f465e537e91be891" ||
-		snapshot.AcquisitionReceiptIdentity() != "6c8680ef2147de64b87ed222f933aaf17b19bd6d8a9fc9c0be6fdc099988b76a" ||
-		snapshot.AcquisitionExecutionIdentity() != provenance[1] ||
-		snapshot.RepositoryIdentity() != "cd867fa3f5f79345873f8b6dca79ee854722ad13ca567ae191755208f9095435" ||
-		snapshot.RevisionIdentity() != "48a8e29ccc988d91ac800034e3e172d79d0442e3921dae16cf57599baffe0075" ||
-		snapshot.SourceAdapterIdentity() != "c70fe7801224f5d9b67e403caff995c3d6cd8746993d81c3fea3f679f4ec0dbe" ||
-		snapshot.ManifestIdentity() != "f45e813330e30bdc83738a0f42731193203d028ad569177f5f21045279dfc0d3" || snapshot.FileCount() != 2 {
+		snapshot.AcquisitionRequestIdentity() != "16816b615492a960edd9e165ecf1c406be54239d38a8721c79eebe127cad2130" ||
+		snapshot.AcquisitionReceiptIdentity() != "b65a6820ea62d2f87019f3b6655fd85e556206bb4364eed5cc7071526c237ace" ||
+		snapshot.AcquisitionExecutionIdentity() != provenance[0] ||
+		snapshot.RepositoryIdentity() != "6c4957b5bb450bf62d0e05024292259215c47426f784b00fad95ffa4e77877d5" ||
+		snapshot.RevisionIdentity() != "4d80ef896bfb0314489b885ca2d93796df50ae5ad53999b9fe421a884de3c350" ||
+		snapshot.SourceAdapterIdentity() != "2c066108f3a44437d5e9017b440505f59cb61828fa1d8c607f09be10225b61a7" ||
+		snapshot.ManifestIdentity() != "299da2a88561cf019cd23d902f5ef452b4d459f9ac03e05d2bbda397dbaa46ac" || snapshot.FileCount() != 2 {
 		t.Fatal("parsed snapshot getters changed")
 	}
 	if fmt.Sprint(snapshot) != "source snapshot" || fmt.Sprintf("%#v", snapshot) != "source.Snapshot{<redacted>}" || fmt.Sprintf("%+v", snapshot) != "source snapshot" {
@@ -149,7 +149,7 @@ func TestOldCodeSourceOutputGolden(t *testing.T) {
 		}
 		assertOldGoldenEnvelope(t, value, scope, artifact.KindSourceFile, provenance, expected.payload, expected.sha, expected.identity)
 		file, err := ParseFileArtifact(value, snapshot, ref)
-		if err != nil || file.ArtifactIdentity() != expected.identity || file.AcquisitionExecutionIdentity() != provenance[1] ||
+		if err != nil || file.ArtifactIdentity() != expected.identity || file.AcquisitionExecutionIdentity() != provenance[0] ||
 			file.Path() != expected.path || file.Digest() != expected.digest || file.SizeBytes() != expected.size || !bytes.Equal(file.Content(), expected.content) ||
 			fmt.Sprint(file) != "source file" || fmt.Sprintf("%#v", file) != "source.File{<redacted>}" || fmt.Sprintf("%+v", file) != "source file" {
 			t.Fatalf("parsed file %s changed: %v", expected.path, err)
@@ -164,7 +164,7 @@ func TestOldCodeSourceOutputGolden(t *testing.T) {
 			emptyFile = file
 		}
 	}
-	direct, err := encodeFile(provenance[1], emptyFile, []byte{})
+	direct, err := encodeFile(provenance[0], emptyFile, []byte{})
 	if err != nil || !bytes.Equal(direct, []byte(strings.Replace(oldEmptyFilePayload, `"content":null}`, `"content":""}`, 1))) {
 		t.Fatalf("direct nonnil empty content changed: %v", err)
 	}
@@ -237,5 +237,5 @@ func testOldSnapshotParserBoundaries(t *testing.T, scope audit.ReviewScope, prov
 	reversed := wire
 	reversed.Files = []fileReferenceWire{wire.Files[1], wire.Files[0]}
 	reject("out-of-order-files", encodeWithOwnIdentity(reversed), provenance)
-	reject("missing-execution-provenance", output.Payload(), provenance[:1])
+	reject("missing-execution-provenance", output.Payload(), provenance[1:])
 }

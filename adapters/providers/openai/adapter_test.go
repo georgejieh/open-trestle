@@ -17,9 +17,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 type credentialProvider struct {
@@ -671,7 +671,7 @@ func TestRemoteExecuteRejectsUntrustedContractsBeforeInstructionsCredentialsAndN
 		InstructionsIdentity string          `json:"instructions_identity"`
 		OutputSchema         json.RawMessage `json:"output_schema"`
 		OutputSchemaIdentity string          `json:"output_schema_identity"`
-	}{"open-trestle/review-context-packet", 5, scope.ReviewScopeIdentity, review.ContextTaskCandidateGeneration.String(), "f5c77f4a3d7c06310e10a4b64280d1b8a3376515352376b253af2d862a911f08", review.InvestigationOutputSchema(), "77367fd94611f87d36e4490729096db927b8d27b9d687a4b6ab515db70e2bbc4"})
+	}{"da-yu/review-context-packet", 5, scope.ReviewScopeIdentity, review.ContextTaskCandidateGeneration.String(), "f5c77f4a3d7c06310e10a4b64280d1b8a3376515352376b253af2d862a911f08", review.InvestigationOutputSchema(), "a7a7831b999d528947441ed05fc0abc359d62471e20c2f36371de9e7ddd5e3c3"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -679,7 +679,7 @@ func TestRemoteExecuteRejectsUntrustedContractsBeforeInstructionsCredentialsAndN
 	validPayload := generation.Payload()
 	malformedIdentity := bytes.Replace(validPayload, []byte(`"identity":"`), []byte(`"identity":"f`), 1)
 	malformed, _ := provider.NewRequest(provider.CapabilityReviewV1, "application/json", malformedIdentity)
-	duplicate := append([]byte(`{"contract":"open-trestle/sanitized-model-request",`), validPayload[1:]...)
+	duplicate := append([]byte(`{"contract":"da-yu/sanitized-model-request",`), validPayload[1:]...)
 	duplicateRequest, _ := provider.NewRequest(provider.CapabilityReviewV1, "application/json", duplicate)
 	confusable := append([]byte(`{"identitſ":"`+strings.Repeat("d", 64)+`",`), validPayload[1:]...)
 	confusableRequest, _ := provider.NewRequest(provider.CapabilityReviewV1, "application/json", confusable)

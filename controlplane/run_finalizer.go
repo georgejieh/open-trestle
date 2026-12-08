@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/da-yu/audit"
 )
 
 var ErrInvalidRunFinalizer = errors.New("invalid review run finalizer")

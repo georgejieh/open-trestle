@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 func contextFixtureManifest() review.ContextManifestSummary {
@@ -107,11 +107,11 @@ func TestContextTextWordsTheIndexStateBudgetAndChecks(t *testing.T) {
 func TestContextTextCountsThePathInstructions(t *testing.T) {
 	w := contextWalkthrough(contextFixtureManifest())
 	w.PathInstructions, w.PathInstructionsNotListed = 2, 1
-	if lines := contextText(w); len(lines) != 3 || lines[1] != "path instructions from .trestle/config.yaml: 2 applied, 1 left out to fit their bound" {
+	if lines := contextText(w); len(lines) != 3 || lines[1] != "path instructions from .da-yu/config.yaml: 2 applied, 1 left out to fit their bound" {
 		t.Fatalf("lines = %q", lines)
 	}
 	w.PathInstructionsNotListed = 0
-	if lines := contextText(w); len(lines) != 3 || lines[1] != "path instructions from .trestle/config.yaml: 2 applied" {
+	if lines := contextText(w); len(lines) != 3 || lines[1] != "path instructions from .da-yu/config.yaml: 2 applied" {
 		t.Fatalf("lines = %q", lines)
 	}
 }

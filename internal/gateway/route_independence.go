@@ -7,7 +7,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 var (
@@ -116,7 +116,7 @@ func deriveRouteIndependencePolicyIdentity(policy RouteIndependencePolicy) strin
 		Version  int    `json:"version"`
 		Level    string `json:"level"`
 	}{
-		Contract: "open-trestle/route-independence-policy", Version: 1,
+		Contract: "da-yu/route-independence-policy", Version: 1,
 		Level: policy.level.String(),
 	}
 	encoded, _ := json.Marshal(preimage)
@@ -381,7 +381,7 @@ func deriveRouteIndependenceReceiptIdentity(receipt RouteIndependenceReceipt) st
 		SecondModel         string `json:"second_model"`
 		SecondModelVersion  string `json:"second_model_version"`
 	}{
-		Contract: "open-trestle/route-independence-receipt", Version: 1,
+		Contract: "da-yu/route-independence-receipt", Version: 1,
 		Policy: receipt.policy.Identity(), Scope: receipt.reviewScopeIdentity,
 		FirstAuthorization: receipt.firstAuthorizationIdentity, FirstOutcome: receipt.firstOutcomeIdentity,
 		FirstRequest: receipt.firstRequestIdentity, FirstRecord: receipt.firstRecordIdentity,

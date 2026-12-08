@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/schemacheck"
+	"github.com/georgejieh/da-yu/internal/schemacheck"
 )
 
 // A context task refused before any model effect records a closed route
@@ -130,9 +130,9 @@ func TestContextTaskRefusalRecordsTheRouteShortfall(t *testing.T) {
 		t.Fatal(err)
 	}
 	for id, value := range map[string][]byte{
-		"urn:open-trestle:schema:controlplane:review-task-completion:v3": encoded,
-		"urn:open-trestle:schema:controlplane:review-run-event:v7":       encodedEvent,
-		"urn:open-trestle:schema:controlplane:review-run-receipt:v3":     encodedReceipt,
+		"urn:da-yu:schema:controlplane:review-task-completion:v3": encoded,
+		"urn:da-yu:schema:controlplane:review-run-event:v7":       encodedEvent,
+		"urn:da-yu:schema:controlplane:review-run-receipt:v3":     encodedReceipt,
 	} {
 		if err := registry.Validate(id, value); err != nil {
 			t.Fatalf("%s: %v", id, err)

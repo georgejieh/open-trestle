@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
 	"strings"
 	"testing"
 	"time"
@@ -50,7 +50,7 @@ func TestServerDiscoversListsAndCallsReadOnlyStatusTool(t *testing.T) {
 	var input bytes.Buffer
 	input.Write(requestLine(1, "server/discover", map[string]any{"_meta": requestMeta()}))
 	input.Write(requestLine(2, "tools/list", map[string]any{"_meta": requestMeta()}))
-	input.Write(requestLine(3, "tools/call", map[string]any{"_meta": requestMeta(), "name": "open_trestle.run_status", "arguments": map[string]any{"tenant_id": "tenant-a", "repository_id": "repo-a", "review_run_id": "run-a"}}))
+	input.Write(requestLine(3, "tools/call", map[string]any{"_meta": requestMeta(), "name": "da_yu.run_status", "arguments": map[string]any{"tenant_id": "tenant-a", "repository_id": "repo-a", "review_run_id": "run-a"}}))
 	var output bytes.Buffer
 	if err := server.Serve(context.Background(), &input, &output); err != nil {
 		t.Fatal(err)
@@ -80,7 +80,7 @@ func TestServerDiscoversListsAndCallsReadOnlyStatusTool(t *testing.T) {
 		Identity string `json:"identity"`
 		Contract string `json:"contract"`
 	}
-	if err := json.Unmarshal(call.Result.Structured, &structured); err != nil || structured.Identity != reader.receipt.Identity() || structured.Contract != "open-trestle/review-run-receipt" {
+	if err := json.Unmarshal(call.Result.Structured, &structured); err != nil || structured.Identity != reader.receipt.Identity() || structured.Contract != "da-yu/review-run-receipt" {
 		t.Fatalf("structured=(%#v,%v)", structured, err)
 	}
 }
@@ -117,7 +117,7 @@ func TestServerSubmitsCanonicalPlanWithoutPublicationAuthority(t *testing.T) {
 	task, _ := controlplane.NewTaskDefinition("source", controlplane.TaskAcquireSource, strings.Repeat("a", 64), strings.Repeat("d", 64), nil, 1, 1000, 30000, true)
 	plan, _ := controlplane.NewReviewRunPlan(scope, strings.Repeat("b", 64), strings.Repeat("c", 64), controlplane.ReviewRunAdvisory, []controlplane.TaskDefinition{task})
 	encoded, _ := controlplane.EncodeReviewRunPlan(plan)
-	input := requestLine(4, "tools/call", map[string]any{"_meta": requestMeta(), "name": "open_trestle.submit_run", "arguments": map[string]any{"plan_json": string(encoded)}})
+	input := requestLine(4, "tools/call", map[string]any{"_meta": requestMeta(), "name": "da_yu.submit_run", "arguments": map[string]any{"plan_json": string(encoded)}})
 	var output bytes.Buffer
 	if err := server.Serve(context.Background(), bytes.NewReader(input), &output); err != nil {
 		t.Fatal(err)
@@ -156,10 +156,10 @@ func TestServerRejectsCrossWiredServiceReceipts(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				name := "open_trestle.run_status"
+				name := "da_yu.run_status"
 				arguments := map[string]any{"tenant_id": scopeParts[0], "repository_id": scopeParts[1], "review_run_id": scopeParts[2]}
 				if operation == "submit" {
-					name = "open_trestle.submit_run"
+					name = "da_yu.submit_run"
 					arguments = map[string]any{"plan_json": string(encodedPlan)}
 				}
 				input := requestLine(10, "tools/call", map[string]any{"_meta": requestMeta(), "name": name, "arguments": arguments})

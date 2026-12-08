@@ -6,7 +6,7 @@ import (
 	"errors"
 	"io"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 const maximumEncodedVerificationBatchBytes = 2 << 20
@@ -85,7 +85,7 @@ func ParseEncodedVerificationBatch(encoded []byte) (VerificationBatch, error) {
 		return VerificationBatch{}, ErrInvalidVerificationBatchEncoding
 	}
 	canonical, err := json.Marshal(wire)
-	if err != nil || !bytes.Equal(canonical, encoded) || wire.Contract != "open-trestle/verification-batch" ||
+	if err != nil || !bytes.Equal(canonical, encoded) || wire.Contract != "da-yu/verification-batch" ||
 		(wire.SchemaVersion != 1 && wire.SchemaVersion != 2) || len(wire.CandidateIdentities) > maxCandidateFindings ||
 		len(wire.Results) != len(wire.CandidateIdentities) {
 		return VerificationBatch{}, ErrInvalidVerificationBatchEncoding
@@ -168,7 +168,7 @@ func encodedVerificationBatchWireValue(batch VerificationBatch) encodedVerificat
 		}
 	}
 	return encodedVerificationBatchWire{
-		Contract: "open-trestle/verification-batch", SchemaVersion: verificationBatchVersion(batch),
+		Contract: "da-yu/verification-batch", SchemaVersion: verificationBatchVersion(batch),
 		Identity: batch.Identity(), ResponseIdentity: batch.ResponseIdentity(),
 		CandidateBatchIdentity: batch.CandidateBatchIdentity(), SnapshotIdentity: batch.SnapshotIdentity(),
 		CandidateIdentities: candidateIdentities, Results: results,

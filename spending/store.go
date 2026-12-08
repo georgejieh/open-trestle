@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/fileauthority"
-	"github.com/georgejieh/open-trestle/internal/filelock"
+	"github.com/georgejieh/da-yu/internal/fileauthority"
+	"github.com/georgejieh/da-yu/internal/filelock"
 )
 
 const (
@@ -43,11 +43,11 @@ var (
 	limitFileName = regexp.MustCompile(`^limit-[0-9a-f]{64}\.json$`)
 )
 
-// DefaultDirectory is $XDG_STATE_HOME/open-trestle/usage when XDG_STATE_HOME
-// is an absolute path, and otherwise ~/.local/state/open-trestle/usage.
+// DefaultDirectory is $XDG_STATE_HOME/da-yu/usage when XDG_STATE_HOME
+// is an absolute path, and otherwise ~/.local/state/da-yu/usage.
 func DefaultDirectory(getenv func(string) string) (string, error) {
 	if state := getenv("XDG_STATE_HOME"); state != "" && filepath.IsAbs(state) {
-		return filepath.Join(filepath.Clean(state), "open-trestle", "usage"), nil
+		return filepath.Join(filepath.Clean(state), "da-yu", "usage"), nil
 	}
 	home := getenv("HOME")
 	if home == "" {
@@ -59,7 +59,7 @@ func DefaultDirectory(getenv func(string) string) (string, error) {
 	if !filepath.IsAbs(home) {
 		return "", ErrUnavailable
 	}
-	return filepath.Join(filepath.Clean(home), ".local", "state", "open-trestle", "usage"), nil
+	return filepath.Join(filepath.Clean(home), ".local", "state", "da-yu", "usage"), nil
 }
 
 // Store is the usage folder: one limit record per key and one ledger file per

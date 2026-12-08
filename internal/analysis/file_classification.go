@@ -9,7 +9,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 const (
@@ -100,7 +100,7 @@ func newFileClassificationReceipt(manifestIdentity string, file evidence.Reposit
 		VendorPath             bool              `json:"vendor_path"`
 		GoTestPath             bool              `json:"go_test_path"`
 	}{
-		Contract:               "open-trestle/file-classification-receipt",
+		Contract:               "da-yu/file-classification-receipt",
 		SchemaVersion:          1,
 		Classifier:             fileClassificationName,
 		ClassifierVersion:      fileClassificationVersion,

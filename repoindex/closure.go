@@ -3,7 +3,7 @@ package repoindex
 import (
 	"slices"
 
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 type seed struct {

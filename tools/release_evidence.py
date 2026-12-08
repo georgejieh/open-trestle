@@ -392,7 +392,7 @@ def encode_release_notes(
     """Encode deterministic candidate notes from validated changelog content."""
     _validate_release_metadata(version, revision, created)
     return (
-        f"# Open Trestle {version} release candidate\n\n"
+        f"# Da Yu {version} release candidate\n\n"
         f"Revision: `{revision}`\n\n"
         f"Created: `{created}`\n\n"
         "> This is an unsigned candidate, not a supported release. "
@@ -465,7 +465,7 @@ def encode_spdx(
         separators=(",", ":"),
     ).encode("utf-8")
     identity = hashlib.sha256(identity_preimage).hexdigest()
-    root_package_id = "SPDXRef-Package-Open-Trestle"
+    root_package_id = "SPDXRef-Package-Da-Yu"
     packages: list[dict[str, object]] = [
         {
             "SPDXID": root_package_id,
@@ -473,7 +473,7 @@ def encode_spdx(
             "filesAnalyzed": False,
             "licenseConcluded": "Apache-2.0",
             "licenseDeclared": "Apache-2.0",
-            "name": "Open Trestle",
+            "name": "Da Yu",
             "primaryPackagePurpose": "APPLICATION",
             "sourceInfo": f"Declared Git revision {revision}",
             "versionInfo": version,
@@ -527,7 +527,7 @@ def encode_spdx(
         for component_id in component_ids
     ]
     namespace_uuid = uuid.uuid5(
-        uuid.NAMESPACE_URL, "open-trestle-release-evidence:" + identity
+        uuid.NAMESPACE_URL, "da-yu-release-evidence:" + identity
     )
     document = {
         "SPDXID": "SPDXRef-DOCUMENT",
@@ -537,13 +537,13 @@ def encode_spdx(
         ),
         "creationInfo": {
             "created": created,
-            "creators": ["Tool: open-trestle-release-evidence-1"],
+            "creators": ["Tool: da-yu-release-evidence-1"],
         },
         "dataLicense": "CC0-1.0",
         "documentDescribes": [root_package_id],
         "documentNamespace": "urn:uuid:" + str(namespace_uuid),
         "files": files,
-        "name": f"Open Trestle {version} release artifact inventory",
+        "name": f"Da Yu {version} release artifact inventory",
         "packages": packages,
         "relationships": relationships,
         "spdxVersion": "SPDX-2.3",

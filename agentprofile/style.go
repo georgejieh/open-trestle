@@ -7,7 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // StyleIntent identifies a repository-declared style contract.
@@ -233,7 +233,7 @@ type recommendedStyle struct{ name, standard string }
 
 // recommendedStyles holds exactly the languages that a declared intent other
 // than editorconfig can govern. A language without a detector has no entry,
-// because Open Trestle cannot tell whether such a repository declares a style.
+// because Da Yu cannot tell whether such a repository declares a style.
 var recommendedStyles = map[Language]recommendedStyle{
 	LanguageGo:         {"Go", "gofmt and Effective Go"},
 	LanguagePython:     {"Python", "PEP 8, enforced with Ruff or Black"},

@@ -20,7 +20,7 @@ import (
 	"unsafe"
 
 	blregexp "github.com/betterleaks/betterleaks/regexp"
-	"github.com/georgejieh/open-trestle/workers/secret-scanner/internal/regexabi"
+	"github.com/georgejieh/da-yu/workers/secret-scanner/internal/regexabi"
 )
 
 // exit ends the process. Tests replace it to observe the exit status.

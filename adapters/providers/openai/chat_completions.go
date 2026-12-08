@@ -6,8 +6,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 type chatRequestWire struct {
@@ -35,7 +35,7 @@ func localStructuredResponseFormat(payload []byte) (*chatResponseFormat, error) 
 	if err != nil {
 		return nil, err
 	}
-	return &chatResponseFormat{Type: "json_schema", JSONSchema: chatJSONSchema{Name: "open_trestle_review", Strict: true, Schema: schema}}, nil
+	return &chatResponseFormat{Type: "json_schema", JSONSchema: chatJSONSchema{Name: "da_yu_review", Strict: true, Schema: schema}}, nil
 }
 
 type chatRequestMessage struct {

@@ -60,7 +60,7 @@ func NewRepositoryManifest(files []RepositoryFile) (RepositoryManifest, error) {
 		SchemaVersion int                          `json:"schema_version"`
 		Files         []repositoryManifestFileWire `json:"files"`
 	}{
-		Contract:      "open-trestle/repository-manifest",
+		Contract:      "da-yu/repository-manifest",
 		SchemaVersion: 1,
 		Files:         wireFiles,
 	}

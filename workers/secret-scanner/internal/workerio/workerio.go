@@ -7,7 +7,7 @@ import (
 	"errors"
 	"io"
 
-	"github.com/georgejieh/open-trestle/workers/secret-scanner/internal/protocol"
+	"github.com/georgejieh/da-yu/workers/secret-scanner/internal/protocol"
 )
 
 // MaximumRequestFrameBytes is the largest request payload a worker accepts.

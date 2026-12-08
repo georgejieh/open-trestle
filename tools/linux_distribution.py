@@ -1,4 +1,4 @@
-"""Build the deterministic unsigned Open Trestle Linux amd64 candidate."""
+"""Build the deterministic unsigned Da Yu Linux amd64 candidate."""
 
 from __future__ import annotations
 
@@ -32,9 +32,9 @@ RELEASE_FILES = frozenset(
     }
 )
 EXECUTABLES = {
-    "trestle": "usr/local/bin/trestle",
-    "trestled": "usr/local/bin/trestled",
-    "libexec/open-trestle/open-trestle-scan-helper": "usr/local/libexec/open-trestle/open-trestle-scan-helper",
+    "yu": "usr/local/bin/yu",
+    "wenming": "usr/local/bin/wenming",
+    "libexec/da-yu/da-yu-scan-helper": "usr/local/libexec/da-yu/da-yu-scan-helper",
 }
 EXPECTED_ROOT = frozenset(
     {
@@ -46,8 +46,8 @@ EXPECTED_ROOT = frozenset(
         "licenses",
         "release",
         "scripts",
-        "trestle",
-        "trestled",
+        "yu",
+        "wenming",
     }
 )
 MAX_FILE_SIZE = 128 * 1024 * 1024
@@ -251,7 +251,7 @@ def _collect_payload(staging: Path, expected_source_digests: dict[str, str]) -> 
             raise ValueError("staging root inventory is invalid")
         if any(path.startswith("data/") for path in files | directories):
             raise ValueError("staging data directory must be empty")
-        if {path for path in files if path.startswith("libexec/")} != set(EXECUTABLES) - {"trestle", "trestled"}:
+        if {path for path in files if path.startswith("libexec/")} != set(EXECUTABLES) - {"yu", "wenming"}:
             raise ValueError("staging libexec inventory is invalid")
         if {path for path in files if path.startswith("release/")} != RELEASE_FILES:
             raise ValueError("staging release evidence inventory is invalid")
@@ -274,11 +274,11 @@ def _collect_payload(staging: Path, expected_source_digests: dict[str, str]) -> 
             if source == "scripts/model_catalog.py" and hashlib.sha256(body).hexdigest() != expected_source_digests.get(source):
                 raise ValueError("catalog script digest mismatch")
             if source == "LICENSE" or source == "NOTICE":
-                target = f"usr/local/share/licenses/open-trestle/{source}"
+                target = f"usr/local/share/licenses/da-yu/{source}"
             elif source.startswith("licenses/"):
-                target = "usr/local/share/licenses/open-trestle/third-party/" + source.removeprefix("licenses/")
+                target = "usr/local/share/licenses/da-yu/third-party/" + source.removeprefix("licenses/")
             else:
-                target = "usr/local/share/open-trestle/" + source
+                target = "usr/local/share/da-yu/" + source
             payload.append(Payload(source, target, 0o444, len(body), hashlib.sha256(body).hexdigest(), False, body))
         root_after = os.fstat(root_descriptor)
         stable = ("st_dev", "st_ino", "st_size", "st_mtime_ns", "st_ctime_ns")
@@ -439,7 +439,7 @@ def build_distribution(
             }
             for item in payload
         ],
-        "name": "open-trestle",
+        "name": "da-yu",
         "revision": revision,
         "schema_version": SCHEMA_VERSION,
         "target": "linux-amd64",
@@ -472,7 +472,7 @@ def build_distribution(
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Build the deterministic unsigned Open Trestle Linux amd64 candidate.")
+    parser = argparse.ArgumentParser(description="Build the deterministic unsigned Da Yu Linux amd64 candidate.")
     parser.add_argument("--staging", type=Path, default=Path(".container"))
     parser.add_argument("--runtime", type=Path, default=Path(__file__).with_name("linux_distribution_runtime.py"))
     parser.add_argument("--output", type=Path, required=True)

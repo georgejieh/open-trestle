@@ -10,8 +10,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 func TestExecuteLocalGitChangeWithDebugOutputReviewBuildsExactResult(t *testing.T) {
@@ -243,7 +243,7 @@ func expectedLocalGitDebugOutputReviewExecutionIdentity(execution LocalGitDebugO
 		ChangeExecutionIdentity string `json:"change_execution_identity"`
 		ReviewPresent           bool   `json:"review_present"`
 		ReviewResultIdentity    string `json:"review_result_identity"`
-	}{"open-trestle/local-git-debug-output-review-execution", 1, execution.ChangeExecution().Identity(), execution.HasReview(), execution.Result().Identity()}
+	}{"da-yu/local-git-debug-output-review-execution", 1, execution.ChangeExecution().Identity(), execution.HasReview(), execution.Result().Identity()}
 	encoded, _ := json.Marshal(preimage)
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:])

@@ -62,7 +62,7 @@ func NewRevisionIdentity(kind RevisionKind, algorithm RevisionAlgorithm, digest 
 		Algorithm     RevisionAlgorithm `json:"algorithm"`
 		Digest        string            `json:"digest"`
 	}{
-		Contract:      "open-trestle/revision-identity",
+		Contract:      "da-yu/revision-identity",
 		SchemaVersion: 1,
 		Kind:          kind,
 		Algorithm:     algorithm,

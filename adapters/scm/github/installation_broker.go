@@ -16,8 +16,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	providerconfig "github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	providerconfig "github.com/georgejieh/da-yu/internal/provider"
 )
 
 var (
@@ -52,7 +52,7 @@ type InstallationBrokerAuthority struct {
 }
 
 // This policy version binds the complete signer, grant, transport and renewal contract.
-const installationBrokerPolicy = "open-trestle/github-installation-broker/v1;RS256;typ=JWT;iss=decimal-app-id-string;iat=-60s;exp=+300s;RSA=2048..4096;PEM=single-PKCS1-or-PKCS8-16KiB;pin=PKIX-SHA256;selected-singleton-repository;contents=read;metadata=read;pull_requests=read;event=pull_request;unsuspended;GET-installation-before-POST;durable-reserve-before-POST;durable-accepted-before-use;no-retry;unknown-fences;single-host-exclusive;setup-runtime-lanes;attempts=256;issuer-timeout=30s;source-timeout=120s;source-operations=32;setup-operations=1;leases-per-operation=1;inflight-issuance=1;cached-grants=1;expiry-min=300s;expiry-max=3660s;use-margin=30s;renewal-demand-only=300s;minimum-issue-interval=1800s;no-proxy;no-cookies;no-redirect-follow;HTTP1;TLS12-system-roots;header-max=1MiB;response-max=1MiB;close-budget=5s"
+const installationBrokerPolicy = "da-yu/github-installation-broker/v1;RS256;typ=JWT;iss=decimal-app-id-string;iat=-60s;exp=+300s;RSA=2048..4096;PEM=single-PKCS1-or-PKCS8-16KiB;pin=PKIX-SHA256;selected-singleton-repository;contents=read;metadata=read;pull_requests=read;event=pull_request;unsuspended;GET-installation-before-POST;durable-reserve-before-POST;durable-accepted-before-use;no-retry;unknown-fences;single-host-exclusive;setup-runtime-lanes;attempts=256;issuer-timeout=30s;source-timeout=120s;source-operations=32;setup-operations=1;leases-per-operation=1;inflight-issuance=1;cached-grants=1;expiry-min=300s;expiry-max=3660s;use-margin=30s;renewal-demand-only=300s;minimum-issue-interval=1800s;no-proxy;no-cookies;no-redirect-follow;HTTP1;TLS12-system-roots;header-max=1MiB;response-max=1MiB;close-budget=5s"
 
 func NewInstallationBrokerAuthority(config BrokerAuthorityConfig) (InstallationBrokerAuthority, error) {
 	endpoint, err := providerconfig.ParseServiceEndpoint(config.APIEndpoint)
@@ -73,7 +73,7 @@ func NewInstallationBrokerAuthority(config BrokerAuthorityConfig) (InstallationB
 func validateBrokerAuthorityConfig(c BrokerAuthorityConfig) error {
 	if !validBrokerIdentifier(c.TenantID) || !validBrokerIdentifier(c.RepositoryID) || !validRepositoryFullName(c.RepositoryFullName) || c.RepositoryAuthority != "github.com" || !validAPIVersion(c.APIVersion) ||
 		c.GitHubRepositoryID == 0 || c.GitHubRepositoryID > maxPermissionIdentifier || c.InstallationID == 0 || c.InstallationID > maxPermissionIdentifier || c.AppID == 0 || c.AppID > maxPermissionIdentifier ||
-		!validBrokerIdentifier(c.AppKeyVersion) || !validDigest(c.AppPublicKeySHA256) || !validDigest(c.AuthorizationGeneration) || c.CredentialEnvironment != "OPEN_TRESTLE_GITHUB_APP_PRIVATE_KEY" || c.OwnershipMode != "single_host_exclusive" || !c.AllowTokenCreation || !c.AllowDemandRenewal ||
+		!validBrokerIdentifier(c.AppKeyVersion) || !validDigest(c.AppPublicKeySHA256) || !validDigest(c.AuthorizationGeneration) || c.CredentialEnvironment != "DA_YU_GITHUB_APP_PRIVATE_KEY" || c.OwnershipMode != "single_host_exclusive" || !c.AllowTokenCreation || !c.AllowDemandRenewal ||
 		!filepath.IsAbs(c.AttemptStateDirectory) || filepath.Clean(c.AttemptStateDirectory) != c.AttemptStateDirectory || len(c.AttemptStateDirectory) > 4096 || strings.ContainsAny(c.AttemptStateDirectory, "\x00\r\n") {
 		return ErrInvalidBrokerConfig
 	}
@@ -153,7 +153,7 @@ func NewIssuanceAuthority(broker InstallationBrokerAuthority, purpose IssuancePu
 	if broker.Validate() != nil || purpose != IssuancePurposeSetup && purpose != IssuancePurposeRuntime {
 		return IssuanceAuthority{}, ErrInvalidBrokerConfig
 	}
-	return IssuanceAuthority{broker: broker, purpose: purpose, identity: brokerDigest("open-trestle/github-issuance-lane/v1", []string{broker.Identity(), string(purpose)})}, nil
+	return IssuanceAuthority{broker: broker, purpose: purpose, identity: brokerDigest("da-yu/github-issuance-lane/v1", []string{broker.Identity(), string(purpose)})}, nil
 }
 func (a IssuanceAuthority) Validate() error {
 	expected, err := NewIssuanceAuthority(a.broker, a.purpose)
@@ -177,7 +177,7 @@ func newIssuanceAttempt(authority IssuanceAuthority, sequence uint16, startedAt 
 	if authority.Validate() != nil || sequence == 0 || sequence > 256 || startedAt.IsZero() || startedAt.Unix() <= 0 {
 		return IssuanceAttempt{}, ErrBrokerMismatch
 	}
-	identity := brokerDigest("open-trestle/github-issuance-attempt/v1", struct {
+	identity := brokerDigest("da-yu/github-issuance-attempt/v1", struct {
 		Lane      string
 		Sequence  uint16
 		StartedAt time.Time
@@ -901,7 +901,7 @@ func (b *InstallationTokenBroker) issuerRequest(ctx context.Context, method, suf
 	request.Header.Set("Authorization", "Bearer "+jwt.value)
 	request.Header.Set("Accept", permissionAccept)
 	request.Header.Set("X-GitHub-Api-Version", b.authority.config.APIVersion)
-	request.Header.Set("User-Agent", "open-trestle/github-installation-broker")
+	request.Header.Set("User-Agent", "da-yu/github-installation-broker")
 	if method == http.MethodPost {
 		request.Header.Set("Content-Type", "application/json")
 	}

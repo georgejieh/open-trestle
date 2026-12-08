@@ -8,8 +8,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 type openCodeGoPrivacyRoute struct {
@@ -57,7 +57,7 @@ func (a openCodeGoPrivacyAccount) identity() string {
 		Contract string                   `json:"contract"`
 		Version  int                      `json:"version"`
 		Account  openCodeGoPrivacyAccount `json:"account"`
-	}{"open-trestle/opencode-go-account-policy", 1, a})
+	}{"da-yu/opencode-go-account-policy", 1, a})
 	if err != nil {
 		return ""
 	}
@@ -150,7 +150,7 @@ func (w openCodeGoPrivacyWitness) routeReference() (provider.RouteReference, boo
 	return route, err == nil && r.EffectiveSelector == selector
 }
 func (w openCodeGoPrivacyWitness) valid() bool {
-	if w.Contract != "open-trestle/opencode-go-privacy-witness" || w.SchemaVersion != 1 || w.Endpoint != "https://opencode.ai/inference/go/openai/v1" || w.RequestProfile != OpenCodeGoChatProfile || w.Protocol != "openai_chat_completions" || w.CredentialMode != "bearer" || w.ModelPrivacy.Training != "disabled" || w.ModelPrivacy.RetentionDays != 0 || w.BrokerPrivacy.RetentionContract != "model_specific_documented_zero_days" || !w.Account.valid() || w.BYOK != "excluded" || w.Tools != "excluded" || w.Plugins != "excluded" || w.Streaming != "excluded" || w.Client.UserAgent != "open-trestle/1" || w.Client.SessionDerivation != "authorized_review_scope_sha256_v1" {
+	if w.Contract != "da-yu/opencode-go-privacy-witness" || w.SchemaVersion != 1 || w.Endpoint != "https://opencode.ai/inference/go/openai/v1" || w.RequestProfile != OpenCodeGoChatProfile || w.Protocol != "openai_chat_completions" || w.CredentialMode != "bearer" || w.ModelPrivacy.Training != "disabled" || w.ModelPrivacy.RetentionDays != 0 || w.BrokerPrivacy.RetentionContract != "model_specific_documented_zero_days" || !w.Account.valid() || w.BYOK != "excluded" || w.Tools != "excluded" || w.Plugins != "excluded" || w.Streaming != "excluded" || w.Client.UserAgent != "da-yu/1" || w.Client.SessionDerivation != "authorized_review_scope_sha256_v1" {
 		return false
 	}
 	if _, err := audit.NewReviewScope(w.TenantID, w.RepositoryID, "profile-validation"); err != nil {

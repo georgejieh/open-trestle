@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:runtime:route-inventory-identity-result:v1",
-  "title": "Open Trestle route inventory identity result v1",
+  "$id": "urn:da-yu:schema:runtime:route-inventory-identity-result:v1",
+  "title": "Da Yu route inventory identity result v1",
   "description": "Content-free structural identity report for one decoded runtime route inventory. This schema does not authorize provider execution, prove route reachability, bind a runtime policy, or mint semantic authority.",
   "type": "object",
   "additionalProperties": false,
@@ -15,7 +15,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/route-inventory-identity-result"
+      "const": "da-yu/route-inventory-identity-result"
     },
     "schema_version": {
       "const": 1

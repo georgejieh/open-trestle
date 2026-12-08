@@ -13,7 +13,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/fileauthority"
+	"github.com/georgejieh/da-yu/internal/fileauthority"
 )
 
 // A usage-limit pause stops one account's plan requests until a time: after
@@ -24,7 +24,7 @@ import (
 // the account ends it.
 
 const (
-	pauseContract = "open-trestle/chatgpt-plan-pause"
+	pauseContract = "da-yu/chatgpt-plan-pause"
 	maxPauseBytes = 4096
 	// PauseWithoutReset is how long a pause lasts when the refusal has no
 	// Retry-After header, a wait of this package's choosing. It is when the

@@ -6,10 +6,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/review"
 	"io"
 	"sort"
 	"time"
@@ -57,7 +57,7 @@ type inputWire struct {
 }
 
 func toInputWire(i Input) inputWire {
-	return inputWire{"open-trestle/publication-input", 1, i.identity, i.publisherID, i.repository.Authority(), i.repository.Namespace(), i.repository.Name(), i.repository.Identity(), i.changeID, string(i.head.Kind()), string(i.head.Algorithm()), i.head.Digest(), i.head.Identity()}
+	return inputWire{"da-yu/publication-input", 1, i.identity, i.publisherID, i.repository.Authority(), i.repository.Namespace(), i.repository.Name(), i.repository.Identity(), i.changeID, string(i.head.Kind()), string(i.head.Algorithm()), i.head.Digest(), i.head.Identity()}
 }
 func deriveInputIdentity(i Input) string {
 	wire := toInputWire(i)
@@ -84,7 +84,7 @@ func ParseInput(encoded []byte) (Input, error) {
 		return Input{}, ErrInvalidPublicationInput
 	}
 	canonical, _ := json.Marshal(wire)
-	if !bytes.Equal(canonical, encoded) || wire.Contract != "open-trestle/publication-input" || wire.SchemaVersion != 1 {
+	if !bytes.Equal(canonical, encoded) || wire.Contract != "da-yu/publication-input" || wire.SchemaVersion != 1 {
 		return Input{}, ErrInvalidPublicationInput
 	}
 	repository, err := evidence.NewRepositoryIdentity(wire.RepositoryAuthority, wire.RepositoryNamespace, wire.RepositoryName)

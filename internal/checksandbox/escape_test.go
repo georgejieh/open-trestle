@@ -106,7 +106,7 @@ func TestSandboxRunsCommand(t *testing.T) {
 
 func TestSandboxReportsMissingProgram(t *testing.T) {
 	spec := probeSpec(t, "true")
-	spec.Args[0] = "open-trestle-no-such-program"
+	spec.Args[0] = "da-yu-no-such-program"
 	if _, err := Run(context.Background(), probeSpec(t, "true")); err != nil {
 		t.Skipf("the sandbox is unavailable here: %v", err)
 	}
@@ -120,7 +120,7 @@ func TestEscapeReadHomeFile(t *testing.T) {
 	if err != nil {
 		t.Skip("no home folder")
 	}
-	planted := filepath.Join(home, ".open-trestle-escape-"+marker(t))
+	planted := filepath.Join(home, ".da-yu-escape-"+marker(t))
 	if err := os.WriteFile(planted, []byte("secret"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func TestEscapeReadHomeFileThroughALinkInTheTree(t *testing.T) {
 	if err != nil {
 		t.Skip("no home folder")
 	}
-	planted := filepath.Join(home, ".open-trestle-escape-"+marker(t))
+	planted := filepath.Join(home, ".da-yu-escape-"+marker(t))
 	if err := os.WriteFile(planted, []byte("secret"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -147,8 +147,8 @@ func TestEscapeReadHomeFileThroughALinkInTheTree(t *testing.T) {
 
 func TestEscapeReadEnvironmentSecret(t *testing.T) {
 	value := marker(t)
-	t.Setenv("OPEN_TRESTLE_PROVIDER_ESCAPE_TEST_KEY", value)
-	requireBlocked(t, runProbe(t, probeSpec(t, "env", "OPEN_TRESTLE_PROVIDER_ESCAPE_TEST_KEY", value)))
+	t.Setenv("DA_YU_PROVIDER_ESCAPE_TEST_KEY", value)
+	requireBlocked(t, runProbe(t, probeSpec(t, "env", "DA_YU_PROVIDER_ESCAPE_TEST_KEY", value)))
 }
 
 func TestEscapeNetwork(t *testing.T) {
@@ -185,7 +185,7 @@ func TestEscapeWriteOutsideScratch(t *testing.T) {
 		"host temp":   filepath.Join(t.TempDir(), "escaped"),
 	}
 	if home, err := os.UserHomeDir(); err == nil {
-		targets["home"] = filepath.Join(home, ".open-trestle-escape-"+marker(t))
+		targets["home"] = filepath.Join(home, ".da-yu-escape-"+marker(t))
 	}
 	for name, target := range targets {
 		t.Run(name, func(t *testing.T) {

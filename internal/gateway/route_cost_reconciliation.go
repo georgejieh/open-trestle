@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 var (
@@ -234,7 +234,7 @@ func deriveRouteCostReconciliationIdentity(reconciliation RouteCostReconciliatio
 		RemainingCostMicroUSD             uint64 `json:"remaining_cost_micro_usd"`
 		BudgetOverrunMicroUSD             uint64 `json:"budget_overrun_micro_usd"`
 	}{
-		Contract: "open-trestle/route-cost-reconciliation", Version: 1,
+		Contract: "da-yu/route-cost-reconciliation", Version: 1,
 		AttemptAuthorizationIdentity: reconciliation.attemptAuthorizationIdentity,
 		AttemptOutcomeIdentity:       reconciliation.attemptOutcomeIdentity,
 		Status:                       reconciliation.status.String(), ReservedCostMicroUSD: reconciliation.reservedCostMicroUSD,

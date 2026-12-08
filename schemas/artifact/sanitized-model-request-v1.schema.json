@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:artifact:sanitized-model-request:v1",
-  "title": "Open Trestle sanitized model request v1",
+  "$id": "urn:da-yu:schema:artifact:sanitized-model-request:v1",
+  "title": "Da Yu sanitized model request v1",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -17,7 +17,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/sanitized-model-request"
+      "const": "da-yu/sanitized-model-request"
     },
     "schema_version": {
       "const": 1
@@ -44,7 +44,7 @@
       }
     },
     "sanitization_policy_identity": {
-      "const": "4397ca6dd6c89759aa20fd780d587df19dd415f18a36c2e084e072ed2f78e696"
+      "const": "a9e611a16138f46e129ecd06982b1236ed4ddc2de37271d0538b389857aa6915"
     },
     "capability": {
       "const": "review.v1"

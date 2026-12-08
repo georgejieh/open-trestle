@@ -1,7 +1,7 @@
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 
-// The trestle binary serves only /, /favicon.svg and
+// The yu binary serves only /, /favicon.svg and
 // /assets/index-<hash>.(js|css) under a CSP of script-src 'self' and
 // style-src 'self', so the build writes one script and one stylesheet with
 // those names and nothing inline.

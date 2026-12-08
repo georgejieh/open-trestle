@@ -10,9 +10,9 @@ import (
 	"regexp"
 )
 
-// ErrArchiveInvalid is an archive that is not a packaged Open Trestle
+// ErrArchiveInvalid is an archive that is not a packaged Da Yu
 // archive for this target.
-var ErrArchiveInvalid = errors.New("not a packaged Open Trestle archive")
+var ErrArchiveInvalid = errors.New("not a packaged Da Yu archive")
 
 const maxManifestBytes = 1 << 20
 
@@ -30,7 +30,7 @@ type Manifest struct {
 }
 
 // ReadManifest reads manifest.json from a packaged archive (a zip after the
-// pyz shebang) and checks that it is Open Trestle for this target with a
+// pyz shebang) and checks that it is Da Yu for this target with a
 // SemVer version. It reads the zip directory and that one member only.
 func ReadManifest(archive io.ReaderAt, size int64) (Manifest, Version, error) {
 	reader, err := zip.NewReader(archive, size)
@@ -68,8 +68,8 @@ func ReadManifest(archive io.ReaderAt, size int64) (Manifest, Version, error) {
 	if json.Unmarshal(raw, &manifest) != nil {
 		return Manifest{}, Version{}, fmt.Errorf("%w: the manifest fields have the wrong types", ErrArchiveInvalid)
 	}
-	if manifest.Name != "open-trestle" || manifest.Target != Target {
-		return Manifest{}, Version{}, fmt.Errorf("%w: the manifest is not Open Trestle for %s", ErrArchiveInvalid, Target)
+	if manifest.Name != "da-yu" || manifest.Target != Target {
+		return Manifest{}, Version{}, fmt.Errorf("%w: the manifest is not Da Yu for %s", ErrArchiveInvalid, Target)
 	}
 	version, err := ParseVersion(manifest.Version)
 	if err != nil {

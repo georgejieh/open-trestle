@@ -77,7 +77,7 @@ func NewSourceAdapterIdentity(kind SourceAdapterKind, name, version string, capa
 		Version       string                    `json:"version"`
 		Capabilities  []SourceAdapterCapability `json:"capabilities"`
 	}{
-		Contract:      "open-trestle/source-adapter-identity",
+		Contract:      "da-yu/source-adapter-identity",
 		SchemaVersion: 1,
 		Kind:          kind,
 		Name:          name,

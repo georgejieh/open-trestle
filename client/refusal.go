@@ -10,8 +10,8 @@ import (
 	"mime"
 	"net/http"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/webhook"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/webhook"
 )
 
 // GetDeliveryRefusal reads the recorded refusal of the webhook delivery that
@@ -29,13 +29,13 @@ func (c *Client) GetDeliveryRefusal(ctx context.Context, scope audit.ReviewScope
 	}
 	request.Header.Set("Accept", "application/json")
 	request.Header.Set("Authorization", "Bearer "+c.credential)
-	request.Header.Set("User-Agent", "open-trestle-client/1")
+	request.Header.Set("User-Agent", "da-yu-client/1")
 	response, err := c.httpClient.Do(request)
 	if err != nil {
 		if errors.Is(err, ErrRedirectRejected) {
 			return webhook.RefusalRecord{}, ErrRedirectRejected
 		}
-		return webhook.RefusalRecord{}, fmt.Errorf("Open Trestle API request: %w", err)
+		return webhook.RefusalRecord{}, fmt.Errorf("Da Yu API request: %w", err)
 	}
 	defer response.Body.Close()
 	encoded, tooLarge, err := readClientBody(response.Body)
@@ -61,7 +61,7 @@ func (c *Client) GetDeliveryRefusal(ctx context.Context, scope audit.ReviewScope
 	}
 	decoder := json.NewDecoder(bytes.NewReader(encoded))
 	decoder.DisallowUnknownFields()
-	if decoder.Decode(&envelope) != nil || decoder.Decode(&struct{}{}) != io.EOF || envelope.Contract != "open-trestle/delivery-refusal-response" || envelope.SchemaVersion != 1 || !validResponseValue(envelope.RequestID, 128) {
+	if decoder.Decode(&envelope) != nil || decoder.Decode(&struct{}{}) != io.EOF || envelope.Contract != "da-yu/delivery-refusal-response" || envelope.SchemaVersion != 1 || !validResponseValue(envelope.RequestID, 128) {
 		return webhook.RefusalRecord{}, ErrInvalidResponse
 	}
 	record, err := webhook.ParseRefusalRecord(envelope.Refusal)

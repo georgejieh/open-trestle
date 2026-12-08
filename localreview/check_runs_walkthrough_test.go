@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 func walkthroughCheckRuns(t *testing.T, base, head string) review.CheckRuns {
@@ -137,7 +137,7 @@ func TestCheckRunsWalkthroughLineCountsEveryOutcome(t *testing.T) {
 func TestInvestigationSessionRefusesCheckRuns(t *testing.T) {
 	f := newRmModelFixture(t, rmModelFixtureOptions{})
 	options := rmOptions(t, f, rmNewClock())
-	policy, err := review.ParseInvestigationPolicy(rmJSON(t, map[string]any{"contract": "open-trestle/investigation-policy", "schema_version": 1, "profile": "snapshot-read-v1", "max_model_turns": 5, "max_tool_calls": 3, "max_returned_bytes": 32768, "max_scanned_bytes": 65536, "max_files": 16, "max_lines_per_read": 20, "max_matches": 8, "max_result_bytes": 8192, "max_cost_micro_usd": 0, "timeout_milliseconds": 5000}))
+	policy, err := review.ParseInvestigationPolicy(rmJSON(t, map[string]any{"contract": "da-yu/investigation-policy", "schema_version": 1, "profile": "snapshot-read-v1", "max_model_turns": 5, "max_tool_calls": 3, "max_returned_bytes": 32768, "max_scanned_bytes": 65536, "max_files": 16, "max_lines_per_read": 20, "max_matches": 8, "max_result_bytes": 8192, "max_cost_micro_usd": 0, "timeout_milliseconds": 5000}))
 	if err != nil || validateInvestigationSessionPolicy(options, policy) != nil {
 		t.Fatal("the investigation policy is not otherwise valid")
 	}

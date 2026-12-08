@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/agentprofile"
-	sourcehandler "github.com/georgejieh/open-trestle/handlers/source"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/sourceoutput"
-	"github.com/georgejieh/open-trestle/runtimecatalog"
+	"github.com/georgejieh/da-yu/agentprofile"
+	sourcehandler "github.com/georgejieh/da-yu/handlers/source"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/sourceoutput"
+	"github.com/georgejieh/da-yu/runtimecatalog"
 )
 
 // styleFeaturesRun runs the real nine-task review over the fixture change plus

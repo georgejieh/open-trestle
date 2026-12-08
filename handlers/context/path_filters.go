@@ -6,11 +6,11 @@ import (
 	"encoding/json"
 	"slices"
 
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/internal/analysiscodec"
-	"github.com/georgejieh/open-trestle/internal/pathglob"
-	"github.com/georgejieh/open-trestle/internal/repoconfig"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/internal/analysiscodec"
+	"github.com/georgejieh/da-yu/internal/pathglob"
+	"github.com/georgejieh/da-yu/internal/repoconfig"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 // WithPathFilters returns a copy of a route-granting handler that does not
@@ -44,7 +44,7 @@ func bindPathFilters(handler string, globs []string) string {
 		Version  int      `json:"version"`
 		Handler  string   `json:"handler"`
 		Globs    []string `json:"path_filters"`
-	}{"open-trestle/path-filter-context-assembly-handler", 1, handler, globs})
+	}{"da-yu/path-filter-context-assembly-handler", 1, handler, globs})
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:])
 }

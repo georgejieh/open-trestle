@@ -1,13 +1,13 @@
 # MCP stdio server
 
-New review features land in `trestle review` first. The daemon and the surfaces that depend on it keep working. For reviews, use `trestle review`, the `trestle` terminal app or the [VS Code command](vscode.md).
+New review features land in `yu review` first. The daemon and the surfaces that depend on it keep working. For reviews, use `yu review`, the `yu` terminal app or the [VS Code command](vscode.md).
 
-`trestle mcp` is a Model Context Protocol server that lets coding assistants and other MCP hosts read and submit Open Trestle review runs. It talks to the daemon through the same authenticated client and review-run contracts as the CLI.
+`yu mcp` is a Model Context Protocol server that lets coding assistants and other MCP hosts read and submit Da Yu review runs. It talks to the daemon through the same authenticated client and review-run contracts as the CLI.
 
 ```sh
-export OPEN_TRESTLE_API_URL=http://127.0.0.1:8741
-export OPEN_TRESTLE_API_TOKEN="replace-with-a-random-secret-of-at-least-32-bytes"
-trestle mcp
+export DA_YU_API_URL=http://127.0.0.1:8741
+export DA_YU_API_TOKEN="replace-with-a-random-secret-of-at-least-32-bytes"
+yu mcp
 ```
 
 ## Transport
@@ -26,9 +26,9 @@ Only the modern stateless protocol is supported; the server does not guess at ho
 
 The server offers two tools, both described by JSON Schema. Both return the canonical run receipt as structured content, and their output schemas accept receipt versions 1, 2 and 3.
 
-`open_trestle.run_status` reads one run receipt, which contains no secrets. It is read-only, idempotent and closed-world. If the daemon reports the run as not found because intake refused the scope's webhook delivery, the tool does not return a bare read failure. Its error result names the fixed reason and its explanation and includes the contentless `open-trestle/webhook-delivery-refusal` record. Any other read failure returns `The review run could not be read.`
+`da_yu.run_status` reads one run receipt, which contains no secrets. It is read-only, idempotent and closed-world. If the daemon reports the run as not found because intake refused the scope's webhook delivery, the tool does not return a bare read failure. Its error result names the fixed reason and its explanation and includes the contentless `da-yu/webhook-delivery-refusal` record. Any other read failure returns `The review run could not be read.`
 
-`open_trestle.submit_run` submits canonical plan JSON that an authorized planner has already produced. Submitting the same plan again is idempotent. Submission cannot weaken policy or authorize publication directly.
+`da_yu.submit_run` submits canonical plan JSON that an authorized planner has already produced. Submitting the same plan again is idempotent. Submission cannot weaken policy or authorize publication directly.
 
 The server does not expose credentials, raw lease capabilities, source files, arbitrary filesystem reads, shell execution, policy changes, provider selection overrides or publication. Repository strings and the receipt text it returns are treated as data; see the [prompt-injection boundary](prompt-injection-boundary.md). Tool annotations are hints that help a host ask for confirmation. They do not replace the daemon's own authorization.
 

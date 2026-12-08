@@ -15,24 +15,24 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/memory"
-	"github.com/georgejieh/open-trestle/internal/policy"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	reviewschema "github.com/georgejieh/open-trestle/schemas/review"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/memory"
+	"github.com/georgejieh/da-yu/internal/policy"
+	"github.com/georgejieh/da-yu/internal/provider"
+	reviewschema "github.com/georgejieh/da-yu/schemas/review"
 )
 
 var ErrInvestigationContext = errors.New("invalid investigation context claims")
 
-const investigationSchemaIdentity = "77367fd94611f87d36e4490729096db927b8d27b9d687a4b6ab515db70e2bbc4"
+const investigationSchemaIdentity = "a7a7831b999d528947441ed05fc0abc359d62471e20c2f36371de9e7ddd5e3c3"
 
 // investigationInstructionsIdentity pins the investigation rules text.
 const investigationInstructionsIdentity = "990e881d4038ea3c222c4c0aed5b6dad7dbff547faa5f30ff067b3ac18072c8c"
 
 // investigationContractIdentity pins the investigation contract text.
-const investigationContractIdentity = "0cfab740b4ded09eea9be0da947e1dc242c7e5447444c21f5786ec0f90739ef2"
+const investigationContractIdentity = "c488b2db10166dead8eb8fdc3be336a582120c69b65cd635747e60270b898402"
 
 func InvestigationOutputSchema() []byte { return reviewschema.InvestigationOutputSchema() }
 
@@ -128,7 +128,7 @@ func InvestigationOmittedSources(payload []byte) ([]InvestigationOmittedSource, 
 			NotListed      int                        `json:"omitted_sources_not_listed"`
 		} `json:"investigation"`
 	}
-	if len(payload) == 0 || len(payload) > maxProviderContextPacketBytes || json.Unmarshal(payload, &wire) != nil || wire.Contract != "open-trestle/review-context-packet" || wire.SchemaVersion != investigationContextVersion {
+	if len(payload) == 0 || len(payload) > maxProviderContextPacketBytes || json.Unmarshal(payload, &wire) != nil || wire.Contract != "da-yu/review-context-packet" || wire.SchemaVersion != investigationContextVersion {
 		return nil, 0, ErrInvestigationContext
 	}
 	values := []InvestigationOmittedSource{}
@@ -252,7 +252,7 @@ func deriveInvestigationBinding(o InvestigationContextBindingOptions) string {
 			zones = append(zones, z.String())
 		}
 	}
-	encoded, _ := json.Marshal([]any{"open-trestle/investigation-session", 2, investigationOmittedWires(o.OmittedSources), o.OmittedSourcesNotListed, "fixed_generation_route_v1", o.HostSessionIdentity, o.Scope.Identity(), o.Policy.Identity(), o.HeadSnapshotArtifactIdentity, o.HeadSnapshotIdentity, o.HeadManifestIdentity, o.HeadRevisionIdentity, o.InitialContext.Identity(), o.InitialSnapshot.Identity(), o.Deadline.UnixMilli(), o.Routing.CatalogIdentity, o.Routing.RegistryRevision, o.Routing.PerformanceRevision, investigationRouteDescriptor(o.Routing.Generation), verifiers, performance, o.Routing.VerificationRanking.Identity(), o.Routing.Independence.Identity(), o.Routing.Requirements.MinContextTokens(), o.Routing.Requirements.MinOutputTokens(), features, string(o.Routing.Constraints.Classification()), zones, o.Routing.Constraints.ContentLoggingAllowed(), o.Routing.Budget.EstimatedInputTokens(), o.Routing.Budget.MaxOutputTokens(), o.Routing.Budget.MaxCostMicroUSD()})
+	encoded, _ := json.Marshal([]any{"da-yu/investigation-session", 2, investigationOmittedWires(o.OmittedSources), o.OmittedSourcesNotListed, "fixed_generation_route_v1", o.HostSessionIdentity, o.Scope.Identity(), o.Policy.Identity(), o.HeadSnapshotArtifactIdentity, o.HeadSnapshotIdentity, o.HeadManifestIdentity, o.HeadRevisionIdentity, o.InitialContext.Identity(), o.InitialSnapshot.Identity(), o.Deadline.UnixMilli(), o.Routing.CatalogIdentity, o.Routing.RegistryRevision, o.Routing.PerformanceRevision, investigationRouteDescriptor(o.Routing.Generation), verifiers, performance, o.Routing.VerificationRanking.Identity(), o.Routing.Independence.Identity(), o.Routing.Requirements.MinContextTokens(), o.Routing.Requirements.MinOutputTokens(), features, string(o.Routing.Constraints.Classification()), zones, o.Routing.Constraints.ContentLoggingAllowed(), o.Routing.Budget.EstimatedInputTokens(), o.Routing.Budget.MaxOutputTokens(), o.Routing.Budget.MaxCostMicroUSD()})
 	return investigationContextDigest(encoded)
 }
 
@@ -340,7 +340,7 @@ func investigationPacketMatches(p ContextPacket, s ReviewSnapshot, scope, manife
 		Version  int         `json:"version"`
 		Manifest string      `json:"manifest"`
 		Ranges   []rangeWire `json:"ranges"`
-	}{"open-trestle/acquired-review-range-set", 1, manifest, ranges})
+	}{"da-yu/acquired-review-range-set", 1, manifest, ranges})
 	return s.Revision() == investigationContextDigest(encoded)
 }
 func cloneInvestigationSnapshot(s ReviewSnapshot) ReviewSnapshot {
@@ -597,7 +597,7 @@ func encodeInvestigationContext(value InvestigationGenerationContext, results []
 		wire["additional_memory"] = json.RawMessage("[]")
 	}
 	o, s := value.binding.options, value.state
-	snapshotRef := investigationContextDigest(mustInvestigationJSON([]any{"open-trestle/investigation-snapshot-ref", 1, value.binding.Identity(), o.Scope.Identity(), o.HeadSnapshotArtifactIdentity, o.HeadSnapshotIdentity}))
+	snapshotRef := investigationContextDigest(mustInvestigationJSON([]any{"da-yu/investigation-snapshot-ref", 1, value.binding.Identity(), o.Scope.Identity(), o.HeadSnapshotArtifactIdentity, o.HeadSnapshotIdentity}))
 	set("investigation", investigationStateWire{SessionIdentity: value.binding.Identity(), PolicyIdentity: o.Policy.Identity(), RoutingMode: "fixed_generation_route_v1", GenerationRouteRecordIdentity: o.Routing.Generation.Record.Identity(),
 		SnapshotArtifactIdentity: o.HeadSnapshotArtifactIdentity, SnapshotIdentity: o.HeadSnapshotIdentity, ManifestIdentity: o.HeadManifestIdentity, InitialContextIdentity: o.InitialContext.Identity(), InitialSelectedSnapshotIdentity: o.InitialSnapshot.Identity(),
 		SnapshotRef: snapshotRef, MemoryState: "empty_not_ingested", OmittedSources: investigationOmittedWires(o.OmittedSources), OmittedSourcesNotListed: o.OmittedSourcesNotListed, ToolResults: results, Turn: s.Turn, PreviousRequestIdentity: s.PreviousRequestIdentity, PreviousOutcomeIdentity: s.PreviousOutcomeIdentity,

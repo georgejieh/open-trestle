@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/sourceoutput"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/sourceoutput"
 )
 
 func snapshotFileFixture(t testing.TB, count int) (sourceoutput.Snapshot, sourceoutput.Snapshot, artifact.Artifact, sourceoutput.FileReference) {

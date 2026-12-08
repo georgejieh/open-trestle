@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/da-yu/audit"
 )
 
 const (
@@ -105,7 +105,7 @@ func deriveTaskNotificationIdentity(n TaskNotification) string {
 		HandlerIdentity         string `json:"handler_identity"`
 		Attempt                 uint8  `json:"attempt"`
 		AvailableAtMilliseconds int64  `json:"available_at_milliseconds"`
-	}{"open-trestle/task-notification-identity", 1, n.scope.Identity(), n.planIdentity, n.taskStateRevision, n.taskStateEventIdentity, n.taskKey, n.taskIdentity, n.handlerIdentity, n.attempt, n.availableAtMillis})
+	}{"da-yu/task-notification-identity", 1, n.scope.Identity(), n.planIdentity, n.taskStateRevision, n.taskStateEventIdentity, n.taskKey, n.taskIdentity, n.handlerIdentity, n.attempt, n.availableAtMillis})
 }
 
 // TaskNotificationLease is a secret-bearing delivery capability, not task authority.
@@ -157,14 +157,14 @@ func deriveTaskNotificationLeaseIdentity(l TaskNotificationLease) string {
 		Delivery              uint8  `json:"delivery"`
 		LeasedAtMilliseconds  int64  `json:"leased_at_milliseconds"`
 		ExpiresAtMilliseconds int64  `json:"expires_at_milliseconds"`
-	}{"open-trestle/task-notification-lease-identity", 1, l.notification.Identity(), l.workerIdentity, l.tokenIdentity, l.delivery, l.leasedAtMillis, l.expiresAtMillis})
+	}{"da-yu/task-notification-lease-identity", 1, l.notification.Identity(), l.workerIdentity, l.tokenIdentity, l.delivery, l.leasedAtMillis, l.expiresAtMillis})
 }
 func deriveTaskNotificationTokenIdentity(token string) string {
 	return hashControlPlaneValue(struct {
 		Contract      string `json:"contract"`
 		SchemaVersion int    `json:"schema_version"`
 		Token         string `json:"token"`
-	}{"open-trestle/task-notification-token", 1, token})
+	}{"da-yu/task-notification-token", 1, token})
 }
 
 // TaskNotificationQueue durably leases non-authoritative scheduling hints.

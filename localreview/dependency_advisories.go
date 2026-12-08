@@ -351,7 +351,7 @@ func dependencyAdvisoryDatabaseAge(d *DependencyAdvisories) string {
 }
 
 // dependencyAdvisoriesStale asks for an update of an old database.
-const dependencyAdvisoriesStale = "the advisory database is more than 7 days old, so newer advisories are missing; run trestle checks advisories update"
+const dependencyAdvisoriesStale = "the advisory database is more than 7 days old, so newer advisories are missing; run yu checks advisories update"
 
 // DependencyAdvisoriesText words the check's outcome as text lines.
 func DependencyAdvisoriesText(d *DependencyAdvisories) []string {

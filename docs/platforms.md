@@ -1,6 +1,6 @@
 # Platforms
 
-Open Trestle supports Linux and Windows, but not [macOS](#macos). This page
+Da Yu supports Linux and Windows, but not [macOS](#macos). This page
 says what each system can do now, so that you can tell a missing feature from a
 mistake. The [roadmap](roadmap.md#next-release) says what the next release
 adds.
@@ -11,19 +11,19 @@ adds.
 | --- | --- | --- | --- |
 | Packaged install | Yes, [unsigned](install.md) | No | No |
 | [Install script](install.md#install-with-one-command), unsigned pre-release | Yes | Yes | Yes |
-| `go build` of `trestle` (reviews refused, no scan helper) | Yes | Yes | Compiles |
+| `go build` of `yu` (reviews refused, no scan helper) | Yes | Yes | Compiles |
 | Development build with the scan helper | Yes | Yes | Yes |
 | Review with a model server on this machine | Yes | Yes | Yes |
-| Remote providers (OpenRouter, Ollama Cloud, OpenCode Go, `ollama-signin`) | Yes | Yes | Yes |
+| Remote providers (OpenRouter, Ollama Cloud, OpenCode Go, `ollama-signin`, ChatGPT plan) | Yes | Yes | Yes |
 | Secret scan helper | Yes | Yes | Yes |
 | Hidden key entry | Yes | Yes | Code present, untested |
-| Saving a key with `trestle keys set` | Yes | Yes | Yes |
+| Saving a key with `yu keys set` | Yes | Yes | Yes |
 | Protected setup, credential and usage files | Yes | Yes | Yes |
-| Repository index (`trestle index`) | Yes | Yes | Yes |
-| [Repository checks](repository-checks.md) sandbox | Yes, where unprivileged user namespaces are allowed | Same | Yes; Go checks cannot run unless an administrator opens the `NUL` device to sandboxed apps |
-| `trestle update` | Yes | Refused | Refused |
+| Repository index (`yu index`) | Yes | Yes | Yes |
+| [Repository checks](repository-checks.md) sandbox | Yes, where unprivileged user namespaces are allowed | Same | Yes; Go checks cannot run on a system where the `NUL` device is closed to sandboxed apps, which only an administrator can change |
+| `yu update` | Yes | Refused | Refused |
 | Terminal app | Yes | Yes | Untested |
-| Daemon `trestled` with its default configuration | Yes | Yes | Yes |
+| Daemon `wenming` with its default configuration | Yes | Yes | Yes |
 | Daemon review of a local Git repository, GitHub source broker | Yes | Yes | No |
 
 The cells mean the following:
@@ -38,7 +38,7 @@ The cells mean the following:
 
 End-to-end tests run a review through the real helper on Linux amd64 and
 Windows amd64, with an offline fixture provider. arm64 on Linux and Windows
-builds but is untested. The packaged install and `trestle update` are Linux
+builds but is untested. The packaged install and `yu update` are Linux
 amd64 only.
 
 ## Why each refusal happens
@@ -48,13 +48,13 @@ it is sent, whether the model server is on this machine or remote. Snapshot
 investigations (`--investigation-policy`) are the exception: their requests are
 not scanned, so they run only with a model server on this machine. A binary
 from a plain `go build` pins no helper, so it refuses every review with
-`this build pins no secret scan helper; build trestle with its helper by
+`this build pins no secret scan helper; build yu with its helper by
 python3 tools/package_secret_scanner.py --development DIR`. See
-[remote model review](remote-model-review.md#prerequisite-1-a-trestle-with-its-secret-scanner).
+[remote model review](remote-model-review.md#prerequisite-1-a-yu-with-its-secret-scanner).
 
-`trestle update` is refused on systems other than Linux amd64. It updates only
+`yu update` is refused on systems other than Linux amd64. It updates only
 the packaged install, which has a receipt at
-`/usr/local/share/open-trestle/distribution/receipt.json`, and anywhere else it
+`/usr/local/share/da-yu/distribution/receipt.json`, and anywhere else it
 says so without changing anything. In an install made by the install scripts,
 it prints the install command to run again instead. See [updates](updates.md).
 
@@ -71,11 +71,11 @@ See [environment variables and files](environment-and-files.md#paths).
 
 ## Protected files on Windows
 
-On Windows, Open Trestle checks the owner and access control list of setup,
+On Windows, Da Yu checks the owner and access control list of setup,
 credential, usage and repository index files instead of their mode. Only your
 account and the system's own accounts (SYSTEM, Administrators and
 TrustedInstaller) may read or change them, and no other account may remove,
-rename or replace a folder above them. Open Trestle creates its folders and
+rename or replace a folder above them. Da Yu creates its folders and
 files that way. It refuses an existing folder or file that gives another
 account more access, and leaves it unchanged. The daemon's state folder
 (`--state-dir`) and the folders in it are checked the same way. See
@@ -83,7 +83,7 @@ account more access, and leaves it unchanged. The daemon's state folder
 
 ## macOS
 
-macOS is not supported. Nothing in Open Trestle has run on a Mac, so nothing is
+macOS is not supported. Nothing in Da Yu has run on a Mac, so nothing is
 claimed to work there.
 
 The macOS code is kept as a starting point for a port. Continuous integration
@@ -92,7 +92,7 @@ macOS are in files named `*_darwin.go`:
 
 | Part | Files |
 | --- | --- |
-| Hidden key entry | `cmd/trestle/secret_input_darwin.go` |
+| Hidden key entry | `cmd/yu/secret_input_darwin.go` |
 | Secret scan helper: private cache and helper start | `internal/secretscan/acl_darwin.go`, `session_darwin.go`; `workers/secret-scanner/internal/scanhelper/acl_darwin.go`, `re2cache_darwin.go` |
 | Syntax worker memory limit | `internal/syntaxworker/memory_darwin.go` |
 | Repository checks sandbox (`sandbox-exec`) | `internal/checksandbox/sandbox_darwin.go`, `hostscratch_darwin.go`, `unlock_darwin.go`, `seatbelt.go` |
@@ -107,6 +107,6 @@ installer. See [CONTRIBUTING](../CONTRIBUTING.md).
 
 ## For a signed release
 
-A signed release needs signed archives, and a `trestle update` that works for
+A signed release needs signed archives, and a `yu update` that works for
 installs made by the install scripts on Linux and Windows. Until then, you
 update such an install by running the install script again.

@@ -1,7 +1,7 @@
 # Severity
 
 Every verified finding has one of four levels: critical, high, medium or low. This page says
-what each level means, who sets it, when Open Trestle lowers it, and how a merged finding gets
+what each level means, who sets it, when Da Yu lowers it, and how a merged finding gets
 its level. For what each level does to the listing, CI and the exit code, see
 [severity levels](local-model-review.md#severity-levels).
 
@@ -32,7 +32,7 @@ whenever it differs from the reported one.
 
 ## Host bounds
 
-Open Trestle lowers the checker's level in these cases:
+Da Yu lowers the checker's level in these cases:
 
 | Case | Highest level |
 | --- | --- |
@@ -76,8 +76,8 @@ reader takes the reported level and the note from the set:
 - the JSON result, on a review set finding as `severity_note` with `from`, `to` and `reason`;
 - text, as a `severity note:` line, Markdown, as a `Severity:` line, and the terminal view, as a
   dim `Severity:` line after the fix;
-- SARIF, from `trestle review` and `trestle runs status`, as the reported level with the
-  `trestleSeverityNote` property;
+- SARIF, from `yu review` and `yu runs status`, as the reported level with the
+  `yuSeverityNote` property;
 - the [LSP](lsp.md) server, as the reported level's severity with a `Severity:` line in the
   message;
 - the [brief](brief.md), the terminal app, the web UI and the [web console](web-console.md);

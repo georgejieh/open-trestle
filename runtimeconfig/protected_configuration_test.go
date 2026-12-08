@@ -12,7 +12,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/fileauthority"
+	"github.com/georgejieh/da-yu/internal/fileauthority"
 )
 
 func protectedRuntimeFixture(t *testing.T) (string, string, RouteInventory) {

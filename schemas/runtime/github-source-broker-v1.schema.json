@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:runtime:github-source-broker:v1",
-  "title": "Open Trestle GitHub source broker configuration v1",
+  "$id": "urn:da-yu:schema:runtime:github-source-broker:v1",
+  "title": "Da Yu GitHub source broker configuration v1",
   "description": "Non-secret protected descriptor shape, not an issuance grant or proof of ownership. Native LoadConfig enforces exact keys, types, byte bounds, canonical endpoints and paths, protected ownership and stable double reads. Operation-specific common authority and effect approvals remain required.",
   "type": "object",
   "additionalProperties": false,
@@ -29,7 +29,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/github-source-broker"
+      "const": "da-yu/github-source-broker"
     },
     "schema_version": {
       "const": 1
@@ -102,13 +102,13 @@
       "pattern": "^[A-Za-z0-9_.-]+$"
     },
     "app_public_key_sha256": {
-      "$ref": "urn:open-trestle:schema:setup:plan:v1#/$defs/digest"
+      "$ref": "urn:da-yu:schema:setup:plan:v1#/$defs/digest"
     },
     "credential_environment": {
-      "const": "OPEN_TRESTLE_GITHUB_APP_PRIVATE_KEY"
+      "const": "DA_YU_GITHUB_APP_PRIVATE_KEY"
     },
     "authorization_generation": {
-      "$ref": "urn:open-trestle:schema:setup:plan:v1#/$defs/digest"
+      "$ref": "urn:da-yu:schema:setup:plan:v1#/$defs/digest"
     },
     "ownership_mode": {
       "const": "single_host_exclusive"

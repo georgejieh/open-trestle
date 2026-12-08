@@ -273,7 +273,7 @@ export function Chat({
         >
           {pending && talk.lost && (
             <p className="callout tone-box-medium" role="status">
-              Lost the connection to trestle ui. Trying again.
+              Lost the connection to yu ui. Trying again.
             </p>
           )}
           {failure !== "" && (

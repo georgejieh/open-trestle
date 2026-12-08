@@ -12,8 +12,8 @@ import (
 
 func TestRuntimePolicyV3SchemaPreservesLegacyContractsAndClosesProfile(t *testing.T) {
 	for _, previous := range []struct{ name, digest string }{
-		{"runtime-policy-v1.schema.json", "dff07bb537101767273b2d12a8d151681f44cd8a00fd88e7b4855e7006ccb964"},
-		{"runtime-policy-v2.schema.json", "afc8701b9a26ef448e6e3ebb95d4c772b950103cfe79b928c25d2040ec2428ca"},
+		{"runtime-policy-v1.schema.json", "ad35b8db4602a55e55558cee3e83690698e6d5a2b6cbd66dce8e4b9873983e56"},
+		{"runtime-policy-v2.schema.json", "1abd50cd814706e539add6113a8daa209b2cf893e6b1c9bf6dbf0a87f836e00a"},
 	} {
 		encoded, err := os.ReadFile(filepath.Join("..", "..", "schemas", "runtime", previous.name))
 		if err != nil {
@@ -32,7 +32,7 @@ func TestRuntimePolicyV3SchemaPreservesLegacyContractsAndClosesProfile(t *testin
 		return schemaFixtureObject(t, encoded)
 	}
 	previous, current := read("runtime-policy-v2.schema.json"), read("runtime-policy-v3.schema.json")
-	if current["$id"] != "urn:open-trestle:schema:runtime:policy:v3" || current["$schema"] != previous["$schema"] || current["type"] != "object" || current["additionalProperties"] != false || !reflect.DeepEqual(current["required"], previous["required"]) {
+	if current["$id"] != "urn:da-yu:schema:runtime:policy:v3" || current["$schema"] != previous["$schema"] || current["type"] != "object" || current["additionalProperties"] != false || !reflect.DeepEqual(current["required"], previous["required"]) {
 		t.Fatal("v3 root contract changed")
 	}
 	oldFields, fields := schemaFixtureMap(t, previous["properties"]), schemaFixtureMap(t, current["properties"])

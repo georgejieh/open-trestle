@@ -7,14 +7,14 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
-	modelhandler "github.com/georgejieh/open-trestle/handlers/model"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/audit"
+	modelhandler "github.com/georgejieh/da-yu/handlers/model"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 const RequestProfileOpenCodeGoChatV1 RequestProfile = "opencode_go_chat_v1"
-const openCodeGoUserAgent = "open-trestle/1"
-const openCodeGoSessionDomain = "open-trestle/opencode-go-session/v1/"
+const openCodeGoUserAgent = "da-yu/1"
+const openCodeGoSessionDomain = "da-yu/opencode-go-session/v1/"
 
 // OpenCodeGoRouteAuthority is a host-reviewed declaration, not a provider attestation.
 type OpenCodeGoRouteAuthority struct {
@@ -182,7 +182,7 @@ func (a *Adapter) serviceIdentityPreimage(configuration []byte) []byte {
 		ValidUntil     time.Time       `json:"valid_until"`
 		UserAgent      string          `json:"user_agent"`
 		SessionDomain  string          `json:"session_domain"`
-	}{"open-trestle/opencode-go-chat-adapter", 1, configuration, a.requestProfile, a.protocol, a.credentialMode,
+	}{"da-yu/opencode-go-chat-adapter", 1, configuration, a.requestProfile, a.protocol, a.credentialMode,
 		[]string{authority.Route.Zone().String(), authority.Route.ProviderID(), authority.Route.AdapterID(), authority.Route.ConnectionID(), authority.Route.ModelID(), authority.Route.ModelVersion()}, authority.RouteRecordIdentity, authority.EvidenceIdentity, authority.AccountPolicyIdentity, authority.TenantID, authority.RepositoryID, authority.ValidFrom, authority.ValidUntil, openCodeGoUserAgent, openCodeGoSessionDomain})
 	return encoded
 }
@@ -193,6 +193,6 @@ func (a *Adapter) setOpenCodeGoHeaders(request *http.Request, proof modelhandler
 	}
 	digest := sha256.Sum256([]byte(openCodeGoSessionDomain + scope))
 	request.Header.Set("User-Agent", openCodeGoUserAgent)
-	request.Header.Set("x-opencode-session", "trestle_"+hex.EncodeToString(digest[:]))
+	request.Header.Set("x-opencode-session", "yu_"+hex.EncodeToString(digest[:]))
 	return nil
 }

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/repoindex"
+	"github.com/georgejieh/da-yu/repoindex"
 )
 
 func breachLines(m Map) []string {

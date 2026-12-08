@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"github.com/georgejieh/open-trestle/controlplane"
+	"github.com/georgejieh/da-yu/controlplane"
 	"io"
 	"time"
 )
@@ -24,7 +24,7 @@ func parseTaskClaimRequest(encoded []byte) (string, error) {
 	if err := decodeCanonicalWorkerRequest(encoded, &record); err != nil {
 		return "", ErrInvalidWorkerRequest
 	}
-	validContract := record.Contract == "open-trestle/task-claim-request" && record.SchemaVersion == 1
+	validContract := record.Contract == "da-yu/task-claim-request" && record.SchemaVersion == 1
 	if !validContract || controlplane.ValidateHandlerIdentity(record.HandlerIdentity) != nil {
 		return "", ErrInvalidWorkerRequest
 	}
@@ -40,7 +40,7 @@ type taskCompletionRequestRecord struct {
 
 func parseTaskCompletionRequest(encoded []byte) (controlplane.TaskLease, controlplane.TaskCompletion, error) {
 	var record taskCompletionRequestRecord
-	if err := decodeCanonicalWorkerRequest(encoded, &record); err != nil || record.Contract != "open-trestle/task-completion-request" || record.SchemaVersion != 1 {
+	if err := decodeCanonicalWorkerRequest(encoded, &record); err != nil || record.Contract != "da-yu/task-completion-request" || record.SchemaVersion != 1 {
 		return controlplane.TaskLease{}, controlplane.TaskCompletion{}, ErrInvalidWorkerRequest
 	}
 	lease, err := controlplane.ParseTaskLease(record.Lease)
@@ -81,7 +81,7 @@ type taskNotificationClaimRequestRecord struct {
 
 func parseTaskNotificationClaimRequest(encoded []byte) (time.Duration, time.Duration, error) {
 	var record taskNotificationClaimRequestRecord
-	if decodeCanonicalWorkerRequest(encoded, &record) != nil || record.Contract != "open-trestle/task-notification-claim-request" || record.SchemaVersion != 1 || record.WaitMilliseconds > 10_000 || record.LeaseDurationMilliseconds < 1_000 || record.LeaseDurationMilliseconds > 86_400_000 {
+	if decodeCanonicalWorkerRequest(encoded, &record) != nil || record.Contract != "da-yu/task-notification-claim-request" || record.SchemaVersion != 1 || record.WaitMilliseconds > 10_000 || record.LeaseDurationMilliseconds < 1_000 || record.LeaseDurationMilliseconds > 86_400_000 {
 		return 0, 0, ErrInvalidWorkerRequest
 	}
 	return time.Duration(record.WaitMilliseconds) * time.Millisecond, time.Duration(record.LeaseDurationMilliseconds) * time.Millisecond, nil

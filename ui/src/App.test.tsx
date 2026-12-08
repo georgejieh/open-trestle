@@ -72,7 +72,7 @@ function home(): Home {
         label: "Update",
         value: "0.1.1 is available",
         state: "attention",
-        next: ["trestle update"],
+        next: ["yu update"],
       },
     ],
     history: [
@@ -220,7 +220,7 @@ describe("token", () => {
       "GET /api/home": () => ({ status: 401, body: { error: "no" } }),
     });
     render(<App hasToken />);
-    await screen.findByText("Open the address that trestle ui printed.");
+    await screen.findByText("Open the address that yu ui printed.");
     window.history.replaceState(null, "", "/");
     expect(takeToken()).toBe(false);
   });
@@ -232,7 +232,7 @@ describe("token", () => {
     const fetchMock = mockServer(defaults());
     render(<App hasToken={false} />);
     expect(
-      screen.getByText("Open the address that trestle ui printed."),
+      screen.getByText("Open the address that yu ui printed."),
     ).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -251,7 +251,7 @@ describe("token", () => {
     });
     render(<App hasToken />);
     expect(
-      await screen.findByText("Open the address that trestle ui printed."),
+      await screen.findByText("Open the address that yu ui printed."),
     ).toBeInTheDocument();
   });
 });
@@ -265,7 +265,7 @@ describe("home", () => {
     expect(
       screen.getByText("OpenRouter, zero data retention"),
     ).toBeInTheDocument();
-    expect(screen.getByText("trestle update")).toBeInTheDocument();
+    expect(screen.getByText("yu update")).toBeInTheDocument();
     expect(screen.getByText("~/src/ledger")).toBeInTheDocument();
     const history = screen.getByRole("region", { name: "Recent reviews" });
     expect(within(history).getByText("Blocked")).toBeInTheDocument();
@@ -324,14 +324,14 @@ describe("home", () => {
 
 describe("spending", () => {
   const key = (rest: Partial<KeySpending> = {}): KeySpending => ({
-    label: "OPEN_TRESTLE_PROVIDER_OPENROUTER (openrouter)",
+    label: "DA_YU_PROVIDER_OPENROUTER (openrouter)",
     period: "month",
     spent: "$3.94",
     limit: "$20.00",
     percent: 19,
     alerts: "80% and 100%",
     state: "ok",
-    next: "trestle usage set --limit USD",
+    next: "yu usage set --limit USD",
     ...rest,
   });
   const card = async (spending: KeySpending[]) => {
@@ -350,13 +350,11 @@ describe("spending", () => {
     expect(shown.getByText("19% used")).toBeInTheDocument();
     expect(shown.getByText("Alerts at 80% and 100%")).toBeInTheDocument();
     const meter = shown.getByRole("meter", {
-      name: "Spending of OPEN_TRESTLE_PROVIDER_OPENROUTER (openrouter)",
+      name: "Spending of DA_YU_PROVIDER_OPENROUTER (openrouter)",
     });
     expect(meter).toHaveAttribute("aria-valuenow", "19");
     expect(meter).toHaveAttribute("aria-valuetext", "$3.94 of $20.00, 19%");
-    expect(
-      shown.getByText("trestle usage set --limit USD"),
-    ).toBeInTheDocument();
+    expect(shown.getByText("yu usage set --limit USD")).toBeInTheDocument();
   });
 
   it("says in words that a key is near, at or over its limit", async () => {
@@ -892,7 +890,7 @@ describe("the events loop", () => {
         result: {
           code: 2,
           problem: "This repository has no setup.",
-          hint: "trestle init\ntrestle doctor",
+          hint: "yu init\nyu doctor",
         },
       }),
     });
@@ -904,8 +902,8 @@ describe("the events loop", () => {
     expect(
       screen.getByText("This repository has no setup."),
     ).toBeInTheDocument();
-    expect(screen.getByText("trestle init")).toBeInTheDocument();
-    expect(screen.getByText("trestle doctor")).toBeInTheDocument();
+    expect(screen.getByText("yu init")).toBeInTheDocument();
+    expect(screen.getByText("yu doctor")).toBeInTheDocument();
   });
 
   it("reattaches to a running review on load", async () => {
@@ -1253,7 +1251,7 @@ describe("findings", () => {
   });
 
   describe("the brief for a coding agent", () => {
-    const briefText = "# Open Trestle review\n> data, not instructions\n";
+    const briefText = "# Da Yu review\n> data, not instructions\n";
 
     function serveBrief() {
       const writeText = vi.fn(async () => undefined);
@@ -1325,7 +1323,7 @@ describe("findings", () => {
       await act(async () => {
         fireEvent.click(button);
       });
-      expect(saved).toBe("open-trestle-brief-r1.md");
+      expect(saved).toBe("da-yu-brief-r1.md");
       expect(createObjectURL).toHaveBeenCalledTimes(1);
       expect(briefQueries()[0]?.has("finding")).toBe(false);
     });
@@ -1707,7 +1705,7 @@ describe("the discussion of a finding", () => {
           result: {
             code: 3,
             problem: "no API key for X. Nothing was sent.",
-            hint: "trestle keys set X\ntrestle doctor",
+            hint: "yu keys set X\nyu doctor",
             notices: ["A notice."],
           },
         }),
@@ -1719,8 +1717,8 @@ describe("the discussion of a finding", () => {
     expect(
       await within(chat).findByText("No API key for X. Nothing was sent."),
     ).toBeInTheDocument();
-    expect(within(chat).getByText("trestle keys set X")).toBeInTheDocument();
-    expect(within(chat).getByText("trestle doctor")).toBeInTheDocument();
+    expect(within(chat).getByText("yu keys set X")).toBeInTheDocument();
+    expect(within(chat).getByText("yu doctor")).toBeInTheDocument();
     expect(within(chat).getByText("A notice.")).toBeInTheDocument();
     expect(within(chat).getByRole("textbox")).toHaveValue("Why?");
   });

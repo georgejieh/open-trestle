@@ -1,7 +1,7 @@
 "use strict";
 
 // The window's own page. It can only list the recent repositories, pick a
-// folder and open a recent one; the app starts trestle ui and shows it.
+// folder and open a recent one; the app starts yu ui and shows it.
 const invoke = window.__TAURI_INTERNALS__.invoke;
 const element = (id) => document.getElementById(id);
 const choose = element("choose");

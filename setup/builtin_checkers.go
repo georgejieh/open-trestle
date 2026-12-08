@@ -116,7 +116,7 @@ func NewObserverCredentialPostureChecker(environment func(string) string) (*Obse
 	if environment == nil {
 		return nil, ErrInvalidCheckerRuntime
 	}
-	return &ObserverCredentialPostureChecker{environment: environment, configurationIdentity: checkerConfigIdentity(CheckObserverCredentialPostureValidated, "OPEN_TRESTLE_API_TOKEN\x00OPEN_TRESTLE_OBSERVER_TOKEN")}, nil
+	return &ObserverCredentialPostureChecker{environment: environment, configurationIdentity: checkerConfigIdentity(CheckObserverCredentialPostureValidated, "DA_YU_API_TOKEN\x00DA_YU_OBSERVER_TOKEN")}, nil
 }
 func (c *ObserverCredentialPostureChecker) Key() CheckKey {
 	return CheckObserverCredentialPostureValidated
@@ -127,8 +127,8 @@ func (c *ObserverCredentialPostureChecker) CheckerIdentity() string {
 func (c *ObserverCredentialPostureChecker) Check(ctx context.Context, plan Plan) CheckResult {
 	operatorValid, observerValid, distinct := false, false, false
 	if c != nil && ctx != nil && ctx.Err() == nil && plan.Validate() == nil {
-		operator := c.environment("OPEN_TRESTLE_API_TOKEN")
-		observer := c.environment("OPEN_TRESTLE_OBSERVER_TOKEN")
+		operator := c.environment("DA_YU_API_TOKEN")
+		observer := c.environment("DA_YU_OBSERVER_TOKEN")
 		operatorValid = validSetupCredential(operator)
 		observerValid = validSetupCredential(observer)
 		operatorDigest := sha256.Sum256([]byte(operator))
@@ -166,7 +166,7 @@ func checkerConfigIdentity(key CheckKey, value string) string {
 		Version  int      `json:"version"`
 		Key      CheckKey `json:"key"`
 		Value    string   `json:"value"`
-	}{"open-trestle/setup-checker-configuration", 1, key, value})
+	}{"da-yu/setup-checker-configuration", 1, key, value})
 	sum := sha256.Sum256(encoded)
 	return hex.EncodeToString(sum[:])
 }
@@ -178,7 +178,7 @@ func checkerEvidenceIdentity(planIdentity, checkerIdentity, configurationIdentit
 		CheckerIdentity       string `json:"checker_identity"`
 		ConfigurationIdentity string `json:"configuration_identity"`
 		Outcome               string `json:"outcome"`
-	}{"open-trestle/setup-check-evidence", 1, planIdentity, checkerIdentity, configurationIdentity, outcome})
+	}{"da-yu/setup-check-evidence", 1, planIdentity, checkerIdentity, configurationIdentity, outcome})
 	sum := sha256.Sum256(encoded)
 	return hex.EncodeToString(sum[:])
 }

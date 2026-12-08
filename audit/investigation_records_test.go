@@ -239,7 +239,7 @@ func TestInvestigationAuditAdditionPreservesOldKindsAndEventRecipe(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	scopeDigest := sha256.Sum256([]byte(`{"contract":"open-trestle/audit-review-scope","version":1,"tenant":"tenant-1","repository":"repo-1","review_run":"run-1"}`))
+	scopeDigest := sha256.Sum256([]byte(`{"contract":"da-yu/audit-review-scope","version":1,"tenant":"tenant-1","repository":"repo-1","review_run":"run-1"}`))
 	if scope.Identity() != hex.EncodeToString(scopeDigest[:]) {
 		t.Fatal("old scope identity recipe changed")
 	}

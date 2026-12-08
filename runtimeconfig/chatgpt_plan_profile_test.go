@@ -6,9 +6,9 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 const testChatGPTClientID = "app_issued123"
@@ -46,7 +46,7 @@ func chatGPTPlanFixture(t *testing.T, zone provider.ProviderZone, input, output 
 	doc["verification_route_record_identity"] = records["adapter-a"]
 	doc["connections"] = []any{
 		map[string]any{"implementation": "openai_responses", "adapter_id": "chatgpt-plan-generation", "endpoint": "https://api.openai.com/v1", "request_profile": ChatGPTPlanProfile, "chatgpt_account": testChatGPTClientID},
-		map[string]any{"implementation": "openai_responses", "adapter_id": "adapter-a", "endpoint": "https://api.openai.com/v1", "credential_environment": "OPEN_TRESTLE_PROVIDER_OPENAI_PRIMARY"},
+		map[string]any{"implementation": "openai_responses", "adapter_id": "adapter-a", "endpoint": "https://api.openai.com/v1", "credential_environment": "DA_YU_PROVIDER_OPENAI_PRIMARY"},
 	}
 	return inventory, doc
 }
@@ -88,7 +88,7 @@ func TestChatGPTPlanProfileAdmitsOnlyItsShape(t *testing.T) {
 		"no profile":           func(_, c map[string]any) { delete(c, "request_profile") },
 		"empty account":        func(_, c map[string]any) { c["chatgpt_account"] = "" },
 		"account with a space": func(_, c map[string]any) { c["chatgpt_account"] = "app issued" },
-		"credential variable":  func(_, c map[string]any) { c["credential_environment"] = "OPEN_TRESTLE_PROVIDER_OPENAI_PRIMARY" },
+		"credential variable":  func(_, c map[string]any) { c["credential_environment"] = "DA_YU_PROVIDER_OPENAI_PRIMARY" },
 		"explicit bearer":      func(_, c map[string]any) { c["credential_mode"] = "bearer" },
 		"anonymous":            func(_, c map[string]any) { c["credential_mode"] = "none" },
 		"chat completions":     func(_, c map[string]any) { c["implementation"] = "openai_chat_completions" },

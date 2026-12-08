@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:controlplane:review-run-receipt:v3",
-  "title": "Open Trestle review run receipt v3",
+  "$id": "urn:da-yu:schema:controlplane:review-run-receipt:v3",
+  "title": "Da Yu review run receipt v3",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -22,7 +22,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/review-run-receipt"
+      "const": "da-yu/review-run-receipt"
     },
     "schema_version": {
       "const": 3

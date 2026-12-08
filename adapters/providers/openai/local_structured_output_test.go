@@ -6,15 +6,15 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"github.com/georgejieh/open-trestle/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/gateway"
 	"io"
 	"net/http"
 	"strings"
 	"testing"
 
-	modelhandler "github.com/georgejieh/open-trestle/handlers/model"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
+	modelhandler "github.com/georgejieh/da-yu/handlers/model"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 func localStructuredConfig(t *testing.T) Config {
@@ -79,7 +79,7 @@ func TestLocalStructuredOutputWireAndIdentity(t *testing.T) {
 					Schema json.RawMessage `json:"schema"`
 				} `json:"json_schema"`
 			}
-			if json.Unmarshal(wire["response_format"], &format) != nil || format.Type != "json_schema" || !format.JSONSchema.Strict || format.JSONSchema.Name != "open_trestle_review" {
+			if json.Unmarshal(wire["response_format"], &format) != nil || format.Type != "json_schema" || !format.JSONSchema.Strict || format.JSONSchema.Name != "da_yu_review" {
 				t.Fatal("unbound response format")
 			}
 			schema, err := review.TrustedModelRequestOutputSchema(raw.Payload())
@@ -131,7 +131,7 @@ func structuredInvestigationRequest(t *testing.T) provider.Request {
 		InstructionsID      string          `json:"instructions_identity"`
 		Schema              json.RawMessage `json:"output_schema"`
 		Identity            string          `json:"output_schema_identity"`
-	}{"open-trestle/review-context-packet", 8, strings.Repeat("c", 64), review.ContextTaskCandidateGeneration.String(), "0cfab740b4ded09eea9be0da947e1dc242c7e5447444c21f5786ec0f90739ef2", review.InvestigationOutputSchema(), "77367fd94611f87d36e4490729096db927b8d27b9d687a4b6ab515db70e2bbc4"})
+	}{"da-yu/review-context-packet", 8, strings.Repeat("c", 64), review.ContextTaskCandidateGeneration.String(), "c488b2db10166dead8eb8fdc3be336a582120c69b65cd635747e60270b898402", review.InvestigationOutputSchema(), "a7a7831b999d528947441ed05fc0abc359d62471e20c2f36371de9e7ddd5e3c3"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -203,7 +203,7 @@ func TestLocalStructuredOutputFalsePreservesLocalIdentityPreimages(t *testing.T)
 			Credential string `json:"credential"`
 			HTTPClient string `json:"http_client"`
 			Timeout    int64  `json:"timeout_milliseconds"`
-		}{"open-trestle/openai-chat-completions-adapter", 1, config.AdapterID, config.ProviderID, config.ConnectionID, config.Zone.String(), config.ContentLoggingMode.String(), config.Endpoint, config.CredentialIdentity, defaultHTTPClientIdentity(), maximumRequestTimeout.Milliseconds()})
+		}{"da-yu/openai-chat-completions-adapter", 1, config.AdapterID, config.ProviderID, config.ConnectionID, config.Zone.String(), config.ContentLoggingMode.String(), config.Endpoint, config.CredentialIdentity, defaultHTTPClientIdentity(), maximumRequestTimeout.Milliseconds()})
 		if noAuth {
 			preimage, _ = json.Marshal(struct {
 				Contract      string          `json:"contract"`
@@ -211,7 +211,7 @@ func TestLocalStructuredOutputFalsePreservesLocalIdentityPreimages(t *testing.T)
 				Configuration json.RawMessage `json:"configuration"`
 				Protocol      Protocol        `json:"protocol"`
 				Mode          CredentialMode  `json:"credential_mode"`
-			}{"open-trestle/openai-no-auth-adapter", 1, preimage, ProtocolChatCompletions, CredentialModeNone})
+			}{"da-yu/openai-no-auth-adapter", 1, preimage, ProtocolChatCompletions, CredentialModeNone})
 		}
 		digest := sha256.Sum256(preimage)
 		if a.ConfigurationIdentity() != hex.EncodeToString(digest[:]) {
@@ -227,7 +227,7 @@ func TestLocalStructuredOutputFalsePreservesLocalIdentityPreimages(t *testing.T)
 			Version       int             `json:"version"`
 			Configuration json.RawMessage `json:"configuration"`
 			Enabled       bool            `json:"local_structured_output"`
-		}{"open-trestle/openai-local-structured-output-adapter", 1, preimage, true})
+		}{"da-yu/openai-local-structured-output-adapter", 1, preimage, true})
 		digest = sha256.Sum256(wrapper)
 		if enabled.ConfigurationIdentity() != hex.EncodeToString(digest[:]) {
 			t.Fatal("true identity wrapper differs")

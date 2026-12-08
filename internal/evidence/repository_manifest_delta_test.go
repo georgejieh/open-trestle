@@ -263,7 +263,7 @@ func expectedRepositoryFileDeltaIdentity(entry RepositoryFileDelta) string {
 		Path                       string                  `json:"path"`
 		BaseRepositoryFileIdentity string                  `json:"base_repository_file_identity"`
 		HeadRepositoryFileIdentity string                  `json:"head_repository_file_identity"`
-	}{"open-trestle/repository-file-delta", 1, entry.Kind(), entry.Path(), base.Identity(), head.Identity()}
+	}{"da-yu/repository-file-delta", 1, entry.Kind(), entry.Path(), base.Identity(), head.Identity()}
 	encoded, _ := json.Marshal(preimage)
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:])
@@ -282,7 +282,7 @@ func expectedRepositoryManifestDeltaIdentity(delta RepositoryManifestDelta) stri
 		BaseManifestIdentity string      `json:"base_manifest_identity"`
 		HeadManifestIdentity string      `json:"head_manifest_identity"`
 		Entries              []entryWire `json:"entries"`
-	}{"open-trestle/repository-manifest-delta", 1, delta.BaseManifestIdentity(), delta.HeadManifestIdentity(), make([]entryWire, len(entries))}
+	}{"da-yu/repository-manifest-delta", 1, delta.BaseManifestIdentity(), delta.HeadManifestIdentity(), make([]entryWire, len(entries))}
 	for i, entry := range entries {
 		preimage.Entries[i] = entryWire{entry.Path(), entry.Kind(), entry.Identity()}
 	}

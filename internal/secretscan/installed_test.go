@@ -11,7 +11,7 @@ import (
 
 func TestInstalledConfigFindsTheHelperBesideTheProgramFolder(t *testing.T) {
 	root := t.TempDir()
-	program := filepath.Join(root, "bin", "trestle")
+	program := filepath.Join(root, "bin", "yu")
 	if err := os.MkdirAll(filepath.Dir(program), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -37,11 +37,11 @@ func TestInstalledConfigFindsTheHelperBesideTheProgramFolder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	helper := filepath.Join(resolved, "libexec", "open-trestle", "open-trestle-scan-helper")
+	helper := filepath.Join(resolved, "libexec", "da-yu", "da-yu-scan-helper")
 	if runtime.GOOS == "windows" {
 		helper += ".exe"
 	}
-	if config.HelperPath != helper || config.HelperSHA256 != digest || config.CacheDirectory != filepath.Join(home, ".cache", "open-trestle", "scan-cache") {
+	if config.HelperPath != helper || config.HelperSHA256 != digest || config.CacheDirectory != filepath.Join(home, ".cache", "da-yu", "scan-cache") {
 		t.Fatalf("config = %+v", config)
 	}
 	cache := filepath.Join(resolved, "xdg")
@@ -51,7 +51,7 @@ func TestInstalledConfigFindsTheHelperBesideTheProgramFolder(t *testing.T) {
 		}
 		return ""
 	})
-	if err != nil || config.CacheDirectory != filepath.Join(cache, "open-trestle", "scan-cache") {
+	if err != nil || config.CacheDirectory != filepath.Join(cache, "da-yu", "scan-cache") {
 		t.Fatalf("config = %+v, %v", config, err)
 	}
 }
@@ -76,7 +76,7 @@ func TestInstalledConfigRefusals(t *testing.T) {
 }
 
 func TestCheckInstalledNeedsNoHomeFolder(t *testing.T) {
-	program := func() (string, error) { return filepath.Join(t.TempDir(), "bin", "trestle"), nil }
+	program := func() (string, error) { return filepath.Join(t.TempDir(), "bin", "yu"), nil }
 	if err := checkInstalled(strings.Repeat("a", 64), program); !errors.Is(err, ErrHelperNotInstalled) {
 		t.Fatalf("a missing helper without a home folder: %v", err)
 	}

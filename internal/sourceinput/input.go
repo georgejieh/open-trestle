@@ -10,7 +10,7 @@ import (
 	"io"
 	"slices"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 const maximumInputBytes = 16 << 10
@@ -183,7 +183,7 @@ func ParseInput(encoded []byte) (Input, error) {
 		return Input{}, ErrInvalidInput
 	}
 	canonical, err := json.Marshal(wire)
-	if err != nil || !bytes.Equal(canonical, encoded) || wire.Contract != "open-trestle/source-acquisition-input" ||
+	if err != nil || !bytes.Equal(canonical, encoded) || wire.Contract != "da-yu/source-acquisition-input" ||
 		(wire.SchemaVersion < 1 || wire.SchemaVersion > 3) || wire.SchemaVersion != 2 && wire.SourceRootIdentity != "" || wire.SchemaVersion == 2 && !validInputDigest(wire.SourceRootIdentity) ||
 		(wire.SchemaVersion == 3) != (wire.BaseDerivation == mergeBaseDerivation) || (wire.SchemaVersion == 3) != (wire.MergeBaseHeadDigest != "") || wire.Artifact != string(evidence.AcquisitionArtifactManifestAndContent) ||
 		wire.Effect != string(evidence.AcquisitionEffectReadOnly) {
@@ -230,7 +230,7 @@ func ParseInput(encoded []byte) (Input, error) {
 
 func inputWireValue(input Input) inputWire {
 	wire := inputWire{
-		Contract: "open-trestle/source-acquisition-input", SchemaVersion: input.schemaVersion, SourceRootIdentity: input.sourceRootIdentity, Identity: input.Identity(),
+		Contract: "da-yu/source-acquisition-input", SchemaVersion: input.schemaVersion, SourceRootIdentity: input.sourceRootIdentity, Identity: input.Identity(),
 		RepositoryAuthority: input.repository.Authority(), RepositoryNamespace: input.repository.Namespace(),
 		RepositoryName: input.repository.Name(), RevisionKind: input.revision.Kind(),
 		RevisionAlgorithm: input.revision.Algorithm(), RevisionDigest: input.revision.Digest(),

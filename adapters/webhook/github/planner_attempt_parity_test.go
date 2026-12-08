@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	sourcehandler "github.com/georgejieh/open-trestle/handlers/source"
-	"github.com/georgejieh/open-trestle/webhook"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	sourcehandler "github.com/georgejieh/da-yu/handlers/source"
+	"github.com/georgejieh/da-yu/webhook"
 )
 
 func attemptParityHash(t *testing.T, value any) string {
@@ -65,7 +65,7 @@ func TestPlannerAttemptExtractionPreservesExactPlanBytes(t *testing.T) {
 					Policy     string        `json:"policy_identity"`
 					Mode       string        `json:"mode"`
 					Bindings   []bindingWire `json:"bindings"`
-				}{"open-trestle/github-pull-request-planner", 4, "owner/repository", strings.Repeat("e", 64), mode.String(), wireBindings})
+				}{"da-yu/github-pull-request-planner", 4, "owner/repository", strings.Repeat("e", 64), mode.String(), wireBindings})
 				if base.Identity() != baseIdentity {
 					t.Fatal("attempt extraction changed the accepted v4 planner identity")
 				}
@@ -84,7 +84,7 @@ func TestPlannerAttemptExtractionPreservesExactPlanBytes(t *testing.T) {
 						Classification string `json:"classification"`
 						Protection     string `json:"protection"`
 						Retention      int64  `json:"retention"`
-					}{"open-trestle/prepared-github-pull-request-planner", 2, baseIdentity, "github.com", "github-review", planner.sourceAdapter.Identity(), "confidential", "process_private", time.Hour.Milliseconds()})
+					}{"da-yu/prepared-github-pull-request-planner", 2, baseIdentity, "github.com", "github-review", planner.sourceAdapter.Identity(), "confidential", "process_private", time.Hour.Milliseconds()})
 					if planner.Identity() != identity {
 						t.Fatal("attempt extraction changed the accepted prepared planner identity")
 					}

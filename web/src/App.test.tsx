@@ -30,7 +30,7 @@ vi.mock("./api", async () => {
 });
 const digest = "a".repeat(64);
 const receipt = {
-  contract: "open-trestle/review-run-receipt" as const,
+  contract: "da-yu/review-run-receipt" as const,
   schema_version: 1 as const,
   identity: digest,
   plan_identity: digest,
@@ -63,7 +63,7 @@ const receipt = {
 };
 
 const runtimeStatus = {
-  contract: "open-trestle/runtime-status" as const,
+  contract: "da-yu/runtime-status" as const,
   schema_version: 1 as const,
   identity: "b".repeat(64),
   configuration_identity: "c".repeat(64),
@@ -299,7 +299,7 @@ describe("console", () => {
   });
   it("keeps V7 observations separate from findings and names missing terminal evidence", async () => {
     const base = {
-      contract: "open-trestle/review-diagnostic-set" as const,
+      contract: "da-yu/review-diagnostic-set" as const,
       identity: digest,
       tenant_id: "tenant-a",
       repository_id: "repo-a",
@@ -492,7 +492,7 @@ describe("console", () => {
       "autocomplete",
       "off",
     );
-    expect(sessionStorage.getItem("open-trestle-token")).toBeNull();
+    expect(sessionStorage.getItem("da-yu-token")).toBeNull();
   });
   it("renders exact run and task state", async () => {
     vi.mocked(fetchRun).mockResolvedValue(receipt);
@@ -524,8 +524,8 @@ describe("console", () => {
     expect(
       screen.getByRole("button", { name: /Review n\/a/i }),
     ).toBeInTheDocument();
-    expect(sessionStorage.getItem("open-trestle-scope")).toContain("tenant-a");
-    expect(sessionStorage.getItem("open-trestle-token")).toBeNull();
+    expect(sessionStorage.getItem("da-yu-scope")).toContain("tenant-a");
+    expect(sessionStorage.getItem("da-yu-token")).toBeNull();
   });
 
   it("names a recorded source refusal reason beside the failure", async () => {
@@ -630,7 +630,7 @@ describe("console", () => {
       failure: "internal" as const,
       reason: "provider_response_invalid" as const,
       label:
-        /Provider reply refused: the provider answered, but its reply did not match what Open Trestle accepts/,
+        /Provider reply refused: the provider answered, but its reply did not match what Da Yu accepts/,
       hint: "run the review again; if it repeats, choose another model or route and report it",
     },
     {
@@ -690,7 +690,7 @@ describe("console", () => {
     const key = "b".repeat(64);
     vi.mocked(fetchRun).mockRejectedValue(new ApiError("not_found"));
     vi.mocked(fetchDeliveryRefusal).mockResolvedValue({
-      contract: "open-trestle/webhook-delivery-refusal",
+      contract: "da-yu/webhook-delivery-refusal",
       schema_version: 1,
       identity: digest,
       tenant_id: "tenant-a",
@@ -732,7 +732,7 @@ describe("console", () => {
     const evidenceReference = "evidence-authorization-84";
     vi.mocked(fetchRun).mockResolvedValue(receipt);
     vi.mocked(fetchDiagnostics).mockResolvedValue({
-      contract: "open-trestle/review-diagnostic-set",
+      contract: "da-yu/review-diagnostic-set",
       schema_version: 1,
       identity: "b".repeat(64),
       tenant_id: "tenant-a",
@@ -817,7 +817,7 @@ describe("console", () => {
   it("labels a finding on removed base lines instead of showing head lines", async () => {
     vi.mocked(fetchRun).mockResolvedValue(receipt);
     vi.mocked(fetchDiagnostics).mockResolvedValue({
-      contract: "open-trestle/review-diagnostic-set",
+      contract: "da-yu/review-diagnostic-set",
       schema_version: 8,
       identity: "b".repeat(64),
       tenant_id: "tenant-a",
@@ -893,7 +893,7 @@ describe("console", () => {
   it("names a critical finding of a version 9 set apart from high", async () => {
     vi.mocked(fetchRun).mockResolvedValue(receipt);
     vi.mocked(fetchDiagnostics).mockResolvedValue({
-      contract: "open-trestle/review-diagnostic-set",
+      contract: "da-yu/review-diagnostic-set",
       schema_version: 9,
       identity: "b".repeat(64),
       tenant_id: "tenant-a",
@@ -966,7 +966,7 @@ describe("console", () => {
   it("shows the level a host bound lowered a finding to, and why", async () => {
     vi.mocked(fetchRun).mockResolvedValue(receipt);
     vi.mocked(fetchDiagnostics).mockResolvedValue({
-      contract: "open-trestle/review-diagnostic-set",
+      contract: "da-yu/review-diagnostic-set",
       schema_version: 9,
       identity: "b".repeat(64),
       tenant_id: "tenant-a",
@@ -1053,7 +1053,7 @@ describe("console", () => {
       output_identity: digest,
     });
     vi.mocked(fetchDiagnostics).mockResolvedValue({
-      contract: "open-trestle/review-diagnostic-set",
+      contract: "da-yu/review-diagnostic-set",
       schema_version: 6,
       identity: "f".repeat(64),
       tenant_id: "tenant-a",
@@ -1137,7 +1137,7 @@ describe("console", () => {
   it("renders incomplete candidate and source coverage without implying approval", async () => {
     vi.mocked(fetchRun).mockResolvedValue(receipt);
     vi.mocked(fetchDiagnostics).mockResolvedValue({
-      contract: "open-trestle/review-diagnostic-set",
+      contract: "da-yu/review-diagnostic-set",
       schema_version: 5,
       identity: "f".repeat(64),
       tenant_id: "tenant-a",
@@ -1233,7 +1233,7 @@ describe("console", () => {
       output_identity: digest,
     });
     vi.mocked(fetchDiagnostics).mockResolvedValue({
-      contract: "open-trestle/review-diagnostic-set",
+      contract: "da-yu/review-diagnostic-set",
       schema_version: 5,
       identity: "f".repeat(64),
       tenant_id: "tenant-a",
@@ -1301,7 +1301,7 @@ describe("console", () => {
     async (reconnect) => {
       let resolveDiagnostics!: (value: DiagnosticSet) => void;
       const lateDiagnostics: DiagnosticSet = {
-        contract: "open-trestle/review-diagnostic-set",
+        contract: "da-yu/review-diagnostic-set",
         schema_version: 1,
         identity: digest,
         tenant_id: "tenant-a",
@@ -1380,7 +1380,7 @@ describe("console", () => {
       try {
         vi.mocked(fetchRun).mockResolvedValue(receipt);
         vi.mocked(fetchDiagnostics).mockResolvedValue({
-          contract: "open-trestle/review-diagnostic-set",
+          contract: "da-yu/review-diagnostic-set",
           schema_version: 1,
           identity: digest,
           tenant_id: "tenant-a",
@@ -1409,7 +1409,7 @@ describe("console", () => {
         ).toBeInTheDocument();
         expect(screen.queryByRole("alert")).not.toBeInTheDocument();
         expect(write).toHaveBeenCalledExactlyOnceWith(
-          "open-trestle-scope",
+          "da-yu-scope",
           JSON.stringify({
             tenant: "tenant-a",
             repository: "repo-a",

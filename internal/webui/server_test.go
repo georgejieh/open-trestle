@@ -12,7 +12,7 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/reviewapp"
+	"github.com/georgejieh/da-yu/internal/reviewapp"
 )
 
 type fakeBackend struct {
@@ -103,7 +103,7 @@ func (f *fakeBackend) Doctor(context.Context) []reviewapp.Section {
 }
 
 var testFiles = fstest.MapFS{
-	"index.html":          {Data: []byte("<!doctype html><title>Open Trestle</title>")},
+	"index.html":          {Data: []byte("<!doctype html><title>Da Yu</title>")},
 	"favicon.svg":         {Data: []byte("<svg/>")},
 	"assets/index-abc.js": {Data: []byte("console.log(1)")},
 }
@@ -398,7 +398,7 @@ func TestOnlyThePageAndItsAssetsAreServed(t *testing.T) {
 	server, _, _ := newTestServer(t)
 	page := do(t, server, http.MethodGet, "/", "", "", nil)
 	body, _ := io.ReadAll(page.Body)
-	if page.Code != http.StatusOK || !strings.Contains(string(body), "Open Trestle") || page.Header().Get("Content-Type") != "text/html; charset=utf-8" {
+	if page.Code != http.StatusOK || !strings.Contains(string(body), "Da Yu") || page.Header().Get("Content-Type") != "text/html; charset=utf-8" {
 		t.Fatalf("page: %d %q", page.Code, body)
 	}
 	if asset := do(t, server, http.MethodGet, "/assets/index-abc.js", "", "", nil); asset.Code != http.StatusOK || !strings.HasPrefix(asset.Header().Get("Content-Type"), "text/javascript") {

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:runtime:status:v1",
-  "title": "Open Trestle runtime status v1",
+  "$id": "urn:da-yu:schema:runtime:status:v1",
+  "title": "Da Yu runtime status v1",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -18,7 +18,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/runtime-status"
+      "const": "da-yu/runtime-status"
     },
     "schema_version": {
       "const": 1

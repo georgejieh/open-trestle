@@ -8,18 +8,18 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/testsupport"
+	"github.com/georgejieh/da-yu/internal/testsupport"
 )
 
 // No test here reaches the network: every request goes to a FakeGitHub.
 
 func releaseAssets(tag string) []testsupport.GitHubReleaseAsset {
-	prefix := "https://github.com/georgejieh/open-trestle/releases/download/" + tag + "/"
+	prefix := "https://github.com/georgejieh/da-yu/releases/download/" + tag + "/"
 	return []testsupport.GitHubReleaseAsset{
 		{Name: ArchiveName, Size: 70 << 20, URL: prefix + ArchiveName},
 		{Name: SidecarName, Size: 95, URL: prefix + SidecarName},
 		{Name: SignatureName, Size: 600, URL: prefix + SignatureName},
-		{Name: "open-trestle.spdx.json", Size: 12, URL: prefix + "open-trestle.spdx.json"},
+		{Name: "da-yu.spdx.json", Size: 12, URL: prefix + "da-yu.spdx.json"},
 	}
 }
 
@@ -61,7 +61,7 @@ func TestParseReleasesKeepsOnlyQualifyingReleases(t *testing.T) {
 	if strings.Join(tags, " ") != "v0.3.0-rc.1 v0.2.0 v0.1.0" {
 		t.Fatalf("qualifying releases %v", tags)
 	}
-	if releases[1].Archive.URL != "https://github.com/georgejieh/open-trestle/releases/download/v0.2.0/"+ArchiveName || releases[1].Archive.Size != 70<<20 || releases[1].Signature.Size != 600 {
+	if releases[1].Archive.URL != "https://github.com/georgejieh/da-yu/releases/download/v0.2.0/"+ArchiveName || releases[1].Archive.Size != 70<<20 || releases[1].Signature.Size != 600 {
 		t.Fatalf("assets %+v", releases[1])
 	}
 	for installed, want := range map[string]string{
@@ -109,7 +109,7 @@ func TestReleasesReadsTheListWithOneUnauthenticatedGet(t *testing.T) {
 		t.Fatalf("releases=%v err=%v", releases, err)
 	}
 	requests := fake.Requests()
-	if len(requests) != 1 || requests[0].Method != "GET" || requests[0].URL != "https://api.github.com/repos/georgejieh/open-trestle/releases?per_page=20" {
+	if len(requests) != 1 || requests[0].Method != "GET" || requests[0].URL != "https://api.github.com/repos/georgejieh/da-yu/releases?per_page=20" {
 		t.Fatalf("requests %+v", requests)
 	}
 	for name := range requests[0].Header {
@@ -117,7 +117,7 @@ func TestReleasesReadsTheListWithOneUnauthenticatedGet(t *testing.T) {
 			t.Fatalf("the release list request carried %s: %v", name, requests[0].Header)
 		}
 	}
-	if requests[0].Header.Get("User-Agent") != "open-trestle-update" {
+	if requests[0].Header.Get("User-Agent") != "da-yu-update" {
 		t.Fatalf("user agent %q", requests[0].Header.Get("User-Agent"))
 	}
 }
@@ -136,7 +136,7 @@ func TestReleasesRefusals(t *testing.T) {
 		"oversized announced":    {map[string]testsupport.FakeResponse{ReleasesURL: {Body: []byte("[]"), ContentLength: MaxReleasesBytes + 1}}, "larger than"},
 		"oversized body":         {map[string]testsupport.FakeResponse{ReleasesURL: {Body: append([]byte("["), bytes.Repeat([]byte(" "), MaxReleasesBytes+1)...), ContentLength: -1}}, "larger than"},
 		"malformed":              {map[string]testsupport.FakeResponse{ReleasesURL: {Body: []byte(`{"message":"x"}`)}}, "unexpected document"},
-		"redirect to the reader": {map[string]testsupport.FakeResponse{ReleasesURL: {Location: "https://api.github.com/repos/georgejieh/open-trestle/releases?page=1"}, "https://api.github.com/repos/georgejieh/open-trestle/releases?page=1": {Body: []byte("[]")}}, ""},
+		"redirect to the reader": {map[string]testsupport.FakeResponse{ReleasesURL: {Location: "https://api.github.com/repos/georgejieh/da-yu/releases?page=1"}, "https://api.github.com/repos/georgejieh/da-yu/releases?page=1": {Body: []byte("[]")}}, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			fake := testsupport.NewFakeGitHub()
@@ -163,7 +163,7 @@ func TestReleasesRefusals(t *testing.T) {
 }
 
 func TestDownloadFollowsOnlyGitHubAssetHosts(t *testing.T) {
-	asset := Asset{URL: "https://github.com/georgejieh/open-trestle/releases/download/v0.2.0/" + ArchiveName, Size: 5}
+	asset := Asset{URL: "https://github.com/georgejieh/da-yu/releases/download/v0.2.0/" + ArchiveName, Size: 5}
 	storage := "https://release-assets.githubusercontent.com/github-production-release-asset/1/abc?sp=r"
 	fake := testsupport.NewFakeGitHub()
 	fake.Set(asset.URL, testsupport.FakeResponse{Location: storage})
@@ -183,7 +183,7 @@ func TestDownloadFollowsOnlyGitHubAssetHosts(t *testing.T) {
 		t.Fatalf("err=%v", err)
 	}
 	// Only this repository's release downloads are read at all.
-	for _, address := range []string{"https://github.com/other/repo/releases/download/v0.2.0/" + ArchiveName, "https://objects.githubusercontent.com/x", "http://github.com/georgejieh/open-trestle/releases/download/v0.2.0/x"} {
+	for _, address := range []string{"https://github.com/other/repo/releases/download/v0.2.0/" + ArchiveName, "https://objects.githubusercontent.com/x", "http://github.com/georgejieh/da-yu/releases/download/v0.2.0/x"} {
 		if _, err := (Client{Transport: fake}).Download(context.Background(), Asset{URL: address}, 5, time.Second, &body); err == nil {
 			t.Fatalf("read %s", address)
 		}

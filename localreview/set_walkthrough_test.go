@@ -116,17 +116,17 @@ func TestAggregateWalkthroughsNamesUnreadableAccounts(t *testing.T) {
 func TestAggregateWalkthroughsSumsExcludedCandidates(t *testing.T) {
 	first, second := memberWalkthrough(1, 100, 0, nil), memberWalkthrough(1, 100, 0, nil)
 	first.CandidatesExcluded, second.CandidatesExcluded = 1, 2
-	if text := strings.Join(WalkthroughText(first), ""); !strings.Contains(text, "file: 1 candidate finding dropped: located in files excluded by .trestle/config.yaml\n") {
+	if text := strings.Join(WalkthroughText(first), ""); !strings.Contains(text, "file: 1 candidate finding dropped: located in files excluded by .da-yu/config.yaml\n") {
 		t.Fatalf("walkthrough text:\n%s", text)
 	}
 	set := AggregateWalkthroughs([]MemberWalkthrough{{Member: "general", Walkthrough: first}, {Member: "backend", Walkthrough: second}})
 	if set == nil || set.CandidatesExcluded != 3 {
 		t.Fatalf("set walkthrough = %+v", set)
 	}
-	if text := strings.Join(SetWalkthroughText(set), ""); !strings.Contains(text, "file: 3 candidate findings dropped: located in files excluded by .trestle/config.yaml\n") {
+	if text := strings.Join(SetWalkthroughText(set), ""); !strings.Contains(text, "file: 3 candidate findings dropped: located in files excluded by .da-yu/config.yaml\n") {
 		t.Fatalf("set walkthrough text:\n%s", text)
 	}
-	if markdown := SetWalkthroughMarkdown(set); !strings.Contains(markdown, "- 3 candidate findings dropped: located in files excluded by .trestle/config.yaml.\n") {
+	if markdown := SetWalkthroughMarkdown(set); !strings.Contains(markdown, "- 3 candidate findings dropped: located in files excluded by .da-yu/config.yaml.\n") {
 		t.Fatalf("set walkthrough Markdown:\n%s", markdown)
 	}
 	if text := strings.Join(WalkthroughText(memberWalkthrough(1, 100, 0, nil)), ""); strings.Contains(text, "candidate finding") {

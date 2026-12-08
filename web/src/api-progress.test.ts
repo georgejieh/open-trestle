@@ -11,7 +11,7 @@ const kinds: TaskKind[] = [
   "verify_candidates",
 ];
 const run: RunReceipt = {
-  contract: "open-trestle/review-run-receipt",
+  contract: "da-yu/review-run-receipt",
   schema_version: 1,
   identity,
   plan_identity: identity,
@@ -42,7 +42,7 @@ const run: RunReceipt = {
 };
 function envelope() {
   return {
-    contract: "open-trestle/run-progress-response",
+    contract: "da-yu/run-progress-response",
     schema_version: 1,
     request_id: "request-a",
     run: structuredClone(run),
@@ -254,7 +254,7 @@ describe("run progress", () => {
   });
   it("preserves the run-advanced error without accepting a success-shaped error", () => {
     const value = {
-      contract: "open-trestle/api-response",
+      contract: "da-yu/api-response",
       schema_version: 1,
       request_id: "request-a",
       error: { code: "progress_changed", message: "Run advanced" },

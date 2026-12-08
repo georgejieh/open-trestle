@@ -85,7 +85,7 @@ func BuiltInCheckerCatalog(profile Profile) (CheckerCatalog, error) {
 	return NewCheckerCatalog(authorities)
 }
 func builtInCheckerIdentity(key CheckKey) string {
-	sum := sha256.Sum256([]byte("open-trestle/setup-checker/v1\x00" + string(key)))
+	sum := sha256.Sum256([]byte("da-yu/setup-checker/v1\x00" + string(key)))
 	return hex.EncodeToString(sum[:])
 }
 func checkerCatalogIdentity(values []CheckerAuthority) string {
@@ -93,8 +93,8 @@ func checkerCatalogIdentity(values []CheckerAuthority) string {
 		Contract    string             `json:"contract"`
 		Version     int                `json:"version"`
 		Authorities []CheckerAuthority `json:"authorities"`
-	}{"open-trestle/setup-checker-catalog", 1, values})
-	sum := sha256.Sum256(append([]byte("open-trestle/setup-checker-catalog/v1\x00"), encoded...))
+	}{"da-yu/setup-checker-catalog", 1, values})
+	sum := sha256.Sum256(append([]byte("da-yu/setup-checker-catalog/v1\x00"), encoded...))
 	return hex.EncodeToString(sum[:])
 }
 
@@ -229,9 +229,9 @@ type checkReceiptWire struct {
 }
 
 func checkReceiptIdentity(r CheckReceipt) string {
-	wire := checkReceiptWire{"open-trestle/setup-check-receipt", 1, "", r.planIdentity, r.key, r.checkerIdentity, r.state, r.evidenceIdentity, r.recovery, r.checkedAt.Format(time.RFC3339Nano)}
+	wire := checkReceiptWire{"da-yu/setup-check-receipt", 1, "", r.planIdentity, r.key, r.checkerIdentity, r.state, r.evidenceIdentity, r.recovery, r.checkedAt.Format(time.RFC3339Nano)}
 	encoded, _ := json.Marshal(wire)
-	sum := sha256.Sum256(append([]byte("open-trestle/setup-check-receipt/v1\x00"), encoded...))
+	sum := sha256.Sum256(append([]byte("da-yu/setup-check-receipt/v1\x00"), encoded...))
 	return hex.EncodeToString(sum[:])
 }
 
@@ -240,7 +240,7 @@ func EncodeCheckReceipt(receipt CheckReceipt) ([]byte, error) {
 	if receipt.Validate() != nil {
 		return nil, ErrInvalidCheckReceipt
 	}
-	return json.Marshal(checkReceiptWire{"open-trestle/setup-check-receipt", 1, receipt.identity, receipt.planIdentity, receipt.key, receipt.checkerIdentity, receipt.state, receipt.evidenceIdentity, receipt.recovery, receipt.checkedAt.Format(time.RFC3339Nano)})
+	return json.Marshal(checkReceiptWire{"da-yu/setup-check-receipt", 1, receipt.identity, receipt.planIdentity, receipt.key, receipt.checkerIdentity, receipt.state, receipt.evidenceIdentity, receipt.recovery, receipt.checkedAt.Format(time.RFC3339Nano)})
 }
 
 // DecodeCheckReceipt strictly reconstructs a canonical receipt.
@@ -251,7 +251,7 @@ func DecodeCheckReceipt(encoded []byte) (CheckReceipt, error) {
 	decoder := json.NewDecoder(bytes.NewReader(encoded))
 	decoder.DisallowUnknownFields()
 	var wire checkReceiptWire
-	if decoder.Decode(&wire) != nil || decoder.Decode(&struct{}{}) != io.EOF || wire.Contract != "open-trestle/setup-check-receipt" || wire.SchemaVersion != 1 {
+	if decoder.Decode(&wire) != nil || decoder.Decode(&struct{}{}) != io.EOF || wire.Contract != "da-yu/setup-check-receipt" || wire.SchemaVersion != 1 {
 		return CheckReceipt{}, ErrInvalidCheckReceipt
 	}
 	checked, err := time.Parse(time.RFC3339Nano, wire.CheckedAt)

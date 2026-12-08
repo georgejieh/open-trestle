@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"reflect"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/webhook"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/webhook"
 )
 
 // DeliveryRefusalReader returns the recorded refusal of the webhook delivery
@@ -68,7 +68,7 @@ func (s *Server) handleRunRefusal(ctx context.Context, writer http.ResponseWrite
 		SchemaVersion int             `json:"schema_version"`
 		RequestID     string          `json:"request_id"`
 		Refusal       json.RawMessage `json:"refusal"`
-	}{"open-trestle/delivery-refusal-response", 1, requestID, encodedRecord})
+	}{"da-yu/delivery-refusal-response", 1, requestID, encodedRecord})
 	if err != nil {
 		writeAPIError(writer, http.StatusInternalServerError, requestID, "internal_error", "Delivery refusals could not be read.")
 		return

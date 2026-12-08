@@ -4,7 +4,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // finishC applies the rules of C that the syntax tree does not carry.

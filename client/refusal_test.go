@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/controlplane/httpapi"
-	"github.com/georgejieh/open-trestle/webhook"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/controlplane/httpapi"
+	"github.com/georgejieh/da-yu/webhook"
 )
 
 type clientRefusals struct{ record webhook.RefusalRecord }

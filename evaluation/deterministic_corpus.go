@@ -15,12 +15,12 @@ import (
 	"sort"
 	"strings"
 
-	internalanalysis "github.com/georgejieh/open-trestle/internal/analysis"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/repoindex"
-	"github.com/georgejieh/open-trestle/semanticimpact"
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	internalanalysis "github.com/georgejieh/da-yu/internal/analysis"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/repoindex"
+	"github.com/georgejieh/da-yu/semanticimpact"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 const (
@@ -345,7 +345,7 @@ func validateManifest(manifest corpusManifest) error {
 		{Key: "vendor_path", Version: 1, Family: "structural_analyzer", MatchUnit: "case_id,path,signal"},
 	}
 	expectedCases := []string{"classification_boundaries", "coverage_and_removal", "debug_direct_and_multiline", "debug_near_misses", "go_symbol_boundaries", "semantic_api_and_references"}
-	if manifest.Contract != "open-trestle/deterministic-corpus-manifest" || manifest.SchemaVersion != 1 || manifest.CorpusVersion != 1 || manifest.License != "Apache-2.0" || manifest.ReviewState != "pending" || !validCorpusDigest(manifest.CorpusIdentity) || manifest.Bounds != expectedBounds || len(manifest.Cases) != len(expectedCases) || len(manifest.Targets) != len(expectedTargets) || manifest.Origin.Path != "ORIGIN.md" || !validCorpusDigest(manifest.Origin.SHA256) || manifest.Origin.Bytes <= 0 || manifest.Origin.Bytes > manifest.Bounds.MaximumFileBytes {
+	if manifest.Contract != "da-yu/deterministic-corpus-manifest" || manifest.SchemaVersion != 1 || manifest.CorpusVersion != 1 || manifest.License != "Apache-2.0" || manifest.ReviewState != "pending" || !validCorpusDigest(manifest.CorpusIdentity) || manifest.Bounds != expectedBounds || len(manifest.Cases) != len(expectedCases) || len(manifest.Targets) != len(expectedTargets) || manifest.Origin.Path != "ORIGIN.md" || !validCorpusDigest(manifest.Origin.SHA256) || manifest.Origin.Bytes <= 0 || manifest.Origin.Bytes > manifest.Bounds.MaximumFileBytes {
 		return ErrInvalidDeterministicCorpus
 	}
 	for index, target := range manifest.Targets {
@@ -370,7 +370,7 @@ func validateManifest(manifest corpusManifest) error {
 }
 
 func validateAdjudication(value corpusAdjudication, corpusIdentity string) error {
-	if value.Contract != "open-trestle/deterministic-corpus-adjudication" || value.SchemaVersion != 1 || value.CorpusIdentity != corpusIdentity || value.ReviewState != "pending" || value.Method != "independent_human_review" || value.Decision != "pending" || value.ResolvedDisagreements == nil || len(value.ResolvedDisagreements) != 0 || value.ReviewerIdentifier != "" || value.ReviewDate != "" {
+	if value.Contract != "da-yu/deterministic-corpus-adjudication" || value.SchemaVersion != 1 || value.CorpusIdentity != corpusIdentity || value.ReviewState != "pending" || value.Method != "independent_human_review" || value.Decision != "pending" || value.ResolvedDisagreements == nil || len(value.ResolvedDisagreements) != 0 || value.ReviewerIdentifier != "" || value.ReviewDate != "" {
 		return ErrInvalidDeterministicCorpus
 	}
 	return nil
@@ -770,7 +770,7 @@ func semanticProfile(item deterministicCorpusCase) (semanticimpact.Profile, erro
 	}
 	baseID := snapshotIdentity(item.base)
 	headID := snapshotIdentity(item.head)
-	changeID := digestBytes([]byte("open-trestle/deterministic-corpus-change/v1\x00" + item.manifest.ID))
+	changeID := digestBytes([]byte("da-yu/deterministic-corpus-change/v1\x00" + item.manifest.ID))
 	input, err := semanticimpact.NewInput(baseID, headID, changeID, changes, baseFiles, headFiles)
 	if err != nil {
 		return semanticimpact.Profile{}, err
@@ -1030,7 +1030,7 @@ func deriveLabelSetIdentity(manifest corpusManifest) string {
 		Contract string
 		Version  int
 		Rows     []row
-	}{"open-trestle/deterministic-corpus-label-set", 1, rows})
+	}{"da-yu/deterministic-corpus-label-set", 1, rows})
 	return digestBytes(encoded)
 }
 func deriveEvaluatorIdentity(targets []corpusTarget) string {
@@ -1039,7 +1039,7 @@ func deriveEvaluatorIdentity(targets []corpusTarget) string {
 		Version  int
 		Targets  []corpusTarget
 		APIs     []string
-	}{"open-trestle/deterministic-corpus-evaluator", 1, targets, []string{"analysis.BuildGoChangeImpactProfile/v1", "analysis.ClassifyRepositoryManifest/v1", "review.ReviewDebugOutputChange/v1", "semanticimpact.AnalyzeGo/v1"}})
+	}{"da-yu/deterministic-corpus-evaluator", 1, targets, []string{"analysis.BuildGoChangeImpactProfile/v1", "analysis.ClassifyRepositoryManifest/v1", "review.ReviewDebugOutputChange/v1", "semanticimpact.AnalyzeGo/v1"}})
 	return digestBytes(encoded)
 }
 
@@ -1160,7 +1160,7 @@ type deterministicReportWire struct {
 }
 
 func deterministicWire(report DeterministicCorpusReport) deterministicReportWire {
-	return deterministicReportWire{Contract: "open-trestle/deterministic-corpus-candidate-result", SchemaVersion: 1, Identity: report.identity, CorpusIdentity: report.corpusIdentity, LabelSetIdentity: report.labelSetIdentity, AdjudicationIdentity: report.adjudicationIdentity, EvaluatorIdentity: report.evaluatorIdentity, StaticDebugSuiteIdentity: report.staticDebugSuiteIdentity, ReviewState: report.reviewState, ReleaseEvidenceEligible: false, GoldenStatus: "prohibited_pending_human_review", ExecutionStatus: report.executionStatus, CaseCount: report.caseCount, TargetCount: report.targetCount, Workload: report.workload, Targets: append([]deterministicTargetResult(nil), report.targets...), Cases: append([]deterministicCaseResult(nil), report.cases...)}
+	return deterministicReportWire{Contract: "da-yu/deterministic-corpus-candidate-result", SchemaVersion: 1, Identity: report.identity, CorpusIdentity: report.corpusIdentity, LabelSetIdentity: report.labelSetIdentity, AdjudicationIdentity: report.adjudicationIdentity, EvaluatorIdentity: report.evaluatorIdentity, StaticDebugSuiteIdentity: report.staticDebugSuiteIdentity, ReviewState: report.reviewState, ReleaseEvidenceEligible: false, GoldenStatus: "prohibited_pending_human_review", ExecutionStatus: report.executionStatus, CaseCount: report.caseCount, TargetCount: report.targetCount, Workload: report.workload, Targets: append([]deterministicTargetResult(nil), report.targets...), Cases: append([]deterministicCaseResult(nil), report.cases...)}
 }
 func deriveDeterministicReportIdentity(report DeterministicCorpusReport) string {
 	wire := deterministicWire(report)
@@ -1256,7 +1256,7 @@ func EncodeDeterministicCorpusReport(report DeterministicCorpusReport) ([]byte, 
 }
 func ParseDeterministicCorpusReport(encoded []byte) (DeterministicCorpusReport, error) {
 	var wire deterministicReportWire
-	if decodeStrictJSON(encoded, maximumCorpusReportBytes, &wire) != nil || wire.Contract != "open-trestle/deterministic-corpus-candidate-result" || wire.SchemaVersion != 1 || wire.ReleaseEvidenceEligible || wire.GoldenStatus != "prohibited_pending_human_review" {
+	if decodeStrictJSON(encoded, maximumCorpusReportBytes, &wire) != nil || wire.Contract != "da-yu/deterministic-corpus-candidate-result" || wire.SchemaVersion != 1 || wire.ReleaseEvidenceEligible || wire.GoldenStatus != "prohibited_pending_human_review" {
 		return DeterministicCorpusReport{}, ErrInvalidDeterministicCorpus
 	}
 	canonical, _ := json.Marshal(wire)

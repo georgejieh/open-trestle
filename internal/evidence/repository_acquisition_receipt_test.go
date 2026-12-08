@@ -267,7 +267,7 @@ func TestRepositoryAcquisitionReceiptUsesCanonicalPreimage(t *testing.T) {
 			if err != nil {
 				t.Fatalf("NewRepositoryAcquisitionReceipt() error = %v", err)
 			}
-			preimage := fmt.Sprintf(`{"contract":"open-trestle/repository-acquisition-receipt","schema_version":1,"request_identity":"%s","repository_identity":"%s","revision_identity":"%s","source_adapter_identity":"%s","artifact":"%s","effect":"read_only","outcome":"%s","reason":"%s","manifest_identity":"%s","content_coverage":"%s"}`, testCase.request.Identity(), testCase.request.RepositoryIdentity(), testCase.request.RevisionIdentity(), testCase.request.SourceAdapterIdentity(), testCase.request.Artifact(), testCase.outcome, testCase.reason, testCase.manifestID, testCase.coverage)
+			preimage := fmt.Sprintf(`{"contract":"da-yu/repository-acquisition-receipt","schema_version":1,"request_identity":"%s","repository_identity":"%s","revision_identity":"%s","source_adapter_identity":"%s","artifact":"%s","effect":"read_only","outcome":"%s","reason":"%s","manifest_identity":"%s","content_coverage":"%s"}`, testCase.request.Identity(), testCase.request.RepositoryIdentity(), testCase.request.RevisionIdentity(), testCase.request.SourceAdapterIdentity(), testCase.request.Artifact(), testCase.outcome, testCase.reason, testCase.manifestID, testCase.coverage)
 			digest := sha256.Sum256([]byte(preimage))
 			if want := hex.EncodeToString(digest[:]); receipt.Identity() != want {
 				t.Fatalf("Identity() = %q, want SHA-256 of %s", receipt.Identity(), preimage)

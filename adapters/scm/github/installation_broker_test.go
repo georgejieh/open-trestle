@@ -23,7 +23,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 type fixtureBrokerClock struct{ at time.Time }
@@ -179,7 +179,7 @@ func brokerAuthorityFixture(t *testing.T, endpoint, publicKeyDigest string) Inst
 	authority, err := NewInstallationBrokerAuthority(BrokerAuthorityConfig{
 		TenantID: "tenant-a", RepositoryID: "repo-a", RepositoryFullName: "owner/repo", GitHubRepositoryID: 99, InstallationID: 42, AppID: 7,
 		RepositoryAuthority: "github.com", APIEndpoint: endpoint, APIVersion: "2026-03-10", ArchiveAuthorities: []string{"codeload.github.com"},
-		AppKeyVersion: "fixture-key-1", AppPublicKeySHA256: publicKeyDigest, CredentialEnvironment: "OPEN_TRESTLE_GITHUB_APP_PRIVATE_KEY",
+		AppKeyVersion: "fixture-key-1", AppPublicKeySHA256: publicKeyDigest, CredentialEnvironment: "DA_YU_GITHUB_APP_PRIVATE_KEY",
 		AuthorizationGeneration: strings.Repeat("d", 64), OwnershipMode: "single_host_exclusive", AttemptStateDirectory: filepath.Join(t.TempDir(), "attempts"),
 		AllowTokenCreation: true, AllowDemandRenewal: true,
 	})
@@ -262,7 +262,7 @@ func TestInstallationBrokerBindsAuthenticatedIssuance(t *testing.T) {
 				keyMu.Lock()
 				defer keyMu.Unlock()
 				keyReads++
-				if environment != "OPEN_TRESTLE_GITHUB_APP_PRIVATE_KEY" {
+				if environment != "DA_YU_GITHUB_APP_PRIVATE_KEY" {
 					unexpectedRead = true
 					return ""
 				}

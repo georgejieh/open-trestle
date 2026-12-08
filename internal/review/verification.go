@@ -11,8 +11,8 @@ import (
 	"sort"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 const (
@@ -603,7 +603,7 @@ func deriveVerificationResultIdentity(result VerificationResult) string {
 		SeverityReason string `json:"severity_reason,omitempty"`
 		NoImpactPath   bool   `json:"no_impact_path,omitempty"`
 	}{
-		Contract: "open-trestle/verification-result", Version: 1,
+		Contract: "da-yu/verification-result", Version: 1,
 		Response: result.responseIdentity, Snapshot: result.snapshotIdentity,
 		Candidate: result.candidateIdentity, Outcome: result.outcome.String(), Severity: string(result.finalSeverity),
 		RationaleDigest: hex.EncodeToString(rationaleDigest[:]), RationaleBytes: len(result.rationale), Evidence: evidenceValues,
@@ -628,7 +628,7 @@ func deriveVerificationBatchIdentity(batch VerificationBatch) string {
 		Candidates     []string `json:"candidates"`
 		Results        []string `json:"results"`
 	}{
-		Contract: "open-trestle/verification-batch", Version: 1,
+		Contract: "da-yu/verification-batch", Version: 1,
 		Response: batch.responseIdentity, CandidateBatch: batch.candidateBatchIdentity,
 		Snapshot: batch.snapshotIdentity, Candidates: batch.candidateIdentities, Results: resultIdentities,
 	}

@@ -1,9 +1,9 @@
- ◆ Open Trestle  calc                              fix/divide → main · 1 commit
+ ◆ Da Yu  calc                                     fix/divide → main · 1 commit
  ╭─ Setup ────────────────────────────────────────────────────────────────────╮
  │   Models    finder model-a · checker model-b                               │
  │   Runs on   OpenRouter, zero data retention required on every request      │
- │ ✗ Key       OPEN_TRESTLE_PROVIDER_OPENROUTER (not set)                     │
- │   → trestle keys set OPEN_TRESTLE_PROVIDER_OPENROUTER                      │
+ │ ✗ Key       DA_YU_PROVIDER_OPENROUTER (not set)                            │
+ │   → yu keys set DA_YU_PROVIDER_OPENROUTER                                  │
  ╰────────────────────────────────────────────────────────────────────────────╯
  ╭─ Recent reviews ───────────────────────────────────────────────────────────╮
  │ No review yet. Press r to review this branch.                              │

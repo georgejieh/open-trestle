@@ -27,7 +27,7 @@ const (
 	issuer         = "https://auth.openai.com"
 	resource       = "https://api.openai.com/v1"
 	registrationID = "dynamic_agent_client"
-	agentName      = "Open Trestle"
+	agentName      = "Da Yu"
 	requestedScope = "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct"
 	// planScope is the granted scope that allows inference on the ChatGPT plan.
 	planScope = "chatgpt.tokens.use.direct"

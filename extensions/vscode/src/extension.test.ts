@@ -95,7 +95,7 @@ const sarif = JSON.stringify({
       invocations: [{ executionSuccessful: true }],
       results: [
         {
-          ruleId: "open-trestle/correctness",
+          ruleId: "da-yu/correctness",
           level: "warning",
           message: { text: "Bug" },
           locations: [
@@ -108,7 +108,7 @@ const sarif = JSON.stringify({
           ],
         },
       ],
-      properties: { trestleModelReviewStatus: "findings" },
+      properties: { yuModelReviewStatus: "findings" },
     },
   ],
 });
@@ -116,7 +116,7 @@ function ended(stdout: string, stderrTail: string[] = []) {
   return { code: 3, stdout, stderrTail, canceled: false, overflow: false };
 }
 async function review(stdout: string, stderrTail: string[] = []) {
-  const started = h.commands.get("openTrestle.reviewBranch")!();
+  const started = h.commands.get("daYu.reviewBranch")!();
   await vi.waitFor(() => expect(h.runs).toHaveLength(1));
   h.runs[0]!.finish(ended(stdout, stderrTail));
   await started;
@@ -133,25 +133,25 @@ beforeEach(() => {
 describe("review command", () => {
   it("starts nothing in an untrusted workspace or a non-file folder", async () => {
     h.trusted = false;
-    await h.commands.get("openTrestle.reviewBranch")!();
+    await h.commands.get("daYu.reviewBranch")!();
     h.trusted = true;
     h.scheme = "vscode-vfs";
-    await h.commands.get("openTrestle.reviewBranch")!();
-    await h.commands.get("openTrestle.setUp")!();
-    await h.commands.get("openTrestle.checkSetup")!();
+    await h.commands.get("daYu.reviewBranch")!();
+    await h.commands.get("daYu.setUp")!();
+    await h.commands.get("daYu.checkSetup")!();
     expect(startRun).not.toHaveBeenCalled();
     expect(vscode.window.createTerminal).not.toHaveBeenCalled();
     expect(vscode.window.showErrorMessage).toHaveBeenCalledTimes(4);
   });
   it("runs one review at a time", async () => {
-    const first = h.commands.get("openTrestle.reviewBranch")!();
-    await h.commands.get("openTrestle.reviewBranch")!();
+    const first = h.commands.get("daYu.reviewBranch")!();
+    await h.commands.get("daYu.reviewBranch")!();
     await vi.waitFor(() => expect(h.runs).toHaveLength(1));
     h.runs[0]!.finish(ended(""));
     await first;
     expect(startRun).toHaveBeenCalledTimes(1);
     expect(startRun).toHaveBeenCalledWith(
-      expect.objectContaining({ command: "trestle", cwd: "/repo/sub" }),
+      expect.objectContaining({ command: "yu", cwd: "/repo/sub" }),
     );
   });
   it("replaces the findings with a valid result", async () => {
@@ -161,8 +161,8 @@ describe("review command", () => {
     expect(uri).toEqual({ path: "/repo/src/a.go" });
     expect(diagnostics[0]).toMatchObject({
       severity: 1,
-      source: "open-trestle",
-      code: "open-trestle/correctness",
+      source: "da-yu",
+      code: "da-yu/correctness",
     });
     expect(diagnostics[0].range.values).toEqual([
       1,
@@ -174,45 +174,45 @@ describe("review command", () => {
   it("keeps the findings and shows the last line when there is no result", async () => {
     await review("", [
       "looking",
-      "trestle review: this repository has no Open Trestle setup yet. Nothing was sent.",
-      "  -> trestle init",
+      "yu review: this repository has no Da Yu setup yet. Nothing was sent.",
+      "  -> yu init",
     ]);
     expect(h.collection.clear).not.toHaveBeenCalled();
     expect(h.collection.set).not.toHaveBeenCalled();
     expect(vscode.window.showErrorMessage).toHaveBeenCalledWith(
-      "trestle review: this repository has no Open Trestle setup yet. Nothing was sent.",
+      "yu review: this repository has no Da Yu setup yet. Nothing was sent.",
       "Show Output",
       "Set Up Repository",
     );
   });
-  it("types trestle init into a shell terminal in the folder", async () => {
-    await h.commands.get("openTrestle.setUp")!();
+  it("types yu init into a shell terminal in the folder", async () => {
+    await h.commands.get("daYu.setUp")!();
     expect(vscode.window.createTerminal).toHaveBeenCalledWith({
-      name: "Open Trestle setup",
+      name: "Da Yu setup",
       cwd: { scheme: "file", fsPath: "/repo/sub" },
     });
-    expect(h.made[0]!.sendText).toHaveBeenCalledWith("'trestle' 'init'");
+    expect(h.made[0]!.sendText).toHaveBeenCalledWith("'yu' 'init'");
   });
   it("replaces a setup terminal that is still open", async () => {
-    await h.commands.get("openTrestle.setUp")!();
-    await h.commands.get("openTrestle.setUp")!();
+    await h.commands.get("daYu.setUp")!();
+    await h.commands.get("daYu.setUp")!();
     expect(h.made).toHaveLength(2);
     expect(h.made[0]!.dispose).toHaveBeenCalledOnce();
     expect(h.made[1]!.dispose).not.toHaveBeenCalled();
   });
   it("types the PowerShell form on PowerShell", async () => {
     h.shell = "C:\\Program Files\\PowerShell\\7\\pwsh.exe";
-    await h.commands.get("openTrestle.setUp")!();
-    expect(h.made[0]!.sendText).toHaveBeenCalledWith("& 'trestle' 'init'");
+    await h.commands.get("daYu.setUp")!();
+    expect(h.made[0]!.sendText).toHaveBeenCalledWith("& 'yu' 'init'");
   });
-  it("runs trestle doctor without a shell and keeps its report", async () => {
-    const done = h.commands.get("openTrestle.checkSetup")!();
+  it("runs yu doctor without a shell and keeps its report", async () => {
+    const done = h.commands.get("daYu.checkSetup")!();
     await vi.waitFor(() => expect(h.runs).toHaveLength(1));
     h.runs[0]!.finish(ended("ok  install\nok  setup\n"));
     await done;
     expect(startRun).toHaveBeenCalledWith(
       expect.objectContaining({
-        command: "trestle",
+        command: "yu",
         args: ["doctor"],
         cwd: "/repo/sub",
       }),

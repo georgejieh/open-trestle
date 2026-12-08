@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 func TestExecuteRepositoryAcquisitionBuildsAcquiredReceipts(t *testing.T) {
@@ -257,7 +257,7 @@ func expectedRepositoryAcquisitionExecutionIdentity(execution RepositoryAcquisit
 		GitTreeGraphIdentity    string                                `json:"git_tree_graph_identity"`
 		CorrespondenceIdentity  string                                `json:"correspondence_identity"`
 	}{
-		Contract:                "open-trestle/repository-acquisition-execution",
+		Contract:                "da-yu/repository-acquisition-execution",
 		SchemaVersion:           1,
 		RequestIdentity:         execution.RequestIdentity(),
 		ReceiptIdentity:         execution.ReceiptIdentity(),

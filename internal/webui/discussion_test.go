@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/reviewapp"
+	"github.com/georgejieh/da-yu/internal/reviewapp"
 )
 
 const turnBody = `{"record_id":"r1","finding":"f1","message":"Why <b>not</b>?","recheck":true}`

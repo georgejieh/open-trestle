@@ -6,7 +6,7 @@ import (
 	"errors"
 	"io"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 const maximumEncodedCandidateBatchBytes = 2 << 20
@@ -141,7 +141,7 @@ func ParseEncodedCandidateBatch(encoded []byte) (CandidateBatch, error) {
 	}
 	canonical, err := json.Marshal(wire)
 	if err != nil || !bytes.Equal(canonical, encoded) ||
-		wire.Contract != "open-trestle/candidate-batch" || wire.SchemaVersion < 1 || wire.SchemaVersion > 3 ||
+		wire.Contract != "da-yu/candidate-batch" || wire.SchemaVersion < 1 || wire.SchemaVersion > 3 ||
 		len(wire.Findings) > maxCandidateFindings {
 		return CandidateBatch{}, ErrInvalidCandidateBatchEncoding
 	}
@@ -215,7 +215,7 @@ func encodedCandidateBatchWireValue(batch CandidateBatch) encodedCandidateBatchW
 		}
 	}
 	return encodedCandidateBatchWire{
-		Contract: "open-trestle/candidate-batch", SchemaVersion: candidateBatchEncodingVersion(batch),
+		Contract: "da-yu/candidate-batch", SchemaVersion: candidateBatchEncodingVersion(batch),
 		Identity: batch.Identity(), ResponseIdentity: batch.ResponseIdentity(),
 		SnapshotIdentity: batch.SnapshotIdentity(), Findings: findings,
 		RepositoryContextOmitted: batch.repositoryContextOmitted, NotReviewedOmitted: batch.notReviewedOmitted,

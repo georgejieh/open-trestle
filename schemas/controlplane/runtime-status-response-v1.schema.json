@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:controlplane:runtime-status-response:v1",
-  "title": "Open Trestle runtime status response v1",
+  "$id": "urn:da-yu:schema:controlplane:runtime-status-response:v1",
+  "title": "Da Yu runtime status response v1",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -12,7 +12,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/runtime-status-response"
+      "const": "da-yu/runtime-status-response"
     },
     "schema_version": {
       "const": 1
@@ -23,7 +23,7 @@
       "maxLength": 128
     },
     "status": {
-      "$ref": "urn:open-trestle:schema:runtime:status:v1"
+      "$ref": "urn:da-yu:schema:runtime:status:v1"
     }
   }
 }

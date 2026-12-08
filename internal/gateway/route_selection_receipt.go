@@ -7,7 +7,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 var (
@@ -399,7 +399,7 @@ func deriveRouteSelectionReceiptIdentity(receipt RouteSelectionReceipt) (string,
 		CandidateScores        []canonicalRouteSelectionScore     `json:"candidate_scores"`
 		Rejections             []canonicalRouteSelectionRejection `json:"rejections"`
 	}{
-		Contract:               "open-trestle/route-selection-receipt",
+		Contract:               "da-yu/route-selection-receipt",
 		Version:                1,
 		RequestIdentity:        receipt.requestIdentity,
 		ReviewScopeIdentity:    receipt.reviewScopeIdentity,

@@ -3,7 +3,7 @@ package runtimeconfig
 import (
 	"bytes"
 	"context"
-	"github.com/georgejieh/open-trestle/internal/fileauthority"
+	"github.com/georgejieh/da-yu/internal/fileauthority"
 )
 
 // LoadProtectedRouteInventory reads one explicit protected route inventory. No

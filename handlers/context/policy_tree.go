@@ -10,10 +10,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/internal/sourceoutput"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/internal/sourceoutput"
 )
 
 // PolicyTreeSource reads the files of a review's policy tree: the tree its
@@ -52,7 +52,7 @@ func bindPolicyTree(handler, policy string) string {
 		Version  int    `json:"version"`
 		Handler  string `json:"handler"`
 		Policy   string `json:"policy_tree_source_identity"`
-	}{"open-trestle/policy-tree-context-assembly-handler", 1, handler, policy})
+	}{"da-yu/policy-tree-context-assembly-handler", 1, handler, policy})
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:])
 }

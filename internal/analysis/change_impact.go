@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 // Bounds sorting and identity construction while allowing dense changes.
@@ -75,7 +75,7 @@ func NewChangeImpactProfile(change evidence.Change, symbols []Symbol) (ChangeImp
 		ChangeIdentity string                   `json:"change_identity"`
 		Symbols        []changeImpactSymbolWire `json:"symbols"`
 	}{
-		Contract:       "open-trestle/change-impact-profile",
+		Contract:       "da-yu/change-impact-profile",
 		SchemaVersion:  1,
 		ChangeIdentity: canonicalChange.Identity(),
 		Symbols:        wireSymbols,

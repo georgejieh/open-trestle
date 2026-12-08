@@ -68,9 +68,9 @@ export function NoToken() {
   return (
     <main className="no-token">
       <p className="brand">
-        <Mark /> Open Trestle
+        <Mark /> Da Yu
       </p>
-      <h1>Open the address that trestle ui printed.</h1>
+      <h1>Open the address that yu ui printed.</h1>
     </main>
   );
 }
@@ -262,7 +262,7 @@ export function App({ hasToken }: { hasToken: boolean }) {
                     result: {
                       code: 1,
                       problem:
-                        "trestle ui no longer has this review, for example because it restarted.",
+                        "yu ui no longer has this review, for example because it restarted.",
                     },
                   }
                 : current,
@@ -518,7 +518,7 @@ export function App({ hasToken }: { hasToken: boolean }) {
         </a>
         <header className="topbar">
           <p className="brand">
-            <Mark /> Open Trestle
+            <Mark /> Da Yu
           </p>
           <p className="sidebar-repo">{home?.title}</p>
         </header>
@@ -772,7 +772,7 @@ export function App({ hasToken }: { hasToken: boolean }) {
       <header className="sidebar">
         <div className="sidebar-head">
           <p className="brand">
-            <Mark /> Open Trestle
+            <Mark /> Da Yu
           </p>
           {home && <p className="sidebar-repo">{home.title}</p>}
         </div>

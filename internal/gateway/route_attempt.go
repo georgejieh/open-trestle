@@ -7,7 +7,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 const (
@@ -264,7 +264,7 @@ func deriveRouteAttemptAuthorizationIdentity(a RouteAttemptAuthorization) string
 		Reserved                     uint64 `json:"reserved"`
 		RemainingAfter               uint64 `json:"remaining_after"`
 	}{
-		Contract: "open-trestle/route-attempt-authorization", Version: 1,
+		Contract: "da-yu/route-attempt-authorization", Version: 1,
 		Kind: a.kind.String(), ReviewScopeIdentity: a.reviewScopeIdentity, RequestIdentity: a.requestIdentity,
 		SelectionReceiptIdentity: a.selectionReceiptIdentity, RegistryRevision: a.registryRevision,
 		RouteRecordIdentity: a.routeRecordIdentity, AttemptOrdinal: a.attemptOrdinal,
@@ -442,7 +442,7 @@ func deriveRouteAttemptOutcomeIdentity(o RouteAttemptOutcome) string {
 		Duration                uint64                       `json:"duration_milliseconds"`
 		ReportedDebitUpperBound *reportedDebitUpperBoundWire `json:"reported_debit_upper_bound,omitempty"`
 	}{
-		Contract: "open-trestle/route-attempt-outcome", Version: 1,
+		Contract: "da-yu/route-attempt-outcome", Version: 1,
 		AuthorizationIdentity: o.authorizationIdentity, Status: o.status.String(), ResponseIdentity: o.responseIdentity,
 		UsageKnown:  o.usage.IsKnown(),
 		InputTokens: o.usage.InputTokens(), OutputTokens: o.usage.OutputTokens(), CachedInputTokens: o.usage.CachedInputTokens(),

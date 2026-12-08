@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 const turnEncodingByteLimit = 24 << 20
@@ -122,7 +122,7 @@ func turnEncodingDocument(t *testing.T, r InvestigationTurnRecord) map[string]an
 	o, c, d := r.outcome, r.reconciliation, r.dispatch
 	actual := c.ActualCost()
 	document := map[string]any{
-		"contract": "open-trestle/investigation-turn", "schema_version": 1, "identity": r.identity,
+		"contract": "da-yu/investigation-turn", "schema_version": 1, "identity": r.identity,
 		"owner_identity": r.ownerIdentity, "session_identity": r.sessionIdentity, "policy_identity": r.policyIdentity, "scope_identity": r.scopeIdentity,
 		"ordinal": r.ordinal, "role": r.role.String(), "previous_turn_identity": r.previous,
 		"deadline_milliseconds": r.deadlineMillis, "started_milliseconds": r.startedMillis, "finished_milliseconds": r.finishedMillis,
@@ -156,7 +156,7 @@ func turnEncodingDocument(t *testing.T, r InvestigationTurnRecord) map[string]an
 
 func turnEncodingPreimage(r InvestigationTurnRecord) []any {
 	preimage := []any{
-		"open-trestle/investigation-turn", 1, r.ownerIdentity, r.sessionIdentity, r.policyIdentity, r.scopeIdentity,
+		"da-yu/investigation-turn", 1, r.ownerIdentity, r.sessionIdentity, r.policyIdentity, r.scopeIdentity,
 		r.ordinal, r.role.String(), r.previous, r.deadlineMillis, r.startedMillis, r.finishedMillis,
 		r.estimateVersion, r.declaredInput, r.maxOutput, r.originalCap,
 		r.request.Identity(), r.selection.Identity(), r.authorization.Identity(), r.dispatch.Identity(), r.outcome.Identity(), r.reconciliation.Identity(),
@@ -500,7 +500,7 @@ func TestInvestigationTurnEncodingStrictSyntaxAndBounds(t *testing.T) {
 	}
 	encoded := turnEncodingJSON(t, turnEncodingDocument(t, r))
 	for name, invalid := range map[string][]byte{
-		"empty": nil, "partial": []byte(`{"contract":"open-trestle/investigation-turn"}`), "array": []byte("[]"),
+		"empty": nil, "partial": []byte(`{"contract":"da-yu/investigation-turn"}`), "array": []byte("[]"),
 		"newline": append(append([]byte(nil), encoded...), '\n'), "space": append([]byte(" "), encoded...),
 		"BOM": append([]byte{0xef, 0xbb, 0xbf}, encoded...), "trailing value": append(append([]byte(nil), encoded...), []byte("{}")...),
 		"oversized":           bytes.Repeat([]byte{' '}, turnEncodingByteLimit+1),

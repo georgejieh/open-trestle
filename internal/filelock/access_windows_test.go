@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/ownersonly"
-	"github.com/georgejieh/open-trestle/internal/ownersonly/ownersonlytest"
+	"github.com/georgejieh/da-yu/internal/ownersonly"
+	"github.com/georgejieh/da-yu/internal/ownersonly/ownersonlytest"
 )
 
 // readOnlyMode is the mode Windows reports for a file written with mode

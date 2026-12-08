@@ -10,15 +10,14 @@ import {
   fetchExactLoopbackJSON,
 } from "./daemon-visual-contract.mjs";
 
-const url = process.env.OPEN_TRESTLE_DAEMON_URL;
-const token = process.env.OPEN_TRESTLE_API_TOKEN;
-const output = process.env.OPEN_TRESTLE_DAEMON_VISUAL_OUTPUT;
-const phase = process.env.OPEN_TRESTLE_BROWSER_PHASE;
-const executablePath =
-  process.env.OPEN_TRESTLE_CHROMIUM_PATH ?? "/usr/bin/chromium";
-const tenant = process.env.OPEN_TRESTLE_TENANT ?? "tenant-a";
-const repository = process.env.OPEN_TRESTLE_REPOSITORY ?? "repository-a";
-const run = process.env.OPEN_TRESTLE_RUN ?? "local-alpha";
+const url = process.env.DA_YU_DAEMON_URL;
+const token = process.env.DA_YU_API_TOKEN;
+const output = process.env.DA_YU_DAEMON_VISUAL_OUTPUT;
+const phase = process.env.DA_YU_BROWSER_PHASE;
+const executablePath = process.env.DA_YU_CHROMIUM_PATH ?? "/usr/bin/chromium";
+const tenant = process.env.DA_YU_TENANT ?? "tenant-a";
+const repository = process.env.DA_YU_REPOSITORY ?? "repository-a";
+const run = process.env.DA_YU_RUN ?? "local-alpha";
 if (
   !/^http:\/\/(?:127(?:\.\d{1,3}){3}|\[::1\]):\d+$/.test(url ?? "") ||
   !token ||

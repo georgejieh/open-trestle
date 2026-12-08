@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/memory"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/memory"
 )
 
 func contextSourceForSelection(t *testing.T, id, path, content string, stage ContextStage) ContextSource {

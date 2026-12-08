@@ -6,7 +6,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 func TestExecuteRepositoryAcquisitionSnapshotRetainsValidatedCopies(t *testing.T) {

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:evaluation:model-corpus-labels:v1",
-  "title": "Open Trestle model-review corpus case labels v1",
+  "$id": "urn:da-yu:schema:evaluation:model-corpus-labels:v1",
+  "title": "Da Yu model-review corpus case labels v1",
   "description": "Pending fixture-author labels for one case of the model-review evaluation corpus. Version 1 admits only review_state pending with no reviewer and no review date, so a document of this version is never adjudicated truth. Base and head line numbers are different coordinate spaces. The loader additionally checks that every location names an existing file of its side, that end_line is not before start_line and lies inside that file, that identifiers are unique and ordered, and that a base location of a deletion_defect case lies on removed lines.",
   "type": "object",
   "additionalProperties": false,
@@ -23,7 +23,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/model-corpus-labels"
+      "const": "da-yu/model-corpus-labels"
     },
     "schema_version": {
       "const": 1
@@ -53,7 +53,7 @@
       "description": "Always null in version 1."
     },
     "fixture_author_identifier": {
-      "const": "open-trestle-maintainers"
+      "const": "da-yu-maintainers"
     },
     "go_version": {
       "oneOf": [

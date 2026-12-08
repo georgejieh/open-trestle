@@ -30,7 +30,7 @@ func TestPublishedProtocolSchemasHaveUniqueBoundedObjectContracts(t *testing.T) 
 		}
 		var schema publishedProtocolSchema
 		decoderErr := json.Unmarshal(encoded, &schema)
-		if decoderErr != nil || schema.Dialect != "https://json-schema.org/draft/2020-12/schema" || !strings.HasPrefix(schema.Identity, "urn:open-trestle:schema:") || !schema.closedObjectContract() {
+		if decoderErr != nil || schema.Dialect != "https://json-schema.org/draft/2020-12/schema" || !strings.HasPrefix(schema.Identity, "urn:da-yu:schema:") || !schema.closedObjectContract() {
 			t.Fatalf("schema %s has an invalid dialect, identity, or closed-object contract (decode error=%v)", path, decoderErr)
 		}
 		if previous, exists := identities[schema.Identity]; exists {
@@ -145,9 +145,9 @@ func TestControlPlaneV2SchemasMatchContextFailureWireFixtures(t *testing.T) {
 		name, oldDigest string
 		newFields       []string
 	}{
-		{"review-task-completion", "d9a5c8a39f53b58216e135a37ee95d28297adb79f2753e7ead827ab5a4674e01", []string{"plan_identity", "task_identity", "output_kind"}},
-		{"review-run-event", "8e466b0182bb3f6d16432244acd0b84ef0af5d73f4bc5f6e231c157183e07a26", []string{"output_kind"}},
-		{"review-run-receipt", "eacffed4b254abba7785ceab06da144686b53986c78d9752e8b08f6aa2bd755c", nil},
+		{"review-task-completion", "b23ec6672409dadfabbce4f382c529dc353da04c3049f2430008d204c3e6faf7", []string{"plan_identity", "task_identity", "output_kind"}},
+		{"review-run-event", "38b373dbc39778c856890879aefe77475a13c67cbd0fbd856379d20577515baa", []string{"output_kind"}},
+		{"review-run-receipt", "8a52c763b114ee58a4c5d4b08502625081e57c0d48bc819a7c56bcad4cfa54a5", nil},
 	}
 	for _, file := range files {
 		t.Run(file.name, func(t *testing.T) {
@@ -318,7 +318,7 @@ func TestControlPlaneV3PreparedEventSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	prior := schemaFixtureObject(t, previous)
-	if current["$id"] != "urn:open-trestle:schema:controlplane:review-run-event:v3" || current["additionalProperties"] != false {
+	if current["$id"] != "urn:da-yu:schema:controlplane:review-run-event:v3" || current["additionalProperties"] != false {
 		t.Fatal("v3 scope or closure")
 	}
 	properties := schemaFixtureMap(t, current["properties"])
@@ -341,7 +341,7 @@ func TestControlPlaneV4PacketPreparedSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	schema := schemaFixtureObject(t, encoded)
-	if schema["$id"] != "urn:open-trestle:schema:controlplane:review-run-event:v4" || schema["additionalProperties"] != false {
+	if schema["$id"] != "urn:da-yu:schema:controlplane:review-run-event:v4" || schema["additionalProperties"] != false {
 		t.Fatal("v4 scope or closure")
 	}
 	fields := schemaFixtureMap(t, schema["properties"])
@@ -370,7 +370,7 @@ func TestRuntimePolicyV2SchemaExactVerifierGrant(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := fmt.Sprintf("%x", sha256.Sum256(oldBytes)); got != "dff07bb537101767273b2d12a8d151681f44cd8a00fd88e7b4855e7006ccb964" {
+	if got := fmt.Sprintf("%x", sha256.Sum256(oldBytes)); got != "ad35b8db4602a55e55558cee3e83690698e6d5a2b6cbd66dce8e4b9873983e56" {
 		t.Fatalf("v1 schema bytes changed: %s", got)
 	}
 	old := schemaFixtureObject(t, oldBytes)
@@ -379,7 +379,7 @@ func TestRuntimePolicyV2SchemaExactVerifierGrant(t *testing.T) {
 		t.Fatal(err)
 	}
 	current := schemaFixtureObject(t, newBytes)
-	if current["$id"] != "urn:open-trestle:schema:runtime:policy:v2" || current["$schema"] != old["$schema"] || current["type"] != "object" || current["additionalProperties"] != false {
+	if current["$id"] != "urn:da-yu:schema:runtime:policy:v2" || current["$schema"] != old["$schema"] || current["type"] != "object" || current["additionalProperties"] != false {
 		t.Fatal("v2 contract identity/closure")
 	}
 	prior := schemaFixtureMap(t, old["properties"])
@@ -435,7 +435,7 @@ func TestControlPlaneV5InputPreparedSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	schema := schemaFixtureObject(t, encoded)
-	if schema["$id"] != "urn:open-trestle:schema:controlplane:review-run-event:v5" || schema["type"] != "object" || schema["additionalProperties"] != false {
+	if schema["$id"] != "urn:da-yu:schema:controlplane:review-run-event:v5" || schema["type"] != "object" || schema["additionalProperties"] != false {
 		t.Fatal("v5 root identity or closure")
 	}
 	root := schemaFixtureMap(t, schema["properties"])
@@ -445,7 +445,7 @@ func TestControlPlaneV5InputPreparedSchema(t *testing.T) {
 			t.Fatalf("v5 root admits %s", forbidden)
 		}
 	}
-	for field, value := range map[string]any{"contract": "open-trestle/review-run-event-record", "schema_version": float64(5), "kind": "context_input_prepared", "worker_identity": "", "lease_expires_at_milliseconds": float64(0), "failure": "", "retry_at_milliseconds": float64(0)} {
+	for field, value := range map[string]any{"contract": "da-yu/review-run-event-record", "schema_version": float64(5), "kind": "context_input_prepared", "worker_identity": "", "lease_expires_at_milliseconds": float64(0), "failure": "", "retry_at_milliseconds": float64(0)} {
 		if !reflect.DeepEqual(root[field], map[string]any{"const": value}) {
 			t.Fatalf("v5 %s is not fixed", field)
 		}

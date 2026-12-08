@@ -3,8 +3,8 @@ package mcpserver
 import (
 	"context"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/webhook"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/webhook"
 )
 
 // RefusalService is optionally implemented by a Service that can read the

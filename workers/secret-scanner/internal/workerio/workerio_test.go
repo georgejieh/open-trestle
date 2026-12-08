@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/workers/secret-scanner/internal/protocol"
+	"github.com/georgejieh/da-yu/workers/secret-scanner/internal/protocol"
 )
 
 func requestFrame(t *testing.T, id byte) []byte {

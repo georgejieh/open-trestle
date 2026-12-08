@@ -8,7 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/da-yu/audit"
 	"io"
 	"path"
 	"sort"
@@ -635,7 +635,7 @@ func ParseSet(encoded []byte) (Set, error) {
 
 func parseSetV5(encoded []byte) (Set, error) {
 	var record setRecordV5
-	if err := decodeCanonicalSetRecord(encoded, &record); err != nil || record.Contract != "open-trestle/review-diagnostic-set" || !verifiedVersion(record.SchemaVersion) || record.Coverage.VerifiedCount != uint16(len(record.Findings)) || len(record.Checks) != 1 {
+	if err := decodeCanonicalSetRecord(encoded, &record); err != nil || record.Contract != "da-yu/review-diagnostic-set" || !verifiedVersion(record.SchemaVersion) || record.Coverage.VerifiedCount != uint16(len(record.Findings)) || len(record.Checks) != 1 {
 		return Set{}, ErrInvalidSetEncoding
 	}
 	scope, findings, err := parseSetContents(record.TenantID, record.RepositoryID, record.ReviewRunID, record.Findings)
@@ -673,7 +673,7 @@ func parseSetV5(encoded []byte) (Set, error) {
 
 func parseSetV6(encoded []byte) (Set, error) {
 	var record setRecordV6
-	if err := decodeCanonicalSetRecord(encoded, &record); err != nil || record.Contract != "open-trestle/review-diagnostic-set" || record.SchemaVersion != 6 || len(record.Checks) != 1 {
+	if err := decodeCanonicalSetRecord(encoded, &record); err != nil || record.Contract != "da-yu/review-diagnostic-set" || record.SchemaVersion != 6 || len(record.Checks) != 1 {
 		return Set{}, ErrInvalidSetEncoding
 	}
 	scope, err := audit.NewReviewScope(record.TenantID, record.RepositoryID, record.ReviewRunID)
@@ -786,7 +786,7 @@ func setToRecordV5(set Set) setRecordV5 {
 		checks[index] = deterministicCheckRecord{Identity: check.Identity(), SourceCheckIdentity: check.SourceCheckIdentity(), AnalysisResultIdentity: check.AnalysisResultIdentity(), ChangeIdentity: check.ChangeIdentity(), Key: check.Key(), RuleVersion: check.RuleVersion(), State: check.State().String(), ApplicableFiles: check.ApplicableFiles(), ApplicableRanges: check.ApplicableRanges(), CheckedFiles: check.CheckedFiles(), CheckedRanges: check.CheckedRanges(), Matches: check.MatchCount()}
 	}
 	return setRecordV5{
-		Contract: "open-trestle/review-diagnostic-set", SchemaVersion: set.schemaVersion,
+		Contract: "da-yu/review-diagnostic-set", SchemaVersion: set.schemaVersion,
 		Identity: set.identity, TenantID: set.scope.TenantID(), RepositoryID: set.scope.RepositoryID(), ReviewRunID: set.scope.ReviewRunID(),
 		SnapshotIdentity: set.snapshotIdentity, HeadRevision: set.headRevision, VerifiedSetIdentity: set.verifiedSetIdentity,
 		Coverage:       coverageRecord{CandidateCount: set.candidateCount, VerifiedCount: set.VerifiedCount(), RejectedCount: set.rejectedCount, InconclusiveCount: set.inconclusiveCount},
@@ -804,7 +804,7 @@ func setToRecordV6(set Set) setRecordV6 {
 	for index, observation := range set.deterministicObservations {
 		observations[index] = deterministicObservationRecord{Identity: observation.Identity(), SourceIdentity: observation.SourceIdentity(), Fingerprint: observation.Fingerprint(), AnalysisResultIdentity: observation.AnalysisResultIdentity(), CheckIdentity: observation.CheckIdentity(), Title: observation.Title(), Message: observation.Message(), Severity: observation.Severity().String(), Path: observation.Path(), StartLine: observation.StartLine(), EndLine: observation.EndLine(), EvidenceIDs: observation.EvidenceIDs()}
 	}
-	return setRecordV6{Contract: "open-trestle/review-diagnostic-set", SchemaVersion: 6, Identity: set.identity, TenantID: set.scope.TenantID(), RepositoryID: set.scope.RepositoryID(), ReviewRunID: set.scope.ReviewRunID(), SnapshotIdentity: set.snapshotIdentity, HeadRevision: set.headRevision, AnalysisResultIdentity: set.analysisResultIdentity, Checks: checks, Observations: observations}
+	return setRecordV6{Contract: "da-yu/review-diagnostic-set", SchemaVersion: 6, Identity: set.identity, TenantID: set.scope.TenantID(), RepositoryID: set.scope.RepositoryID(), ReviewRunID: set.scope.ReviewRunID(), SnapshotIdentity: set.snapshotIdentity, HeadRevision: set.headRevision, AnalysisResultIdentity: set.analysisResultIdentity, Checks: checks, Observations: observations}
 }
 func deterministicObservationLess(a, b DeterministicObservation) bool {
 	if a.Path() != b.Path() {

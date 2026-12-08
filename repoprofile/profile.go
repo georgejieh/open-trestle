@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/repoindex"
+	"github.com/georgejieh/da-yu/repoindex"
 )
 
 // Profile describes a repository.

@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"path"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 const (
@@ -290,7 +290,7 @@ func newLocalGitChangeExecution(pair LocalGitAcquisitionPair, change evidence.Ch
 		ChangeIdentity          string      `json:"change_identity"`
 		EntryExecutions         []entryWire `json:"entry_executions"`
 	}{
-		Contract: "open-trestle/local-git-change-execution", SchemaVersion: 1,
+		Contract: "da-yu/local-git-change-execution", SchemaVersion: 1,
 		AcquisitionPairIdentity: pair.Identity(), ChangePresent: hasChange, ChangeIdentity: changeIdentity,
 		EntryExecutions: make([]entryWire, len(entryExecutions)),
 	}

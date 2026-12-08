@@ -1,6 +1,6 @@
 # Manual review feedback
 
-`trestle local-git retained-memory-input` lets you record your own notes about a
+`yu local-git retained-memory-input` lets you record your own notes about a
 past review so that a later review can take them into account. It writes a
 protected advisory snapshot from a protected, completed foreground model-review
 JSON result. The snapshot does not change findings.
@@ -14,7 +14,7 @@ To author a snapshot from a review result, pass `--review-input PATH` instead of
   and runtime policy match.
 
 ```text
-trestle local-git retained-memory-input \
+yu local-git retained-memory-input \
   --repository-authority example.test \
   --repository-namespace team \
   --repository-name repository \
@@ -29,7 +29,7 @@ trestle local-git retained-memory-input \
 
 Every flag except `--format` (`json` or `text`) is required. `--timeout` is from one second to 15 minutes, and `--valid-for` must exceed it and be at most 168 hours. The other arguments are those of [local model review](local-model-review.md#retained-advisory-input-opt-in).
 
-The operator supplies the review result, and Open Trestle does not authenticate
+The operator supplies the review result, and Da Yu does not authenticate
 who wrote it.
 
 The protected convenience feedback file can contain:
@@ -45,7 +45,7 @@ refused, and a deterministic observation is not a verified finding.
 
 Legacy path-and-text entries remain scoped review preferences and do not change
 policy. The current bound is one record per path, so select a different path for
-each entry. Open Trestle refuses unknown keys, duplicate keys and paths,
+each entry. Da Yu refuses unknown keys, duplicate keys and paths,
 malformed selectors, and text that is over budget. The decision and the derived
 review, set and finding identities count toward the existing 1024-byte text
 limit. The seven-day lifetime and the other retained-input bounds apply.
@@ -56,7 +56,7 @@ change severity or publish a review.
 
 A later review uses the file only when you pass `--retained-memory-input PATH`,
 as [retained advisory input](local-model-review.md#retained-advisory-input-opt-in)
-describes. Open Trestle never relabels or extends a file automatically.
+describes. Da Yu never relabels or extends a file automatically.
 
 ## Remove future local input
 
@@ -70,13 +70,13 @@ declaration against that scope and policy, including record identities. It can
 remove expired matching input, although expired input cannot be reused, and it
 refuses missing or mismatched input. The target must be a protected regular
 mode-0600 file. On success, the command prints
-`open-trestle/retained-memory-removal-result` v1 with the removed input, scope,
+`da-yu/retained-memory-removal-result` v1 with the removed input, scope,
 repository, head and policy identities.
 
 Removal samples and rechecks the identities, bytes and metadata of the file and
 its parent. It then removes the file relative to the opened parent and
 synchronizes that directory. The compare-and-unlink is not atomic against other
-code that runs with the same user's privileges. If Open Trestle detects a
+code that runs with the same user's privileges. If Da Yu detects a
 replacement before removal, it refuses. If an I/O failure happens after removal,
 the command reports an incomplete operation. A failed command does not tell you
 whether the file remains.
@@ -89,5 +89,5 @@ context, or change historical findings and results.
 To remove part of a snapshot, author a narrower new snapshot, and then remove the
 old input with the review for the same head and policy as that old input. Keep
 that matching review for cleanup after a head change, because a review at the
-new head cannot remove it. Open Trestle does no background learning, cleanup,
+new head cannot remove it. Da Yu does no background learning, cleanup,
 discovery or cross-head change.

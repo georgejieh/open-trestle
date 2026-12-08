@@ -7,10 +7,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/agentprofile"
-	"github.com/georgejieh/open-trestle/diagnostics"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/repoindex"
+	"github.com/georgejieh/da-yu/agentprofile"
+	"github.com/georgejieh/da-yu/diagnostics"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/repoindex"
 )
 
 // The walkthrough's risk rating and reading order are computed by the host

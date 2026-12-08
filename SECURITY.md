@@ -2,11 +2,11 @@
 
 ## Supported versions
 
-Open Trestle is experimental. No release is currently supported for production use.
+Da Yu is experimental. No release is currently supported for production use.
 
 ## Reporting a vulnerability
 
-Do not report vulnerabilities in a public issue. Use private vulnerability reporting instead. Open the [Security tab](https://github.com/georgejieh/open-trestle/security) of the repository and choose **Report a vulnerability**, or go directly to the [new advisory form](https://github.com/georgejieh/open-trestle/security/advisories/new).
+Do not report vulnerabilities in a public issue. Use private vulnerability reporting instead. Open the [Security tab](https://github.com/georgejieh/da-yu/security) of the repository and choose **Report a vulnerability**, or go directly to the [new advisory form](https://github.com/georgejieh/da-yu/security/advisories/new).
 
 A report should include the affected revision, the impact, the steps to reproduce it, and any supporting material. Do not include credentials, customer source, tokens, or exploit payloads that would create unnecessary risk.
 

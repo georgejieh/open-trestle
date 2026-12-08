@@ -9,8 +9,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/secretscan"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/secretscan"
 )
 
 // The sanitizable wire shapes are frozen: a field added to either context wire
@@ -99,12 +99,12 @@ func parseSanitizableRequest(request provider.Request, reviewScopeIdentity strin
 	}
 	// Each contract is checked against its own version below too.
 	if json.Unmarshal(request.Payload(), &header) != nil ||
-		header.Contract == "open-trestle/review-context-packet" && header.SchemaVersion != modelGenerationContextVersion ||
-		header.Contract == "open-trestle/verification-context-packet" && header.SchemaVersion != modelVerificationContextVersion {
+		header.Contract == "da-yu/review-context-packet" && header.SchemaVersion != modelGenerationContextVersion ||
+		header.Contract == "da-yu/verification-context-packet" && header.SchemaVersion != modelVerificationContextVersion {
 		return sanitizedRequestDocument{}, ErrInvalidSanitizedModelRequest
 	}
 	switch header.Contract {
-	case "open-trestle/review-context-packet":
+	case "da-yu/review-context-packet":
 		if sanitizedWireShapeIdentity() != generationSanitizableWireShapeIdentity || ValidateCandidateModelRequest(request, reviewScopeIdentity) != nil {
 			return sanitizedRequestDocument{}, ErrInvalidSanitizedModelRequest
 		}
@@ -124,7 +124,7 @@ func parseSanitizableRequest(request provider.Request, reviewScopeIdentity strin
 		document.fields = appendCheckRunsFieldReferences(document.fields, wire.CheckRuns)
 		document.fields = appendCodebaseFieldReferences(document.fields, wire.Codebase)
 		return document, nil
-	case "open-trestle/verification-context-packet":
+	case "da-yu/verification-context-packet":
 		if checkAuthoringPayload(request.Payload()) {
 			if checkAuthoringWireShapeIdentity() != checkAuthoringSanitizableWireShapeIdentity || ValidateVerificationModelRequest(request, reviewScopeIdentity) != nil {
 				return sanitizedRequestDocument{}, ErrInvalidSanitizedModelRequest

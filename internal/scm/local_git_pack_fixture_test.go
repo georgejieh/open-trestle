@@ -16,7 +16,7 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 const packedTestProfileIdentity = "de5515d7a1782495bbb622dc483331d6382fc1502fe498cf989e298296eb1697"

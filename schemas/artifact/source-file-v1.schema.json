@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:artifact:source-file:v1",
-  "title": "Open Trestle source file v1",
+  "$id": "urn:da-yu:schema:artifact:source-file:v1",
+  "title": "Da Yu source file v1",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -15,7 +15,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/source-file"
+      "const": "da-yu/source-file"
     },
     "schema_version": {
       "const": 1

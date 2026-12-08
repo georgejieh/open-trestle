@@ -26,7 +26,7 @@ var homeCommands = []homeCommand{
 	{"k", "Manage API keys", (*app).isSetUp, (*app).homeKeys},
 	{"u", "Show spending and limits", (*app).isSetUp, (*app).homeSpending},
 	{"d", "Run the doctor checks", nil, (*app).homeDoctor},
-	{"U", "Update Open Trestle", (*app).hasUpdate, (*app).homeUpdate},
+	{"U", "Update Da Yu", (*app).hasUpdate, (*app).homeUpdate},
 	{"?", "Show the keys of this screen", nil, (*app).homeHelp},
 	{"q", "Quit", nil, (*app).quit},
 }

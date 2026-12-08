@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/diagnostics"
+	"github.com/georgejieh/da-yu/diagnostics"
 )
 
 // rankedLow builds count distinct ranked low-severity findings, one a line.

@@ -17,7 +17,7 @@ import (
 const (
 	canaryKey   = "sk-canary-0123456789abcdefghijklmnopqrstuvwxyz"
 	canaryOther = "sk-canary-ZYXWVUTSRQPONMLKJIHGFEDCBA9876543210"
-	testName    = "OPEN_TRESTLE_PROVIDER_STORE_TEST"
+	testName    = "DA_YU_PROVIDER_STORE_TEST"
 )
 
 func newTestStore(t *testing.T) *Store {
@@ -26,7 +26,7 @@ func newTestStore(t *testing.T) *Store {
 	if err := os.Chmod(parent, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	store, err := NewStore(filepath.Join(parent, "open-trestle", "credentials"))
+	store, err := NewStore(filepath.Join(parent, "da-yu", "credentials"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,11 +52,11 @@ func assertNoSecret(t *testing.T, err error) {
 func TestDefaultDirectoryPrefersAbsoluteXDGConfigHome(t *testing.T) {
 	env := map[string]string{"XDG_CONFIG_HOME": "/config", "HOME": "/home/someone"}
 	getenv := func(name string) string { return env[name] }
-	if dir, err := DefaultDirectory(getenv); err != nil || dir != "/config/open-trestle/credentials" {
+	if dir, err := DefaultDirectory(getenv); err != nil || dir != "/config/da-yu/credentials" {
 		t.Fatalf("XDG_CONFIG_HOME: %q %v", dir, err)
 	}
 	env["XDG_CONFIG_HOME"] = "relative/config"
-	if dir, err := DefaultDirectory(getenv); err != nil || dir != "/home/someone/.config/open-trestle/credentials" {
+	if dir, err := DefaultDirectory(getenv); err != nil || dir != "/home/someone/.config/da-yu/credentials" {
 		t.Fatalf("relative XDG_CONFIG_HOME must fall back to HOME: %q %v", dir, err)
 	}
 	env["XDG_CONFIG_HOME"], env["HOME"] = "", "relative-home"
@@ -213,7 +213,7 @@ func TestStoreRefusesSymlinksAndBroadPermissions(t *testing.T) {
 func TestStoreRefusesBadNamesAndKeysWithoutEchoingThem(t *testing.T) {
 	store := newTestStore(t)
 	ctx := context.Background()
-	for _, name := range []string{"", "OPENAI_API_KEY", "OPEN_TRESTLE_PROVIDER_", "OPEN_TRESTLE_PROVIDER_lower", "OPEN_TRESTLE_PROVIDER_../X", canaryKey} {
+	for _, name := range []string{"", "OPENAI_API_KEY", "DA_YU_PROVIDER_", "DA_YU_PROVIDER_lower", "DA_YU_PROVIDER_../X", canaryKey} {
 		if err := store.Set(ctx, name, canaryKey); !errors.Is(err, ErrInvalidName) {
 			t.Fatalf("name %q accepted: %v", name, err)
 		}
@@ -236,7 +236,7 @@ func TestStoreRefusesBadNamesAndKeysWithoutEchoingThem(t *testing.T) {
 func TestRemoveDeletesOnlyTheNamedKey(t *testing.T) {
 	store := newTestStore(t)
 	ctx := context.Background()
-	other := "OPEN_TRESTLE_PROVIDER_STORE_OTHER"
+	other := "DA_YU_PROVIDER_STORE_OTHER"
 	if err := store.Set(ctx, testName, canaryKey); err != nil {
 		t.Fatal(err)
 	}

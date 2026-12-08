@@ -96,7 +96,7 @@ func NewLineMap(change FileChange, baseLineCount, headLineCount int, hunks []Hun
 		HeadLineCount      int      `json:"head_line_count"`
 		HunkIdentities     []string `json:"hunk_identities"`
 	}{
-		Contract:           "open-trestle/line-map",
+		Contract:           "da-yu/line-map",
 		SchemaVersion:      1,
 		FileChangeIdentity: change.Identity(),
 		Path:               change.Path(),

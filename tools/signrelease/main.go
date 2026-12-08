@@ -1,16 +1,16 @@
-// Command signrelease signs a packaged Open Trestle release archive offline.
+// Command signrelease signs a packaged Da Yu release archive offline.
 //
 // It is a maintainer tool for the release phase, not part of the product. It
 // reads an Ed25519 private key from a PKCS#8 PEM file (for example one made
 // with `openssl genpkey -algorithm ed25519`), the archive and its SHA-256
-// sidecar, and writes the detached signature open-trestle-linux-amd64.pyz.sig
-// that `trestle update` verifies against the keys pinned in
+// sidecar, and writes the detached signature da-yu-linux-amd64.pyz.sig
+// that `yu update` verifies against the keys pinned in
 // internal/update/release_keys.txt. It never overwrites a file, never prints
 // the private key and makes no network request.
 //
-//	go run ./tools/signrelease sign --key KEY.pem --archive DIR/open-trestle-linux-amd64.pyz --tag vX.Y.Z
+//	go run ./tools/signrelease sign --key KEY.pem --archive DIR/da-yu-linux-amd64.pyz --tag vX.Y.Z
 //	go run ./tools/signrelease public-key --key KEY.pem
-//	go run ./tools/signrelease verify --keys internal/update/release_keys.txt --archive DIR/open-trestle-linux-amd64.pyz
+//	go run ./tools/signrelease verify --keys internal/update/release_keys.txt --archive DIR/da-yu-linux-amd64.pyz
 package main
 
 import (
@@ -27,7 +27,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/georgejieh/open-trestle/internal/update"
+	"github.com/georgejieh/da-yu/internal/update"
 )
 
 const maxKeyFileBytes = 4096

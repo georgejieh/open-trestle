@@ -2,27 +2,27 @@
 
 To update an install made by the [install scripts](install.md#install-with-one-command),
 run the install command again. It replaces your version with the newest release
-and keeps your setup. In such an install, `trestle update` changes nothing and
+and keeps your setup. In such an install, `yu update` changes nothing and
 prints that command:
 
 ```text
-trestle update: this is Open Trestle 0.1.0-alpha.1 from a release archive, and trestle update updates only the packaged Linux amd64 install. To update, run the installer again:
-  curl -fsSL https://georgejieh.dev/open-trestle/install.sh | bash
+yu update: this is Da Yu 0.1.0-alpha.1 from a release archive, and yu update updates only the packaged Linux amd64 install. To update, run the installer again:
+  curl -fsSL https://georgejieh.dev/da-yu/install.sh | bash
 ```
 
-On Windows it prints `irm https://georgejieh.dev/open-trestle/install.ps1 | iex`.
+On Windows it prints `irm https://georgejieh.dev/da-yu/install.ps1 | iex`.
 It exits with status 1. The rest of this page covers the packaged install.
 
-For the packaged Linux amd64 install, `trestle update` does the whole update.
+For the packaged Linux amd64 install, `yu update` does the whole update.
 It finds the newer version, shows it, asks you to confirm, runs that build's own
 upgrade with `sudo`, and reports the result:
 
 ```sh
-trestle update
+yu update
 ```
 
 ```text
-Open Trestle · update
+Da Yu · update
   Installed: 0.1.0, the packaged Linux amd64 install.
   ✓ Update available: 0.2.0, the signed release v0.2.0 on
     GitHub Releases.
@@ -31,9 +31,9 @@ Open Trestle · update
     1a2b3c4d5e6f7a8b, with the signed SHA-256 and size, and
     its own verify-archive passed.
   Installing needs administrator rights. This command runs:
-    /usr/bin/sudo -- /tmp/open-trestle-update-123/open-trestle-linux-amd64.pyz upgrade
+    /usr/bin/sudo -- /tmp/da-yu-update-123/da-yu-linux-amd64.pyz upgrade
   Install 0.2.0 now? (y/N): y
-  ✓ Open Trestle is now 0.2.0 (source revision 1a2b3c4d5e6f).
+  ✓ Da Yu is now 0.2.0 (source revision 1a2b3c4d5e6f).
 ```
 
 On a terminal, the download and the archive check show a spinner with the elapsed
@@ -45,19 +45,19 @@ the plain lines above are printed.
 
 | Command | What it does |
 | --- | --- |
-| `trestle update` | Find, show, ask, install, report. |
-| `trestle update --check` | Report only. Downloads nothing but the release list and the signature. |
-| `trestle update --yes` | Install without asking, for scripts. |
-| `trestle update --channel auto\|release\|local` | Choose where to look (default `auto`, below). |
-| `trestle update --from FILE` | Install the archive `FILE`, with `FILE.sha256` beside it. |
+| `yu update` | Find, show, ask, install, report. |
+| `yu update --check` | Report only. Downloads nothing but the release list and the signature. |
+| `yu update --yes` | Install without asking, for scripts. |
+| `yu update --channel auto\|release\|local` | Choose where to look (default `auto`, below). |
+| `yu update --from FILE` | Install the archive `FILE`, with `FILE.sha256` beside it. |
 
 The command updates only the packaged install, the one whose receipt is
-`/usr/local/share/open-trestle/distribution/receipt.json`. Without that receipt,
+`/usr/local/share/da-yu/distribution/receipt.json`. Without that receipt,
 or on a platform other than Linux amd64, it says so and changes nothing. To
 install the package the first time, see
 [operations](operations.md#candidate-lifecycle). For the exit codes of
-`trestle update` and `trestle update --check`, see
-[exit codes](exit-codes.md#trestle-update).
+`yu update` and `yu update --check`, see
+[exit codes](exit-codes.md#yu-update).
 
 ## Where it looks
 
@@ -67,8 +67,8 @@ you name.
 ### GitHub Releases
 
 The release channel is the default. It reads the releases of
-`georgejieh/open-trestle` in one unauthenticated request,
-`GET https://api.github.com/repos/georgejieh/open-trestle/releases?per_page=20`,
+`georgejieh/da-yu` in one unauthenticated request,
+`GET https://api.github.com/repos/georgejieh/da-yu/releases?per_page=20`,
 bounded to 4 MiB. A release qualifies only when all of these hold:
 
 - Its tag is `v` followed by a SemVer version.
@@ -78,43 +78,43 @@ bounded to 4 MiB. A release qualifies only when all of these hold:
 
 The three assets are:
 
-- `open-trestle-linux-amd64.pyz`, the archive;
-- `open-trestle-linux-amd64.pyz.sha256`, its SHA-256 sidecar;
-- `open-trestle-linux-amd64.pyz.sig`, its signature.
+- `da-yu-linux-amd64.pyz`, the archive;
+- `da-yu-linux-amd64.pyz.sha256`, its SHA-256 sidecar;
+- `da-yu-linux-amd64.pyz.sig`, its signature.
 
-Open Trestle offers the newest qualifying release that is strictly newer than
+Da Yu offers the newest qualifying release that is strictly newer than
 the installed version, and offers a prerelease only to a prerelease install. The API request may not be redirected away from `api.github.com`.
 The asset downloads may be redirected only to GitHub's asset hosts
 (`objects.githubusercontent.com`, `release-assets.githubusercontent.com`), always
 over HTTPS. The requests honor `HTTPS_PROXY` and carry no credential, cookie or
 identifier. GitHub sees the address they come from and a fixed
-`User-Agent: open-trestle-update`.
+`User-Agent: da-yu-update`.
 
 A build verifies releases only with the Ed25519 keys pinned in it (see
 [verification](#verification)). A build with no pinned key refuses the release
 channel with:
 
 ```text
-trestle update: this build cannot verify releases; install the packaged release. Nothing was changed.
+yu update: this build cannot verify releases; install the packaged release. Nothing was changed.
 ```
 
 ### The local update folder
 
 The local channel is a folder that only you can open:
-`$XDG_DATA_HOME/open-trestle/updates/` when `XDG_DATA_HOME` is an absolute path,
-otherwise `~/.local/share/open-trestle/updates/`. It holds
-`open-trestle-linux-amd64.pyz` and `open-trestle-linux-amd64.pyz.sha256`, as
+`$XDG_DATA_HOME/da-yu/updates/` when `XDG_DATA_HOME` is an absolute path,
+otherwise `~/.local/share/da-yu/updates/`. It holds
+`da-yu-linux-amd64.pyz` and `da-yu-linux-amd64.pyz.sha256`, as
 `tools/linux_distribution.py` writes them. A maintainer hands over a development
-build by putting the pair there, and the owner then runs `trestle update`.
+build by putting the pair there, and the owner then runs `yu update`.
 
 ```sh
-install -d -m 0700 ~/.local/share/open-trestle/updates
-cp open-trestle-linux-amd64.pyz open-trestle-linux-amd64.pyz.sha256 ~/.local/share/open-trestle/updates/
+install -d -m 0700 ~/.local/share/da-yu/updates
+cp da-yu-linux-amd64.pyz da-yu-linux-amd64.pyz.sha256 ~/.local/share/da-yu/updates/
 ```
 
 The folder must be mode `0700`. It and its parents must be owned by you (or root)
 and not writable by others. The two files must be regular files, not symbolic
-links, owned by you or root, and not writable by group or others. Open Trestle
+links, owned by you or root, and not writable by group or others. Da Yu
 refuses anything else and gives the reason, for example
 `must be private (mode 0700, not 0755)` or `is a symbolic link`.
 
@@ -124,7 +124,7 @@ unsigned and local:
 
 ```text
   … Update available: 0.1.6-dev, an unsigned local build in
-    ~/.local/share/open-trestle/updates.
+    ~/.local/share/da-yu/updates.
     It is not signed by a release key, so only its SHA-256
     sidecar and its own verify-archive are checked. Install
     it only if you built it or trust whoever put it there.
@@ -140,7 +140,7 @@ folder still counts.
 
 `--from FILE` installs one archive that you downloaded or built. The file name
 may use letters, digits, dots, dashes or underscores and must end in `.pyz`.
-`FILE.sha256` must sit beside it. Open Trestle treats it as a local
+`FILE.sha256` must sit beside it. Da Yu treats it as a local
 build. If `FILE.sig` is also beside it and this build pins a key, the signature
 must verify and match the archive, or nothing is installed. Without a pinned key,
 the `.sig` is reported as not checked.
@@ -149,21 +149,21 @@ the `.sig` is reported as not checked.
 
 A release is signed with Ed25519 over a statement. The statement is canonical
 JSON with sorted keys and no spaces, preceded by the domain prefix
-`open-trestle-release-statement-v1` and a zero byte:
+`da-yu-release-statement-v1` and a zero byte:
 
 ```json
-{"archive":"open-trestle-linux-amd64.pyz","archive_sha256":"<64 hex>","archive_size":73959613,"contract":"open-trestle/release-statement","schema_version":1,"tag":"v0.2.0","target":"linux-amd64","version":"0.2.0"}
+{"archive":"da-yu-linux-amd64.pyz","archive_sha256":"<64 hex>","archive_size":73959613,"contract":"da-yu/release-statement","schema_version":1,"tag":"v0.2.0","target":"linux-amd64","version":"0.2.0"}
 ```
 
-The signature file `open-trestle-linux-amd64.pyz.sig` is canonical JSON with one
+The signature file `da-yu-linux-amd64.pyz.sig` is canonical JSON with one
 trailing newline:
 
 ```json
-{"contract":"open-trestle/release-signature","key_id":"<16 hex>","schema_version":1,"signature":"<base64 of 64 bytes>","statement":{...}}
+{"contract":"da-yu/release-signature","key_id":"<16 hex>","schema_version":1,"signature":"<base64 of 64 bytes>","statement":{...}}
 ```
 
 `key_id` is the first 16 hexadecimal digits of the SHA-256 of the raw 32-byte
-public key. Open Trestle refuses a signature file, and uses nothing in it, if
+public key. Da Yu refuses a signature file, and uses nothing in it, if
 any of these is true:
 
 - The file is not canonical.
@@ -180,7 +180,7 @@ the old key in a later release.
 
 ## Threat model
 
-`trestle update` is designed so that:
+`yu update` is designed so that:
 
 - A changed or substituted download is not installed. A release archive is
   installed only when its bytes match the SHA-256 and size in a statement
@@ -200,7 +200,7 @@ It does not protect against the following:
 
 - A program running as your account. It could change the private folder's copy
   after the last recheck, or change your local update folder, your shell or
-  `trestle` itself. The
+  `yu` itself. The
   [credential store](keys.md#threat-model) has the same boundary.
 - An unsigned local build or `--from` file. Its sidecar detects accidental
   change, not a deliberate one, because whoever can write the archive can write
@@ -214,7 +214,7 @@ It does not protect against the following:
 
 ### The order of checks
 
-Open Trestle's own Go code checks a candidate completely before any of the
+Da Yu's own Go code checks a candidate completely before any of the
 candidate's code runs. The steps are:
 
 1. Read the installed version from the receipt. The receipt must be a regular
@@ -226,7 +226,7 @@ candidate's code runs. The steps are:
 3. Find `sudo` at `/usr/bin/sudo` or `/bin/sudo`, owned by root and not writable
    by others. Your `PATH` is not searched. If you run as root, `sudo` is not
    used.
-4. Make a mode `0700` private folder named `open-trestle-update-*` under `$TMPDIR`
+4. Make a mode `0700` private folder named `da-yu-update-*` under `$TMPDIR`
    (default `/tmp`).
 5. For a release only, verify the signature in Go before anything else is
    downloaded, by the rules under [Verification](#verification). The statement
@@ -244,17 +244,17 @@ candidate's code runs. The steps are:
 10. Print the exact command and ask. Without a terminal and without `--yes`, the
     command stops before downloading anything.
 11. Recheck the folder and the copy again, then run exactly
-    `/usr/bin/sudo -- <private folder>/open-trestle-linux-amd64.pyz upgrade`
+    `/usr/bin/sudo -- <private folder>/da-yu-linux-amd64.pyz upgrade`
     (for `--from`, the copy keeps the file's checked name) on your terminal, with
     a fixed `PATH`, `LANG=C` and your `TERM`. Nothing from a release's name, notes,
     tag or assets, or from your environment, reaches the arguments. The lifecycle
     enforces the strictly-newer, same-target rule again as root and keeps the
     previous version for `rollback-version`.
-12. Report the result. Open Trestle reads the receipt again and shows the version
-    it names. It runs the new `/usr/local/bin/trestle build-info` for the source
+12. Report the result. Da Yu reads the receipt again and shows the version
+    it names. It runs the new `/usr/local/bin/yu build-info` for the source
     revision only when that file is owned by root, is not writable by others, and
     is exactly the file (SHA-256 and size) that the new receipt names. If a
-    process named `trestled` is running, the report says to restart it.
+    process named `wenming` is running, the report says to restart it.
 13. Remove the private folder, on every path.
 
 If `$TMPDIR` is on a `noexec` mount, the copy cannot run. Set `TMPDIR` to a
@@ -262,36 +262,36 @@ folder on an executable file system and run the command again.
 
 ## The update notice
 
-When a newer version is available and its output is a terminal, `trestle review`
+When a newer version is available and its output is a terminal, `yu review`
 shows one line after the review:
 
 ```text
-  Update available: 0.2.0 (you have 0.1.0). Run trestle update.
+  Update available: 0.2.0 (you have 0.1.0). Run yu update.
 ```
 
 The [terminal app](terminal-app.md) shows it as the setup's last row,
-`Update ! available: 0.2.0 (you have 0.1.0)`, with `→ trestle update` beneath
-it. `trestle status` and `trestle doctor` show the same notice from the cache and
+`Update ! available: 0.2.0 (you have 0.1.0)`, with `→ yu update` beneath
+it. `yu status` and `yu doctor` show the same notice from the cache and
 never ask for a new one.
 
 For a development install with a newer build in the local folder, the notice is:
 
 ```text
-  Update available: 0.1.6-dev, an unsigned local build (you have 0.1.5-dev). Run trestle update.
+  Update available: 0.1.6-dev, an unsigned local build (you have 0.1.5-dev). Run yu update.
 ```
 
 The notice works as follows.
 
 - It reads the release list at most once every 24 hours and keeps the newest
   versions in `update-check.json`, a private `0600` file in the state folder
-  (`$XDG_STATE_HOME/open-trestle/`, default `~/.local/state/open-trestle/`). It
+  (`$XDG_STATE_HOME/da-yu/`, default `~/.local/state/da-yu/`). It
   waits at most 3 seconds and says nothing when GitHub cannot be reached. After a
   failed check, it waits a day before asking again and keeps showing what it last
   knew.
 - It checks releases only when this build pins a key and the state folder is
   usable, and the local folder only for a development install. It never downloads
   an archive or a signature.
-- `OPEN_TRESTLE_UPDATE_CHECK=off` turns the notice off. `trestle update` itself
+- `DA_YU_UPDATE_CHECK=off` turns the notice off. `yu update` itself
   still checks when you run it.
 
 ## What is not signed yet
@@ -314,12 +314,12 @@ makes no network request:
 ```sh
 go run ./tools/signrelease public-key --key release-key.pem      # the line for release_keys.txt
 go run ./tools/signrelease sign --key release-key.pem \
-  --archive dist/open-trestle-linux-amd64.pyz --tag v0.2.0      # writes dist/open-trestle-linux-amd64.pyz.sig
+  --archive dist/da-yu-linux-amd64.pyz --tag v0.2.0      # writes dist/da-yu-linux-amd64.pyz.sig
 go run ./tools/signrelease verify --keys internal/update/release_keys.txt \
-  --archive dist/open-trestle-linux-amd64.pyz
+  --archive dist/da-yu-linux-amd64.pyz
 ```
 
-`sign` checks that the archive is named `open-trestle-linux-amd64.pyz`, that its
+`sign` checks that the archive is named `da-yu-linux-amd64.pyz`, that its
 sidecar matches, and that its manifest version is the tag without the `v`. It
 does not replace an existing `.sig`. A release then uploads the archive, the
 sidecar and the `.sig` as three assets of the tag's release.

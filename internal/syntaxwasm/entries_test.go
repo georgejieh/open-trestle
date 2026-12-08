@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 func TestLiteralNameKeepsOnlySingleLiterals(t *testing.T) {

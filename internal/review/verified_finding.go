@@ -7,9 +7,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/georgejieh/open-trestle/diagnostics"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/gateway"
+	"github.com/georgejieh/da-yu/diagnostics"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/gateway"
 )
 
 var (
@@ -594,7 +594,7 @@ func deriveIndependentVerificationReceiptIdentity(receipt IndependentVerificatio
 		Rejected            uint8    `json:"rejected"`
 		Inconclusive        uint8    `json:"inconclusive"`
 	}{
-		Contract: "open-trestle/independent-verification-receipt", Version: 1,
+		Contract: "da-yu/independent-verification-receipt", Version: 1,
 		Scope: receipt.reviewScopeIdentity, Snapshot: receipt.snapshotIdentity,
 		GenerationContext: receipt.generationContextIdentity, VerificationContext: receipt.verificationContextIdentity,
 		CandidateOutput: receipt.candidateOutputIdentity, VerificationOutput: receipt.verificationOutputIdentity,
@@ -641,7 +641,7 @@ func deriveVerifiedFindingIdentity(finding VerifiedFinding) string {
 		Evidence     []string `json:"evidence"`
 	}
 	preimage := findingRecord{
-		Contract: "open-trestle/verified-finding", Version: 1,
+		Contract: "da-yu/verified-finding", Version: 1,
 		Receipt: finding.independentReceiptIdentity, Fingerprint: finding.fingerprint,
 		Candidate: finding.candidateIdentity, Verification: finding.verificationIdentity,
 		Severity: string(finding.severity), Evidence: finding.EvidenceIDs(),
@@ -685,7 +685,7 @@ func deriveVerifiedFindingSetIdentity(set VerifiedFindingSet) string {
 		Inconclusive      uint8    `json:"inconclusive"`
 		Findings          []string `json:"findings"`
 	}{
-		Contract: "open-trestle/verified-finding-set", Version: 1,
+		Contract: "da-yu/verified-finding-set", Version: 1,
 		Receipt: set.independentReceiptIdentity, CandidateBatch: set.candidateBatchIdentity,
 		VerificationBatch: set.verificationBatchIdentity, Snapshot: set.snapshotIdentity,
 		CandidateCount: set.candidateCount, Rejected: set.rejectedCount,

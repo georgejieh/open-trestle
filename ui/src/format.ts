@@ -110,7 +110,7 @@ export function homeHeading(home: Home): [string, string] {
 }
 
 // setupCommand sets a repository up.
-export const setupCommand = "trestle init";
+export const setupCommand = "yu init";
 
 // withoutSetup is rows without the setup command, for a screen that already
 // shows it.

@@ -36,7 +36,7 @@ Context and result records of version 2 stay readable and are not upgraded to ve
 
 ### Input estimate
 
-When Open Trestle selects a route for a review, it reserves an input estimate of `max(declared_estimated_input_tokens, payload_bytes + system_channel_bytes + 256)`.
+When Da Yu selects a route for a review, it reserves an input estimate of `max(declared_estimated_input_tokens, payload_bytes + system_channel_bytes + 256)`.
 
 - The system channel is the trusted host contract plus any specialist guidance that the adapter sends as the system message. For a sanitized request or a local verification envelope, the estimate measures the request that the adapter unwraps.
 - When a planned route uses the [local Chat schema transport](local-model-review.md#chat-completions-transport), the estimate also adds the serialized `response_format` bytes that the transport sends.
@@ -110,7 +110,7 @@ Generic adapters reject `brokered_remote` and `subscription_oauth`. The closed r
 
 These profiles do not make brokered routes or OAuth generally supported.
 
-During configuration validation, Open Trestle classifies DNS names without resolving them. At run time, the adapter rejects conventional localhost names and non-unicast numeric addresses before credential retrieval or dispatch.
+During configuration validation, Da Yu classifies DNS names without resolving them. At run time, the adapter rejects conventional localhost names and non-unicast numeric addresses before credential retrieval or dispatch.
 
 ## Sanitized egress boundary
 
@@ -118,6 +118,6 @@ Before either standard model stage is authorized, the host scans the request twi
 
 ### The built-in HTTP client
 
-The built-in HTTP client has an authority identity that Open Trestle derives. Its request deadline depends on the output allowance (see [request deadline](remote-model-review.md#output-allowance-and-request-deadline)), and a deadline set earlier by the caller still wins. The client identity is version 3 of `open-trestle/openai-default-http-client`, and it binds the five-minute outer timeout and that rule.
+The built-in HTTP client has an authority identity that Da Yu derives. Its request deadline depends on the output allowance (see [request deadline](remote-model-review.md#output-allowance-and-request-deadline)), and a deadline set earlier by the caller still wins. The client identity is version 3 of `da-yu/openai-default-http-client`, and it binds the five-minute outer timeout and that rule.
 
 A caller that supplies its own `http.Client` must provide a non-secret `HTTPClientIdentity`. That client's own timeout applies (two minutes when it sets none), and it is bound separately. Custom transports without an identity are rejected.

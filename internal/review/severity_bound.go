@@ -5,8 +5,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/diagnostics"
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/diagnostics"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // BoundedSeverity is the level the host reports for a finding the checker

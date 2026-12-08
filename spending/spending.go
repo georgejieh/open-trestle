@@ -1,4 +1,4 @@
-// Package spending keeps Open Trestle's local spending limits and usage ledger
+// Package spending keeps Da Yu's local spending limits and usage ledger
 // for the API keys a review uses.
 //
 // Every figure it records is an upper-bound estimate, not a bill: a review's
@@ -31,14 +31,14 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/runtimeconfig"
+	"github.com/georgejieh/da-yu/runtimeconfig"
 )
 
 const (
 	// LimitContract names a spending limit record.
-	LimitContract = "open-trestle/spending-limit"
+	LimitContract = "da-yu/spending-limit"
 	// EntryContract names one usage ledger entry.
-	EntryContract = "open-trestle/usage-ledger-entry"
+	EntryContract = "da-yu/usage-ledger-entry"
 	// PriceBasisRouteMaxPrice says that an entry's cost is priced at the
 	// route's declared price, the highest pinned endpoint price: an
 	// upper-bound estimate, not a bill.
@@ -156,7 +156,7 @@ func (s Scope) CredentialReferenceIdentity() string {
 // key names the scope's limit file: a digest of the provider ID and the
 // credential reference identity.
 func (s Scope) key() string {
-	sum := sha256.Sum256([]byte("open-trestle/spending-scope/v1/" + s.ProviderID + "/" + s.CredentialReferenceIdentity()))
+	sum := sha256.Sum256([]byte("da-yu/spending-scope/v1/" + s.ProviderID + "/" + s.CredentialReferenceIdentity()))
 	return hex.EncodeToString(sum[:])
 }
 

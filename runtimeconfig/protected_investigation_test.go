@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/fileauthority"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/internal/fileauthority"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 func TestProtectedInvestigationPolicyBindsStableImmutableValue(t *testing.T) {

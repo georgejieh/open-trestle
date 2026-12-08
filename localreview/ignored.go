@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/diagnostics"
-	"github.com/georgejieh/open-trestle/internal/reviewapp"
+	"github.com/georgejieh/da-yu/diagnostics"
+	"github.com/georgejieh/da-yu/internal/reviewapp"
 )
 
 // IgnoredFinding is a distinct finding of the review that matches a finding
@@ -135,7 +135,7 @@ func UnlistedIgnoredNote(count int) string {
 	if count <= MaxListedIgnored {
 		return ""
 	}
-	return fmt.Sprintf("%d more ignored findings are not listed; trestle findings lists them all", count-MaxListedIgnored)
+	return fmt.Sprintf("%d more ignored findings are not listed; yu findings lists them all", count-MaxListedIgnored)
 }
 
 // ResemblesNote says that a finding is close to a finding you ignored but

@@ -4,24 +4,23 @@
 // and, on Linux only, a screenshot that matches its baseline.
 //
 // Screenshots differ between operating systems, so the baselines are made on
-// Linux, the CI runner, and only when OPEN_TRESTLE_VISUAL=1. To make or
+// Linux, the CI runner, and only when DA_YU_VISUAL=1. To make or
 // update them, on a Linux machine with Chromium installed:
 //
 //   cd ui
 //   npx playwright install --with-deps chromium
-//   OPEN_TRESTLE_VISUAL=1 npm run e2e -- --update-snapshots
+//   DA_YU_VISUAL=1 npm run e2e -- --update-snapshots
 //   git add e2e/screens.spec.ts-snapshots
 //
 // Then commit the PNG files. With the baselines committed, CI can turn the
-// screenshot test on by setting OPEN_TRESTLE_VISUAL=1.
+// screenshot test on by setting DA_YU_VISUAL=1.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { openScreen, screens } from "./fixtures";
 import { walkFocus } from "./focus";
 import { checkGeometry, checkTouch } from "./geometry";
 
-const visual =
-  process.platform === "linux" && process.env.OPEN_TRESTLE_VISUAL === "1";
+const visual = process.platform === "linux" && process.env.DA_YU_VISUAL === "1";
 
 for (const [name, screen] of Object.entries(screens)) {
   test.describe(name, () => {
@@ -62,10 +61,7 @@ for (const [name, screen] of Object.entries(screens)) {
     });
 
     test("matches its screenshot", async ({ page }) => {
-      test.skip(
-        !visual,
-        "Screenshots run on Linux with OPEN_TRESTLE_VISUAL=1.",
-      );
+      test.skip(!visual, "Screenshots run on Linux with DA_YU_VISUAL=1.");
       await openScreen(page, screen);
       await expect(page).toHaveScreenshot(`${name}.png`, {
         fullPage: true,

@@ -1,40 +1,40 @@
- ◆ Open Trestle  calc                                                                                          fix/divide → main · 1 commit
- ╭─ Setup ───────────────────────────────────────────────╮ ╭─ Recent reviews ─────────────────────────────────────────────────────────────╮
- │   Models    finder model-a · checker model-b          │ │ No review yet. Press r to review this branch.                                │
- │   Runs on   OpenRouter, zero data retention required  │ │                                                                              │
- │             on every request                          │ │                                                                              │
- │ ✗ Key       OPEN_TRESTLE_PROVIDER_OPENROUTER (not     │ │                                                                              │
- │             set)                                      │ │                                                                              │
- │   → trestle keys set OPEN_TRESTLE_PROVIDER_OPENROUTER │ │                                                                              │
- │                                                       │ │                                                                              │
- │                                                       │ │                                                                              │
- │                                                       │ │                                                                              │
- │                                                       │ │                                                                              │
- │                                                       │ │                                                                              │
- │                                                       │ │                                                                              │
- │                                                       │ │                                                                              │
- │                                                       │ │                                                                              │
- │                                                       │ │                                                                              │
- │                                                       │ │                                                                              │
- │                                                       │ │                                 ▄██████████▄                                 │
- │                                                       │ │                                  ▀▀      ▀▀                                  │
- │                                                       │ │                                  ▄██    ██▄                                  │
- │                                                       │ │                                 ▄██▀    ▀██▄                                 │
- │                                                       │ │                                                                              │
- │                                                       │ │                                                                              │
- │                                                       │ │                                                                              │
- │                                                       │ │                                                                              │
- │                                                       │ │                                                                              │
- │                                                       │ │                                                                              │
- │                                                       │ │                                                                              │
- │                                                       │ │                                                                              │
- │                                                       │ │                                                                              │
- │                                                       │ │                                                                              │
- │                                                       │ │                                                                              │
- │                                                       │ │                                                                              │
- │                                                       │ │                                                                              │
- │                                                       │ │                                                                              │
- │                                                       │ │                                                                              │
- │                                                       │ │                                                                              │
- ╰───────────────────────────────────────────────────────╯ ╰──────────────────────────────────────────────────────────────────────────────╯
+ ◆ Da Yu  calc                                                                                                 fix/divide → main · 1 commit
+ ╭─ Setup ─────────────────────────────────────────────╮ ╭─ Recent reviews ───────────────────────────────────────────────────────────────╮
+ │   Models    finder model-a · checker model-b        │ │ No review yet. Press r to review this branch.                                  │
+ │   Runs on   OpenRouter, zero data retention         │ │                                                                                │
+ │             required on every request               │ │                                                                                │
+ │ ✗ Key       DA_YU_PROVIDER_OPENROUTER (not set)     │ │                                                                                │
+ │   → yu keys set DA_YU_PROVIDER_OPENROUTER           │ │                                                                                │
+ │                                                     │ │                                                                                │
+ │                                                     │ │                                                                                │
+ │                                                     │ │                                                                                │
+ │                                                     │ │                                                                                │
+ │                                                     │ │                                                                                │
+ │                                                     │ │                                                                                │
+ │                                                     │ │                                                                                │
+ │                                                     │ │                                                                                │
+ │                                                     │ │                                                                                │
+ │                                                     │ │                                                                                │
+ │                                                     │ │                                                                                │
+ │                                                     │ │                                  ▄██████████▄                                  │
+ │                                                     │ │                                   ▀▀      ▀▀                                   │
+ │                                                     │ │                                   ▄██    ██▄                                   │
+ │                                                     │ │                                  ▄██▀    ▀██▄                                  │
+ │                                                     │ │                                                                                │
+ │                                                     │ │                                                                                │
+ │                                                     │ │                                                                                │
+ │                                                     │ │                                                                                │
+ │                                                     │ │                                                                                │
+ │                                                     │ │                                                                                │
+ │                                                     │ │                                                                                │
+ │                                                     │ │                                                                                │
+ │                                                     │ │                                                                                │
+ │                                                     │ │                                                                                │
+ │                                                     │ │                                                                                │
+ │                                                     │ │                                                                                │
+ │                                                     │ │                                                                                │
+ │                                                     │ │                                                                                │
+ │                                                     │ │                                                                                │
+ │                                                     │ │                                                                                │
+ ╰─────────────────────────────────────────────────────╯ ╰────────────────────────────────────────────────────────────────────────────────╯
  r review  f findings  s setup  d doctor  / commands  ? help  q quit

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // entryCellProblems lists the cells of an entry point table that are

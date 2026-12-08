@@ -6,11 +6,11 @@ import (
 	"path"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	changehandler "github.com/georgejieh/open-trestle/handlers/change"
-	"github.com/georgejieh/open-trestle/handlers/source"
-	"github.com/georgejieh/open-trestle/semanticimpact"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	changehandler "github.com/georgejieh/da-yu/handlers/change"
+	"github.com/georgejieh/da-yu/handlers/source"
+	"github.com/georgejieh/da-yu/semanticimpact"
 )
 
 const (

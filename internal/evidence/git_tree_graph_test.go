@@ -481,7 +481,7 @@ func TestGitTreeGraphIdentityPreimage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("VerifyGitTreeGraph() error = %v", err)
 	}
-	preimage := fmt.Sprintf(`{"contract":"open-trestle/git-tree-graph","schema_version":1,"git_commit_identity":"%s","root_tree_identity":"%s","root_tree_verification_identity":"%s","algorithm":"sha1","entry_count":1,"unique_tree_object_count":1,"unique_blob_object_count":1,"total_object_bytes":%d,"traversal_digest":"%s"}`, fixture.commit.Identity(), fixture.rootTree.Identity(), fixture.rootVerification.Identity(), len(rootContent)+len(blob), graph.TraversalDigest())
+	preimage := fmt.Sprintf(`{"contract":"da-yu/git-tree-graph","schema_version":1,"git_commit_identity":"%s","root_tree_identity":"%s","root_tree_verification_identity":"%s","algorithm":"sha1","entry_count":1,"unique_tree_object_count":1,"unique_blob_object_count":1,"total_object_bytes":%d,"traversal_digest":"%s"}`, fixture.commit.Identity(), fixture.rootTree.Identity(), fixture.rootVerification.Identity(), len(rootContent)+len(blob), graph.TraversalDigest())
 	digest := sha256.Sum256([]byte(preimage))
 	if graph.Identity() != hex.EncodeToString(digest[:]) {
 		t.Fatalf("Identity() = %q, want SHA-256 of %s", graph.Identity(), preimage)

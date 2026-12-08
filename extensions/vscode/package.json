@@ -1,10 +1,10 @@
 {
-  "name": "open-trestle",
-  "displayName": "Open Trestle",
-  "description": "Review the current branch with Open Trestle and show the findings in the Problems panel.",
+  "name": "da-yu",
+  "displayName": "Da Yu",
+  "description": "Review the current branch with Da Yu and show the findings in the Problems panel.",
   "version": "0.1.0",
   "private": true,
-  "publisher": "open-trestle",
+  "publisher": "da-yu",
   "license": "Apache-2.0",
   "engines": {
     "vscode": "^1.95.0",
@@ -22,41 +22,41 @@
   ],
   "main": "./dist/extension.js",
   "activationEvents": [
-    "onCommand:openTrestle.reviewBranch",
-    "onCommand:openTrestle.clearFindings",
-    "onCommand:openTrestle.setUp",
-    "onCommand:openTrestle.checkSetup"
+    "onCommand:daYu.reviewBranch",
+    "onCommand:daYu.clearFindings",
+    "onCommand:daYu.setUp",
+    "onCommand:daYu.checkSetup"
   ],
   "contributes": {
     "commands": [
       {
-        "command": "openTrestle.reviewBranch",
+        "command": "daYu.reviewBranch",
         "title": "Review Current Branch",
-        "category": "Open Trestle"
+        "category": "Da Yu"
       },
       {
-        "command": "openTrestle.clearFindings",
+        "command": "daYu.clearFindings",
         "title": "Clear Findings",
-        "category": "Open Trestle"
+        "category": "Da Yu"
       },
       {
-        "command": "openTrestle.setUp",
+        "command": "daYu.setUp",
         "title": "Set Up Repository",
-        "category": "Open Trestle"
+        "category": "Da Yu"
       },
       {
-        "command": "openTrestle.checkSetup",
+        "command": "daYu.checkSetup",
         "title": "Check Setup",
-        "category": "Open Trestle"
+        "category": "Da Yu"
       }
     ],
     "configuration": {
-      "title": "Open Trestle",
+      "title": "Da Yu",
       "properties": {
-        "openTrestle.executable": {
+        "daYu.executable": {
           "type": "string",
-          "default": "trestle",
-          "description": "The trestle command name on PATH, or its absolute path.",
+          "default": "yu",
+          "description": "The yu command name on PATH, or its absolute path.",
           "scope": "machine"
         }
       }
@@ -66,7 +66,7 @@
     "build": "npm run check && node esbuild.mjs",
     "check": "tsc --noEmit --pretty false",
     "test": "vitest run",
-    "package": "vsce package --no-dependencies --out dist/open-trestle.raw.vsix && node scripts/normalize-vsix.mjs",
+    "package": "vsce package --no-dependencies --out dist/da-yu.raw.vsix && node scripts/normalize-vsix.mjs",
     "format": "prettier --write \"src/**/*.ts\" \"*.{json,js,mjs,md}\" \"scripts/*.mjs\"",
     "format:check": "prettier --check \"src/**/*.ts\" \"*.{json,js,mjs,md}\" \"scripts/*.mjs\"",
     "vscode:prepublish": "npm run build",
@@ -82,12 +82,12 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/georgejieh/open-trestle"
+    "url": "https://github.com/georgejieh/da-yu"
   },
   "bugs": {
-    "url": "https://github.com/georgejieh/open-trestle/issues"
+    "url": "https://github.com/georgejieh/da-yu/issues"
   },
-  "homepage": "https://github.com/georgejieh/open-trestle",
+  "homepage": "https://github.com/georgejieh/da-yu",
   "devDependencies": {
     "@types/node": "26.4.1",
     "@types/vscode": "1.95.0",

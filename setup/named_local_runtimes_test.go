@@ -15,23 +15,23 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/memory"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/runtimecatalog"
-	"github.com/georgejieh/open-trestle/runtimeconfig"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/memory"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/runtimecatalog"
+	"github.com/georgejieh/da-yu/runtimeconfig"
 )
 
 var namedLocalRuntimes = []struct {
 	name, generation, verification, endpoint string
 }{
-	{"llama-cpp", "trestle-generation", "trestle-verification", "http://127.0.0.1:8080/v1"},
+	{"llama-cpp", "yu-generation", "yu-verification", "http://127.0.0.1:8080/v1"},
 	{"ollama-local", "qwen3:8b", "gemma3:4b", "http://127.0.0.1:11434/v1"},
-	{"vllm", "trestle-generation", "trestle-verification", "http://127.0.0.1:8000/v1"},
-	{"lm-studio", "trestle-generation", "trestle-verification", "http://127.0.0.1:1234/v1"},
+	{"vllm", "yu-generation", "yu-verification", "http://127.0.0.1:8000/v1"},
+	{"lm-studio", "yu-generation", "yu-verification", "http://127.0.0.1:1234/v1"},
 }
 
 func namedLocalDocument(t *testing.T, name, file string) []byte {

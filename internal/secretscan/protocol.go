@@ -12,8 +12,8 @@ import (
 )
 
 const (
-	RequestContract  = "open-trestle/secret-scan-request"
-	ResponseContract = "open-trestle/secret-scan-response"
+	RequestContract  = "da-yu/secret-scan-request"
+	ResponseContract = "da-yu/secret-scan-response"
 
 	ScannerName      = "betterleaks"
 	ScannerVersion   = "v1.8.1"

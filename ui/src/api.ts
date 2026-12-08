@@ -13,10 +13,10 @@ import type {
 // this origin and this tab only, and clears it when the tab is closed. The
 // token is never in a cookie, the address after load or a log.
 let token = "";
-const tokenKey = "open-trestle-token";
+const tokenKey = "da-yu-token";
 const tokenPattern = /^[0-9a-f]{64}$/;
 
-// takeToken reads the token that trestle ui put after "#" in the address and
+// takeToken reads the token that yu ui put after "#" in the address and
 // removes it from the address, or without one reads the token the tab kept.
 // It reports whether a token was found.
 export function takeToken(): boolean {
@@ -103,7 +103,7 @@ async function request<T>(
     data = null;
   }
   if (response.status === 401) {
-    // The tab does not keep a token that trestle ui refuses.
+    // The tab does not keep a token that yu ui refuses.
     keepToken("");
   }
   if (!response.ok) {
@@ -113,11 +113,11 @@ async function request<T>(
       "error" in data &&
       typeof data.error === "string"
         ? data.error
-        : `trestle ui answered with an error (HTTP ${response.status})`;
+        : `yu ui answered with an error (HTTP ${response.status})`;
     throw new ApiError(response.status, message);
   }
   if (data === null) {
-    throw new ApiError(response.status, "trestle ui sent an empty answer");
+    throw new ApiError(response.status, "yu ui sent an empty answer");
   }
   return data as T;
 }

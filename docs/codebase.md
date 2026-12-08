@@ -1,18 +1,18 @@
 # Codebase
 
-`trestle codebase` shows the structure of a commit: its modules and their packages, the imports between them, the imports that cross a boundary their language defines, the generated, vendored and ignored parts of the tree, who owns what, its features (HTTP routes, CLI commands, UI entries and program mains) and its public API. It computes everything from the [repository index](repository-index.md) and a few files of the commit: `CODEOWNERS`, `.trestle/ignore`, each `module-info.java`, each `package.json` and the Razor pages of ASP.NET projects. It reads them from the Git object store, never from the working tree, and runs nothing.
+`yu codebase` shows the structure of a commit: its modules and their packages, the imports between them, the imports that cross a boundary their language defines, the generated, vendored and ignored parts of the tree, who owns what, its features (HTTP routes, CLI commands, UI entries and program mains) and its public API. It computes everything from the [repository index](repository-index.md) and a few files of the commit: `CODEOWNERS`, `.da-yu/ignore`, each `module-info.java`, each `package.json` and the Razor pages of ASP.NET projects. It reads them from the Git object store, never from the working tree, and runs nothing.
 
 ## The command
 
 ```text
-trestle codebase [--commit REF] [--format text|json] [--directory PATH]
+yu codebase [--commit REF] [--format text|json] [--directory PATH]
 ```
 
-- `--commit REF`: the commit to describe, `HEAD` by default. When the index has no snapshot of it, the command builds one first, as `trestle index build` does.
+- `--commit REF`: the commit to describe, `HEAD` by default. When the index has no snapshot of it, the command builds one first, as `yu index build` does.
 - `--format text|json`: text by default. Text wraps at 60 columns and has color only on a terminal.
-- `--directory PATH`: the setup folder whose index to use, as for `trestle index`.
+- `--directory PATH`: the setup folder whose index to use, as for `yu index`.
 
-Exit codes are those of `trestle index` (see [exit codes](exit-codes.md)).
+Exit codes are those of `yu index` (see [exit codes](exit-codes.md)).
 
 ## What it shows
 
@@ -62,7 +62,7 @@ Owners. The map reads the first `CODEOWNERS` file of `.github/CODEOWNERS`, `CODE
 
 ## The ignore file
 
-`.trestle/ignore` at the root of the commit removes paths from the map. Ignored files belong to no module, take part in no import, and appear only as ignored areas. Only the file in the commit being described is read, never one in the working tree. It does not change what a review reviews.
+`.da-yu/ignore` at the root of the commit removes paths from the map. Ignored files belong to no module, take part in no import, and appear only as ignored areas. Only the file in the commit being described is read, never one in the working tree. It does not change what a review reviews.
 
 It uses gitignore syntax. This subset is supported, and `CODEOWNERS` patterns use the same subset without `!`:
 
@@ -82,7 +82,7 @@ A line with more than 64 segments, more than two `**` segments or a malformed cl
 
 | Field | Meaning |
 | --- | --- |
-| `contract` | `open-trestle/codebase`. |
+| `contract` | `da-yu/codebase`. |
 | `schema_version` | `1`. |
 | `commit` | The commit described. |
 | `complete` | `false` when the index or a limit left something out. |
@@ -102,7 +102,7 @@ Every path, pattern, owner name and module or package name comes from the reposi
 
 ## Changes of direction
 
-`trestle index query boundaries --base REF` prints, as JSON, the breaches of `--commit` and each edge between modules that `--commit` has and `--base` lacks when it either reverses an edge of the base (`reversed`) or puts its modules in a cycle they did not share in the base (`closes_cycle`, with the cycle). Each change carries the edge with its first import. `complete` and `incomplete` cover both maps.
+`yu index query boundaries --base REF` prints, as JSON, the breaches of `--commit` and each edge between modules that `--commit` has and `--base` lacks when it either reverses an edge of the base (`reversed`) or puts its modules in a cycle they did not share in the base (`closes_cycle`, with the cycle). Each change carries the edge with its first import. `complete` and `incomplete` cover both maps.
 
 ## In reviews
 
@@ -127,7 +127,7 @@ IDs, levels, counts, rules, kinds, frameworks and methods are host facts. Roots,
 | CODEOWNERS rules | 2,000 | `owner_rule_limit` |
 | Ignore file rules | 1,000 | `ignore_rule_limit` |
 | Checks of a path against a rule | 20,000,000 | `pattern_work_limit` |
-| Size of `CODEOWNERS` and of `.trestle/ignore` | 256 KiB | `owners_file_not_read`, `ignore_file_not_read` |
+| Size of `CODEOWNERS` and of `.da-yu/ignore` | 256 KiB | `owners_file_not_read`, `ignore_file_not_read` |
 | Breaches | 1,000 | `breach_limit` |
 | `module-info.java` files read, and the size of each | 1,000 and 256 KiB | `module_info_not_read` |
 | Features | 5,000 | `feature_limit` |

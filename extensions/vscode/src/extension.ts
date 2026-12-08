@@ -27,19 +27,19 @@ function target():
     (active && vscode.workspace.getWorkspaceFolder(active)) ??
     vscode.workspace.workspaceFolders?.[0];
   const executable = vscode.workspace
-    .getConfiguration("openTrestle")
-    .get<string>("executable", "trestle");
+    .getConfiguration("daYu")
+    .get<string>("executable", "yu");
   if (!vscode.workspace.isTrusted)
     void vscode.window.showErrorMessage(
-      "Trust this workspace before using Open Trestle.",
+      "Trust this workspace before using Da Yu.",
     );
   else if (!folder || folder.uri.scheme !== "file")
     void vscode.window.showErrorMessage(
-      "Open a local folder of a Git repository to use Open Trestle.",
+      "Open a local folder of a Git repository to use Da Yu.",
     );
   else if (!validExecutable(executable))
     void vscode.window.showErrorMessage(
-      "Set openTrestle.executable to the trestle command name or its absolute path.",
+      "Set daYu.executable to the yu command name or its absolute path.",
     );
   else return { folder, executable };
   return undefined;
@@ -69,7 +69,7 @@ function publish(root: string, list: Finding[]) {
       item.message,
       severity[item.level],
     );
-    diagnostic.source = "open-trestle";
+    diagnostic.source = "da-yu";
     diagnostic.code = item.ruleId;
     files.set(item.path, [...(files.get(item.path) ?? []), diagnostic]);
   }
@@ -85,11 +85,11 @@ function finish(root: string, executable: string, result: RunResult) {
   const last =
     result.stderrTail.filter((item) => !item.startsWith("  -> ")).at(-1) ?? "";
   output?.appendLine(
-    `trestle review ended with exit code ${result.code ?? "none"}.`,
+    `yu review ended with exit code ${result.code ?? "none"}.`,
   );
   if (result.error?.code === "ENOENT")
     return void vscode.window.showErrorMessage(
-      `Open Trestle could not start "${executable}". Install trestle, or set openTrestle.executable to its absolute path.`,
+      `Da Yu could not start "${executable}". Install yu, or set daYu.executable to its absolute path.`,
     );
   if (result.overflow)
     return void offer(
@@ -102,7 +102,7 @@ function finish(root: string, executable: string, result: RunResult) {
     result.stderrTail.some((item) => item.includes("stop-on-stdin-close"))
   )
     return void vscode.window.showErrorMessage(
-      "This trestle is too old to review from the editor. Update trestle and try again.",
+      "This yu is too old to review from the editor. Update yu and try again.",
     );
   if (result.stdout.trim() === "") {
     if (result.canceled)
@@ -127,7 +127,7 @@ function finish(root: string, executable: string, result: RunResult) {
 async function reviewBranch() {
   if (busy) {
     void vscode.window.showInformationMessage(
-      "An Open Trestle review is already running.",
+      "A Da Yu review is already running.",
     );
     return;
   }
@@ -147,7 +147,7 @@ async function reviewBranch() {
     await vscode.window.withProgress(
       {
         location: vscode.ProgressLocation.Notification,
-        title: "Open Trestle review",
+        title: "Da Yu review",
         cancellable: true,
       },
       async (progress, token) => {
@@ -179,7 +179,7 @@ function inTerminal(name: string, args: string[]) {
   const command = shellCommand(vscode.env.shell, chosen.executable, args);
   if (!command) {
     void vscode.window.showErrorMessage(
-      `Open Trestle cannot quote ${chosen.executable} for ${vscode.env.shell}.`,
+      `Da Yu cannot quote ${chosen.executable} for ${vscode.env.shell}.`,
     );
     return;
   }
@@ -192,14 +192,14 @@ function inTerminal(name: string, args: string[]) {
   terminal.show();
   terminal.sendText(command);
 }
-const setUp = () => inTerminal("Open Trestle setup", ["init"]);
-// checkSetup runs trestle doctor and shows its report in the output
+const setUp = () => inTerminal("Da Yu setup", ["init"]);
+// checkSetup runs yu doctor and shows its report in the output
 // channel, which stays after the command exits.
 async function checkSetup() {
   const chosen = target();
   if (!chosen) return;
   output?.show(true);
-  output?.appendLine("trestle doctor");
+  output?.appendLine("yu doctor");
   const result = await startRun({
     command: chosen.executable,
     args: ["doctor"],
@@ -211,21 +211,21 @@ async function checkSetup() {
     output?.appendLine(line);
   if (result.error)
     void vscode.window.showErrorMessage(
-      `trestle could not be started: ${result.error.message}`,
+      `yu could not be started: ${result.error.message}`,
     );
 }
 export function activate(context: vscode.ExtensionContext) {
-  output = vscode.window.createOutputChannel("Open Trestle");
-  findings = vscode.languages.createDiagnosticCollection("open-trestle");
+  output = vscode.window.createOutputChannel("Da Yu");
+  findings = vscode.languages.createDiagnosticCollection("da-yu");
   context.subscriptions.push(
     output,
     findings,
-    vscode.commands.registerCommand("openTrestle.reviewBranch", reviewBranch),
-    vscode.commands.registerCommand("openTrestle.clearFindings", () =>
+    vscode.commands.registerCommand("daYu.reviewBranch", reviewBranch),
+    vscode.commands.registerCommand("daYu.clearFindings", () =>
       findings?.clear(),
     ),
-    vscode.commands.registerCommand("openTrestle.setUp", setUp),
-    vscode.commands.registerCommand("openTrestle.checkSetup", checkSetup),
+    vscode.commands.registerCommand("daYu.setUp", setUp),
+    vscode.commands.registerCommand("daYu.checkSetup", checkSetup),
   );
 }
 export function deactivate() {

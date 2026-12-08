@@ -520,7 +520,7 @@ func (d Dispatcher) Analyze(ctx context.Context, source Source) (FileAnalysis, e
 			return a.Analyze(ctx, source)
 		}
 	}
-	return WholeFileGap(source, "open-trestle/syntax/none", GapUnsupportedLanguage, ""), nil
+	return WholeFileGap(source, "da-yu/syntax/none", GapUnsupportedLanguage, ""), nil
 }
 
 // WholeFileGap returns an analysis with no records and one whole-file gap.

@@ -86,7 +86,7 @@ func TestProfileCodecWritesVersion2WithoutReferences(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if profile.GraphSchema() != "open-trestle/semantic-impact/go-ast-graph/v2" || !bytes.Contains(encoded, []byte(`"schema_version":2`)) || bytes.Contains(encoded, []byte(`"references"`)) {
+	if profile.GraphSchema() != "da-yu/semantic-impact/go-ast-graph/v2" || !bytes.Contains(encoded, []byte(`"schema_version":2`)) || bytes.Contains(encoded, []byte(`"references"`)) {
 		t.Fatalf("encoded = %s", encoded)
 	}
 	withReferences := bytes.Replace(encoded, []byte(`"gaps":`), []byte(`"references":[],"gaps":`), 1)

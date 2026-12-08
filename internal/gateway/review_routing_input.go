@@ -8,9 +8,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/policy"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/policy"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 var (
@@ -121,7 +121,7 @@ func deriveReviewRoutingInputIdentity(input ReviewRoutingInput) string {
 		AllowedProviderZones  []string `json:"allowed_provider_zones"`
 		ContentLoggingAllowed bool     `json:"content_logging_allowed"`
 	}{
-		Contract: "open-trestle/review-routing-input", Version: 1,
+		Contract: "da-yu/review-routing-input", Version: 1,
 		ReviewScopeIdentity: input.reviewScopeIdentity, RequestIdentity: input.requestIdentity,
 		MinimumContextTokens:  input.modelRequirements.MinContextTokens(),
 		MinimumOutputTokens:   input.modelRequirements.MinOutputTokens(),

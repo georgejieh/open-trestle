@@ -14,24 +14,24 @@ import (
 // nothing to a model.
 var expectedHelperSHA256 string
 
-// helperName is the helper's file name. It lives in libexec/open-trestle
+// helperName is the helper's file name. It lives in libexec/da-yu
 // next to the folder that holds the running program.
-const helperName = "open-trestle-scan-helper"
+const helperName = "da-yu-scan-helper"
 
 // Installation refusals. They carry no path or content.
 var (
-	ErrHelperNotPinned            = errors.New("this build pins no secret scan helper; build trestle with its helper by python3 tools/package_secret_scanner.py --development DIR")
-	ErrHelperNotInstalled         = errors.New("the secret scan helper is missing from libexec/open-trestle next to this program's folder, or does not match the SHA-256 this program pins")
+	ErrHelperNotPinned            = errors.New("this build pins no secret scan helper; build yu with its helper by python3 tools/package_secret_scanner.py --development DIR")
+	ErrHelperNotInstalled         = errors.New("the secret scan helper is missing from libexec/da-yu next to this program's folder, or does not match the SHA-256 this program pins")
 	ErrCacheUnavailable           = errors.New("the secret scan cache folder cannot be found; set XDG_CACHE_HOME, or HOME (USERPROFILE on Windows)")
 	ErrScannerUnsupportedPlatform = errors.New("the secret scan helper does not run on this system")
 )
 
 // InstalledConfig returns the session configuration of this program: the
-// helper at ../libexec/open-trestle/open-trestle-scan-helper (.exe on
+// helper at ../libexec/da-yu/da-yu-scan-helper (.exe on
 // Windows) from the folder of the running executable, the SHA-256 this build
 // pins, and the current user's cache folder,
-// $XDG_CACHE_HOME/open-trestle/scan-cache when XDG_CACHE_HOME is absolute,
-// otherwise ~/.cache/open-trestle/scan-cache, with the home folder from HOME
+// $XDG_CACHE_HOME/da-yu/scan-cache when XDG_CACHE_HOME is absolute,
+// otherwise ~/.cache/da-yu/scan-cache, with the home folder from HOME
 // (USERPROFILE on Windows). getenv reads the environment.
 func InstalledConfig(getenv func(string) string) (SessionConfig, error) {
 	return installedConfig(expectedHelperSHA256, os.Executable, getenv)
@@ -66,12 +66,12 @@ func installedHelperPath(digest string, executable func() (string, error)) (stri
 	if runtime.GOOS == "windows" {
 		name += ".exe"
 	}
-	return filepath.Join(filepath.Dir(filepath.Dir(program)), "libexec", "open-trestle", name), nil
+	return filepath.Join(filepath.Dir(filepath.Dir(program)), "libexec", "da-yu", name), nil
 }
 
 func cacheDirectory(getenv func(string) string) (string, error) {
 	if cache := getenv("XDG_CACHE_HOME"); cache != "" && filepath.IsAbs(cache) {
-		return filepath.Join(filepath.Clean(cache), "open-trestle", "scan-cache"), nil
+		return filepath.Join(filepath.Clean(cache), "da-yu", "scan-cache"), nil
 	}
 	home := "HOME"
 	if runtime.GOOS == "windows" {
@@ -81,7 +81,7 @@ func cacheDirectory(getenv func(string) string) (string, error) {
 	if directory == "" || !filepath.IsAbs(directory) {
 		return "", ErrCacheUnavailable
 	}
-	return filepath.Join(filepath.Clean(directory), ".cache", "open-trestle", "scan-cache"), nil
+	return filepath.Join(filepath.Clean(directory), ".cache", "da-yu", "scan-cache"), nil
 }
 
 // CheckInstalled verifies, without running it, that this build pins a helper

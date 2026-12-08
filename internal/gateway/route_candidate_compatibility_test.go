@@ -3,7 +3,7 @@ package gateway
 import (
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 func newRouteCandidate(t *testing.T, zone provider.ProviderZone, logging provider.ContentLoggingMode, contextTokens, outputTokens uint64, features ...provider.ModelFeature) provider.RouteCandidateDeclaration {

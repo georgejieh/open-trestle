@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:runtime:spending-limit:v1",
-  "title": "Open Trestle spending limit v1",
-  "description": "One API key's local spending limit, stored as a protected 0600 file in the private usage folder. It is keyed by the provider ID and the credential reference identity of the key variable, the identity every setup records for that variable name, so every setup that names the variable shares the limit. The limit is best effort: Open Trestle compares it with its own upper-bound estimate of review spend, not a provider bill, and the provider's own limit is the guarantee. The record holds the variable name, never the key. The native parser additionally requires the canonical encoding, the credential reference identity derived from the name, and alert percentages in strictly ascending order.",
+  "$id": "urn:da-yu:schema:runtime:spending-limit:v1",
+  "title": "Da Yu spending limit v1",
+  "description": "One API key's local spending limit, stored as a protected 0600 file in the private usage folder. It is keyed by the provider ID and the credential reference identity of the key variable, the identity every setup records for that variable name, so every setup that names the variable shares the limit. The limit is best effort: Da Yu compares it with its own upper-bound estimate of review spend, not a provider bill, and the provider's own limit is the guarantee. The record holds the variable name, never the key. The native parser additionally requires the canonical encoding, the credential reference identity derived from the name, and alert percentages in strictly ascending order.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -18,7 +18,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/spending-limit"
+      "const": "da-yu/spending-limit"
     },
     "schema_version": {
       "const": 1
@@ -31,14 +31,14 @@
     },
     "credential_environment": {
       "type": "string",
-      "minLength": 23,
+      "minLength": 16,
       "maxLength": 128,
-      "pattern": "^OPEN_TRESTLE_PROVIDER_[A-Z0-9_]+$",
+      "pattern": "^DA_YU_PROVIDER_[A-Z0-9_]+$",
       "description": "The name of the environment variable that holds the key. The key itself is never stored."
     },
     "credential_reference_identity": {
       "$ref": "#/$defs/digest",
-      "description": "SHA-256 of open-trestle/provider-credential-environment/ followed by the variable name."
+      "description": "SHA-256 of da-yu/provider-credential-environment/ followed by the variable name."
     },
     "period": {
       "enum": [

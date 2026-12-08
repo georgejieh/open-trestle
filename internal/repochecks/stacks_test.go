@@ -11,8 +11,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/checksandbox"
-	"github.com/georgejieh/open-trestle/repoprofile"
+	"github.com/georgejieh/da-yu/internal/checksandbox"
+	"github.com/georgejieh/da-yu/repoprofile"
 )
 
 // The Go, Node, Python and Rust rows give the commands they gave before

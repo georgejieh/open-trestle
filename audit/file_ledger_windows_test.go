@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/ownersonly/ownersonlytest"
+	"github.com/georgejieh/da-yu/internal/ownersonly/ownersonlytest"
 )
 
 func TestFileLedgerCreatesOwnerOnlyRoot(t *testing.T) {

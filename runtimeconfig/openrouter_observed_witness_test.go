@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 // Every value below is a synthetic offline fixture, not an observation of
@@ -17,10 +17,10 @@ import (
 
 func observedWitnessFixture(slugs []string, source string, observed bool) map[string]any {
 	witness := map[string]any{
-		"contract": "open-trestle/openrouter-privacy-witness", "schema_version": 3,
+		"contract": "da-yu/openrouter-privacy-witness", "schema_version": 3,
 		"route":    map[string]any{"zone": "brokered_remote", "provider_id": "openrouter", "adapter_id": "adapter-a", "connection_id": "primary/openrouter", "model_id": "vendor/model", "model_version": "", "effective_selector": "vendor/model"},
 		"endpoint": "https://openrouter.ai/api/v1", "request_profile": "openrouter_zdr_chat_v2", "protocol": "openai_chat_completions", "credential_mode": "bearer",
-		"credential_reference_identity": credentialEnvironmentIdentity("OPEN_TRESTLE_PROVIDER_OPENROUTER"),
+		"credential_reference_identity": credentialEnvironmentIdentity("DA_YU_PROVIDER_OPENROUTER"),
 		"tenant_id":                     "tenant-a", "repository_id": "repository-a", "zero_data_retention": "required_per_request",
 		"provider_slugs": slugs, "provider_slug_source": source, "observation": nil,
 	}
@@ -85,10 +85,10 @@ func observedPolicyDocument(t *testing.T, witness map[string]any) (RouteInventor
 	wire["preferred_route_record_identities"] = []string{}
 	wire["verification_route_record_identity"] = verifierRecord
 	wire["connections"] = []any{
-		map[string]any{"implementation": "openai_chat_completions", "adapter_id": "adapter-a", "endpoint": "https://openrouter.ai/api/v1", "credential_environment": "OPEN_TRESTLE_PROVIDER_OPENROUTER", "request_profile": "openrouter_zdr_chat_v2", "brokered_route_authority": map[string]any{
+		map[string]any{"implementation": "openai_chat_completions", "adapter_id": "adapter-a", "endpoint": "https://openrouter.ai/api/v1", "credential_environment": "DA_YU_PROVIDER_OPENROUTER", "request_profile": "openrouter_zdr_chat_v2", "brokered_route_authority": map[string]any{
 			"route_record_identity": generationRecord, "evidence_manifest_digest": evidenceDigest, "tenant_id": "tenant-a", "repository_id": "repository-a", "provider_slugs": witness["provider_slugs"],
 		}},
-		map[string]any{"implementation": "openai_responses", "adapter_id": "verifier", "endpoint": "https://direct.example/v1", "credential_environment": "OPEN_TRESTLE_PROVIDER_DIRECT"},
+		map[string]any{"implementation": "openai_responses", "adapter_id": "verifier", "endpoint": "https://direct.example/v1", "credential_environment": "DA_YU_PROVIDER_DIRECT"},
 	}
 	return inventory, wire
 }
@@ -158,7 +158,7 @@ func TestRuntimePolicyV8RefusesUnboundOrMixedForms(t *testing.T) {
 				}
 				witness["provider_slugs"], witness["provider_slug_source"], witness["observation"] = many, "operator", nil
 			case "credential mismatch":
-				witness["credential_reference_identity"] = credentialEnvironmentIdentity("OPEN_TRESTLE_PROVIDER_OTHER")
+				witness["credential_reference_identity"] = credentialEnvironmentIdentity("DA_YU_PROVIDER_OTHER")
 			case "api source without observation":
 				witness["observation"] = nil
 			case "api slugs differ from endpoints":

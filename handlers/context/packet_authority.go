@@ -11,14 +11,14 @@ import (
 	"slices"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/internal/changecodec"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/internal/sourceinput"
-	"github.com/georgejieh/open-trestle/internal/sourceoutput"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/internal/changecodec"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/internal/sourceinput"
+	"github.com/georgejieh/da-yu/internal/sourceoutput"
 )
 
 var ErrPacketAuthority = errors.New("packet authority or effect fence unavailable")
@@ -72,7 +72,7 @@ func NewPacketAuthority(store artifact.Store, coordinator *controlplane.Coordina
 }
 
 func PacketAuthorityHandlerIdentity() string {
-	digest := sha256.Sum256([]byte("open-trestle/context-packet-authority-v4"))
+	digest := sha256.Sum256([]byte("da-yu/context-packet-authority-v4"))
 	return hex.EncodeToString(digest[:])
 }
 
@@ -330,7 +330,7 @@ func boundSourceHandlerIdentity(adapter, root string) string {
 		SchemaVersion         int    `json:"schema_version"`
 		SourceAdapterIdentity string `json:"source_adapter_identity"`
 		SourceRootIdentity    string `json:"source_root_identity"`
-	}{"open-trestle/source-acquisition-handler", 2, adapter, root})
+	}{"da-yu/source-acquisition-handler", 2, adapter, root})
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:])
 }

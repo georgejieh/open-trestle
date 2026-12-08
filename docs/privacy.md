@@ -1,24 +1,24 @@
 # Privacy
 
 This page says what leaves your machine, when it leaves, and where it goes. It
-covers the commands that a person runs: `trestle init`, `trestle review`,
-`trestle discuss`, `trestle update` and `trestle keys`. A deployed daemon and its GitHub webhook
+covers the commands that a person runs: `yu init`, `yu review`,
+`yu discuss`, `yu update` and `yu keys`. A deployed daemon and its GitHub webhook
 ingress make further requests, which [operations](operations.md) and the GitHub
 pages linked from the [docs index](README.md#operate) describe.
 
 ## The short version
 
 - Your source goes to a model only when you run a review or discuss one of its
-  findings, and only to the provider your setup names. `trestle init` asks
+  findings, and only to the provider your setup names. `yu init` asks
   before it runs the first review.
 - With a model server on your machine, a review sends your source only to that
   server.
-- Open Trestle scans every model request for secrets twice in the secret scan
+- Da Yu scans every model request for secrets twice in the secret scan
   helper before sending it, to a local server or a remote provider, and masks
   any secret it finds. If the scan cannot complete, the request is refused and
   nothing is sent. The exceptions are investigation requests, which stay on
   your machine, and setup's synthetic local test messages.
-- Open Trestle has no telemetry and no analytics.
+- Da Yu has no telemetry and no analytics.
 - The update check makes one unauthenticated request, at most once a day, and
   sends nothing about you or your repository.
 - API keys go to their provider as a bearer credential and nowhere else.
@@ -35,9 +35,9 @@ reasons and the names of failing tests. When you give a
 [note](local-model-review.md#the-reviewer-note) with `--note` or
 `--note-file`, it is sent to the providers of both models, after the same
 secret scan as the rest of the request. A review sends no API key and no
-environment variable value. Open Trestle reads commits from the repository's
+environment variable value. Da Yu reads commits from the repository's
 stored objects and reads uncommitted changes only for
-[`trestle review --uncommitted` or `--staged`](commands.md#uncommitted-changes).
+[`yu review --uncommitted` or `--staged`](commands.md#uncommitted-changes).
 
 Where the source goes depends on the route that your setup saved:
 
@@ -45,12 +45,12 @@ Where the source goes depends on the route that your setup saved:
 | --- | --- |
 | A model server on this machine (`local`) | Numeric loopback addresses only (`127.0.0.1` or `[::1]`). Proxies are disabled and the connection is confined to the numeric loopback address. |
 | OpenRouter with zero data retention (the default when both models have such endpoints) | OpenRouter, with zero data retention required on every request. |
-| OpenRouter without it (`--without-zdr`) | OpenRouter, with zero data retention not required by Open Trestle. The text output says so on every review: your OpenRouter account settings decide. |
+| OpenRouter without it (`--without-zdr`) | OpenRouter, with zero data retention not required by Da Yu. The text output says so on every review: your OpenRouter account settings decide. |
 | Ollama Cloud, OpenCode Go | The provider's endpoint, over HTTPS. |
 | Ollama Cloud through the Ollama app on this machine (`ollama-signin`) | Your local Ollama relays the request to Ollama Cloud. It is a remote provider. |
 
 What a provider keeps is set by its terms and your account, beyond the
-zero-data-retention requirement that Open Trestle puts in an OpenRouter
+zero-data-retention requirement that Da Yu puts in an OpenRouter
 request. Read your provider's terms.
 
 The result, the setup folder and the usage ledger stay on your machine. The
@@ -58,7 +58,7 @@ ledger holds amounts, not a key, source, prompt or reply.
 
 ## What a discussion turn sends
 
-[`trestle discuss`](local-model-review.md#discussing-a-finding) sends a request
+[`yu discuss`](local-model-review.md#discussing-a-finding) sends a request
 to the provider of the checker model only. The same request can be sent to it
 again, once when the answer was not usable and after a rate limit. It holds the
 checker's instructions and the finding you ask about, and from the two reviewed
@@ -97,7 +97,7 @@ the
 ## Zero data retention
 
 When both OpenRouter models have zero data retention (ZDR) endpoints, setup
-turns it on unless you decline. Open Trestle then sends the requirement on every
+turns it on unless you decline. Da Yu then sends the requirement on every
 request and pins the endpoints that qualify. If you continue without it
 (`--without-zdr`), the result carries the limitation
 `openrouter_zero_data_retention_not_required`, and the text output prints a
@@ -108,17 +108,17 @@ line saying so. See
 
 | When | Request | What it sends |
 | --- | --- | --- |
-| `trestle init`, OpenRouter | One GET of OpenRouter's public model list and one of its zero-data-retention endpoint list | Nothing about you or the repository; no key. |
-| `trestle init` and `trestle keys set`, OpenRouter | One GET `/api/v1/key` to check a new key | The key as a bearer credential. No source. It costs nothing. |
-| `trestle init`, if you give an evidence page | One HTTPS GET of the public page you name, after you confirm. It follows up to two redirects, goes only to public addresses, and is limited to 8 MiB and 20 seconds. | No key, cookie, repository content or query string. Only its SHA-256 is kept. |
-| `trestle init`, Ollama | One GET `/api/tags` to your local Ollama, and with your agreement one fixed test message | Loopback only. |
-| The terminal app and `trestle review`, packaged install | One GET `https://api.github.com/repos/georgejieh/open-trestle/releases?per_page=20`, at most once a day, cached in the state folder | No credential or identifier, and a fixed `User-Agent: open-trestle-update`. GitHub sees your address. Turn it off with `OPEN_TRESTLE_UPDATE_CHECK=off`. |
-| `trestle update` | The same release list, then the build you choose from GitHub's asset hosts | Nothing about you. |
+| `yu init`, OpenRouter | One GET of OpenRouter's public model list and one of its zero-data-retention endpoint list | Nothing about you or the repository; no key. |
+| `yu init` and `yu keys set`, OpenRouter | One GET `/api/v1/key` to check a new key | The key as a bearer credential. No source. It costs nothing. |
+| `yu init`, if you give an evidence page | One HTTPS GET of the public page you name, after you confirm. It follows up to two redirects, goes only to public addresses, and is limited to 8 MiB and 20 seconds. | No key, cookie, repository content or query string. Only its SHA-256 is kept. |
+| `yu init`, Ollama | One GET `/api/tags` to your local Ollama, and with your agreement one fixed test message | Loopback only. |
+| The terminal app and `yu review`, packaged install | One GET `https://api.github.com/repos/georgejieh/da-yu/releases?per_page=20`, at most once a day, cached in the state folder | No credential or identifier, and a fixed `User-Agent: da-yu-update`. GitHub sees your address. Turn it off with `DA_YU_UPDATE_CHECK=off`. |
+| `yu update` | The same release list, then the build you choose from GitHub's asset hosts | Nothing about you. |
 
 On a development install, the update check reads only a local folder and makes
 no request, and it says nothing when it cannot tell. See [updates](updates.md).
 
-The setup of the [web UI](web-ui.md#setup) sends the requests of `trestle init`
+The setup of the [web UI](web-ui.md#setup) sends the requests of `yu init`
 above, and the test message through Ollama only when you press Send the test
 message. When it opens, it looks for model servers on this machine (loopback
 only).
@@ -129,8 +129,8 @@ only).
   with no network and no access to your home folder or keys. See
   [repository checks](repository-checks.md). Building the repository index makes
   no network request either.
-- Open Trestle treats repository text, including files that look like
+- Da Yu treats repository text, including files that look like
   instructions, as data. See the
   [prompt-injection boundary](prompt-injection-boundary.md).
-- Open Trestle does not show or log a key, or put one in a command line, a
+- Da Yu does not show or log a key, or put one in a command line, a
   request body, a result or a setup file. See [API keys](keys.md#what-never-happens).

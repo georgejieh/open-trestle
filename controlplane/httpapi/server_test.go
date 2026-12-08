@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/diagnostics"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/runtimecatalog"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/diagnostics"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/runtimecatalog"
 )
 
 const testAPIToken = "01234567890123456789012345678901"
@@ -84,7 +84,7 @@ func TestServerSubmitsObservesAndCancelsRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	submit := httptest.NewRecorder()
-	server.ServeHTTP(submit, authenticatedRequest(http.MethodPost, "https://trestle.test/api/v1/runs", encodedPlan))
+	server.ServeHTTP(submit, authenticatedRequest(http.MethodPost, "https://yu.test/api/v1/runs", encodedPlan))
 	if submit.Code != http.StatusAccepted {
 		t.Fatalf("submit status=%d body=%s", submit.Code, submit.Body.String())
 	}
@@ -93,12 +93,12 @@ func TestServerSubmitsObservesAndCancelsRun(t *testing.T) {
 		t.Fatalf("submitted=%#v", submitted)
 	}
 	status := httptest.NewRecorder()
-	server.ServeHTTP(status, authenticatedRequest(http.MethodGet, "https://trestle.test/api/v1/tenants/tenant-a/repositories/repo-a/runs/run-a", nil))
+	server.ServeHTTP(status, authenticatedRequest(http.MethodGet, "https://yu.test/api/v1/tenants/tenant-a/repositories/repo-a/runs/run-a", nil))
 	if status.Code != http.StatusOK || decodeAPIReceipt(t, status.Body.Bytes()).Identity() != submitted.Identity() {
 		t.Fatalf("status=%d body=%s", status.Code, status.Body.String())
 	}
 	cancel := httptest.NewRecorder()
-	server.ServeHTTP(cancel, authenticatedRequest(http.MethodPost, "https://trestle.test/api/v1/tenants/tenant-a/repositories/repo-a/runs/run-a/cancel", nil))
+	server.ServeHTTP(cancel, authenticatedRequest(http.MethodPost, "https://yu.test/api/v1/tenants/tenant-a/repositories/repo-a/runs/run-a/cancel", nil))
 	if cancel.Code != http.StatusOK || decodeAPIReceipt(t, cancel.Body.Bytes()).Status() != controlplane.ReviewRunCanceled {
 		t.Fatalf("cancel=%d body=%s", cancel.Code, cancel.Body.String())
 	}
@@ -111,11 +111,11 @@ func TestServerRejectsAuthenticationScopeAndMalformedInput(t *testing.T) {
 		request *http.Request
 		status  int
 		code    string
-	}{{"missing auth", httptest.NewRequest(http.MethodPost, "https://trestle.test/api/v1/runs", bytes.NewReader(encodedPlan)), http.StatusUnauthorized, "unauthenticated"}, {"wrong scheme", func() *http.Request {
-		r := authenticatedRequest(http.MethodPost, "https://trestle.test/api/v1/runs", encodedPlan)
+	}{{"missing auth", httptest.NewRequest(http.MethodPost, "https://yu.test/api/v1/runs", bytes.NewReader(encodedPlan)), http.StatusUnauthorized, "unauthenticated"}, {"wrong scheme", func() *http.Request {
+		r := authenticatedRequest(http.MethodPost, "https://yu.test/api/v1/runs", encodedPlan)
 		r.Header.Set("Authorization", "Basic "+testAPIToken)
 		return r
-	}(), http.StatusUnauthorized, "unauthenticated"}, {"cross tenant", authenticatedRequest(http.MethodGet, "https://trestle.test/api/v1/tenants/tenant-b/repositories/repo-a/runs/run-a", nil), http.StatusForbidden, "forbidden"}, {"cross repository", authenticatedRequest(http.MethodGet, "https://trestle.test/api/v1/tenants/tenant-a/repositories/repo-b/runs/run-a", nil), http.StatusForbidden, "forbidden"}, {"unknown plan field", authenticatedRequest(http.MethodPost, "https://trestle.test/api/v1/runs", append(encodedPlan[:len(encodedPlan)-1], []byte(`,"extra":true}`)...)), http.StatusBadRequest, "invalid_request"}, {"query parameter", authenticatedRequest(http.MethodGet, "https://trestle.test/api/v1/tenants/tenant-a/repositories/repo-a/runs/run-a?token=secret", nil), http.StatusBadRequest, "invalid_request"}, {"cancel body", authenticatedRequest(http.MethodPost, "https://trestle.test/api/v1/tenants/tenant-a/repositories/repo-a/runs/run-a/cancel", []byte(`{}`)), http.StatusBadRequest, "invalid_request"}}
+	}(), http.StatusUnauthorized, "unauthenticated"}, {"cross tenant", authenticatedRequest(http.MethodGet, "https://yu.test/api/v1/tenants/tenant-b/repositories/repo-a/runs/run-a", nil), http.StatusForbidden, "forbidden"}, {"cross repository", authenticatedRequest(http.MethodGet, "https://yu.test/api/v1/tenants/tenant-a/repositories/repo-b/runs/run-a", nil), http.StatusForbidden, "forbidden"}, {"unknown plan field", authenticatedRequest(http.MethodPost, "https://yu.test/api/v1/runs", append(encodedPlan[:len(encodedPlan)-1], []byte(`,"extra":true}`)...)), http.StatusBadRequest, "invalid_request"}, {"query parameter", authenticatedRequest(http.MethodGet, "https://yu.test/api/v1/tenants/tenant-a/repositories/repo-a/runs/run-a?token=secret", nil), http.StatusBadRequest, "invalid_request"}, {"cancel body", authenticatedRequest(http.MethodPost, "https://yu.test/api/v1/tenants/tenant-a/repositories/repo-a/runs/run-a/cancel", []byte(`{}`)), http.StatusBadRequest, "invalid_request"}}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			response := httptest.NewRecorder()
@@ -140,11 +140,11 @@ func TestServerBoundsBodiesAndMethods(t *testing.T) {
 		name    string
 		request *http.Request
 		status  int
-	}{{"oversized", authenticatedRequest(http.MethodPost, "https://trestle.test/api/v1/runs", oversized), http.StatusRequestEntityTooLarge}, {"media type", func() *http.Request {
-		r := authenticatedRequest(http.MethodPost, "https://trestle.test/api/v1/runs", []byte("{}"))
+	}{{"oversized", authenticatedRequest(http.MethodPost, "https://yu.test/api/v1/runs", oversized), http.StatusRequestEntityTooLarge}, {"media type", func() *http.Request {
+		r := authenticatedRequest(http.MethodPost, "https://yu.test/api/v1/runs", []byte("{}"))
 		r.Header.Set("Content-Type", "text/plain")
 		return r
-	}(), http.StatusUnsupportedMediaType}, {"method", authenticatedRequest(http.MethodDelete, "https://trestle.test/api/v1/runs", nil), http.StatusMethodNotAllowed}, {"unknown", authenticatedRequest(http.MethodGet, "https://trestle.test/api/v1/unknown", nil), http.StatusNotFound}}
+	}(), http.StatusUnsupportedMediaType}, {"method", authenticatedRequest(http.MethodDelete, "https://yu.test/api/v1/runs", nil), http.StatusMethodNotAllowed}, {"unknown", authenticatedRequest(http.MethodGet, "https://yu.test/api/v1/unknown", nil), http.StatusNotFound}}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			response := httptest.NewRecorder()
@@ -173,7 +173,7 @@ func decodeAPIReceipt(t *testing.T, body []byte) controlplane.ReviewRunReceipt {
 	if err := json.Unmarshal(body, &response); err != nil {
 		t.Fatal(err)
 	}
-	if response.Contract != "open-trestle/api-response" || response.SchemaVersion != 1 || response.RequestID == "" || response.Error != nil {
+	if response.Contract != "da-yu/api-response" || response.SchemaVersion != 1 || response.RequestID == "" || response.Error != nil {
 		t.Fatalf("response=%#v", response)
 	}
 	receipt, err := controlplane.ParseReviewRunReceipt(response.Run)
@@ -223,7 +223,7 @@ func TestServerRateLimitsAuthenticatedPrincipal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	target := "https://trestle.test/api/v1/tenants/tenant-a/repositories/repo-a/runs/missing"
+	target := "https://yu.test/api/v1/tenants/tenant-a/repositories/repo-a/runs/missing"
 	first := httptest.NewRecorder()
 	server.ServeHTTP(first, authenticatedRequest(http.MethodGet, target, nil))
 	if first.Code != http.StatusNotFound {
@@ -251,12 +251,12 @@ func TestServerClaimsRenewsAndCompletesWorkerTask(t *testing.T) {
 	plan := apiPlan(t)
 	encodedPlan, _ := controlplane.EncodeReviewRunPlan(plan)
 	submit := httptest.NewRecorder()
-	server.ServeHTTP(submit, authenticatedRequest(http.MethodPost, "https://trestle.test/api/v1/runs", encodedPlan))
+	server.ServeHTTP(submit, authenticatedRequest(http.MethodPost, "https://yu.test/api/v1/runs", encodedPlan))
 	if submit.Code != http.StatusAccepted {
 		t.Fatalf("submit=%d %s", submit.Code, submit.Body.String())
 	}
-	claimBody, _ := json.Marshal(taskClaimRequestRecord{Contract: "open-trestle/task-claim-request", SchemaVersion: 1, HandlerIdentity: strings.Repeat("d", 64)})
-	taskURL := "https://trestle.test/api/v1/tenants/tenant-a/repositories/repo-a/runs/run-a/tasks/source"
+	claimBody, _ := json.Marshal(taskClaimRequestRecord{Contract: "da-yu/task-claim-request", SchemaVersion: 1, HandlerIdentity: strings.Repeat("d", 64)})
+	taskURL := "https://yu.test/api/v1/tenants/tenant-a/repositories/repo-a/runs/run-a/tasks/source"
 	claim := httptest.NewRecorder()
 	server.ServeHTTP(claim, authenticatedRequest(http.MethodPost, taskURL+"/claim", claimBody))
 	lease := decodeAPILease(t, claim)
@@ -279,7 +279,7 @@ func TestServerClaimsRenewsAndCompletesWorkerTask(t *testing.T) {
 	completion, _ := controlplane.NewTaskSuccess(strings.Repeat("e", 64))
 	encodedCompletion, _ := controlplane.EncodeTaskCompletion(completion)
 	encodedRenewed, _ := controlplane.EncodeTaskLease(renewed)
-	completionBody, _ := json.Marshal(taskCompletionRequestRecord{Contract: "open-trestle/task-completion-request", SchemaVersion: 1, Lease: encodedRenewed, Completion: encodedCompletion})
+	completionBody, _ := json.Marshal(taskCompletionRequestRecord{Contract: "da-yu/task-completion-request", SchemaVersion: 1, Lease: encodedRenewed, Completion: encodedCompletion})
 	clock.at = time.UnixMilli(1002)
 	complete := httptest.NewRecorder()
 	server.ServeHTTP(complete, authenticatedRequest(http.MethodPost, taskURL+"/complete", completionBody))
@@ -292,7 +292,7 @@ func TestServerClaimsRenewsAndCompletesWorkerTask(t *testing.T) {
 	if !found || source.Status() != controlplane.TaskRuntimeSucceeded || !changeFound || change.Status() != controlplane.TaskRuntimeAvailable {
 		t.Fatalf("tasks=(%#v,%#v)", source, change)
 	}
-	staleBody, _ := json.Marshal(taskCompletionRequestRecord{Contract: "open-trestle/task-completion-request", SchemaVersion: 1, Lease: encodedLease, Completion: encodedCompletion})
+	staleBody, _ := json.Marshal(taskCompletionRequestRecord{Contract: "da-yu/task-completion-request", SchemaVersion: 1, Lease: encodedLease, Completion: encodedCompletion})
 	stale := httptest.NewRecorder()
 	server.ServeHTTP(stale, authenticatedRequest(http.MethodPost, taskURL+"/complete", staleBody))
 	if stale.Code != http.StatusOK || strings.Contains(stale.Body.String(), string(encodedLease)) {
@@ -326,7 +326,7 @@ func TestServerReturnsScopedVerifiedDiagnostics(t *testing.T) {
 	coordinator, _ := controlplane.NewCoordinator(controlplane.NewMemoryRunJournal())
 	scope, _ := audit.NewReviewScope("tenant-a", "repo-a", "run-a")
 	omission, _ := diagnostics.NewOmissionSummary(diagnostics.OmissionSelectionLimit, 172)
-	check, _ := diagnostics.NewDeterministicCheck("3f01f93e51003eb3a0deca04719a3957d6e367c97c33bdfea105174d95698092", strings.Repeat("8", 64), strings.Repeat("7", 64), diagnostics.CheckPassed, 1, 2, 1, 2, 0)
+	check, _ := diagnostics.NewDeterministicCheck("ed49f8ad1cfbbf92849964a834151249fcc784992e7391008fabb50cbd405eb0", strings.Repeat("8", 64), strings.Repeat("7", 64), diagnostics.CheckPassed, 1, 2, 1, 2, 0)
 	set, _ := diagnostics.NewSetWithDeterministicChecks(scope, strings.Repeat("d", 64), strings.Repeat("1", 40), strings.Repeat("e", 64), strings.Repeat("f", 64), 2, 1, 1, 173, 1, 172, []diagnostics.OmissionSummary{omission}, []diagnostics.DeterministicCheck{check}, nil)
 	store := diagnostics.NewMemoryStore()
 	_, _ = store.PutDiagnosticSet(context.Background(), set)
@@ -335,7 +335,7 @@ func TestServerReturnsScopedVerifiedDiagnostics(t *testing.T) {
 		t.Fatal(err)
 	}
 	response := httptest.NewRecorder()
-	server.ServeHTTP(response, authenticatedRequest(http.MethodGet, "https://trestle.test/api/v1/tenants/tenant-a/repositories/repo-a/runs/run-a/diagnostics", nil))
+	server.ServeHTTP(response, authenticatedRequest(http.MethodGet, "https://yu.test/api/v1/tenants/tenant-a/repositories/repo-a/runs/run-a/diagnostics", nil))
 	if response.Code != http.StatusOK {
 		t.Fatalf("response=%d %s", response.Code, response.Body.String())
 	}
@@ -355,8 +355,8 @@ func TestServerReturnsExactRunPlanForAuthorizedWorker(t *testing.T) {
 	server, plan := apiServer(t)
 	encoded, _ := controlplane.EncodeReviewRunPlan(plan)
 	submit := httptest.NewRecorder()
-	server.ServeHTTP(submit, authenticatedRequest(http.MethodPost, "https://trestle.test/api/v1/runs", encoded))
-	target := "https://trestle.test/api/v1/tenants/tenant-a/repositories/repo-a/runs/run-a/plan"
+	server.ServeHTTP(submit, authenticatedRequest(http.MethodPost, "https://yu.test/api/v1/runs", encoded))
+	target := "https://yu.test/api/v1/tenants/tenant-a/repositories/repo-a/runs/run-a/plan"
 	response := httptest.NewRecorder()
 	server.ServeHTTP(response, authenticatedRequest(http.MethodGet, target, nil))
 	if response.Code != http.StatusOK {
@@ -386,7 +386,7 @@ func TestServerFailsClosedWhenRateLimiterIsUnavailable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	target := "https://trestle.test/api/v1/tenants/tenant-a/repositories/repo-a/runs/missing"
+	target := "https://yu.test/api/v1/tenants/tenant-a/repositories/repo-a/runs/missing"
 	response := httptest.NewRecorder()
 	server.ServeHTTP(response, authenticatedRequest(http.MethodGet, target, nil))
 	if response.Code != http.StatusServiceUnavailable || decodeAPIError(t, response.Body.Bytes()).Code != "rate_limit_unavailable" {
@@ -440,7 +440,7 @@ func TestServerAdmitsLocalDeterministicIntentThroughExistingRunsEndpoint(t *test
 	intent, _ := runtimecatalog.NewLocalDeterministicReviewIntent(plan.Scope(), repository, base, head, time.UnixMilli(1000))
 	encoded, _ := runtimecatalog.EncodeLocalDeterministicReviewIntent(intent)
 	response := httptest.NewRecorder()
-	server.ServeHTTP(response, authenticatedRequest(http.MethodPost, "https://trestle.test/api/v1/runs", encoded))
+	server.ServeHTTP(response, authenticatedRequest(http.MethodPost, "https://yu.test/api/v1/runs", encoded))
 	if response.Code != http.StatusAccepted || admitter.calls != 1 || decodeAPIReceipt(t, response.Body.Bytes()).Scope().Identity() != plan.Scope().Identity() {
 		t.Fatalf("response=%d body=%s calls=%d", response.Code, response.Body.String(), admitter.calls)
 	}
@@ -449,7 +449,7 @@ func TestServerAdmitsLocalDeterministicIntentThroughExistingRunsEndpoint(t *test
 	cross, _ := runtimecatalog.NewLocalDeterministicReviewIntent(otherScope, repository, base, head, time.UnixMilli(1000))
 	crossEncoded, _ := runtimecatalog.EncodeLocalDeterministicReviewIntent(cross)
 	denied := httptest.NewRecorder()
-	server.ServeHTTP(denied, authenticatedRequest(http.MethodPost, "https://trestle.test/api/v1/runs", crossEncoded))
+	server.ServeHTTP(denied, authenticatedRequest(http.MethodPost, "https://yu.test/api/v1/runs", crossEncoded))
 	if denied.Code != http.StatusForbidden || admitter.calls != 1 {
 		t.Fatalf("cross-scope response=%d body=%s calls=%d", denied.Code, denied.Body.String(), admitter.calls)
 	}
@@ -490,7 +490,7 @@ func TestServerAdmitsAuthenticatedFullLocalIntentWithoutCrossScopeDispatch(t *te
 	intent, _ := runtimecatalog.NewLocalFullReviewIntent(plan.Scope(), repository, base, head, strings.Repeat("a", 64), strings.Repeat("b", 64), strings.Repeat("c", 64), time.UnixMilli(1000))
 	encoded, _ := runtimecatalog.EncodeLocalFullReviewIntent(intent)
 	unauth := httptest.NewRecorder()
-	server.ServeHTTP(unauth, httptest.NewRequest(http.MethodPost, "https://trestle.test/api/v1/runs", bytes.NewReader(encoded)))
+	server.ServeHTTP(unauth, httptest.NewRequest(http.MethodPost, "https://yu.test/api/v1/runs", bytes.NewReader(encoded)))
 	if unauth.Code != http.StatusUnauthorized || admitter.calls != 0 {
 		t.Fatalf("unauthorized=%d calls=%d", unauth.Code, admitter.calls)
 	}
@@ -498,18 +498,18 @@ func TestServerAdmitsAuthenticatedFullLocalIntentWithoutCrossScopeDispatch(t *te
 	cross, _ := runtimecatalog.NewLocalFullReviewIntent(crossScope, repository, base, head, intent.ReviewPolicyIdentity(), intent.InventoryIdentity(), intent.RuntimePolicyIdentity(), time.UnixMilli(1000))
 	crossEncoded, _ := runtimecatalog.EncodeLocalFullReviewIntent(cross)
 	denied := httptest.NewRecorder()
-	server.ServeHTTP(denied, authenticatedRequest(http.MethodPost, "https://trestle.test/api/v1/runs", crossEncoded))
+	server.ServeHTTP(denied, authenticatedRequest(http.MethodPost, "https://yu.test/api/v1/runs", crossEncoded))
 	if denied.Code != http.StatusForbidden || admitter.calls != 0 {
 		t.Fatalf("cross-scope=%d calls=%d", denied.Code, admitter.calls)
 	}
 	accepted := httptest.NewRecorder()
-	server.ServeHTTP(accepted, authenticatedRequest(http.MethodPost, "https://trestle.test/api/v1/runs", encoded))
+	server.ServeHTTP(accepted, authenticatedRequest(http.MethodPost, "https://yu.test/api/v1/runs", encoded))
 	if accepted.Code != http.StatusAccepted || admitter.calls != 1 || decodeAPIReceipt(t, accepted.Body.Bytes()).Scope().Identity() != plan.Scope().Identity() {
 		t.Fatalf("accepted=%d body=%s calls=%d", accepted.Code, accepted.Body.String(), admitter.calls)
 	}
 	rawPlan, _ := controlplane.EncodeReviewRunPlan(plan)
 	bypass := httptest.NewRecorder()
-	server.ServeHTTP(bypass, authenticatedRequest(http.MethodPost, "https://trestle.test/api/v1/runs", rawPlan))
+	server.ServeHTTP(bypass, authenticatedRequest(http.MethodPost, "https://yu.test/api/v1/runs", rawPlan))
 	if bypass.Code != http.StatusBadRequest {
 		t.Fatalf("full local admission accepted a caller-authored plan: %d %s", bypass.Code, bypass.Body.String())
 	}

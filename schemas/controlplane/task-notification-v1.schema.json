@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:controlplane:task-notification:v1",
-  "title": "Open Trestle task notification v1",
+  "$id": "urn:da-yu:schema:controlplane:task-notification:v1",
+  "title": "Da Yu task notification v1",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -22,7 +22,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/task-notification"
+      "const": "da-yu/task-notification"
     },
     "schema_version": {
       "const": 1

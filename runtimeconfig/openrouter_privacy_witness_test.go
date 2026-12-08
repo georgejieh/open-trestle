@@ -56,7 +56,7 @@ func TestRuntimePolicyOpenRouterPrivacyWitnessSyntheticBinding(t *testing.T) {
 				case "valid_until":
 					authority[field] = "2026-11-02T00:00:00Z"
 				case "credential_environment":
-					connection[field] = "OPEN_TRESTLE_PROVIDER_ANOTHER"
+					connection[field] = "DA_YU_PROVIDER_ANOTHER"
 				default:
 					authority[field] = "another-value"
 				}
@@ -82,7 +82,7 @@ func TestOpenRouterSafetyRetentionAccountIdentityVersion(t *testing.T) {
 		Contract string                       `json:"contract"`
 		Version  int                          `json:"version"`
 		Account  privacyWitnessAccountFixture `json:"account"`
-	}{"open-trestle/openrouter-account-policy", 1, witness.Account}))
+	}{"da-yu/openrouter-account-policy", 1, witness.Account}))
 	if legacy == account.identity() {
 		t.Fatal("v1 account identity gained v2 authority")
 	}
@@ -159,7 +159,7 @@ func TestRuntimePolicyOpenRouterLegacyWitnessCannotGainSafetyRetentionAuthority(
 		Contract string `json:"contract"`
 		Version  int    `json:"version"`
 		Account  any    `json:"account"`
-	}{"open-trestle/openrouter-account-policy", 1, legacyAccount}))
+	}{"da-yu/openrouter-account-policy", 1, legacyAccount}))
 	for _, decoded := range []bool{false, true} {
 		inventory := privacyFixtureInventory(t, manifest, decoded, true)
 		now, _ := canonicalPrivacyTime("2026-10-15T00:00:00Z")
@@ -206,7 +206,7 @@ func TestRuntimePolicyOpenRouterPrivacyWitnessRejectsMalformedOrMismatchedSectio
 		"trailing":                      valid + ` {}`,
 		"missing role":                  strings.Replace(valid, `"slug_evidence":`, `"unknown_evidence":`, 1),
 		"null role":                     strings.Replace(valid, `"slug_evidence":`+string(privacyFixtureJSON(t, witness.SlugEvidence)), `"slug_evidence":null`, 1),
-		"wrong contract":                strings.Replace(valid, `open-trestle/openrouter-privacy-witness`, `other-contract`, 1),
+		"wrong contract":                strings.Replace(valid, `da-yu/openrouter-privacy-witness`, `other-contract`, 1),
 		"wrong schema":                  strings.Replace(valid, `"schema_version":2`, `"schema_version":3`, 1),
 		"wrong zone":                    strings.Replace(valid, `"zone":"brokered_remote"`, `"zone":"private_remote"`, 1),
 		"wrong provider":                strings.Replace(valid, `"provider_id":"openrouter"`, `"provider_id":"another"`, 1),

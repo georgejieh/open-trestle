@@ -7,7 +7,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/internal/pathglob"
+	"github.com/georgejieh/da-yu/internal/pathglob"
 )
 
 // Path instructions are the review preferences that the instructions of a
@@ -210,7 +210,7 @@ func ContextPathInstructionCounts(payload []byte) (applied, notListed int, err e
 		return 0, 0, ErrInvalidContextPacketRequest
 	}
 	wire, err := decodeGenerationContextWire(payload)
-	if err != nil || wire.Contract != "open-trestle/review-context-packet" || !validPathInstructionsWire(wire.PathInstructions, wire.PathInstructionsNotListed) {
+	if err != nil || wire.Contract != "da-yu/review-context-packet" || !validPathInstructionsWire(wire.PathInstructions, wire.PathInstructionsNotListed) {
 		return 0, 0, ErrInvalidContextPacketRequest
 	}
 	return len(wire.PathInstructions), wire.PathInstructionsNotListed, nil

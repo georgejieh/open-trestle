@@ -29,7 +29,7 @@ var (
 // toolchainCapability names the capability whose SID the toolchain and
 // cache folders grant read and execute access to. Every sandbox carries it;
 // only the sandbox's own package SID may write its scratch.
-const toolchainCapability = "openTrestleCheckToolchains"
+const toolchainCapability = "daYuCheckToolchains"
 
 const procThreadAttributeSecurityCapabilities = 0x00020009
 
@@ -55,7 +55,7 @@ type appContainer struct {
 }
 
 // profilePrefix starts the name of every sandbox's AppContainer profile.
-const profilePrefix = "OpenTrestle.Check."
+const profilePrefix = "DaYu.Check."
 
 func newAppContainer() (*appContainer, error) {
 	random := make([]byte, 8)

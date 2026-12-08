@@ -8,9 +8,9 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 var ErrInvestigationArtifacts = errors.New("investigation artifact witness unavailable or inconsistent")
@@ -58,7 +58,7 @@ func (i InvestigationGenerationInput) values() (map[string]any, error) {
 			items[n].Side = "base"
 		}
 	}
-	return map[string]any{"contract": "open-trestle/model-generation-input", "schema_version": i.version(), "identity": i.identity, "review_scope_identity": i.scope, "context_artifact_identity": i.contextArtifact, "context_identity": i.contextIdentity, "memory_scope_identity": i.memoryScope, "memory_identity": i.memoryIdentity, "output_schema_identity": i.schemaIdentity, "snapshot_workspace": i.snapshot.Workspace(), "snapshot_revision": i.snapshot.Revision(), "snapshot_identity": i.snapshot.Identity(), "snapshot_ranges": ranges, "evidence": items, "authorization": json.RawMessage(authorization), "investigation_session_identity": i.session, "investigation_policy_identity": i.policy, "owner_identity": i.owner, "head_snapshot_artifact_identity": i.headArtifact, "head_snapshot_identity": i.headSnapshot, "head_manifest_identity": i.headManifest, "initial_context_identity": i.initialContext, "tool_result_artifact_identities": []string{}}, nil
+	return map[string]any{"contract": "da-yu/model-generation-input", "schema_version": i.version(), "identity": i.identity, "review_scope_identity": i.scope, "context_artifact_identity": i.contextArtifact, "context_identity": i.contextIdentity, "memory_scope_identity": i.memoryScope, "memory_identity": i.memoryIdentity, "output_schema_identity": i.schemaIdentity, "snapshot_workspace": i.snapshot.Workspace(), "snapshot_revision": i.snapshot.Revision(), "snapshot_identity": i.snapshot.Identity(), "snapshot_ranges": ranges, "evidence": items, "authorization": json.RawMessage(authorization), "investigation_session_identity": i.session, "investigation_policy_identity": i.policy, "owner_identity": i.owner, "head_snapshot_artifact_identity": i.headArtifact, "head_snapshot_identity": i.headSnapshot, "head_manifest_identity": i.headManifest, "initial_context_identity": i.initialContext, "tool_result_artifact_identities": []string{}}, nil
 }
 
 type InvestigationGenerationResult struct {
@@ -79,7 +79,7 @@ func (r InvestigationGenerationResult) values() (map[string]any, error) {
 		return nil, ErrInvestigationArtifacts
 	}
 	i := r.input
-	return map[string]any{"contract": "open-trestle/model-generation-result", "schema_version": 2, "identity": r.identity, "input_artifact_identity": r.inputArtifact, "context_artifact_identity": i.contextArtifact, "context_identity": i.contextIdentity, "candidate_batch_identity": r.candidates.Identity(), "route_execution_identity": r.execution.Identity(), "candidate_batch": json.RawMessage(candidates), "route_execution": json.RawMessage(execution), "investigation_session_identity": i.session, "investigation_policy_identity": i.policy, "owner_identity": i.owner, "head_snapshot_artifact_identity": i.headArtifact, "head_snapshot_identity": i.headSnapshot, "head_manifest_identity": i.headManifest, "initial_context_identity": i.initialContext, "tool_result_artifact_identities": []string{}, "generation_turn_artifact_identity": r.turnArtifact, "generation_turn_identity": r.turn.Identity(), "previous_turn_identity": r.previous}, nil
+	return map[string]any{"contract": "da-yu/model-generation-result", "schema_version": 2, "identity": r.identity, "input_artifact_identity": r.inputArtifact, "context_artifact_identity": i.contextArtifact, "context_identity": i.contextIdentity, "candidate_batch_identity": r.candidates.Identity(), "route_execution_identity": r.execution.Identity(), "candidate_batch": json.RawMessage(candidates), "route_execution": json.RawMessage(execution), "investigation_session_identity": i.session, "investigation_policy_identity": i.policy, "owner_identity": i.owner, "head_snapshot_artifact_identity": i.headArtifact, "head_snapshot_identity": i.headSnapshot, "head_manifest_identity": i.headManifest, "initial_context_identity": i.initialContext, "tool_result_artifact_identities": []string{}, "generation_turn_artifact_identity": r.turnArtifact, "generation_turn_identity": r.turn.Identity(), "previous_turn_identity": r.previous}, nil
 }
 func investigationResultProvenance(r InvestigationGenerationResult) []string {
 	ids := []string{r.inputArtifact, r.input.contextArtifact, r.input.headArtifact, r.input.session, r.input.policy, r.input.owner, r.turnArtifact, r.turn.Identity(), r.candidates.Identity(), r.execution.Identity(), r.turn.Authorization().Identity(), r.turn.Outcome().Identity(), r.turn.Reconciliation().Identity(), r.execution.Output().Identity()}

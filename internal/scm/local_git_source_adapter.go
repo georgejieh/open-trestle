@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 const (
@@ -60,7 +60,7 @@ func NewLocalGitPackedSourceAdapter(store *LocalGitObjectStore) (*LocalGitSource
 	if err != nil {
 		return nil, fmt.Errorf("construct local Git packed source adapter identity: %w", err)
 	}
-	if identity.Identity() != "aa61d1b44f36ebcf330492606154d877f1f9c6faeb681a07ebb9fd286e6ce286" {
+	if identity.Identity() != "5d411608b80023a852b98966cc3fdd9d07815581721a3d54ee289ed7050a1696" {
 		return nil, fmt.Errorf("local Git packed source adapter identity preimage mismatch")
 	}
 	return &LocalGitSourceAdapter{store: store, identity: identity}, nil

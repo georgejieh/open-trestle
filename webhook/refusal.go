@@ -186,7 +186,7 @@ type refusalRecordWire struct {
 
 func refusalRecordWireValue(r RefusalRecord) refusalRecordWire {
 	return refusalRecordWire{
-		Contract: "open-trestle/webhook-delivery-refusal", SchemaVersion: 1, Identity: r.identity,
+		Contract: "da-yu/webhook-delivery-refusal", SchemaVersion: 1, Identity: r.identity,
 		TenantID: r.scope.TenantID(), RepositoryID: r.scope.RepositoryID(), Source: r.source.String(),
 		DeduplicationKey: r.deduplicationKey, DeliveryIdentity: r.deliveryIdentity, PlannerIdentity: r.plannerIdentity,
 		Reason: r.reason, RefusedAtMillis: r.refusedAtMillis,
@@ -217,7 +217,7 @@ func ParseRefusalRecord(encoded []byte) (RefusalRecord, error) {
 	decoder := json.NewDecoder(bytes.NewReader(encoded))
 	decoder.DisallowUnknownFields()
 	var wire refusalRecordWire
-	if decoder.Decode(&wire) != nil || !errors.Is(decoder.Decode(&struct{}{}), io.EOF) || wire.Contract != "open-trestle/webhook-delivery-refusal" || wire.SchemaVersion != 1 {
+	if decoder.Decode(&wire) != nil || !errors.Is(decoder.Decode(&struct{}{}), io.EOF) || wire.Contract != "da-yu/webhook-delivery-refusal" || wire.SchemaVersion != 1 {
 		return RefusalRecord{}, ErrInvalidRefusalRecord
 	}
 	scope, err := NewRepositoryScope(wire.TenantID, wire.RepositoryID)

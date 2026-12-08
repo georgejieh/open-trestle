@@ -53,7 +53,7 @@ func (h *Handler) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 		Contract      string `json:"contract"`
 		SchemaVersion int    `json:"schema_version"`
 		Status        string `json:"status"`
-	}{"open-trestle/health", 1, status})
+	}{"da-yu/health", 1, status})
 	if err != nil {
 		writer.WriteHeader(http.StatusInternalServerError)
 		return

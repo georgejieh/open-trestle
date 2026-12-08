@@ -13,7 +13,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/internal/reviewapp"
+	"github.com/georgejieh/da-yu/internal/reviewapp"
 )
 
 // The store file, findings.json, is readable JSON that a person may edit.
@@ -21,7 +21,7 @@ import (
 // out of its bounds makes the whole file unreadable, and the caller then
 // leaves it as it is.
 const (
-	Contract      = "open-trestle/finding-tracking"
+	Contract      = "da-yu/finding-tracking"
 	schemaVersion = 1
 	// MaxFindings bounds the tracked findings; closed ones go first, oldest
 	// first.

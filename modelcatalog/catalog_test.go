@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/filelock"
+	"github.com/georgejieh/da-yu/internal/filelock"
 )
 
 func writeJSON(t *testing.T, path string, value any) {

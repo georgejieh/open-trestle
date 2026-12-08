@@ -12,19 +12,19 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	model "github.com/georgejieh/open-trestle/handlers/model"
-	source "github.com/georgejieh/open-trestle/handlers/source"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/memory"
-	"github.com/georgejieh/open-trestle/internal/policy"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/internal/scm"
-	"github.com/georgejieh/open-trestle/runtimeconfig"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	model "github.com/georgejieh/da-yu/handlers/model"
+	source "github.com/georgejieh/da-yu/handlers/source"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/memory"
+	"github.com/georgejieh/da-yu/internal/policy"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/internal/scm"
+	"github.com/georgejieh/da-yu/runtimeconfig"
 )
 
 const persistBudget = uint64(1 << 40)
@@ -156,7 +156,7 @@ type persistFixtureData struct {
 func persistPolicy(t *testing.T, result, returned uint64) review.InvestigationPolicy {
 	t.Helper()
 	value, err := review.ParseInvestigationPolicy(upperJSON(t, map[string]any{
-		"contract": "open-trestle/investigation-policy", "schema_version": 1, "profile": "snapshot-read-v1",
+		"contract": "da-yu/investigation-policy", "schema_version": 1, "profile": "snapshot-read-v1",
 		"max_cost_micro_usd": persistBudget, "max_files": 64, "max_lines_per_read": 256, "max_matches": 1,
 		"max_model_turns": 5, "max_tool_calls": 3, "max_result_bytes": result, "max_returned_bytes": returned,
 		"max_scanned_bytes": 16 << 20, "timeout_milliseconds": 900000,

@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/da-yu/audit"
 	"io"
 	"slices"
 	"time"
@@ -57,7 +57,7 @@ func Parse(encoded []byte) (Artifact, error) {
 		return Artifact{}, ErrInvalidEncoding
 	}
 	canonical, _ := json.Marshal(value)
-	if !bytes.Equal(canonical, encoded) || value.Contract != "open-trestle/runtime-artifact" || value.SchemaVersion != 1 {
+	if !bytes.Equal(canonical, encoded) || value.Contract != "da-yu/runtime-artifact" || value.SchemaVersion != 1 {
 		return Artifact{}, ErrInvalidEncoding
 	}
 	scope, err := audit.NewReviewScope(value.TenantID, value.RepositoryID, value.ReviewRunID)
@@ -90,7 +90,7 @@ func Parse(encoded []byte) (Artifact, error) {
 }
 func toRecord(value Artifact) record {
 	return record{
-		Contract: "open-trestle/runtime-artifact", SchemaVersion: 1,
+		Contract: "da-yu/runtime-artifact", SchemaVersion: 1,
 		Identity: value.identity, TenantID: value.scope.TenantID(),
 		RepositoryID: value.scope.RepositoryID(), ReviewRunID: value.scope.ReviewRunID(),
 		Kind: value.kind.String(), MediaType: value.mediaType,

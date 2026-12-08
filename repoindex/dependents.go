@@ -1,7 +1,7 @@
 package repoindex
 
 import (
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // LineRange is an inclusive range of 1-based lines.

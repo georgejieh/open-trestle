@@ -1,6 +1,6 @@
 # Governance
 
-Open Trestle is currently maintained by its founding maintainer.
+Da Yu is currently maintained by its founding maintainer.
 
 ## Decisions
 

@@ -38,7 +38,7 @@ func TestAnalyzeGoReportsDeclarationsAndGaps(t *testing.T) {
 	if !reasons[GapUnsupportedLanguage] || !reasons[GapParseFailure] {
 		t.Fatalf("gaps=%#v", profile.Gaps())
 	}
-	if profile.AdapterIdentity() == "" || profile.GraphSchema() != "open-trestle/semantic-impact/go-ast-graph/v2" || profile.Identity() == "" {
+	if profile.AdapterIdentity() == "" || profile.GraphSchema() != "da-yu/semantic-impact/go-ast-graph/v2" || profile.Identity() == "" {
 		t.Fatal("identity")
 	}
 }

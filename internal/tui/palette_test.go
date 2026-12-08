@@ -7,7 +7,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/georgejieh/open-trestle/internal/reviewapp"
+	"github.com/georgejieh/da-yu/internal/reviewapp"
 )
 
 func pressUp() tea.KeyPressMsg { return tea.KeyPressMsg{Code: tea.KeyUp} }
@@ -150,7 +150,7 @@ func TestTypedKeysFilterInsteadOfActing(t *testing.T) {
 }
 
 func TestCommandsOfARepositoryThatIsNotSetUp(t *testing.T) {
-	home := reviewapp.Home{Title: "calc", Rows: []reviewapp.Row{{Label: "Setup", Value: "none yet", State: "fail", Next: []string{"trestle init"}}, {Label: "Update", Value: "0.2.0 is available.", State: "attention"}}}
+	home := reviewapp.Home{Title: "calc", Rows: []reviewapp.Row{{Label: "Setup", Value: "none yet", State: "fail", Next: []string{"yu init"}}, {Label: "Update", Value: "0.2.0 is available.", State: "attention"}}}
 	a := newTestApp(t, &fakeBackend{home: home})
 	a.Update(press("/"))
 	if got := commandKeys(a.paletteItems()); !slices.Equal(got, []string{"s", "d", "?", "q"}) {

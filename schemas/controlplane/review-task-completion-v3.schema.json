@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:controlplane:review-task-completion:v3",
-  "title": "Open Trestle review task completion v3",
+  "$id": "urn:da-yu:schema:controlplane:review-task-completion:v3",
+  "title": "Da Yu review task completion v3",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -17,7 +17,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/review-task-completion"
+      "const": "da-yu/review-task-completion"
     },
     "schema_version": {
       "const": 3

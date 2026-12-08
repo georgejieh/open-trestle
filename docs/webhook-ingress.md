@@ -29,7 +29,7 @@ Primary references:
 
 ## Webhook secret
 
-The runtime secret `OPEN_TRESTLE_GITHUB_WEBHOOK_SECRET` must be a canonical, 64-character, lowercase hexadecimal encoding of 32 bytes from a cryptographically secure random generator. Validation rejects malformed, low-diversity and repeated values.
+The runtime secret `DA_YU_GITHUB_WEBHOOK_SECRET` must be a canonical, 64-character, lowercase hexadecimal encoding of 32 bytes from a cryptographically secure random generator. Validation rejects malformed, low-diversity and repeated values.
 
 ## Verified deliveries
 
@@ -40,7 +40,7 @@ A `VerifiedDelivery` ties together these values:
 - The event and the action.
 - The identity of the verifier configuration.
 - The SHA-256 digest of the body.
-- The time Open Trestle received it.
+- The time Da Yu received it.
 
 The delivery identity includes the body digest and the local receipt time, but the deduplication key includes neither. Two deliveries count as the same redelivery when they have the same tenant and repository scope, source, delivery identifier, event, action, verifier identity and body digest, whatever their local receipt times. If a scoped delivery identifier is reused with different content or a different verifier authority, that is a conflict, not a second event. Values that carry payload data redact themselves when formatted.
 
@@ -71,7 +71,7 @@ Its root directory holds at most 10,000 files, not counting refusal and retry fi
 
 If the retry limit fills, a delivery whose retry state cannot be recorded is refused with `retry_capacity_exhausted`, and the other deliveries keep flowing. Only files that the store did not write can fill the retry limit or the refusal limit. A full refusal limit is a global failure, like any other inconsistent root.
 
-An equivalent redelivery returns the original acceptance receipt and keeps the first stored delivery identity, receipt time and canonical bytes. The GitHub HTTP handler returns 202 for first acceptance, and 200 with the same acceptance identity and `duplicate: true` for an equivalent redelivery. Open Trestle creates the receipt only after the verifier identity matches the tenant, repository and source.
+An equivalent redelivery returns the original acceptance receipt and keeps the first stored delivery identity, receipt time and canonical bytes. The GitHub HTTP handler returns 202 for first acceptance, and 200 with the same acceptance identity and `duplicate: true` for an equivalent redelivery. Da Yu creates the receipt only after the verifier identity matches the tenant, repository and source.
 
 The file inbox does not expire deliveries. It keeps each accepted delivery's body and metadata under `webhook-inbox` in the state directory, so that asynchronous processing survives a crash, and uses them for deduplication and reconciliation. Place the inbox on protected storage and apply a retention policy, but only after the run has been admitted. The inbox does not store webhook secrets or signature headers.
 
@@ -95,7 +95,7 @@ Base and head must use one object format. If the base and head commits are equal
 
 ### Planner versions
 
-The prepared planner identity is `open-trestle/prepared-github-pull-request-planner` version 2, and Open Trestle no longer produces version 1 plans. A run opened under version 1 before an upgrade is resumed as that delivery's run and continues under its recorded version 1 plan, in which the `source-base` task names `pull_request.base.sha` directly. This happens only when the plan is the one that version 1 produces for the delivery with this daemon's task handlers. The planner rebuilds that plan (`SupersededPlanIdentities`), and the processor compares the plan identities.
+The prepared planner identity is `da-yu/prepared-github-pull-request-planner` version 2, and Da Yu no longer produces version 1 plans. A run opened under version 1 before an upgrade is resumed as that delivery's run and continues under its recorded version 1 plan, in which the `source-base` task names `pull_request.base.sha` directly. This happens only when the plan is the one that version 1 produces for the delivery with this daemon's task handlers. The planner rebuilds that plan (`SupersededPlanIdentities`), and the processor compares the plan identities.
 
 Task handler identities are part of a plan, so a daemon cannot run the tasks of a run that was opened with a handler it does not run. If such a run otherwise has this planner's task graph, policy and mode for the delivery's request, it is refused as `run_opened_by_incompatible_release` and is not advanced. To open a new run, push a new commit or reopen the pull request. A redelivery with the same ID does not open one, because it duplicates the same delivery.
 
@@ -130,13 +130,13 @@ Planning does no I/O, so a planning error other than cancellation repeats on eve
 
 A run whose plan is exactly the plan that this planner produces for the delivery, or that an earlier version of it produces (`webhook.SupersedingPlanner`), is that delivery's run. Reprocessing resumes and advances it under its recorded plan and writes no new inputs.
 
-Any other plan in the scope is refused with one of the last two reasons above, even if it names the delivery's request, and Open Trestle does not adopt or advance it. The daemon API also rejects caller-submitted run IDs that begin with `webhook-`.
+Any other plan in the scope is refused with one of the last two reasons above, even if it names the delivery's request, and Da Yu does not adopt or advance it. The daemon API also rejects caller-submitted run IDs that begin with `webhook-`.
 
-The supervisor records the refusal once in the inbox and then skips the delivery. The record is one `open-trestle/webhook-delivery-refusal` v1 file per delivery, beside the delivery in the file inbox, and it names the planner identity that recorded it.
+The supervisor records the refusal once in the inbox and then skips the delivery. The record is one `da-yu/webhook-delivery-refusal` v1 file per delivery, beside the delivery in the file inbox, and it names the planner identity that recorded it.
 
 A refusal is terminal for its delivery and planner identity. The supervisor reads it before it processes a delivery, so a refused delivery is not processed again and its run is not opened later. Recording the same refusal again keeps the first record, and so does recording a different reason for the same delivery and planner, for example concurrently. The delivery stays refused under that record, the pass does not fail, and other deliveries are not blocked.
 
-A refusal that a superseded planner identity left is kept until the current planner has its own outcome for the delivery. When the current planner admits the delivery, Open Trestle removes the old record. When the current planner refuses it, the new record replaces the old one.
+A refusal that a superseded planner identity left is kept until the current planner has its own outcome for the delivery. When the current planner admits the delivery, Da Yu removes the old record. When the current planner refuses it, the new record replaces the old one.
 
 ### Failures and retries
 
@@ -147,9 +147,9 @@ For any other failure, the supervisor runs a probe. It reads the run journal, us
 
 A delivery that fails the configured maximum number of times in this way is recorded as refused with `retries_exhausted`, so it is visible and is not retried forever.
 
-The retry state for each delivery (failure count and time of the next attempt) is stored durably beside the delivery in the inbox, in an `open-trestle/webhook-delivery-retry` v1 file. A restart therefore neither resets a delivery's failure count nor retries it before its recorded time.
+The retry state for each delivery (failure count and time of the next attempt) is stored durably beside the delivery in the inbox, in an `da-yu/webhook-delivery-retry` v1 file. A restart therefore neither resets a delivery's failure count nor retries it before its recorded time.
 
-A delivery has one retry state, which names the planner identity that recorded it. State that a superseded planner identity left does not hold the delivery back or count against it, and the current planner's own state replaces it once recorded. Open Trestle clears the state when the delivery is admitted or refused, including state that an interrupted pass left beside a refusal.
+A delivery has one retry state, which names the planner identity that recorded it. State that a superseded planner identity left does not hold the delivery back or count against it, and the current planner's own state replaces it once recorded. Da Yu clears the state when the delivery is admitted or refused, including state that an interrupted pass left beside a refusal.
 
 A failure to read or write the retry state is global, with one exception: a full retry limit in the file inbox refuses the delivery, as described above. Only global failures stop the supervisor, namely inbox store reads, refusal writes and the probe. They exhaust the supervisor's retries, so the daemon can shut down and rely on its service manager to restart it from durable state.
 
@@ -161,8 +161,8 @@ If every prepared root input of a valid accepted delivery expired before its run
 
 ## Which pull requests are planned
 
-The built-in GitHub planner currently accepts only pull requests from the same repository. The top-level repository, `pull_request.base.repo.full_name` and `pull_request.head.repo.full_name` must all match the configured repository, so Open Trestle rejects fork pull requests.
+The built-in GitHub planner currently accepts only pull requests from the same repository. The top-level repository, `pull_request.base.repo.full_name` and `pull_request.head.repo.full_name` must all match the configured repository, so Da Yu rejects fork pull requests.
 
-`trestled --github-open-runs` turns on this path only together with a lowercase GitHub repository name and the other flags listed under [GitHub run opening](daemon-api.md#github-run-opening).
+`wenming --github-open-runs` turns on this path only together with a lowercase GitHub repository name and the other flags listed under [GitHub run opening](daemon-api.md#github-run-opening).
 
 Ingress can stay enabled without opening runs automatically, so you can validate signatures and durable intake before you enable work creation. The supervisor opens runs but does not claim tasks, call models or read source.

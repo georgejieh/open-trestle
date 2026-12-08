@@ -44,7 +44,7 @@ export interface Plan {
 export type End = "review" | "failed" | "";
 
 // The steps of every review, in order, with the stage names that
-// trestle review sends for each.
+// yu review sends for each.
 const pipeline: { key: string; label: string; stages: string[] }[] = [
   { key: "index", label: "Indexing", stages: ["Indexing the repository"] },
   { key: "checks", label: "Repository checks", stages: ["Repository checks"] },

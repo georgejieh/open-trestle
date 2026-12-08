@@ -13,10 +13,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/policy"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/policy"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 // InvestigationBudgetEstimateVersion identifies the per-turn input estimate
@@ -119,7 +119,7 @@ func NewInvestigationRoutePlan(registryRevision uint64, routes []ObservedRouteCa
 		state, observation := route.OperationalState(), measured[i]
 		entries[i] = []any{observedRouteIdentity(route), route.ResolvedRecord().EvidenceManifestSizeBytes(), state.ObservationRevision(), state.Health().String(), state.Quota().String(), observation.LatencyKnown(), observation.P95LatencyMilliseconds(), observation.SampleCount()}
 	}
-	plan.identity = investigationIdentity([]any{"open-trestle/investigation-route-plan", 1, registryRevision, performanceRevision, canonicalRanking.Identity(), entries})
+	plan.identity = investigationIdentity([]any{"da-yu/investigation-route-plan", 1, registryRevision, performanceRevision, canonicalRanking.Identity(), entries})
 	return plan, nil
 }
 func (p InvestigationRoutePlan) Identity() string { return p.identity }
@@ -243,7 +243,7 @@ func NewInvestigationRouteOwner(o InvestigationRouteOwnerOptions) (*Investigatio
 	for _, feature := range o.Requirements.RequiredFeatures() {
 		features = append(features, feature.String())
 	}
-	preimage := []any{"open-trestle/investigation-route-owner", 1, o.Scope.Identity(), o.SessionIdentity, o.PolicyIdentity, o.Deadline.UnixMilli(), o.MaxTurns, InvestigationBudgetEstimateVersion, o.Budget.EstimatedInputTokens(), o.Budget.MaxOutputTokens(), o.Budget.MaxCostMicroUSD(), o.Requirements.MinContextTokens(), o.Requirements.MinOutputTokens(), features, string(o.Constraints.Classification()), zones, o.Constraints.ContentLoggingAllowed(), o.Generation.Identity(), o.Verification.Identity(), o.Catalog.Identity()}
+	preimage := []any{"da-yu/investigation-route-owner", 1, o.Scope.Identity(), o.SessionIdentity, o.PolicyIdentity, o.Deadline.UnixMilli(), o.MaxTurns, InvestigationBudgetEstimateVersion, o.Budget.EstimatedInputTokens(), o.Budget.MaxOutputTokens(), o.Budget.MaxCostMicroUSD(), o.Requirements.MinContextTokens(), o.Requirements.MinOutputTokens(), features, string(o.Constraints.Classification()), zones, o.Constraints.ContentLoggingAllowed(), o.Generation.Identity(), o.Verification.Identity(), o.Catalog.Identity()}
 	// An owner that reserves structured-output framing for either role plans
 	// different budgets, so it binds which roles do under version 2. Version 1
 	// identities are unchanged.

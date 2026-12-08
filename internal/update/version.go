@@ -1,8 +1,8 @@
-// Package update finds, verifies and prepares updates for the packaged Open
-// Trestle Linux amd64 install.
+// Package update finds, verifies and prepares updates for the packaged Da
+// Yu Linux amd64 install.
 //
 // It knows two sources. The release channel is the GitHub Releases of
-// georgejieh/open-trestle: a release qualifies only when its archive is signed
+// georgejieh/da-yu: a release qualifies only when its archive is signed
 // with an Ed25519 key pinned in this build, over a statement that names the
 // version, target, tag and the archive's SHA-256 and size. The local channel
 // is a folder only this account can open, where a maintainer leaves an

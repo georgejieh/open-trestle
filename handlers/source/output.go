@@ -1,8 +1,8 @@
 package source
 
 import (
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/internal/sourceoutput"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/internal/sourceoutput"
 )
 
 // These aliases retain ordinary assignment compatibility. Reflected type names

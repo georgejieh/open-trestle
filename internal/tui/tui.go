@@ -1,6 +1,6 @@
-// Package tui is the full-screen terminal app that `trestle` opens on a
+// Package tui is the full-screen terminal app that `yu` opens on a
 // terminal: a home screen, a review with live progress, the findings with
-// their code, a discussion of a finding, and the doctor checks. The trestle command supplies the
+// their code, a discussion of a finding, and the doctor checks. The yu command supplies the
 // Backend; this package draws and reads keys, and never touches the
 // network, keys or the review itself.
 package tui
@@ -16,10 +16,10 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/georgejieh/open-trestle/internal/reviewapp"
+	"github.com/georgejieh/da-yu/internal/reviewapp"
 )
 
-// Backend is what the app asks the trestle command for.
+// Backend is what the app asks the yu command for.
 type Backend interface {
 	// Home is the repository's home: setup rows, change, the kinds of review
 	// and history.
@@ -39,11 +39,11 @@ type Backend interface {
 	// reviews, and Reopen lifts the ignore.
 	Ignore(ctx context.Context, request reviewapp.IgnoreRequest) error
 	Reopen(ctx context.Context, key string) error
-	// Doctor runs the checks of `trestle doctor`.
+	// Doctor runs the checks of `yu doctor`.
 	Doctor(ctx context.Context) []reviewapp.Section
 	// Editor is the command that opens path at line in the user's editor.
 	Editor(path string, line uint32) (*exec.Cmd, error)
-	// Command is `trestle args...`, run in this terminal, such as init.
+	// Command is `yu args...`, run in this terminal, such as init.
 	Command(args ...string) *exec.Cmd
 }
 

@@ -1,4 +1,4 @@
-module github.com/georgejieh/open-trestle/tools/govulncheck
+module github.com/georgejieh/da-yu/tools/govulncheck
 
 go 1.26.0
 

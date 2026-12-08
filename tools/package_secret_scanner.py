@@ -29,18 +29,18 @@ GO_TOOLCHAIN = "go1.26.11"
 RELEASE_TARGET = ("linux", "amd64")
 SCANNER_DIRECTORY = "workers/secret-scanner"
 GUEST_DIRECTORY = "workers/secret-scanner/guest"
-SCANNER_MODULE = "github.com/georgejieh/open-trestle/workers/secret-scanner"
-HELPER_PACKAGE = SCANNER_MODULE + "/cmd/open-trestle-scan-helper"
+SCANNER_MODULE = "github.com/georgejieh/da-yu/workers/secret-scanner"
+HELPER_PACKAGE = SCANNER_MODULE + "/cmd/da-yu-scan-helper"
 GUEST_PACKAGE = SCANNER_MODULE + "/guest"
-HELPER_NAME = "open-trestle-scan-helper"
-GUEST_NAME = "open-trestle-scan-guest.wasm"
-HELPER_PATH = "libexec/open-trestle/" + HELPER_NAME
-HELPER_PIN = "github.com/georgejieh/open-trestle/internal/secretscan.expectedHelperSHA256"
-BUILDINFO_PACKAGE = "github.com/georgejieh/open-trestle/internal/buildinfo"
+HELPER_NAME = "da-yu-scan-helper"
+GUEST_NAME = "da-yu-scan-guest.wasm"
+HELPER_PATH = "libexec/da-yu/" + HELPER_NAME
+HELPER_PIN = "github.com/georgejieh/da-yu/internal/secretscan.expectedHelperSHA256"
+BUILDINFO_PACKAGE = "github.com/georgejieh/da-yu/internal/buildinfo"
 RELEASE_VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?")
 GUEST_BUILD_FLAGS = ("-trimpath", "-buildvcs=false", "-ldflags=-s -w -buildid=")
 RELEASE_SOURCE_PATHS = {"scripts/model_catalog.py": "tools/model_catalog.py"}
-EXECUTABLE_PATHS = frozenset({"trestle", "trestled", HELPER_PATH})
+EXECUTABLE_PATHS = frozenset({"yu", "wenming", HELPER_PATH})
 # The linker embeds a program's module information between these markers.
 MODINFO_START = bytes.fromhex("3077af0c9274080241e1c107e6d618e6")
 MODINFO_END = bytes.fromhex("f932433186182072008242104116d8f2")
@@ -385,7 +385,7 @@ def encode_release_evidence(
     packages = [
         {
             "SPDXID": root_id,
-            "name": "Open Trestle secret scanner",
+            "name": "Da Yu secret scanner",
             "versionInfo": BUILD_PROFILE,
             "downloadLocation": "NOASSERTION",
             "filesAnalyzed": False,
@@ -395,7 +395,7 @@ def encode_release_evidence(
         },
         {
             "SPDXID": guest_id,
-            "name": "Open Trestle scan guest",
+            "name": "Da Yu scan guest",
             "versionInfo": BUILD_PROFILE,
             "downloadLocation": "NOASSERTION",
             "filesAnalyzed": False,
@@ -444,11 +444,11 @@ def encode_release_evidence(
         "spdxVersion": "SPDX-2.3",
         "dataLicense": "CC0-1.0",
         "SPDXID": "SPDXRef-DOCUMENT",
-        "name": f"Open Trestle secret scanner {BUILD_PROFILE}",
+        "name": f"Da Yu secret scanner {BUILD_PROFILE}",
         "documentNamespace": "urn:uuid:" + str(uuid.uuid5(uuid.NAMESPACE_URL, namespace_identity)),
         "creationInfo": {
             "created": "2026-09-29T00:00:00Z",
-            "creators": ["Tool: open-trestle-secret-scanner-packager-1"],
+            "creators": ["Tool: da-yu-secret-scanner-packager-1"],
         },
         "documentDescribes": [root_id],
         "files": [{
@@ -548,7 +548,7 @@ def cli_licenses(repository: Path) -> list[tuple[str, Path]]:
 
 def _expected_staging_files(repository: Path) -> set[str]:
     files = {
-        "ca-certificates.crt", "LICENSE", "NOTICE", "trestle", "trestled", HELPER_PATH,
+        "ca-certificates.crt", "LICENSE", "NOTICE", "yu", "wenming", HELPER_PATH,
         *RELEASE_SOURCE_PATHS,
         "release/secret-scanner-release.json",
         "release/secret-scanner.spdx.json",
@@ -584,7 +584,7 @@ def verify_root_provenance(payload: str, program: str, binding: dict[str, str], 
     except json.JSONDecodeError as error:
         raise ValueError(f"{program} source provenance mismatch") from error
     expected = {
-        "contract": "open-trestle/build-info", "schema_version": 1,
+        "contract": "da-yu/build-info", "schema_version": 1,
         "program": program, "source_bound": True,
         "source_revision": binding["source_revision"],
         "source_tree": binding["source_tree"],
@@ -604,7 +604,7 @@ def verify_packaged_provenance(
     repository: Path, staging: Path, binding: dict[str, str], version: str | None = None, goos: str = "linux",
 ) -> None:
     """Inspect both product entry points without loading daemon runtime configuration."""
-    for name in ("trestle", "trestled"):
+    for name in ("yu", "wenming"):
         payload = _run(
             [str(staging / _executable_name(name, goos)), "build-info"], cwd=repository,
             environment={"HOME": "/nonexistent", "LANG": "C", "PATH": "/usr/bin:/bin", "TZ": "UTC"},
@@ -621,7 +621,7 @@ def build_root_binaries(
     binding: dict[str, str] | None = None,
     version: str | None = None,
 ) -> dict[str, Path]:
-    """Build trestle and trestled for target with the helper digest pinned."""
+    """Build yu and wenming for target with the helper digest pinned."""
     flags = f"-s -w -buildid= -X {HELPER_PIN}={helper_sha256}"
     if binding is not None:
         flags += (
@@ -633,7 +633,7 @@ def build_root_binaries(
             raise ValueError("a release build needs a SemVer version and clean committed source")
         flags += f" -X {BUILDINFO_PACKAGE}.version={version}"
     binaries: dict[str, Path] = {}
-    for name in ("trestle", "trestled"):
+    for name in ("yu", "wenming"):
         binary = output / _executable_name(name, target[0])
         _run(
             ["go", "build", "-trimpath", "-buildvcs=false", f"-ldflags={flags}", "-o", str(binary), f"./cmd/{name}"],
@@ -666,7 +666,7 @@ def package(repository: Path, output: Path) -> None:
     _verify_go_mod_pins(repository)
     temporary_root = repository / ".tmp"
     temporary_root.mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="open-trestle-secret-scanner-", dir=temporary_root) as directory:
+    with tempfile.TemporaryDirectory(prefix="da-yu-secret-scanner-", dir=temporary_root) as directory:
         temporary = Path(directory)
         go_tmp = temporary / "go-tmp"
         helper_a, guest_a = build_helper(repository, temporary / "build-a", RELEASE_TARGET, go_tmp)
@@ -725,10 +725,10 @@ def package(repository: Path, output: Path) -> None:
 def build_development(
     repository: Path, output: Path, target: tuple[str, str] | None, version: str | None = None,
 ) -> None:
-    """Build trestle, trestled and the scan helper for target from the working tree.
+    """Build yu, wenming and the scan helper for target from the working tree.
 
-    The outputs are output/bin/trestle, output/bin/trestled and
-    output/libexec/open-trestle/open-trestle-scan-helper (with .exe for
+    The outputs are output/bin/yu, output/bin/wenming and
+    output/libexec/da-yu/da-yu-scan-helper (with .exe for
     Windows). With version, this is a release build: the source must be clean
     and committed, and both programs report the version and the source.
     Otherwise they are not bound to committed source.
@@ -744,7 +744,7 @@ def build_development(
     # The build folder sits next to the output, so that moving the results
     # into place never crosses a file system or drive.
     output.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=".open-trestle-development-", dir=output.parent) as directory:
+    with tempfile.TemporaryDirectory(prefix=".da-yu-development-", dir=output.parent) as directory:
         temporary = Path(directory)
         go_tmp = temporary / "go-tmp"
         host = _host_target(repository, go_tmp) if target is None or binding is not None else None
@@ -758,7 +758,7 @@ def build_development(
         verify_go_toolchain(helper_info, "scan helper")
         verify_build_settings(helper_info, HELPER_PACKAGE, target)
         binaries = build_root_binaries(repository, temporary, target, helper_sha256, go_tmp, binding, version)
-        placements = [(helper, output / "libexec/open-trestle" / helper.name)]
+        placements = [(helper, output / "libexec/da-yu" / helper.name)]
         placements += [(binary, output / "bin" / binary.name) for binary in binaries.values()]
         for source, destination in placements:
             destination.parent.mkdir(parents=True, exist_ok=True)

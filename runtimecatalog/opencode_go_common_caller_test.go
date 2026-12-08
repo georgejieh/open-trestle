@@ -10,17 +10,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/adapters/providers/openai"
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	modelhandler "github.com/georgejieh/open-trestle/handlers/model"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/internal/testsupport"
-	"github.com/georgejieh/open-trestle/runtimecatalog"
-	"github.com/georgejieh/open-trestle/runtimeconfig"
+	"github.com/georgejieh/da-yu/adapters/providers/openai"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	modelhandler "github.com/georgejieh/da-yu/handlers/model"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/internal/testsupport"
+	"github.com/georgejieh/da-yu/runtimecatalog"
+	"github.com/georgejieh/da-yu/runtimeconfig"
 )
 
 const goCallerReasoningSentinel = "DO_NOT_PERSIST_REASONING_SENTINEL"
@@ -50,11 +50,11 @@ type goCallerTransport struct {
 
 func (r *goCallerTransport) RoundTrip(request *http.Request) (*http.Response, error) {
 	r.calls++
-	if request.URL.String() != "https://opencode.ai/inference/go/openai/v1/chat/completions" || request.Method != http.MethodPost || request.Header.Get("Authorization") != "Bearer synthetic-go-key" || request.Header.Get("User-Agent") != "open-trestle/1" || request.Header.Get("Accept") != "application/json" || request.Header.Get("Content-Type") != "application/json" {
+	if request.URL.String() != "https://opencode.ai/inference/go/openai/v1/chat/completions" || request.Method != http.MethodPost || request.Header.Get("Authorization") != "Bearer synthetic-go-key" || request.Header.Get("User-Agent") != "da-yu/1" || request.Header.Get("Accept") != "application/json" || request.Header.Get("Content-Type") != "application/json" {
 		r.t.Fatal("Go target or headers not bound")
 	}
 	session := request.Header.Get("x-opencode-session")
-	if len(session) != 72 || session != "trestle_"+requiredDigest("open-trestle/opencode-go-session/v1/"+r.scope.Identity()) {
+	if len(session) != 67 || session != "yu_"+requiredDigest("da-yu/opencode-go-session/v1/"+r.scope.Identity()) {
 		r.t.Fatal("Go session is not the host-authorized scope commitment")
 	}
 	if r.authorization.Validate() != nil || r.authorization.ReviewScopeIdentity() != r.scope.Identity() || r.authorization.ReservedCostMicroUSD() == 0 || r.authorization.MaxOutputTokens() != 4096 {
@@ -117,14 +117,14 @@ func goCallerRuntimePolicy(t *testing.T) (runtimeconfig.RuntimePolicy, runtimeco
 		PrivacyTraining             string `json:"privacy_training"`
 		ExtraUsage                  string `json:"extra_usage"`
 		ReviewEvidence              source `json:"review_evidence"`
-	}{"synthetic Go single-member account, not live approval", requiredDigest("open-trestle/provider-credential-environment/OPEN_TRESTLE_PROVIDER_OPENCODE_GO"), "go", "single_member", "disabled", "disabled", source{"https://account-review.fixture.invalid/go/privacy-and-extra-usage", "2026-10-29T00:00:00Z", requiredDigest("synthetic account privacy and Extra Usage off review")}}
+	}{"synthetic Go single-member account, not live approval", requiredDigest("da-yu/provider-credential-environment/DA_YU_PROVIDER_OPENCODE_GO"), "go", "single_member", "disabled", "disabled", source{"https://account-review.fixture.invalid/go/privacy-and-extra-usage", "2026-10-29T00:00:00Z", requiredDigest("synthetic account privacy and Extra Usage off review")}}
 	accountPreimage := struct {
 		Contract string `json:"contract"`
 		Version  int    `json:"version"`
 		Account  any    `json:"account"`
-	}{"open-trestle/opencode-go-account-policy", 1, account}
+	}{"da-yu/opencode-go-account-policy", 1, account}
 	var manifest map[string]any
-	if err := json.Unmarshal([]byte(`{"opencode_go_privacy":{"contract":"open-trestle/opencode-go-privacy-witness","schema_version":1,"route":{"zone":"brokered_remote","provider_id":"opencode-go","adapter_id":"adapter-a","connection_id":"primary/opencode-go","model_id":"glm-5.3-flash","model_version":"","effective_selector":"glm-5.3-flash"},"endpoint":"https://opencode.ai/inference/go/openai/v1","request_profile":"opencode_go_chat_v1","protocol":"openai_chat_completions","credential_mode":"bearer","model_privacy":{"training":"disabled","retention_days":0},"broker_privacy":{"retention_contract":"model_specific_documented_zero_days"},"tenant_id":"tenant-a","repository_id":"repository-a","reviewed_at":"2026-10-29T00:00:00Z","valid_from":"2026-10-29T00:00:00Z","valid_until":"2026-11-01T00:00:00Z","byok":"excluded","tools":"excluded","plugins":"excluded","streaming":"excluded","client":{"user_agent":"open-trestle/1","session_derivation":"authorized_review_scope_sha256_v1"}}}`), &manifest); err != nil {
+	if err := json.Unmarshal([]byte(`{"opencode_go_privacy":{"contract":"da-yu/opencode-go-privacy-witness","schema_version":1,"route":{"zone":"brokered_remote","provider_id":"opencode-go","adapter_id":"adapter-a","connection_id":"primary/opencode-go","model_id":"glm-5.3-flash","model_version":"","effective_selector":"glm-5.3-flash"},"endpoint":"https://opencode.ai/inference/go/openai/v1","request_profile":"opencode_go_chat_v1","protocol":"openai_chat_completions","credential_mode":"bearer","model_privacy":{"training":"disabled","retention_days":0},"broker_privacy":{"retention_contract":"model_specific_documented_zero_days"},"tenant_id":"tenant-a","repository_id":"repository-a","reviewed_at":"2026-10-29T00:00:00Z","valid_from":"2026-10-29T00:00:00Z","valid_until":"2026-11-01T00:00:00Z","byok":"excluded","tools":"excluded","plugins":"excluded","streaming":"excluded","client":{"user_agent":"da-yu/1","session_derivation":"authorized_review_scope_sha256_v1"}}}`), &manifest); err != nil {
 		t.Fatal(err)
 	}
 	witness := manifest["opencode_go_privacy"].(map[string]any)
@@ -165,8 +165,8 @@ func goCallerRuntimePolicy(t *testing.T) (runtimeconfig.RuntimePolicy, runtimeco
 		"estimated_input_tokens": 1000, "max_output_tokens": 4096, "max_cost_micro_usd": 1000000, "pinned_route_record_identity": generation, "preferred_route_record_identities": []string{}, "verification_route_record_identity": verifier, "verification_independence": "distinct_provider",
 		"publication_minimum_severity": "medium", "publication_max_inline_findings": 20, "publication_minimum_independence": "distinct_provider", "publication_block_on_inconclusive": true,
 		"connections": []any{
-			map[string]any{"implementation": "openai_chat_completions", "adapter_id": "adapter-a", "endpoint": "https://opencode.ai/inference/go/openai/v1", "credential_environment": "OPEN_TRESTLE_PROVIDER_OPENCODE_GO", "request_profile": "opencode_go_chat_v1", "opencode_go_authority": map[string]any{"route_record_identity": generation, "evidence_manifest_digest": evidence, "account_policy_identity": requiredDigest(string(marshal(accountPreimage))), "tenant_id": "tenant-a", "repository_id": "repository-a", "valid_from": "2026-10-29T00:00:00Z", "valid_until": "2026-11-01T00:00:00Z"}},
-			map[string]any{"implementation": "openai_responses", "adapter_id": "verifier", "endpoint": "https://direct.example/v1", "credential_environment": "OPEN_TRESTLE_PROVIDER_DIRECT"},
+			map[string]any{"implementation": "openai_chat_completions", "adapter_id": "adapter-a", "endpoint": "https://opencode.ai/inference/go/openai/v1", "credential_environment": "DA_YU_PROVIDER_OPENCODE_GO", "request_profile": "opencode_go_chat_v1", "opencode_go_authority": map[string]any{"route_record_identity": generation, "evidence_manifest_digest": evidence, "account_policy_identity": requiredDigest(string(marshal(accountPreimage))), "tenant_id": "tenant-a", "repository_id": "repository-a", "valid_from": "2026-10-29T00:00:00Z", "valid_until": "2026-11-01T00:00:00Z"}},
+			map[string]any{"implementation": "openai_responses", "adapter_id": "verifier", "endpoint": "https://direct.example/v1", "credential_environment": "DA_YU_PROVIDER_DIRECT"},
 		},
 	}
 	configuration, err := runtimeconfig.DecodeRuntimePolicy(ctx, bytes.NewReader(marshal(wire)), inventory)

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/gateway"
 )
 
 // TestProviderRefusalNamesEachRefusalClass pins the content-free detail of
@@ -88,7 +88,7 @@ func TestProviderRefusalHintsNameAnAction(t *testing.T) {
 // internal check, with an action; the words name no reply field.
 func TestProviderResponseInvalidNamesTheRefusedReply(t *testing.T) {
 	detail, hint, ok := ProviderRefusal(gateway.RouteFailureInvalidResponse)
-	if !ok || detail != "provider_response_invalid" || hint != "the provider answered, but its reply did not match what Open Trestle accepts, for example malformed or truncated output, an unrecognized field or an unexpected HTTP status: run the review again; if it repeats, choose another model or route and report it" {
+	if !ok || detail != "provider_response_invalid" || hint != "the provider answered, but its reply did not match what Da Yu accepts, for example malformed or truncated output, an unrecognized field or an unexpected HTTP status: run the review again; if it repeats, choose another model or route and report it" {
 		t.Fatalf("invalid response = (%q, %q, %t)", detail, hint, ok)
 	}
 	if label, _, _, found := ProviderRefusalWords(detail); !found || label != "Provider reply refused" {

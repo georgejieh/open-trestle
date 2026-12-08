@@ -9,14 +9,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/internal/analysiscodec"
-	"github.com/georgejieh/open-trestle/internal/changecodec"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/memorycodec"
-	"github.com/georgejieh/open-trestle/internal/sourceinput"
-	"github.com/georgejieh/open-trestle/internal/sourceoutput"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/internal/analysiscodec"
+	"github.com/georgejieh/da-yu/internal/changecodec"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/memorycodec"
+	"github.com/georgejieh/da-yu/internal/sourceinput"
+	"github.com/georgejieh/da-yu/internal/sourceoutput"
 )
 
 func TestOldCodePacketCandidateRejectsMemoryExpiryBeforeLease(t *testing.T) {

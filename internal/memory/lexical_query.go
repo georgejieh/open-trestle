@@ -182,7 +182,7 @@ func deriveLexicalQueryIdentity(query LexicalQuery) string {
 		AsOf     int64    `json:"as_of"`
 		Limit    uint8    `json:"limit"`
 	}{
-		Contract: "open-trestle/memory-lexical-query", Version: 1,
+		Contract: "da-yu/memory-lexical-query", Version: 1,
 		Scope: query.scopeIdentity, Path: query.path, Terms: query.terms,
 		Symbols: query.symbols, AsOf: query.asOfUnixMilliseconds, Limit: query.limit,
 	}

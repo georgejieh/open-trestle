@@ -1,15 +1,15 @@
 # Importing completed model reviews for evaluation
 
-`trestle evaluate model-result` takes the result of one real local model review and compares it with a case from the deterministic evaluation corpus. It is for maintainers who want to line up a captured review with a known test case. It reads the Git objects through the acquisition API, validates the completed result with the result wire format and diagnostic parser, and compares both complete source manifests with the case you selected. It does not call a model, use credentials, read a checkout, change source or write labels.
+`yu evaluate model-result` takes the result of one real local model review and compares it with a case from the deterministic evaluation corpus. It is for maintainers who want to line up a captured review with a known test case. It reads the Git objects through the acquisition API, validates the completed result with the result wire format and diagnostic parser, and compares both complete source manifests with the case you selected. It does not call a model, use credentials, read a checkout, change source or write labels.
 
 ## Capture and import
 
 Start by choosing a case under `evaluation/testdata/deterministic-corpus-v1/cases/`. The complete base and head trees of the reviewed repository must contain exactly the files of that case's `base/` and `head/` directories, with the original paths and bytes. The import is refused if files are extra or missing, if content has changed, or if the case or the repository or revision identities differ. Use a local test repository that you own, and keep its exact Git revisions and its declared repository identity. This first version supports loose Git objects only, so packed objects cannot be imported.
 
-Run the [local model review](local-model-review.md) only with model routes, source scope and credentials or spend that you have authorized separately. Run it without `--specialists` or `--profile`. By default, `trestle review` and the command that `trestle setup bootstrap` prints run a review set, and the importer refuses that kind of result. Keep the JSON on stdout unchanged, including its final line feed (LF). A completed review can exit with 3 (inconclusive) or 4 (blocked findings), and neither code means that the run failed. In these commands, replace the variables with explicit values that you have authorized:
+Run the [local model review](local-model-review.md) only with model routes, source scope and credentials or spend that you have authorized separately. Run it without `--specialists` or `--profile`. By default, `yu review` and the command that `yu setup bootstrap` prints run a review set, and the importer refuses that kind of result. Keep the JSON on stdout unchanged, including its final line feed (LF). A completed review can exit with 3 (inconclusive) or 4 (blocked findings), and neither code means that the run failed. In these commands, replace the variables with explicit values that you have authorized:
 
 ```sh
-trestle local-git model-review \
+yu local-git model-review \
   --objects-root "$OBJECTS_ROOT" \
   --repository-authority "$AUTHORITY" \
   --repository-namespace "$NAMESPACE" \
@@ -22,7 +22,7 @@ trestle local-git model-review \
 
 sha256sum model-result.json
 
-trestle evaluate model-result \
+yu evaluate model-result \
   --result model-result.json --result-sha256 "$CAPTURE_SHA256" \
   --case debug_direct_and_multiline \
   --objects-root "$OBJECTS_ROOT" \
@@ -73,17 +73,17 @@ On Linux, the same Python module has a separate `model-review` mode. It launches
 Run the following from the repository root. Replace every placeholder with an explicitly authorized value, and supply the complete model-review arguments described above, not a literal `...`:
 
 ```sh
-PYTHONPATH=python/open_trestle_eval/src python3 -m open_trestle_eval.performance \
+PYTHONPATH=python/yugong/src python3 -m yugong.performance \
   --mode model-review --timeout 360 \
   --result-output model-result.json --output model-performance.json \
-  -- /approved/trestle local-git model-review ... --format json
+  -- /approved/yu local-git model-review ... --format json
 ```
 
 Use new output names in a directory that you own. The wrapper creates both files exclusively with mode 0600 and refuses existing files and symlink path components before it launches the command. If it cannot reserve either path, no review starts. If a later step fails, files that were already reserved can remain empty or incomplete, so inspect them before you choose new names. A failed wrapper is not a completed observation. The command you supplied can have incurred spend even if the capture or the write of the observations fails, and the wrapper does not write the two files in one atomic transaction.
 
 The wrapper accepts only process exit code 3 or 4 and one nonempty, LF-terminated output line of at most 256 KiB including the LF. It keeps that line byte for byte. It does not validate the JSON or the result, which `result_validated: false` records.
 
-Pass the captured file and the sidecar's `result_sha256` to the `trestle evaluate model-result` command shown above. Only an accepted import binds those bytes to the corpus and source identities that you selected.
+Pass the captured file and the sidecar's `result_sha256` to the `yu evaluate model-result` command shown above. Only an accepted import binds those bytes to the corpus and source identities that you selected.
 
 `model-performance.json` records:
 

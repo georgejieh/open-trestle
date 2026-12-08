@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/controlplane"
+	"github.com/georgejieh/da-yu/controlplane"
 )
 
 func TestFullLocalServerRefusesDirectWorkerAndFinalizerMutation(t *testing.T) {
@@ -21,12 +21,12 @@ func TestFullLocalServerRefusesDirectWorkerAndFinalizerMutation(t *testing.T) {
 	server.localFullAdmitter = &localFullAdmitterStub{coordinator: coordinator, plan: apiPlan(t)}
 	scope := apiPlan(t).Scope()
 	claim := httptest.NewRecorder()
-	server.handleWorkerOperation(context.Background(), claim, httptest.NewRequest(http.MethodPost, "https://trestle.test/", nil), "test", principal, scope, "source", "claim", time.UnixMilli(1000))
+	server.handleWorkerOperation(context.Background(), claim, httptest.NewRequest(http.MethodPost, "https://yu.test/", nil), "test", principal, scope, "source", "claim", time.UnixMilli(1000))
 	if claim.Code != http.StatusForbidden {
 		t.Fatalf("direct worker status=%d", claim.Code)
 	}
 	finalize := httptest.NewRecorder()
-	server.finalizeRun(context.Background(), finalize, httptest.NewRequest(http.MethodPost, "https://trestle.test/", nil), "test", scope, time.UnixMilli(1000))
+	server.finalizeRun(context.Background(), finalize, httptest.NewRequest(http.MethodPost, "https://yu.test/", nil), "test", scope, time.UnixMilli(1000))
 	if finalize.Code != http.StatusForbidden {
 		t.Fatalf("direct finalizer status=%d", finalize.Code)
 	}

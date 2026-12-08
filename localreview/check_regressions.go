@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 // Check regressions are the tests that the repository's own checks proved

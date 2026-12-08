@@ -3,7 +3,7 @@ package artifact
 import (
 	"context"
 	"errors"
-	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/da-yu/audit"
 	"os"
 	"path/filepath"
 	"strings"

@@ -23,7 +23,7 @@ func TestRuntimeStatusSchemaMatchesCanonicalRecord(t *testing.T) {
 		Required   []string                   `json:"required"`
 		Properties map[string]json.RawMessage `json:"properties"`
 	}
-	if json.Unmarshal(schemaBytes, &schema) != nil || schema.ID != "urn:open-trestle:schema:runtime:status:v1" || schema.Additional {
+	if json.Unmarshal(schemaBytes, &schema) != nil || schema.ID != "urn:da-yu:schema:runtime:status:v1" || schema.Additional {
 		t.Fatal("invalid schema metadata")
 	}
 	var record map[string]json.RawMessage

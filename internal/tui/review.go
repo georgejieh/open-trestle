@@ -8,7 +8,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/georgejieh/open-trestle/internal/reviewapp"
+	"github.com/georgejieh/da-yu/internal/reviewapp"
 )
 
 var spinner = []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
@@ -348,7 +348,7 @@ func (a *app) reviewView() string {
 }
 
 // reviewSteps are the steps of every review in order, each with the stage
-// names that trestle review sends for it. The first name stands for a step
+// names that yu review sends for it. The first name stands for a step
 // that has not started.
 var reviewSteps = [][]string{
 	{"Indexing the repository"},

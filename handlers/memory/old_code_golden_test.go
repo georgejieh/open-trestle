@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/artifact"
+	"github.com/georgejieh/da-yu/artifact"
 )
 
 // These envelopes were captured from the unmodified v1 Handler.Execute producer at
@@ -27,9 +27,9 @@ type oldMemoryGolden struct {
 
 var oldMemoryGoldens = []oldMemoryGolden{
 	// Captured identities below are literal checks independent of current constructors.
-	{name: "nonempty", queryIdentity: "c53438d60eb1df95bb9523120744a82999a0b7c40a467d451a0fc6ce423ed22a", retrievalIdentity: "dd230dc2ff0a549088749db8ad0df6289b2f7370562a2fb7d98036aeb20d1027", itemIdentity: "ea3bcf94d59cf227a4db0f334cf70024b5a4b502e844912fd5c12c2afb69e795", recordIdentity: "733b0447b90913fa5535ac429aa581e8ec7d27a709cf589d400d58a5b6f72b52", payloadDigest: "c2c484b43eb82a44cb04605a5cd8e60276d3008ee63b755915631356e46797c5", resultIdentity: "1703d76d4220d346c37690d432c56693862a310ca4dab63009d7321893bdbeef", artifactIdentity: "d48df0151a0fbbd2730f6b8b829d64ef975f6f957b0ea1165df8f2d365de58af", paths: []string{"a.txt"}, prefixes: []string{"."}, withRecord: true, validUntil: 700, expiresAt: 700, queries: 1, omissions: 0},
-	{name: "zero-and-omitted", queryIdentity: "2330e5be88b476bb5c728025d7346cd3665116f708e2197b267a6df7b9ca92aa", retrievalIdentity: "bffd91947b3bfd1187de6d011b41c7bb5661ad4643b49f004ff212e73498ee20", payloadDigest: "83ec0f297fdea6f414f80ae4e2f5bad2631a22cfe9b1fa183af45997b6050177", resultIdentity: "a28af51f9220a57d55fafeb76ed0a95808b5215c7cf49e619ee1a465a4689ba1", artifactIdentity: "d7c03dae099906ed22a54bf04a9153e09f98a86e69449ebd45591fe07414428e", paths: []string{"a.txt", "b.txt"}, prefixes: []string{"a.txt"}, withRecord: false, validUntil: 0, expiresAt: 10000, queries: 1, omissions: 1},
-	{name: "all-omitted", payloadDigest: "9566f13eaa80ad7ffe155d8275f670635132f8b54586ee160786a76237aff9b6", resultIdentity: "bc3f0583ec35ef00a2ba4ca1432a046339bb070466dcbba55921d800905e6cdc", artifactIdentity: "74fd05b38f46db2a915a22b4f0bfd056ea9e83e8c8a3697e225b942f64f79404", paths: []string{"b.txt"}, prefixes: []string{"a.txt"}, withRecord: false, validUntil: 0, expiresAt: 10000, queries: 0, omissions: 1},
+	{name: "nonempty", queryIdentity: "96d13eda04803cb1603f41ac96316414155916cdcd42a440cc281d100729b90b", retrievalIdentity: "21ee0d457399687325c96524e9b528b12d5c467412e2c232c77c94ba308481f6", itemIdentity: "0ae24b316ca855adca7eb42c97bba2dde3defc8eda77d435b6bdba1aef08de3c", recordIdentity: "3d1deaeae752075b00bba5e6b9bda9c4fffb9a30ee396e0d5611cd1820c7a7eb", payloadDigest: "c8eca585671629f238b4cdedfe32154594f18d662fcb64b8626d7138daac5a8d", resultIdentity: "8303752ace71922b572cc37372801422d56dcd2d66988f3d5f4d8f6462ecc6a9", artifactIdentity: "d2c9f7e486d8600b317dc481551587e81feb2c674f5a6d8e9fbfc3a2e58351b7", paths: []string{"a.txt"}, prefixes: []string{"."}, withRecord: true, validUntil: 700, expiresAt: 700, queries: 1, omissions: 0},
+	{name: "zero-and-omitted", queryIdentity: "882d98e62fe366fc75253b6d902d0e6db202451929bcda7f48096278fda000db", retrievalIdentity: "982aff43c38e9e6cedc528e59ec6d72dfd5a87ce94050270d7cec220234934c5", payloadDigest: "75929fc7b1d9dd477a0417234c0ac02aaf8ed5073c2b51e1f63a5562f4d0199b", resultIdentity: "a0e3d70236f3e7b692d72b05b84169503a7c11875bd90379fc74e03bc3891258", artifactIdentity: "284f5b8ff092eb095ad8bc585f0b0c39d551fa63a4c542a995d9c7989283d91f", paths: []string{"a.txt", "b.txt"}, prefixes: []string{"a.txt"}, withRecord: false, validUntil: 0, expiresAt: 10000, queries: 1, omissions: 1},
+	{name: "all-omitted", payloadDigest: "61c22074ea2d6ee680f4a062e893cd73ff9ab4246b3c38d73396963e770d0140", resultIdentity: "7d9e39e7301a0e245cd8d4155ce57d9fdda7959173da7aba3a506e099e7db4d5", artifactIdentity: "b29ee0b4d0abc28c49aeaf4591b1ac40fbb23201a7f76ad3064f7fb9b8d2424c", paths: []string{"b.txt"}, prefixes: []string{"a.txt"}, withRecord: false, validUntil: 0, expiresAt: 10000, queries: 0, omissions: 1},
 }
 
 func loadOldMemoryGolden(t *testing.T, name string) map[string]artifact.Artifact {

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 func openRouterPolicyDocument(t *testing.T) (RouteInventory, []byte) {
@@ -20,7 +20,7 @@ func openRouterPolicyDocument(t *testing.T) (RouteInventory, []byte) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	witness := newBrokeredPrivacyFixture(brokeredPrivacyRouteFixture{"brokered_remote", "openrouter", "adapter-a", "primary/openrouter", "vendor/model", "", ""}, "OPEN_TRESTLE_PROVIDER_OPENROUTER", "tenant-a", "repository-a", "fixture-upstream/region", "2026-10-01T00:00:00Z", "2026-11-01T00:00:00Z")
+	witness := newBrokeredPrivacyFixture(brokeredPrivacyRouteFixture{"brokered_remote", "openrouter", "adapter-a", "primary/openrouter", "vendor/model", "", ""}, "DA_YU_PROVIDER_OPENROUTER", "tenant-a", "repository-a", "fixture-upstream/region", "2026-10-01T00:00:00Z", "2026-11-01T00:00:00Z")
 	manifest, accountIdentity := brokeredPrivacyManifest(t, witness)
 	generation.EvidenceManifest = manifest
 	verifier := routeDefinition(t, "verifier")
@@ -51,10 +51,10 @@ func openRouterPolicyDocument(t *testing.T) (RouteInventory, []byte) {
 	wire["preferred_route_record_identities"] = []string{}
 	wire["verification_route_record_identity"] = verifierRecord
 	wire["connections"] = []any{
-		map[string]any{"implementation": "openai_chat_completions", "adapter_id": "adapter-a", "endpoint": "https://openrouter.ai/api/v1", "credential_environment": "OPEN_TRESTLE_PROVIDER_OPENROUTER", "request_profile": "openrouter_zdr_chat_v1", "brokered_route_authority": map[string]any{
+		map[string]any{"implementation": "openai_chat_completions", "adapter_id": "adapter-a", "endpoint": "https://openrouter.ai/api/v1", "credential_environment": "DA_YU_PROVIDER_OPENROUTER", "request_profile": "openrouter_zdr_chat_v1", "brokered_route_authority": map[string]any{
 			"route_record_identity": generationRecord, "evidence_manifest_digest": evidenceDigest, "account_policy_identity": accountIdentity, "tenant_id": "tenant-a", "repository_id": "repository-a", "provider_slug": "fixture-upstream/region", "valid_from": "2026-10-01T00:00:00Z", "valid_until": "2026-11-01T00:00:00Z",
 		}},
-		map[string]any{"implementation": "openai_responses", "adapter_id": "verifier", "endpoint": "https://direct.example/v1", "credential_environment": "OPEN_TRESTLE_PROVIDER_DIRECT"},
+		map[string]any{"implementation": "openai_responses", "adapter_id": "verifier", "endpoint": "https://direct.example/v1", "credential_environment": "DA_YU_PROVIDER_DIRECT"},
 	}
 	encoded, err := json.Marshal(wire)
 	if err != nil {
@@ -249,7 +249,7 @@ func brokeredPrivacyManifest(t *testing.T, witness brokeredPrivacyFixture) ([]by
 		Contract string                        `json:"contract"`
 		Version  int                           `json:"version"`
 		Account  brokeredPrivacyAccountFixture `json:"account"`
-	}{"open-trestle/openrouter-account-policy", 2, witness.Account})
+	}{"da-yu/openrouter-account-policy", 2, witness.Account})
 	manifest := brokeredPrivacyJSON(t, struct {
 		OpenRouterPrivacy brokeredPrivacyFixture `json:"openrouter_privacy"`
 	}{witness})
@@ -264,7 +264,7 @@ func newBrokeredPrivacyFixture(route brokeredPrivacyRouteFixture, environment, t
 		route.EffectiveSelector = route.ModelID
 	}
 	var witness brokeredPrivacyFixture
-	witness.Contract, witness.SchemaVersion = "open-trestle/openrouter-privacy-witness", 2
+	witness.Contract, witness.SchemaVersion = "da-yu/openrouter-privacy-witness", 2
 	witness.Route = route
 	witness.Endpoint, witness.RequestProfile = "https://openrouter.ai/api/v1", "openrouter_zdr_chat_v1"
 	witness.Protocol, witness.CredentialMode = "openai_chat_completions", "bearer"
@@ -276,7 +276,7 @@ func newBrokeredPrivacyFixture(route brokeredPrivacyRouteFixture, environment, t
 	witness.SlugEvidence = brokeredPrivacySourceFixture{"https://evidence.fixture.invalid/all-zdr-eligible-slug-matches", from, brokeredPrivacyDigest([]byte("synthetic slug coverage review, not provider evidence"))}
 	witness.Account = brokeredPrivacyAccountFixture{
 		AuthorityLabel:              "synthetic account review, not live approval",
-		CredentialReferenceIdentity: brokeredPrivacyDigest([]byte("open-trestle/provider-credential-environment/" + environment)),
+		CredentialReferenceIdentity: brokeredPrivacyDigest([]byte("da-yu/provider-credential-environment/" + environment)),
 		ContentLogging:              "disabled", Training: "disabled",
 		SafetyRetentionScope:           "effective_account_and_guardrails",
 		EffectiveSafetyRetentionGoogle: "denied",

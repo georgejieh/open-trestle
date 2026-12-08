@@ -1,9 +1,9 @@
 # Local Git change
 
-`trestle local-git change` compares two loose Git commits that you name and prints a compact JSON record of what changed between them. Use it to see which files a review of the same two commits would cover. It reads loose objects only.
+`yu local-git change` compares two loose Git commits that you name and prints a compact JSON record of what changed between them. Use it to see which files a review of the same two commits would cover. It reads loose objects only.
 
 ```text
-trestle local-git change \
+yu local-git change \
   --objects-root PATH \
   --repository-authority AUTHORITY \
   --repository-namespace SEGMENT[/SEGMENT...] \
@@ -19,7 +19,7 @@ The repository authority, namespace and name are labels that you supply to descr
 
 ## Output
 
-The command builds one `open-trestle/local-git-change-result` version 2 JSON object in memory. Once it has closed the object root successfully, it writes the object followed by one newline. The schema is `schemas/review/local-git-change-result-v2.schema.json`.
+The command builds one `da-yu/local-git-change-result` version 2 JSON object in memory. Once it has closed the object root successfully, it writes the object followed by one newline. The schema is `schemas/review/local-git-change-result-v2.schema.json`.
 
 The object contains only:
 

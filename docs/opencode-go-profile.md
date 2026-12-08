@@ -1,12 +1,12 @@
 # OpenCode profiles
 
-Open Trestle has two named OpenCode request profiles that route review requests through a brokered OpenCode endpoint: `opencode_go_chat_v1` for an OpenCode Go subscription account, and `opencode_console_chat_v1` for the paid OpenCode Console inference endpoint. This page is the operator contract for both. It describes the Go profile first, and [the Console profile](#opencode-console-profile) lists only what differs.
+Da Yu has two named OpenCode request profiles that route review requests through a brokered OpenCode endpoint: `opencode_go_chat_v1` for an OpenCode Go subscription account, and `opencode_console_chat_v1` for the paid OpenCode Console inference endpoint. This page is the operator contract for both. It describes the Go profile first, and [the Console profile](#opencode-console-profile) lists only what differs.
 
 ## Go profile status
 
 Runtime policy v4 and v5 accept the `opencode_go_chat_v1` profile alongside the generic and OpenRouter connections. Setup writes v4.
 
-`trestle init --provider opencode-go` and `trestle setup bootstrap init --provider opencode-go` write this profile's policy and inventory from the evidence and declarations that you supply, with both the generation and verification roles on the brokered Go route (see [remote model review](remote-model-review.md#opencode-go)). No command creates credentials or issues the approval. The profile does not use OpenRouter's `provider.zdr` request controls.
+`yu init --provider opencode-go` and `yu setup bootstrap init --provider opencode-go` write this profile's policy and inventory from the evidence and declarations that you supply, with both the generation and verification roles on the brokered Go route (see [remote model review](remote-model-review.md#opencode-go)). No command creates credentials or issues the approval. The profile does not use OpenRouter's `provider.zdr` request controls.
 
 Before you use the profile, you approve the account, the model, the evidence, the egress of private source code and a cost reservation.
 
@@ -16,7 +16,7 @@ The Go connection uses these settings:
 
 - `implementation`: `openai_chat_completions`
 - `endpoint`: `https://opencode.ai/inference/go/openai/v1`
-- bearer mode, with an explicit `OPEN_TRESTLE_PROVIDER_` credential reference
+- bearer mode, with an explicit `DA_YU_PROVIDER_` credential reference
 - `request_profile`: `opencode_go_chat_v1`
 - provider `opencode-go`, zone `brokered_remote`, disabled content logging and one approved inventory record
 
@@ -32,7 +32,7 @@ Model selection belongs to the operator. The bare effective selector goes on the
 
 ## Typed privacy and account witness
 
-The evidence manifest contains the reserved `opencode_go_privacy` member, the privacy and account witness that records the claims the route depends on. Its contract is `open-trestle/opencode-go-privacy-witness`, with integer schema version 1. It binds these values:
+The evidence manifest contains the reserved `opencode_go_privacy` member, the privacy and account witness that records the claims the route depends on. Its contract is `da-yu/opencode-go-privacy-witness`, with integer schema version 1. It binds these values:
 
 - the route tuple and the effective selector
 - the endpoint, profile, protocol and authentication
@@ -41,7 +41,7 @@ The evidence manifest contains the reserved `opencode_go_privacy` member, the pr
 - the tenant and repository
 - the validity interval
 
-If typed evidence is missing or invalid, Open Trestle refuses Go consumption by name.
+If typed evidence is missing or invalid, Da Yu refuses Go consumption by name.
 
 ### Evidence roles and sources
 
@@ -55,9 +55,9 @@ The roles may reference the same artifact when it supports all of those claims. 
 
 ### Account and client
 
-The supported account shape is subscription `go`, workspace membership `single_member`, privacy training `disabled` and Extra Usage `disabled`. Go Plus, Teams, service accounts and a balance fallback are not supported. BYOK, tools, plugins and streaming are `excluded`. The client declaration is `open-trestle/1` and `authorized_review_scope_sha256_v1`.
+The supported account shape is subscription `go`, workspace membership `single_member`, privacy training `disabled` and Extra Usage `disabled`. Go Plus, Teams, service accounts and a balance fallback are not supported. BYOK, tools, plugins and streaming are `excluded`. The client declaration is `da-yu/1` and `authorized_review_scope_sha256_v1`.
 
-`account_policy_identity` is the lowercase SHA-256 of the compact Go `encoding/json.Marshal` output of a wrapper with the fields `contract` (`open-trestle/opencode-go-account-policy`), `version` (1) and `account`. The credential reference identity inside the account is the SHA-256 of `open-trestle/provider-credential-environment/` plus the environment variable name, not its value. Setup computes these identities for you. If you prepare a manifest by hand, use the maintained native types in `runtimeconfig`.
+`account_policy_identity` is the lowercase SHA-256 of the compact Go `encoding/json.Marshal` output of a wrapper with the fields `contract` (`da-yu/opencode-go-account-policy`), `version` (1) and `account`. The credential reference identity inside the account is the SHA-256 of `da-yu/provider-credential-environment/` plus the environment variable name, not its value. Setup computes these identities for you. If you prepare a manifest by hand, use the maintained native types in `runtimeconfig`.
 
 ### Model version, retention and parsing
 
@@ -77,7 +77,7 @@ A duplicate, aliased or unknown field, a missing or null required field, or a tr
 
 ### Session header
 
-After Open Trestle validates the sanitizer proof for the repository, run and request, the request sets `x-opencode-session` to `trestle_` followed by the lowercase SHA-256 of the UTF-8 text `open-trestle/opencode-go-session/v1/` plus the validated review-scope identity. The value is 72 ASCII bytes. It stays the same within that scope, across roles and requests, and differs between reviews. Payload fields cannot override it. The User-Agent is `open-trestle/1`.
+After Da Yu validates the sanitizer proof for the repository, run and request, the request sets `x-opencode-session` to `yu_` followed by the lowercase SHA-256 of the UTF-8 text `da-yu/opencode-go-session/v1/` plus the validated review-scope identity. The value is 72 ASCII bytes. It stays the same within that scope, across roles and requests, and differs between reviews. Payload fields cannot override it. The User-Agent is `da-yu/1`.
 
 ### Requests and replies
 
@@ -87,7 +87,7 @@ Requests are non-streaming Chat POSTs with `stream:false`, the sanitized user co
 
 Known native `prompt_tokens` and `completion_tokens` stay the counts that the provider reported. An optional total must equal their overflow-safe sum, and an absent total is derived from that pair. If the whole usage is missing or null, it stays unknown and is not treated as free. Partial or malformed native counts are refused. Only the native `cached_tokens` details can supply the neutral cached subset.
 
-The billed `opencode.tokens.input` excludes cache reads and writes, and billed output includes reasoning. These billed counters are a separate family, so do not equate billed input with the prompt count. Open Trestle validates the billed counters and then discards them.
+The billed `opencode.tokens.input` excludes cache reads and writes, and billed output includes reasoning. These billed counters are a separate family, so do not equate billed input with the prompt count. Da Yu validates the billed counters and then discards them.
 
 ### Billing block
 
@@ -98,7 +98,7 @@ When an `opencode` billing block is present, it must have these properties:
 - the billed counters are well-formed
 - `estimated` is absent or false
 
-Balance, free, BYOK, go-plus and estimated billing are refused. With Extra Usage disabled, `usage.cost` may be absent, null or numeric zero. Open Trestle refuses a positive charge, but the refusal cannot undo it. Unknown or malformed extensions are rejected.
+Balance, free, BYOK, go-plus and estimated billing are refused. With Extra Usage disabled, `usage.cost` may be absent, null or numeric zero. Da Yu refuses a positive charge, but the refusal cannot undo it. Unknown or malformed extensions are rejected.
 
 ### Cost reconciliation
 
@@ -108,7 +108,7 @@ Failures follow the mapping in [provider failures](remote-model-review.md#provid
 
 ## OpenCode Console profile
 
-`opencode_console_chat_v1` routes review requests to the paid OpenCode Console inference endpoint. It works like the Go profile, with the differences below. Neither `trestle init` nor `trestle setup bootstrap init` writes it, so the operator prepares the protected policy and inventory by hand.
+`opencode_console_chat_v1` routes review requests to the paid OpenCode Console inference endpoint. It works like the Go profile, with the differences below. Neither `yu init` nor `yu setup bootstrap init` writes it, so the operator prepares the protected policy and inventory by hand.
 
 | | Go profile | Console profile |
 | --- | --- | --- |
@@ -116,9 +116,9 @@ Failures follow the mapping in [provider failures](remote-model-review.md#provid
 | Endpoint | `https://opencode.ai/inference/go/openai/v1` | `https://opencode.ai/inference/openai/v1` |
 | Provider ID | `opencode-go` | `opencode-console` |
 | Authority member | `opencode_go_authority` | `opencode_console_authority` (the same seven non-null fields) |
-| Witness member and contract | `opencode_go_privacy`, `open-trestle/opencode-go-privacy-witness` | `opencode_console_privacy`, `open-trestle/opencode-console-privacy-witness` |
-| Account policy contract | `open-trestle/opencode-go-account-policy` | `open-trestle/opencode-console-account-policy` |
-| Session header | SHA-256 of `open-trestle/opencode-go-session/v1/` plus the scope | SHA-256 of `open-trestle/opencode-console-session/v1/` plus the scope |
+| Witness member and contract | `opencode_go_privacy`, `da-yu/opencode-go-privacy-witness` | `opencode_console_privacy`, `da-yu/opencode-console-privacy-witness` |
+| Account policy contract | `da-yu/opencode-go-account-policy` | `da-yu/opencode-console-account-policy` |
+| Session header | SHA-256 of `da-yu/opencode-go-session/v1/` plus the scope | SHA-256 of `da-yu/opencode-console-session/v1/` plus the scope |
 | Billing source | `go` | `balance` |
 | Actual cost | derived from usage | unknown for every result |
 
@@ -137,7 +137,7 @@ The Console account shape is narrow: personal keys, a single-member workspace an
 
 BYOK, tools, plugins and streaming are `excluded`. Service accounts, shared workspaces, invoiced credit and automatic recharge are not covered. The account object also requires `authority_label`, `credential_reference_identity` and `review_evidence`. The witness carries the same three evidence roles, source format and time rules as the Go witness.
 
-Requests carry the bare effective selector as the model name, and Open Trestle refuses known `-free` selectors and `big-pickle`. Do not use the Go endpoint, a subscription allowance, OpenRouter routing controls or an implicit fallback.
+Requests carry the bare effective selector as the model name, and Da Yu refuses known `-free` selectors and `big-pickle`. Do not use the Go endpoint, a subscription allowance, OpenRouter routing controls or an implicit fallback.
 
 ### Console replies and cost
 

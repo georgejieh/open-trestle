@@ -11,9 +11,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/sourceoutput"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/sourceoutput"
 )
 
 const (
@@ -265,7 +265,7 @@ func ResultArtifactReferences(value artifact.Artifact) (string, string, error) {
 		return "", "", ErrInvalidResult
 	}
 	canonical, _ := json.Marshal(wire)
-	if !bytes.Equal(canonical, payload) || wire.Contract != "open-trestle/change-model-result" || (wire.SchemaVersion != 1 && wire.SchemaVersion != 2) || !validDigest(wire.BaseSnapshotArtifact) || !validDigest(wire.HeadSnapshotArtifact) || wire.BaseSnapshotArtifact == wire.HeadSnapshotArtifact {
+	if !bytes.Equal(canonical, payload) || wire.Contract != "da-yu/change-model-result" || (wire.SchemaVersion != 1 && wire.SchemaVersion != 2) || !validDigest(wire.BaseSnapshotArtifact) || !validDigest(wire.HeadSnapshotArtifact) || wire.BaseSnapshotArtifact == wire.HeadSnapshotArtifact {
 		return "", "", ErrInvalidResult
 	}
 	return wire.BaseSnapshotArtifact, wire.HeadSnapshotArtifact, nil
@@ -300,7 +300,7 @@ func ParseResultArtifactWithSnapshots(value artifact.Artifact, baseSnapshot, hea
 		return Result{}, ErrInvalidResult
 	}
 	canonical, _ := json.Marshal(wire)
-	if !bytes.Equal(canonical, payload) || wire.Contract != "open-trestle/change-model-result" || (wire.SchemaVersion != 1 && wire.SchemaVersion != 2) {
+	if !bytes.Equal(canonical, payload) || wire.Contract != "da-yu/change-model-result" || (wire.SchemaVersion != 1 && wire.SchemaVersion != 2) {
 		return Result{}, ErrInvalidResult
 	}
 	repository, err := evidence.NewRepositoryIdentity(wire.RepositoryAuthority, wire.RepositoryNamespace, wire.RepositoryName)
@@ -332,7 +332,7 @@ func toWire(r Result) resultWire {
 		}
 		entries[i] = entryWire{e.path, e.kind, e.deltaIdentity, e.baseIdentity, e.baseDigest, e.baseSize, e.headIdentity, e.headDigest, e.headSize, e.status, e.reason, e.executionIdentity, e.fileChangeIdentity, e.lineMapIdentity, ranges}
 	}
-	return resultWire{"open-trestle/change-model-result", r.schemaVersion, r.identity, r.baseSnapshotArtifact, r.headSnapshotArtifact, r.baseSnapshotIdentity, r.headSnapshotIdentity, r.repository.Authority(), r.repository.Namespace(), r.repository.Name(), r.repositoryIdentity, r.baseRevision.Kind(), r.baseRevision.Algorithm(), r.baseRevision.Digest(), r.baseRevisionIdentity, r.headRevision.Kind(), r.headRevision.Algorithm(), r.headRevision.Digest(), r.headRevisionIdentity, r.sourceAdapterIdentity, r.baseManifestIdentity, r.headManifestIdentity, r.deltaIdentity, entries}
+	return resultWire{"da-yu/change-model-result", r.schemaVersion, r.identity, r.baseSnapshotArtifact, r.headSnapshotArtifact, r.baseSnapshotIdentity, r.headSnapshotIdentity, r.repository.Authority(), r.repository.Namespace(), r.repository.Name(), r.repositoryIdentity, r.baseRevision.Kind(), r.baseRevision.Algorithm(), r.baseRevision.Digest(), r.baseRevisionIdentity, r.headRevision.Kind(), r.headRevision.Algorithm(), r.headRevision.Digest(), r.headRevisionIdentity, r.sourceAdapterIdentity, r.baseManifestIdentity, r.headManifestIdentity, r.deltaIdentity, entries}
 }
 func fromWire(w resultWire, repository evidence.RepositoryIdentity, base, head evidence.RevisionIdentity) Result {
 	entries := make([]Entry, len(w.Entries))

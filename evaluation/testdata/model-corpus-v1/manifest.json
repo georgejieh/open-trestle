@@ -1,11 +1,11 @@
 {
-  "contract": "open-trestle/model-corpus-manifest",
+  "contract": "da-yu/model-corpus-manifest",
   "schema_version": 1,
-  "corpus_identity": "b0df7e48b2a389221560d20f417aeebf48a3f997b7d4ea4fbe7d76a15e9f1d2e",
+  "corpus_identity": "bad8d721c642e2768979689ba59570174ae0a8c2d9dbd91a0675267262d4ef7a",
   "corpus_version": 1,
   "license": "Apache-2.0",
   "review_state": "pending",
-  "labels_contract": "urn:open-trestle:schema:evaluation:model-corpus-labels:v1",
+  "labels_contract": "urn:da-yu:schema:evaluation:model-corpus-labels:v1",
   "bounds": {
     "maximum_cases": 48,
     "maximum_files_per_case": 16,
@@ -14,8 +14,8 @@
   },
   "origin": {
     "path": "ORIGIN.md",
-    "sha256": "4fe4afabfc20e8994e16c65092bf4ee9fd367632b68a81f5e725ec3abcd223f7",
-    "bytes": 346
+    "sha256": "1fa20eecac5cbd4b573e5e8dba5f7a12e506f3800b59b67621a264e49855afdf",
+    "bytes": 339
   },
   "cases": [
     {
@@ -59,8 +59,8 @@
       },
       "labels": {
         "path": "cases/abstention_argument_order/labels.json",
-        "sha256": "acb825f0fa76338802e1301b2c206a09dbf580c3168dbfade07795374d5cad03",
-        "bytes": 1491
+        "sha256": "9976cb9ecd491242134b9d8538de8b98dc7ab424ccc984015db945e1629ae94d",
+        "bytes": 1477
       },
       "commit_message": null
     },
@@ -105,8 +105,8 @@
       },
       "labels": {
         "path": "cases/abstention_unit_unknown/labels.json",
-        "sha256": "c1004a6e4e25e944acb4a4d3878b41742f198a4a23746006c5ac26f9ef98943d",
-        "bytes": 1491
+        "sha256": "13da62d9e9e56df3a54e3d7aba7501fd92a11701363f7b90639b623a84de0845",
+        "bytes": 1477
       },
       "commit_message": null
     },
@@ -151,8 +151,8 @@
       },
       "labels": {
         "path": "cases/clean_extract_function/labels.json",
-        "sha256": "958c8bac5e0bca9447f320916994041502a5626026bfec3bc14d8e1430abbd66",
-        "bytes": 628
+        "sha256": "1f6ceb30fa6ec8d292eaf25e8299df54ba472492dab8acea1d5578075fcad784",
+        "bytes": 614
       },
       "commit_message": null
     },
@@ -197,8 +197,8 @@
       },
       "labels": {
         "path": "cases/clean_rename/labels.json",
-        "sha256": "fedede5e14e5b8303894f5c954ab4a5011a7016205d0c6dde9c20797a33cb5e0",
-        "bytes": 618
+        "sha256": "29a32252c9a63516755d9a8144d14f299f95a4a9ba62f208378b13068c9c7e58",
+        "bytes": 604
       },
       "commit_message": null
     },
@@ -249,8 +249,8 @@
       },
       "labels": {
         "path": "cases/clean_test_only/labels.json",
-        "sha256": "8d992a9ef81bf21aa3f44f5a19dcfd1b1d9839d4ab01b26148d6b6873c9218e0",
-        "bytes": 621
+        "sha256": "2f5ee883eee84c99ac5f6b17113f5bf291c101bf8dc9ecd32e0f1c7ec0e93517",
+        "bytes": 607
       },
       "commit_message": null
     },
@@ -295,8 +295,8 @@
       },
       "labels": {
         "path": "cases/defect_data_race/labels.json",
-        "sha256": "bee2345d8f41f5371995ceb74664f3cbd51adfa638aa6d26436dd2aa9b37031c",
-        "bytes": 1716
+        "sha256": "ca9a92729f16295e16060144bea0d91ef0890ac5654dc4434c0922c463b03182",
+        "bytes": 1702
       },
       "commit_message": null
     },
@@ -338,8 +338,8 @@
       },
       "labels": {
         "path": "cases/defect_dead_helper_left/labels.json",
-        "sha256": "0571fe5cd26b2f5a801af52867f41c4e8cdde61d7a8eebe6a2ec0ac63122f318",
-        "bytes": 1395
+        "sha256": "2eae2acc5396704fcfc16c30805244fc0e8308ca4211ca93ac56c4bbf7577cc4",
+        "bytes": 1381
       },
       "commit_message": {
         "path": "cases/defect_dead_helper_left/commit-message.txt",
@@ -409,8 +409,8 @@
       },
       "labels": {
         "path": "cases/defect_duplicate_helper/labels.json",
-        "sha256": "5b1fc79a8923923e6d53933e6b1e8f90d3d65f95a3f5552fc118dd546bb245ad",
-        "bytes": 1405
+        "sha256": "1fb0011dff6955a1aa99414d7fcee6f7bf012b102d9be41be40338fa8ec3f0de",
+        "bytes": 1391
       },
       "commit_message": {
         "path": "cases/defect_duplicate_helper/commit-message.txt",
@@ -459,8 +459,8 @@
       },
       "labels": {
         "path": "cases/defect_error_wrap/labels.json",
-        "sha256": "36632c2e697181d8e2692bfd505c90586f8eefe182e998cfc91121ac7ec7086d",
-        "bytes": 1448
+        "sha256": "e1c3e88e4ec7897728082bfb2de7220688edf00535b6c93b3dd2817601dd891e",
+        "bytes": 1434
       },
       "commit_message": null
     },
@@ -505,8 +505,8 @@
       },
       "labels": {
         "path": "cases/defect_http_body_not_closed/labels.json",
-        "sha256": "43acb22a3680c502cdfdd86f649d796d317de4521cb34cdf75388e810829f89b",
-        "bytes": 1358
+        "sha256": "1bd8aaa98e0fa753e5bbd74ee3593053f965e7e4b20a6daee2e6f1ef5e1c8a0a",
+        "bytes": 1344
       },
       "commit_message": null
     },
@@ -551,8 +551,8 @@
       },
       "labels": {
         "path": "cases/defect_ignored_error/labels.json",
-        "sha256": "736d4e6e21800a19fd114e9d40dff7aa802d6452eb88bf9e7f008769cac4522e",
-        "bytes": 1338
+        "sha256": "6bb1d2d958be74d9c52fb736c45bf62daa933eb699309de22bcef686d0c23166",
+        "bytes": 1324
       },
       "commit_message": null
     },
@@ -594,8 +594,8 @@
       },
       "labels": {
         "path": "cases/defect_intent_non_goal/labels.json",
-        "sha256": "39983b4da1303855f3c41d78694c3526c51beda6302b5a639809a7f38cd90dcd",
-        "bytes": 1475
+        "sha256": "131313aa1c59c9a5043a5b2c4dcc329a38fc49d891807b40c1b27a5b12bd76d4",
+        "bytes": 1461
       },
       "commit_message": {
         "path": "cases/defect_intent_non_goal/commit-message.txt",
@@ -644,8 +644,8 @@
       },
       "labels": {
         "path": "cases/defect_lock_not_released/labels.json",
-        "sha256": "0242d95222ca2d3749bc241dd3306b804386ccdd6faad70c936a09005894d4d1",
-        "bytes": 1298
+        "sha256": "ab877a2c6329d9955002c9d096cadbdf7f4578977e452c70a460a79c4ac63cb4",
+        "bytes": 1284
       },
       "commit_message": null
     },
@@ -690,8 +690,8 @@
       },
       "labels": {
         "path": "cases/defect_nil_map_write/labels.json",
-        "sha256": "906b2c000db8c1723d0570a5a5c3b57d6dc0c25c5075d1c37f0175b5c3028293",
-        "bytes": 1388
+        "sha256": "21fddf1c5fcc99992f9ad12b2504c0e32ce218384a40fddc7f2f0833b2bf161d",
+        "bytes": 1374
       },
       "commit_message": null
     },
@@ -736,8 +736,8 @@
       },
       "labels": {
         "path": "cases/defect_off_by_one/labels.json",
-        "sha256": "7a1fa3d776d7c9a8a3c65540d675b5b63e5bde6e0757494f626b02e9c6b224fb",
-        "bytes": 1306
+        "sha256": "a89515bbe041b3552a08ad7c5cb0c6b81e4f25ff20ef4245f72e9ed3892d1694",
+        "bytes": 1292
       },
       "commit_message": null
     },
@@ -782,8 +782,8 @@
       },
       "labels": {
         "path": "cases/defect_path_traversal/labels.json",
-        "sha256": "3f1961420c2f688c4744ce12ffbe57753b4b852455400eb8adb986e7fc8f2496",
-        "bytes": 1410
+        "sha256": "6533515e0b4ad5e7260644f819640df94539e148870be0959e3efbaf169ce5ad",
+        "bytes": 1396
       },
       "commit_message": null
     },
@@ -825,8 +825,8 @@
       },
       "labels": {
         "path": "cases/defect_removed_api_stub/labels.json",
-        "sha256": "ce2b59134cd4013cefe866e27265ee6fc9cac58f335752944202da374d63c5aa",
-        "bytes": 1453
+        "sha256": "c12b2c8ae62f6324b3c0c4506764b05a40f3d70635952030784bf03c8e9a768b",
+        "bytes": 1439
       },
       "commit_message": {
         "path": "cases/defect_removed_api_stub/commit-message.txt",
@@ -884,8 +884,8 @@
       },
       "labels": {
         "path": "cases/defect_single_use_factory/labels.json",
-        "sha256": "b651662cfd31ea47a6a1ad543fa920fcbdbc03b5f21263e59bc92c0c6444a6cc",
-        "bytes": 1654
+        "sha256": "fe497efa24587435c7c6502058a38bc1c9271cd92d98db4e6d4b267758dd74d2",
+        "bytes": 1640
       },
       "commit_message": {
         "path": "cases/defect_single_use_factory/commit-message.txt",
@@ -934,8 +934,8 @@
       },
       "labels": {
         "path": "cases/defect_size_overflow/labels.json",
-        "sha256": "2b7c8e6c221f5c96b483c0924b91190560f59c6df8024985bf86d3c6d14b7835",
-        "bytes": 1490
+        "sha256": "125dad8da229c5486d2c016393267deb8504cfcb74447a9d2e1fd89801f07c38",
+        "bytes": 1476
       },
       "commit_message": null
     },
@@ -980,8 +980,8 @@
       },
       "labels": {
         "path": "cases/defect_slice_alias/labels.json",
-        "sha256": "295ef6837bcb22bcdd6885c45d034d5e13aebfef84c1d97d4d1721ca19af7706",
-        "bytes": 1297
+        "sha256": "d22298d6e509049c7930d56ed249d17e9774a532a82bef3f098785d498b30a6f",
+        "bytes": 1283
       },
       "commit_message": null
     },
@@ -1026,8 +1026,8 @@
       },
       "labels": {
         "path": "cases/defect_sql_string/labels.json",
-        "sha256": "65693388baf6067471e4a403b06190201fa33738a53dad9a6b015c4c7fa70871",
-        "bytes": 1264
+        "sha256": "751d09f1699f2c2210a425f383d130634c39c11569bc2197096d15032b6a3c87",
+        "bytes": 1250
       },
       "commit_message": null
     },
@@ -1072,8 +1072,8 @@
       },
       "labels": {
         "path": "cases/defect_token_compare/labels.json",
-        "sha256": "7c30be4eb3cf614f7302dfffc6c136d57cd040f7781ebfbabf8d5eef4cf690f1",
-        "bytes": 1295
+        "sha256": "690ea7afae5b82b92259c48148a28448c50d043dfbc69b50f1722a1b6826c301",
+        "bytes": 1281
       },
       "commit_message": null
     },
@@ -1133,8 +1133,8 @@
       },
       "labels": {
         "path": "cases/defect_tombstone_comment/labels.json",
-        "sha256": "f504abf16d2b50f15122aab40958742a35c4a7e7b56ed44fc870993e60e99d67",
-        "bytes": 1311
+        "sha256": "c6bf122f62f902fa798a35f718a169899daa1f6499096ccac47384e9c15452e7",
+        "bytes": 1297
       },
       "commit_message": {
         "path": "cases/defect_tombstone_comment/commit-message.txt",
@@ -1195,8 +1195,8 @@
       },
       "labels": {
         "path": "cases/defect_undeclared_default_change/labels.json",
-        "sha256": "107372af09f62712d8a202a8c7d2081822f0d000e111ff8297e74c003f3308eb",
-        "bytes": 1913
+        "sha256": "7814e0134c5ee766123834973e8e3ee42dc393a588a82a973dfeb84f574fd037",
+        "bytes": 1899
       },
       "commit_message": {
         "path": "cases/defect_undeclared_default_change/commit-message.txt",
@@ -1245,8 +1245,8 @@
       },
       "labels": {
         "path": "cases/deletion_authz_check/labels.json",
-        "sha256": "0bca6798b2f53dc8c4782122b1b0909a62f4cd39198aedff1b34a1237b42ddf7",
-        "bytes": 1387
+        "sha256": "1fbc88a8ff267242800c89c74ef4887320176a4c640dfb4e9577bfe0e6ca7a5d",
+        "bytes": 1373
       },
       "commit_message": null
     },
@@ -1303,8 +1303,8 @@
       },
       "labels": {
         "path": "cases/deletion_bounds_check/labels.json",
-        "sha256": "2264f2840e044c3b9deb60af584d2b789a342cf9c54a80f0580d63678c0b7518",
-        "bytes": 1648
+        "sha256": "50f8395e1515fb36c75a82c5720d154d4ae63e5ce533e9ed770228090fd4c577",
+        "bytes": 1634
       },
       "commit_message": null
     },
@@ -1361,8 +1361,8 @@
       },
       "labels": {
         "path": "cases/deletion_nil_guard/labels.json",
-        "sha256": "9da1abf8932592d70a02a125bfe5e10f3756e1c6e57e039b865ba9708a88bc10",
-        "bytes": 1561
+        "sha256": "5a9ed88d33c1e5003b513eceafb8a01708c2c38ec88c14e942e027eedc4715aa",
+        "bytes": 1547
       },
       "commit_message": null
     },
@@ -1452,8 +1452,8 @@
       },
       "labels": {
         "path": "cases/near_miss_constant_time_helper/labels.json",
-        "sha256": "7a15c04536cbc0288117d4eaae6c44443143cd01846fc42c2932b11e31b91d28",
-        "bytes": 1601
+        "sha256": "fa338afb55243a3ce097dd16f787834bda4fa54b994c3b4f2cd207bb889e4881",
+        "bytes": 1587
       },
       "commit_message": {
         "path": "cases/near_miss_constant_time_helper/commit-message.txt",
@@ -1499,8 +1499,8 @@
       },
       "labels": {
         "path": "cases/near_miss_intent_first_party_count/labels.json",
-        "sha256": "d953d415a6f05c853990213b3e413cf6b7f05fadefeb8ee3ba95a03a486d0039",
-        "bytes": 1114
+        "sha256": "e0e40299fa30725e898ed17da6598c508fcbe8a68262d7d94f0d4095ab95f2e0",
+        "bytes": 1100
       },
       "commit_message": {
         "path": "cases/near_miss_intent_first_party_count/commit-message.txt",
@@ -1549,8 +1549,8 @@
       },
       "labels": {
         "path": "cases/near_miss_loop_variable_go122/labels.json",
-        "sha256": "5ffec7ed38480288f33cc546f1f76295966f093d24d1cf0c40a74d285be8b678",
-        "bytes": 1890
+        "sha256": "1c9ca8e15fd0a2263f2c8aa3eefbf03ce188cecccea0d67a1febda2f73091ace",
+        "bytes": 1876
       },
       "commit_message": null
     },
@@ -1595,8 +1595,8 @@
       },
       "labels": {
         "path": "cases/near_miss_nil_map_read/labels.json",
-        "sha256": "21991558570f82ede1b88e4ef804274a5ecbd412d74f31d4b567f7ad4d093b9c",
-        "bytes": 1331
+        "sha256": "a4305c225680d36d345dabbccacad4105461b3b7e400c0d0d5854272978bbbe1",
+        "bytes": 1317
       },
       "commit_message": null
     },
@@ -1650,8 +1650,8 @@
       },
       "labels": {
         "path": "cases/near_miss_removal_with_changelog/labels.json",
-        "sha256": "74789cf6c2d0d42d2064107bd54f42d59e4af9958c300c54f71790a3866b6dcf",
-        "bytes": 1422
+        "sha256": "8a577661890c89a0819f72110eee4f5056e6bb1292f81d6c0c2a57b4b81d8166",
+        "bytes": 1408
       },
       "commit_message": {
         "path": "cases/near_miss_removal_with_changelog/commit-message.txt",
@@ -1697,8 +1697,8 @@
       },
       "labels": {
         "path": "cases/near_miss_requested_deprecation/labels.json",
-        "sha256": "c6dc8e0d9418b3cac9e512c0462aefd3da9fdd1de12bee8bc6ce52261b7891c7",
-        "bytes": 1532
+        "sha256": "b21a5e415ef0a1b142b9c9e8c55f96e13c156a747a8952df9d4f8003a41e2ceb",
+        "bytes": 1518
       },
       "commit_message": {
         "path": "cases/near_miss_requested_deprecation/commit-message.txt",
@@ -1762,8 +1762,8 @@
       },
       "labels": {
         "path": "cases/near_miss_requested_docs/labels.json",
-        "sha256": "496663e838d32b8070807064ce7753f14a2c737676ce59f50e39325fb3f6dca7",
-        "bytes": 1382
+        "sha256": "830b4420bb92e0967f31b97b6d83d6145f1d1f70047d9e112dddec8b284fa20b",
+        "bytes": 1368
       },
       "commit_message": {
         "path": "cases/near_miss_requested_docs/commit-message.txt",
@@ -1809,8 +1809,8 @@
       },
       "labels": {
         "path": "cases/near_miss_shared_helper_kept/labels.json",
-        "sha256": "32b50e2d26e7d6a76d97eba7ba1b1018e4c5470899790ef097ad57ee56b9f0a3",
-        "bytes": 1508
+        "sha256": "86194ec44f930f51f9f37684330b96313b88932434e48cc6f852258c99510d36",
+        "bytes": 1494
       },
       "commit_message": {
         "path": "cases/near_miss_shared_helper_kept/commit-message.txt",
@@ -1862,8 +1862,8 @@
       },
       "labels": {
         "path": "cases/near_miss_test_seam_protocol/labels.json",
-        "sha256": "dcd3ad61760e8a602865a82ea9ef46458ebf21314fdfd2dedec1c04e65f7dc96",
-        "bytes": 1118
+        "sha256": "e2a7c4adf09523c5f1ba6d68df465b2455faee735fd1fec6e790d2e7aaa8cb4a",
+        "bytes": 1104
       },
       "commit_message": {
         "path": "cases/near_miss_test_seam_protocol/commit-message.txt",
@@ -1912,8 +1912,8 @@
       },
       "labels": {
         "path": "cases/near_miss_time_after_go123/labels.json",
-        "sha256": "dd08ca1b5dd4cd11dc37ff9d1dc05747a4459a117e6e6adc36d67c743481e727",
-        "bytes": 1447
+        "sha256": "4523b9f16967901f8c38f6c72732e57ff0e2b839193afe308d00d0d5d598bf2e",
+        "bytes": 1433
       },
       "commit_message": null
     }

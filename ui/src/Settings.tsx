@@ -51,8 +51,7 @@ export function Settings({ home, onChanged, onUnauthorized }: SettingsProps) {
         )}
         {more > 0 && (
           <p className="caption muted">
-            {more} more are not listed; <code>trestle findings</code> lists them
-            all.
+            {more} more are not listed; <code>yu findings</code> lists them all.
           </p>
         )}
       </section>

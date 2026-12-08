@@ -1,15 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 220" role="img" aria-labelledby="t d">
-<title id="t">Open Trestle</title>
+<title id="t">Da Yu</title>
 <desc id="d">Code review that tests a change before a model judges it.</desc>
-<rect width="960" height="220" rx="18" fill="#1b2a30"/>
-<g stroke="#2d454d" stroke-width="1">
-<path d="M0 176h960M96 176l44 44M184 176l-44 44M184 176l44 44M272 176l-44 44M272 176l44 44M360 176l-44 44M360 176l44 44M448 176l-44 44M448 176l44 44M536 176l-44 44M536 176l44 44M624 176l-44 44M624 176l44 44M712 176l-44 44M712 176l44 44M800 176l-44 44M800 176l44 44M888 176l-44 44"/>
-</g>
-<g transform="translate(96 52)">
-<rect width="88" height="88" rx="19" fill="#22343b" stroke="#496069"/>
-<path d="M27.5 22v44M27.5 30.25h23.4c6.9 0 11 4.1 11 11v16.5" fill="none" stroke="#f7f4ea" stroke-width="6.9" stroke-linecap="round"/>
-<circle cx="27.5" cy="20.6" r="8.25" fill="#77b7ff"/><circle cx="61.9" cy="64.6" r="8.25" fill="#77b7ff"/>
-</g>
-<text x="216" y="100" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="50" font-weight="700" fill="#f7f4ea" letter-spacing="-1">Open Trestle</text>
-<text x="218" y="136" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="19" fill="#b9c6c8">Code review that tests a change before a model judges it.</text>
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#181c38"/><stop offset="1" stop-color="#0b0d1a"/></linearGradient></defs>
+<rect width="960" height="220" rx="18" fill="url(#bg)"/>
+<g stroke-width="20" stroke-linejoin="round" transform="translate(96 60) scale(0.16) translate(-208 -393)"><path fill="#3be4dc" stroke="#3be4dc" d="M285,393 L975,393 L1035,445 L1035,468 L905,612 L885,612 L832,532 L818,530 L442,530 L428,532 L375,612 L355,612 L225,468 L225,445 Z"/><path fill="#f2f3f7" stroke="#f2f3f7" d="M368,640 L535,640 L425,935 L405,945 L225,945 L208,925 Z"/><path fill="#ff5fd2" stroke="#ff5fd2" d="M892,640 L725,640 L835,935 L855,945 L1035,945 L1052,925 Z"/></g>
+<text x="290" y="112" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="58" font-weight="700" fill="#f2f3f7" letter-spacing="-1">Da Yu</text>
+<text x="292" y="150" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="20" fill="#9ea3bd">Code review that tests a change before a model judges it.</text>
 </svg>

@@ -7,7 +7,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 func newFilterResolvedRecord(t *testing.T, revision uint64, zone provider.ProviderZone, logging provider.ContentLoggingMode, status provider.RouteRegistryStatus, contextTokens, outputTokens uint64, features ...provider.ModelFeature) ResolvedRouteRegistryRecord {

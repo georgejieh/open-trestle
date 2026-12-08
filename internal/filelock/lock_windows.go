@@ -9,7 +9,7 @@ import (
 	"syscall"
 	"unsafe"
 
-	"github.com/georgejieh/open-trestle/internal/ownersonly"
+	"github.com/georgejieh/da-yu/internal/ownersonly"
 )
 
 const (

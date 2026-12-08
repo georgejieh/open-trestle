@@ -6,7 +6,7 @@ import (
 	"errors"
 	"io"
 
-	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/da-yu/audit"
 )
 
 const (
@@ -78,7 +78,7 @@ func ParseRunEvent(encoded []byte) (RunEvent, error) {
 	if err != nil || !bytes.Equal(canonical, encoded) {
 		return RunEvent{}, ErrInvalidRunEventEncoding
 	}
-	if record.Contract != "open-trestle/review-run-event-record" || (record.SchemaVersion != 1 && record.SchemaVersion != 2 && record.SchemaVersion != 3 && record.SchemaVersion != 4 && record.SchemaVersion != 5 && record.SchemaVersion != 6 && record.SchemaVersion != 7) || len(encoded) > runEventMaxBytesForVersion(record.SchemaVersion) {
+	if record.Contract != "da-yu/review-run-event-record" || (record.SchemaVersion != 1 && record.SchemaVersion != 2 && record.SchemaVersion != 3 && record.SchemaVersion != 4 && record.SchemaVersion != 5 && record.SchemaVersion != 6 && record.SchemaVersion != 7) || len(encoded) > runEventMaxBytesForVersion(record.SchemaVersion) {
 		return RunEvent{}, ErrInvalidRunEventEncoding
 	}
 	scope, err := audit.NewReviewScope(record.TenantID, record.RepositoryID, record.ReviewRunID)
@@ -130,7 +130,7 @@ func ParseRunEvent(encoded []byte) (RunEvent, error) {
 }
 func runEventToRecord(event RunEvent) runEventRecord {
 	record := runEventRecord{
-		Contract: "open-trestle/review-run-event-record", SchemaVersion: runEventVersion(event),
+		Contract: "da-yu/review-run-event-record", SchemaVersion: runEventVersion(event),
 		Identity: event.Identity(), PlanIdentity: event.PlanIdentity(),
 		TenantID: event.Scope().TenantID(), RepositoryID: event.Scope().RepositoryID(),
 		ReviewRunID: event.Scope().ReviewRunID(), Sequence: event.Sequence(),

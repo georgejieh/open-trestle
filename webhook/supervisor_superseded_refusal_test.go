@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/controlplane"
+	"github.com/georgejieh/da-yu/controlplane"
 )
 
 // refusalFiles counts the refusal records in a file inbox root.

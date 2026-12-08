@@ -6,7 +6,7 @@ import (
 	"io"
 	"sync"
 
-	github "github.com/georgejieh/open-trestle/adapters/scm/github"
+	github "github.com/georgejieh/da-yu/adapters/scm/github"
 )
 
 // Runtime owns one broker; adapters only borrow its pointer.

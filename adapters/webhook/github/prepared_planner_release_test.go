@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/controlplane"
-	analysishandler "github.com/georgejieh/open-trestle/handlers/analysis"
-	changehandler "github.com/georgejieh/open-trestle/handlers/change"
-	"github.com/georgejieh/open-trestle/webhook"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/controlplane"
+	analysishandler "github.com/georgejieh/da-yu/handlers/analysis"
+	changehandler "github.com/georgejieh/da-yu/handlers/change"
+	"github.com/georgejieh/da-yu/webhook"
 )
 
 // The change and analysis handler identities an origin/main (29f6558) daemon
@@ -76,7 +76,7 @@ func TestPreparedProcessorRefusesARunAnIncompatibleReleaseOpened(t *testing.T) {
 	mainPlan, mainInputs := v1PreparedPlan(t, mainPlanner, stored, base, head)
 	// The plan origin/main's planner opened for this delivery with those
 	// handlers, computed with that code.
-	if mainPlan.Identity() != "6938d229cd201060f4ee987fd89dde34d6f904fc25894f2d76748849461e2ab4" {
+	if mainPlan.Identity() != "6e9039fbe5a07870d64378a3b61c85df9c114e63713cc750842ab5aa8f925e03" {
 		t.Fatalf("origin/main fixture plan=%s", mainPlan.Identity())
 	}
 	for _, input := range mainInputs {

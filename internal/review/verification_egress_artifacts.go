@@ -3,8 +3,8 @@ package review
 import (
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 func NewSanitizedVerificationEgressArtifacts(raw provider.Request, generationContextIdentity, candidateBatchIdentity string, generation, generationInput, generationContext artifact.Artifact, request SanitizedModelRequest, receipt SanitizedEgressReceipt, expected ScannerBinaryDigests, createdAt time.Time) (artifact.Artifact, artifact.Artifact, error) {

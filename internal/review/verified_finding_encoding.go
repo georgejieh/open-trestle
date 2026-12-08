@@ -6,7 +6,7 @@ import (
 	"errors"
 	"io"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 const maximumEncodedVerifiedFindingSetBytes = 2 << 20
@@ -79,7 +79,7 @@ func ParseEncodedVerifiedFindingSet(encoded []byte) (VerifiedFindingSet, error) 
 		return VerifiedFindingSet{}, ErrInvalidVerifiedFindingSetEncoding
 	}
 	canonical, err := json.Marshal(wire)
-	if err != nil || !bytes.Equal(canonical, encoded) || wire.Contract != "open-trestle/verified-finding-set" ||
+	if err != nil || !bytes.Equal(canonical, encoded) || wire.Contract != "da-yu/verified-finding-set" ||
 		wire.SchemaVersion < 1 || wire.SchemaVersion > 3 || len(wire.Findings) > maxCandidateFindings {
 		return VerifiedFindingSet{}, ErrInvalidVerifiedFindingSetEncoding
 	}
@@ -166,7 +166,7 @@ func encodedVerifiedFindingSetWireValue(set VerifiedFindingSet) encodedVerifiedF
 		}
 	}
 	return encodedVerifiedFindingSetWire{
-		Contract: "open-trestle/verified-finding-set", SchemaVersion: version, Identity: set.Identity(),
+		Contract: "da-yu/verified-finding-set", SchemaVersion: version, Identity: set.Identity(),
 		IndependentReceiptIdentity: set.IndependentReceiptIdentity(),
 		CandidateBatchIdentity:     set.candidateBatchIdentity,
 		VerificationBatchIdentity:  set.verificationBatchIdentity, SnapshotIdentity: set.SnapshotIdentity(),

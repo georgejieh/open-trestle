@@ -7,7 +7,7 @@ import (
 	"os"
 	"syscall"
 
-	"github.com/georgejieh/open-trestle/internal/ownersonly"
+	"github.com/georgejieh/da-yu/internal/ownersonly"
 )
 
 // IdentityFromInfo refuses on Windows, where os.FileInfo carries no volume

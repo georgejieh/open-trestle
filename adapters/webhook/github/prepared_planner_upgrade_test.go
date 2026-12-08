@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/controlplane"
-	sourcehandler "github.com/georgejieh/open-trestle/handlers/source"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/webhook"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/controlplane"
+	sourcehandler "github.com/georgejieh/da-yu/handlers/source"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/webhook"
 )
 
 // v1PreparedPlan rebuilds the plan the version 1 prepared planner opened for a
@@ -66,7 +66,7 @@ func TestPreparedProcessorResumesARunOpenedByTheVersion1Planner(t *testing.T) {
 	v1Plan, v1Inputs := v1PreparedPlan(t, planner, stored, base, head)
 	// The identity the version 1 planner (origin/main 29f6558) produced for
 	// this delivery, computed with that code.
-	if v1Plan.Identity() != "cc07e7034cebe5c0cb3f2a91a8e88f3840b4bff2221864d7d0feef269fa7875a" {
+	if v1Plan.Identity() != "a526dab191f572721d99b1038f26c31866231b724aa04b9a115f053dbdd52049" {
 		t.Fatalf("version 1 fixture plan=%s", v1Plan.Identity())
 	}
 	for _, input := range v1Inputs {
@@ -122,8 +122,8 @@ func TestPreparedPlannerNamesTheVersion1Plan(t *testing.T) {
 		bindings []TaskHandlerBinding
 		v1       string
 	}{
-		{controlplane.ReviewRunAdvisory, plannerBindings()[:8], "cc07e7034cebe5c0cb3f2a91a8e88f3840b4bff2221864d7d0feef269fa7875a"},
-		{controlplane.ReviewRunRequired, plannerBindings(), "81ff5fcd9e10a23e5cae4056c702c251aeed173fcdc9c803abbcb005459bac35"},
+		{controlplane.ReviewRunAdvisory, plannerBindings()[:8], "a526dab191f572721d99b1038f26c31866231b724aa04b9a115f053dbdd52049"},
+		{controlplane.ReviewRunRequired, plannerBindings(), "0f4b8e6f0ce9676ad86297f3f7d490b73ad9a397e48d225007df918b53203803"},
 	} {
 		planner, err := NewBuiltInPreparedPullRequestPlanner("github.com", "owner/repository", strings.Repeat("e", 64), "tenant-github-review", c.mode, c.bindings, artifact.ClassificationRestricted, artifact.ProtectionProcessPrivate, 24*time.Hour)
 		if err != nil {

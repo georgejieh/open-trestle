@@ -11,11 +11,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/changecodec"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/semanticimpact"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/changecodec"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/semanticimpact"
 )
 
 func frozenClosure(t *testing.T, scenario string) (artifact.Artifact, artifact.Artifact, artifact.Artifact, artifact.Artifact, Result) {
@@ -217,7 +217,7 @@ func TestFrozenAlternateObservationFingerprintParity(t *testing.T) {
 		r.observations[0].identity = deriveObservationIdentity(r.observations[0])
 	})
 	payloadSHA := sha256.Sum256(payload)
-	if got := hex.EncodeToString(payloadSHA[:]); got != "7712fd7cf07e44b436d903555315bee74269ff86cb51bc8a80b7f16de18c7a39" {
+	if got := hex.EncodeToString(payloadSHA[:]); got != "7a7b8877a6c14cd9a0510710358550f9172841fce8a1b55799aed7bd6df7e780" {
 		t.Fatalf("old-code payload parity changed: %s", got)
 	}
 	altered := rebuildEvidence(t, output, payload)
@@ -228,7 +228,7 @@ func TestFrozenAlternateObservationFingerprintParity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("valid alternate fingerprint rejected: %v", err)
 	}
-	if len(parsed.observations) != 1 || parsed.observations[0].fingerprint != replacement || parsed.observations[0].identity != "5f10d85e2b2aca42915e8b24ff6e0c8cd83b0e424288b403ec616db52b9468fd" || parsed.identity != "372d566c14166721992f513931a9b3eb8af2f601fb49bccddce5cdc6a8972be1" || altered.Identity() != "f2efdfc2c0917484fc6b42e053f71d974d4d57e7727eaffc016b59c3f350326c" {
+	if len(parsed.observations) != 1 || parsed.observations[0].fingerprint != replacement || parsed.observations[0].identity != "534076f60515aa597178ec634d9bc0d0bd393c160f9a7bb5fe72660c849e4713" || parsed.identity != "ccccc3c14b694014971bb396a53049c701c0615139408622f29da8c27d426525" || altered.Identity() != "54eb97c69eac7df4eb94e4a3082904a58baae51239b5bcc356e6468f685819d1" {
 		t.Fatalf("old-code identities or fingerprint changed: obs=%s parsed=%s artifact=%s", parsed.observations[0].identity, parsed.identity, altered.Identity())
 	}
 	if result.observations[0].fingerprint != originalFingerprint || result.checks[0].Identity() != parsed.checks[0].Identity() {

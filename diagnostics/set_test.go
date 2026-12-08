@@ -3,7 +3,7 @@ package diagnostics
 import (
 	"bytes"
 	"fmt"
-	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/da-yu/audit"
 	"strings"
 	"testing"
 )
@@ -42,7 +42,7 @@ func verifiedTestSet(t *testing.T, scope audit.ReviewScope, findings []Finding) 
 
 func verifiedTestSetWithCoverage(t *testing.T, scope audit.ReviewScope, candidates, rejected, inconclusive uint16, analyzed, selected, omitted uint32, omissions []OmissionSummary, findings []Finding) (Set, error) {
 	t.Helper()
-	check, err := NewDeterministicCheck("3f01f93e51003eb3a0deca04719a3957d6e367c97c33bdfea105174d95698092", strings.Repeat("8", 64), strings.Repeat("7", 64), CheckPassed, 1, 2, 1, 2, 0)
+	check, err := NewDeterministicCheck("ed49f8ad1cfbbf92849964a834151249fcc784992e7391008fabb50cbd405eb0", strings.Repeat("8", 64), strings.Repeat("7", 64), CheckPassed, 1, 2, 1, 2, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,15 +110,15 @@ func TestSetV5CanonicalEncodingPreservesDeterministicCheck(t *testing.T) {
 	scope, _ := audit.NewReviewScope("tenant-a", "repo-a", "run-a")
 	finding, _ := NewFinding(strings.Repeat("a", 64), strings.Repeat("b", 64), "verified issue", "The independently verified issue remains.", SeverityWarning, "internal/example.go", 4, 4, []string{strings.Repeat("c", 64)})
 	omission, _ := NewOmissionSummary(OmissionSelectionLimit, 172)
-	check, err := NewDeterministicCheck("3f01f93e51003eb3a0deca04719a3957d6e367c97c33bdfea105174d95698092", strings.Repeat("8", 64), strings.Repeat("7", 64), CheckPassed, 1, 2, 1, 2, 0)
-	if err != nil || check.Validate() != nil || !check.Cleared() || check.Identity() != "ff0b1feb2e6611a131770f547b9dfe855d591bb9cae63c80a43b866fdc84d9d9" {
+	check, err := NewDeterministicCheck("ed49f8ad1cfbbf92849964a834151249fcc784992e7391008fabb50cbd405eb0", strings.Repeat("8", 64), strings.Repeat("7", 64), CheckPassed, 1, 2, 1, 2, 0)
+	if err != nil || check.Validate() != nil || !check.Cleared() || check.Identity() != "849c44d128658af26ea8e1b8b69d3131ca3cd2e5f892478367d3de97a15df76c" {
 		t.Fatalf("check=%#v err=%v", check, err)
 	}
 	set, err := NewSetWithDeterministicChecks(
 		scope, strings.Repeat("d", 64), strings.Repeat("1", 40), strings.Repeat("e", 64), strings.Repeat("f", 64),
 		3, 1, 1, 173, 1, 172, []OmissionSummary{omission}, []DeterministicCheck{check}, []Finding{finding},
 	)
-	if err != nil || set.Validate() != nil || set.SchemaVersion() != 5 || set.Identity() != "13d3dfe09f8d7564b66b6a065413c684a98cdf3d91bd1c92277606ad8a323185" || len(set.DeterministicChecks()) != 1 || set.DeterministicChecks()[0].Identity() != check.Identity() {
+	if err != nil || set.Validate() != nil || set.SchemaVersion() != 5 || set.Identity() != "86c4d2e1ad030dd5c3fe5e3623f7201323382840d22f3ebfc5bce4f7296145dd" || len(set.DeterministicChecks()) != 1 || set.DeterministicChecks()[0].Identity() != check.Identity() {
 		t.Fatalf("set=%#v identity=%s err=%v", set, set.Identity(), err)
 	}
 	checks := set.DeterministicChecks()

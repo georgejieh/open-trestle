@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/internal/scm"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/internal/scm"
 )
 
 func TestSpendingLimitRefusalIsAClosedPolicyRefusalBeforeAnyRun(t *testing.T) {
@@ -43,7 +43,7 @@ func TestSpendingLimitRefusalIsAClosedPolicyRefusalBeforeAnyRun(t *testing.T) {
 	for _, want := range []string{
 		"status: refused\nci: blocked\nrun: not_opened\n",
 		"failure: policy: spending_limit_reached\n",
-		"hint: the spend recorded for an API key this review uses has reached its spending limit for the current period, so the review was not started and nothing was sent: run trestle usage to see it",
+		"hint: the spend recorded for an API key this review uses has reached its spending limit for the current period, so the review was not started and nothing was sent: run yu usage to see it",
 		"not a bill, and the limit is best effort, so your provider's own limit is the guarantee\n",
 	} {
 		if !strings.Contains(text.String(), want) {

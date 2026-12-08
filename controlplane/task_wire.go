@@ -59,7 +59,7 @@ func ParseTaskLease(encoded []byte) (TaskLease, error) {
 		return TaskLease{}, ErrInvalidTaskLeaseEncoding
 	}
 	canonical, err := json.Marshal(record)
-	if err != nil || !bytes.Equal(canonical, encoded) || record.Contract != "open-trestle/review-task-lease" || record.SchemaVersion != 1 {
+	if err != nil || !bytes.Equal(canonical, encoded) || record.Contract != "da-yu/review-task-lease" || record.SchemaVersion != 1 {
 		return TaskLease{}, ErrInvalidTaskLeaseEncoding
 	}
 	lease := TaskLease{
@@ -76,7 +76,7 @@ func ParseTaskLease(encoded []byte) (TaskLease, error) {
 }
 func taskLeaseToRecord(lease TaskLease) taskLeaseRecord {
 	return taskLeaseRecord{
-		Contract: "open-trestle/review-task-lease", SchemaVersion: 1,
+		Contract: "da-yu/review-task-lease", SchemaVersion: 1,
 		Identity: lease.identity, PlanIdentity: lease.planIdentity,
 		TaskKey: lease.taskKey, TaskIdentity: lease.taskIdentity,
 		HandlerIdentity: lease.handlerIdentity, WorkerIdentity: lease.workerIdentity,
@@ -124,7 +124,7 @@ func ParseTaskCompletion(encoded []byte) (TaskCompletion, error) {
 		return TaskCompletion{}, ErrInvalidTaskCompletionEncoding
 	}
 	canonical, err := json.Marshal(record)
-	if err != nil || !bytes.Equal(canonical, encoded) || record.Contract != "open-trestle/review-task-completion" || (record.SchemaVersion != 1 && record.SchemaVersion != 2 && record.SchemaVersion != 3) {
+	if err != nil || !bytes.Equal(canonical, encoded) || record.Contract != "da-yu/review-task-completion" || (record.SchemaVersion != 1 && record.SchemaVersion != 2 && record.SchemaVersion != 3) {
 		return TaskCompletion{}, ErrInvalidTaskCompletionEncoding
 	}
 	status, err := parseTaskCompletionStatus(record.Status)
@@ -153,7 +153,7 @@ func ParseTaskCompletion(encoded []byte) (TaskCompletion, error) {
 }
 func taskCompletionToRecord(completion TaskCompletion) taskCompletionRecord {
 	record := taskCompletionRecord{
-		Contract: "open-trestle/review-task-completion", SchemaVersion: taskCompletionVersion(completion),
+		Contract: "da-yu/review-task-completion", SchemaVersion: taskCompletionVersion(completion),
 		Identity: completion.identity, Status: completion.status.String(),
 		OutputIdentity: completion.outputIdentity, Failure: completion.failure.String(),
 	}

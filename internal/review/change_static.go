@@ -9,7 +9,7 @@ import (
 	"path"
 	"sort"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 // Absolute caps bound validation and AST work independently of caller limits.
@@ -206,7 +206,7 @@ func newDebugOutputChangeFinding(changeIdentity string, source []byte, sourceRan
 		EndLine        int    `json:"end_line"`
 		Digest         string `json:"digest"`
 	}{
-		Contract: "open-trestle/debug-output-change-evidence", SchemaVersion: 1,
+		Contract: "da-yu/debug-output-change-evidence", SchemaVersion: 1,
 		Rule: staticDebugRuleID, RuleVersion: debugOutputChangeRuleVersion, ChangeIdentity: changeIdentity,
 		Path: sourceRange.Path(), StartLine: sourceRange.StartLine(), EndLine: sourceRange.EndLine(), Digest: evidenceDigest,
 	})
@@ -227,7 +227,7 @@ func newDebugOutputChangeFinding(changeIdentity string, source []byte, sourceRan
 		Title          string   `json:"title"`
 		Severity       Severity `json:"severity"`
 	}{
-		Contract: "open-trestle/debug-output-change-finding", SchemaVersion: 1,
+		Contract: "da-yu/debug-output-change-finding", SchemaVersion: 1,
 		Rule: staticDebugRuleID, RuleVersion: debugOutputChangeRuleVersion, ChangeIdentity: changeIdentity,
 		EvidenceID: evidenceID, Title: "Debug output left in source", Severity: SeverityMedium,
 	})
@@ -263,7 +263,7 @@ func newDebugOutputChangeResult(change evidence.Change, limits DebugOutputChange
 		FindingIDs      []string   `json:"finding_ids"`
 		EvidenceIDs     []string   `json:"evidence_ids"`
 	}{
-		Contract: "open-trestle/debug-output-change-review", SchemaVersion: 1,
+		Contract: "da-yu/debug-output-change-review", SchemaVersion: 1,
 		Rule: staticDebugRuleID, RuleVersion: debugOutputChangeRuleVersion, ChangeIdentity: change.Identity(),
 		MaxFiles: limits.MaxFiles, MaxBytesPerFile: limits.MaxBytesPerFile, MaxTotalBytes: limits.MaxTotalBytes, MaxFindings: limits.MaxFindings,
 		Files: make([]fileWire, len(files)), FindingIDs: make([]string, len(findings)), EvidenceIDs: make([]string, len(items)),

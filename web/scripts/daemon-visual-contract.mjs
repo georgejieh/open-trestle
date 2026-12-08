@@ -352,7 +352,7 @@ export async function fetchExactBrowserJSON(
 export function validateRuntimeEnvelope(envelope, scope) {
   if (
     !exact(envelope, ["contract", "schema_version", "request_id", "status"]) ||
-    envelope.contract !== "open-trestle/runtime-status-response" ||
+    envelope.contract !== "da-yu/runtime-status-response" ||
     envelope.schema_version !== 1 ||
     typeof envelope.request_id !== "string" ||
     envelope.request_id.length < 1 ||
@@ -373,7 +373,7 @@ export function validateRuntimeEnvelope(envelope, scope) {
       "configuration",
       "components",
     ]) ||
-    status.contract !== "open-trestle/runtime-status" ||
+    status.contract !== "da-yu/runtime-status" ||
     status.schema_version !== 1 ||
     !validDigest(status.identity) ||
     !validDigest(status.configuration_identity) ||
@@ -387,7 +387,7 @@ export function validateRuntimeEnvelope(envelope, scope) {
     throw new Error("invalid runtime status");
   const configuration = canonicalConfiguration(status.configuration, scope);
   const expectedConfigurationIdentity = sha256(
-    "open-trestle/runtime-configuration/v1\0",
+    "da-yu/runtime-configuration/v1\0",
     configuration.wire,
   );
   if (status.configuration_identity !== expectedConfigurationIdentity)
@@ -408,7 +408,7 @@ export function validateRuntimeEnvelope(envelope, scope) {
   });
   if (status.ready !== ready) throw new Error("invalid runtime readiness");
   const canonicalStatus = {
-    contract: "open-trestle/runtime-status",
+    contract: "da-yu/runtime-status",
     schema_version: 1,
     identity: "",
     configuration_identity: status.configuration_identity,
@@ -419,10 +419,7 @@ export function validateRuntimeEnvelope(envelope, scope) {
     configuration: configuration.wire,
     components,
   };
-  if (
-    status.identity !==
-    sha256("open-trestle/runtime-status/v1\0", canonicalStatus)
-  )
+  if (status.identity !== sha256("da-yu/runtime-status/v1\0", canonicalStatus))
     throw new Error("invalid runtime status identity");
   return {
     ...canonicalStatus,
@@ -595,7 +592,7 @@ export function buildDaemonVisualReceipt({
     throw new Error("invalid daemon browser captures");
   const boundRuntime = validateRuntimeEvidence(runtime, phase, scope, captures);
   return {
-    contract: "open-trestle/daemon-console-visual-receipt",
+    contract: "da-yu/daemon-console-visual-receipt",
     schema_version: 3,
     phase,
     scope,

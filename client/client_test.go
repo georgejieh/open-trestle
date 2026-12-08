@@ -6,12 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/diagnostics"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/runtimeadmin"
-	"github.com/georgejieh/open-trestle/runtimecatalog"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/diagnostics"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/runtimeadmin"
+	"github.com/georgejieh/da-yu/runtimecatalog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -41,7 +41,7 @@ func clientReceipt(t *testing.T) controlplane.ReviewRunReceipt {
 func responseBody(t *testing.T, receipt controlplane.ReviewRunReceipt) []byte {
 	t.Helper()
 	encoded, _ := controlplane.EncodeReviewRunReceipt(receipt)
-	body, _ := json.Marshal(map[string]any{"contract": "open-trestle/api-response", "schema_version": 1, "request_id": "request-1", "run": json.RawMessage(encoded)})
+	body, _ := json.Marshal(map[string]any{"contract": "da-yu/api-response", "schema_version": 1, "request_id": "request-1", "run": json.RawMessage(encoded)})
 	return body
 }
 func TestClientUsesAuthenticatedVersionedContracts(t *testing.T) {
@@ -111,7 +111,7 @@ func TestClientReturnsBoundedSanitizedAPIErrors(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		writer.Header().Set("Content-Type", "application/json")
 		writer.WriteHeader(http.StatusForbidden)
-		_, _ = writer.Write([]byte(`{"contract":"open-trestle/api-response","schema_version":1,"request_id":"request-1","error":{"code":"forbidden","message":"No access."}}`))
+		_, _ = writer.Write([]byte(`{"contract":"da-yu/api-response","schema_version":1,"request_id":"request-1","error":{"code":"forbidden","message":"No access."}}`))
 	}))
 	defer server.Close()
 	client, _ := New(server.URL, clientTestToken, server.Client())
@@ -139,10 +139,10 @@ func TestClientDoesNotForwardCredentialsAcrossRedirects(t *testing.T) {
 func TestClientReadsScopedReviewDiagnostics(t *testing.T) {
 	scope, _ := audit.NewReviewScope("tenant-a", "repo-a", "run-a")
 	omission, _ := diagnostics.NewOmissionSummary(diagnostics.OmissionSelectionLimit, 172)
-	check, _ := diagnostics.NewDeterministicCheck("3f01f93e51003eb3a0deca04719a3957d6e367c97c33bdfea105174d95698092", strings.Repeat("8", 64), strings.Repeat("7", 64), diagnostics.CheckPassed, 1, 2, 1, 2, 0)
+	check, _ := diagnostics.NewDeterministicCheck("ed49f8ad1cfbbf92849964a834151249fcc784992e7391008fabb50cbd405eb0", strings.Repeat("8", 64), strings.Repeat("7", 64), diagnostics.CheckPassed, 1, 2, 1, 2, 0)
 	set, _ := diagnostics.NewSetWithDeterministicChecks(scope, strings.Repeat("d", 64), strings.Repeat("1", 40), strings.Repeat("e", 64), strings.Repeat("f", 64), 2, 1, 1, 173, 1, 172, []diagnostics.OmissionSummary{omission}, []diagnostics.DeterministicCheck{check}, nil)
 	encoded, _ := diagnostics.EncodeSet(set)
-	body, _ := json.Marshal(map[string]any{"contract": "open-trestle/api-response", "schema_version": 1, "request_id": "request-1", "diagnostics": json.RawMessage(encoded)})
+	body, _ := json.Marshal(map[string]any{"contract": "da-yu/api-response", "schema_version": 1, "request_id": "request-1", "diagnostics": json.RawMessage(encoded)})
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		writer.Header().Set("Content-Type", "application/json")
 		_, _ = writer.Write(body)
@@ -162,13 +162,13 @@ func TestClientReadsAVersion9SetWithItsReviewSeverity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	check, _ := diagnostics.NewDeterministicCheck("3f01f93e51003eb3a0deca04719a3957d6e367c97c33bdfea105174d95698092", strings.Repeat("8", 64), strings.Repeat("7", 64), diagnostics.CheckPassed, 1, 2, 1, 2, 0)
+	check, _ := diagnostics.NewDeterministicCheck("ed49f8ad1cfbbf92849964a834151249fcc784992e7391008fabb50cbd405eb0", strings.Repeat("8", 64), strings.Repeat("7", 64), diagnostics.CheckPassed, 1, 2, 1, 2, 0)
 	set, err := diagnostics.NewSetWithDeterministicChecks(scope, strings.Repeat("d", 64), strings.Repeat("1", 40), strings.Repeat("e", 64), strings.Repeat("f", 64), 1, 0, 0, 1, 1, 0, nil, []diagnostics.DeterministicCheck{check}, []diagnostics.Finding{finding})
 	if err != nil {
 		t.Fatal(err)
 	}
 	encoded, _ := diagnostics.EncodeSet(set)
-	body, _ := json.Marshal(map[string]any{"contract": "open-trestle/api-response", "schema_version": 1, "request_id": "request-1", "diagnostics": json.RawMessage(encoded)})
+	body, _ := json.Marshal(map[string]any{"contract": "da-yu/api-response", "schema_version": 1, "request_id": "request-1", "diagnostics": json.RawMessage(encoded)})
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		writer.Header().Set("Content-Type", "application/json")
 		_, _ = writer.Write(body)
@@ -184,10 +184,10 @@ func TestClientReadsAVersion9SetWithItsReviewSeverity(t *testing.T) {
 func TestClientPreservesDeterministicObservationAuthority(t *testing.T) {
 	scope, _ := audit.NewReviewScope("tenant-a", "repo-a", "run-v6")
 	analysisIdentity := strings.Repeat("8", 64)
-	check, _ := diagnostics.NewDeterministicCheck("3f01f93e51003eb3a0deca04719a3957d6e367c97c33bdfea105174d95698092", analysisIdentity, strings.Repeat("7", 64), diagnostics.CheckPassed, 1, 2, 1, 2, 0)
+	check, _ := diagnostics.NewDeterministicCheck("ed49f8ad1cfbbf92849964a834151249fcc784992e7391008fabb50cbd405eb0", analysisIdentity, strings.Repeat("7", 64), diagnostics.CheckPassed, 1, 2, 1, 2, 0)
 	set, _ := diagnostics.NewSetWithDeterministicObservations(scope, strings.Repeat("d", 64), strings.Repeat("1", 40), analysisIdentity, []diagnostics.DeterministicCheck{check}, nil)
 	encoded, _ := diagnostics.EncodeSet(set)
-	body, _ := json.Marshal(map[string]any{"contract": "open-trestle/api-response", "schema_version": 1, "request_id": "request-v6", "diagnostics": json.RawMessage(encoded)})
+	body, _ := json.Marshal(map[string]any{"contract": "da-yu/api-response", "schema_version": 1, "request_id": "request-v6", "diagnostics": json.RawMessage(encoded)})
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		writer.Header().Set("Content-Type", "application/json")
 		_, _ = writer.Write(body)
@@ -205,7 +205,7 @@ func TestClientReadsExactReviewRunPlan(t *testing.T) {
 	task, _ := controlplane.NewTaskDefinition("source", controlplane.TaskAcquireSource, strings.Repeat("a", 64), strings.Repeat("d", 64), nil, 1, 1000, 30000, true)
 	plan, _ := controlplane.NewReviewRunPlan(receipt.Scope(), strings.Repeat("b", 64), strings.Repeat("c", 64), controlplane.ReviewRunAdvisory, []controlplane.TaskDefinition{task})
 	encoded, _ := controlplane.EncodeReviewRunPlan(plan)
-	body, _ := json.Marshal(map[string]any{"contract": "open-trestle/api-response", "schema_version": 1, "request_id": "request-plan", "plan": json.RawMessage(encoded)})
+	body, _ := json.Marshal(map[string]any{"contract": "da-yu/api-response", "schema_version": 1, "request_id": "request-plan", "plan": json.RawMessage(encoded)})
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if !strings.HasSuffix(request.URL.Path, "/plan") || request.Method != http.MethodGet {
 			t.Errorf("request=%s %s", request.Method, request.URL.Path)
@@ -228,7 +228,7 @@ func TestClientReadsScopedRuntimeStatus(t *testing.T) {
 	service, _ := runtimeadmin.NewService(configuration, []runtimeadmin.ReadinessProbe{{Name: "api", Ready: ready}})
 	snapshot, _ := service.Snapshot("tenant-a", "repo-a", time.Date(2026, 9, 3, 12, 0, 0, 0, time.UTC))
 	encoded, _ := json.Marshal(snapshot)
-	body, _ := json.Marshal(map[string]any{"contract": "open-trestle/runtime-status-response", "schema_version": 1, "request_id": "request-1", "status": json.RawMessage(encoded)})
+	body, _ := json.Marshal(map[string]any{"contract": "da-yu/runtime-status-response", "schema_version": 1, "request_id": "request-1", "status": json.RawMessage(encoded)})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/tenants/tenant-a/repositories/repo-a/runtime" {
@@ -246,7 +246,7 @@ func TestClientReadsScopedRuntimeStatus(t *testing.T) {
 func TestClientRejectsCrossWiredRuntimeStatus(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"contract":"open-trestle/runtime-status-response","schema_version":1,"request_id":"request-1","status":{}}`))
+		_, _ = w.Write([]byte(`{"contract":"da-yu/runtime-status-response","schema_version":1,"request_id":"request-1","status":{}}`))
 	}))
 	defer server.Close()
 	apiClient, _ := New(server.URL, clientTestToken, server.Client())

@@ -5,8 +5,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/repoarch"
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/repoarch"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // TestParityCodebaseMaps builds the codebase map of each launch language's

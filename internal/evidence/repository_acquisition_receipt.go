@@ -111,7 +111,7 @@ func NewRepositoryAcquisitionReceipt(request RepositoryAcquisitionRequest, outco
 		ManifestIdentity      string                        `json:"manifest_identity"`
 		ContentCoverage       RepositoryContentCoverage     `json:"content_coverage"`
 	}{
-		Contract:              "open-trestle/repository-acquisition-receipt",
+		Contract:              "da-yu/repository-acquisition-receipt",
 		SchemaVersion:         1,
 		RequestIdentity:       canonicalRequest.Identity(),
 		RepositoryIdentity:    canonicalRequest.RepositoryIdentity(),

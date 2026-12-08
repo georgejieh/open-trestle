@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/repoindex"
+	"github.com/georgejieh/da-yu/repoindex"
 )
 
 // packageFile is the manifest of an npm package.

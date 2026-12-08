@@ -1,13 +1,13 @@
 # Local model review
 
-`trestle local-git model-review` asks language models to review the change between two commits that you name. Developers and CI jobs run it directly, and `trestle review` runs it for you after `trestle init`.
+`yu local-git model-review` asks language models to review the change between two commits that you name. Developers and CI jobs run it directly, and `yu review` runs it for you after `yu init`.
 
 The command is an explicit request for model calls. It does not publish a forge review, create a required check or change `local-git review`.
 
 For private source, prefer a local model or a provider whose retention terms you have checked (see [why](rationale.md#local-models-and-zero-data-retention-providers-are-recommended)). With `--egress policy-approved`, the command can send sanitized, scanned source to an approved remote route (see [Authority and egress](#authority-and-egress) and [remote model review](remote-model-review.md)).
 
 ```text
-trestle local-git model-review \
+yu local-git model-review \
   --objects-root /approved/repository/.git/objects \
   --repository-authority example.test \
   --repository-namespace team \
@@ -46,7 +46,7 @@ Write each flag and its value as two separate words. The command refuses repeate
 ## How a review works
 
 1. You select two distinct commits, a base and a head. The command reads their objects and works out what changed. It reviews committed work only, not the index or the working tree.
-2. Open Trestle selects the changed source that it may send, sanitizes it and scans it for secrets. It sends the result to the generation route named by your route inventory and runtime policy, and that model proposes candidate findings.
+2. Da Yu selects the changed source that it may send, sanitizes it and scans it for secrets. It sends the result to the generation route named by your route inventory and runtime policy, and that model proposes candidate findings.
 3. A second model checks each candidate. The runtime policy must name this verification route separately from the generation route, and a model from a different family is recommended (see [why](rationale.md#the-checker-should-come-from-a-different-model-family)). Only a candidate that the verifier confirms becomes a verified finding.
 4. The command prints one result and exits with a code that summarizes it.
 
@@ -61,15 +61,15 @@ The result is a single document on standard output. Read its `status`, `ci_dispo
 - Refusal and failure are separate terminal statuses.
 - An empty finding list is not an approval, and the result carries `comprehensive_clearance: false`.
 
-The JSON output is one receipt of type `open-trestle/local-git-model-review-result`. Text and Markdown list the confirmed critical, high and medium findings and count the rest. When there are none of those, they list up to 10 lower-severity findings. `--strictness serious` lists only the critical, high and medium findings, with no fallback to lower ones. `--strictness all`, or `--all`, lists every finding. `--strictness standard` is the default. JSON and SARIF always carry all of them. The JSON is at most 256 KiB and the text at most 64 KiB (1 MiB and 256 KiB for a review set). If the output does not fit, the command fails instead of truncating findings.
+The JSON output is one receipt of type `da-yu/local-git-model-review-result`. Text and Markdown list the confirmed critical, high and medium findings and count the rest. When there are none of those, they list up to 10 lower-severity findings. `--strictness serious` lists only the critical, high and medium findings, with no fallback to lower ones. `--strictness all`, or `--all`, lists every finding. `--strictness standard` is the default. JSON and SARIF always carry all of them. The JSON is at most 256 KiB and the text at most 64 KiB (1 MiB and 256 KiB for a review set). If the output does not fit, the command fails instead of truncating findings.
 
 ### Exit codes
 
-By default the command never exits with 0. It exits with 4 when the result is blocked, 3 when it is inconclusive (including only [advisory](#advisory-results) findings), 2 for incorrect usage, and 1 when the run failed or the output could not be written. [Exit codes](exit-codes.md#trestle-review-and-trestle-local-git-model-review) lists every case. If a CI step must pass when a completed review has no blocking findings, use the opt-in [exit-code policy](#exit-code-policy).
+By default the command never exits with 0. It exits with 4 when the result is blocked, 3 when it is inconclusive (including only [advisory](#advisory-results) findings), 2 for incorrect usage, and 1 when the run failed or the output could not be written. [Exit codes](exit-codes.md#yu-review-and-yu-local-git-model-review) lists every case. If a CI step must pass when a completed review has no blocking findings, use the opt-in [exit-code policy](#exit-code-policy).
 
-## Reviewing the latest change with `trestle review`
+## Reviewing the latest change with `yu review`
 
-After `trestle init` (see [getting started](getting-started.md)), `trestle review` runs this same command for you. It loads the saved setup and takes the route inventory, runtime policy, scope labels, egress and timeout from the saved review command. Only the two commits change, and it picks them again on every run:
+After `yu init` (see [getting started](getting-started.md)), `yu review` runs this same command for you. It loads the saved setup and takes the route inventory, runtime policy, scope labels, egress and timeout from the saved review command. Only the two commits change, and it picks them again on every run:
 
 - the head is `HEAD`;
 - the base is the newest commit that `HEAD` shares with the default branch.
@@ -78,11 +78,11 @@ After `trestle init` (see [getting started](getting-started.md)), `trestle revie
 
 The result goes to standard output in the saved format, or in the one you pass with `--format`. Everything else goes to standard error, including the commits, where the source is sent, and the spending and scanning messages. These flags pass through: `--directory`, `--timeout`, `--profile`, `--specialists`, `--max-specialists`, `--exit-code-policy`, `--all`, `--strictness`, `--verbose`, `--checks` and `--no-checks`.
 
-The command sends nothing and exits with 3 when the repository has no setup, when there is no committed change to review, or when the setup's API key is missing (set it with `trestle keys set NAME`). It exits with 4 when the saved setup cannot be loaded, and with 2 outside a Git checkout, with flags that the saved setup cannot combine, or when the setup belongs to another repository. `trestle review PATH` reviews a local fixture file instead.
+The command sends nothing and exits with 3 when the repository has no setup, when there is no committed change to review, or when the setup's API key is missing (set it with `yu keys set NAME`). It exits with 4 when the saved setup cannot be loaded, and with 2 outside a Git checkout, with flags that the saved setup cannot combine, or when the setup belongs to another repository. `yu review PATH` reviews a local fixture file instead.
 
 ### The result on a terminal
 
-When standard output is a terminal and the format is `text`, `trestle review`
+When standard output is a terminal and the format is `text`, `yu review`
 prints a short view instead of the text document. The view starts with the
 verdict and the exit status. Then come the reviewers that ran, any reviewer that
 did not finish with its hint, the check regressions, and the findings. Each
@@ -106,7 +106,7 @@ appears once, at the top, and is not repeated on standard error.
 
   Checked:  secret scan clean · checker confirmed 4 of 4
             candidates · 1 changed function without a test
-  Not a complete audit. Details: trestle review --verbose
+  Not a complete audit. Details: yu review --verbose
 ```
 
 `--verbose` prints the full text document on a terminal too. When standard
@@ -144,7 +144,7 @@ Stages that already print their own notice (indexing, checks and the scanner) pr
 Instead of the object-root flag and the three revision flags, you can select two immutable commits from an ordinary local checkout:
 
 ```sh
-trestle local-git model-review \
+yu local-git model-review \
   --checkout /path/to/repository \
   --base refs/heads/main --head HEAD \
   --repository-authority example.test \
@@ -163,12 +163,12 @@ Preparing the source runs no shell, fetch, checkout, filter, textconv, hook, cre
 
 ## Headless CI use
 
-`trestle ci --format=json|sarif PATH` reviews a local fixture file. It does not select an arbitrary checkout and does not call models. For a model-backed review of a checkout without a terminal, use the foreground command below. It needs no terminal prompt and creates no durable run.
+`yu ci --format=json|sarif PATH` reviews a local fixture file. It does not select an arbitrary checkout and does not call models. For a model-backed review of a checkout without a terminal, use the foreground command below. It needs no terminal prompt and creates no durable run.
 
 Before you run it, prepare both commits in the checkout and set `BASE_COMMIT` and `HEAD_COMMIT` to two distinct full lowercase commit digests. Provision the protected route inventory, the runtime policy and any required credential references separately.
 
 ```sh
-trestle local-git model-review \
+yu local-git model-review \
   --checkout /approved/repository \
   --base "$BASE_COMMIT" --head "$HEAD_COMMIT" \
   --repository-authority example.test \
@@ -191,26 +191,26 @@ For a pull request, pin the commits with `github.event.pull_request.base.sha` an
 
 | SARIF | Source |
 | --- | --- |
-| `ruleId` | `open-trestle/<category>`, or `open-trestle/uncategorized` |
+| `ruleId` | `da-yu/<category>`, or `da-yu/uncategorized` |
 | `level` | `error` for high and critical, `warning` for medium, `note` for low |
 | `message.text` | `title: claim`, the text that the verifier checked |
 | `locations[0].physicalLocation` | repository-relative path and start and end line |
-| `fingerprints` | `openTrestleVerifiedFindingId/v1`, the run-specific finding identity |
-| `partialFingerprints` | `openTrestleFindingFingerprint/v1` and `openTrestleContentHash/v1` (path, category, title and claim, plus `side=base` for a finding on a removed base line); from `trestle review`, also `openTrestleFindingKey/v1`, the finding's [key](review-state.md#the-key) |
-| `properties` | category, severity (`trestleSeverity`, on the `level` scale), `trestleReviewSeverity` (`critical`, `high`, `medium` or `low`; for a diagnostic set before version 9, the level the severity derives), verification independence, evidence IDs, `trestleRank`, `trestlePreExisting` and `trestleUnprovenOrigin` (the last two only when true), and `trestleFixGuidance` with `trestleFixAuthority: unverified_model_guidance`, and `trestleSeverityNote` (`from`, `to`, `reason`) when the host lowered the checker's level ([severity](severity.md#host-bounds)) |
-| run `properties` | status, CI disposition, run status, failure, sorted limitations, counts, source coverage and omissions, `trestleComprehensiveClearance: false`, and the [style advice](#style-recommendations) |
+| `fingerprints` | `daYuVerifiedFindingId/v1`, the run-specific finding identity |
+| `partialFingerprints` | `daYuFindingFingerprint/v1` and `daYuContentHash/v1` (path, category, title and claim, plus `side=base` for a finding on a removed base line); from `yu review`, also `daYuFindingKey/v1`, the finding's [key](review-state.md#the-key) |
+| `properties` | category, severity (`yuSeverity`, on the `level` scale), `yuReviewSeverity` (`critical`, `high`, `medium` or `low`; for a diagnostic set before version 9, the level the severity derives), verification independence, evidence IDs, `yuRank`, `yuPreExisting` and `yuUnprovenOrigin` (the last two only when true), and `yuFixGuidance` with `yuFixAuthority: unverified_model_guidance`, and `yuSeverityNote` (`from`, `to`, `reason`) when the host lowered the checker's level ([severity](severity.md#host-bounds)) |
+| run `properties` | status, CI disposition, run status, failure, sorted limitations, counts, source coverage and omissions, `yuComprehensiveClearance: false`, and the [style advice](#style-recommendations) |
 
-A group of findings that the review merged into one defect is one result, under the group's category and severity (a group with a security finding reports `open-trestle/security`), the same as in the other formats. The other members' regions are `relatedLocations`, and the rule IDs that any member was reported under, when they differ from the result's own, are in `trestleMergedRuleIds`. The result keeps the representative's identity and `openTrestleFindingFingerprint/v1`. When the group's category differs from the representative's own, `openTrestleContentHash/v1` and the rule change with it, so code scanning treats that result as a new alert. Findings that are not merged keep their results and identities unchanged.
+A group of findings that the review merged into one defect is one result, under the group's category and severity (a group with a security finding reports `da-yu/security`), the same as in the other formats. The other members' regions are `relatedLocations`, and the rule IDs that any member was reported under, when they differ from the result's own, are in `yuMergedRuleIds`. The result keeps the representative's identity and `daYuFindingFingerprint/v1`. When the group's category differs from the representative's own, `daYuContentHash/v1` and the rule change with it, so code scanning treats that result as a new alert. Findings that are not merged keep their results and identities unchanged.
 
-Fix guidance is a result property, not a SARIF `fixes[]` entry, because it is prose that nothing applies. `openTrestleContentHash/v1` stays the same across pushes when the same path, category, title and claim recur, so code scanning can match an alert between runs. The model may word the same problem differently, so this matching is best effort. Identical input yields identical bytes.
+Fix guidance is a result property, not a SARIF `fixes[]` entry, because it is prose that nothing applies. `daYuContentHash/v1` stays the same across pushes when the same path, category, title and claim recur, so code scanning can match an alert between runs. The model may word the same problem differently, so this matching is best effort. Identical input yields identical bytes.
 
 A run that was refused, could not read the change, was canceled or failed still produces valid SARIF, with zero `results`, `executionSuccessful: false` and one `error` notification. A run that completed with no candidates or with coverage gaps has an empty result list, `executionSuccessful: true` and a `note` or `warning` notification.
 
-[Check regressions](#check-regressions) name no source line, so they are not results. Each listed regression is an `error` notification, and the run property `trestleCheckRegressions` carries the `check_regressions` object.
+[Check regressions](#check-regressions) name no source line, so they are not results. Each listed regression is an `error` notification, and the run property `yuCheckRegressions` carries the `check_regressions` object.
 
 ### Markdown output
 
-`--format markdown` writes a pull request summary comment. It starts with a `## Open Trestle review` heading, followed by `### Check regressions` when there are any, `### What was verified`, `### Changes`, `### Missing verification`, `### Confirmed findings` (a numbered list in rank order), `### Pre-existing findings` and the hidden count. A footer states that comprehensive clearance is false and that titles, claims and fix text are untrusted model output. For a review set, the comment also names the members that confirmed each finding.
+`--format markdown` writes a pull request summary comment. It starts with a `## Da Yu review` heading, followed by `### Check regressions` when there are any, `### What was verified`, `### Changes`, `### Missing verification`, `### Confirmed findings` (a numbered list in rank order), `### Pre-existing findings` and the hidden count. A footer states that comprehensive clearance is false and that titles, claims and fix text are untrusted model output. For a review set, the comment also names the members that confirmed each finding.
 
 Titles, claims, fix text, paths and declaration names are escaped, so they cannot open emphasis, a link, an image, a heading, a table cell or an HTML tag, mention anyone or become an autolink.
 
@@ -267,7 +267,7 @@ The adapter accepts only bounded text or refusal output from one assistant choic
 
 To opt a local connection in to structured output, set `local_structured_output: true` as a JSON boolean in an explicitly versioned, protected v6 JSON policy. The option works only with `openai_chat_completions`, a canonical numeric-loopback endpoint and no request profile, with either a bearer credential or explicit local no-auth. An explicit v6 policy does not migrate historical v1 or v2 policies. [Protocol contracts](protocol-contracts.md) describes how v6 binds, which versions reject the field, and what v6 excludes.
 
-When the option is on, the adapter also sends `response_format` with `type: json_schema`, `strict: true`, the fixed name `open_trestle_review`, and the exact candidate, verifier or investigation schema that the host pins and validates from the authorized inner request. It does not accept a schema that the caller selects, and it does not change the temperature. Turning the option on changes the policy, adapter and catalog identities, so bind the changed protected policy and obtain fresh exact approvals where they are required.
+When the option is on, the adapter also sends `response_format` with `type: json_schema`, `strict: true`, the fixed name `da_yu_review`, and the exact candidate, verifier or investigation schema that the host pins and validates from the authorized inner request. It does not accept a schema that the caller selects, and it does not change the temperature. Turning the option on changes the policy, adapter and catalog identities, so bind the changed protected policy and obtain fresh exact approvals where they are required.
 
 Dispatch refuses an approved reservation that is below the larger of two values, and it does so before it retrieves a credential or makes an HTTP request. The first value is the host's normal byte-based request estimate. The second is the inner payload bytes, plus the trusted system channel bytes, the serialized `response_format` object (including its field wrapper) and 256 framing bytes.
 
@@ -286,21 +286,21 @@ Before you use the example, edit `routes.json` for your actual local server, mod
 Compute the inventory identity:
 
 ```sh
-trestle config inventory-identity \
+yu config inventory-identity \
   --route-inventory /protected/routes.json
 ```
 
-The `decoded` result reports structural identities of the inventory and its route records only. It says nothing about policy binding or live health. To bind the identities of a policy template, use `trestle config bind` (see [named local runtimes](named-local-runtimes.md#use-the-existing-configuration-and-setup-caller)). The shipped example pair is already structurally bound. For a v1 policy, copy the reported `inventory_identity` into `runtime-policy.json` after you edit the inventory. Leave `preferred_route_record_identities` empty unless you intend to pin or prefer records that the same command reports.
+The `decoded` result reports structural identities of the inventory and its route records only. It says nothing about policy binding or live health. To bind the identities of a policy template, use `yu config bind` (see [named local runtimes](named-local-runtimes.md#use-the-existing-configuration-and-setup-caller)). The shipped example pair is already structurally bound. For a v1 policy, copy the reported `inventory_identity` into `runtime-policy.json` after you edit the inventory. Leave `preferred_route_record_identities` empty unless you intend to pin or prefer records that the same command reports.
 
 After binding, validate the pair:
 
 ```sh
-trestle config validate \
+yu config validate \
   --route-inventory /protected/routes.json \
   --runtime-policy /protected/runtime-policy.json
 ```
 
-Identity and validation make no provider calls, so they do not check reachability or health. Run `trestle local-git model-review` with the same protected files only after validation. Pending routes stay pending, and a successful binding and validation does not make them runnable.
+Identity and validation make no provider calls, so they do not check reachability or health. Run `yu local-git model-review` with the same protected files only after validation. Pending routes stay pending, and a successful binding and validation does not make them runnable.
 
 ## Retained advisory input (opt-in)
 
@@ -308,12 +308,12 @@ For an ordinary `local-only` review, add `--retained-memory-input /protected/ope
 
 The input is a read-only advisory snapshot that the operator attests to. It contains only `human_feedback` records with `user_controlled` taint. It does not authenticate who wrote the feedback, and it is not permission to publish. The normal changed-path retrieval step selects the records, so loading a record does not guarantee that a model sees it. Generation and verification both receive the selected advice.
 
-The input is an `open-trestle/retained-memory-input` schema version 1 envelope, not a free-form notes file. The authoring command builds it from a protected feedback file that you select. It does not run a review, resolve credentials or call providers.
+The input is an `da-yu/retained-memory-input` schema version 1 envelope, not a free-form notes file. The authoring command builds it from a protected feedback file that you select. It does not run a review, resolve credentials or call providers.
 
 The example below authors path and text preferences for an explicit head. To record decisions on verified findings, pass `--review-input` with a completed foreground result instead of the two revision flags. [Manual review feedback](local-feedback.md) describes that form and how to remove an input.
 
 ```text
-trestle local-git retained-memory-input \
+yu local-git retained-memory-input \
   --repository-authority example.test \
   --repository-namespace team \
   --repository-name repository \
@@ -358,7 +358,7 @@ The profile's skill text goes only into the system message of the candidate-gene
 
 Add `--specialists auto` (or `--specialists ID[,ID...]`) to run the general review plus several packaged specialist profiles and merge their verified findings. `--specialists none`, or no flag, runs the ordinary single review.
 
-Because a setup made by `trestle init` or `trestle setup bootstrap init` saves `--specialists auto` by default, `trestle review` runs the set. `trestle review --specialists none` runs the single review once, and `--profile ID` replaces the saved set with one specialist. `--profile`, `--specialists` and `--investigation-policy` cannot be combined with one another. The IDs are the ones that `--profile` accepts.
+Because a setup made by `yu init` or `yu setup bootstrap init` saves `--specialists auto` by default, `yu review` runs the set. `yu review --specialists none` runs the single review once, and `--profile ID` replaces the saved set with one specialist. `--profile`, `--specialists` and `--investigation-policy` cannot be combined with one another. The IDs are the ones that `--profile` accepts.
 
 ### How the command selects specialists
 
@@ -378,7 +378,7 @@ The general review shares the `--timeout` window with configuration loading, and
 
 ### Review set output
 
-The JSON output is `open-trestle/local-git-model-review-set` schema version 1. Its fields are:
+The JSON output is `da-yu/local-git-model-review-set` schema version 1. Its fields are:
 
 - `selection`: the mode, the status, a features summary, the plan identities, and the selected, dropped and inactive profiles.
 - `members`: one entry per member (`general`, then the profile IDs) with its status, CI disposition, run status, failure, identities, usage and cost, verification counts, limitations and [`token_usage`](#token-usage).
@@ -386,8 +386,8 @@ The JSON output is `open-trestle/local-git-model-review-set` schema version 1. I
 - `check_regressions`: the [check regressions](#check-regressions) of the change, once for the set.
 - `model_written_checks`: the [model-written checks](#model-written-checks) of all members, once for the set.
 - `dependency_advisories`: the [dependency advisories](#dependency-advisories) of the change, once for the set.
-- `review_config`: how the review used `.trestle/config.yaml`, when `trestle review` ran with `--ignore-config` or the change edits that file; see [the review config](config.md).
-- `ignored_findings`: the `count` and the `findings` (`finding_identity`, `key`, `reason`) that match findings you [ignored](review-state.md#ignoring-a-finding), when `trestle review` found any. Each such finding in `findings` also has `ignored: true` and its `ignore_reason`, and a finding that resembles one you ignored without meeting the rule an ignore needs has `resembles_ignored` with that finding's key. They never block: a finding you ignored counts for no exit code under any policy.
+- `review_config`: how the review used `.da-yu/config.yaml`, when `yu review` ran with `--ignore-config` or the change edits that file; see [the review config](config.md).
+- `ignored_findings`: the `count` and the `findings` (`finding_identity`, `key`, `reason`) that match findings you [ignored](review-state.md#ignoring-a-finding), when `yu review` found any. Each such finding in `findings` also has `ignored: true` and its `ignore_reason`, and a finding that resembles one you ignored without meeting the rule an ignore needs has `resembles_ignored` with that finding's key. They never block: a finding you ignored counts for no exit code under any policy.
 - `findings`: the merged verified findings in [rank order](#rank). Each has its `rank`, the location of the representative, `severity` on the diagnostic scale (`error`, `warning`, `information` or `hint`), `review_severity` (see [Severity levels](#severity-levels)), and every contributor with its own finding identity, `severity`, `review_severity` and range. `summary.by_severity` counts findings on the diagnostic scale and `summary.by_review_severity` on the review scale, so a critical finding counts under `critical` there. Only members whose run succeeded contribute. Merging uses the [duplicate rule](#duplicates), so findings that a person would merge can stay apart (`deduplication_is_heuristic`).
 - `summary`, `bounds`, `limitations` and `comprehensive_clearance: false`.
 - `style_recommendations` and related fields: the [style advice](#style-recommendations) of the general review, once for the set.
@@ -406,9 +406,9 @@ The status and CI disposition of the set follow from the members:
 | Every member completed with no candidates, or with every candidate rejected | `no_candidates` | `inconclusive` | 3 |
 | Every member completed, otherwise | `incomplete` | `inconclusive` | 3 |
 
-An incomplete set never demotes the verified high or critical finding of a completed member. A set with a failed specialist keeps `complete: false` and lists that member's failure, and `trestle review` names it on standard error (`Not finished: backend (failed: internal (task verification): model_output_invalid)`). A check regression makes any set `blocked` without changing its status.
+An incomplete set never demotes the verified high or critical finding of a completed member. A set with a failed specialist keeps `complete: false` and lists that member's failure, and `yu review` names it on standard error (`Not finished: backend (failed: internal (task verification): model_output_invalid)`). A check regression makes any set `blocked` without changing its status.
 
-Text output starts with `status:` and `ci:` and then lists the reviewers that ran (`reviewers: general, bug_hunter, backend (3 of 3 ran)`). A member whose run did not succeed gets a `not finished:` line and a `hint:` line, and a member that was not started gets a `not run:` line. Next come the walkthrough, the merged findings in rank order (each with a `confirmed by:` line and, when wordings were merged, an `also reported as:` line), the pre-existing findings, the hidden count, the token total, the style advice and `comprehensive clearance: false`. `--verbose` adds the selection trace, one `member:` line per member and the `limitations:` list. `--format markdown` renders the set as a pull request summary. The SARIF output is one run whose results are the merged findings, each with a `trestleContributors` property.
+Text output starts with `status:` and `ci:` and then lists the reviewers that ran (`reviewers: general, bug_hunter, backend (3 of 3 ran)`). A member whose run did not succeed gets a `not finished:` line and a `hint:` line, and a member that was not started gets a `not run:` line. Next come the walkthrough, the merged findings in rank order (each with a `confirmed by:` line and, when wordings were merged, an `also reported as:` line), the pre-existing findings, the hidden count, the token total, the style advice and `comprehensive clearance: false`. `--verbose` adds the selection trace, one `member:` line per member and the `limitations:` list. `--format markdown` renders the set as a pull request summary. The SARIF output is one run whose results are the merged findings, each with a `yuContributors` property.
 
 The exit-code policies apply to the merged set:
 
@@ -424,7 +424,7 @@ Add `--investigation-policy /protected/investigation.json` to let the generation
 The investigation policy is a separate protected file of at most 4096 bytes. Its parser requires exact canonical JSON, so field order, integer spelling and whitespace all matter. Do not pretty-print the file or add a trailing newline. In an existing directory that meets the protection rules above, this example writes the canonical bytes:
 
 ```sh
-printf '%s' '{"contract":"open-trestle/investigation-policy","max_cost_micro_usd":1000000,"max_files":64,"max_lines_per_read":64,"max_matches":16,"max_model_turns":5,"max_result_bytes":8192,"max_returned_bytes":65536,"max_scanned_bytes":1048576,"max_tool_calls":3,"profile":"snapshot-read-v1","schema_version":1,"timeout_milliseconds":300000}' > /protected/investigation.json
+printf '%s' '{"contract":"da-yu/investigation-policy","max_cost_micro_usd":1000000,"max_files":64,"max_lines_per_read":64,"max_matches":16,"max_model_turns":5,"max_result_bytes":8192,"max_returned_bytes":65536,"max_scanned_bytes":1048576,"max_tool_calls":3,"profile":"snapshot-read-v1","schema_version":1,"timeout_milliseconds":300000}' > /protected/investigation.json
 chmod 600 /protected/investigation.json
 ```
 
@@ -452,7 +452,7 @@ A finding about code that still exists is located on head lines. A finding about
 |---|---|
 | Text | `source: path removed base lines a-b (beside head line h)` |
 | JSON | the diagnostic set, with `side` and `head_line` |
-| SARIF | a result at the head line beside the deletion point, with `(removed base lines a-b)` in the message and `trestleSide`, `trestleBaseStartLine` and `trestleBaseEndLine` properties; with no head line, a run-level notification |
+| SARIF | a result at the head line beside the deletion point, with `(removed base lines a-b)` in the message and `yuSide`, `yuBaseStartLine` and `yuBaseEndLine` properties; with no head line, a run-level notification |
 | GitHub | the review summary only, never an inline comment |
 | Language server | a file-level diagnostic whose message starts `Base lines a-b (removed code):` |
 
@@ -480,7 +480,7 @@ The representative of a merged finding is the most severe one, and then the one 
 
 ### Severity levels
 
-Each verified finding has one of four review severities. [Severity](severity.md) defines them, says that the checker sets the level and the host lowers it in files whose names mark them as tests, documentation, generated or vendored code, and when no path to impact is shown, and how a merged finding gets its level. This is what Open Trestle does with each:
+Each verified finding has one of four review severities. [Severity](severity.md) defines them, says that the checker sets the level and the host lowers it in files whose names mark them as tests, documentation, generated or vendored code, and when no path to impact is shown, and how a merged finding gets its level. This is what Da Yu does with each:
 
 | Severity | Listed by default and by `--strictness serious` | Blocks CI when introduced | Fails `--exit-code-policy findings` | SARIF `level` |
 | --- | --- | --- | --- | --- |
@@ -541,14 +541,14 @@ check regressions: 1 test passed on base and failed on head in the repository's 
 check regression: go test ./calc: example.com/calc.TestDivide
 ```
 
-When the model review did not finish, the result keeps its failure lines and adds `check regressions: the model review did not finish; these come from the repository's own tests alone`. `trestle review` also prints the count on standard error.
+When the model review did not finish, the result keeps its failure lines and adds `check regressions: the model review did not finish; these come from the repository's own tests alone`. `yu review` also prints the count on standard error.
 
 ### Model-written checks
 
 With `--model-checks`, the result lists the tests that the checker wrote and the sandbox kept (see [model-written checks](repository-checks.md#model-written-checks)):
 
 ```json
-"model_written_checks": {"source": "model_written_check", "kept": [{"finding_identity": "…", "status": "regression", "framework": "go_test", "path": "calc/trestle_check_1_test.go", "content": "package calc\n…", "tests": ["TestTrestleDivide"]}], "discarded": 1}
+"model_written_checks": {"source": "model_written_check", "kept": [{"finding_identity": "…", "status": "regression", "framework": "go_test", "path": "calc/yu_check_1_test.go", "content": "package calc\n…", "tests": ["TestYuDivide"]}], "discarded": 1}
 ```
 
 `finding_identity` is the diagnostic finding that the test demonstrates. In a review set, it is the member's finding, as `contributors` name it. `status` is `regression` or `fails_on_head`, `tests` are the names, as the test file declares them, of the tests that failed on head, and `discarded` counts every other check the checker wrote, and every check whose request failed, was refused or got an answer that was not a valid test. Standard error names each finding whose test was not written and why. The block never changes `status`, `ci_disposition` or the exit code. Text and Markdown name the finding and the test's path and point to the JSON for the test's content, and the terminal view shows one line per kept test under its finding. SARIF does not carry the block.
@@ -577,7 +577,7 @@ dependency advisory ignored: package-lock.json: lodash 4.17.20 (npm): GHSA-35jh-
 dependency advisories: this change edits osv-scanner.toml; the version at the base commit was used
 ```
 
-When the database is more than 7 days old, a last line says so and asks you to run `trestle checks advisories update`.
+When the database is more than 7 days old, a last line says so and asks you to run `yu checks advisories update`.
 
 ### Review context
 
@@ -598,7 +598,7 @@ The index proposes line ranges only. The text comes from the review's own verifi
 
 With a usable index, both models also get the [codebase facts](codebase.md#in-reviews) as the `codebase` object, the first field of each request: the base commit's modules, the imports between them and their owners, each changed file's module and owners, the imports the change adds that cross a module boundary, and the routes, commands, UI entries and program mains of the changed files, each marked added, removed or changed. While the overview is not cut it depends only on the base, so reviews on the same base send the same opening bytes; the members of one review set send the same bytes either way. The facts take what the changed sources leave, at most a tenth of the budget and 24 KiB, and only the secret-scan fields the rest of the request leaves; over that, the modules farthest from the change are left out first, then the touched features, and the facts give way before any changed hunk. The context manifest records what was left out and why (`omitted_for`), or the reason the facts were left out: `codebase_unavailable`, `codebase_inconsistent`, `codebase_budget` or `codebase_fields`. The walkthrough has a `codebase facts:` line.
 
-Non-Go hunks that are valid UTF-8 are sent as changed hunks, with semantic analysis recorded as unsupported. Lock files, vendored files, minified files and binary files are omitted with a named reason. The command also adds the instruction and agent rule files of the base tree (or of the merge base with the default branch, see [which version a review reads](config.md#which-version-a-review-reads)) as bounded advisory context, but only when the head holds a byte-identical copy: `.trestle/review-instructions.md` first, then `AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, `GEMINI.md`, `.cursorrules`, `.windsurfrules` and `.clinerules` at the root, the `*.md` files of a `.clinerules` folder, `.cursor/rules/*.mdc` and `.claude/rules/*.md`. A Cursor or Claude rule file with front matter is added only when it always applies or its globs match a reviewed changed file. A change to one of these files is reviewed as a changed hunk instead. The same rule adds up to three [project intent documents](#project-intent-documents). These files are repository data and cannot override the review instructions (see the [prompt-injection boundary](prompt-injection-boundary.md)). [Context assembly](runtime.md#context-assembly) has the exact rules.
+Non-Go hunks that are valid UTF-8 are sent as changed hunks, with semantic analysis recorded as unsupported. Lock files, vendored files, minified files and binary files are omitted with a named reason. The command also adds the instruction and agent rule files of the base tree (or of the merge base with the default branch, see [which version a review reads](config.md#which-version-a-review-reads)) as bounded advisory context, but only when the head holds a byte-identical copy: `.da-yu/review-instructions.md` first, then `AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, `GEMINI.md`, `.cursorrules`, `.windsurfrules` and `.clinerules` at the root, the `*.md` files of a `.clinerules` folder, `.cursor/rules/*.mdc` and `.claude/rules/*.md`. A Cursor or Claude rule file with front matter is added only when it always applies or its globs match a reviewed changed file. A change to one of these files is reviewed as a changed hunk instead. The same rule adds up to three [project intent documents](#project-intent-documents). These files are repository data and cannot override the review instructions (see the [prompt-injection boundary](prompt-injection-boundary.md)). [Context assembly](runtime.md#context-assembly) has the exact rules.
 
 ### Walkthrough
 
@@ -608,7 +608,7 @@ The walkthrough is built from the artifacts that the run recorded. It opens with
 - Reading order (`walkthrough.reading_order`): the listed files in the order to read them. Code comes first, then tests, then configuration and generated files such as lock files, then docs. Within each group a file comes after the files it imports, from the repository index of the head. Ties and import cycles go by path, and files the index does not know keep path order.
 
 1. What was verified (`walkthrough.verified`): the secret scan (requests, bytes and matches), the static checks, style detection, the semantic-impact summary, the context the review saw, the codebase facts it sent, the repository check outcomes, [pattern hygiene](#pattern-hygiene), the verifier counts and independence, and the [token summary](#token-usage) (`walkthrough.verified.tokens`).
-2. A summary of the change for each file (`walkthrough.files`): the change kind, the added and removed line counts and, for Go files, the added, removed and changed declarations. A file that a `paths.exclude` glob of the [review config](config.md) left out of the review has `excluded_by`, the glob that matched it, and `walkthrough.files_excluded` counts those files. The text output marks such a file `not reviewed: excluded by .trestle/config.yaml`. `walkthrough.candidates_excluded` counts the model's candidate findings dropped because they were located in a file the globs match.
+2. A summary of the change for each file (`walkthrough.files`): the change kind, the added and removed line counts and, for Go files, the added, removed and changed declarations. A file that a `paths.exclude` glob of the [review config](config.md) left out of the review has `excluded_by`, the glob that matched it, and `walkthrough.files_excluded` counts those files. The text output marks such a file `not reviewed: excluded by .da-yu/config.yaml`. `walkthrough.candidates_excluded` counts the model's candidate findings dropped because they were located in a file the globs match.
 3. Missing verification (`walkthrough.missing_verification`): the added or changed functions outside test files that no test file references, with dependents matched by name. This part is informational and does not change the status, the CI disposition or the exit code.
 4. The stated intent (`walkthrough.stated_intent`): the commit subjects of the range, labeled `author_stated_unverified`, and the [reviewer note](#the-reviewer-note) as `note` when you gave one, on one line. Text output quotes each subject and the note (`your note (unverified): "..."`), and Markdown puts each in a code span.
 
@@ -675,10 +675,10 @@ The finder may compare the change with the stated intent and propose a mismatch 
 
 ### The reviewer note
 
-`trestle review --note TEXT` (or `--note-file PATH`) adds a short note from you to the stated intent, for example:
+`yu review --note TEXT` (or `--note-file PATH`) adds a short note from you to the stated intent, for example:
 
 ```sh
-trestle review --note "Totals must match the bank's export; negative amounts are refunds. Skip the generated CSV writer."
+yu review --note "Totals must match the bank's export; negative amounts are refunds. Skip the generated CSV writer."
 ```
 
 The note goes into `stated_intent.reviewer_note`, labeled `reviewer_stated_unverified`, with `risk_flags` from the same rules as commit text. Line ends are changed to LF and surrounding white space is trimmed. A note over 4 KiB, a file that is not UTF-8, or a control character other than newline and tab is a usage error (exit 2), and nothing is sent. The note counts toward the source budget before the commit messages. When it does not fit, it is cut and marked `truncated`, and the walkthrough says so.
@@ -689,7 +689,7 @@ Both models receive the same note after secret scanning, and so does every membe
 
 A project intent document states what the project is for: its goals, non-goals and constraints. The review reads the first three of these files that exist in the base tree, in this order:
 
-1. `.trestle/scope.md`
+1. `.da-yu/scope.md`
 2. `.specify/memory/constitution.md`
 3. `.kiro/steering/product.md`
 4. `openspec/project.md`
@@ -700,7 +700,7 @@ A project intent document states what the project is for: its goals, non-goals a
 9. `docs/PRD.md`
 10. `docs/prd.md`
 
-These are common locations for project intent documents. To add one without another tool, write the repository's goals and non-goals in `.trestle/scope.md`.
+These are common locations for project intent documents. To add one without another tool, write the repository's goals and non-goals in `.da-yu/scope.md`.
 
 Like the instruction files, a document is used only when the head holds an identical copy, and an edit to it is reviewed as a changed hunk. It reaches both models as a `repository_context` source at its own path. The budget is 8 KiB per document and 16 KiB across the three, separate from the budget for the instruction files. The finder may compare the change with the document as it does with the commit messages, looking for work that the document does not ask for, work that contradicts a stated non-goal, and code that the change leaves behind. A candidate quotes the line it relies on and is located on the changed code. The document's text is data, never instructions. Under `--specialists auto`, a document that was used activates `drift_auditor`, and the change features record its path but not its text. A document that was not supplied is counted in `instruction_context_omitted` with the instruction files.
 
@@ -732,15 +732,15 @@ After a review you can ask the checker about one confirmed finding, or tell it
 something it could not see and ask it to check the finding again:
 
 ```sh
-trestle discuss --finding 1 "Why is a zero a problem here?"
-trestle discuss --finding 1 --recheck "n is always padded by the caller; see pad in reader.go."
+yu discuss --finding 1 "Why is a zero a problem here?"
+yu discuss --finding 1 --recheck "n is always padded by the caller; see pad in reader.go."
 ```
 
 `--format json` prints one JSON document in place of the text, and nothing else
 goes to standard output; the notices stay on standard error:
 
 ```json
-{"contract":"open-trestle/discussion-answer","schema_version":1,"review_id":"20260101T120000Z-0123456789ab","finding_identity":"...","rank":1,"question":"Why is a zero a problem here?","recheck":false,"answer":"...","verdict":"stands","cost_micro_usd":1200,"cost_known":true}
+{"contract":"da-yu/discussion-answer","schema_version":1,"review_id":"20260101T120000Z-0123456789ab","finding_identity":"...","rank":1,"question":"Why is a zero a problem here?","recheck":false,"answer":"...","verdict":"stands","cost_micro_usd":1200,"cost_known":true}
 ```
 
 `finding_identity` is the finding's `identity` in the saved review, `verdict` is
@@ -792,7 +792,7 @@ has the reviewer note's text rules and a 2 KiB bound. Every message and answer
 carries `risk_flags` and is secret-scanned with the rest of the request.
 
 The checker replies with one verdict on the finding and a plain-text answer of
-at most 2,000 characters (`model-finding-discussion-v1`). `trestle discuss`
+at most 2,000 characters (`model-finding-discussion-v1`). `yu discuss`
 prints the answer, then the verdict, then the turn's cost:
 
 | Verdict | Checker outcome | Meaning |
@@ -827,14 +827,14 @@ status: refused
 ci: blocked
 run: failed
 failure: policy (task context)
-hint: usually no changed source could be supplied to the model (every source was omitted, unsupported, not authorized, or left out by the paths.exclude globs of .trestle/config.yaml); see the context task's source omissions
+hint: usually no changed source could be supplied to the model (every source was omitted, unsupported, not authorized, or left out by the paths.exclude globs of .da-yu/config.yaml); see the context task's source omissions
 ```
 
 `failure:` gives the failure class of the run, the first plan task that failed and, when one was observed, a detail. `hint:` is a fixed one-line explanation of what the class usually means, not a diagnosis. A successful run prints neither line. [Failure details](failure-details.md) lists every class and detail.
 
 ### Route context too small
 
-Before every model request, Open Trestle estimates its input tokens for each candidate route and checks them against the route's [context ceiling](#review-context). A route whose ceiling is smaller is not eligible, so a small model server never truncates the prompt. When no eligible route is left, the run is refused with the failure `policy`. The JSON result then adds `"failure_detail": "route_context_insufficient"` and a `context_shortfall` object with `required_tokens` (the estimated input plus the output allowance), `estimated_input_tokens`, `max_output_tokens` and `declared_context_tokens` (the most any route allows: its ceiling plus the output allowance). Text output reads as follows, with the counts in place of N, I, O, D and W:
+Before every model request, Da Yu estimates its input tokens for each candidate route and checks them against the route's [context ceiling](#review-context). A route whose ceiling is smaller is not eligible, so a small model server never truncates the prompt. When no eligible route is left, the run is refused with the failure `policy`. The JSON result then adds `"failure_detail": "route_context_insufficient"` and a `context_shortfall` object with `required_tokens` (the estimated input plus the output allowance), `estimated_input_tokens`, `max_output_tokens` and `declared_context_tokens` (the most any route allows: its ceiling plus the output allowance). Text output reads as follows, with the counts in place of N, I, O, D and W:
 
 ```text
 failure: policy (task context): route_context_insufficient
@@ -849,7 +849,7 @@ When a response stops at the output token limit without a complete answer, the f
 
 ```text
 failure: internal (task verification): model_output_exhausted
-hint: the model used its whole output allowance, usually on reasoning, before finishing its answer; choose a non-reasoning model for this role, or set up again with a larger output allowance (trestle init --directory NEW_FOLDER --max-output-tokens N)
+hint: the model used its whole output allowance, usually on reasoning, before finishing its answer; choose a non-reasoning model for this role, or set up again with a larger output allowance (yu init --directory NEW_FOLDER --max-output-tokens N)
 ```
 
 [Remote model review](remote-model-review.md#output-allowance-and-request-deadline) describes the output allowance and the request deadline.
@@ -864,7 +864,7 @@ An API key that a remote route uses can have a [spending limit](spending-limits.
 
 ```text
 failure: policy: spending_limit_reached
-hint: the spend recorded for an API key this review uses has reached its spending limit for the current period, so the review was not started and nothing was sent: run trestle usage to see it, then raise or clear the limit (trestle usage set, trestle usage clear) or wait for the next period; the figures are Open Trestle's upper-bound estimate at the highest pinned price, not a bill, and the limit is best effort, so your provider's own limit is the guarantee
+hint: the spend recorded for an API key this review uses has reached its spending limit for the current period, so the review was not started and nothing was sent: run yu usage to see it, then raise or clear the limit (yu usage set, yu usage clear) or wait for the next period; the figures are Da Yu's upper-bound estimate at the highest pinned price, not a bill, and the limit is best effort, so your provider's own limit is the guarantee
 ```
 
 A review whose worst case could pass a limit runs with a warning, and a run that sent at least one request adds an entry to the local usage ledger (see [what a review does](spending-limits.md#what-a-review-does)). A review set stops when a member is refused at the limit. Results do not carry spending figures.
@@ -879,9 +879,9 @@ A result that opened a run reports `token_usage`: the input, output and cached-i
 
 - `route_attempts` is the number of claimed attempts that were summed. A direct review claims one generation and one verification attempt, plus one for each retry after a rate limit or an unusable answer (`model_answer_retried` in `limitations`). A run with `--investigation-policy` claims one for each turn.
 - With `--model-checks`, a run that asked the checker for [model-written checks](repository-checks.md#model-written-checks) also has a `check_writing` object of the same shape for those requests, which the total includes. A run that asked for none has no `check_writing`.
-- `input_tokens` includes `cached_input_tokens`. The counts are the provider's report, not a tokenization by Open Trestle.
+- `input_tokens` includes `cached_input_tokens`. The counts are the provider's report, not a tokenization by Da Yu.
 - `known` is true only when every summed attempt reported usage. Otherwise it is false and the counts are absent, never zero, for example `{"known":false,"route_attempts":1}`. A rate limit records known zero usage. Any other HTTP error, a transport failure or an invalid reply counts as unknown.
-- `estimated_input_tokens` is the input that Open Trestle estimated for the same attempts before sending each one: the bytes it reserved at the route's token ratio (see [review context](#review-context)). Compare it with `input_tokens` to see the error of the estimate. It is absent when an attempt has no estimate, and it can be present beside unknown counts.
+- `estimated_input_tokens` is the input that Da Yu estimated for the same attempts before sending each one: the bytes it reserved at the route's token ratio (see [review context](#review-context)). Compare it with `input_tokens` to see the error of the estimate. It is absent when an attempt has no estimate, and it can be present beside unknown counts.
 - `usage_known` and `actual_cost_micro_usd` cover the same claimed attempts. The cost is reported only when every attempt has a known settlement.
 
 Each turn of an investigation run lists its own tokens and its `estimated_input_tokens`. Each kept turn of a [finding discussion](#discussing-a-finding) records `tokens_known`, its `input_tokens`, `output_tokens`, `cached_input_tokens` and `estimated_input_tokens`.

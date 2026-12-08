@@ -10,7 +10,7 @@ import (
 
 // Note is the sentence every spending message carries: what the figures are
 // and what the limit is not.
-const Note = "Spending figures are Open Trestle's upper-bound estimate at the highest pinned price, not a bill; the limit is best effort, and your provider's own limit is the guarantee."
+const Note = "Spending figures are Da Yu's upper-bound estimate at the highest pinned price, not a bill; the limit is best effort, and your provider's own limit is the guarantee."
 
 // Status is one limit with what the ledger records against it in the
 // current period.
@@ -137,7 +137,7 @@ func (l Limit) Describe() string {
 }
 
 // Summary is the status in one clause: "$0.60 of your $10.00 monthly limit
-// for OPEN_TRESTLE_PROVIDER_OPENROUTER this month (6%), alerts at 80% and
+// for DA_YU_PROVIDER_OPENROUTER this month (6%), alerts at 80% and
 // 100%".
 func (s Status) Summary() string {
 	return fmt.Sprintf("%s of your %s for %s %s (%d%%), alerts at %s", FormatUSD(s.Spend.MicroUSD), s.Limit.Describe(), s.Limit.Scope.CredentialEnvironment, s.Limit.Period.Current(), s.Percent(), AlertList(s.Limit.AlertPercents))
@@ -176,7 +176,7 @@ func (s Status) AlertLine() string {
 
 // ReachedLine explains a review refused because the limit is reached.
 func (s Status) ReachedLine() string {
-	return fmt.Sprintf("Spending limit reached: %s of your %s for %s (%d%%) is recorded %s, so this review was not started and nothing was sent. Run trestle usage to see it; raise or clear the limit with trestle usage set or trestle usage clear, or wait until the %s ends.", FormatUSD(s.Spend.MicroUSD), s.Limit.Describe(), s.Limit.Scope.CredentialEnvironment, s.Percent(), s.Limit.Period.Current(), s.Limit.Period)
+	return fmt.Sprintf("Spending limit reached: %s of your %s for %s (%d%%) is recorded %s, so this review was not started and nothing was sent. Run yu usage to see it; raise or clear the limit with yu usage set or yu usage clear, or wait until the %s ends.", FormatUSD(s.Spend.MicroUSD), s.Limit.Describe(), s.Limit.Scope.CredentialEnvironment, s.Percent(), s.Limit.Period.Current(), s.Limit.Period)
 }
 
 // WarningLine says a review may take recorded spend past the limit; it runs.

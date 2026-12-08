@@ -1,8 +1,8 @@
 # Protocol contracts
 
-This page lists the JSON Schema 2020-12 documents that Open Trestle publishes for contributors and integrators who implement its transports, and the rules that go with them.
+This page lists the JSON Schema 2020-12 documents that Da Yu publishes for contributors and integrators who implement its transports, and the rules that go with them.
 
-The runtime parsers enforce the contracts, and passing a schema grants no authority. Repository tests resolve every local fragment and every internal Open Trestle URN reference offline. An unknown target, a missing fragment, a malformed JSON Pointer or an external schema reference fails the test suite.
+The runtime parsers enforce the contracts, and passing a schema grants no authority. Repository tests resolve every local fragment and every internal Da Yu URN reference offline. An unknown target, a missing fragment, a malformed JSON Pointer or an external schema reference fails the test suite.
 
 Before they accept readiness, the setup-plan parsers replay the embedded checker catalog and the receipt chain. They also require:
 
@@ -55,10 +55,10 @@ Both fields are advisory model output, and the fix is never applied or verified.
 
 The investigation output schema uses a closed `oneOf`: the output is either a candidate batch or one host-defined snapshot tool call. A valid proposal is not permission to run a tool. Runtime parsing, the retained model response, the source bindings and the policy limits still decide what is accepted.
 
-No JSON Schema is published for the `open-trestle/local-git-model-review-result` receipt of `trestle local-git model-review`, at any of its versions 1 through 6. The fields, versions and readback rules are documented in [local model review](local-model-review.md#results-and-limits), and the strict native parser, `localreview.ParseCompletedResult`, is the authority. The later versions differ as follows.
+No JSON Schema is published for the `da-yu/local-git-model-review-result` receipt of `yu local-git model-review`, at any of its versions 1 through 6. The fields, versions and readback rules are documented in [local model review](local-model-review.md#results-and-limits), and the strict native parser, `localreview.ParseCompletedResult`, is the authority. The later versions differ as follows.
 
 - Version 5 adds optional style advice to the version 4 fields, or to the `investigation` object of a version 2 investigation result. The advice fields are `style_recommendations`, `style_withheld`, `style_configuration_unread` and `style_advice_unavailable`.
-- Version 6 keeps every earlier field and adds `token_usage` and per-turn token counts on investigation turns. Open Trestle writes it for every run that opened, and for a review refused before it opened because a spending limit was reached (`failure_detail` `spending_limit_reached`, without `token_usage`). `token_usage` holds the provider-reported input, output and cached-input tokens, summed over the claimed route attempts, with generation and verification shares. The counts are absent unless every attempt reported usage. Each count, and each investigation turn, may also carry `estimated_input_tokens`, the host's estimate made before sending.
+- Version 6 keeps every earlier field and adds `token_usage` and per-turn token counts on investigation turns. Da Yu writes it for every run that opened, and for a review refused before it opened because a spending limit was reached (`failure_detail` `spending_limit_reached`, without `token_usage`). `token_usage` holds the provider-reported input, output and cached-input tokens, summed over the claimed route attempts, with generation and verification shares. The counts are absent unless every attempt reported usage. Each count, and each investigation turn, may also carry `estimated_input_tokens`, the host's estimate made before sending.
 - A completed direct version 6 result also carries the following fields, added in place:
   - `rank` lists every distinct verified finding in rank order, with its duplicates merged into it.
   - `pre_existing` lists findings on unchanged lines that the change provably cannot reach. It is advisory on import, where the readiness `ci_disposition` is required. Only the evaluation reader (`localreview.ObserveCompletedResult`) also accepts a disposition that it relaxed.
@@ -67,9 +67,9 @@ No JSON Schema is published for the `open-trestle/local-git-model-review-result`
   - `walkthrough` is the summary of the review, with the token summary in `walkthrough.verified.tokens`. A file of `walkthrough.files` that the review config left out has `excluded_by`, the glob that matched it, added in place.
   - `check_regressions` lists the tests that the repository checks proved broken. A result that carries it must be `blocked` on import, and the evaluation reader does not relax that.
   - `dependency_advisories` lists the known advisories of the package versions the change brings in, or why the advisory check could not run (see [local model review](local-model-review.md#dependency-advisories)). It never changes the status or the disposition.
-- Any version may carry `review_config`, added in place by `trestle review` when the review ran with `--ignore-config` or the reviewed change edits `.trestle/config.yaml`. It says how the review used that file (see [the review config](config.md)) and never changes the status or the disposition.
+- Any version may carry `review_config`, added in place by `yu review` when the review ran with `--ignore-config` or the reviewed change edits `.da-yu/config.yaml`. It says how the review used that file (see [the review config](config.md)) and never changes the status or the disposition.
 - Version 6 may carry `finding_severity`, added in place: one entry per diagnostic finding in diagnostic order, with `finding_identity`, the finder's `proposed` level, the checker's `reason` and `no_impact_path` (see [severity](severity.md)). On import, each `severity_bound` a diagnostic finding records must be one these and the finding's category admit, whatever file rules wrote it: a file bound only for a known category other than security, `no_impact_path` only with `no_impact_path`, and no level above medium left standing with it. The reported level decides the CI disposition. A result without it reads as before when no finding records a bound.
-- Version 6 may carry `ignored_findings`, added in place by `trestle review` when a ranked finding matches a finding you ignored (see [ignoring a finding](review-state.md#ignoring-a-finding)). It has `count` and `findings`, each with the ranked `finding_identity`, the tracked `key` and your `reason`. When no other finding blocks and no check regression was found, the review relaxes `ci_disposition` from `blocked` to `inconclusive`; the import still requires the readiness disposition, so it refuses that relaxed result, and it never applies the list.
+- Version 6 may carry `ignored_findings`, added in place by `yu review` when a ranked finding matches a finding you ignored (see [ignoring a finding](review-state.md#ignoring-a-finding)). It has `count` and `findings`, each with the ranked `finding_identity`, the tracked `key` and your `reason`. When no other finding blocks and no check regression was found, the review relaxes `ci_disposition` from `blocked` to `inconclusive`; the import still requires the readiness disposition, so it refuses that relaxed result, and it never applies the list.
 
 Control-plane schemas:
 
@@ -106,7 +106,7 @@ The run-progress response v1 is a separate read-only HTTP envelope with exactly 
 
 The schema inventory contains 115 documents. The native client also validates the scope, the completed-task binding, the output identities other than context, the count equations and the checked-versus-applicable bounds. Schema validation cannot establish artifact lineage or consistency with the receipt head.
 
-The delivery-refusal response v1 is another read-only envelope, with exactly `contract`, `schema_version`, `request_id` and `refusal`. The `refusal` member is the canonical `open-trestle/webhook-delivery-refusal` v1 record, which describes an accepted webhook delivery that intake refused instead of opening its run. It holds the tenant, repository, source, deduplication key, delivery and planner identities, the reason token and the refusal time, but no delivery content. Errors use the api-response envelope.
+The delivery-refusal response v1 is another read-only envelope, with exactly `contract`, `schema_version`, `request_id` and `refusal`. The `refusal` member is the canonical `da-yu/webhook-delivery-refusal` v1 record, which describes an accepted webhook delivery that intake refused instead of opening its run. It holds the tenant, repository, source, deduplication key, delivery and planner identities, the reason token and the refusal time, but no delivery content. Errors use the api-response envelope.
 
 In the progress response, `not_run` and `unavailable` carry no counts, and absent counts mean unknown, not zero. Only a deterministic check evidenced as incomplete uses `partial`. The available context artifact identity is the packet that the source evidence proves, which after v6 settlement can differ from the receipt's sanitized generation-input output. The other available axis identities equal the outputs of their completed tasks.
 
@@ -247,17 +247,17 @@ Spending schemas:
 - `schemas/runtime/spending-limit-v1.schema.json`
 - `schemas/runtime/usage-ledger-entry-v1.schema.json`
 
-A spending limit v1 (`open-trestle/spending-limit`) is the local limit for one API key. It holds:
+A spending limit v1 (`da-yu/spending-limit`) is the local limit for one API key. It holds:
 
 - the provider ID;
-- the key variable name and its credential reference identity, which is the same SHA-256 of `open-trestle/provider-credential-environment/` and the name that every runtime policy connection and setup witness records;
+- the key variable name and its credential reference identity, which is the same SHA-256 of `da-yu/provider-credential-environment/` and the name that every runtime policy connection and setup witness records;
 - a calendar `period` in UTC (`week` starting Monday, `month` or `year`);
 - `limit_micro_usd`, in whole cents;
 - ascending `alert_percents`.
 
-A usage ledger entry v1 (`open-trestle/usage-ledger-entry`) records one review run that sent at least one request through a keyed route. It holds the time, the review run ID, the runtime policy identity, the keys and models used, the requests sent, `usage_known` and `cost_micro_usd`. The cost is the settled cost (`cost: settled_usage`), or, when usage was unknown, each such request at the cost reserved for it (`cost: reservation_upper_bound`). Such an entry has `price_basis: route_max_price`. A plan entry, with `price_basis: chatgpt_plan`, records the requests a run sent through ChatGPT plan routes instead: it has no keys, a `cost_micro_usd` of 0, and the `input_tokens` and `output_tokens` the requests reported, with `reasoning_tokens`, the part of the output reported as reasoning, when the responses report it. No spending limit counts it. A run that used both a plan route and a keyed route writes one entry of each kind.
+A usage ledger entry v1 (`da-yu/usage-ledger-entry`) records one review run that sent at least one request through a keyed route. It holds the time, the review run ID, the runtime policy identity, the keys and models used, the requests sent, `usage_known` and `cost_micro_usd`. The cost is the settled cost (`cost: settled_usage`), or, when usage was unknown, each such request at the cost reserved for it (`cost: reservation_upper_bound`). Such an entry has `price_basis: route_max_price`. A plan entry, with `price_basis: chatgpt_plan`, records the requests a run sent through ChatGPT plan routes instead: it has no keys, a `cost_micro_usd` of 0, and the `input_tokens` and `output_tokens` the requests reported, with `reasoning_tokens`, the part of the output reported as reasoning, when the responses report it. No spending limit counts it. A run that used both a plan route and a keyed route writes one entry of each kind.
 
-`trestle` stores both in the private usage folder `$XDG_STATE_HOME/open-trestle/usage`, by default `~/.local/state/open-trestle/usage`, with mode `0700` and files `0600`. They never hold a key, source, prompt or reply, and they are an upper-bound estimate, not a bill. The native parsers (`spending.ParseLimit` and `spending.ParseEntry`) additionally require the canonical encoding, the derived identities and sorted keys and models. A limit is best effort, and the provider's own limit is the guarantee. See [spending limits](spending-limits.md).
+`yu` stores both in the private usage folder `$XDG_STATE_HOME/da-yu/usage`, by default `~/.local/state/da-yu/usage`, with mode `0700` and files `0600`. They never hold a key, source, prompt or reply, and they are an upper-bound estimate, not a bill. The native parsers (`spending.ParseLimit` and `spending.ParseEntry`) additionally require the canonical encoding, the derived identities and sorted keys and models. A limit is best effort, and the provider's own limit is the guarantee. See [spending limits](spending-limits.md).
 
 Runtime policy v1 keeps its original wire and identity contract. Its `preferred_route_record_identities` are ordered ranking hints, not a verifier-route grant.
 
@@ -282,7 +282,7 @@ A nonzero manifest digest alone is not privacy approval. The native parser and t
 
 The binding follows a chain from the policy record identity and evidence digest, through the immutable manifest, to the typed witness. It also uses `account_policy_identity`, which is derived from the fixed versioned account subsection. There is no second policy approval list and no self-hash.
 
-The named profile is refused at its next validation if typed evidence is missing or invalid, if only the policy mismatches, or if an arbitrary account digest is supplied. Generic opaque-manifest v1 and v2 admission is unchanged. Open Trestle does not rewrite or upgrade a setup receipt automatically. Renewed evidence changes the manifest, record, inventory and policy identities and needs fresh, exact setup approval. The daemon consumes protected configuration, not setup receipts. See [the profile contract and offline account calculation](openrouter-zdr-profile.md#what-is-recorded).
+The named profile is refused at its next validation if typed evidence is missing or invalid, if only the policy mismatches, or if an arbitrary account digest is supplied. Generic opaque-manifest v1 and v2 admission is unchanged. Da Yu does not rewrite or upgrade a setup receipt automatically. Renewed evidence changes the manifest, record, inventory and policy identities and needs fresh, exact setup approval. The daemon consumes protected configuration, not setup receipts. See [the profile contract and offline account calculation](openrouter-zdr-profile.md#what-is-recorded).
 
 Runtime policy v4 adds only the finite `opencode_go_chat_v1` Chat profile and its seven-field `opencode_go_authority`. Generic connections and the existing v3 OpenRouter profile remain supported in v4. The two named authority fields are mutually exclusive, including a null value in one of them. The historical v1, v2 and v3 schema bytes and accepted identity preimages remain unchanged.
 
@@ -308,7 +308,7 @@ Its adapter namespace must hold only approved `private_remote` routes with provi
 
 This is the only loopback endpoint that may belong to a non-local zone. With no profile, or with any other profile at any version, a loopback endpoint still binds only the local zone. Because the zone is `private_remote`, the sanitizer, the secret scanner and the sanitized-dispatch proof apply, and local-only egress refuses the route.
 
-Native validation cannot see the daemon, so `trestle setup bootstrap` checks that its `/api/tags` entries name `https://ollama.com` as `remote_host`. No v7 JSON Schema is published. See [Ollama signed in to Ollama Cloud](remote-model-review.md#ollama-signed-in-to-ollama-cloud).
+Native validation cannot see the daemon, so `yu setup bootstrap` checks that its `/api/tags` entries name `https://ollama.com` as `remote_host`. No v7 JSON Schema is published. See [Ollama signed in to Ollama Cloud](remote-model-review.md#ollama-signed-in-to-ollama-cloud).
 
 Runtime policy v8 accepts generic connections and the `openrouter_zdr_chat_v2` profile. In that profile, `brokered_route_authority` has exactly `route_record_identity`, `evidence_manifest_digest`, `tenant_id`, `repository_id` and `provider_slugs`. The slugs are at most 32 distinct values and may be none. There is no account identity, single slug or validity window.
 
@@ -322,7 +322,7 @@ Runtime policy v9 accepts generic connections and the `chatgpt_plan_responses_v1
 
 - use `implementation: openai_responses` and the endpoint `https://api.openai.com/v1`;
 - carry exactly `request_profile: chatgpt_plan_responses_v1` and `chatgpt_account`, the client ID OpenAI issued for the ChatGPT account and workspace at sign-in, and no `credential_mode` or `credential_environment`;
-- have as its credential identity the SHA-256 of `open-trestle/chatgpt-account/` followed by the client ID, which names the account and never a token;
+- have as its credential identity the SHA-256 of `da-yu/chatgpt-account/` followed by the client ID, which names the account and never a token;
 - have only approved `subscription_oauth` routes of provider `chatgpt-plan` in its adapter namespace, with no model version, content logging disabled and a known price of zero.
 
 A v9 policy with a plan connection must pin its generation route (`pinned_route_record_identity`), and like every version from v2 it names its verification route. Each stage of a review therefore has exactly one route, so a refused or failed plan request is never followed by a request on another route, such as an API key's, in the same review. A setup may still use a keyed route for one stage, chosen when it is written. Other versions refuse `chatgpt_account` in any letter case. No v9 JSON Schema is published.
@@ -363,7 +363,7 @@ A version 7 result recorded after the run's evidence retention lapsed carries `e
 
 Active task status stays in the unchanged run receipt. Evidence counts that are bound separately use the run-progress response, not a provisional diagnostic set. Nested contracts are referenced by their schema URNs.
 
-Every schema has a stable, versioned `urn:open-trestle:schema:...` identity, rejects unknown object properties and declares explicit bounds. Repository tests compare the canonical top-level record shape and constants of the plan, receipt, event, lease and completion encoders with these documents.
+Every schema has a stable, versioned `urn:da-yu:schema:...` identity, rejects unknown object properties and declares explicit bounds. Repository tests compare the canonical top-level record shape and constants of the plan, receipt, event, lease and completion encoders with these documents.
 
 A `review-task-lease` and a `task-notification-lease` contain bearer secrets, so they are suitable only for the authorized worker transport. Do not place either in logs, diagnostics, URLs, model context, audit events or public state. `review-run-receipt` and `review-run-event` are intentionally free of secrets.
 

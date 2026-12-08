@@ -258,7 +258,7 @@ func TestRepositoryAcquisitionEvidenceBindingIdentityPreimage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BindRepositoryAcquisitionEvidence() error = %v", err)
 	}
-	preimage := fmt.Sprintf(`{"contract":"open-trestle/repository-acquisition-evidence-binding","schema_version":1,"binding_status":"supplied_evidence_bound","request_identity":"%s","receipt_identity":"%s","repository_identity":"%s","revision_identity":"%s","source_adapter_identity":"%s","manifest_identity":"%s","git_commit_identity":"%s","git_tree_graph_identity":"%s","correspondence_identity":"%s"}`, fixture.request.Identity(), fixture.receipt.Identity(), fixture.request.RepositoryIdentity(), fixture.request.RevisionIdentity(), fixture.request.SourceAdapterIdentity(), fixture.manifest.Identity(), fixture.graphFixture.commit.Identity(), fixture.graph.Identity(), fixture.correspondence.Identity())
+	preimage := fmt.Sprintf(`{"contract":"da-yu/repository-acquisition-evidence-binding","schema_version":1,"binding_status":"supplied_evidence_bound","request_identity":"%s","receipt_identity":"%s","repository_identity":"%s","revision_identity":"%s","source_adapter_identity":"%s","manifest_identity":"%s","git_commit_identity":"%s","git_tree_graph_identity":"%s","correspondence_identity":"%s"}`, fixture.request.Identity(), fixture.receipt.Identity(), fixture.request.RepositoryIdentity(), fixture.request.RevisionIdentity(), fixture.request.SourceAdapterIdentity(), fixture.manifest.Identity(), fixture.graphFixture.commit.Identity(), fixture.graph.Identity(), fixture.correspondence.Identity())
 	digest := sha256.Sum256([]byte(preimage))
 	if binding.Identity() != hex.EncodeToString(digest[:]) {
 		t.Fatalf("Identity() = %q, want SHA-256 of %s", binding.Identity(), preimage)

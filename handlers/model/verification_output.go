@@ -11,10 +11,10 @@ import (
 	"io"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 const maximumVerificationResultBytes = 6 << 20
@@ -214,7 +214,7 @@ func encodeVerificationResult(result VerificationResult) ([]byte, error) {
 		version = 2
 	}
 	encoded, err := json.Marshal(verificationResultWire{
-		Contract: "open-trestle/model-verification-result", SchemaVersion: version,
+		Contract: "da-yu/model-verification-result", SchemaVersion: version,
 		Identity: result.Identity(), GenerationArtifactIdentity: result.generationArtifactIdentity,
 		VerificationContextIdentity: result.verificationContext.Identity(),
 		VerificationBatchIdentity:   result.verification.Identity(), RouteExecutionIdentity: result.routeExecution.Identity(),
@@ -253,7 +253,7 @@ func VerificationResultReferences(value artifact.Artifact) (string, error) {
 		return "", ErrInvalidVerificationResult
 	}
 	canonical, _ := json.Marshal(wire)
-	if !bytes.Equal(canonical, payload) || wire.Contract != "open-trestle/model-verification-result" || (wire.SchemaVersion != 1 && wire.SchemaVersion != 2) || !validDigest(wire.GenerationArtifactIdentity) {
+	if !bytes.Equal(canonical, payload) || wire.Contract != "da-yu/model-verification-result" || (wire.SchemaVersion != 1 && wire.SchemaVersion != 2) || !validDigest(wire.GenerationArtifactIdentity) {
 		return "", ErrInvalidVerificationResult
 	}
 	return wire.GenerationArtifactIdentity, nil
@@ -275,7 +275,7 @@ func VerificationResultEgressReferences(value artifact.Artifact) (string, string
 		return "", "", false, ErrInvalidVerificationResult
 	}
 	canonical, err := json.Marshal(wire)
-	if err != nil || !bytes.Equal(canonical, payload) || wire.Contract != "open-trestle/model-verification-result" || (wire.SchemaVersion != 1 && wire.SchemaVersion != 2) {
+	if err != nil || !bytes.Equal(canonical, payload) || wire.Contract != "da-yu/model-verification-result" || (wire.SchemaVersion != 1 && wire.SchemaVersion != 2) {
 		return "", "", false, ErrInvalidVerificationResult
 	}
 	if wire.SchemaVersion == 1 {
@@ -358,7 +358,7 @@ func ParseVerificationResultArtifact(
 		return VerificationResult{}, ErrInvalidVerificationResult
 	}
 	canonical, err := json.Marshal(wire)
-	if err != nil || !bytes.Equal(canonical, payload) || wire.Contract != "open-trestle/model-verification-result" || (wire.SchemaVersion != 1 && wire.SchemaVersion != 2) ||
+	if err != nil || !bytes.Equal(canonical, payload) || wire.Contract != "da-yu/model-verification-result" || (wire.SchemaVersion != 1 && wire.SchemaVersion != 2) ||
 		wire.GenerationArtifactIdentity != generationArtifact.Identity() || wire.VerificationContextIdentity != verificationContext.Identity() {
 		return VerificationResult{}, ErrInvalidVerificationResult
 	}
@@ -486,7 +486,7 @@ func deriveVerificationResultIdentity(result VerificationResult) string {
 		Receipt             string `json:"receipt,omitempty"`
 		Sanitizer           string `json:"sanitizer,omitempty"`
 		Helper              string `json:"helper,omitempty"`
-	}{"open-trestle/model-verification-result", version, result.generationArtifactIdentity, result.verificationContext.Identity(), result.verification.Identity(), result.routeExecution.Identity(), result.routeIndependence.Identity(), result.independentReceipt.Identity(), result.verifiedFindings.Identity(), result.egress.rawRequestIdentity, result.egress.sanitizedRequestIdentity, result.egress.sanitizedRequestArtifactIdentity, result.egress.receiptArtifactIdentity, result.egress.receiptIdentity, result.egress.sanitizerIdentity, result.egress.helperSHA256})
+	}{"da-yu/model-verification-result", version, result.generationArtifactIdentity, result.verificationContext.Identity(), result.verification.Identity(), result.routeExecution.Identity(), result.routeIndependence.Identity(), result.independentReceipt.Identity(), result.verifiedFindings.Identity(), result.egress.rawRequestIdentity, result.egress.sanitizedRequestIdentity, result.egress.sanitizedRequestArtifactIdentity, result.egress.receiptArtifactIdentity, result.egress.receiptIdentity, result.egress.sanitizerIdentity, result.egress.helperSHA256})
 	if err != nil {
 		return ""
 	}

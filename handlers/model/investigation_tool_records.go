@@ -14,14 +14,14 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	source "github.com/georgejieh/open-trestle/handlers/source"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/memory"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	source "github.com/georgejieh/da-yu/handlers/source"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/memory"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 const (
@@ -253,7 +253,7 @@ func (o InvestigationToolOperation) selected() []toolRecordFile {
 }
 func (o InvestigationToolOperation) operationIdentity() string {
 	e := o.expected
-	return toolRecordIdentity([]any{"open-trestle/investigation-tool-operation", 1, e.Scope.Identity(), e.SessionIdentity, e.PolicyIdentity, e.HeadArtifactIdentity, e.HeadSnapshotIdentity, e.HeadManifestIdentity, o.SnapshotRef(), o.Tool(), o.FileRef(), o.StartLine(), o.EndLine(), o.FileRefs(), o.Literal()})
+	return toolRecordIdentity([]any{"da-yu/investigation-tool-operation", 1, e.Scope.Identity(), e.SessionIdentity, e.PolicyIdentity, e.HeadArtifactIdentity, e.HeadSnapshotIdentity, e.HeadManifestIdentity, o.SnapshotRef(), o.Tool(), o.FileRef(), o.StartLine(), o.EndLine(), o.FileRefs(), o.Literal()})
 }
 func (o InvestigationToolOperation) Validate() error {
 	if !toolRecordValidID(o.identity) || o.policy.Validate() != nil || o.proposal.Validate() != nil || !toolRecordLimits(o.limits, o.policy) || o.expected.PolicyIdentity != o.policy.Identity() || o.expected.Scope.Validate() != nil || len(o.files) > 64 || len(o.sources) > toolRecordSourceLimit || o.headCount < len(o.files) || o.headCount > 65536 || !o.created.Before(o.expires) || o.header.Role != "generation" || o.turn.Identity() != o.expected.TurnIdentity || o.context.Identity() != o.expected.ContextIdentity || o.identity != o.operationIdentity() {
@@ -317,7 +317,7 @@ func NewInvestigationToolOperation(b InvestigationToolEvidence, e InvestigationT
 		return InvestigationToolOperation{}, errToolRecord
 	}
 	c := contextHeader.Investigation
-	wantRef := toolRecordIdentity([]any{"open-trestle/investigation-snapshot-ref", 1, e.SessionIdentity, e.Scope.Identity(), e.HeadArtifactIdentity, e.HeadSnapshotIdentity})
+	wantRef := toolRecordIdentity([]any{"da-yu/investigation-snapshot-ref", 1, e.SessionIdentity, e.Scope.Identity(), e.HeadArtifactIdentity, e.HeadSnapshotIdentity})
 	// The bound context is rebuilt by current code, so it is always the
 	// executable investigation context version 8.
 	if contextHeader.Version != 8 || contextHeader.Scope != e.Scope.Identity() || contextHeader.Task != "candidate_generation" || contextHeader.Tools != "host_admitted_snapshot_read_v1" || c.Mode != "fixed_generation_route_v1" || c.Session != e.SessionIdentity || c.Policy != e.PolicyIdentity || c.HeadArtifact != e.HeadArtifactIdentity || c.Head != e.HeadSnapshotIdentity || c.Manifest != e.HeadManifestIdentity || c.SnapshotRef != wantRef {
@@ -365,7 +365,7 @@ func NewInvestigationToolOperation(b InvestigationToolEvidence, e InvestigationT
 		byID[file.ArtifactIdentity()] = file
 		byPath[file.Path()] = file.ArtifactIdentity()
 		if i < b.ReaderLimits.MaxFiles {
-			ref := toolRecordIdentity([]any{"open-trestle/snapshot-file-ref", 1, e.Scope.Identity(), head.ArtifactIdentity(), head.Identity(), head.AcquisitionExecutionIdentity(), file.ArtifactIdentity(), file.Path(), file.Digest(), file.SizeBytes()})
+			ref := toolRecordIdentity([]any{"da-yu/snapshot-file-ref", 1, e.Scope.Identity(), head.ArtifactIdentity(), head.Identity(), head.AcquisitionExecutionIdentity(), file.ArtifactIdentity(), file.Path(), file.Digest(), file.SizeBytes()})
 			o.files = append(o.files, toolRecordFile{Digest: file.Digest(), Artifact: file.ArtifactIdentity(), Path: file.Path(), Ref: ref, Size: file.SizeBytes()})
 		}
 	}
@@ -462,7 +462,7 @@ func toolRepositoryMetadataID(path, digest string, size int) string {
 		Path     string `json:"path"`
 		Digest   string `json:"digest"`
 		Size     int    `json:"size_bytes"`
-	}{"open-trestle/repository-file", 1, path, digest, size})
+	}{"da-yu/repository-file", 1, path, digest, size})
 }
 func toolSliceMetadataID(value toolRecordSource) string {
 	return toolRecordIdentity(struct {
@@ -475,7 +475,7 @@ func toolSliceMetadataID(value toolRecordSource) string {
 		End         int    `json:"end"`
 		SliceDigest string `json:"slice_digest"`
 		SliceBytes  int    `json:"slice_bytes"`
-	}{"open-trestle/source-slice-binding", 1, value.FileIdentity, value.FileDigest, value.Path, value.Start, value.End, value.SliceDigest, value.SliceBytes})
+	}{"da-yu/source-slice-binding", 1, value.FileIdentity, value.FileDigest, value.Path, value.Start, value.End, value.SliceDigest, value.SliceBytes})
 }
 func toolSourceValue(value source.SnapshotSlice) toolRecordSource {
 	b := value.Binding()
@@ -620,7 +620,7 @@ func (i InvestigationToolInvocation) inspect() ([]source.SnapshotFileRef, []sour
 }
 func (i InvestigationToolInvocation) deriveIdentity() string {
 	l := i.limits
-	return toolRecordIdentity([]any{"open-trestle/investigation-tool-invocation", 1, i.operation.Identity(), i.operation.expected.TurnIdentity, i.ordinal, i.started.UnixMilli(), i.finished.UnixMilli(), []any{l.MaxFiles, l.MaxLines, l.MaxResultBytes, l.MaxMatches, l.MaxScannedBytes}, i.sourceIDs, toolRecordDigest([]byte(i.projection))})
+	return toolRecordIdentity([]any{"da-yu/investigation-tool-invocation", 1, i.operation.Identity(), i.operation.expected.TurnIdentity, i.ordinal, i.started.UnixMilli(), i.finished.UnixMilli(), []any{l.MaxFiles, l.MaxLines, l.MaxResultBytes, l.MaxMatches, l.MaxScannedBytes}, i.sourceIDs, toolRecordDigest([]byte(i.projection))})
 }
 func (i InvestigationToolInvocation) Validate() error {
 	_, _, _, projection, _, _, _, err := i.inspect()
@@ -794,7 +794,7 @@ func toolResultWireValue(o InvestigationToolOperation, i InvestigationToolInvoca
 	}
 	files := append([]toolRecordFile{}, selected...)
 	e := o.expected
-	return toolResultWire{CallID: o.proposal.CallID(), Complete: true, ContextArtifact: e.ContextArtifactIdentity, Context: e.ContextIdentity, Contract: "open-trestle/investigation-tool-result", End: o.EndLine(), FileRef: o.FileRef(), FileRefs: o.FileRefs(), Files: files, Invocation: i.Identity(), Literal: o.Literal(), Manifest: e.HeadManifestIdentity, Omitted: omitted, Operation: o.Identity(), Outcome: e.OutcomeIdentity, Owner: e.OwnerIdentity, Policy: e.PolicyIdentity, Previous: e.PreviousTurnIdentity, Proposal: proposal, ProposalIdentity: o.proposal.Identity(), Response: e.ResponseIdentity, ReaderBytes: serialized, Request: e.RequestIdentity, Scanned: scanned, Version: 1, Scope: e.Scope.Identity(), Session: e.SessionIdentity, HeadArtifact: e.HeadArtifactIdentity, Head: e.HeadSnapshotIdentity, SnapshotRef: o.SnapshotRef(), Sources: entries, Start: o.StartLine(), Tool: o.Tool(), TurnArtifact: e.TurnArtifactIdentity, Turn: e.TurnIdentity}, nil
+	return toolResultWire{CallID: o.proposal.CallID(), Complete: true, ContextArtifact: e.ContextArtifactIdentity, Context: e.ContextIdentity, Contract: "da-yu/investigation-tool-result", End: o.EndLine(), FileRef: o.FileRef(), FileRefs: o.FileRefs(), Files: files, Invocation: i.Identity(), Literal: o.Literal(), Manifest: e.HeadManifestIdentity, Omitted: omitted, Operation: o.Identity(), Outcome: e.OutcomeIdentity, Owner: e.OwnerIdentity, Policy: e.PolicyIdentity, Previous: e.PreviousTurnIdentity, Proposal: proposal, ProposalIdentity: o.proposal.Identity(), Response: e.ResponseIdentity, ReaderBytes: serialized, Request: e.RequestIdentity, Scanned: scanned, Version: 1, Scope: e.Scope.Identity(), Session: e.SessionIdentity, HeadArtifact: e.HeadArtifactIdentity, Head: e.HeadSnapshotIdentity, SnapshotRef: o.SnapshotRef(), Sources: entries, Start: o.StartLine(), Tool: o.Tool(), TurnArtifact: e.TurnArtifactIdentity, Turn: e.TurnIdentity}, nil
 }
 func buildToolResult(o InvestigationToolOperation, i InvestigationToolInvocation) (InvestigationToolResult, error) {
 	if i.Identity() == "" || i.operation.Identity() != o.Identity() || !toolRecordSamePins(i.operation.expected, o.expected) || i.limits != o.limits {
@@ -1167,7 +1167,7 @@ func (s *toolJSONScan) proposal() bool {
 }
 
 func validateToolResultClaims(w toolResultWire) bool {
-	if w.Contract != "open-trestle/investigation-tool-result" || w.Version != 1 || !w.Complete || w.ReaderBytes == 0 || w.ReaderBytes > toolRecordPayloadLimit || w.Scanned > 16<<20 || w.Omitted < 0 || w.Omitted > 65536 {
+	if w.Contract != "da-yu/investigation-tool-result" || w.Version != 1 || !w.Complete || w.ReaderBytes == 0 || w.ReaderBytes > toolRecordPayloadLimit || w.Scanned > 16<<20 || w.Omitted < 0 || w.Omitted > 65536 {
 		return false
 	}
 	for _, id := range []string{w.Identity, w.Invocation, w.ContextArtifact, w.Context, w.Manifest, w.Operation, w.Outcome, w.Owner, w.Policy, w.ProposalIdentity, w.Response, w.Request, w.Scope, w.Session, w.HeadArtifact, w.Head, w.SnapshotRef, w.TurnArtifact, w.Turn} {
@@ -1187,7 +1187,7 @@ func validateToolResultClaims(w toolResultWire) bool {
 	if !slices.Equal(refs, w.FileRefs) || !toolRecordSortedIDs(w.FileRefs, 64) {
 		return false
 	}
-	if w.Operation != toolRecordIdentity([]any{"open-trestle/investigation-tool-operation", 1, w.Scope, w.Session, w.Policy, w.HeadArtifact, w.Head, w.Manifest, w.SnapshotRef, w.Tool, w.FileRef, w.Start, w.End, w.FileRefs, w.Literal}) {
+	if w.Operation != toolRecordIdentity([]any{"da-yu/investigation-tool-operation", 1, w.Scope, w.Session, w.Policy, w.HeadArtifact, w.Head, w.Manifest, w.SnapshotRef, w.Tool, w.FileRef, w.Start, w.End, w.FileRefs, w.Literal}) {
 		return false
 	}
 	byRef := make(map[string]toolRecordFile, len(w.Files))

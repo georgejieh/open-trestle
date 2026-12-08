@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/diagnostics"
-	"github.com/georgejieh/open-trestle/internal/patternhygiene"
+	"github.com/georgejieh/da-yu/diagnostics"
+	"github.com/georgejieh/da-yu/internal/patternhygiene"
 )
 
 // Rendering of the walkthrough and the ranked findings, shared by the single
@@ -737,7 +737,7 @@ func resemblesMarkdown(group MergedFinding, options RenderOptions) string {
 }
 
 // MarkdownFooter is the closing note of every Markdown summary.
-const MarkdownFooter = "\n<sub>Open Trestle. Comprehensive clearance: false. Each finding was proposed by the finder model and confirmed by an independent checker; titles, claims and fix text are untrusted model output, and nothing applies the fix text.</sub>\n"
+const MarkdownFooter = "\n<sub>Da Yu. Comprehensive clearance: false. Each finding was proposed by the finder model and confirmed by an independent checker; titles, claims and fix text are untrusted model output, and nothing applies the fix text.</sub>\n"
 
 // RenderResultMarkdown writes a result as Markdown for a pull request summary
 // comment: the status, the walkthrough, then the ranked sections.
@@ -750,7 +750,7 @@ func RenderResultMarkdown(writer io.Writer, r Result, options RenderOptions) err
 		return err
 	}
 	var buffer bytes.Buffer
-	buffer.WriteString("## Open Trestle review\n\n")
+	buffer.WriteString("## Da Yu review\n\n")
 	fmt.Fprintf(&buffer, "**Status:** %s · **CI:** %s · **Run:** %s\n", MarkdownText(report.Status), MarkdownText(report.CIDisposition), MarkdownText(report.RunStatus))
 	if class, task, detail, hint := r.failureSummary(); class != "" {
 		fmt.Fprintf(&buffer, "\n**Failure:** %s\n", MarkdownText(FailureLine(class, task, detail)))

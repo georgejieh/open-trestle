@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 func TestLocalModelReviewInvestigationPolicyExample(t *testing.T) {
@@ -46,12 +46,12 @@ func TestLocalModelReviewRetainedMemoryAuthoringDocumentation(t *testing.T) {
 	}
 	text := string(document)
 	for _, fragment := range []string{
-		"trestle local-git retained-memory-input",
+		"yu local-git retained-memory-input",
 		"--feedback-input",
 		"--output",
 		"--valid-for",
 		"--egress local-only",
-		"trestle local-git model-review",
+		"yu local-git model-review",
 		"--retained-memory-input",
 	} {
 		if !strings.Contains(text, fragment) {

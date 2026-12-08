@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/internal/scm"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/internal/scm"
 )
 
 var errCommitIntentScope = errors.New("commit intent outside the session repository")
@@ -27,7 +27,7 @@ type commitIntentSource struct {
 // commitIntentSourceIdentity versions the reader and its bounds; it is bound
 // into the context handler identity, so a change here fails planned runs
 // closed.
-var commitIntentSourceIdentity = digest("open-trestle/local-git-commit-intent/v1:range-walk-1024:message-prefix-4096")
+var commitIntentSourceIdentity = digest("da-yu/local-git-commit-intent/v1:range-walk-1024:message-prefix-4096")
 
 func (commitIntentSource) Identity() string { return commitIntentSourceIdentity }
 

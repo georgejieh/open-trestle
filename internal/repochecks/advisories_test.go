@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/checksandbox"
-	"github.com/georgejieh/open-trestle/internal/repoconfig"
+	"github.com/georgejieh/da-yu/internal/checksandbox"
+	"github.com/georgejieh/da-yu/internal/repoconfig"
 )
 
 // sandboxWork is the tree copy's path in the fixture report.
@@ -137,11 +137,11 @@ func TestRepositoryAdvisoryEcosystems(t *testing.T) {
 
 func TestAdvisoryDatabaseFolder(t *testing.T) {
 	env := map[string]string{"XDG_STATE_HOME": filepath.Join(t.TempDir(), "state"), "HOME": filepath.Join(t.TempDir(), "home")}
-	if folder, err := AdvisoryDatabaseFolder(func(name string) string { return env[name] }); err != nil || folder != filepath.Join(env["XDG_STATE_HOME"], "open-trestle", "advisories") {
+	if folder, err := AdvisoryDatabaseFolder(func(name string) string { return env[name] }); err != nil || folder != filepath.Join(env["XDG_STATE_HOME"], "da-yu", "advisories") {
 		t.Fatalf("folder %q, %v", folder, err)
 	}
 	env["XDG_STATE_HOME"] = "relative"
-	if folder, err := AdvisoryDatabaseFolder(func(name string) string { return env[name] }); err != nil || folder != filepath.Join(env["HOME"], ".local", "state", "open-trestle", "advisories") {
+	if folder, err := AdvisoryDatabaseFolder(func(name string) string { return env[name] }); err != nil || folder != filepath.Join(env["HOME"], ".local", "state", "da-yu", "advisories") {
 		t.Fatalf("folder %q, %v", folder, err)
 	}
 }
@@ -213,7 +213,7 @@ func TestAdvisoryCheckCouldNotRun(t *testing.T) {
 		reason  string
 	}{
 		"tool missing":     {missingTool, "osv-scanner is not installed on this machine; install it from https://google.github.io/osv-scanner/installation/"},
-		"database missing": {advisoryHost(t, advisoryDatabase(t, time.Hour, "Go")), "the advisory database for npm is missing; run trestle checks advisories update"},
+		"database missing": {advisoryHost(t, advisoryDatabase(t, time.Hour, "Go")), "the advisory database for npm is missing; run yu checks advisories update"},
 		"no folder":        {advisoryHost(t, ""), "the advisory database folder cannot be found (set HOME or XDG_STATE_HOME)"},
 	} {
 		t.Run(name, func(t *testing.T) {

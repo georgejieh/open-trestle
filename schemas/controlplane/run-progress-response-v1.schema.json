@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:controlplane:run-progress-response:v1",
-  "title": "Open Trestle run progress response v1",
+  "$id": "urn:da-yu:schema:controlplane:run-progress-response:v1",
+  "title": "Da Yu run progress response v1",
   "description": "Read-only counts bound to one unchanged canonical receipt. Missing counts are unknown, not zero. Native parsers enforce completed-task, scope, lineage and count equations. This response is not diagnostics or approval.",
   "type": "object",
   "additionalProperties": false,
@@ -14,7 +14,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/run-progress-response"
+      "const": "da-yu/run-progress-response"
     },
     "schema_version": {
       "const": 1
@@ -27,13 +27,13 @@
     "run": {
       "oneOf": [
         {
-          "$ref": "urn:open-trestle:schema:controlplane:review-run-receipt:v1"
+          "$ref": "urn:da-yu:schema:controlplane:review-run-receipt:v1"
         },
         {
-          "$ref": "urn:open-trestle:schema:controlplane:review-run-receipt:v2"
+          "$ref": "urn:da-yu:schema:controlplane:review-run-receipt:v2"
         },
         {
-          "$ref": "urn:open-trestle:schema:controlplane:review-run-receipt:v3"
+          "$ref": "urn:da-yu:schema:controlplane:review-run-receipt:v3"
         }
       ]
     },

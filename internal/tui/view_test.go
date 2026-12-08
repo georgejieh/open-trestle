@@ -15,7 +15,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/georgejieh/open-trestle/internal/reviewapp"
+	"github.com/georgejieh/da-yu/internal/reviewapp"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden files in testdata")
@@ -79,7 +79,7 @@ func manyReviews() reviewapp.Home {
 	home := readyHome()
 	home.Rows = append(home.Rows,
 		reviewapp.Row{Label: "Spending", Value: "$12.40 of your $25.00 monthly limit this month (49%)", State: "ok"},
-		reviewapp.Row{Label: "Update", Value: "0.2.0 is available (this is 0.1.0).", State: "attention", Next: []string{"trestle update"}},
+		reviewapp.Row{Label: "Update", Value: "0.2.0 is available (this is 0.1.0).", State: "attention", Next: []string{"yu update"}},
 	)
 	home.Spending = []reviewapp.KeySpending{limitedKey("ok", "$12.40", 49)}
 	for index := range 20 {
@@ -98,7 +98,7 @@ func manyReviews() reviewapp.Home {
 
 // limitedKey is the spending of a key with a limit of $25.00 a month.
 func limitedKey(state, spent string, percent uint64) reviewapp.KeySpending {
-	return reviewapp.KeySpending{Label: "OPEN_TRESTLE_PROVIDER_OPENROUTER (openrouter)", Period: "month", Spent: spent, Limit: "$25.00", Percent: percent, Alerts: "80% and 100%", State: state, Next: "trestle usage set --credential-env OPEN_TRESTLE_PROVIDER_OPENROUTER --limit USD"}
+	return reviewapp.KeySpending{Label: "DA_YU_PROVIDER_OPENROUTER (openrouter)", Period: "month", Spent: spent, Limit: "$25.00", Percent: percent, Alerts: "80% and 100%", State: state, Next: "yu usage set --credential-env DA_YU_PROVIDER_OPENROUTER --limit USD"}
 }
 
 // wideReview has long and double-width text everywhere a model, a person or
@@ -116,7 +116,7 @@ func wideReview() reviewapp.Review {
 	}
 	out.Regressions = append(out.Regressions, reviewapp.Regression{Test: long}, reviewapp.Regression{Test: strings.Repeat("テスト", 50)})
 	out.Unfinished = []string{"security_probe: " + long}
-	out.Failure, out.FailureHint, out.Omitted = long, "trestle "+long, 3
+	out.Failure, out.FailureHint, out.Omitted = long, "yu "+long, 3
 	out.Note = strings.Repeat("メモ ", 100)
 	out.Risk = &reviewapp.Risk{Level: "medium", Summary: "Risk: medium, because " + long}
 	out.ReadingOrder, out.ReadingOrderMore = []string{long + ".go", strings.Repeat("深い/", 40) + "a.go"}, 70
@@ -188,15 +188,15 @@ func testScreens() map[string]func(t *testing.T) *app {
 			home := manyReviews()
 			near, weekly, unlimited := limitedKey("attention", "$21.00", 84), limitedKey("fail", "$27.00", 108), limitedKey("optional", "$0.07", 0)
 			near.Unreported, weekly.Period = 2, "week"
-			unlimited.Label, unlimited.Limit, unlimited.Alerts = "OPEN_TRESTLE_PROVIDER_SECOND (openrouter)", "", ""
-			unlimited.Next = "trestle usage set --credential-env OPEN_TRESTLE_PROVIDER_SECOND --limit USD --provider openrouter"
+			unlimited.Label, unlimited.Limit, unlimited.Alerts = "DA_YU_PROVIDER_SECOND (openrouter)", "", ""
+			unlimited.Next = "yu usage set --credential-env DA_YU_PROVIDER_SECOND --limit USD --provider openrouter"
 			home.Spending = []reviewapp.KeySpending{weekly, near, unlimited}
 			a, _ := goldenApp(t, home)
 			return a
 		},
 		"home-spending-unreadable": func(t *testing.T) *app {
 			home := manyReviews()
-			home.Spending = []reviewapp.KeySpending{{Label: "OPEN_TRESTLE_PROVIDER_OPENROUTER (openrouter)", State: "fail", Problem: "the usage folder cannot be used: a record is not valid", Next: "trestle usage"}}
+			home.Spending = []reviewapp.KeySpending{{Label: "DA_YU_PROVIDER_OPENROUTER (openrouter)", State: "fail", Problem: "the usage folder cannot be used: a record is not valid", Next: "yu usage"}}
 			a, _ := goldenApp(t, home)
 			return a
 		},
@@ -211,12 +211,12 @@ func testScreens() map[string]func(t *testing.T) *app {
 			return a
 		},
 		"home-no-setup": func(t *testing.T) *app {
-			a, _ := goldenApp(t, reviewapp.Home{Title: "calc", Change: "fix/divide → main", Rows: []reviewapp.Row{{Label: "Setup", Value: "none yet", State: "fail", Next: []string{"trestle init"}}}})
+			a, _ := goldenApp(t, reviewapp.Home{Title: "calc", Change: "fix/divide → main", Rows: []reviewapp.Row{{Label: "Setup", Value: "none yet", State: "fail", Next: []string{"yu init"}}}})
 			return a
 		},
 		"home-problem": func(t *testing.T) *app {
 			a, _ := goldenApp(t, manyReviews())
-			a.problem, a.hint = "an API key of this setup is at its spending limit. Nothing was sent.", "trestle usage"
+			a.problem, a.hint = "an API key of this setup is at its spending limit. Nothing was sent.", "yu usage"
 			return a
 		},
 		"start": func(t *testing.T) *app {
@@ -259,7 +259,7 @@ func testScreens() map[string]func(t *testing.T) *app {
 		"findings-none": func(t *testing.T) *app {
 			out := review()
 			out.Status, out.CI, out.Findings = "no_candidates", "neutral", nil
-			out.Failure, out.FailureHint = "the checker stopped answering", "trestle doctor"
+			out.Failure, out.FailureHint = "the checker stopped answering", "yu doctor"
 			return atFindings(t, savedReview(out))
 		},
 		"findings-unreadable": func(t *testing.T) *app {
@@ -281,7 +281,7 @@ func testScreens() map[string]func(t *testing.T) *app {
 			a := atChat(t, savedReview(review()))
 			typeText(a, "Why?")
 			a.Update(press("enter"))
-			a.Update(discussMsg{Code: 3, Problem: "review 20261127T091200Z-222222222222 does not say which model proposed this finding. Nothing was sent; run the review again to discuss its findings.", Hint: "trestle review"})
+			a.Update(discussMsg{Code: 3, Problem: "review 20261127T091200Z-222222222222 does not say which model proposed this finding. Nothing was sent; run the review again to discuss its findings.", Hint: "yu review"})
 			return a
 		},
 		"discussion-not-kept": func(t *testing.T) *app {
@@ -321,7 +321,7 @@ func testScreens() map[string]func(t *testing.T) *app {
 			return a
 		},
 		"commands-no-setup": func(t *testing.T) *app {
-			a, _ := goldenApp(t, reviewapp.Home{Title: "calc", Change: "fix/divide → main", Rows: []reviewapp.Row{{Label: "Setup", Value: "none yet", State: "fail", Next: []string{"trestle init"}}}})
+			a, _ := goldenApp(t, reviewapp.Home{Title: "calc", Change: "fix/divide → main", Rows: []reviewapp.Row{{Label: "Setup", Value: "none yet", State: "fail", Next: []string{"yu init"}}}})
 			a.Update(press("/"))
 			return a
 		},
@@ -406,7 +406,7 @@ func TestLongAndWideTextFits(t *testing.T) {
 	home := manyReviews()
 	home.Title, home.Change = long, long
 	for index := range home.Rows {
-		home.Rows[index].Value, home.Rows[index].Next = long, []string{"trestle " + long}
+		home.Rows[index].Value, home.Rows[index].Next = long, []string{"yu " + long}
 	}
 	home.Spending = []reviewapp.KeySpending{{Label: long, State: "fail", Problem: long, Next: long}}
 	home.Choice = &reviewapp.ReviewChoice{Auto: reviewapp.KindBranch, Summary: long, Reason: long, Kinds: []reviewapp.KindChoice{
@@ -657,7 +657,7 @@ func TestHomeSpending(t *testing.T) {
 		"no limit set":                   {unlimited},
 		"1 review counts at its":         {unlimited},
 		"Spending this month":            {first, unlimited},
-		"trestle usage set":              {unlimited},
+		"yu usage set":                   {unlimited},
 	} {
 		home := readyHome()
 		home.Spending = keys

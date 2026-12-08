@@ -34,7 +34,7 @@ LICENSE_NAME = re.compile(r"^(licen[cs]e|copying|copyright|notice|unlicense)([-_
 RULE = "=" * 78
 
 HEADER = """\
-Open Trestle desktop app: third-party Rust crates
+Da Yu desktop app: third-party Rust crates
 
 The desktop app links the Rust crates listed below. Each section after the
 list holds the licence and notice files of the named crates, as their

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/webhook"
+	"github.com/georgejieh/da-yu/webhook"
 )
 
 type advancingWebhookClock struct{ at time.Time }

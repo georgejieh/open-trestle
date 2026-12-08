@@ -7,9 +7,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/webhook"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/webhook"
 	"io"
 	"sort"
 	"strings"
@@ -243,7 +243,7 @@ func derivePlannerIdentity(planner *PullRequestPlanner) string {
 		PolicyIdentity string          `json:"policy_identity"`
 		Mode           string          `json:"mode"`
 		Bindings       []bindingRecord `json:"bindings"`
-	}{"open-trestle/github-pull-request-planner", 4, planner.repositoryFullName, planner.policyIdentity, planner.mode.String(), bindings})
+	}{"da-yu/github-pull-request-planner", 4, planner.repositoryFullName, planner.policyIdentity, planner.mode.String(), bindings})
 }
 func hashPlannerValue(value any) string {
 	encoded, _ := json.Marshal(value)

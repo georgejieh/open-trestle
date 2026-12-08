@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/workers/secret-scanner/internal/workerio"
+	"github.com/georgejieh/da-yu/workers/secret-scanner/internal/workerio"
 )
 
 // TestFrameLimitsEqualTheProtocolLimits requires the helper's frame limits to

@@ -1,6 +1,6 @@
 package review
 
-import "github.com/georgejieh/open-trestle/internal/evidence"
+import "github.com/georgejieh/da-yu/internal/evidence"
 
 // LineSide names the coordinate space of a finding location or an evidence
 // binding. Head lines are lines of the reviewed head file; base lines are lines

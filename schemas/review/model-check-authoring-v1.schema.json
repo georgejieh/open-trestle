@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:review:model-check-authoring:v1",
-  "title": "Open Trestle Model Check Authoring v1",
+  "$id": "urn:da-yu:schema:review:model-check-authoring:v1",
+  "title": "Da Yu Model Check Authoring v1",
   "description": "Canonical syntax for an untrusted checker's test file for one confirmed finding. The host validates the file, chooses its path, and keeps it only when it passes on base and fails on head; it never changes the finding. Framework none with empty content means that no such test is possible.",
   "type": "object",
   "additionalProperties": false,

@@ -1,16 +1,16 @@
 # Refresh model availability metadata
 
-`trestle config models refresh` is a manual command that stages a list of the models your providers and local servers report as available. You review that list before you store it as a catalog. The list is availability metadata, not a set of approved inference routes.
+`yu config models refresh` is a manual command that stages a list of the models your providers and local servers report as available. You review that list before you store it as a catalog. The list is availability metadata, not a set of approved inference routes.
 
 The command does not activate models, change selectors, load or download weights, make inference requests or approve routes. The runtime configuration and the route inventory are separate. A local runtime can expose cloud-backed model aliases, so a loopback address does not mean that inference is local.
 
-`trestle init` does not use this command or a catalog file. In an interactive run where you did not give a model by flag, it reads one list from the provider you chose, with the same list reader and no key. The list kinds are:
+`yu init` does not use this command or a catalog file. In an interactive run where you did not give a model by flag, it reads one list from the provider you chose, with the same list reader and no key. The list kinds are:
 
 - `openai_models` for OpenCode Go and for a local server's `/v1/models`
 - `ollama_tags` for Ollama Cloud
 - for OpenRouter, its public model list and its zero-data-retention endpoint list (see [OpenRouter zero data retention](openrouter-zdr-profile.md))
 
-Open Trestle reads the list on each run, shows it for that run only, and does not save it as a catalog. When it cannot read the list, the wizard asks you to type the model ID.
+Da Yu reads the list on each run, shows it for that run only, and does not save it as a catalog. When it cannot read the list, the wizard asks you to type the model ID.
 
 ## Source manifest
 
@@ -48,13 +48,13 @@ Schema version 1 is unauthenticated: it reads no credential and sends no auth he
       "id": "authenticated-metadata",
       "kind": "openai_models",
       "url": "https://openrouter.ai/api/v1/models",
-      "credential_environment": "OPEN_TRESTLE_PROVIDER_CATALOG"
+      "credential_environment": "DA_YU_PROVIDER_CATALOG"
     }
   ]
 }
 ```
 
-Provision that variable through your secure credential interface before you refresh. The manifest stores its name, not its value. Only `OPEN_TRESTLE_PROVIDER_` references that use uppercase letters, digits and underscores are accepted, and literal keys, empty references, nulls and alternate field spellings are refused. As with its URL, changing a source's credential reference requires a new source ID. A version 2 source without the field stays unauthenticated. No login cache is read.
+Provision that variable through your secure credential interface before you refresh. The manifest stores its name, not its value. Only `DA_YU_PROVIDER_` references that use uppercase letters, digits and underscores are accepted, and literal keys, empty references, nulls and alternate field spellings are refused. As with its URL, changing a source's credential reference requires a new source ID. A version 2 source without the field stays unauthenticated. No login cache is read.
 
 Refresh validates the manifest and the remote opt-in before it resolves any credential, and it retrieves a referenced key only for that source's GET request. If a key is missing or unsafe for a header, the source records `metadata_unavailable` and no unauthenticated request is made. Redirects do not forward credentials. Apply reads no credentials and makes no requests, and proposals and catalogs keep only the reference. A version 2 manifest produces a version 2 catalog, while the proposal envelope stays at version 1. Existing version 1 catalogs and proposals keep their wire format.
 
@@ -82,7 +82,7 @@ These are metadata mappings, not route approval. Pricing, limits, capabilities a
 Protect the manifest and its directory before you run either command. The files and all their ancestors must pass the same checks for ownership, symlinks and write authority as protected runtime configuration. All paths must be distinct, including the paths of the writer locks. Catalogs and proposals are written with mode `0600`. Locks are held only during the write, so do not remove lock files while any writer might be active.
 
 ```sh
-trestle config models refresh \
+yu config models refresh \
   --sources /private/model-sources.json \
   --current /private/model-catalog.json \
   --proposal /private/model-proposal-1.json
@@ -93,7 +93,7 @@ For explicit public HTTPS sources, add `--allow-remote` to refresh. The proposal
 Apply requires the two digests from that review:
 
 ```sh
-trestle config models apply \
+yu config models apply \
   --sources /private/model-sources.json \
   --current /private/model-catalog.json \
   --proposal /private/model-proposal-1.json \
@@ -117,7 +117,7 @@ As with any atomic file replacement, a parent sync failure happens **after** the
 
 ### Limits
 
-The limits are 32 sources, 10,000 models per source, 4 MiB per HTTP body, 16 KiB of response headers, 8 MiB per protected file, 5 seconds per source and a 60-second aggregate network budget. HTTP requests run one after another, and Open Trestle does not retry them. Duplicate JSON keys, duplicate selectors, invalid selectors, malformed documents and unexpected shapes fail the affected source. Open Trestle installs no scheduler, route approval or activation hook.
+The limits are 32 sources, 10,000 models per source, 4 MiB per HTTP body, 16 KiB of response headers, 8 MiB per protected file, 5 seconds per source and a 60-second aggregate network budget. HTTP requests run one after another, and Da Yu does not retry them. Duplicate JSON keys, duplicate selectors, invalid selectors, malformed documents and unexpected shapes fail the affected source. Da Yu installs no scheduler, route approval or activation hook.
 
 The body limit only controls whether a fetch is accepted. Proposals and catalogs are written as compact JSON with a trailing newline and without HTML escaping, so each stored model is at most 20 bytes longer than its object in the list, and any one list that the fetch accepts fits the 8 MiB file limit.
 
@@ -127,10 +127,10 @@ Catalogs and proposals written in the earlier indented format still read back an
 
 ### Wrapper script
 
-The installed wrapper at `/usr/local/share/open-trestle/scripts/model_catalog.py` and the wrapper in the source tree both run this product command and do nothing else:
+The installed wrapper at `/usr/local/share/da-yu/scripts/model_catalog.py` and the wrapper in the source tree both run this product command and do nothing else:
 
 ```sh
-python3 tools/model_catalog.py --trestle /opt/trestle/bin/trestle refresh \
+python3 tools/model_catalog.py --yu /opt/yu/bin/yu refresh \
   --sources /private/model-sources.json --current /private/model-catalog.json \
   --proposal /private/model-proposal-2.json
 ```

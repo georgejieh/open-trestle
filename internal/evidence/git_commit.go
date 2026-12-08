@@ -179,7 +179,7 @@ func ParseVerifiedGitCommit(revision RevisionIdentity, verification GitCommitObj
 		MessageSizeBytes           int               `json:"message_size_bytes"`
 		MessageDigest              string            `json:"message_digest"`
 	}{
-		Contract:                   "open-trestle/git-commit",
+		Contract:                   "da-yu/git-commit",
 		SchemaVersion:              1,
 		RevisionIdentity:           canonicalRevision.Identity(),
 		ObjectVerificationIdentity: canonicalVerification.Identity(),

@@ -105,7 +105,7 @@ const failureReasonLabels: Record<FailureReason, string> = {
   provider_rate_limited:
     "Provider rate limited: the provider rate-limited the request on its last attempt",
   provider_response_invalid:
-    "Provider reply refused: the provider answered, but its reply did not match what Open Trestle accepts, for example malformed or truncated output, an unrecognized field or an unexpected HTTP status",
+    "Provider reply refused: the provider answered, but its reply did not match what Da Yu accepts, for example malformed or truncated output, an unrecognized field or an unexpected HTTP status",
   model_output_invalid:
     "Model answer not a review document: the model's answer was not a valid review document (for example malformed JSON, the wrong shape or a refusal)",
   provider_request_rejected:
@@ -136,7 +136,7 @@ const emptyScope: Scope = { tenant: "", repository: "", run: "" };
 function rememberedScope(): Scope {
   try {
     const value = JSON.parse(
-      sessionStorage.getItem("open-trestle-scope") ?? "null",
+      sessionStorage.getItem("da-yu-scope") ?? "null",
     ) as unknown;
     if (typeof value === "object" && value !== null) {
       const scope = value as Scope;
@@ -242,7 +242,7 @@ function Locator({
             <InstrumentIcon />
             <input
               type="password"
-              name="open-trestle-access-token"
+              name="da-yu-access-token"
               value={token}
               aria-label="Access token"
               required
@@ -1170,7 +1170,7 @@ export function App() {
           : (next.tasks[0]?.key ?? ""),
       );
       try {
-        sessionStorage.setItem("open-trestle-scope", JSON.stringify(nextScope));
+        sessionStorage.setItem("da-yu-scope", JSON.stringify(nextScope));
       } catch {}
       if (operation !== operationRef.current) return;
       try {
@@ -1630,7 +1630,7 @@ function Brand({ subtitle = "Evidence console" }: { subtitle?: string }) {
         <ShieldCheck className="brand-shield" aria-hidden="true" />
       </span>
       <span>
-        <strong>Open Trestle</strong>
+        <strong>Da Yu</strong>
         <small>{subtitle}</small>
       </span>
     </div>

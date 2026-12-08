@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/memory"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/memory"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 func TestModelRequestsCarryReadableOutputContracts(t *testing.T) {

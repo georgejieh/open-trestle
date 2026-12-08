@@ -1,6 +1,6 @@
 # Exit codes
 
-This page lists the exit codes of each `trestle` command for scripts and CI
+This page lists the exit codes of each `yu` command for scripts and CI
 steps. The codes stay the same for a given command. Most commands use `0` for
 success, `1` for a failure and `2` for wrong usage. Reviews and setup bootstrap
 commands add `3` for work that is not finished and `4` for a refusal. A code
@@ -9,17 +9,17 @@ well. For a failed review, see [failure details](failure-details.md).
 
 ## Reviews
 
-### `trestle review` and `trestle local-git model-review`
+### `yu review` and `yu local-git model-review`
 
-`trestle review` runs the same review as `trestle local-git model-review` with
+`yu review` runs the same review as `yu local-git model-review` with
 the saved setup, and returns its code.
 
 | Code | Meaning |
 | --- | --- |
 | `0` | Never by default, even when the review finds nothing, because a completed review is not a clearance. Only an [exit-code policy](#exit-code-policy) returns `0`. |
 | `4` | The result is blocked: a confirmed medium, high or critical finding, a test regression the [repository checks](repository-checks.md) proved (also when the model review failed), or a policy or resource refusal (a provider refused the request, a limit was reached, or a spending limit stopped the review). |
-| `3` | The result is inconclusive: only low-severity or pre-existing findings, or findings you [ignored](review-state.md#ignoring-a-finding) (advisory), no candidates, incomplete coverage, an unsupported source, or a canceled review. For `trestle review` alone, also when nothing was sent because there is no setup (run `trestle init`), no earlier commit to compare with, or no API key (run `trestle keys set NAME`). |
-| `2` | Invalid usage, for example an unknown `--format` or a `--base` that is not a commit. For `trestle review`, also an invalid [review config](config.md), or one that lists `checks`; nothing is sent. |
+| `3` | The result is inconclusive: only low-severity or pre-existing findings, or findings you [ignored](review-state.md#ignoring-a-finding) (advisory), no candidates, incomplete coverage, an unsupported source, or a canceled review. For `yu review` alone, also when nothing was sent because there is no setup (run `yu init`), no earlier commit to compare with, or no API key (run `yu keys set NAME`). |
+| `2` | Invalid usage, for example an unknown `--format` or a `--base` that is not a commit. For `yu review`, also an invalid [review config](config.md), or one that lists `checks`; nothing is sent. |
 | `1` | The run failed (for example, a model reply could not be accepted or a provider failed temporarily), or the result could not be written. |
 
 A review set (`--specialists`) merges the results of its members. Its exit code
@@ -46,7 +46,7 @@ Under `findings`, a run with no candidates, with only medium or low findings, or
 with coverage gaps also exits with `0`. Under `always-zero`, a passing step says
 nothing about whether the review ran, so read the SARIF or the JSON `status`.
 
-### `trestle discuss`
+### `yu discuss`
 
 | Code | Meaning |
 | --- | --- |
@@ -55,7 +55,7 @@ nothing about whether the review ran, so read the SARIF or the JSON `status`.
 | `2` | Invalid usage: no `--finding` or no message, a `--format` other than `text` or `json`, an unknown review or finding, or a message that is over 2 KiB or not text. |
 | `1` | The request failed or was stopped, for example when the checker's reply could not be accepted, or the checker answered but the turn could not be kept. The answer is then printed all the same. |
 
-### `trestle brief`
+### `yu brief`
 
 | Code | Meaning |
 | --- | --- |
@@ -65,9 +65,9 @@ nothing about whether the review ran, so read the SARIF or the JSON `status`.
 | `2` | Invalid usage: an unknown review or key, more than one review, an unknown flag or `--strictness` level, or a folder outside a Git checkout. |
 | `1` | The brief could not be written. |
 
-`trestle review --format brief` returns the code of `trestle review`.
+`yu review --format brief` returns the code of `yu review`.
 
-## `trestle init`
+## `yu init`
 
 | Code | Meaning |
 | --- | --- |
@@ -77,12 +77,12 @@ nothing about whether the review ran, so read the SARIF or the JSON `status`.
 | `2` | A missing or invalid answer, `--base` or `--head` (setup takes no commits), a repository with no commits yet, end of input, or three unusable answers in a row. With `--no-input`, every missing flag is listed. |
 | `1` | An internal error, or the first review failed. |
 
-The first review inside `trestle init` uses these codes, not the table for
-`trestle review`.
+The first review inside `yu init` uses these codes, not the table for
+`yu review`.
 
-## `trestle update`
+## `yu update`
 
-| Code | `trestle update` | `trestle update --check` |
+| Code | `yu update` | `yu update --check` |
 | --- | --- | --- |
 | `0` | Updated, already up to date, or you answered no. | Nothing newer was found where it looked. |
 | `10` | Not used. | A newer version is available; for a release, its signature verified. |
@@ -93,18 +93,18 @@ The first review inside `trestle init` uses these codes, not the table for
 
 | Command | Codes |
 | --- | --- |
-| `trestle keys`, `list` | `0`; `1` when the credential folder cannot be found. |
-| `trestle keys set` | `0` saved; `4` OpenRouter refused the key, nothing saved; `2` no usable key was given or the name is not an `OPEN_TRESTLE_PROVIDER_` variable; `1` hidden input is unavailable, or the key could not be saved. |
-| `trestle agent install`, `remove` | `0` written, printed, removed or nothing to change, also when you answered no or a changed file was left; `2` a usage error, no Git checkout where one is needed, or no terminal to confirm and no `--yes`; `1` a file cannot be read, written or removed. |
-| `trestle keys remove` | `0`; `2` for a bad name; `1` when the key could not be removed. |
-| `trestle usage`, `set`, `clear` | `0`; `2` for a bad flag or value; `1` when the usage folder cannot be found or used. |
-| `trestle doctor` | `0` when nothing needs fixing (rows marked `…` or `–` do not count); `1` when a row is marked `✗`; `2` for a bad flag. |
-| `trestle status` | `0` with a usable setup, also when a row needs action; `1` outside a Git checkout or without a usable setup; `2` for a bad flag. |
-| `trestle state` | `0`; `1` when `findings.json` cannot be read or the state folder cannot be found; `2` outside a Git checkout or for an argument; `3` without a setup; `4` with a setup that cannot be used. |
-| `trestle findings` | `0`; `1` when `findings.json` cannot be read or written, or the secret scanner is not installed; `2` for a usage error, outside a Git checkout, a key no tracked finding has, a finding on removed lines, a finding whose last review did not record its lines, or reopening a finding that is not ignored; `3` without a setup; `4` with a setup that cannot be used. |
-| `trestle` | In a terminal, `0` after you quit the terminal app, and `1` when it cannot run. Without a terminal, `2`, with the usage on standard error. |
+| `yu keys`, `list` | `0`; `1` when the credential folder cannot be found. |
+| `yu keys set` | `0` saved; `4` OpenRouter refused the key, nothing saved; `2` no usable key was given or the name is not an `DA_YU_PROVIDER_` variable; `1` hidden input is unavailable, or the key could not be saved. |
+| `yu agent install`, `remove` | `0` written, printed, removed or nothing to change, also when you answered no or a changed file was left; `2` a usage error, no Git checkout where one is needed, or no terminal to confirm and no `--yes`; `1` a file cannot be read, written or removed. |
+| `yu keys remove` | `0`; `2` for a bad name; `1` when the key could not be removed. |
+| `yu usage`, `set`, `clear` | `0`; `2` for a bad flag or value; `1` when the usage folder cannot be found or used. |
+| `yu doctor` | `0` when nothing needs fixing (rows marked `…` or `–` do not count); `1` when a row is marked `✗`; `2` for a bad flag. |
+| `yu status` | `0` with a usable setup, also when a row needs action; `1` outside a Git checkout or without a usable setup; `2` for a bad flag. |
+| `yu state` | `0`; `1` when `findings.json` cannot be read or the state folder cannot be found; `2` outside a Git checkout or for an argument; `3` without a setup; `4` with a setup that cannot be used. |
+| `yu findings` | `0`; `1` when `findings.json` cannot be read or written, or the secret scanner is not installed; `2` for a usage error, outside a Git checkout, a key no tracked finding has, a finding on removed lines, a finding whose last review did not record its lines, or reopening a finding that is not ignored; `3` without a setup; `4` with a setup that cannot be used. |
+| `yu` | In a terminal, `0` after you quit the terminal app, and `1` when it cannot run. Without a terminal, `2`, with the usage on standard error. |
 | `--help`, `-h`, `help` | `0`, usage on standard output. |
-| `trestle COMMAND --help` | `0`, that command's usage on standard output. |
+| `yu COMMAND --help` | `0`, that command's usage on standard output. |
 | `--version`, `version` | `0`, one line on standard output. |
 | An unknown command | `2`, a three-line error on standard error with the nearest command when one is close. |
 | A known command with wrong arguments | `2`, usage on standard error. |
@@ -113,30 +113,30 @@ The first review inside `trestle init` uses these codes, not the table for
 
 | Command | Codes |
 | --- | --- |
-| `trestle config check` | `0` for a valid config or none; `2` for an invalid config, one that lists `checks`, or a bad usage; `1` when the file cannot be read. See [the review config](config.md#trestle-config-check). |
-| `trestle checks on`, `off`, `status` | `0`; `2` for a bad usage or when the folder is not inside a Git checkout; `3` when the repository has no setup yet; `4` when the answer could not be saved. |
-| `trestle checks advisories update` | `0` when every database was downloaded, nothing needed downloading, or you answered no; `1` when a download failed or the checkout's files or the database folder could not be read; `2` for a bad usage, when the folder is not inside a Git checkout, or when it needs your confirmation and has no terminal and no `--yes`. |
-| `trestle index build`, `status`, `query` | `0`; `1` for a failure; `2` for a bad usage or a `--commit` that does not resolve. |
-| `trestle profile`, `trestle codebase` | The same as `trestle index`. |
-| `trestle build-info` | `0`; `1` when the build identity cannot be written; `2` for a bad usage. |
+| `yu config check` | `0` for a valid config or none; `2` for an invalid config, one that lists `checks`, or a bad usage; `1` when the file cannot be read. See [the review config](config.md#yu-config-check). |
+| `yu checks on`, `off`, `status` | `0`; `2` for a bad usage or when the folder is not inside a Git checkout; `3` when the repository has no setup yet; `4` when the answer could not be saved. |
+| `yu checks advisories update` | `0` when every database was downloaded, nothing needed downloading, or you answered no; `1` when a download failed or the checkout's files or the database folder could not be read; `2` for a bad usage, when the folder is not inside a Git checkout, or when it needs your confirmation and has no terminal and no `--yes`. |
+| `yu index build`, `status`, `query` | `0`; `1` for a failure; `2` for a bad usage or a `--commit` that does not resolve. |
+| `yu profile`, `yu codebase` | The same as `yu index`. |
+| `yu build-info` | `0`; `1` when the build identity cannot be written; `2` for a bad usage. |
 
 ## Setup
 
 | Command | Codes |
 | --- | --- |
-| `trestle setup bootstrap init`, `check`, `inspect`, `prepare-review` | `0` ready; `3` checks pending; `4` refused; `1` failure; `2` usage. |
+| `yu setup bootstrap init`, `check`, `inspect`, `prepare-review` | `0` ready; `3` checks pending; `4` refused; `1` failure; `2` usage. |
 | Other `setup`, `config`, `admin`, `runs` and static `local-git` commands | `0` success; `1` failure; `2` usage. `local-git retained-memory-input` also returns `3` when canceled and `4` when it refuses protected input. |
 
 ## Fixtures and evaluation
 
 | Command | Codes |
 | --- | --- |
-| `trestle review PATH` | `0` findings or no findings; `3` inconclusive; `4` blocked; `1` an error. |
-| `trestle ci --format=json PATH`, `--format=sarif PATH` | `0`; `3` when inconclusive; `4` when blocked; or `1`. |
-| `trestle validate-fixture PATH` | `0` valid; `1` invalid. |
-| `trestle evaluate static-debug` | `0` the built-in cases passed; `3` they did not; `2` invalid usage; `1` failure. |
-| `trestle evaluate adjudication` | `4` scored, and the original result matched; `3` scored, and the original result had a mismatch; `2` invalid usage; `1` failure. |
-| `trestle evaluate deterministic-corpus-candidate` | `3` mismatch; `4` matched; `1` failure. |
-| `trestle evaluate model-contract-candidate` | `4` after printing the report; `1` failure. |
+| `yu review PATH` | `0` findings or no findings; `3` inconclusive; `4` blocked; `1` an error. |
+| `yu ci --format=json PATH`, `--format=sarif PATH` | `0`; `3` when inconclusive; `4` when blocked; or `1`. |
+| `yu validate-fixture PATH` | `0` valid; `1` invalid. |
+| `yu evaluate static-debug` | `0` the built-in cases passed; `3` they did not; `2` invalid usage; `1` failure. |
+| `yu evaluate adjudication` | `4` scored, and the original result matched; `3` scored, and the original result had a mismatch; `2` invalid usage; `1` failure. |
+| `yu evaluate deterministic-corpus-candidate` | `3` mismatch; `4` matched; `1` failure. |
+| `yu evaluate model-contract-candidate` | `4` after printing the report; `1` failure. |
 
 The observers (`mcp`, `lsp`) run until their input closes.

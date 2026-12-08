@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 func answeredAttempt(t *testing.T, authorization RouteAttemptAuthorization) (RouteAttemptOutcome, RouteCostReconciliation) {

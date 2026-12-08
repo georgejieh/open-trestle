@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 // Bound candidate content before canonical receipt hashing.
@@ -309,7 +309,7 @@ func localGitExecutionEvidenceBinding(local localGitExecutionEvidence) (string, 
 		FileCount              int    `json:"file_count"`
 		TotalContentBytes      int64  `json:"total_content_bytes"`
 	}{
-		Contract:               "open-trestle/local-git-execution-evidence-binding",
+		Contract:               "da-yu/local-git-execution-evidence-binding",
 		SchemaVersion:          1,
 		RepositoryIdentity:     local.repositoryIdentity,
 		RevisionIdentity:       local.revisionIdentity,
@@ -437,7 +437,7 @@ func canonicalRepositoryAcquisitionExecutionIdentity(execution RepositoryAcquisi
 		GitTreeGraphIdentity    string                                `json:"git_tree_graph_identity"`
 		CorrespondenceIdentity  string                                `json:"correspondence_identity"`
 	}{
-		Contract:                "open-trestle/repository-acquisition-execution",
+		Contract:                "da-yu/repository-acquisition-execution",
 		SchemaVersion:           1,
 		RequestIdentity:         execution.requestIdentity,
 		ReceiptIdentity:         execution.receipt.Identity(),

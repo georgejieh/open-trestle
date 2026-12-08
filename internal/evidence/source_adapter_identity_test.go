@@ -9,17 +9,17 @@ import (
 )
 
 func TestNewSourceAdapterIdentityAcceptsCanonicalDescriptor(t *testing.T) {
-	adapter, err := NewSourceAdapterIdentity(SourceAdapterKindGit, "open-trestle.local-git", "1.2.3", []SourceAdapterCapability{SourceCapabilityReadManifest})
+	adapter, err := NewSourceAdapterIdentity(SourceAdapterKindGit, "da-yu.local-git", "1.2.3", []SourceAdapterCapability{SourceCapabilityReadManifest})
 	if err != nil {
 		t.Fatalf("NewSourceAdapterIdentity() error = %v", err)
 	}
-	if len(adapter.Identity()) != 64 || adapter.Kind() != SourceAdapterKindGit || adapter.Name() != "open-trestle.local-git" || adapter.Version() != "1.2.3" || adapter.MajorVersion() != 1 {
+	if len(adapter.Identity()) != 64 || adapter.Kind() != SourceAdapterKindGit || adapter.Name() != "da-yu.local-git" || adapter.Version() != "1.2.3" || adapter.MajorVersion() != 1 {
 		t.Fatalf("adapter = (%q, %q, %q, %q, %d)", adapter.Identity(), adapter.Kind(), adapter.Name(), adapter.Version(), adapter.MajorVersion())
 	}
 	if got := adapter.Capabilities(); !reflect.DeepEqual(got, []SourceAdapterCapability{SourceCapabilityReadManifest}) || !adapter.HasCapability(SourceCapabilityReadManifest) || adapter.HasCapability(SourceCapabilityReadContent) || adapter.HasCapability("") {
 		t.Fatalf("adapter capabilities = %v", got)
 	}
-	repeated, err := NewSourceAdapterIdentity(SourceAdapterKindGit, "open-trestle.local-git", "1.2.3", []SourceAdapterCapability{SourceCapabilityReadManifest})
+	repeated, err := NewSourceAdapterIdentity(SourceAdapterKindGit, "da-yu.local-git", "1.2.3", []SourceAdapterCapability{SourceCapabilityReadManifest})
 	if err != nil || !sourceAdapterIdentitiesEqual(repeated, adapter) {
 		t.Fatalf("repeated = (%#v, %v), want %#v", repeated, err, adapter)
 	}
@@ -53,11 +53,11 @@ func TestSourceAdapterIdentityCanonicalizesCapabilities(t *testing.T) {
 }
 
 func TestSourceAdapterIdentityUsesCanonicalPreimage(t *testing.T) {
-	adapter, err := NewSourceAdapterIdentity(SourceAdapterKindGit, "open-trestle.local-git", "1.2.3", []SourceAdapterCapability{SourceCapabilityReadManifest, SourceCapabilityReadContent, SourceCapabilityReadDiff})
+	adapter, err := NewSourceAdapterIdentity(SourceAdapterKindGit, "da-yu.local-git", "1.2.3", []SourceAdapterCapability{SourceCapabilityReadManifest, SourceCapabilityReadContent, SourceCapabilityReadDiff})
 	if err != nil {
 		t.Fatalf("NewSourceAdapterIdentity() error = %v", err)
 	}
-	preimage := `{"contract":"open-trestle/source-adapter-identity","schema_version":1,"kind":"git","name":"open-trestle.local-git","version":"1.2.3","capabilities":["read_content","read_diff","read_manifest"]}`
+	preimage := `{"contract":"da-yu/source-adapter-identity","schema_version":1,"kind":"git","name":"da-yu.local-git","version":"1.2.3","capabilities":["read_content","read_diff","read_manifest"]}`
 	digest := sha256.Sum256([]byte(preimage))
 	if want := hex.EncodeToString(digest[:]); adapter.Identity() != want {
 		t.Fatalf("Identity() = %q, want SHA-256 of %s", adapter.Identity(), preimage)
@@ -87,7 +87,7 @@ func TestNewSourceAdapterIdentityValidatesName(t *testing.T) {
 		"local-git",
 		"local_git",
 		"local.git",
-		"open-trestle.local-git",
+		"da-yu.local-git",
 		strings.Repeat("a", 128),
 	}
 	for _, name := range validNames {

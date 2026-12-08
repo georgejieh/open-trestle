@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/scm"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/scm"
 )
 
 var errPolicyTreeScope = errors.New("policy tree outside the session repository")
@@ -22,7 +22,7 @@ type policyTreeSource struct {
 // Identity names the reader and the tree; it is bound into the context
 // handler identity.
 func (s policyTreeSource) Identity() string {
-	return digest("open-trestle/local-git-policy-tree/v1:" + s.tree.Identity())
+	return digest("da-yu/local-git-policy-tree/v1:" + s.tree.Identity())
 }
 
 func (s policyTreeSource) PolicyFiles(ctx context.Context, repository evidence.RepositoryIdentity, dirs []string, selected func(path string) bool, maxFileBytes int) (map[string][]byte, []string, error) {

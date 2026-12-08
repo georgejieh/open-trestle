@@ -1,23 +1,23 @@
 {
-  "artifact_identity": "fb28e3bf3b878de62475f4248b0439e92684191aaa310635ac3cf9d0e41eecdd",
-  "lease_identity": "86efa29f9151da6e2e5fcb8fff7129d32cbaf1af86f7b221bccfc093b49e95af",
-  "lease_event_identity": "43ac5ed8cdc37fbaaaf9d79dbb4a4700e348a573cb68fc5e2c4412bd43e23759",
-  "payload_digest": "beac8eafbde328812ba092ccb327e60fd4dfa08f4aae329fe3392bf3da937001",
+  "artifact_identity": "336a624080becf3ad1ea056d73f387ce696d0e3beb33421c66f142592a6dad38",
+  "lease_identity": "d980482a3f69e0a0f0a9f72056f3956cf351d8d3686469e54cc85b6a8af8906f",
+  "lease_event_identity": "0516bc249b92154888e4d9de83be77fb758c6661a6e7894ef9b08b84c5fc3305",
+  "payload_digest": "fa69211fef89f7805adf3a72118207489e9c6a88c63846a273895c8f2d2f3147",
   "classification": "confidential",
   "protection": "process_private",
   "provenance": [
-    "485111ae351c07ed5abd4f6da6683e5234dfce34372b451ef2f0e662c79376fb",
-    "71f553ada711a12ab2a5724c79d02c3da28f135052d00e02bd38e08d4ff4bf32",
-    "8a09d5ff65676e902f2f0be4623d1193ed995056c4d7f3dae136bca5b28cae0f",
-    "bfd2d726ba819fa3422aa54901d4743a30f0862f1bda085a9a60c1ace04d9021",
-    "c05c19b8f6ac797f634f623640ed396a22aadc376dceabffbe641730a02029dc",
-    "dc311d70bbf9e33c955ede84405dc8205bf10f43a3e119ab1650c4a95bfea45d"
+    "04bdbfab6079d6b54bcfdb8ddc630b8d1dcdc16de048f4b29af6c54ac272bddd",
+    "2fd6d17ec3eafe952b0758dccdb0d0ee15a13cf46d7c0694075640bb38883de4",
+    "310542ffa47eb53cdc668f0db8d82b2bdc386d3635bd009f97100d5b9ef728dc",
+    "65d15900073d42b3e8cd446fa651d7afd03b5c6bf3b9165b79ffc7435060978d",
+    "b1747caad4b8ecda054f3f5ceab831109e4a06353beb0cb9335032f8ae5bbc80",
+    "d8ec149c29cd77b6612f48864a479846f0e9439d171df87fea5b28322b5014e7"
   ],
   "source_root_identity": "8888888888888888888888888888888888888888888888888888888888888888",
-  "snapshot_identity": "fe3cbf5cd61861939f1d567d3f2c07cd46e6ff0b17fe944406738477fc81190c",
+  "snapshot_identity": "c02acdf1e8af3280de867e3d4131522e34c95f380cda29b7d1f8caf49ad38546",
   "dependency_identities": [
-    "485111ae351c07ed5abd4f6da6683e5234dfce34372b451ef2f0e662c79376fb",
-    "dc311d70bbf9e33c955ede84405dc8205bf10f43a3e119ab1650c4a95bfea45d"
+    "04bdbfab6079d6b54bcfdb8ddc630b8d1dcdc16de048f4b29af6c54ac272bddd",
+    "d8ec149c29cd77b6612f48864a479846f0e9439d171df87fea5b28322b5014e7"
   ],
   "created_at_milliseconds": 230,
   "expires_at_milliseconds": 120000

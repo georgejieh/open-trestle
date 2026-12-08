@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/varcodec"
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/internal/varcodec"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // memoryTree is a tree held in memory; an object ID is the SHA-1 of the

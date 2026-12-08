@@ -15,7 +15,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"github.com/georgejieh/open-trestle/internal/jobobject"
+	"github.com/georgejieh/da-yu/internal/jobobject"
 )
 
 // available is nil: AppContainers and job objects exist on every supported
@@ -23,7 +23,7 @@ import (
 func available() error { return nil }
 
 // fixedGrants is empty: the folders every AppContainer reads are Windows'
-// own, which Open Trestle does not grant.
+// own, which Da Yu does not grant.
 func fixedGrants() []string { return nil }
 
 // otherLocations is empty: GetFinalPathNameByHandle, which identify uses,

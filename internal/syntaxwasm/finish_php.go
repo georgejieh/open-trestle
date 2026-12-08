@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // finishPHP marks constructors and applies PHP's visibility: anything at

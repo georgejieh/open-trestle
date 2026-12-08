@@ -12,8 +12,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/repoindex"
-	"github.com/georgejieh/open-trestle/repoprofile"
+	"github.com/georgejieh/da-yu/repoindex"
+	"github.com/georgejieh/da-yu/repoprofile"
 )
 
 // Check is one command detected from a repository's tree.

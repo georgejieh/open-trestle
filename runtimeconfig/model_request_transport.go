@@ -1,8 +1,8 @@
 package runtimeconfig
 
 import (
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 // ModelRequestTransport returns the request wire that an input estimate for one

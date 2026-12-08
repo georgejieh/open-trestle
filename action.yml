@@ -1,16 +1,16 @@
-name: Open Trestle review
-description: Review a pull request with Open Trestle. Writes a SARIF file, a job summary and outputs, and fails the job on verified high or critical findings.
+name: Da Yu review
+description: Review a pull request with Da Yu. Writes a SARIF file, a job summary and outputs, and fails the job on verified high or critical findings.
 branding:
   icon: search
   color: blue
 
 inputs:
   version:
-    description: Open Trestle release to install, such as 0.1.0-alpha.1. Default, when the action is used at a tag like v0.1.0-alpha.1, is that release. At any other ref (a branch or a commit SHA) the default is the release this action file pins.
+    description: Da Yu release to install, such as 0.1.0-alpha.1. Default, when the action is used at a tag like v0.1.0-alpha.1, is that release. At any other ref (a branch or a commit SHA) the default is the release this action file pins.
     required: false
     default: ''
   provider:
-    description: Model provider. One of ollama-cloud, openrouter or openrouter-zdr. The API key must be in the environment variable OPEN_TRESTLE_PROVIDER_OLLAMA_CLOUD for ollama-cloud, and OPEN_TRESTLE_PROVIDER_OPENROUTER for the other two. Set it with env on the step that uses this action.
+    description: Model provider. One of ollama-cloud, openrouter or openrouter-zdr. The API key must be in the environment variable DA_YU_PROVIDER_OLLAMA_CLOUD for ollama-cloud, and DA_YU_PROVIDER_OPENROUTER for the other two. Set it with env on the step that uses this action.
     required: false
     default: ollama-cloud
   generation-model:
@@ -20,7 +20,7 @@ inputs:
     description: Model that checks them. It must differ from the generation model.
     required: true
   specialists:
-    description: auto or none. When empty, trestle's own default applies, which is auto, the general review and then up to three specialist reviews, each a paid model run. none runs the general review only.
+    description: auto or none. When empty, yu's own default applies, which is auto, the general review and then up to three specialist reviews, each a paid model run. none runs the general review only.
     required: false
     default: ''
 
@@ -58,7 +58,7 @@ outputs:
     description: Absolute path of the review output file.
     value: ${{ steps.review.outputs.output-file }}
   exit-code:
-    description: Exit status of trestle review. See docs/exit-codes.md in the Open Trestle repository.
+    description: Exit status of yu review. See docs/exit-codes.md in the Da Yu repository.
     value: ${{ steps.review.outputs.exit-code }}
   finding-count:
     description: Number of verified findings in the SARIF output. Empty for other formats.
@@ -90,13 +90,13 @@ runs:
         set -euo pipefail
         fail() { echo "::error::$*"; exit 2; }
 
-        case "$RUNNER_OS" in Linux|Windows) ;; *) fail "Open Trestle releases exist for Linux and Windows only. This runner runs another system." ;; esac
-        [ "$RUNNER_ARCH" = X64 ] || fail "Open Trestle releases are built for amd64 only. This runner uses another architecture."
+        case "$RUNNER_OS" in Linux|Windows) ;; *) fail "Da Yu releases exist for Linux and Windows only. This runner runs another system." ;; esac
+        [ "$RUNNER_ARCH" = X64 ] || fail "Da Yu releases are built for amd64 only. This runner uses another architecture."
         [ "$GITHUB_EVENT_NAME" != pull_request_target ] || fail "Do not run this action on pull_request_target. That event has secrets and would send code from a pull request to a model provider and run it through the repository checks. Use pull_request."
 
         case "$PROVIDER" in
-          ollama-cloud) key_var=OPEN_TRESTLE_PROVIDER_OLLAMA_CLOUD ;;
-          openrouter|openrouter-zdr) key_var=OPEN_TRESTLE_PROVIDER_OPENROUTER ;;
+          ollama-cloud) key_var=DA_YU_PROVIDER_OLLAMA_CLOUD ;;
+          openrouter|openrouter-zdr) key_var=DA_YU_PROVIDER_OPENROUTER ;;
           *) fail "provider must be ollama-cloud, openrouter or openrouter-zdr." ;;
         esac
         if [ -z "${!key_var:-}" ]; then
@@ -127,13 +127,13 @@ runs:
         tmp="$RUNNER_TEMP"
         if [ "$RUNNER_OS" = Windows ]; then tmp="$(cygpath -m "$RUNNER_TEMP")"; fi
         {
-          echo "TRESTLE_TMP=$tmp"
-          echo "TRESTLE_KEY_VAR=$key_var"
-          echo "TRESTLE_BASE=$merge_base"
-          echo "TRESTLE_HEAD=$head_sha"
+          echo "YU_TMP=$tmp"
+          echo "YU_KEY_VAR=$key_var"
+          echo "YU_BASE=$merge_base"
+          echo "YU_HEAD=$head_sha"
         } >> "$GITHUB_ENV"
 
-    - name: Install Open Trestle
+    - name: Install Da Yu
       shell: bash
       env:
         VERSION_INPUT: ${{ inputs.version }}
@@ -153,20 +153,20 @@ runs:
         fi
         version="${version#v}"
         [[ "$version" =~ $semver ]] || fail "version must be a release such as 0.1.0-alpha.1."
-        echo "Installing Open Trestle $version"
+        echo "Installing Da Yu $version"
 
         # The install scripts of this action's own checkout download the release
         # archive and SHA256SUMS, stop on a SHA-256 mismatch, and run
-        # trestle build-info, which must report the version.
-        dest="$TRESTLE_TMP/open-trestle"
+        # yu build-info, which must report the version.
+        dest="$YU_TMP/da-yu"
         mkdir -p "$dest"
         if [ "$RUNNER_OS" = Windows ]; then
-          OPEN_TRESTLE_INSTALL_ROOT="$(cygpath -w "$dest/root")" \
+          DA_YU_INSTALL_ROOT="$(cygpath -w "$dest/root")" \
             powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass \
             -File "$(cygpath -w "$ACTION_PATH/install.ps1")" -Version "$version" -NoModifyPath
           cygpath -w "$dest/root/$version/bin" >> "$GITHUB_PATH"
         else
-          OPEN_TRESTLE_INSTALL_ROOT="$dest/root" OPEN_TRESTLE_BIN_DIR="$dest/bin" \
+          DA_YU_INSTALL_ROOT="$dest/root" DA_YU_BIN_DIR="$dest/bin" \
             bash "$ACTION_PATH/install.sh" --version "$version"
           echo "$dest/bin" >> "$GITHUB_PATH"
         fi
@@ -188,18 +188,18 @@ runs:
         fi
 
         args=(
-          init --no-input --directory "$TRESTLE_TMP/trestle-setup"
+          init --no-input --directory "$YU_TMP/yu-setup"
           --provider "$PROVIDER"
           --generation-model "$GENERATION_MODEL" --verification-model "$VERIFICATION_MODEL"
-          --credential-env "$TRESTLE_KEY_VAR" --declare-remote-route
+          --credential-env "$YU_KEY_VAR" --declare-remote-route
           --tenant ci --repository "${GITHUB_REPOSITORY#*/}"
           --repository-authority "${GITHUB_SERVER_URL#*://}"
           --repository-namespace "${GITHUB_REPOSITORY%%/*}" --repository-name "${GITHUB_REPOSITORY#*/}"
         )
         # A release whose setup still takes the commits to review lists --base
         # in its help.
-        if trestle init --help 2>&1 | grep -q -- '--base '; then
-          args+=(--base "$TRESTLE_BASE" --head "$TRESTLE_HEAD")
+        if yu init --help 2>&1 | grep -q -- '--base '; then
+          args+=(--base "$YU_BASE" --head "$YU_HEAD")
         fi
         if [ -n "$SPECIALISTS" ]; then args+=(--specialists "$SPECIALISTS"); fi
         if [ "$PROVIDER" = ollama-cloud ]; then
@@ -210,7 +210,7 @@ runs:
         fi
         if [ "$REPOSITORY_CHECKS" = true ]; then args+=(--checks); fi
 
-        trestle "${args[@]}" < /dev/null
+        yu "${args[@]}" < /dev/null
 
     - name: Run the review
       id: review
@@ -220,13 +220,13 @@ runs:
         FORMAT: ${{ inputs.format }}
         OUTPUT_FILE: ${{ inputs.output-file }}
         REPOSITORY_CHECKS: ${{ inputs.repository-checks }}
-        OPEN_TRESTLE_UPDATE_CHECK: 'off'
+        DA_YU_UPDATE_CHECK: 'off'
       run: |
         set -euo pipefail
         fail() { echo "::error::$*"; exit 2; }
 
         case "$FORMAT" in sarif) ext=sarif ;; markdown) ext=md ;; json) ext=json ;; *) ext=txt ;; esac
-        out="${OUTPUT_FILE:-$TRESTLE_TMP/open-trestle.$ext}"
+        out="${OUTPUT_FILE:-$YU_TMP/da-yu.$ext}"
         case "$out" in /*|[A-Za-z]:*) ;; *) out="$PWD/$out" ;; esac
         mkdir -p "$(dirname "$out")"
         checks_flag=--no-checks
@@ -235,13 +235,13 @@ runs:
         # The review exits non-zero for a blocked or inconclusive result, so the
         # status is recorded here and the last step decides whether the job fails.
         set +e
-        trestle review --directory "$TRESTLE_TMP/trestle-setup" \
-          --base "$TRESTLE_BASE" --head "$TRESTLE_HEAD" \
+        yu review --directory "$YU_TMP/yu-setup" \
+          --base "$YU_BASE" --head "$YU_HEAD" \
           --format "$FORMAT" --exit-code-policy findings "$checks_flag" \
-          < /dev/null > "$out" 2> "$TRESTLE_TMP/review.stderr"
+          < /dev/null > "$out" 2> "$YU_TMP/review.stderr"
         status=$?
         set -e
-        cat "$TRESTLE_TMP/review.stderr" >&2
+        cat "$YU_TMP/review.stderr" >&2
 
         count=""
         succeeded=""
@@ -251,7 +251,7 @@ runs:
           if jq -e '.version == "2.1.0"' "$out" > /dev/null 2>&1; then
             summary=sarif
             count="$(jq '.runs[0].results | length' "$out")"
-            if jq -e '.runs[0].properties.trestleRunStatus == "succeeded"' "$out" > /dev/null 2>&1; then
+            if jq -e '.runs[0].properties.yuRunStatus == "succeeded"' "$out" > /dev/null 2>&1; then
               succeeded=true
             else
               succeeded=false
@@ -288,17 +288,17 @@ runs:
         if [ "$RUNNER_OS" = Windows ]; then module_dir="$(cygpath -m "$module_dir")"; fi
 
         # Finding text, fix guidance and paths are model output and repository
-        # text. The SARIF summary escapes them through action/trestle-markdown.jq,
-        # the same module writes the escaped copy for reviewdog, and the Markdown format is escaped by trestle itself.
+        # text. The SARIF summary escapes them through action/yu-markdown.jq,
+        # the same module writes the escaped copy for reviewdog, and the Markdown format is escaped by yu itself.
         case "$SUMMARY" in
           sarif)
-            jq -r -L "$module_dir" 'include "trestle-markdown"; trestle_summary' "$OUTPUT_PATH" >> "$GITHUB_STEP_SUMMARY"
+            jq -r -L "$module_dir" 'include "yu-markdown"; yu_summary' "$OUTPUT_PATH" >> "$GITHUB_STEP_SUMMARY"
             # reviewdog comments are Markdown too, so it reads a copy with escaped message text.
-            jq -L "$module_dir" 'include "trestle-markdown"; trestle_reviewdog' "$OUTPUT_PATH" > "$OUTPUT_PATH.reviewdog.sarif"
+            jq -L "$module_dir" 'include "yu-markdown"; yu_reviewdog' "$OUTPUT_PATH" > "$OUTPUT_PATH.reviewdog.sarif"
             echo "reviewdog-file=$OUTPUT_PATH.reviewdog.sarif" >> "$GITHUB_OUTPUT"
             ;;
           markdown) cat "$OUTPUT_PATH" >> "$GITHUB_STEP_SUMMARY" ;;
-          *) printf '## Open Trestle review\n\nNo summary could be written. trestle review exited with status %s.\n' "$EXIT_CODE" >> "$GITHUB_STEP_SUMMARY" ;;
+          *) printf '## Da Yu review\n\nNo summary could be written. yu review exited with status %s.\n' "$EXIT_CODE" >> "$GITHUB_STEP_SUMMARY" ;;
         esac
 
     - name: Fail the job from the review result
@@ -312,7 +312,7 @@ runs:
       run: |
         set -euo pipefail
 
-        echo "trestle review exit status: $EXIT_CODE"
+        echo "yu review exit status: $EXIT_CODE"
         if [ "$FAIL_ON_FINDINGS" = true ]; then
           if [ "$EXIT_CODE" != 0 ]; then
             echo "::error::The review did not finish with exit status 0. 4 means a verified high or critical finding or a refusal, 3 means the review was inconclusive, and 1 or 2 mean it failed. Read the job summary and the log."

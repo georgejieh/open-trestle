@@ -8,15 +8,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/diagnostics"
-	changehandler "github.com/georgejieh/open-trestle/handlers/change"
-	sourcehandler "github.com/georgejieh/open-trestle/handlers/source"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/scm"
-	"github.com/georgejieh/open-trestle/semanticimpact"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/diagnostics"
+	changehandler "github.com/georgejieh/da-yu/handlers/change"
+	sourcehandler "github.com/georgejieh/da-yu/handlers/source"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/scm"
+	"github.com/georgejieh/da-yu/semanticimpact"
 )
 
 // executeOldCodeScenario uses the real source, change, and analysis handlers.
@@ -138,7 +138,7 @@ func TestOldCodeHandlerProducedBranchGoldens(t *testing.T) {
 					t.Fatal("go check mismatch")
 				}
 				ds := profile.Declarations()
-				if len(ds) != 1 || ds[0].Key() != "func:Exported" || ds[0].Path() != "lib/api.go" || ds[0].Change() != semanticimpact.ChangeModified || !ds[0].Exported() || ds[0].PublicAPIChange() || len(profile.PublicAPIChanges()) != 0 || len(profile.Gaps()) != 0 || profile.GraphSchema() != "open-trestle/semantic-impact/go-ast-graph/v2" {
+				if len(ds) != 1 || ds[0].Key() != "func:Exported" || ds[0].Path() != "lib/api.go" || ds[0].Change() != semanticimpact.ChangeModified || !ds[0].Exported() || ds[0].PublicAPIChange() || len(profile.PublicAPIChanges()) != 0 || len(profile.Gaps()) != 0 || profile.GraphSchema() != "da-yu/semantic-impact/go-ast-graph/v2" {
 					t.Fatalf("go semantic mismatch: declarations=%#v gaps=%#v", ds, profile.Gaps())
 				}
 			}

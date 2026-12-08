@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/internal/config"
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/config"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 const maxSourceBytes = 1 << 20

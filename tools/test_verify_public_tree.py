@@ -68,7 +68,7 @@ class TrackedBoundaryTest(unittest.TestCase):
         accepted = (
             "agentprofile/skills/backend.md",
             "agentprofile/skills/security_probe.md",
-            "cmd/trestle/mcp.go",
+            "cmd/yu/mcp.go",
             "mcpserver/server.go",
             "adapters/providers/openai/adapter.go",
             "docs/mcp.md",

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/secretscan"
+	"github.com/georgejieh/da-yu/internal/secretscan"
 )
 
 const nativeWorkerBuildProfile = "public_detect_run_re2_purego_go1.26.11_linux_amd64_v1"

@@ -14,13 +14,13 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/review"
-	"github.com/georgejieh/open-trestle/internal/scm"
-	"github.com/georgejieh/open-trestle/internal/syntaxwasm"
-	"github.com/georgejieh/open-trestle/repoindex"
-	"github.com/georgejieh/open-trestle/semanticimpact"
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/review"
+	"github.com/georgejieh/da-yu/internal/scm"
+	"github.com/georgejieh/da-yu/internal/syntaxwasm"
+	"github.com/georgejieh/da-yu/repoindex"
+	"github.com/georgejieh/da-yu/semanticimpact"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden files")

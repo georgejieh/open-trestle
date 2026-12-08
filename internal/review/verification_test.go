@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 func verificationFixture(t *testing.T, document string) (provider.Response, CandidateBatch, []evidence.EvidenceItem) {

@@ -1,6 +1,6 @@
 package gateway
 
-import "github.com/georgejieh/open-trestle/internal/provider"
+import "github.com/georgejieh/da-yu/internal/provider"
 
 // CheckResolvedRouteCostBudget evaluates only the pricing bound to a resolved registry record.
 func CheckResolvedRouteCostBudget(resolved ResolvedRouteRegistryRecord, budget provider.ModelCostBudget) error {

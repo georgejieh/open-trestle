@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/controlplane"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/controlplane"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 func assembleWithPathFilters(t *testing.T, globs []string, base, head map[string][]byte) textFallbackResult {
@@ -84,7 +84,7 @@ func TestPathFiltersLeaveOutAChangedFileInEveryLanguage(t *testing.T) {
 // protected: CI, config, instruction files, manifests, Dockerfiles and env
 // files are still reviewed, so a change cannot exclude its own config edit.
 func TestPathFiltersNeverLeaveOutProtectedFiles(t *testing.T) {
-	protected := []string{".trestle/config.yaml", ".github/workflows/ci.yml", "package.json", "Dockerfile", "AGENTS.md", "config/.env.example"}
+	protected := []string{".da-yu/config.yaml", ".github/workflows/ci.yml", "package.json", "Dockerfile", "AGENTS.md", "config/.env.example"}
 	base := map[string][]byte{"a.go": []byte("package p\nfunc A() int{return 1}\n")}
 	head := map[string][]byte{"a.go": []byte("package p\nfunc A() int{return 2}\n")}
 	for _, name := range protected {

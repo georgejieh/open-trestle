@@ -33,7 +33,7 @@ func TestRepositoryManifestIdentityUsesCanonicalPreimage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewRepositoryManifest() error = %v", err)
 	}
-	preimage := fmt.Sprintf(`{"contract":"open-trestle/repository-manifest","schema_version":1,"files":[{"path":"README.md","repository_file_identity":"%s"}]}`, file.Identity())
+	preimage := fmt.Sprintf(`{"contract":"da-yu/repository-manifest","schema_version":1,"files":[{"path":"README.md","repository_file_identity":"%s"}]}`, file.Identity())
 	digest := sha256.Sum256([]byte(preimage))
 	if want := hex.EncodeToString(digest[:]); manifest.Identity() != want {
 		t.Fatalf("Identity() = %q, want SHA-256 of %s", manifest.Identity(), preimage)

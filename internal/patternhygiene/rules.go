@@ -234,7 +234,7 @@ func absoluteDirective(line string) bool {
 // for absolute directives: AGENTS.md, CLAUDE.md, GEMINI.md, SKILL.md,
 // .cursorrules, .windsurfrules and .clinerules at any depth, files under
 // .cursor/rules, .claude/rules and a .clinerules folder,
-// .github/copilot-instructions.md, .trestle/review-instructions.md, and
+// .github/copilot-instructions.md, .da-yu/review-instructions.md, and
 // Markdown files under a skills directory. These are already treated as
 // instruction-like repository content and are reviewed as code, never
 // followed.
@@ -245,7 +245,7 @@ func RuleFile(path string) bool {
 	case "agents.md", "claude.md", "gemini.md", "skill.md", ".cursorrules", ".windsurfrules", ".clinerules":
 		return true
 	}
-	if path == ".github/copilot-instructions.md" || path == ".trestle/review-instructions.md" {
+	if path == ".github/copilot-instructions.md" || path == ".da-yu/review-instructions.md" {
 		return true
 	}
 	for index, segment := range segments[:len(segments)-1] {

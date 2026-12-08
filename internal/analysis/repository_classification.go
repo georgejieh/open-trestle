@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 type validatedFileClassifier func(string, evidence.RepositoryFile, []byte) (FileClassificationReceipt, error)
@@ -78,7 +78,7 @@ func newRepositoryClassificationReceipt(manifestIdentity string, files []FileCla
 		ManifestIdentity  string         `json:"manifest_identity"`
 		Files             []identityFile `json:"files"`
 	}{
-		Contract:          "open-trestle/repository-classification-receipt",
+		Contract:          "da-yu/repository-classification-receipt",
 		SchemaVersion:     1,
 		Classifier:        fileClassificationName,
 		ClassifierVersion: fileClassificationVersion,

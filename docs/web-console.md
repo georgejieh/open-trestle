@@ -1,8 +1,8 @@
 # Web console
 
-New review features land in `trestle review` first. The daemon and the surfaces that depend on it keep working. For reviews, use `trestle review`, the `trestle` terminal app or the [VS Code command](vscode.md).
+New review features land in `yu review` first. The daemon and the surfaces that depend on it keep working. For reviews, use `yu review`, the `yu` terminal app or the [VS Code command](vscode.md).
 
-The web console is a read-only browser view of one Open Trestle review run. `trestled` serves it at `/console/`, and it uses the same authenticated REST API as the CLI and the editor clients. It shows a run that the daemon already holds and cannot start a review. To review your own change, use `trestle review`.
+The web console is a read-only browser view of one Da Yu review run. `wenming` serves it at `/console/`, and it uses the same authenticated REST API as the CLI and the editor clients. It shows a run that the daemon already holds and cannot start a review. To review your own change, use `yu review`.
 
 The console has no way to publish, change policy, take a worker lease, run a shell, edit source or execute tools. `/console` redirects to `/console/`. The daemon's routes are listed in the [daemon API](daemon-api.md#http-contracts).
 
@@ -105,7 +105,7 @@ npm test --prefix web
 npm run check --prefix web
 npm run build --prefix web
 npm run dist:check --prefix web
-go test ./web ./cmd/trestled
+go test ./web ./cmd/wenming
 ```
 
 CI snapshots the checked-out `web/dist` directory before rebuilding and then compares the generated output with that snapshot recursively.

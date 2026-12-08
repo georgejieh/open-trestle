@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // filterHTML keeps the construction records of custom elements and the

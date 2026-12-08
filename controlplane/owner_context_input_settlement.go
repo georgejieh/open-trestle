@@ -12,9 +12,9 @@ import (
 	"os"
 	"slices"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/internal/fileauthority"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/internal/fileauthority"
 )
 
 const ownerContextInputSettlementKind = "input-settle-v1"

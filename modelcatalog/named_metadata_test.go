@@ -90,7 +90,7 @@ func TestNamedMetadataRefreshApplyAndLastKnownGood(t *testing.T) {
 				if r.Header.Get("Authorization") != "" || r.Header.Get("Cookie") != "" || r.ContentLength > 0 {
 					t.Error("metadata request carried credentials or a body")
 				}
-				if r.Header.Get("Accept") != "application/json" || r.Header.Get("User-Agent") != "open-trestle/modelcatalog" {
+				if r.Header.Get("Accept") != "application/json" || r.Header.Get("User-Agent") != "da-yu/modelcatalog" {
 					t.Error("unexpected metadata request headers")
 				}
 				w.Header().Set("Content-Type", "application/json")

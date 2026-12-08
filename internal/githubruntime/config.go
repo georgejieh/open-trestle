@@ -13,8 +13,8 @@ import (
 	"reflect"
 	"unicode/utf8"
 
-	github "github.com/georgejieh/open-trestle/adapters/scm/github"
-	"github.com/georgejieh/open-trestle/internal/fileauthority"
+	github "github.com/georgejieh/da-yu/adapters/scm/github"
+	"github.com/georgejieh/da-yu/internal/fileauthority"
 )
 
 const maxBrokerConfigurationBytes = 64 * 1024
@@ -191,7 +191,7 @@ func decodeBrokerConfiguration(content []byte) (Configuration, error) {
 		}
 	}
 	var d brokerDescriptor
-	if json.Unmarshal(content, &d) != nil || d.Contract != "open-trestle/github-source-broker" || d.SchemaVersion != 1 {
+	if json.Unmarshal(content, &d) != nil || d.Contract != "da-yu/github-source-broker" || d.SchemaVersion != 1 {
 		return Configuration{}, github.ErrInvalidBrokerConfig
 	}
 	authority, err := github.NewInstallationBrokerAuthority(github.BrokerAuthorityConfig{

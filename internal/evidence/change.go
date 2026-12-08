@@ -93,7 +93,7 @@ func NewChange(fileChanges []FileChange, lineMaps []LineMap) (Change, error) {
 		SchemaVersion int              `json:"schema_version"`
 		Files         []changeFileWire `json:"files"`
 	}{
-		Contract:      "open-trestle/change",
+		Contract:      "da-yu/change",
 		SchemaVersion: 1,
 		Files:         make([]changeFileWire, len(pairs)),
 	}

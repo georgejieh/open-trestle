@@ -53,9 +53,9 @@ import (
 	"runtime/debug"
 	"time"
 
-	"github.com/georgejieh/open-trestle/workers/secret-scanner/internal/regexabi"
-	"github.com/georgejieh/open-trestle/workers/secret-scanner/internal/regexhost"
-	"github.com/georgejieh/open-trestle/workers/secret-scanner/internal/workerio"
+	"github.com/georgejieh/da-yu/workers/secret-scanner/internal/regexabi"
+	"github.com/georgejieh/da-yu/workers/secret-scanner/internal/regexhost"
+	"github.com/georgejieh/da-yu/workers/secret-scanner/internal/workerio"
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 	"github.com/tetratelabs/wazero/sys"
@@ -122,7 +122,7 @@ const parentPollInterval = 250 * time.Millisecond
 const hangupPollInterval = 100 * time.Millisecond
 
 const (
-	guestProgramName    = "open-trestle-scan-guest"
+	guestProgramName    = "da-yu-scan-guest"
 	guestSingleArgument = "--sandboxed-stdio-v1"
 )
 

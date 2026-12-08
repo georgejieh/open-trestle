@@ -5,7 +5,7 @@ import (
 	"slices"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/internal/varcodec"
+	"github.com/georgejieh/da-yu/internal/varcodec"
 )
 
 // binaryVersion is the version of the binary record encoding.

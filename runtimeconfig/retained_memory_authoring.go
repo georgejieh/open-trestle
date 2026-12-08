@@ -13,10 +13,10 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
-	"github.com/georgejieh/open-trestle/diagnostics"
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/fileauthority"
-	"github.com/georgejieh/open-trestle/internal/memory"
+	"github.com/georgejieh/da-yu/diagnostics"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/fileauthority"
+	"github.com/georgejieh/da-yu/internal/memory"
 )
 
 // RetainedMemoryFeedback is an inert protected convenience input for retained
@@ -107,7 +107,7 @@ func EncodeRetainedMemoryInput(ctx context.Context, scope memory.Scope, reposito
 		if ctx.Err() != nil {
 			return fail()
 		}
-		note, err := json.Marshal([]any{"open-trestle/operator-feedback-note", 1, rebuiltScope.Identity(), item.Path, item.Text, observed.UnixMilli(), observed.UnixMilli(), until.UnixMilli()})
+		note, err := json.Marshal([]any{"da-yu/operator-feedback-note", 1, rebuiltScope.Identity(), item.Path, item.Text, observed.UnixMilli(), observed.UnixMilli(), until.UnixMilli()})
 		if err != nil {
 			return fail()
 		}
@@ -141,7 +141,7 @@ func EncodeRetainedMemoryInput(ctx context.Context, scope memory.Scope, reposito
 	}
 	sort.Slice(records, func(i, j int) bool { return records[i].Identity < records[j].Identity })
 	wire := retainedEnvelope{
-		Contract:    "open-trestle/retained-memory-input",
+		Contract:    "da-yu/retained-memory-input",
 		Version:     1,
 		Attestation: "operator_attested_advisory_feedback",
 		Scope: retainedScope{

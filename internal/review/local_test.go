@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/config"
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/config"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 func TestSelectSourceRangeUsesPhysicalLines(t *testing.T) {

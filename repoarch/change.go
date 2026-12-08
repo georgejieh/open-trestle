@@ -5,8 +5,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/repoindex"
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/repoindex"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // Kinds of boundary evidence, in the order AddedBoundaries lists them.

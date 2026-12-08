@@ -17,8 +17,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/scm"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/scm"
 )
 
 type tokenProvider struct {
@@ -240,7 +240,7 @@ func TestAcquireVerifiesTreeArchiveAndBlobContent(t *testing.T) {
 	if !fixture.authorizationOK.Load() || !fixture.apiVersionOK.Load() || !fixture.archiveNoAuth.Load() || credentials.calls.Load() != 3 || fixture.calls.Load() != 4 {
 		t.Fatalf("headers or calls were wrong: api auth=%v archive no auth=%v credentials=%d requests=%d", fixture.authorizationOK.Load(), fixture.archiveNoAuth.Load(), credentials.calls.Load(), fixture.calls.Load())
 	}
-	if adapter.Identity().Name() != "open-trestle.github-rest" || adapter.Identity().Version() != "1.0.0" || adapter.Validate() != nil {
+	if adapter.Identity().Name() != "da-yu.github-rest" || adapter.Identity().Version() != "1.0.0" || adapter.Validate() != nil {
 		t.Fatalf("adapter identity = %#v", adapter.Identity())
 	}
 	if fmt.Sprint(adapter) != "GitHub source adapter" || fmt.Sprintf("%#v", adapter) != "github.Adapter{<redacted>}" {

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/schemacheck"
+	"github.com/georgejieh/da-yu/internal/schemacheck"
 )
 
 // schemaRecords returns every encoded completion, event and receipt of one run
@@ -90,7 +90,7 @@ func recordSchemaID(t *testing.T, name string, encoded []byte) string {
 	if kind == "" {
 		kind = "review-run-event"
 	}
-	return fmt.Sprintf("urn:open-trestle:schema:controlplane:%s:v%d", kind, header.SchemaVersion)
+	return fmt.Sprintf("urn:da-yu:schema:controlplane:%s:v%d", kind, header.SchemaVersion)
 }
 
 // Every encoded completion, run event and receipt of a run with a recorded

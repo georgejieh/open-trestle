@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/repoprofile"
+	"github.com/georgejieh/da-yu/repoprofile"
 )
 
 // repo is a tree that detection reads: its files, slash-separated and

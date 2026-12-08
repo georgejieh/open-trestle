@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 func TestExecuteLocalGitChangeBuildsAccountedChange(t *testing.T) {
@@ -215,7 +215,7 @@ func expectedLocalGitChangeExecutionIdentity(execution LocalGitChangeExecution) 
 		ChangePresent           bool        `json:"change_present"`
 		ChangeIdentity          string      `json:"change_identity"`
 		EntryExecutions         []entryWire `json:"entry_executions"`
-	}{"open-trestle/local-git-change-execution", 1, execution.AcquisitionPair().Identity(), execution.HasChange(), execution.Change().Identity(), make([]entryWire, len(entries))}
+	}{"da-yu/local-git-change-execution", 1, execution.AcquisitionPair().Identity(), execution.HasChange(), execution.Change().Identity(), make([]entryWire, len(entries))}
 	for i, entry := range entries {
 		preimage.EntryExecutions[i] = entryWire{entry.Path(), entry.Identity()}
 	}

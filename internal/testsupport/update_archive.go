@@ -19,7 +19,7 @@ func UpdateArchive(version, target string) []byte {
 	manifest, err := json.Marshal(map[string]any{
 		"created":        "2026-11-15T00:00:00Z",
 		"files":          []any{},
-		"name":           "open-trestle",
+		"name":           "da-yu",
 		"revision":       strings.Repeat("a", 40),
 		"schema_version": 2,
 		"target":         target,

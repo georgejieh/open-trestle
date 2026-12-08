@@ -1,8 +1,8 @@
 package source
 
 import (
-	"github.com/georgejieh/open-trestle/internal/evidence"
-	"github.com/georgejieh/open-trestle/internal/sourceoutput"
+	"github.com/georgejieh/da-yu/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/sourceoutput"
 )
 
 // The frozen golden uses these wire fields only to build mutation fixtures.

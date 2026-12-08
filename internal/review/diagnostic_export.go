@@ -5,8 +5,8 @@ import (
 	"errors"
 	"reflect"
 
-	"github.com/georgejieh/open-trestle/audit"
-	"github.com/georgejieh/open-trestle/diagnostics"
+	"github.com/georgejieh/da-yu/audit"
+	"github.com/georgejieh/da-yu/diagnostics"
 )
 
 // MaterializeDiagnosticSetWithDeterministicChecks exports and idempotently

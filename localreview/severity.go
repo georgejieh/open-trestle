@@ -3,9 +3,9 @@ package localreview
 import (
 	"slices"
 
-	"github.com/georgejieh/open-trestle/diagnostics"
-	modelhandler "github.com/georgejieh/open-trestle/handlers/model"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/diagnostics"
+	modelhandler "github.com/georgejieh/da-yu/handlers/model"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 // The checker sets each finding's level. Where the host knows better, the

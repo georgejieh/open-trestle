@@ -18,10 +18,10 @@ const usagePage = /^https:\/\/chatgpt\.com\/[a-z/]*$/;
 const planNote =
   ": reviews count against the ChatGPT plan of the account you sign in with, not an API key.";
 const pendingNote =
-  "Sign in with ChatGPT in your browser, and allow Open Trestle to use your ChatGPT plan. This page goes on when you are done.";
+  "Sign in with ChatGPT in your browser, and allow Da Yu to use your ChatGPT plan. This page goes on when you are done.";
 
 // ChatGPTSignIn is the ChatGPT account of a setup on a ChatGPT plan.
-// Continue with ChatGPT has trestle ui open OpenAI's sign-in page in the
+// Continue with ChatGPT has yu ui open OpenAI's sign-in page in the
 // browser; the page then asks how the sign-in stands until it has ended.
 // Accounts are named by their tag. With others, it offers the other accounts
 // saved on this machine.

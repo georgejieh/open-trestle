@@ -24,7 +24,7 @@ func (r Request) Identity() string {
 		PayloadDigest    string `json:"payload_digest"`
 		PayloadSizeBytes int    `json:"payload_size_bytes"`
 	}{
-		Contract:         "open-trestle/provider-request",
+		Contract:         "da-yu/provider-request",
 		SchemaVersion:    1,
 		Capability:       r.capability.String(),
 		MediaTypeBase64:  base64.StdEncoding.EncodeToString([]byte(r.mediaType)),

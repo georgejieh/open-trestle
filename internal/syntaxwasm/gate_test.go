@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // The go/no-go gate of the syntax analysis design: a 100 KB file analysed in
@@ -99,10 +99,10 @@ func gateSource(t testing.TB, language syntaxanalysis.Language) []byte {
 
 // TestSyntaxGate runs each language in a fresh process, twice: first with an
 // empty compilation cache, then with the cache the first run filled. Set
-// OPEN_TRESTLE_SYNTAX_GATE=1 to run it.
+// DA_YU_SYNTAX_GATE=1 to run it.
 func TestSyntaxGate(t *testing.T) {
-	if os.Getenv("OPEN_TRESTLE_SYNTAX_GATE") != "1" {
-		t.Skip("set OPEN_TRESTLE_SYNTAX_GATE=1 to measure the go/no-go gate")
+	if os.Getenv("DA_YU_SYNTAX_GATE") != "1" {
+		t.Skip("set DA_YU_SYNTAX_GATE=1 to measure the go/no-go gate")
 	}
 	languages := make([]string, 0, len(gateFixtures))
 	for language := range gateFixtures {
@@ -117,7 +117,7 @@ func TestSyntaxGate(t *testing.T) {
 		}
 		for _, run := range []string{"empty cache", "warm cache"} {
 			command := exec.Command(os.Args[0], "-test.run=^TestSyntaxGateChild$", "-test.count=1")
-			command.Env = append(os.Environ(), "OPEN_TRESTLE_SYNTAX_GATE_CHILD="+language, "OPEN_TRESTLE_SYNTAX_GATE_CACHE="+cache)
+			command.Env = append(os.Environ(), "DA_YU_SYNTAX_GATE_CHILD="+language, "DA_YU_SYNTAX_GATE_CACHE="+cache)
 			output, err := command.CombinedOutput()
 			if err != nil {
 				t.Fatalf("%s %s: %v\n%s", language, run, err, output)
@@ -147,14 +147,14 @@ func TestSyntaxGate(t *testing.T) {
 
 // TestSyntaxGateChild is the measured process of TestSyntaxGate.
 func TestSyntaxGateChild(t *testing.T) {
-	language := syntaxanalysis.Language(os.Getenv("OPEN_TRESTLE_SYNTAX_GATE_CHILD"))
+	language := syntaxanalysis.Language(os.Getenv("DA_YU_SYNTAX_GATE_CHILD"))
 	if language == "" {
 		t.Skip("run by TestSyntaxGate")
 	}
 	ctx := context.Background()
 	unbounded := syntaxanalysis.DefaultLimits()
 	unbounded.FileDeadline = time.Minute
-	a, err := New(ctx, Config{CacheDirectory: os.Getenv("OPEN_TRESTLE_SYNTAX_GATE_CACHE"), Limits: unbounded})
+	a, err := New(ctx, Config{CacheDirectory: os.Getenv("DA_YU_SYNTAX_GATE_CACHE"), Limits: unbounded})
 	if err != nil {
 		t.Fatal(err)
 	}

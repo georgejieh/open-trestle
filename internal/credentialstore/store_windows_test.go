@@ -10,14 +10,14 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/ownersonly/ownersonlytest"
+	"github.com/georgejieh/da-yu/internal/ownersonly/ownersonlytest"
 )
 
 // Every key below is a synthetic canary; none is a real credential.
 const (
 	windowsCanaryKey   = "sk-canary-0123456789abcdefghijklmnopqrstuvwxyz"
 	windowsCanaryOther = "sk-canary-ZYXWVUTSRQPONMLKJIHGFEDCBA9876543210"
-	windowsTestName    = "OPEN_TRESTLE_PROVIDER_STORE_TEST"
+	windowsTestName    = "DA_YU_PROVIDER_STORE_TEST"
 )
 
 func newWindowsStore(t *testing.T) (*Store, string) {
@@ -26,7 +26,7 @@ func newWindowsStore(t *testing.T) (*Store, string) {
 	// Files created in the parent without a descriptor of their own would
 	// inherit read access for Users.
 	ownersonlytest.Grant(t, parent, ownersonlytest.Users+":(OI)(CI)(RX)")
-	store, err := NewStore(filepath.Join(parent, "open-trestle", "credentials"))
+	store, err := NewStore(filepath.Join(parent, "da-yu", "credentials"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +39,7 @@ func TestWindowsSetCreatesAnOwnerOnlyFolderAndFile(t *testing.T) {
 	if err := store.Set(ctx, windowsTestName, windowsCanaryKey); err != nil {
 		t.Fatal(err)
 	}
-	ownersonlytest.RequireOwnerOnly(t, filepath.Join(parent, "open-trestle"))
+	ownersonlytest.RequireOwnerOnly(t, filepath.Join(parent, "da-yu"))
 	ownersonlytest.RequireOwnerOnly(t, store.Directory())
 	ownersonlytest.RequireOwnerOnly(t, filepath.Join(store.Directory(), windowsTestName))
 	if key, found, err := store.Get(windowsTestName); err != nil || !found || key != windowsCanaryKey {

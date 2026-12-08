@@ -6,8 +6,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 // ErrInvalidContextManifest identifies malformed context accounting.
@@ -666,7 +666,7 @@ func ContextManifestOf(payload []byte) (ContextManifestSummary, error) {
 		return ContextManifestSummary{}, ErrInvalidContextPacketRequest
 	}
 	wire, err := decodeGenerationContextWire(payload)
-	if err != nil || wire.Contract != "open-trestle/review-context-packet" || !validContextManifestWire(wire.ContextManifest, wire.Sources) || !validRepositoryChecks(wire.RepositoryChecks) || !validCodebaseManifest(wire.ContextManifest, wire.Codebase) {
+	if err != nil || wire.Contract != "da-yu/review-context-packet" || !validContextManifestWire(wire.ContextManifest, wire.Sources) || !validRepositoryChecks(wire.RepositoryChecks) || !validCodebaseManifest(wire.ContextManifest, wire.Codebase) {
 		return ContextManifestSummary{}, ErrInvalidContextPacketRequest
 	}
 	manifest := wire.ContextManifest

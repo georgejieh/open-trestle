@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 const (
@@ -132,7 +132,7 @@ func derivePublicationTargetIdentity(target PublicationTarget) string {
 		Change     string `json:"change"`
 		Head       string `json:"head"`
 	}{
-		Contract: "open-trestle/publication-target", Version: 1,
+		Contract: "da-yu/publication-target", Version: 1,
 		Publisher: target.publisherID, Repository: target.repository.Identity(),
 		Change: target.changeID, Head: target.headRevision.Identity(),
 	}

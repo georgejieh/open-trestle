@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:controlplane:delivery-refusal-response:v1",
-  "title": "Open Trestle delivery refusal response v1",
+  "$id": "urn:da-yu:schema:controlplane:delivery-refusal-response:v1",
+  "title": "Da Yu delivery refusal response v1",
   "description": "Read-only refusal of one accepted webhook delivery that intake recorded instead of opening its run. It carries identities and a reason token only, never delivery content. Errors use the api-response envelope.",
   "type": "object",
   "additionalProperties": false,
@@ -13,7 +13,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/delivery-refusal-response"
+      "const": "da-yu/delivery-refusal-response"
     },
     "schema_version": {
       "const": 1
@@ -41,7 +41,7 @@
       ],
       "properties": {
         "contract": {
-          "const": "open-trestle/webhook-delivery-refusal"
+          "const": "da-yu/webhook-delivery-refusal"
         },
         "schema_version": {
           "const": 1

@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/provider"
+	"github.com/georgejieh/da-yu/internal/provider"
 )
 
 func recordedTransportRequest(t *testing.T, payload []byte) provider.Request {
@@ -22,7 +22,7 @@ func recordedTransportRequest(t *testing.T, payload []byte) provider.Request {
 func recordedLocalEnvelope(t *testing.T, raw []byte, scope string) provider.Request {
 	t.Helper()
 	inner := recordedTransportRequest(t, raw)
-	encoded, err := json.Marshal(localVerificationEnvelopeWire{Contract: "open-trestle/local-verification-envelope", SchemaVersion: 1, ReviewScopeIdentity: scope, RawRequestIdentity: inner.Identity(), Capability: inner.Capability().String(), MediaType: inner.MediaType(), Payload: inner.Payload()})
+	encoded, err := json.Marshal(localVerificationEnvelopeWire{Contract: "da-yu/local-verification-envelope", SchemaVersion: 1, ReviewScopeIdentity: scope, RawRequestIdentity: inner.Identity(), Capability: inner.Capability().String(), MediaType: inner.MediaType(), Payload: inner.Payload()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func TestRecordedInvestigationTurnTransportBytesMeasureTheRequestContract(t *tes
 		"tampered local verification envelope": recordedTransportRequest(t, tampered),
 		"foreign envelope scope":               recordedLocalEnvelope(t, rawVerification.Payload(), string(bytes.Repeat([]byte("f"), 64))),
 		"no trusted contract":                  recordedTransportRequest(t, []byte(`{"contract":"other"}`)),
-		"sanitized-shaped opaque":              recordedTransportRequest(t, []byte(`{"contract":"open-trestle/review-context-packet","schema_version":8}`)),
+		"sanitized-shaped opaque":              recordedTransportRequest(t, []byte(`{"contract":"da-yu/review-context-packet","schema_version":8}`)),
 	} {
 		t.Run(name, func(t *testing.T) {
 			if system, format, err := RecordedInvestigationTurnTransportBytes(request); err == nil || system != 0 || format != 0 {

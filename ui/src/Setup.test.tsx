@@ -22,7 +22,7 @@ const unset: Home = {
       label: "Setup",
       value: "none yet",
       state: "fail",
-      next: ["trestle init"],
+      next: ["yu init"],
     },
   ],
   history: [],
@@ -34,10 +34,10 @@ const ready: Home = {
 };
 
 const setupKey = {
-  variable: "OPEN_TRESTLE_PROVIDER_OPENROUTER",
+  variable: "DA_YU_PROVIDER_OPENROUTER",
   provider: "OpenRouter",
   saves: "~/credentials (owner-only)",
-  later: "trestle keys set OPEN_TRESTLE_PROVIDER_OPENROUTER",
+  later: "yu keys set DA_YU_PROVIDER_OPENROUTER",
 };
 
 function steps(rest: Partial<SetupState> = {}): SetupState {
@@ -192,7 +192,7 @@ describe("starting a setup", () => {
     expect(
       await screen.findByRole("button", { name: "Set up this repository" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("trestle init")).toBeInTheDocument();
+    expect(screen.getByText("yu init")).toBeInTheDocument();
     expect(sent.map((item) => item.path)).toEqual(["", "/cancel"]);
     press("Set up this repository");
     await screen.findByRole("heading", {
@@ -921,7 +921,7 @@ describe("the last steps", () => {
 
   it("shows what could not be saved and checks again", async () => {
     const unsaved =
-      "The key was not saved in ~/credentials (the disk is full). This trestle ui uses it until it stops. To keep it, run this command:";
+      "The key was not saved in ~/credentials (the disk is full). This yu ui uses it until it stops. To keep it, run this command:";
     const partly: SetupState = {
       ...steps(last),
       revision: 2,
@@ -935,7 +935,7 @@ describe("the last steps", () => {
             label: "Key",
             value: unsaved,
             state: "fail",
-            next: ["trestle keys set NAME"],
+            next: ["yu keys set NAME"],
           },
         ],
       },
@@ -946,7 +946,7 @@ describe("the last steps", () => {
     expect(await screen.findByText(/Reviews cannot run yet/)).toBeVisible();
     const row = screen.getByText(unsaved).closest(".row")!;
     expect(
-      within(row as HTMLElement).getByText("trestle keys set NAME"),
+      within(row as HTMLElement).getByText("yu keys set NAME"),
     ).toBeInTheDocument();
     press("Check again");
     await waitFor(() => expect(sent[1]?.path).toBe("/reload"));
@@ -1342,7 +1342,7 @@ describe("late answers", () => {
     );
     render(<App hasToken />);
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Trestle ui sent an empty answer",
+      "Yu ui sent an empty answer",
     );
     expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
   });

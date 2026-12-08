@@ -10,7 +10,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/georgejieh/open-trestle/audit"
+	"github.com/georgejieh/da-yu/audit"
 )
 
 const (
@@ -470,7 +470,7 @@ func deriveTaskDefinitionIdentity(task TaskDefinition) string {
 		LeaseMilliseconds uint32   `json:"lease_milliseconds"`
 		Required          bool     `json:"required"`
 	}{
-		Contract: "open-trestle/review-task-definition", Version: 1,
+		Contract: "da-yu/review-task-definition", Version: 1,
 		Key: task.key, Kind: task.kind.String(), Input: task.inputIdentity,
 		Handler: task.handlerIdentity, Dependencies: task.dependencies,
 		MaxAttempts: task.maxAttempts, RetryMilliseconds: task.retryDelayMillis,
@@ -491,7 +491,7 @@ func deriveReviewRunPlanIdentity(plan ReviewRunPlan) string {
 		Policy   string   `json:"policy"`
 		Mode     string   `json:"mode"`
 		Tasks    []string `json:"tasks"`
-	}{"open-trestle/review-run-plan", 1, plan.scope.Identity(), plan.requestIdentity, plan.policyIdentity, plan.mode.String(), taskIdentities}
+	}{"da-yu/review-run-plan", 1, plan.scope.Identity(), plan.requestIdentity, plan.policyIdentity, plan.mode.String(), taskIdentities}
 	return hashControlPlaneValue(preimage)
 }
 func hashControlPlaneValue(value any) string {

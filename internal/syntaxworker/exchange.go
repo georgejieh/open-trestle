@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/georgejieh/open-trestle/syntaxanalysis"
+	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
 // exchange is the outcome of one request: an analysis that passed

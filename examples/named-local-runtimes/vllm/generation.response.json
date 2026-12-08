@@ -2,7 +2,7 @@
   "id": "chatcmpl-offline-fixture",
   "object": "chat.completion",
   "created": 0,
-  "model": "trestle-generation",
+  "model": "yu-generation",
   "choices": [
     {
       "index": 0,

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:open-trestle:schema:evaluation:model-corpus-run-bundle:v1",
-  "title": "Open Trestle model-review corpus run bundle v1",
+  "$id": "urn:da-yu:schema:evaluation:model-corpus-run-bundle:v1",
+  "title": "Da Yu model-review corpus run bundle v1",
   "description": "The index of one driver batch over the pending model-review corpus: for every run, the exact stdout and stderr files with their SHA-256, the process exit, the wall-clock latency, and the status, usage and cost fields copied from the result. The result summary is a convenience copy; the stdout bytes are the evidence. A bundle is never release evidence and its labels are pending human review.",
   "type": "object",
   "additionalProperties": false,
@@ -15,8 +15,8 @@
     "corpus_identity",
     "manifest_sha256",
     "driver",
-    "trestle_path",
-    "trestle_sha256",
+    "yu_path",
+    "yu_sha256",
     "runs_per_case",
     "operator_arguments",
     "repository_authority",
@@ -30,7 +30,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "open-trestle/model-corpus-run-bundle"
+      "const": "da-yu/model-corpus-run-bundle"
     },
     "schema_version": {
       "const": 1
@@ -51,7 +51,7 @@
         "interrupted",
         "failed"
       ],
-      "description": "in_progress while runs continue; failed when the driver stopped early, for example because the trestle executable changed. Every recorded run remains valid evidence of what was sent."
+      "description": "in_progress while runs continue; failed when the driver stopped early, for example because the yu executable changed. Every recorded run remains valid evidence of what was sent."
     },
     "corpus_identity": {
       "$ref": "#/$defs/digest"
@@ -60,14 +60,14 @@
       "$ref": "#/$defs/digest"
     },
     "driver": {
-      "const": "open_trestle_eval.model_runs/1"
+      "const": "yugong.model_runs/1"
     },
-    "trestle_path": {
+    "yu_path": {
       "type": "string",
       "minLength": 1,
       "maxLength": 4096
     },
-    "trestle_sha256": {
+    "yu_sha256": {
       "$ref": "#/$defs/digest"
     },
     "runs_per_case": {

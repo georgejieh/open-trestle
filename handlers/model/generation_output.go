@@ -9,10 +9,10 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/georgejieh/open-trestle/artifact"
-	"github.com/georgejieh/open-trestle/internal/gateway"
-	"github.com/georgejieh/open-trestle/internal/provider"
-	"github.com/georgejieh/open-trestle/internal/review"
+	"github.com/georgejieh/da-yu/artifact"
+	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/provider"
+	"github.com/georgejieh/da-yu/internal/review"
 )
 
 const maximumGenerationResultBytes = 4 << 20
@@ -97,7 +97,7 @@ func encodeGenerationResult(result GenerationResult) ([]byte, error) {
 		return nil, err
 	}
 	encoded, err := json.Marshal(generationResultWire{
-		Contract: "open-trestle/model-generation-result", SchemaVersion: 1,
+		Contract: "da-yu/model-generation-result", SchemaVersion: 1,
 		Identity: result.Identity(), InputArtifactIdentity: result.inputArtifactIdentity,
 		ContextArtifactIdentity: result.contextArtifactIdentity,
 		ContextIdentity:         result.contextIdentity, CandidateBatchIdentity: result.candidates.Identity(),
@@ -131,7 +131,7 @@ func GenerationResultReferences(value artifact.Artifact) (string, string, error)
 	}
 	canonical, err := json.Marshal(wire)
 	if err != nil || !bytes.Equal(canonical, payload) ||
-		wire.Contract != "open-trestle/model-generation-result" || wire.SchemaVersion != 1 ||
+		wire.Contract != "da-yu/model-generation-result" || wire.SchemaVersion != 1 ||
 		!validDigest(wire.InputArtifactIdentity) || !validDigest(wire.ContextArtifactIdentity) {
 		return "", "", ErrInvalidGenerationResult
 	}
@@ -195,7 +195,7 @@ func ParseGenerationResultArtifact(
 		return GenerationResult{}, ErrInvalidGenerationResult
 	}
 	canonical, err := json.Marshal(wire)
-	if err != nil || !bytes.Equal(canonical, payload) || wire.Contract != "open-trestle/model-generation-result" ||
+	if err != nil || !bytes.Equal(canonical, payload) || wire.Contract != "da-yu/model-generation-result" ||
 		wire.SchemaVersion != 1 || wire.InputArtifactIdentity != inputArtifact.Identity() ||
 		wire.ContextArtifactIdentity != contextArtifact.Identity() ||
 		wire.ContextIdentity != input.ContextIdentity() {
@@ -244,7 +244,7 @@ func deriveGenerationResultIdentity(result GenerationResult) string {
 		CandidateBatchIdentity  string `json:"candidate_batch_identity"`
 		RouteExecutionIdentity  string `json:"route_execution_identity"`
 	}{
-		"open-trestle/model-generation-result", 1, result.inputArtifactIdentity,
+		"da-yu/model-generation-result", 1, result.inputArtifactIdentity,
 		result.contextArtifactIdentity, result.contextIdentity, result.candidates.Identity(), result.routeExecution.Identity(),
 	})
 	if err != nil {

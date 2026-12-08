@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/georgejieh/open-trestle/internal/evidence"
+	"github.com/georgejieh/da-yu/internal/evidence"
 )
 
 func TestExecuteLocalGitAcquisitionPairBuildsOrderedDelta(t *testing.T) {
@@ -269,7 +269,7 @@ func expectedLocalGitAcquisitionPairIdentity(pair LocalGitAcquisitionPair) strin
 		BaseAcquisitionEnvelopeIdentity string `json:"base_acquisition_envelope_identity"`
 		HeadAcquisitionEnvelopeIdentity string `json:"head_acquisition_envelope_identity"`
 		RepositoryManifestDeltaIdentity string `json:"repository_manifest_delta_identity"`
-	}{"open-trestle/local-git-acquisition-pair", 1, pair.BaseEnvelope().Identity(), pair.HeadEnvelope().Identity(), pair.ManifestDelta().Identity()}
+	}{"da-yu/local-git-acquisition-pair", 1, pair.BaseEnvelope().Identity(), pair.HeadEnvelope().Identity(), pair.ManifestDelta().Identity()}
 	encoded, _ := json.Marshal(preimage)
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:])
