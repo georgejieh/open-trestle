@@ -20,6 +20,7 @@
 package findingtrack
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -87,11 +88,16 @@ type Tracked struct {
 	EndLine     uint32       `json:"end_line"`
 	Declaration *Declaration `json:"declaration,omitempty"`
 	LinesHash   string       `json:"lines_hash,omitempty"`
-	// PreExisting is set when the review that last reported the finding
-	// proved it pre-existing, so that it never blocks when it is carried.
+	// PreExisting is set when the review that first tracked the finding, or
+	// the last review of the whole branch that reported it, proved it
+	// pre-existing, so that it never blocks when it is carried.
 	PreExisting bool `json:"pre_existing,omitempty"`
-	FirstSeen   Seen `json:"first_seen"`
-	LastSeen    Seen `json:"last_seen"`
+	// Finders are the routes whose models reported the finding in every
+	// review that reported it, sorted and each once, or none when a review
+	// did not say: a finding without finders is never rechecked.
+	Finders   []reviewapp.Route `json:"finders,omitempty"`
+	FirstSeen Seen              `json:"first_seen"`
+	LastSeen  Seen              `json:"last_seen"`
 	// Ignore is set exactly when State is StateIgnored.
 	Ignore *Ignore `json:"ignore,omitempty"`
 }
@@ -193,8 +199,9 @@ func Ignores(before, after []Tracked, keys map[string]string, at time.Time) (hel
 
 // Finding is a confirmed finding of the review being tracked. Identity is
 // the review's own finding identity, LinesHash the hash of its cited lines in
-// the head, empty when they could not be read, and PreExisting whether the
-// review proved it pre-existing.
+// the head, empty when they could not be read, PreExisting whether the review
+// proved it pre-existing, and Finders the routes whose models reported it,
+// none when they are not known.
 type Finding struct {
 	Identity    string
 	Severity    string
@@ -207,6 +214,7 @@ type Finding struct {
 	EndLine     uint32
 	LinesHash   string
 	PreExisting bool
+	Finders     []reviewapp.Route
 }
 
 // Location is where a tracked finding's lines are in the new head: Path
@@ -241,6 +249,10 @@ type Review struct {
 	// LinesHash is the hash of the head's lines start to end of a file, or
 	// empty when they cannot be read.
 	LinesHash func(path string, start, end uint32) string
+	// WholeBranch is set for a review of the branch against its merge base
+	// with the default branch, the only review that changes whether a
+	// tracked finding is pre-existing.
+	WholeBranch bool
 }
 
 // candidate is a tracked finding and a new finding that may be one defect.
@@ -317,6 +329,15 @@ func Track(tracked []Tracked, review Review) (keys map[string]string, updated []
 		if index, ok := matches[found]; ok {
 			previous := updated[index]
 			next.Key, next.FirstSeen = previous.Key, previous.FirstSeen
+			if !review.WholeBranch {
+				next.PreExisting = previous.PreExisting
+			}
+			// A finding tracked without its finders never gets them back, as
+			// the models of the reviews that reported it are not known.
+			next.Finders = nil
+			if len(previous.Finders) > 0 {
+				next.Finders = unionFinders(previous.Finders, finding.Finders)
+			}
 			if previous.State == StateIgnored && previous.Ignore != nil && previous.Ignore.Holds(finding.Severity) {
 				// The wording you ignored stays the one later reviews match.
 				next.State, next.Ignore = StateIgnored, previous.Ignore
@@ -330,6 +351,7 @@ func Track(tracked []Tracked, review Review) (keys map[string]string, updated []
 			continue
 		}
 		next.Key, next.FirstSeen = newKey(review.Repository, finding.Identity, used), next.LastSeen
+		next.Finders = unionFinders(nil, finding.Finders)
 		keys[finding.Identity] = next.Key
 		if next.valid() == nil {
 			updated = append(updated, next)
@@ -354,18 +376,19 @@ func Track(tracked []Tracked, review Review) (keys map[string]string, updated []
 	return keys, updated, resembles
 }
 
-// NotRechecked is the status of a carried finding whose lines the commits
-// since its review changed or deleted, or that could not be followed, and
-// that the checker did not confirm or rule out: it stays open.
+// NotRechecked is the status of a carried open finding whose lines the
+// commits since its review changed or deleted, that could not be followed, or
+// that a review of another kind closed, and that the checker did not confirm
+// or rule out: it stays open.
 const NotRechecked = "not_rechecked"
 
 // Carried is a finding of the branch's last review that a review of the
-// commits since did not report: Status is StateOpen or StateIgnored for one
-// whose lines those commits left as they were, and NotRechecked for one
-// whose lines they changed or deleted or that could not be followed. After
-// Recheck it is StateOpen for one the checker confirmed and StateFixed for
-// one it no longer found. Gone is set for an open finding whose lines were
-// all deleted; it stays at its lines in the commit it was last seen at.
+// commits since did not report: Status is StateOpen for an open one whose
+// lines those commits left as they were, StateIgnored for an ignored one,
+// and NotRechecked for any other open one. After Recheck it is StateOpen for
+// one the checker confirmed and StateFixed for one it no longer found. Gone
+// is set for an open finding whose lines were all deleted; it stays at its
+// lines in the commit it was last seen at.
 type Carried struct {
 	Tracked
 	Status string
@@ -374,13 +397,15 @@ type Carried struct {
 
 // Carry carries, after Track, the findings open lists from the branch's last
 // review to the review's head; keys are the review's keys by identity, as
-// Track returns them. An open or ignored finding the review did not report
-// keeps its state. One that can be followed to the head moves to its lines
-// there and counts as seen at the head: it keeps its status when its lines are
-// unchanged, and is NotRechecked, with the hash of its new lines, when they
-// were edited. An open one whose lines were all deleted is NotRechecked and
-// Gone, an ignored one is gone, and any other is NotRechecked and stays where
-// it was. updated is changed in place. Base-side findings are never tracked
+// Track returns them. Every listed finding the review did not report is
+// carried. One another review closed (not reported, gone or no longer found)
+// is open again. One that can be followed to the head moves to its lines
+// there and counts as seen at the head, with the hash of its new lines when
+// they were edited. An ignored one stays ignored, unless its lines were all
+// deleted, when it is gone and not carried. An open one is NotRechecked when
+// its lines were edited or all deleted (then Gone, staying where it was), when
+// it cannot be followed, or when it was open again; otherwise it keeps its
+// state. updated is changed in place. Base-side findings are never tracked
 // (see SideHead), so never carried.
 func Carry(updated []Tracked, open []string, keys map[string]string, review Review) []Carried {
 	reported := map[string]bool{}
@@ -390,12 +415,19 @@ func Carry(updated []Tracked, open []string, keys map[string]string, review Revi
 	carried := []Carried{}
 	for _, key := range open {
 		index := slices.IndexFunc(updated, func(value Tracked) bool { return value.Key == key })
-		if index < 0 {
+		if index < 0 || reported[key] {
 			continue
 		}
 		value := &updated[index]
-		if reported[key] || value.State != StateOpen && value.State != StateIgnored {
-			continue
+		reopened := value.State != StateOpen && value.State != StateIgnored
+		if reopened {
+			value.State = StateOpen
+		}
+		// stale is the status of an open finding the checker should look at
+		// again; an ignored one stays ignored.
+		stale := value.State
+		if stale == StateOpen {
+			stale = NotRechecked
 		}
 		var location Location
 		located := false
@@ -414,8 +446,11 @@ func Carry(updated []Tracked, open []string, keys map[string]string, review Revi
 			next.Path, next.StartLine, next.EndLine = location.Path, location.StartLine, location.EndLine
 			next.LastSeen = Seen{At: review.At, Commit: review.Head}
 			status := next.State
+			if location.Touched || reopened {
+				status = stale
+			}
 			if location.Touched {
-				status, next.LinesHash = NotRechecked, ""
+				next.LinesHash = ""
 				if review.LinesHash != nil {
 					next.LinesHash = review.LinesHash(next.Path, next.StartLine, next.EndLine)
 				}
@@ -426,7 +461,7 @@ func Carry(updated []Tracked, open []string, keys map[string]string, review Revi
 				continue
 			}
 		}
-		carried = append(carried, Carried{Tracked: *value, Status: NotRechecked})
+		carried = append(carried, Carried{Tracked: *value, Status: stale})
 	}
 	return carried
 }
@@ -451,6 +486,27 @@ func Recheck(updated []Tracked, carried []Carried, verdicts map[string]bool) {
 			}
 		}
 	}
+}
+
+// unionFinders is the sorted union of finders and added, each route once, or
+// none when added is empty, a route is not valid or the union is longer than
+// maxFinders.
+func unionFinders(finders, added []reviewapp.Route) []reviewapp.Route {
+	if len(added) == 0 {
+		return nil
+	}
+	union := append(slices.Clone(finders), added...)
+	slices.SortFunc(union, compareRoutes)
+	union = slices.Compact(union)
+	if len(union) > maxFinders || slices.ContainsFunc(union, func(route reviewapp.Route) bool { return !validRoute(route) }) {
+		return nil
+	}
+	return union
+}
+
+// compareRoutes orders routes by each field in turn.
+func compareRoutes(a, b reviewapp.Route) int {
+	return cmp.Or(strings.Compare(a.Record, b.Record), strings.Compare(a.Zone, b.Zone), strings.Compare(a.Provider, b.Provider), strings.Compare(a.Adapter, b.Adapter), strings.Compare(a.Connection, b.Connection), strings.Compare(a.Model, b.Model), strings.Compare(a.ModelVersion, b.ModelVersion))
 }
 
 // sameIgnored reports whether a finding matches an ignored finding by the

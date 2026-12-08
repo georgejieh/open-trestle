@@ -2,7 +2,9 @@ package findingtrack
 
 import (
 	"errors"
+	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -278,10 +280,11 @@ func TestIgnoreAndReopenAFinding(t *testing.T) {
 
 // A since-last review carries the findings of the branch's last review that
 // it did not report: unchanged lines move with their state, changed lines
-// move and are not rechecked, deleted lines of an open finding are not
-// rechecked where they were and those of an ignored one are gone, unmapped
-// lines are not rechecked, a reported finding and one the last review did
-// not leave open are not carried.
+// move and an open finding on them is not rechecked, deleted lines of an open
+// finding are not rechecked where they were and those of an ignored one are
+// gone, an open finding on unmapped lines is not rechecked, an ignored
+// finding stays ignored however its lines changed, one another review closed
+// is open again and not rechecked, and a reported finding is not carried.
 func TestCarryFollowsTheLinesOfTheCommitsSince(t *testing.T) {
 	moved := func(Tracked) (Location, bool) { return Location{Path: "calc.go", StartLine: 20, EndLine: 22}, true }
 	deleted := func(Tracked) (Location, bool) { return Location{Path: "calc.go", Gone: true}, true }
@@ -305,17 +308,26 @@ func TestCarryFollowsTheLinesOfTheCommitsSince(t *testing.T) {
 			return Location{Path: "calc.go", StartLine: 11, EndLine: 14, Touched: true}, true
 		}, nil, NotRechecked, StateOpen, 11, true},
 		{"unmapped lines are not rechecked", trackedDivide(), func(Tracked) (Location, bool) { return Location{}, false }, nil, NotRechecked, StateOpen, 10, false},
+		{"changed lines of an ignored finding stay ignored", ignoredDivide("high"), func(Tracked) (Location, bool) {
+			return Location{Path: "calc.go", StartLine: 11, EndLine: 14, Touched: true}, true
+		}, nil, StateIgnored, StateIgnored, 11, true},
+		{"unmapped lines of an ignored finding stay ignored", ignoredDivide("high"), func(Tracked) (Location, bool) { return Location{}, false }, nil, StateIgnored, StateIgnored, 10, false},
 		{"a finding reported again is not carried", trackedDivide(), moved, []Finding{reported("n1", divideTitle, divideClaim, 20, 22)}, "", StateOpen, 20, true},
 		{"a finding last seen in the same second is carried", func() Tracked {
 			value := trackedDivide()
 			value.LastSeen.At = secondAt
 			return value
 		}(), moved, nil, StateOpen, StateOpen, 20, true},
-		{"a closed finding is not carried", func() Tracked {
+		{"a finding another review did not report is open again", func() Tracked {
 			value := trackedDivide()
 			value.State = StateNotReported
 			return value
-		}(), moved, nil, "", StateNotReported, 10, false},
+		}(), moved, nil, NotRechecked, StateOpen, 20, true},
+		{"a finding another review no longer found is open again", func() Tracked {
+			value := trackedDivide()
+			value.State = StateFixed
+			return value
+		}(), func(Tracked) (Location, bool) { return Location{}, false }, nil, NotRechecked, StateOpen, 10, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			review := Review{Repository: "app", Head: secondHead, At: secondAt, Findings: test.findings, Locate: test.locate}
@@ -404,14 +416,38 @@ func TestRecheckRecordsTheCheckersVerdicts(t *testing.T) {
 	}
 }
 
-// A tracked finding keeps the pre-existing class of the review that last
-// reported it, and a file without the class still reads.
+// A tracked finding keeps the pre-existing class of the review that first
+// tracked it; only a review of the whole branch changes it. A file without
+// the class still reads.
 func TestTrackKeepsThePreExistingClass(t *testing.T) {
 	finding := reported("n1", divideTitle, divideClaim, 10, 12)
 	finding.PreExisting = true
 	_, updated, _ := Track([]Tracked{}, Review{Repository: "app", Head: firstHead, At: firstAt, Findings: []Finding{finding}})
 	if len(updated) != 1 || !updated[0].PreExisting {
 		t.Fatalf("tracked %+v", updated)
+	}
+	unchanged := func(value Tracked) (Location, bool) {
+		return Location{Path: value.Path, StartLine: value.StartLine, EndLine: value.EndLine}, true
+	}
+	introduced := reported("n2", divideTitle, divideClaim, 10, 12)
+	for _, test := range []struct {
+		name        string
+		stored      bool
+		finding     Finding
+		wholeBranch bool
+		want        bool
+	}{
+		{"another review does not make it introduced", true, introduced, false, true},
+		{"another review does not make it pre-existing", false, finding, false, false},
+		{"a review of the whole branch makes it introduced", true, introduced, true, false},
+		{"a review of the whole branch makes it pre-existing", false, finding, true, true},
+	} {
+		stored := trackedDivide()
+		stored.PreExisting = test.stored
+		keys, later, _ := Track([]Tracked{stored}, Review{Repository: "app", Head: secondHead, At: secondAt, Findings: []Finding{test.finding}, Locate: unchanged, WholeBranch: test.wholeBranch})
+		if keys[test.finding.Identity] != stored.Key || later[0].PreExisting != test.want {
+			t.Errorf("%s: keys %v, tracked %+v", test.name, keys, later[0])
+		}
 	}
 	encoded, err := Encode(updated, firstAt)
 	if err != nil || !strings.Contains(string(encoded), `"pre_existing": true`) {
@@ -423,6 +459,66 @@ func TestTrackKeepsThePreExistingClass(t *testing.T) {
 	old := mustEncode(t, trackedDivide())
 	if decoded, err := Decode(old); strings.Contains(string(old), "pre_existing") || err != nil || decoded[0].PreExisting {
 		t.Fatalf("an introduced finding: %s %v", old, err)
+	}
+}
+
+// A tracked finding keeps the routes of every model that reported it,
+// sorted and each once. A report that does not say, a route that is not
+// complete or too many routes leave it with none, and it never gets them
+// back. The store reads only such a list.
+func TestTrackKeepsTheFindersOfEveryReport(t *testing.T) {
+	route := func(record, model string) reviewapp.Route {
+		return reviewapp.Route{Record: strings.Repeat(record, 64), Zone: "remote", Provider: "ollama-cloud", Adapter: "chat-completions", Connection: "default", Model: model}
+	}
+	a, b, c := route("a", "gemma4:31b"), route("b", "qwen3.5:397b"), route("c", "glm-5")
+	unchanged := func(value Tracked) (Location, bool) {
+		return Location{Path: value.Path, StartLine: value.StartLine, EndLine: value.EndLine}, true
+	}
+	report := func(finders ...reviewapp.Route) []Finding {
+		finding := reported("n1", divideTitle, divideClaim, 10, 12)
+		finding.Finders = finders
+		return []Finding{finding}
+	}
+	_, tracked, _ := Track([]Tracked{}, Review{Repository: "app", Head: firstHead, At: firstAt, Findings: report(b, a, b)})
+	if len(tracked) != 1 || !slices.Equal(tracked[0].Finders, []reviewapp.Route{a, b}) {
+		t.Fatalf("first report: %+v", tracked)
+	}
+	for _, test := range []struct {
+		name    string
+		finders []reviewapp.Route
+		want    []reviewapp.Route
+	}{
+		{"another model", []reviewapp.Route{c}, []reviewapp.Route{a, b, c}},
+		{"unknown models", nil, nil},
+		{"known again", []reviewapp.Route{a}, nil},
+	} {
+		_, tracked, _ = Track(tracked, Review{Repository: "app", Head: secondHead, At: secondAt, Findings: report(test.finders...), Locate: unchanged})
+		if len(tracked) != 1 || !slices.Equal(tracked[0].Finders, test.want) {
+			t.Fatalf("%s: %+v", test.name, tracked)
+		}
+	}
+	incomplete := a
+	incomplete.Record = "a"
+	many := make([]reviewapp.Route, 0, maxFinders+1)
+	for index := range maxFinders + 1 {
+		many = append(many, route("d", fmt.Sprintf("model-%02d", index)))
+	}
+	for name, finders := range map[string][]reviewapp.Route{"incomplete": {a, incomplete}, "too many": many} {
+		if _, tracked, _ := Track([]Tracked{}, Review{Repository: "app", Head: firstHead, At: firstAt, Findings: report(finders...)}); len(tracked) != 1 || tracked[0].Finders != nil {
+			t.Fatalf("%s: %+v", name, tracked)
+		}
+	}
+	stored := trackedDivide()
+	stored.Finders = []reviewapp.Route{a, b}
+	encoded := mustEncode(t, stored)
+	if decoded, err := Decode(encoded); err != nil || !slices.Equal(decoded[0].Finders, stored.Finders) {
+		t.Fatalf("finders do not read back: %v", err)
+	}
+	for name, finders := range map[string][]reviewapp.Route{"out of order": {b, a}, "twice": {a, a}, "incomplete": {incomplete}, "too many": many} {
+		stored.Finders = finders
+		if stored.valid() == nil {
+			t.Errorf("%s: finders were valid", name)
+		}
 	}
 }
 

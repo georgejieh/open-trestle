@@ -9,12 +9,12 @@ import (
 )
 
 func branchReview(branch string, at time.Time) BranchReview {
-	return BranchReview{Branch: branch, Head: secondHead, MergeBase: firstHead, Record: "20261130T100000Z-111111111111", RoutesDigest: strings.Repeat("a", 64), ConfigDigest: strings.Repeat("b", 64), At: at, Open: []string{"F-aaaaaaaaaaaa"}}
+	return BranchReview{Branch: branch, Head: secondHead, MergeBase: firstHead, RoutesDigest: strings.Repeat("a", 64), ConfigDigest: strings.Repeat("b", 64), At: at, Open: []string{"F-aaaaaaaaaaaa"}}
 }
 
 func TestBranchFileRoundTrip(t *testing.T) {
 	first, second := branchReview("feature/one", firstAt), branchReview("fix", secondAt)
-	second.Record, second.Open = "", []string{}
+	second.Open = []string{}
 	encoded, err := EncodeBranches([]BranchReview{first, second})
 	if err != nil {
 		t.Fatal(err)
@@ -31,6 +31,19 @@ func TestBranchFileRoundTrip(t *testing.T) {
 	}
 	if empty, err := EncodeBranches(nil); err != nil || !strings.Contains(string(empty), `"branches": []`) {
 		t.Fatalf("an empty file: %s %v", empty, err)
+	}
+	// A branch review names no review record, and a file that does is not
+	// read.
+	if strings.Contains(string(encoded), `"record"`) {
+		t.Fatalf("a branch review kept a record:\n%s", encoded)
+	}
+	recorded := strings.Replace(string(encoded), `"branch": "fix",`, `"branch": "fix", "record": "20261130T100000Z-111111111111",`, 1)
+	if _, err := DecodeBranches([]byte(recorded)); err == nil || !strings.Contains(err.Error(), "unknown field") {
+		t.Fatalf("a branch review with a record was read: %v", err)
+	}
+	long := strings.Repeat("x", maxBranchNameBytes)
+	if !ValidBranchName("feature/"+strings.Repeat("y", 300)) || !ValidBranchName(long) || ValidBranchName(long+"x") || ValidBranchName("") || ValidBranchName("a\xffb") {
+		t.Fatal("ValidBranchName does not follow the file's bound")
 	}
 }
 
@@ -80,23 +93,23 @@ func branchJSON(t *testing.T, value BranchReview) string {
 	return text[start : end+1]
 }
 
-// Recording a branch replaces its review, drops the reviews of branches that
-// no longer exist, and the 201st branch drops the oldest review.
-func TestRecordBranchReplacesPrunesAndBounds(t *testing.T) {
+// Recording a branch replaces its review, keeps the reviews of every other
+// branch, as another clone may have them, and the 201st branch drops the
+// oldest review.
+func TestRecordBranchReplacesAndBounds(t *testing.T) {
 	branches := make([]BranchReview, 0, MaxBranches)
 	for index := range MaxBranches {
 		branches = append(branches, branchReview(fmt.Sprintf("b%03d", index), firstAt.Add(time.Duration(index)*time.Minute)))
 	}
-	all := func(string) bool { return true }
 	later := branchReview("b199", secondAt.Add(time.Hour))
-	replaced := RecordBranch(branches, later, all)
+	replaced := RecordBranch(branches, later)
 	if len(replaced) != MaxBranches {
 		t.Fatalf("replacing kept %d branches", len(replaced))
 	}
 	if value, _ := Branch(replaced, "b199"); !value.At.Equal(later.At) {
 		t.Fatalf("b199 was not replaced: %+v", value)
 	}
-	encoded, err := EncodeBranches(RecordBranch(branches, branchReview("new", secondAt.Add(time.Hour)), all))
+	encoded, err := EncodeBranches(RecordBranch(branches, branchReview("new", secondAt.Add(time.Hour))))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,11 +123,7 @@ func TestRecordBranchReplacesPrunesAndBounds(t *testing.T) {
 	if _, ok := Branch(kept, "new"); !ok {
 		t.Fatal("the new review was dropped")
 	}
-	pruned := RecordBranch(branches[:3], branchReview("new", secondAt), func(branch string) bool { return branch != "b001" })
-	if len(pruned) != 3 {
-		t.Fatalf("pruned to %+v", pruned)
-	}
-	if _, ok := Branch(pruned, "b001"); ok {
-		t.Fatal("the review of a deleted branch was kept")
+	if added := RecordBranch(branches[:3], branchReview("new", secondAt)); len(added) != 4 {
+		t.Fatalf("recording a branch dropped another's review: %+v", added)
 	}
 }

@@ -65,8 +65,11 @@ type remoteModelTransport struct {
 	// review of commits that changed only other files sends.
 	otherFiles bool
 	// invalidVerifications answers that many first verification requests
-	// with text that is not JSON.
-	invalidVerifications int
+	// with text that is not JSON, and invalidVerificationsFrom, when set,
+	// every one from that number on, counting every verification request the
+	// fixture received.
+	invalidVerifications     int
+	invalidVerificationsFrom int
 	// discussionOutcome, when set, is the outcome of every discussion verdict
 	// instead of verified.
 	discussionOutcome string
@@ -246,7 +249,7 @@ func (r *remoteModelTransport) RoundTrip(request *http.Request) (*http.Response,
 	if packet.Task == "candidate_generation" && r.generation == "malformed" {
 		text = []byte(`{"schema_version":2,"candidates":[`)
 	}
-	if packet.Task == "candidate_verification" && verifications <= r.invalidVerifications {
+	if packet.Task == "candidate_verification" && (verifications <= r.invalidVerifications || r.invalidVerificationsFrom > 0 && verifications >= r.invalidVerificationsFrom) {
 		text = append([]byte("<|message|>"), text...)
 	}
 	if packet.Task == "finding_discussion" && r.invalidDiscussions > 0 {

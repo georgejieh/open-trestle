@@ -70,8 +70,9 @@ func newRecheckRunner(execution context.Context, options localModelReviewOptions
 		if status != "" {
 			return unstarted(status, "")
 		}
-		// Only a review run reads the repository's checks.
-		sessionOptions.CheckRuns, sessionOptions.ModelCheckFrameworks = nil, nil
+		// Only a review run reads the repository's checks, and the recheck is
+		// one request: an answer that cannot be used is not asked for again.
+		sessionOptions.CheckRuns, sessionOptions.ModelCheckFrameworks, sessionOptions.AnswerRetry = nil, nil, nil
 		session, closeSession, scope, prepared, status := prepareMemberSession(execution, options, inputs, sessionOptions, closeScan, func(o localreview.SessionOptions) (*localreview.Session, error) {
 			return localreview.NewRecheckSession(o, findings, finders)
 		})
@@ -122,7 +123,7 @@ func (t *findingTracker) recheck(run recheckRunner) {
 		return
 	}
 	if len(candidates) == 0 {
-		t.recheckLine = fmt.Sprintf("The recheck of %d earlier finding%s whose lines changed did not happen: Da Yu could not follow their lines to the new code, or the review history no longer says which models found them. They count as not rechecked.", due, initPlural(due))
+		t.recheckLine = fmt.Sprintf("The recheck of %d earlier finding%s whose lines changed did not happen: Da Yu could not follow their lines to the new code, does not know which models found them, or no longer has them in the review history. They count as not rechecked.", due, initPlural(due))
 		return
 	}
 	slices.SortFunc(candidates, func(a, b recheckCandidate) int {
@@ -175,9 +176,10 @@ func (t *findingTracker) recheck(run recheckRunner) {
 // or false. One the commits since moved to new lines is sent at those lines of
 // the head. One whose lines they deleted is sent at its removed lines when it
 // was last seen at the base of this review, as the base's lines, and is not
-// sent otherwise. The finding's text, and every route whose model reported
-// it, come from the review history; one whose first review is no longer
-// there, or any of whose reports does not record its finders, is not sent.
+// sent otherwise. The routes whose models reported it are the ones the
+// review state keeps with it; one without them is not sent. Its text comes
+// from the newest record of the review history that reported it; one no
+// record holds is not sent.
 func (t *findingTracker) recheckCandidate(value findingtrack.Carried, history []reviewapp.Record) (recheckCandidate, bool) {
 	side := review.LineSideHead
 	switch {
@@ -186,35 +188,20 @@ func (t *findingTracker) recheckCandidate(value findingtrack.Carried, history []
 	case value.Gone || value.LastSeen.Commit != t.head:
 		return recheckCandidate{}, false
 	}
-	var reported *reviewapp.Finding
-	var finders []reviewapp.Route
-	first := false
-	for _, record := range history {
-		first = first || record.ID == value.FirstSeen.Record
-		for _, finding := range record.Review.Findings {
-			if finding.Key != value.Key {
-				continue
-			}
-			if len(finding.Finders) == 0 {
-				return recheckCandidate{}, false
-			}
-			if reported == nil {
-				newest := finding
-				reported = &newest
-			}
-			for _, route := range finding.Finders {
-				if !slices.Contains(finders, route) {
-					finders = append(finders, route)
-				}
-			}
-		}
-	}
-	if reported == nil || !first || len(recordedFinders(reviewapp.Finding{Finders: finders})) == 0 {
+	if len(value.Finders) == 0 || len(recordedFinders(reviewapp.Finding{Finders: value.Finders})) != len(value.Finders) {
 		return recheckCandidate{}, false
 	}
-	finding := recordedFinding(*reported)
-	finding.Path, finding.Side, finding.StartLine, finding.EndLine, finding.Evidence = value.Path, side, int(value.StartLine), int(value.EndLine), nil
-	return recheckCandidate{key: value.Key, severity: value.Severity, finding: finding, finders: finders}, true
+	for _, record := range history {
+		for _, reported := range record.Review.Findings {
+			if reported.Key != value.Key {
+				continue
+			}
+			finding := recordedFinding(reported)
+			finding.Path, finding.Side, finding.StartLine, finding.EndLine, finding.Evidence = value.Path, side, int(value.StartLine), int(value.EndLine), nil
+			return recheckCandidate{key: value.Key, severity: value.Severity, finding: finding, finders: value.Finders}, true
+		}
+	}
+	return recheckCandidate{}, false
 }
 
 // recheckReason says why a recheck did not happen.
