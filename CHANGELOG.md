@@ -367,6 +367,10 @@ All notable changes to released versions of Da Yu will be documented in this fil
 
 ### Fixed
 
+- An upgrade of the packaged Linux install that stops because someone replaced an installed file
+  while it ran now puts every other file back to the installed version and leaves the replaced
+  file alone. Before, files already switched stayed on the new version and the old copy was left
+  under a temporary name.
 - `paths.exclude` can no longer leave out `pdm.lock`, `pylock.toml`, `gradle.lockfile`,
   `buildscript-gradle.lockfile`, `gems.locked`, `gems.rb`, `*.deps.json` or
   `gradle/verification-metadata.xml`. Every file the dependency advisory check reads is a

@@ -1143,7 +1143,10 @@ def _classify_transaction_paths(root: Path, plan: dict[str, object], state: str)
         final_new = final_status is not None and _matches_descriptor(final, new)
         staged_new = staged_status is not None and _matches_descriptor(staged, new)
         quarantine_old = quarantine_status is not None and _matches_descriptor(quarantine, old)
-        if final_status is not None and not (final_old or final_new):
+        # A pending transaction publishes over an old final only after quarantining it, so a
+        # final with no quarantine was never displaced: whatever is there is not ours to change.
+        undisplaced = state == PENDING_ANCHOR and quarantine_status is None
+        if final_status is not None and not (final_old or final_new) and not undisplaced:
             raise ValueError(f"transaction final is ambiguous: {entry['final']}")
         if staged_status is not None and not staged_new:
             raise ValueError(f"transaction staged object is ambiguous: {entry['staged']}")
@@ -1156,12 +1159,12 @@ def _classify_transaction_paths(root: Path, plan: dict[str, object], state: str)
                 valid = final_old and staged_status is None and quarantine_status is None
         elif state == PENDING_ANCHOR:
             if old is None:
-                valid = quarantine_status is None and not (final_status is not None and staged_status is not None)
+                valid = undisplaced and not (final_new and staged_status is not None)
             elif new is None:
-                valid = staged_status is None and ((final_old and quarantine_status is None) or (final_status is None and quarantine_old))
+                valid = staged_status is None and (undisplaced or (final_status is None and quarantine_old))
             else:
                 valid = (
-                    (final_old and quarantine_status is None)
+                    undisplaced
                     or (final_status is None and quarantine_old)
                     or (final_new and quarantine_old and staged_status is None)
                 )
@@ -1227,7 +1230,7 @@ def _recover_pending(root: Path, raw: bytes, plan: dict[str, object]) -> None:
         old = entry["old"]
         new = entry["new"]
         if old is None:
-            if entry["final_exists"]:
+            if entry["final_new"]:
                 _unlink_verified(final, new)
             if entry["staged_exists"]:
                 _unlink_verified(staged, new)

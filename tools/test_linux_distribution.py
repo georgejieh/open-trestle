@@ -1390,6 +1390,53 @@ class LifecycleTest(unittest.TestCase):
                 linux_distribution_runtime.verify_installed(first, destdir)
 
     def test_upgrade_race_preserves_replacement_and_leaves_no_transaction_names(self):
+        # wenming is published first, so racing yu exercises undoing an earlier file.
+        for name in ("wenming", "yu"):
+            with self.subTest(raced=name), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                first, _ = _build(root / "first", b"first", "1.0.0")
+                second, _ = _build(root / "second", b"second", "1.1.0")
+                destdir = root / "root"
+                destdir.mkdir()
+                linux_distribution_runtime.install(first, destdir)
+                before = _tree(destdir)
+                relative = f"usr/local/bin/{name}"
+                target = destdir / relative
+                original_body = target.read_bytes()
+                replacement = b"operator replacement\n"
+                original_rename = linux_distribution_runtime._rename_noreplace
+                replaced = False
+
+                def replace_before_quarantine(parent, source_name, destination_name):
+                    nonlocal replaced
+                    if source_name == name and ".da-yu-old-" in destination_name and not replaced:
+                        replaced = True
+                        target.unlink()
+                        _write(target, replacement, 0o555)
+                    return original_rename(parent, source_name, destination_name)
+
+                with patch.object(
+                    linux_distribution_runtime,
+                    "_rename_noreplace",
+                    side_effect=replace_before_quarantine,
+                ):
+                    with self.assertRaisesRegex(ValueError, "changed during transition"):
+                        linux_distribution_runtime.upgrade(second, destdir)
+                self.assertTrue(replaced)
+                self.assertEqual(_tree(destdir), {**before, relative: (0o555, replacement)})
+                self.assertIsNone(linux_distribution_runtime._active_transaction(destdir))
+                self.assertEqual(
+                    [path for path in destdir.rglob("*") if ".da-yu-" in path.name],
+                    [],
+                )
+
+                target.unlink()
+                _write(target, original_body, 0o555)
+                linux_distribution_runtime.verify_installed(first, destdir)
+                linux_distribution_runtime.upgrade(second, destdir)
+                linux_distribution_runtime.verify_installed(second, destdir)
+
+    def test_upgrade_preserves_object_created_at_a_new_path_during_transition(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             first, _ = _build(root / "first", b"first", "1.0.0")
@@ -1397,28 +1444,28 @@ class LifecycleTest(unittest.TestCase):
             destdir = root / "root"
             destdir.mkdir()
             linux_distribution_runtime.install(first, destdir)
-            target = destdir / "usr/local/bin/yu"
-            replacement = b"operator replacement\n"
-            original_rename = linux_distribution_runtime._rename_noreplace
-            replaced = False
+            before = _tree(destdir)
+            target = destdir / linux_distribution_runtime.PREVIOUS_ARCHIVE_PATH
+            operator = b"operator file\n"
+            original_publish = linux_distribution_runtime._publish_staged
 
-            def replace_before_quarantine(parent, source_name, destination_name):
-                nonlocal replaced
-                if source_name == "yu" and ".da-yu-old-" in destination_name and not replaced:
-                    replaced = True
-                    target.unlink()
-                    _write(target, replacement, 0o555)
-                return original_rename(parent, source_name, destination_name)
+            def create_before_publish(parent, temporary, final_name):
+                if final_name == target.name:
+                    _write(target, operator, 0o644)
+                return original_publish(parent, temporary, final_name)
 
             with patch.object(
                 linux_distribution_runtime,
-                "_rename_noreplace",
-                side_effect=replace_before_quarantine,
+                "_publish_staged",
+                side_effect=create_before_publish,
             ):
-                with self.assertRaisesRegex(ValueError, "changed during transition"):
+                with self.assertRaises(FileExistsError):
                     linux_distribution_runtime.upgrade(second, destdir)
-            self.assertTrue(replaced)
-            self.assertEqual(target.read_bytes(), replacement)
+            self.assertEqual(
+                _tree(destdir),
+                {**before, linux_distribution_runtime.PREVIOUS_ARCHIVE_PATH: (0o644, operator)},
+            )
+            self.assertIsNone(linux_distribution_runtime._active_transaction(destdir))
             self.assertEqual(
                 [path for path in destdir.rglob("*") if ".da-yu-" in path.name],
                 [],
