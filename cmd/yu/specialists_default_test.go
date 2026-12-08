@@ -129,7 +129,7 @@ func TestReviewOverridesSavedSpecialists(t *testing.T) {
 	if code, stdout, stderr := runReviewCommand(t, checkout, "--specialists", "none"); code != 4 || len(transport.requests) != 2 || !strings.HasPrefix(stdout, "status: findings\n") {
 		t.Fatalf("--specialists none: exit=%d requests=%d\n%s\n%s", code, len(transport.requests), stdout, stderr)
 	}
-	if code, stdout, stderr := runReviewCommand(t, checkout, "--profile", "bug_hunter"); code != 4 || len(transport.requests) != 4 || !strings.Contains(stdout, "specialist profile: bug_hunter\n") {
+	if code, stdout, stderr := runReviewCommand(t, checkout, "--branch", "--profile", "bug_hunter"); code != 4 || len(transport.requests) != 4 || !strings.Contains(stdout, "specialist profile: bug_hunter\n") {
 		t.Fatalf("--profile: exit=%d requests=%d\n%s\n%s", code, len(transport.requests), stdout, stderr)
 	}
 }
@@ -277,7 +277,7 @@ func TestLatestReviewPassesVerboseThrough(t *testing.T) {
 	if code != 4 || !strings.Contains(concise, "reviewers: general, ") || strings.Contains(concise, "selection: ") || strings.Contains(concise, "limitations: ") {
 		t.Fatalf("default yu review text exit=%d:\n%s\n%s", code, concise, stderr)
 	}
-	code, verbose, stderr := runReviewCommand(t, checkout, "--format", "text", "--verbose")
+	code, verbose, stderr := runReviewCommand(t, checkout, "--branch", "--format", "text", "--verbose")
 	if code != 4 || !strings.Contains(verbose, "selection: mode=auto ") || !strings.Contains(verbose, "limitations: ") || !strings.Contains(verbose, "member: general status=findings") {
 		t.Fatalf("yu review --verbose text exit=%d:\n%s\n%s", code, verbose, stderr)
 	}

@@ -50,6 +50,9 @@ type remoteModelTransport struct {
 	// candidates ("empty") or with a document that is not valid JSON
 	// ("malformed").
 	generation string
+	// otherFiles accepts requests that carry neither a.go nor caller.go, as a
+	// review of commits that changed only other files sends.
+	otherFiles bool
 	// invalidVerifications answers that many first verification requests
 	// with text that is not JSON.
 	invalidVerifications int
@@ -144,7 +147,7 @@ func (r *remoteModelTransport) RoundTrip(request *http.Request) (*http.Response,
 			caller = source
 		}
 	}
-	if changed.ID == "" || caller.ID == "" {
+	if (changed.ID == "" || caller.ID == "") && !r.otherFiles {
 		return nil, errors.New("remote request omitted changed code or caller")
 	}
 	evidenceIDs := []string{changed.ID, caller.ID}

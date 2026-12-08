@@ -276,6 +276,81 @@ func TestIgnoreAndReopenAFinding(t *testing.T) {
 	}
 }
 
+// A since-last review carries the findings of the branch's last review that
+// it did not report: unchanged lines move with their state, deleted lines are
+// gone, changed or unmapped lines are not rechecked, a reported finding and
+// one the last review did not leave open are not carried.
+func TestCarryFollowsTheLinesOfTheCommitsSince(t *testing.T) {
+	moved := func(Tracked) (Location, bool) { return Location{Path: "calc.go", StartLine: 20, EndLine: 22}, true }
+	for _, test := range []struct {
+		name     string
+		stored   Tracked
+		locate   func(Tracked) (Location, bool)
+		findings []Finding
+		// status is the carried status, empty when it is not carried, and
+		// state the tracked state after the review.
+		status, state string
+		start         uint32
+	}{
+		{"unchanged lines move", trackedDivide(), moved, nil, StateOpen, StateOpen, 20},
+		{"an ignored finding stays ignored", ignoredDivide("high"), moved, nil, StateIgnored, StateIgnored, 20},
+		{"deleted lines are gone", ignoredDivide("high"), func(Tracked) (Location, bool) { return Location{Path: "calc.go", Gone: true}, true }, nil, "", StateGone, 10},
+		{"changed lines are not rechecked", trackedDivide(), func(Tracked) (Location, bool) {
+			return Location{Path: "calc.go", StartLine: 10, EndLine: 14, Touched: true}, true
+		}, nil, NotRechecked, StateOpen, 10},
+		{"unmapped lines are not rechecked", trackedDivide(), func(Tracked) (Location, bool) { return Location{}, false }, nil, NotRechecked, StateOpen, 10},
+		{"a finding reported again is not carried", trackedDivide(), moved, []Finding{reported("n1", divideTitle, divideClaim, 20, 22)}, "", StateOpen, 20},
+		{"a finding last seen in the same second is carried", func() Tracked {
+			value := trackedDivide()
+			value.LastSeen.At = secondAt
+			return value
+		}(), moved, nil, StateOpen, StateOpen, 20},
+		{"a closed finding is not carried", func() Tracked {
+			value := trackedDivide()
+			value.State = StateNotReported
+			return value
+		}(), moved, nil, "", StateNotReported, 10},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			review := Review{Repository: "app", Head: secondHead, At: secondAt, Findings: test.findings, Locate: test.locate}
+			keys, updated, _ := Track([]Tracked{test.stored}, review)
+			carried := Carry(updated, []string{test.stored.Key, "F-000000000000"}, keys, review)
+			if test.status == "" && len(carried) != 0 || test.status != "" && (len(carried) != 1 || carried[0].Status != test.status || carried[0].Key != test.stored.Key) {
+				t.Fatalf("carried %+v, want status %q", carried, test.status)
+			}
+			if updated[0].State != test.state || updated[0].StartLine != test.start || updated[0].valid() != nil {
+				t.Fatalf("tracked after the review: %+v", updated[0])
+			}
+			relocated := test.status == StateOpen || test.status == StateIgnored
+			if relocated != (updated[0].LastSeen == Seen{At: secondAt, Commit: secondHead}) && test.findings == nil {
+				t.Fatalf("last_seen %+v for status %q", updated[0].LastSeen, test.status)
+			}
+		})
+	}
+}
+
+// A tracked finding keeps the pre-existing class of the review that last
+// reported it, and a file without the class still reads.
+func TestTrackKeepsThePreExistingClass(t *testing.T) {
+	finding := reported("n1", divideTitle, divideClaim, 10, 12)
+	finding.PreExisting = true
+	_, updated, _ := Track([]Tracked{}, Review{Repository: "app", Head: firstHead, At: firstAt, Findings: []Finding{finding}})
+	if len(updated) != 1 || !updated[0].PreExisting {
+		t.Fatalf("tracked %+v", updated)
+	}
+	encoded, err := Encode(updated, firstAt)
+	if err != nil || !strings.Contains(string(encoded), `"pre_existing": true`) {
+		t.Fatalf("encoded %s %v", encoded, err)
+	}
+	if decoded, err := Decode(encoded); err != nil || !decoded[0].PreExisting {
+		t.Fatalf("decoded %+v %v", decoded, err)
+	}
+	old := mustEncode(t, trackedDivide())
+	if decoded, err := Decode(old); strings.Contains(string(old), "pre_existing") || err != nil || decoded[0].PreExisting {
+		t.Fatalf("an introduced finding: %s %v", old, err)
+	}
+}
+
 // A pair is kept only when each side's best choice among all candidates is
 // the other.
 func TestPairUpKeepsOnlyPairsThatChooseEachOther(t *testing.T) {

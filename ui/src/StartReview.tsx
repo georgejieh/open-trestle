@@ -13,6 +13,7 @@ interface KindRow {
 }
 
 const kindNames: Record<ReviewKind, string> = {
+  since_last: "Since my last review",
   branch: "This branch",
   last_commit: "Last commit",
   uncommitted: "My uncommitted changes",

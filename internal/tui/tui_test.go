@@ -386,6 +386,23 @@ func TestTheFindingsScreenListsItsCommands(t *testing.T) {
 	}
 }
 
+// A review since your last review of the branch counts the findings it
+// carried that still count; ignored ones do not.
+func TestFindingsCountTheCarriedFindings(t *testing.T) {
+	home := readyHome()
+	carried := reviewapp.CarriedFinding{Key: "F-3f9a2c71b0d6", Severity: "high", Title: "Division by zero", Path: "calc/calc.go", StartLine: 3, EndLine: 4, State: "not_rechecked"}
+	ignored := carried
+	ignored.Key, ignored.State = "F-3f9a2c71b0d7", "ignored"
+	home.History[0].Review.Since = strings.Repeat("3f", 20)
+	home.History[0].Review.Carried = []reviewapp.CarriedFinding{carried, ignored}
+	a := newTestApp(t, &fakeBackend{home: home})
+	a.Update(tea.WindowSizeMsg{Width: 200, Height: 60})
+	a.Update(press("f"))
+	if screen := view(a); !strings.Contains(screen, "counted as if found now: 1.") {
+		t.Fatalf("the carried findings:\n%s", screen)
+	}
+}
+
 // A finding that resembles one you ignored says so, and is reported.
 func TestAFindingThatResemblesAnIgnoredOneSaysSo(t *testing.T) {
 	home := readyHome()

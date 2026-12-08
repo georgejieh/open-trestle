@@ -58,8 +58,9 @@ type Declaration struct {
 	Name      string `json:"name"`
 }
 
-// Seen is a review that reported a finding: when, the head commit, and the
-// ID of its record in the review history, when it was kept.
+// Seen is a review that reported a finding, or carried it unchanged to its
+// head (see Carry): when, the head commit, and the ID of its record in the
+// review history, when it was kept.
 type Seen struct {
 	At     time.Time `json:"at"`
 	Commit string    `json:"commit"`
@@ -82,8 +83,11 @@ type Tracked struct {
 	EndLine     uint32       `json:"end_line"`
 	Declaration *Declaration `json:"declaration,omitempty"`
 	LinesHash   string       `json:"lines_hash,omitempty"`
-	FirstSeen   Seen         `json:"first_seen"`
-	LastSeen    Seen         `json:"last_seen"`
+	// PreExisting is set when the review that last reported the finding
+	// proved it pre-existing, so that it never blocks when it is carried.
+	PreExisting bool `json:"pre_existing,omitempty"`
+	FirstSeen   Seen `json:"first_seen"`
+	LastSeen    Seen `json:"last_seen"`
 	// Ignore is set exactly when State is StateIgnored.
 	Ignore *Ignore `json:"ignore,omitempty"`
 }
@@ -184,29 +188,33 @@ func Ignores(before, after []Tracked, keys map[string]string, at time.Time) (hel
 }
 
 // Finding is a confirmed finding of the review being tracked. Identity is
-// the review's own finding identity, and LinesHash the hash of its cited
-// lines in the head, empty when they could not be read.
+// the review's own finding identity, LinesHash the hash of its cited lines in
+// the head, empty when they could not be read, and PreExisting whether the
+// review proved it pre-existing.
 type Finding struct {
-	Identity  string
-	Severity  string
-	Category  string
-	Title     string
-	Claim     string
-	Path      string
-	Side      string
-	StartLine uint32
-	EndLine   uint32
-	LinesHash string
+	Identity    string
+	Severity    string
+	Category    string
+	Title       string
+	Claim       string
+	Path        string
+	Side        string
+	StartLine   uint32
+	EndLine     uint32
+	LinesHash   string
+	PreExisting bool
 }
 
 // Location is where a tracked finding's lines are in the new head: Path
 // after a rename, and the lines that hold what is left of them. Gone is set,
-// and the lines are 0, when every line was deleted.
+// and the lines are 0, when every line was deleted. Touched is set when a
+// line was edited or deleted.
 type Location struct {
 	Path      string
 	StartLine uint32
 	EndLine   uint32
 	Gone      bool
+	Touched   bool
 }
 
 // Review is one review to track.
@@ -298,7 +306,7 @@ func Track(tracked []Tracked, review Review) (keys map[string]string, updated []
 	keys = map[string]string{}
 	matched := map[int]bool{}
 	for found, finding := range review.Findings {
-		next := Tracked{State: StateOpen, Severity: finding.Severity, Category: finding.Category, Title: finding.Title, Claim: finding.Claim, Path: finding.Path, Side: finding.Side, StartLine: finding.StartLine, EndLine: finding.EndLine, Declaration: declarations[found], LinesHash: finding.LinesHash, LastSeen: Seen{At: review.At, Commit: review.Head}}
+		next := Tracked{State: StateOpen, Severity: finding.Severity, Category: finding.Category, Title: finding.Title, Claim: finding.Claim, Path: finding.Path, Side: finding.Side, StartLine: finding.StartLine, EndLine: finding.EndLine, Declaration: declarations[found], LinesHash: finding.LinesHash, PreExisting: finding.PreExisting, LastSeen: Seen{At: review.At, Commit: review.Head}}
 		if index, ok := matches[found]; ok {
 			previous := updated[index]
 			next.Key, next.FirstSeen = previous.Key, previous.FirstSeen
@@ -337,6 +345,65 @@ func Track(tracked []Tracked, review Review) (keys map[string]string, updated []
 		}
 	}
 	return keys, updated, resembles
+}
+
+// NotRechecked is the status of a carried finding whose lines the commits
+// since its review changed: nothing checked it again, so it stays open.
+const NotRechecked = "not_rechecked"
+
+// Carried is a finding of the branch's last review that a review of the
+// commits since did not report: Status is StateOpen or StateIgnored for one
+// whose lines those commits left as they were, and NotRechecked for one
+// whose lines they changed or that could not be followed.
+type Carried struct {
+	Tracked
+	Status string
+}
+
+// Carry carries, after Track, the findings open lists from the branch's last
+// review to the review's head; keys are the review's keys by identity, as
+// Track returns them. An open or ignored finding the review did not report
+// keeps its state: one whose lines are unchanged moves to them and counts as
+// seen at the head, one whose lines were all deleted is gone, and any other
+// is NotRechecked and stays where it was. updated is changed in place.
+// Base-side findings are never tracked (see SideHead), so never carried.
+func Carry(updated []Tracked, open []string, keys map[string]string, review Review) []Carried {
+	reported := map[string]bool{}
+	for _, key := range keys {
+		reported[key] = true
+	}
+	carried := []Carried{}
+	for _, key := range open {
+		index := slices.IndexFunc(updated, func(value Tracked) bool { return value.Key == key })
+		if index < 0 {
+			continue
+		}
+		value := &updated[index]
+		if reported[key] || value.State != StateOpen && value.State != StateIgnored {
+			continue
+		}
+		var location Location
+		located := false
+		if review.Locate != nil {
+			location, located = review.Locate(*value)
+		}
+		switch {
+		case located && location.Gone:
+			value.State, value.Ignore = StateGone, nil
+			continue
+		case located && !location.Touched:
+			next := *value
+			next.Path, next.StartLine, next.EndLine = location.Path, location.StartLine, location.EndLine
+			next.LastSeen = Seen{At: review.At, Commit: review.Head}
+			if next.valid() == nil {
+				*value = next
+				carried = append(carried, Carried{Tracked: next, Status: next.State})
+				continue
+			}
+		}
+		carried = append(carried, Carried{Tracked: *value, Status: NotRechecked})
+	}
+	return carried
 }
 
 // sameIgnored reports whether a finding matches an ignored finding by the

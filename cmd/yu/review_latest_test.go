@@ -151,7 +151,7 @@ func TestReviewWithoutAPathReviewsTheLatestChange(t *testing.T) {
 		t.Fatal("yu review changed the saved setup")
 	}
 	// Flags pass through: one JSON document on stdout, lines on stderr.
-	code, stdout, _ = runReviewCommand(t, checkout, "--format", "json", "--timeout", "9m")
+	code, stdout, _ = runReviewCommand(t, checkout, "--branch", "--format", "json", "--timeout", "9m")
 	var result map[string]any
 	if code != 4 || json.Unmarshal([]byte(stdout), &result) != nil || result["status"] != "findings" {
 		t.Fatalf("--format json: exit=%d %s", code, stdout)
@@ -670,11 +670,11 @@ func TestReviewKindIsPrintedWithTheReason(t *testing.T) {
 	}
 }
 
-// --branch, --last-commit, --base, --uncommitted and --staged exclude each
-// other, and --head pairs with none of --last-commit, --uncommitted and
-// --staged.
+// --branch, --since-last, --last-commit, --base, --uncommitted and --staged
+// exclude each other, and --head pairs with none of --since-last,
+// --last-commit, --uncommitted and --staged.
 func TestReviewKindFlagsAreExclusive(t *testing.T) {
-	const one = "yu review: give one of --branch, --last-commit, --base, --uncommitted or --staged, not more."
+	const one = "yu review: give one of --branch, --since-last, --last-commit, --base, --uncommitted or --staged, not more."
 	for _, test := range []struct {
 		args []string
 		want string
@@ -687,7 +687,9 @@ func TestReviewKindFlagsAreExclusive(t *testing.T) {
 		{[]string{"--uncommitted", "--branch"}, one},
 		{[]string{"--uncommitted", "--last-commit"}, one},
 		{[]string{"--staged", "--base", "main"}, one},
+		{[]string{"--since-last", "--branch"}, one},
 		{[]string{"--last-commit", "--head", "feature"}, "yu review: --last-commit reviews HEAD, so it cannot be combined with --head."},
+		{[]string{"--since-last", "--head", "feature"}, "yu review: --since-last reviews HEAD, so it cannot be combined with --head."},
 		{[]string{"--uncommitted", "--head", "feature"}, "yu review: --uncommitted reviews your changes against HEAD, so it cannot be combined with --head."},
 		{[]string{"--staged", "--head", "feature"}, "yu review: --staged reviews your changes against HEAD, so it cannot be combined with --head."},
 		{[]string{"--uncommitted"}, ""},

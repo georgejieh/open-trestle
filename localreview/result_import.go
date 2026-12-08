@@ -128,7 +128,14 @@ func parseCompletedResult(encoded []byte, observe bool) (Result, error) {
 	// Version 0.1.0-alpha.1 recorded a result whose every candidate was
 	// rejected as incomplete; such a capture still imports.
 	allRejected := status == "no_candidates" && set.CandidateCount() > 0 && wire.Status == "incomplete"
-	if wire.Status != status && !allRejected || wire.CI != expected && !(observe && wire.CheckRegressions == nil && recordedRelaxation(wire, merged.Ranked, ci)) || !wire.UsageKnown && wire.ActualCostMicroUSD != 0 {
+	// An incremental record may only have raised the disposition to blocked,
+	// and a record that would raise it must find it blocked. Its list is
+	// never applied to exit policies.
+	raised := wire.CI == "blocked" && wire.Incremental.raises()
+	if wire.Status != status && !allRejected || wire.CI != expected && !raised && !(observe && wire.CheckRegressions == nil && recordedRelaxation(wire, merged.Ranked, ci)) || !wire.UsageKnown && wire.ActualCostMicroUSD != 0 {
+		return Result{}, ErrInvalidResult
+	}
+	if wire.Incremental != nil && (wire.Version != tokenUsageResultVersion || !wire.Incremental.valid() || wire.Incremental.Count().Blocking && wire.CI != "blocked") {
 		return Result{}, ErrInvalidResult
 	}
 	if wire.ModelWrittenChecks != nil && (wire.Version != tokenUsageResultVersion || !wire.ModelWrittenChecks.valid(func(id string) bool {

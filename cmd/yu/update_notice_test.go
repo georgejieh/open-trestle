@@ -162,7 +162,7 @@ func TestReviewShowsTheUpdateNoticeOnlyOnATerminal(t *testing.T) {
 	}
 	initAsTerminal(t)
 	latestFixtureTransport(t)
-	_, stdout, stderr := runReviewCommand(t, checkout)
+	_, stdout, stderr := runReviewCommand(t, checkout, "--branch")
 	if !initHas(initANSI.ReplaceAllString(stderr, ""), "Update available: 0.2.0 (you have 0.1.0). Run yu update.") || strings.Contains(stdout, "Update available") {
 		t.Fatalf("stdout:\n%s\nstderr:\n%s", stdout, stderr)
 	}

@@ -41,7 +41,9 @@ setup may be missing.
   reviewers. What to review offers the same
   [kinds of review](commands.md#yu-review) as `yu review`:
   Automatic, which is what `yu review` chooses without a flag, with the
-  reason; This branch, against its merge base with the default branch; Last
+  reason; Since my last review, HEAD against the head of your last finished
+  review of the branch, listed only after such a review; This branch, against
+  its merge base with the default branch; Last
   commit, HEAD against its first parent; My uncommitted changes, your staged,
   unstaged and untracked changes against HEAD, listed only when you have some;
   and Two commits, with a base and a head you type (the head is HEAD when left

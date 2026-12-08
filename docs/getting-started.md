@@ -571,7 +571,12 @@ it sends anything.
   repository with no `main` or `master`, it reviews the last commit: `HEAD`
   against its first parent. It prints which one it chose, why, and the flags
   that pick another.
-- `--branch` and `--last-commit` pick the kind yourself. `--base REF` and
+- After a finished review of the branch, it reviews only the commits since
+  then, against the head of that review, and carries that review's open
+  findings: they still count as if found now. It does so only when nothing
+  but the commits changed, otherwise it reviews the whole branch. See
+  [reviewing the commits since your last review](review-state.md#reviewing-the-commits-since-your-last-review).
+- `--branch`, `--since-last` and `--last-commit` pick the kind yourself. `--base REF` and
   `--head REF` pick exact commits, and with `--head REF` alone the base is the
   newest commit that REF shares with the default branch.
 - When you have uncommitted changes or untracked files, the review leaves them
