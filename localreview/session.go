@@ -133,6 +133,10 @@ type SessionOptions struct {
 	// changed file reach both models as path_instructions. An investigation
 	// session refuses them.
 	PathInstructions []review.PathInstruction
+	// NoPreExisting classifies no finding as pre-existing. A review of the
+	// commits since an earlier review sets it: its base is that review's
+	// head, so its unchanged lines can still be new on the branch.
+	NoPreExisting bool
 	// OverlayObjectsRoot, when set, is a folder of loose objects read before
 	// ObjectsRoot: the objects of a head commit built from uncommitted
 	// changes. The caller owns it and closes it after Close.

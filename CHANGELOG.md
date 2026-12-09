@@ -292,6 +292,13 @@ All notable changes to released versions of Da Yu will be documented in this fil
   that cannot run now is shown with the reason and does not start. `GET /api/home` returns the
   choices as `review_choice`, and `POST /api/reviews` takes `kind`, `base` and `head`. See the
   [terminal app](docs/terminal-app.md#starting-a-review) and the [web UI](docs/web-ui.md#screens).
+- After a finished review of a branch, `yu review` reviews only the commits since then and
+  carries that review's open findings, which still count as if found now. Findings whose lines
+  the new commits changed are listed as not rechecked and also count. It runs only when nothing
+  but the commits changed, and otherwise reviews the whole branch. `--since-last` asks for it,
+  `--branch` reviews the whole branch, and the terminal app and the web UI offer it. The JSON
+  result carries the carried findings as `incremental`. See
+  [review state](docs/review-state.md#reviewing-the-commits-since-your-last-review).
 
 ### Changed
 

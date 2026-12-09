@@ -216,8 +216,8 @@ func TestAReviewRequestCarriesItsKind(t *testing.T) {
 	if got := do(t, server, http.MethodPost, "/api/reviews", token, `{"kind":"everything"}`, nil); got.Code != http.StatusBadRequest || len(backend.requests) != 0 {
 		t.Fatalf("an unknown kind: %d", got.Code)
 	}
-	bodies := []string{`{"kind":"branch"}`, `{"kind":"last_commit","checks":"skip"}`, `{"kind":"commits","base":"main","head":"feature"}`, `{"kind":"uncommitted"}`}
-	want := []reviewapp.ReviewRequest{{Kind: reviewapp.KindBranch}, {Kind: reviewapp.KindLastCommit, Checks: "skip"}, {Kind: reviewapp.KindCommits, Base: "main", Head: "feature"}, {Kind: reviewapp.KindUncommitted}}
+	bodies := []string{`{"kind":"branch"}`, `{"kind":"last_commit","checks":"skip"}`, `{"kind":"commits","base":"main","head":"feature"}`, `{"kind":"uncommitted"}`, `{"kind":"since_last"}`}
+	want := []reviewapp.ReviewRequest{{Kind: reviewapp.KindBranch}, {Kind: reviewapp.KindLastCommit, Checks: "skip"}, {Kind: reviewapp.KindCommits, Base: "main", Head: "feature"}, {Kind: reviewapp.KindUncommitted}, {Kind: reviewapp.KindSinceLast}}
 	for index, body := range bodies {
 		if got := do(t, server, http.MethodPost, "/api/reviews", token, body, nil); got.Code != http.StatusCreated {
 			t.Fatalf("%s: %d %s", body, got.Code, got.Body.String())

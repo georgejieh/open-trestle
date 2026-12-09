@@ -32,8 +32,10 @@ Tracked findings: 3 open, 1 ignored, 1 gone, 2 not reported (7 in all)
 
 ## What is kept
 
-The folder is private (`0700`) and holds `findings.json` (`0600`) and `.lock`,
-which lets one review update the file at a time. For each finding the file
+The folder is private (`0700`) and holds `findings.json` (`0600`),
+`branches.json` (`0600`, see [reviewing the commits since your last
+review](#reviewing-the-commits-since-your-last-review)) and `.lock`, which lets
+one review update the files at a time. For each finding the file
 keeps its key, state, severity (`critical`, `high`, `medium` or `low`; a file
 written before critical existed can also hold `hint`), category, title, claim,
 path, lines, the
@@ -82,6 +84,56 @@ A review covers a file when it finished, reviewed every changed file and left
 no source out, the file is one of the change's files, and the review's head is
 the finding's last commit or descends from it. A finding that is reported again
 is `open` again, unless you ignored it.
+
+## Reviewing the commits since your last review
+
+After `yu review` has reviewed a branch, the next `yu review` with no
+kind flag reviews only the commits since then:
+
+```text
+Reviewing:  the 2 commits since your review of 3f2a9c1b0d4e (open findings carried: 3)
+```
+
+It is a review of two commits: the head of your last review against `HEAD`.
+`branches.json` keeps, for each branch, the last review that finished, listed
+every changed file and left no source out: its head, the merge base with the
+default branch, the setup's routes, the review config it read and the findings
+open or ignored after it. A review of the branch with `--branch`, or of the
+commits since, replaces the entry when it finishes that way; any other review
+leaves it as it was. Entries of branches that no longer exist are dropped, and
+at most 200 branches are kept, the oldest review going first.
+
+The review runs only when nothing but the commits changed: `HEAD` is on the
+same branch and descends from that head, the merge base with the default
+branch is the same, and so are the setup's routes and the review config,
+including whether `--ignore-config` was given. Otherwise `yu review`
+reviews the whole branch, as `--branch` does. `--since-last` asks for this
+review and says why when it cannot run; `--branch` always reviews the whole
+branch. With no commits since your last review, `yu review` sends nothing
+and suggests `--branch`.
+
+The instructions, enforced checks and review config come from the merge base
+with the default branch, never from the head of your last review, which is a
+commit of the branch. No finding is pre-existing in this review, because lines
+the commits since left as they were can still be part of the branch's change.
+
+The findings of your last review that this one does not report again are
+carried:
+
+- A finding on lines the commits since left as they were is listed under
+  "Still open since" with its key, moves with its lines, and counts as if this
+  review had found it: it blocks CI and sets the exit code under every
+  `--exit-code-policy`. A finding you ignored is listed there too and never
+  blocks.
+- A finding whose lines the commits since deleted is `gone`.
+- A finding whose lines the commits since changed is listed under "Not
+  rechecked" and still counts as if found now. `yu review --branch`
+  checks it again.
+
+Text, Markdown, the terminal view and the [brief](brief.md) list both sections,
+and the JSON result carries them under `incremental` (see
+[local model review](local-model-review.md)). A review of the commits since
+never closes a finding it did not report.
 
 ## Ignoring a finding
 
@@ -153,7 +205,8 @@ names what is wrong.
 
 ## Deleting it
 
-Delete the repository's folder, or just `findings.json`, while no review runs:
+Delete the repository's folder, or just `findings.json` or `branches.json`,
+while no review runs:
 
 ```sh
 rm -r ~/.local/state/da-yu/repositories/NAME-XXXXXXXXXXXXXXXX

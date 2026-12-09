@@ -40,6 +40,9 @@ func ParseExitPolicy(value string) (ExitPolicy, bool) {
 }
 
 // ExitCodeFor maps the result through policy. An invalid result is always 1.
+// The open and not rechecked findings this process carried from your last
+// review of the branch count under every policy as if the review had found
+// them (see WithCarriedFindings).
 func (r Result) ExitCodeFor(policy ExitPolicy) int {
 	if !r.valid {
 		return 1
@@ -49,11 +52,11 @@ func (r Result) ExitCodeFor(policy ExitPolicy) int {
 	case ExitPolicyAlwaysZero:
 		return 0
 	case ExitPolicyFindings:
-		if completed && !r.hasBlockingFinding() && r.wire.CheckRegressions == nil {
+		if completed && !r.hasBlockingFinding() && r.wire.CheckRegressions == nil && !r.carried.High {
 			return 0
 		}
 	case ExitPolicyStrict:
-		if completed && (r.wire.Status == "no_candidates" || r.onlyIgnored()) && r.wire.CheckRegressions == nil {
+		if completed && (r.wire.Status == "no_candidates" || r.onlyIgnored()) && r.wire.CheckRegressions == nil && !r.carried.Any {
 			return 0
 		}
 	}
@@ -239,6 +242,9 @@ type Report struct {
 	// Ignored lists, in rank order, the distinct findings that match
 	// findings you ignored. They never block.
 	Ignored []IgnoredFinding
+	// Incremental is what a review of the commits since your last review of
+	// the branch carried from it, or nil.
+	Incremental *Incremental
 	// DependencyAdvisories are the known advisories of the package versions
 	// the change brings in, or nil. They never change the status or the CI
 	// disposition.
@@ -288,6 +294,7 @@ func (r Result) Report() (Report, error) {
 		report.Ignored = append([]IgnoredFinding{}, r.wire.Ignored.Findings...)
 	}
 	report.DependencyAdvisories = r.wire.DependencyAdvisories.clone()
+	report.Incremental = r.wire.Incremental.clone()
 	set := r.diagnostics
 	if set.Identity() != "" {
 		report.HeadRevision, report.DiagnosticSet = set.HeadRevision(), set.Identity()

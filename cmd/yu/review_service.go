@@ -70,6 +70,8 @@ func reviewKindOptions(request reviewapp.ReviewRequest) (latestReviewOptions, st
 	case "":
 	case reviewKindBranch:
 		options.branch = true
+	case reviewKindSinceLast:
+		options.sinceLast = true
 	case reviewKindLastCommit:
 		options.lastCommit = true
 	case reviewKindUncommitted:
@@ -145,6 +147,13 @@ func appReview(view *reviewView, base, head string) *reviewapp.Review {
 		}
 		if len(walk.ReadingOrder) > 0 {
 			out.ReadingOrderMore = walk.FilesNotListed
+		}
+	}
+	if carried := view.incremental; carried != nil {
+		out.Since, out.CarriedNotListed = carried.Since, carried.Unlisted
+		for _, value := range carried.Carried {
+			value.Title, value.Path = reviewViewText(value.Title), reviewViewText(value.Path)
+			out.Carried = append(out.Carried, reviewapp.CarriedFinding(value))
 		}
 	}
 	return out

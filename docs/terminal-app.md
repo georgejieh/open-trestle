@@ -52,6 +52,10 @@ what to review, the same
 
 - **Automatic** is what `yu review` chooses without a flag, with the
   reason under it.
+- **Since review** is HEAD against the head of your last finished review of
+  the branch, as `yu review --since-last` reviews it. It is listed only
+  after such a review (see
+  [review state](review-state.md#reviewing-the-commits-since-your-last-review)).
 - **This branch** is the branch against its merge base with the default branch.
 - **Last commit** is HEAD against its first parent.
 - **Uncommitted** is your staged, unstaged and untracked changes against HEAD,

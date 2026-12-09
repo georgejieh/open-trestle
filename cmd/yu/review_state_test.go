@@ -73,10 +73,10 @@ func TestReviewKeepsFindingKeysAcrossReviews(t *testing.T) {
 	if !strings.Contains(stdout, "\nsource: a.go:2-2\nkey: "+key[1]+"\nmessage: ") {
 		t.Fatalf("the key does not follow the location:\n%s", stdout)
 	}
-	if code, stdout, _ = runReviewCommand(t, checkout, "--format", "markdown"); code != 4 || !strings.Contains(stdout, "`a.go:2-2`, `"+key[1]+"`") {
+	if code, stdout, _ = runReviewCommand(t, checkout, "--branch", "--format", "markdown"); code != 4 || !strings.Contains(stdout, "`a.go:2-2`, `"+key[1]+"`") {
 		t.Fatalf("Markdown: exit=%d\n%s", code, stdout)
 	}
-	if code, stdout, _ = runReviewCommand(t, checkout, "--format", "sarif"); code != 4 || !strings.Contains(stdout, `"daYuFindingKey/v1":"`+key[1]+`"`) {
+	if code, stdout, _ = runReviewCommand(t, checkout, "--branch", "--format", "sarif"); code != 4 || !strings.Contains(stdout, `"daYuFindingKey/v1":"`+key[1]+`"`) {
 		t.Fatalf("SARIF: exit=%d\n%s", code, stdout)
 	}
 	if records := readReviewHistory(dir); len(records) == 0 || len(records[0].Review.Findings) != 1 || records[0].Review.Findings[0].Key != key[1] {
@@ -235,12 +235,13 @@ func TestMapTrackedLines(t *testing.T) {
 		name, head         string
 		start, end         uint32
 		wantStart, wantEnd uint32
-		ok                 bool
+		touched, ok        bool
 	}{
-		{"lines added above", "zero\none\ntwo\nthree\nfour\nfive\n", 2, 3, 3, 4, true},
-		{"one line edited", "one\nTWO\nthree\nfour\nfive\n", 2, 3, 2, 3, true},
-		{"lines deleted", "one\nfour\nfive\n", 2, 3, 0, 0, true},
-		{"past the end of the file", "one\ntwo\n", 6, 6, 0, 0, false},
+		{"lines added above", "zero\none\ntwo\nthree\nfour\nfive\n", 2, 3, 3, 4, false, true},
+		{"one line edited", "one\nTWO\nthree\nfour\nfive\n", 2, 3, 2, 3, true, true},
+		{"lines below an edit", "one\nTWO\nthree\nfour\nfive\n", 4, 5, 4, 5, false, true},
+		{"lines deleted", "one\nfour\nfive\n", 2, 3, 0, 0, true, true},
+		{"past the end of the file", "one\ntwo\n", 6, 6, 0, 0, false, false},
 	} {
 		patch, err := evidence.GenerateUnifiedFileDiff("f.go", []byte(base), []byte(test.head))
 		if err != nil {
@@ -250,9 +251,9 @@ func TestMapTrackedLines(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", test.name, err)
 		}
-		start, end, ok := mapTrackedLines(lines, test.start, test.end)
-		if start != test.wantStart || end != test.wantEnd || ok != test.ok {
-			t.Errorf("%s: %d-%d %v, want %d-%d %v", test.name, start, end, ok, test.wantStart, test.wantEnd, test.ok)
+		start, end, touched, ok := mapTrackedLines(lines, test.start, test.end)
+		if start != test.wantStart || end != test.wantEnd || touched != test.touched || ok != test.ok {
+			t.Errorf("%s: %d-%d touched %v %v, want %d-%d touched %v %v", test.name, start, end, touched, ok, test.wantStart, test.wantEnd, test.touched, test.ok)
 		}
 	}
 }

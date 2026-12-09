@@ -82,6 +82,24 @@ func TestTheChooserOffersUncommittedChanges(t *testing.T) {
 	}
 }
 
+// After a finished review of the branch, the review of the commits since it
+// has a row of its own, first, that starts it.
+func TestTheChooserOffersTheReviewSinceYourLast(t *testing.T) {
+	home := kindHome()
+	summary := "the 2 commits since your review of 3f2a9c1b0d4e (open findings carried: 3)"
+	home.Choice.Auto, home.Choice.Summary = reviewapp.KindSinceLast, summary
+	home.Choice.Kinds = append([]reviewapp.KindChoice{{Kind: reviewapp.KindSinceLast, Available: true, Summary: summary}}, home.Choice.Kinds...)
+	backend := &fakeBackend{home: home}
+	a := newTestApp(t, backend)
+	a.Update(press("r"))
+	wantAll(t, view(a), "Since review", summary, "This branch")
+	a.Update(press("down"))
+	a.Update(press("enter"))
+	if len(backend.requests) != 1 || backend.requests[0] != (reviewapp.ReviewRequest{Kind: reviewapp.KindSinceLast, Checks: "run"}) {
+		t.Fatalf("requests %+v", backend.requests)
+	}
+}
+
 // A kind that cannot run now does not start.
 func TestAnUnavailableKindDoesNotStart(t *testing.T) {
 	backend := &fakeBackend{home: kindHome()}

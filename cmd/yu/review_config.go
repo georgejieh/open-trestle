@@ -2,6 +2,9 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -219,13 +222,22 @@ func keptStrictness(level diagnostics.Strictness) string {
 
 // reviewConfigUse is what a review takes from the config file: the default
 // strictness of its output, the globs of the changed files it leaves out,
-// the path instructions it gives the models, and what its result records
-// about the file.
+// the path instructions it gives the models, what its result records about
+// the file, and the digest of what it read (see reviewConfigDigest).
 type reviewConfigUse struct {
 	strictness   diagnostics.Strictness
 	exclude      []string
 	instructions []review.PathInstruction
 	record       *localreview.ReviewConfig
+	digest       string
+}
+
+// reviewConfigDigest names the config a review used: the file's content, that
+// the policy tree has none, or that the review ignored it.
+func reviewConfigDigest(data []byte, found, ignored bool) string {
+	encoded, _ := json.Marshal([]any{"da-yu/review-config-digest/v1", ignored, found, data})
+	digest := sha256.Sum256(encoded)
+	return hex.EncodeToString(digest[:])
 }
 
 // loadReviewConfig reads the config file of the policy tree of base..head,
@@ -237,7 +249,7 @@ func loadReviewConfig(ctx context.Context, w *initWizard, base, head string, ign
 	edits := changeEditsConfig(ctx, w.checkout, base, head)
 	if ignore {
 		w.say("  %s --ignore-config: the review uses the defaults and does not read %s.", w.wait, localreview.ReviewConfigPath)
-		use.record = &localreview.ReviewConfig{Ignored: true, ChangeEdits: edits}
+		use.record, use.digest = &localreview.ReviewConfig{Ignored: true, ChangeEdits: edits}, reviewConfigDigest(nil, false, true)
 		return use, 0
 	}
 	commit, label := reviewPolicyTree(ctx, w.checkout, base, head)
@@ -265,6 +277,7 @@ func loadReviewConfig(ctx context.Context, w *initWizard, base, head string, ign
 	if note := configNotYetAppliedNote(config); note != "" {
 		w.say("  %s %s", w.wait, note)
 	}
+	use.digest = reviewConfigDigest(data, found, false)
 	use.strictness, _ = diagnostics.ParseStrictness(string(config.Review.Strictness))
 	for _, instruction := range config.Instructions {
 		use.instructions = append(use.instructions, review.PathInstruction{Paths: instruction.Paths, Text: instruction.Text})

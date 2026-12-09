@@ -1,7 +1,6 @@
 package localreview
 
 import (
-	"bytes"
 	"fmt"
 	"strings"
 
@@ -83,8 +82,7 @@ func WithIgnoredFindings(result Result, keys, reasons map[string]string) Result 
 	if with.wire.Status == "findings" && with.wire.CI == "blocked" && with.wire.CheckRegressions == nil && !blocking {
 		with.wire.CI = "inconclusive"
 	}
-	var text, markdown bytes.Buffer
-	if _, err := EncodeResult(with); err != nil || RenderResultWithOptions(&text, with, maximalText) != nil || RenderResultMarkdown(&markdown, with, maximalText) != nil {
+	if !fitsOutputBounds(with) {
 		return result
 	}
 	return with

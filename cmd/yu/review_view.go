@@ -44,6 +44,9 @@ type reviewView struct {
 	// finding you ignored, and resembles the key of the ignored finding each
 	// reported finding resembles without meeting the rule an ignore needs.
 	keys, ignored, resembles map[string]string
+	// incremental is what a review since your last review of the branch
+	// carried from it, or nil.
+	incremental *localreview.Incremental
 }
 
 // reviewViewMember is a reviewer of a set that did not finish or did not run.
@@ -183,6 +186,7 @@ func (v *reviewView) render(p outPrinter, code int, options localreview.RenderOp
 		p.sayVerbatim("")
 		p.aside(note + ".")
 	}
+	v.renderCarried(p)
 	p.sayVerbatim("")
 	if checked := v.checked(); len(checked) > 0 {
 		p.say("%s", "  Checked:  "+strings.Join(checked, " · "))
@@ -207,6 +211,8 @@ func (v *reviewView) verdict(p outPrinter, code int) outRow {
 		row.value = findings
 	case v.status == "no_candidates" && v.regressions != nil:
 		row.value = "No model finding, but check regressions"
+	case v.status == "no_candidates" && v.ci == "blocked" && v.incremental != nil:
+		row.value = "No new problem found, but findings carried from your last review block"
 	case v.status == "no_candidates":
 		row.mark, row.value = p.ok, "No problem found and confirmed"
 	case v.status == "incomplete":
@@ -220,6 +226,62 @@ func (v *reviewView) verdict(p outPrinter, code int) outRow {
 	}
 	row.value += fmt.Sprintf(" · CI %s (exit %d)", v.ci, code)
 	return row
+}
+
+// renderCarried lists the findings carried from your last review of the
+// branch: those still open since it, and those not rechecked.
+func (v *reviewView) renderCarried(p outPrinter) {
+	if v.incremental == nil {
+		return
+	}
+	open, notRechecked := v.incremental.Sections()
+	for _, section := range []struct {
+		heading, note string
+		values        []localreview.CarriedFinding
+	}{
+		{"  Still open since " + initShort(v.incremental.Since), localreview.CarriedOpenNote, open},
+		{"  Not rechecked", localreview.CarriedNotRecheckedNote, notRechecked},
+	} {
+		if len(section.values) == 0 {
+			continue
+		}
+		p.sayVerbatim("")
+		p.heading(section.heading)
+		p.detail(section.note, initToneDim)
+		for _, value := range section.values {
+			renderCarriedFinding(p, value)
+		}
+	}
+	if note := localreview.CarriedUnlistedNote(v.incremental.Unlisted); note != "" {
+		p.sayVerbatim("")
+		p.aside(strings.ToUpper(note[:1]) + note[1:] + ".")
+	}
+}
+
+func renderCarriedFinding(p outPrinter, value localreview.CarriedFinding) {
+	bullet := "  - "
+	hang := strings.Repeat(" ", len(bullet))
+	tone, ok := reviewSeverityTones[diagnostics.ReviewSeverity(value.Severity)]
+	if !ok {
+		tone = initToneDim
+	}
+	p.sayVerbatim("")
+	for i, part := range initFit(hang+value.Severity+"  "+reviewViewText(value.Title), initWidth) {
+		if i == 0 {
+			part = bullet + p.style.paint(tone, value.Severity) + strings.TrimPrefix(part, hang+value.Severity)
+		}
+		p.sayVerbatim(part)
+	}
+	where := []string{reviewViewText(localreview.SourceText(value.Path, diagnostics.LineSideHead, value.StartLine, value.EndLine, 0)), value.Key}
+	if value.Category != "" {
+		where = append(where, reviewViewText(value.Category))
+	}
+	if note := localreview.CarriedNote(value); note != "" {
+		where = append(where, note)
+	}
+	for _, part := range initFit(hang+strings.Join(where, " · "), initWidth) {
+		p.sayVerbatim(p.style.paint(initToneDim, part))
+	}
 }
 
 func (v *reviewView) renderRegressions(p outPrinter) {

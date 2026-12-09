@@ -775,6 +775,7 @@ func RenderResultMarkdown(writer io.Writer, r Result, options RenderOptions) err
 		options.Ignored = report.IgnoredReasons()
 		buffer.WriteString(FindingsMarkdown(report.Ranked, options, nil))
 	}
+	buffer.WriteString(IncrementalMarkdown(report.Incremental))
 	if report.ModelWrittenChecks != nil {
 		buffer.WriteString("\n" + ModelWrittenChecksMarkdown(report.ModelWrittenChecks, FindingName(report.Findings)))
 	}

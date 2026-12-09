@@ -149,8 +149,8 @@ type Review struct {
 	// Branch is the branch that held Head when the review ran, as text safe
 	// to show. It is empty for a review of no branch, and in older records.
 	Branch string `json:"branch,omitempty"`
-	// Kind is the kind of review: branch, last_commit, commits, uncommitted
-	// or staged. It is empty in older records. For uncommitted and staged,
+	// Kind is the kind of review: branch, since_last, last_commit, commits,
+	// uncommitted or staged. It is empty in older records. For uncommitted and staged,
 	// Head is the commit built from the changes, which exists only while a
 	// step reads it.
 	Kind      string   `json:"review_kind,omitempty"`
@@ -181,6 +181,29 @@ type Review struct {
 	Risk             *Risk    `json:"risk,omitempty"`
 	ReadingOrder     []string `json:"reading_order,omitempty"`
 	ReadingOrderMore int      `json:"reading_order_more,omitempty"`
+	// Since is the head of your last review of the branch, for a review of
+	// the commits since it. Carried are the findings of that review this
+	// one did not report, counted ones first, and CarriedNotListed the ones
+	// the result had no room to list.
+	Since            string           `json:"since,omitempty"`
+	Carried          []CarriedFinding `json:"carried,omitempty"`
+	CarriedNotListed int              `json:"carried_not_listed,omitempty"`
+}
+
+// CarriedFinding is a finding carried from your last review of the branch:
+// State is open or ignored when the commits since left its lines as they
+// were, and not_rechecked when they changed them. Open and not rechecked
+// ones count as if the review had found them.
+type CarriedFinding struct {
+	Key         string `json:"key"`
+	Severity    string `json:"severity"`
+	Category    string `json:"category,omitempty"`
+	Title       string `json:"title"`
+	Path        string `json:"path"`
+	StartLine   uint32 `json:"start_line"`
+	EndLine     uint32 `json:"end_line"`
+	PreExisting bool   `json:"pre_existing"`
+	State       string `json:"state"`
 }
 
 // Risk is a review's risk rating: Level is low, medium, high or critical,
@@ -401,6 +424,9 @@ type ModelCheck struct {
 const (
 	// KindBranch is HEAD against its merge base with the default branch.
 	KindBranch = "branch"
+	// KindSinceLast is HEAD against the head of your last finished review
+	// of the branch.
+	KindSinceLast = "since_last"
 	// KindLastCommit is HEAD against its first parent.
 	KindLastCommit = "last_commit"
 	// KindCommits is Base against Head.
