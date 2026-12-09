@@ -255,7 +255,7 @@ func TestReviewSendsLearningsToTheFinderOnly(t *testing.T) {
 	if !strings.Contains(stdout, "learnings applied: 2 ("+goFiles+", "+everywhere+")\n") {
 		t.Fatalf("the result does not name the learnings:\n%s", stdout)
 	}
-	code, stdout, _ = runReviewCommand(t, checkout, "--no-checks", "--format", "json")
+	code, stdout, _ = runReviewCommand(t, checkout, "--branch", "--no-checks", "--format", "json")
 	if code != 4 || !strings.Contains(stdout, `"learnings":["`+goFiles+`","`+everywhere+`"]`) {
 		t.Fatalf("JSON: exit=%d\n%s", code, stdout)
 	}
