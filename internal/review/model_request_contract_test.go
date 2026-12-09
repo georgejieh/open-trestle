@@ -273,7 +273,7 @@ func TestModelRequestContractVersionsAndTaskInstructions(t *testing.T) {
 	var instructions []string
 	for index, request := range []provider.Request{candidateRequest, verifierRequest} {
 		fields := modelContractFields(t, request.Payload())
-		if want := []string{"15", "17"}[index]; string(fields["schema_version"]) != want {
+		if want := []string{"16", "17"}[index]; string(fields["schema_version"]) != want {
 			t.Errorf("readable contract must have context schema version %s", want)
 		}
 		text, err := TrustedModelRequestInstructions(request.Payload())

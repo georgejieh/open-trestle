@@ -34,7 +34,10 @@ the stated intent. When the review ran the repository's own
 reasons and the names of failing tests. When you give a
 [note](local-model-review.md#the-reviewer-note) with `--note` or
 `--note-file`, it is sent to the providers of both models, after the same
-secret scan as the rest of the request. A review sends no API key and no
+secret scan as the rest of the request. The [learnings](learnings.md) that
+match a changed file are sent to the provider of the finding model only, after
+the same scan; the secret scanner also masks each one before `yu learn`
+keeps it. A review sends no API key and no
 environment variable value. Da Yu reads commits from the repository's
 stored objects and reads uncommitted changes only for
 [`yu review --uncommitted` or `--staged`](commands.md#uncommitted-changes).

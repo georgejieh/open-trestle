@@ -211,7 +211,8 @@
               "check_run_text",
               "discussion_text",
               "codebase_text",
-              "path_instruction_text"
+              "path_instruction_text",
+              "learning_text"
             ]
           },
           "ordinal": {

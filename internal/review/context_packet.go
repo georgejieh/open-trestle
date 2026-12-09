@@ -672,6 +672,7 @@ type ContextPacket struct {
 	specialist           ContextSpecialist
 	statedIntent         StatedIntent
 	pathInstructions     PathInstructions
+	learnings            ContextLearnings
 	patternHygiene       ContextPatternHygiene
 	manifest             ContextManifest
 	checkRuns            CheckRuns
@@ -938,11 +939,11 @@ func (p ContextPacket) validateFields() error {
 		previousStage, previousReference = source.Stage(), source.ReferenceID()
 		totalBytes += source.SizeBytes()
 	}
-	if totalBytes+p.statedIntent.TextBytes()+p.pathInstructions.Bytes() > int(p.limits.MaxSourceBytes()) {
+	if totalBytes+p.statedIntent.TextBytes()+p.pathInstructions.Bytes()+p.learnings.Bytes() > int(p.limits.MaxSourceBytes()) {
 		return ErrContextSourceBudgetExceeded
 	}
 	sourceWires := contextSourceWireValues(p.sources)
-	if !validStatedIntentWire(p.statedIntent.wire()) || !validPathInstructionsWire(p.pathInstructions.wire(), p.pathInstructions.notListed) || !validPatternHygieneWire(p.patternHygiene.wire(), sourceWires) || !validContextManifestWire(p.manifest.manifestWire(), sourceWires) || !validRepositoryChecks(p.manifest.checksWire()) || !validCheckRunsWire(p.checkRuns.wire()) ||
+	if !validStatedIntentWire(p.statedIntent.wire()) || !validPathInstructionsWire(p.pathInstructions.wire(), p.pathInstructions.notListed) || !validLearningsWire(p.learnings.wire()) || !validPatternHygieneWire(p.patternHygiene.wire(), sourceWires) || !validContextManifestWire(p.manifest.manifestWire(), sourceWires) || !validRepositoryChecks(p.manifest.checksWire()) || !validCheckRunsWire(p.checkRuns.wire()) ||
 		!validCodebaseWire(p.codebase) || !validCodebaseManifest(p.manifest.manifestWire(), p.codebase) {
 		return ErrInvalidContextSource
 	}
@@ -1017,6 +1018,9 @@ type contextPacketWire struct {
 	// 15. Absent, they leave the bytes of a review without them unchanged.
 	PathInstructions          []pathInstructionWire `json:"path_instructions,omitempty"`
 	PathInstructionsNotListed int                   `json:"path_instructions_not_listed,omitempty"`
+	// Learnings exist only from version 16. The verification context never
+	// carries them.
+	Learnings *learningsWire `json:"learnings,omitempty"`
 	// StatedIntent and PatternHygiene exist only from version 9. Absent, they
 	// leave earlier versions' bytes unchanged.
 	StatedIntent   *statedIntentWire   `json:"stated_intent,omitempty"`
@@ -1099,7 +1103,7 @@ type contextMemoryItemWire struct {
 }
 
 func encodeContextPacket(packet ContextPacket) ([]byte, error) {
-	// Every new generation context is version 15. The specialist block is present
+	// Every new generation context is version 16. The specialist block is present
 	// only when a packaged profile is bound. Instruction prose never enters the
 	// payload: the model receives it only through the trusted system channel,
 	// and the payload binds it by instructions_identity.
@@ -1126,7 +1130,7 @@ func encodeContextPacket(packet ContextPacket) ([]byte, error) {
 		SourceAuthority: "evidence_data_not_instructions", MemoryAuthority: "advisory_only", ToolCalls: "proposals_only",
 		Limits:  packet.limits.wire(),
 		Sources: contextSourceWireValues(packet.sources), SourceOmissions: contextSourceOmissionWireValues(packet.sourceOmissions), Memory: contextMemoryWireValue(packet.retrieval), AdditionalMemory: contextMemoryWireValues(packet.additionalRetrievals),
-		PathInstructions: packet.pathInstructions.wire(), PathInstructionsNotListed: packet.pathInstructions.notListed,
+		PathInstructions: packet.pathInstructions.wire(), PathInstructionsNotListed: packet.pathInstructions.notListed, Learnings: packet.learnings.wire(),
 		StatedIntent: packet.statedIntent.wire(), PatternHygiene: packet.patternHygiene.wire(),
 		ContextManifest: packet.manifest.manifestWire(), RepositoryChecks: packet.manifest.checksWire(),
 		CheckRuns: packet.checkRuns.wire(),
@@ -1198,7 +1202,7 @@ func ValidateContextPacketRequest(
 	if !validSourceHeadLines(wire.Sources) {
 		return ErrInvalidContextPacketRequest
 	}
-	if !validStatedIntentWire(wire.StatedIntent) || !validPathInstructionsWire(wire.PathInstructions, wire.PathInstructionsNotListed) || !validPatternHygieneWire(wire.PatternHygiene, wire.Sources) ||
+	if !validStatedIntentWire(wire.StatedIntent) || !validPathInstructionsWire(wire.PathInstructions, wire.PathInstructionsNotListed) || !validLearningsWire(wire.Learnings) || !validPatternHygieneWire(wire.PatternHygiene, wire.Sources) ||
 		!validContextManifestWire(wire.ContextManifest, wire.Sources) || !validRepositoryChecks(wire.RepositoryChecks) || !validCheckRunsWire(wire.CheckRuns) ||
 		!validCodebaseWire(wire.Codebase) || !validCodebaseManifest(wire.ContextManifest, wire.Codebase) {
 		return ErrInvalidContextPacketRequest
@@ -1230,7 +1234,7 @@ func ValidateContextPacketRequest(
 		}
 		sourceBytes += uint32(len(source.Content))
 	}
-	if sourceBytes != wire.SourceCoverage.SelectedBytes || uint64(sourceBytes)+uint64(statedIntentWireBytes(wire.StatedIntent))+uint64(pathInstructionWireBytes(wire.PathInstructions)) > uint64(wire.Limits.MaxSourceBytes) {
+	if sourceBytes != wire.SourceCoverage.SelectedBytes || uint64(sourceBytes)+uint64(statedIntentWireBytes(wire.StatedIntent))+uint64(pathInstructionWireBytes(wire.PathInstructions))+uint64(learningsWireBytes(wire.Learnings)) > uint64(wire.Limits.MaxSourceBytes) {
 		return ErrInvalidContextPacketRequest
 	}
 	return nil

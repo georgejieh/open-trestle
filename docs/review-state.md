@@ -33,7 +33,8 @@ Tracked findings: 3 open, 1 ignored, 1 gone, 2 not reported (7 in all)
 ## What is kept
 
 The folder is private (`0700`) and holds `findings.json` (`0600`) and `.lock`,
-which lets one review update the file at a time. For each finding the file
+which lets one review update the file at a time. It also holds
+`learnings.json` (`0600`) once you keep a [learning](learnings.md). For each finding the file
 keeps its key, state, severity (`critical`, `high`, `medium` or `low`; a file
 written before critical existed can also hold `hint`), category, title, claim,
 path, lines, the

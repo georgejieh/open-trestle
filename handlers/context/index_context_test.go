@@ -184,7 +184,7 @@ func TestIndexContextCarriesTheCodebaseFacts(t *testing.T) {
 	plan.Codebase = indexCodebase()
 	result := assembleWithIndex(t, fakeIndexSource{plan: plan}, review.RouteContextBudget(200_000, 8_000, gateway.DefaultTokenRatio()))
 	checkIndexGolden(t, "codebase", renderIndexContext(t, result))
-	if payload := result.request.Payload(); !bytes.HasPrefix(payload, []byte(`{"contract":"da-yu/review-context-packet","schema_version":15,"codebase":{"source":"repository_index",`)) {
+	if payload := result.request.Payload(); !bytes.HasPrefix(payload, []byte(`{"contract":"da-yu/review-context-packet","schema_version":16,"codebase":{"source":"repository_index",`)) {
 		t.Fatalf("the codebase object does not open the packet: %.160s", payload)
 	}
 	// A plan whose facts are not consistent leaves them out and the review

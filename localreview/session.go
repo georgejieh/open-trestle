@@ -21,6 +21,7 @@ import (
 	sourcehandler "github.com/georgejieh/da-yu/handlers/source"
 	"github.com/georgejieh/da-yu/internal/evidence"
 	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/learning"
 	memorycore "github.com/georgejieh/da-yu/internal/memory"
 	"github.com/georgejieh/da-yu/internal/provider"
 	"github.com/georgejieh/da-yu/internal/review"
@@ -133,6 +134,10 @@ type SessionOptions struct {
 	// changed file reach both models as path_instructions. An investigation
 	// session refuses them.
 	PathInstructions []review.PathInstruction
+	// Learnings are the learnings of the repository. Those that apply to a
+	// reviewed changed file reach the finder alone as learnings, never the
+	// checker. An investigation session and a discussion refuse them.
+	Learnings []learning.Learning
 	// OverlayObjectsRoot, when set, is a folder of loose objects read before
 	// ObjectsRoot: the objects of a head commit built from uncommitted
 	// changes. The caller owns it and closes it after Close.
@@ -268,6 +273,19 @@ func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolic
 			instructions[index] = review.PathInstruction{Paths: slices.Clone(instruction.Paths), Text: instruction.Text}
 		}
 		o.PathInstructions = instructions
+	}
+	// Learnings are for the finder alone; a discussion turn only asks the
+	// checker.
+	if o.Learnings != nil {
+		if investigationPolicy != nil || turn != nil {
+			return nil, ErrInvalidSession
+		}
+		learnings := make([]learning.Learning, len(o.Learnings))
+		for index, value := range o.Learnings {
+			value.Paths = slices.Clone(value.Paths)
+			learnings[index] = value
+		}
+		o.Learnings = learnings
 	}
 	if _, err := audit.NewReviewScope(o.TenantID, o.RepositoryID, "session-validation"); err != nil {
 		return nil, ErrInvalidSession
@@ -488,6 +506,11 @@ func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolic
 		}
 		if o.PathInstructions != nil {
 			if assembly, err = assembly.WithPathInstructions(o.PathInstructions); err != nil {
+				return nil, ErrInvalidSession
+			}
+		}
+		if len(o.Learnings) > 0 {
+			if assembly, err = assembly.WithLearnings(o.Learnings); err != nil {
 				return nil, ErrInvalidSession
 			}
 		}

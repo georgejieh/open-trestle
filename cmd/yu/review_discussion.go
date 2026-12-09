@@ -375,6 +375,8 @@ func runFindingDiscussion(execution context.Context, options localModelReviewOpt
 		}
 		return localreview.DiscussionResult{Status: localreview.DiscussionFailed}, localreview.SpendObservation{}, ""
 	}
+	// The checker never receives learnings.
+	inputs.learnings = nil
 	sessionOptions, closeScan, status := memberSessionOptions(execution, options, inputs)
 	if status != "" {
 		return unstarted(status)

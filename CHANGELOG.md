@@ -292,6 +292,12 @@ All notable changes to released versions of Da Yu will be documented in this fil
   that cannot run now is shown with the reason and does not start. `GET /api/home` returns the
   choices as `review_choice`, and `POST /api/reviews` takes `kind`, `base` and `head`. See the
   [terminal app](docs/terminal-app.md#starting-a-review) and the [web UI](docs/web-ui.md#screens).
+- `yu learn` keeps learnings: short notes on how you want a repository reviewed, each scoped to
+  path globs, up to 200 of them in the review state folder. The secret scanner masks each text
+  before it is kept. A review sends the enabled ones that match a changed file, at most 16 and
+  8 KiB, to the finder and the specialists as `learnings`, never to the checker. Generation
+  contexts move to version 16, and the walkthrough and the JSON result name the learnings
+  applied. See [learnings](docs/learnings.md).
 
 ### Changed
 

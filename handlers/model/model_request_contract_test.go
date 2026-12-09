@@ -114,11 +114,11 @@ func TestGenerationDispatchAndOutputReadbackBindReadableContract(t *testing.T) {
 	}
 }
 
-// expectedDispatchedContractVersion is 14 for generation and 15 for
-// verification.
+// expectedDispatchedContractVersion is the context version of a generation
+// or a verification request.
 func expectedDispatchedContractVersion(schemaIdentity string) int {
 	if schemaIdentity == review.ModelCandidateBatchSchemaIdentity {
-		return 15
+		return 16
 	}
 	return 17
 }

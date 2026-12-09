@@ -301,10 +301,10 @@ func (e *daemonFakeModelEndpoint) serve(t *testing.T, w http.ResponseWriter, r *
 	decodeErr := json.Unmarshal(payload, &packet)
 	contextVersion := 17
 	if packet.Task == "candidate_generation" {
-		contextVersion = 15
+		contextVersion = 16
 	}
 	if requestErr != nil || decodeErr != nil || packet.Version != contextVersion || packet.Scope == "" || packet.SourceAuthority != "evidence_data_not_instructions" || packet.MemoryAuthority != "advisory_only" {
-		e.fail("model did not receive the provider-neutral v15 generation or v17 verification context")
+		e.fail("model did not receive the provider-neutral v16 generation or v17 verification context")
 		http.Error(w, "invalid context", http.StatusBadRequest)
 		return
 	}

@@ -174,6 +174,9 @@ func runWithContext(ctx context.Context, args []string, stdout, stderr io.Writer
 	if len(args) >= 1 && args[0] == "findings" {
 		return runFindings(ctx, args[1:], stdout, stderr)
 	}
+	if len(args) >= 1 && args[0] == "learn" {
+		return runLearn(ctx, args[1:], os.Stdin, stdout, stderr)
+	}
 	if len(args) >= 1 && args[0] == "ui" {
 		return runUI(ctx, args[1:], stdout, stderr)
 	}
@@ -321,6 +324,7 @@ var yuCommandGroups = []struct {
 		{"status", "Setup, key, spending and last review", writeStatusUsage},
 		{"state", "Tracked findings by state", writeStateUsage},
 		{"findings", "List, ignore and reopen tracked findings", writeFindingsUsage},
+		{"learn", "Notes on how you want reviews done", writeLearnUsage},
 		{"ui", "The local web UI in your browser", writeUIUsage},
 		{"update", "Install a newer verified build", writeUpdateUsage},
 		{"usage", "Spending against each API key's limit", writeUsageUsage},

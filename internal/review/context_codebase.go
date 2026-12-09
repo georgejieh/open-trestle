@@ -332,6 +332,7 @@ func (p ContextPacket) CodebaseFieldRoom() int {
 	fields := appendContextFieldReferences(nil, &sources, &omissions, &memory, contextMemoryWireValues(p.additionalRetrievals))
 	fields = appendStatedIntentFieldReferences(fields, p.statedIntent.wire())
 	fields = appendPathInstructionFieldReferences(fields, p.pathInstructions.wire())
+	fields = appendLearningFieldReferences(fields, p.learnings.wire())
 	fields = appendCheckRunsFieldReferences(fields, p.checkRuns.wire())
 	return maximumSanitizedFields - len(fields) - maxVerificationCandidateFields
 }

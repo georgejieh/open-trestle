@@ -68,7 +68,7 @@ func TestContextSpecialistEncodesVersionEightAndRoundTrips(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fields := modelContractFields(t, baseRequest.Payload()); string(fields["schema_version"]) != "15" || fields["specialist"] != nil || !base.Specialist().IsZero() {
+	if fields := modelContractFields(t, baseRequest.Payload()); string(fields["schema_version"]) != "16" || fields["specialist"] != nil || !base.Specialist().IsZero() {
 		t.Fatal("packet without a specialist changed version or gained a specialist block")
 	}
 	if packet.Identity() == base.Identity() || packet.Specialist().ProfileID() != "bug_hunter" {
@@ -84,7 +84,7 @@ func TestContextSpecialistEncodesVersionEightAndRoundTrips(t *testing.T) {
 	}
 	fields := modelContractFields(t, payload)
 	var specialist contextSpecialistWire
-	if string(fields["schema_version"]) != "15" || json.Unmarshal(fields["specialist"], &specialist) != nil {
+	if string(fields["schema_version"]) != "16" || json.Unmarshal(fields["specialist"], &specialist) != nil {
 		t.Fatal("specialist packet is not schema version 10 with a specialist block")
 	}
 	if specialist.ProfileID != "bug_hunter" || specialist.ProfileIdentity != packet.Specialist().ProfileIdentity() || specialist.CatalogIdentity != packet.Specialist().CatalogIdentity() {

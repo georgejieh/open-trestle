@@ -58,6 +58,9 @@ const (
 	// path_instructions entry (generation version 15, verification version
 	// 16).
 	FieldRolePathInstructionText FieldRole = "path_instruction_text"
+	// FieldRoleLearningText is the text of one item of a learnings object
+	// (generation version 16).
+	FieldRoleLearningText FieldRole = "learning_text"
 )
 
 func (role FieldRole) valid() bool {
@@ -65,7 +68,7 @@ func (role FieldRole) valid() bool {
 	case FieldRoleSourcePath, FieldRoleSourceContent, FieldRoleSourceOmissionPath,
 		FieldRoleMemoryPath, FieldRoleMemorySymbol, FieldRoleMemoryText,
 		FieldRoleCandidateTitle, FieldRoleCandidateClaim, FieldRoleCandidatePath,
-		FieldRoleStatedIntentText, FieldRoleCheckRunText, FieldRoleDiscussionText, FieldRoleCodebaseText, FieldRolePathInstructionText:
+		FieldRoleStatedIntentText, FieldRoleCheckRunText, FieldRoleDiscussionText, FieldRoleCodebaseText, FieldRolePathInstructionText, FieldRoleLearningText:
 		return true
 	default:
 		return false

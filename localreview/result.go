@@ -688,8 +688,8 @@ func (s *Session) readResult(ctx context.Context, p runtimecatalog.PreparedRevie
 			}
 			w.AgentConfigurationSources, w.InstructionLikeSources = agentConfiguration, instructionLike
 			// The walkthrough shows the stated intent, pattern hygiene, manifest,
-			// check runs and path instructions the generation context actually
-			// carried, read from its exact bytes.
+			// check runs, path instructions and learnings the generation context
+			// actually carried, read from its exact bytes.
 			if walk.intent, err = review.ContextStatedIntent(contextArtifact.Payload()); err != nil {
 				return Result{}, ErrInvalidResult
 			}
@@ -703,6 +703,9 @@ func (s *Session) readResult(ctx context.Context, p runtimecatalog.PreparedRevie
 				return Result{}, ErrInvalidResult
 			}
 			if walk.pathInstructions, walk.pathInstructionsNotListed, err = review.ContextPathInstructionCounts(contextArtifact.Payload()); err != nil {
+				return Result{}, ErrInvalidResult
+			}
+			if walk.learnings, walk.learningsNotListed, err = review.ContextLearningIDs(contextArtifact.Payload()); err != nil {
 				return Result{}, ErrInvalidResult
 			}
 			// Only a direct run knows its sources' stages, so only a direct run
