@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/georgejieh/da-yu/internal/learning"
 	"github.com/georgejieh/da-yu/internal/review"
 )
 
@@ -44,6 +45,10 @@ type WalkthroughContext struct {
 	// matching ones left out to fit their bound.
 	PathInstructions          int `json:"path_instructions,omitempty"`
 	PathInstructionsNotListed int `json:"path_instructions_not_listed,omitempty"`
+	// Learnings are the IDs of the learnings the finder's context carried,
+	// and LearningsNotListed counts the applying ones left out.
+	Learnings          []string `json:"learnings,omitempty"`
+	LearningsNotListed int      `json:"learnings_not_listed,omitempty"`
 }
 
 // WalkthroughCodebase is what a run's codebase facts carried. Included is
@@ -123,6 +128,7 @@ func (w *WalkthroughContext) clone() *WalkthroughContext {
 	value.Included = slices.Clone(w.Included)
 	value.Omitted = slices.Clone(w.Omitted)
 	value.Checks = slices.Clone(w.Checks)
+	value.Learnings = slices.Clone(w.Learnings)
 	if w.Codebase != nil {
 		codebase := *w.Codebase
 		codebase.OmittedFor = slices.Clone(w.Codebase.OmittedFor)
@@ -156,8 +162,14 @@ func (w *WalkthroughContext) valid() bool {
 		return true
 	}
 	if w.Included == nil || w.Omitted == nil || w.Checks == nil || len(w.Included) > 64 || len(w.Omitted) > 64 || len(w.Checks) > len(review.RepositoryCheckClasses) || !w.Codebase.valid() ||
-		w.PathInstructions < 0 || w.PathInstructionsNotListed < 0 || w.PathInstructions+w.PathInstructionsNotListed > 16 {
+		w.PathInstructions < 0 || w.PathInstructionsNotListed < 0 || w.PathInstructions+w.PathInstructionsNotListed > 16 ||
+		w.LearningsNotListed < 0 || len(w.Learnings) > review.MaxContextLearnings || len(w.Learnings)+w.LearningsNotListed > review.MaxLearnings {
 		return false
+	}
+	for _, id := range w.Learnings {
+		if !learning.ValidID(id) {
+			return false
+		}
 	}
 	switch w.Index {
 	case review.ContextIndexUsed, review.ContextIndexSnapshot, review.ContextIndexUnavailable, review.ContextIndexOverBudget, review.ContextIndexFailed:
@@ -368,6 +380,16 @@ func contextText(w *WalkthroughContext) []string {
 		line := fmt.Sprintf("path instructions from %s: %d applied", ReviewConfigPath, w.PathInstructions)
 		if w.PathInstructionsNotListed > 0 {
 			line += fmt.Sprintf(", %d left out to fit their bound", w.PathInstructionsNotListed)
+		}
+		lines = append(lines, line)
+	}
+	if len(w.Learnings) > 0 || w.LearningsNotListed > 0 {
+		line := fmt.Sprintf("learnings applied: %d", len(w.Learnings))
+		if len(w.Learnings) > 0 {
+			line += " (" + strings.Join(w.Learnings, ", ") + ")"
+		}
+		if w.LearningsNotListed > 0 {
+			line += fmt.Sprintf(", %d left out to fit their bound", w.LearningsNotListed)
 		}
 		lines = append(lines, line)
 	}

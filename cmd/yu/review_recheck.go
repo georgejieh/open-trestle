@@ -72,7 +72,7 @@ func newRecheckRunner(execution context.Context, options localModelReviewOptions
 		}
 		// Only a review run reads the repository's checks, and the recheck is
 		// one request: an answer that cannot be used is not asked for again.
-		sessionOptions.CheckRuns, sessionOptions.ModelCheckFrameworks, sessionOptions.AnswerRetry = nil, nil, nil
+		sessionOptions.CheckRuns, sessionOptions.ModelCheckFrameworks, sessionOptions.AnswerRetry, sessionOptions.Learnings = nil, nil, nil, nil
 		session, closeSession, scope, prepared, status := prepareMemberSession(execution, options, inputs, sessionOptions, closeScan, func(o localreview.SessionOptions) (*localreview.Session, error) {
 			return localreview.NewRecheckSession(o, findings, finders)
 		})

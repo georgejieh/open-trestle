@@ -91,7 +91,7 @@ func newVerificationRequestContext(
 	// the path_instructions, a stated_intent, the check_runs and the codebase
 	// facts; pattern_hygiene,
 	// context_manifest and repository_checks are finder evidence and are not
-	// forwarded.
+	// forwarded, and the learnings are for the finder alone.
 	wire := verificationContextWire{
 		Contract: "da-yu/verification-context-packet", SchemaVersion: modelVerificationContextVersion, Codebase: generationWire.Codebase,
 		GenerationContextIdentity: generationContextIdentity, ReviewScopeIdentity: reviewScopeIdentity,

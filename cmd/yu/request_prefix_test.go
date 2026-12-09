@@ -68,7 +68,7 @@ func TestRequestsOfAReviewShareTheirPrefix(t *testing.T) {
 		_, captures = f.generation.snapshot()
 		payloads := [][]byte{}
 		for _, capture := range captures {
-			if !bytes.HasPrefix(capture.Payload, []byte(`{"contract":"da-yu/review-context-packet","schema_version":15,"codebase":{`)) {
+			if !bytes.HasPrefix(capture.Payload, []byte(`{"contract":"da-yu/review-context-packet","schema_version":16,"codebase":{`)) {
 				t.Fatalf("a finder request does not open with the codebase facts: %.160s", capture.Payload)
 			}
 			payloads = append(payloads, capture.Payload)

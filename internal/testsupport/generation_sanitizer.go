@@ -65,6 +65,11 @@ func cleanSanitizedRequest(raw provider.Request, scopeIdentity string, expected 
 			Paths []string `json:"paths"`
 			Text  string   `json:"text"`
 		} `json:"path_instructions"`
+		Learnings *struct {
+			Items []struct {
+				Text string `json:"text"`
+			} `json:"items"`
+		} `json:"learnings"`
 		CheckRuns *struct {
 			Runs []struct {
 				Name           string   `json:"name"`
@@ -160,6 +165,11 @@ func cleanSanitizedRequest(raw provider.Request, scopeIdentity string, expected 
 			appendField(review.FieldRolePathInstructionText, glob)
 		}
 		appendField(review.FieldRolePathInstructionText, instruction.Text)
+	}
+	if wire.Learnings != nil {
+		for _, item := range wire.Learnings.Items {
+			appendField(review.FieldRoleLearningText, item.Text)
+		}
 	}
 	if wire.CheckRuns != nil {
 		for _, run := range wire.CheckRuns.Runs {

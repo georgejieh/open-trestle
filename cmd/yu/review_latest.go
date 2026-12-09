@@ -904,6 +904,15 @@ func runLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, o
 		code = 2
 		return
 	}
+	learnings, unreadable := enabledLearnings(repository, w.checkout)
+	switch {
+	case unreadable != "":
+		w.say("  %s %s", w.wait, unreadable)
+	case parsed.investigation != "" && len(learnings) > 0:
+		w.say("  %s Your learnings are not sent: this setup's review runs as an investigation.", w.wait)
+	default:
+		ctx = withReviewLearnings(ctx, learnings)
+	}
 	w.say("  Running the review. This can take several minutes; press Ctrl-C to stop.")
 	// On a terminal a person reads the view, which starts with the verdict;
 	// --verbose and every other output keep the text document.

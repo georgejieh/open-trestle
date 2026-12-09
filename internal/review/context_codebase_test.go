@@ -81,7 +81,7 @@ func codebasePacket(t *testing.T, facts *CodebaseFacts) (ContextPacket, []byte) 
 func TestCodebaseOpensTheContextAndReachesTheVerifierUnchanged(t *testing.T) {
 	generation, payload := codebasePacket(t, codebaseFacts())
 	_, _, snapshot, _, _ := contextPacketFixture(t, "line ten\n")
-	if !bytes.HasPrefix(payload, []byte(`{"contract":"da-yu/review-context-packet","schema_version":15,"codebase":{"source":"repository_index","authority":"host_derived_facts","text_taint":"repository_controlled","base_commit_id":"`)) {
+	if !bytes.HasPrefix(payload, []byte(`{"contract":"da-yu/review-context-packet","schema_version":16,"codebase":{"source":"repository_index","authority":"host_derived_facts","text_taint":"repository_controlled","base_commit_id":"`)) {
 		t.Fatalf("the codebase object does not open the context: %.200s", payload)
 	}
 	if err := ValidateContextPacketRequest(payload, generation.Identity(), generation.ReviewScopeIdentity(), generation.MemoryScopeIdentity(), generation.MemoryIdentity(), snapshot, generation.EvidenceItems()); err != nil {

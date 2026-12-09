@@ -23,6 +23,7 @@ what is out of scope.
 - [Severity](severity.md): what critical, high, medium and low mean, who sets a finding's level and when Da Yu lowers it.
 - [Review config](config.md): `.da-yu/config.yaml`, the settings a repository commits for its reviews, and `yu config check`.
 - [Review state](review-state.md): the finding keys that later reviews keep, and `yu state`.
+- [Learnings](learnings.md): `yu learn` keeps notes on how you want reviews done, which later reviews give the finder.
 - [Brief for a coding agent](brief.md): `yu brief` prints a review's findings as Markdown to hand to a coding agent.
 - [Review skill for a coding agent](agent-skill.md): `yu agent install` teaches Claude Code, Cursor, Codex or Gemini CLI to run a review and act on its brief.
 - [Specialist profiles](agent-profiles.md): the nine packaged reviewers.

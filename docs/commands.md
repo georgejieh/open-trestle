@@ -305,6 +305,45 @@ finding on removed lines, a finding whose last review did not record its lines,
 or reopening a finding that is not ignored; `3` without a setup; and `4` with a
 setup that cannot be used.
 
+### `yu learn`
+
+```text
+yu learn add TEXT [--paths GLOB]...
+yu learn list
+yu learn edit ID [--text TEXT] [--paths GLOB]...
+yu learn disable ID | enable ID | remove ID
+yu learn export
+yu learn import FILE [--yes]
+```
+
+Keeps this repository's [learnings](learnings.md): notes on how you want it
+reviewed, which later reviews give the finder for the changed files they match.
+`add` keeps a new learning; repeat `--paths` for each glob, up to 16 of at
+most 256 bytes, and leave it out for a learning that applies to every file. `list` shows each learning's ID,
+state, globs, date and text. `edit` replaces the text, the globs or both.
+`disable` leaves a learning out of reviews until `enable`; `remove` deletes
+it. `export` prints the learnings as JSON. `import` shows each learning of a
+file that `export` wrote and asks before adding it; when there is something
+new to add and no terminal, it refuses unless you pass `--yes`. It skips a
+learning whose ID is kept already. The secret scanner masks each text before
+it is kept, so any command that stores text needs the scanner. The command
+reads and writes local files only and sends nothing.
+
+```text
+  L-1a2b3c4d  enabled   files matching internal/api/**  added 2026-12-08
+      Handlers return errors with a next step.
+  L-9f8e7d6c  disabled  every file  added 2026-12-08
+      Prefer table-driven tests.
+```
+
+It exits `0`; `1` when `learnings.json` cannot be read or written, the review
+state folder cannot be found, or text is to be stored and the secret scanner is
+not installed; `2` for a usage error, outside a Git checkout, with a setup for
+a different checkout, an ID no learning has, a 201st learning, a file `import`
+cannot read, or `import` with something new to add and neither a terminal nor
+`--yes`; `3` without a setup; and `4` with a setup that cannot be loaded or
+whose review command does not parse.
+
 ### `yu update`
 
 Installs a newer, verified build of the packaged Linux install. See

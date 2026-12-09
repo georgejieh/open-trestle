@@ -21,6 +21,7 @@ import (
 	"github.com/georgejieh/da-yu/internal/changecodec"
 	"github.com/georgejieh/da-yu/internal/evidence"
 	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/learning"
 	memorycore "github.com/georgejieh/da-yu/internal/memory"
 	"github.com/georgejieh/da-yu/internal/memorycodec"
 	"github.com/georgejieh/da-yu/internal/provider"
@@ -74,6 +75,8 @@ type Handler struct {
 	filters []string
 	// pathInstructions are bound by WithPathInstructions.
 	pathInstructions []review.PathInstruction
+	// learnings are bound by WithLearnings.
+	learnings []learning.Learning
 }
 
 func NewHandler(store artifact.Store, clock artifact.Clock, authorizer GenerationAuthorizer, sanitizer review.GenerationRequestSanitizer) (*Handler, error) {
@@ -149,6 +152,9 @@ func (h *Handler) deriveIdentity() string {
 	}
 	if h.pathInstructions != nil {
 		identity = bindPathInstructions(identity, h.pathInstructions)
+	}
+	if h.learnings != nil {
+		identity = bindLearnings(identity, h.learnings)
 	}
 	if h.focus != nil {
 		return h.focus.bindIdentity(identity)
@@ -270,7 +276,7 @@ func (h *Handler) Validate() error {
 }
 
 // contextAssemblyHandlerVersion versions the route-granting context handler.
-// It assembles version 15 generation contexts: the text fallback for non-Go
+// It assembles version 16 generation contexts: the text fallback for non-Go
 // changed text, repository instruction and agent rule files and project
 // intent documents from the base snapshot or a bound policy tree (used only
 // when the head is byte-identical) as repository_context sources,
@@ -278,11 +284,11 @@ func (h *Handler) Validate() error {
 // source is bound, index context and codebase facts from a bound
 // IndexContextSource fitted to a token budget with a context manifest, check
 // run outcomes when they are bound, path_filter omissions when path filters
-// are bound, and path_instructions when path instructions are bound. A plan
-// that recorded another identity is not executed by this handler, so a run
-// that straddles an upgrade fails closed instead of rebuilding different
-// packet bytes.
-const contextAssemblyHandlerVersion = 15
+// are bound, path_instructions when path instructions are bound, and
+// learnings when learnings are bound. A plan that recorded another identity
+// is not executed by this handler, so a run that straddles an upgrade fails
+// closed instead of rebuilding different packet bytes.
+const contextAssemblyHandlerVersion = 16
 
 // deriveHandlerIdentity omits the specialist, intent-source, index-source,
 // budget and check-runs fields when none is bound.
@@ -477,8 +483,9 @@ func (h *Handler) assemble(ctx context.Context, request controlplane.TaskExecuti
 type contextAssembly struct {
 	modelhandler.InvestigationAssembly
 	base, head sourceoutput.Snapshot
-	// sourceBytes counts what the packet's sources, path instructions, stated
-	// intent and codebase facts take of the source byte limit.
+	// sourceBytes counts what the packet's sources, path instructions,
+	// learnings, stated intent and codebase facts take of the source byte
+	// limit.
 	sourceBytes uint32
 }
 
@@ -489,9 +496,9 @@ const maximumBudgetFits = 3
 // assembleAt assembles the packet within the bound token budget. A packet
 // whose generation request is estimated over the budget's ceiling is
 // assembled again with a source byte limit lowered by the excess: index
-// context, then the codebase facts, then the stated intent, then the path
-// instructions give way before the selection leaves a changed source out
-// with reason packet_budget. A
+// context, then the codebase facts, then the stated intent, then the
+// learnings, then the path instructions give way before the selection leaves
+// a changed source out with reason packet_budget. A
 // packet whose excess is not less than its source text, or that is still
 // over after maximumBudgetFits, is returned as it is, and the route ceiling
 // check refuses it with the counts. An investigation keeps its
@@ -625,10 +632,14 @@ func (h *Handler) assembleWithin(ctx context.Context, request controlplane.TaskE
 		return contextAssembly{}, provider.Request{}, nil, loadFailure
 	}
 	defer clearContents(contents)
-	// The files the review admits as changed code choose the agent rule files
-	// and path instructions that apply.
+	// The files the review admits as changed code choose the agent rule files,
+	// path instructions and learnings that apply.
 	reviewed := h.reviewedPaths(memoryScope, contents, reviewItems, reviewRemoved)
 	pathInstructions, err := review.SelectPathInstructions(h.pathInstructions, reviewed)
+	if err != nil {
+		return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureInvalidInput
+	}
+	learnings, err := h.contextLearnings(reviewed)
 	if err != nil {
 		return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureInvalidInput
 	}
@@ -831,10 +842,11 @@ func (h *Handler) assembleWithin(ctx context.Context, request controlplane.TaskE
 			}
 		}
 	}
-	// The path instructions, then the stated intent, fill the source budget
-	// the selected sources left, so changed code keeps priority; what does
-	// not fit is counted or marked as cut.
+	// The path instructions, then the learnings, then the stated intent, fill
+	// the source budget the selected sources left, so changed code keeps
+	// priority; what does not fit is counted or marked as cut.
 	pathInstructions = pathInstructions.Fit(int(limits.MaxSourceBytes()) - int(selection.SelectedBytes()))
+	learnings = learnings.Fit(int(limits.MaxSourceBytes()) - int(selection.SelectedBytes()) - pathInstructions.Bytes())
 	var intent review.StatedIntent
 	if !nilInterface(h.intent) {
 		stated, err := h.intent.StatedIntent(ctx, change.Repository(), change.BaseRevision(), change.HeadRevision())
@@ -844,7 +856,7 @@ func (h *Handler) assembleWithin(ctx context.Context, request controlplane.TaskE
 			}
 			return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureInvalidInput
 		}
-		intent = stated.Fit(int(limits.MaxSourceBytes()) - int(selection.SelectedBytes()) - pathInstructions.Bytes())
+		intent = stated.Fit(int(limits.MaxSourceBytes()) - int(selection.SelectedBytes()) - pathInstructions.Bytes() - learnings.Bytes())
 	}
 	// Index context fills what is left, in its fixed priority order.
 	// Without a usable repository index, the plan comes from the snapshots
@@ -876,12 +888,12 @@ func (h *Handler) assembleWithin(ctx context.Context, request controlplane.TaskE
 	// An investigation gets none.
 	var codebase review.ContextCodebase
 	if h.pipeline == nil {
-		left := int(limits.MaxSourceBytes()) - int(selection.SelectedBytes()) - pathInstructions.Bytes() - intent.TextBytes()
+		left := int(limits.MaxSourceBytes()) - int(selection.SelectedBytes()) - pathInstructions.Bytes() - learnings.Bytes() - intent.TextBytes()
 		codebase = review.NewContextCodebase(h.filteredCodebase(plan.Codebase), min(budget.CodebaseBytes(), left))
 	}
 	var fit indexContextFit
 	{
-		free := int(limits.MaxSourceBytes()) - int(selection.SelectedBytes()) - pathInstructions.Bytes() - intent.TextBytes() - codebase.Bytes()
+		free := int(limits.MaxSourceBytes()) - int(selection.SelectedBytes()) - pathInstructions.Bytes() - learnings.Bytes() - intent.TextBytes() - codebase.Bytes()
 		fit, planFailure = fitIndexContext(plan, contents, memoryScope, selection.SelectedSources(), free, review.MaxSelectedContextSources-selection.SelectedCount(), maximumContextCandidates-len(candidates))
 		if planFailure == 0 {
 			planFailure = h.markNotReviewed(fit.sources)
@@ -954,10 +966,16 @@ func (h *Handler) assembleWithin(ctx context.Context, request controlplane.TaskE
 			return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureInvalidInput
 		}
 	}
-	// The path instructions, then the codebase facts, yield to every other
-	// field the secret scan reads, here and in the verification request.
+	// The path instructions, then the learnings, then the codebase facts,
+	// yield to every other field the secret scan reads, here and in the
+	// verification request.
 	if pathInstructions = pathInstructions.FitFields(packet.CodebaseFieldRoom()); !pathInstructions.IsZero() {
 		if packet, err = packet.WithPathInstructions(pathInstructions); err != nil {
+			return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureInvalidInput
+		}
+	}
+	if learnings = learnings.FitFields(packet.CodebaseFieldRoom()); !learnings.IsZero() {
+		if packet, err = packet.WithLearnings(learnings); err != nil {
 			return contextAssembly{}, provider.Request{}, nil, controlplane.RunFailureInvalidInput
 		}
 	}
@@ -999,7 +1017,7 @@ func (h *Handler) assembleWithin(ctx context.Context, request controlplane.TaskE
 		OmittedSources:         fit.omittedSources, OmittedSourcesNotListed: fit.omittedNotListed,
 		AnalysisArtifact: analysisArtifact, MemoryArtifact: memoryArtifact, ChangeArtifact: changeArtifact,
 		BaseSnapshotArtifact: baseArtifact, HeadSnapshotArtifact: headArtifact,
-	}, base: base, head: head, sourceBytes: selection.SelectedBytes() + uint32(pathInstructions.Bytes()) + uint32(intent.TextBytes()) + uint32(codebase.Bytes())}, providerRequest, nil, 0
+	}, base: base, head: head, sourceBytes: selection.SelectedBytes() + uint32(pathInstructions.Bytes()) + uint32(learnings.Bytes()) + uint32(intent.TextBytes()) + uint32(codebase.Bytes())}, providerRequest, nil, 0
 }
 
 func (h *Handler) loadHead(ctx context.Context, scope audit.ReviewScope, head sourceoutput.Snapshot, at, expires time.Time) (map[string][]byte, evidence.RepositoryManifest, time.Time, controlplane.RunFailure) {

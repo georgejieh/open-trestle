@@ -116,6 +116,27 @@ func TestContextTextCountsThePathInstructions(t *testing.T) {
 	}
 }
 
+func TestContextTextNamesTheLearnings(t *testing.T) {
+	w := contextWalkthrough(contextFixtureManifest())
+	w.Learnings = []string{"L-1a2b3c4d", "L-9f8e7d6c"}
+	if lines := contextText(w); !w.valid() || len(lines) != 3 || lines[1] != "learnings applied: 2 (L-1a2b3c4d, L-9f8e7d6c)" {
+		t.Fatalf("lines = %q", lines)
+	}
+	w.LearningsNotListed = 1
+	if lines := contextText(w); len(lines) != 3 || lines[1] != "learnings applied: 2 (L-1a2b3c4d, L-9f8e7d6c), 1 left out to fit their bound" {
+		t.Fatalf("lines = %q", lines)
+	}
+	if cloned := w.clone(); &cloned.Learnings[0] == &w.Learnings[0] {
+		t.Fatal("the clone shares the learnings")
+	}
+	for _, bad := range [][]string{{"L-1"}, {"F-0123456789ab"}} {
+		w.Learnings = bad
+		if w.valid() {
+			t.Fatalf("%q is valid", bad)
+		}
+	}
+}
+
 func TestContextTextWordsTheCodebaseFacts(t *testing.T) {
 	manifest := contextFixtureManifest()
 	manifest.Codebase = &review.ContextCodebaseAccount{Included: true, Modules: 4, ModulesOmitted: 3, Files: 2, Boundaries: 1, BoundariesOmitted: 2, ByteBudget: true, EvidenceCap: true}

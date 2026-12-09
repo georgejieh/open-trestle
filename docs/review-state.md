@@ -35,7 +35,8 @@ Tracked findings: 3 open, 1 ignored, 1 gone, 2 not reported, 0 no longer found (
 The folder is private (`0700`) and holds `findings.json` (`0600`),
 `branches.json` (`0600`, see [reviewing the commits since your last
 review](#reviewing-the-commits-since-your-last-review)) and `.lock`, which lets
-one review update the files at a time. For each finding the file
+one review update the files at a time. It also holds `learnings.json` (`0600`)
+once you keep a [learning](learnings.md). For each finding the file
 keeps its key, state, severity (`critical`, `high`, `medium` or `low`; a file
 written before critical existed can also hold `hint`), category, title, claim,
 path, lines, the
