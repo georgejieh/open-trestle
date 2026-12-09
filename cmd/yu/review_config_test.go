@@ -84,7 +84,7 @@ func TestReviewStopsOnAnInvalidConfig(t *testing.T) {
 	if code != 4 || !strings.Contains(stdout, "review config: ignored (--ignore-config); the review used the defaults\n") || !initHas(stderr, "--ignore-config: the review uses the defaults") {
 		t.Fatalf("--ignore-config: exit=%d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
-	code, stdout, _ = runReviewCommand(t, checkout, "--no-checks", "--ignore-config", "--format", "json")
+	code, stdout, _ = runReviewCommand(t, checkout, "--branch", "--no-checks", "--ignore-config", "--format", "json")
 	var result struct {
 		ReviewConfig map[string]any `json:"review_config"`
 	}
@@ -127,7 +127,7 @@ func TestReviewConfigStrictnessIsTheDefaultLevel(t *testing.T) {
 	if records := readReviewHistory(dir); len(records) != 1 || records[0].Review.Strictness != "serious" {
 		t.Fatalf("history %+v", records)
 	}
-	code, stdout, _ = runReviewCommand(t, checkout, "--no-checks", "--strictness", "standard")
+	code, stdout, _ = runReviewCommand(t, checkout, "--branch", "--no-checks", "--strictness", "standard")
 	if code != 3 || strings.Contains(stdout, hidden) || !strings.Contains(stdout, "Zero-valued caller now panics") {
 		t.Fatalf("--strictness standard: exit=%d\n%s", code, stdout)
 	}

@@ -84,10 +84,17 @@ const withoutDetailHeading = "\n## Listed without detail (size limit)\n"
 // Render writes review as a brief.
 func Render(ctx context.Context, review reviewapp.Review, options Options) []byte {
 	var out bytes.Buffer
+	carried := carriedSection(review)
 	if len(review.Findings) == 0 {
-		out.WriteString("# Da Yu review: no findings to address\n")
+		title := "no findings to address"
+		if carried != "" {
+			title = "no new findings; findings carried from your last review to address"
+		}
+		out.WriteString("# Da Yu review: " + title + "\n")
 		out.WriteString(commitLine(review, options.Repository))
 		out.WriteString(regressionSection(review.Regressions))
+		out.WriteString(carried)
+		out.WriteString(recheckNote(review))
 		out.WriteString(ignoredNote(options.Ignored))
 		return out.Bytes()
 	}
@@ -108,7 +115,7 @@ func Render(ctx context.Context, review reviewapp.Review, options Options) []byt
 		}
 		tail = fmt.Sprintf("\n%d more finding%s %s not listed; `yu brief --all` lists every finding.\n", hidden, plural(hidden), verb)
 	}
-	tail += ignoredNote(options.Ignored)
+	tail += carried + recheckNote(review) + ignoredNote(options.Ignored)
 	summaries := make([]string, len(listed))
 	after := make([]int, len(listed)+1)
 	for index := len(listed) - 1; index >= 0; index-- {
@@ -150,6 +157,83 @@ func ignoredNote(count int) string {
 		return "\n1 finding you ignored is left out; `yu findings` lists it.\n"
 	}
 	return fmt.Sprintf("\n%d findings you ignored are left out; `yu findings` lists them.\n", count)
+}
+
+// recheckNote is the review's recheck line and how many carried findings the
+// checker no longer found the brief leaves out, or is empty.
+func recheckNote(review reviewapp.Review) string {
+	var lines []string
+	if line := inline(review.Recheck, 300); line != "" {
+		lines = append(lines, line)
+	}
+	count := 0
+	for _, value := range review.Carried {
+		if value.State == localreview.CarriedNoLongerFound {
+			count++
+		}
+	}
+	switch {
+	case count == 1:
+		lines = append(lines, "1 earlier finding the checker no longer found is left out; `yu findings` lists it.")
+	case count > 1:
+		lines = append(lines, fmt.Sprintf("%d earlier findings the checker no longer found are left out; `yu findings` lists them.", count))
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	return "\n" + strings.Join(lines, "\n") + "\n"
+}
+
+// maxCarriedListed bounds the carried findings a brief lists; the rest are
+// counted.
+const maxCarriedListed = 50
+
+// carriedSection lists the findings carried from your last review of the
+// branch that still count, those still open since it and then those not
+// rechecked, each on one line with its key, or is empty. Ignored ones are
+// left out, as the review's own are, and so are those no longer found (see
+// recheckNote).
+func carriedSection(review reviewapp.Review) string {
+	var open, notRechecked []string
+	for _, value := range review.Carried {
+		line := "- " + capitalized(inline(value.Severity, 20))
+		if category := inline(value.Category, 60); category != "" {
+			line += ", " + category
+		}
+		line += ": " + inline(value.Title, maxTitleRunes) + " (" + inline(value.Key, 20) + "), " + codeSpan(value.Path) + fmt.Sprintf(" lines %d-%d", value.StartLine, value.EndLine)
+		if value.PreExisting {
+			line += "; pre-existing, it never blocks CI"
+		}
+		switch value.State {
+		case localreview.CarriedOpen:
+			open = append(open, line+"\n")
+		case localreview.CarriedNotRechecked:
+			notRechecked = append(notRechecked, line+"\n")
+		}
+	}
+	var section strings.Builder
+	listed := 0
+	for _, part := range []struct {
+		heading string
+		lines   []string
+	}{
+		{"\n## Still open since " + short(review.Since) + "\n" + localreview.CarriedOpenNote + "\n", open},
+		{"\n## Not rechecked\n" + localreview.CarriedNotRecheckedNote + "\n", notRechecked},
+	} {
+		room := min(len(part.lines), maxCarriedListed-listed)
+		if room <= 0 {
+			continue
+		}
+		section.WriteString(part.heading)
+		for _, line := range part.lines[:room] {
+			section.WriteString(line)
+		}
+		listed += room
+	}
+	if more := len(open) + len(notRechecked) - listed + review.CarriedNotListed; more > 0 {
+		fmt.Fprintf(&section, "\n%d more carried finding%s not listed; `yu findings` lists them.\n", more, plural(more))
+	}
+	return section.String()
 }
 
 // regressionSection lists the tests that passed on the base commit and fail on

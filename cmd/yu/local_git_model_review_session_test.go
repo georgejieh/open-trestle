@@ -375,7 +375,7 @@ func TestLocalModelSessionCapacityAndTimingRemainBounded(t *testing.T) {
 }
 
 func TestLocalModelSessionCannotReceiveForgeOrCustomHandlerCapabilities(t *testing.T) {
-	allowed := map[string]bool{"TenantID": true, "RepositoryID": true, "Repository": true, "ObjectsRoot": true, "OverlayObjectsRoot": true, "UncommittedHead": true, "ObjectStoreProfile": true, "ObjectAlgorithm": true, "Inventory": true, "Policy": true, "Egress": true, "Credentials": true, "Clock": true, "Timeout": true, "ArtifactCapacity": true, "RenewalInterval": true, "Retention": true, "RetainedMemoryInput": true, "GenerationSanitizer": true, "VerificationSanitizer": true, "ModelHTTPClient": true, "ModelHTTPClientIdentity": true, "IndexContext": true, "Scanner": true, "CheckRuns": true, "AnswerRetry": true, "Progress": true, "ReviewerNote": true, "Tokens": true, "BudgetTokens": true, "ModelCheckFrameworks": true, "PolicyTree": true, "PathFilters": true, "PathInstructions": true, "Learnings": true}
+	allowed := map[string]bool{"TenantID": true, "RepositoryID": true, "Repository": true, "ObjectsRoot": true, "OverlayObjectsRoot": true, "UncommittedHead": true, "ObjectStoreProfile": true, "ObjectAlgorithm": true, "Inventory": true, "Policy": true, "Egress": true, "Credentials": true, "Clock": true, "Timeout": true, "ArtifactCapacity": true, "RenewalInterval": true, "Retention": true, "RetainedMemoryInput": true, "GenerationSanitizer": true, "VerificationSanitizer": true, "ModelHTTPClient": true, "ModelHTTPClientIdentity": true, "IndexContext": true, "Scanner": true, "CheckRuns": true, "AnswerRetry": true, "Progress": true, "ReviewerNote": true, "Tokens": true, "BudgetTokens": true, "ModelCheckFrameworks": true, "PolicyTree": true, "PathFilters": true, "PathInstructions": true, "Learnings": true, "NoPreExisting": true}
 	options := reflect.TypeOf(localreview.SessionOptions{})
 	// The policy-approved transport is a plain identity-bound HTTP client, not a handler.
 	if field, ok := options.FieldByName("ModelHTTPClient"); !ok || field.Type != reflect.TypeOf((*http.Client)(nil)) {
@@ -443,6 +443,10 @@ func TestLocalModelSessionCannotReceiveForgeOrCustomHandlerCapabilities(t *testi
 	// state.
 	if learnings, ok := options.FieldByName("Learnings"); !ok || learnings.Type != reflect.TypeOf([]learning.Learning(nil)) {
 		t.Fatal("learnings option must remain a list of learnings")
+	}
+	// No pre-existing only changes how findings are classified.
+	if field, ok := options.FieldByName("NoPreExisting"); !ok || field.Type != reflect.TypeOf(false) {
+		t.Fatal("no pre-existing option must remain a switch")
 	}
 	// The overlay is a folder of loose objects that only the object store
 	// reads, and the uncommitted head only names the commit built from them.

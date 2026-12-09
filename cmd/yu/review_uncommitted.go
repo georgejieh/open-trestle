@@ -386,8 +386,11 @@ func (g *uncommittedGit) checkLimits() (int, string) {
 	return 0, ""
 }
 
-// copyIndex copies the repository's index to path, or reports that the
-// repository has none.
+// copyIndex copies the repository's index to path with its modification
+// time, or reports that the repository has none. Git compares a file's
+// content when the file changed no earlier than the index was written, so a
+// later time on the copy would let an edit of the same size made in that
+// second pass as unchanged.
 func copyIndex(index, path string) (bool, error) {
 	source, err := os.Open(index)
 	if errors.Is(err, os.ErrNotExist) {
@@ -397,12 +400,19 @@ func copyIndex(index, path string) (bool, error) {
 		return false, err
 	}
 	defer source.Close()
+	info, err := source.Stat()
+	if err != nil {
+		return false, err
+	}
 	target, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		return false, err
 	}
 	_, err = io.Copy(target, source)
-	return true, errors.Join(err, target.Close())
+	if err = errors.Join(err, target.Close()); err != nil {
+		return true, err
+	}
+	return true, os.Chtimes(path, info.ModTime(), info.ModTime())
 }
 
 // uncommittedSelection builds the change of a review of uncommitted changes

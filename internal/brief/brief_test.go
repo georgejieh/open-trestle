@@ -409,3 +409,50 @@ func TestRenderShowsTheSeverityNote(t *testing.T) {
 		t.Fatalf("the brief of a finding at the checker's level:\n%s", got)
 	}
 }
+
+// A brief lists the findings carried from your last review that still
+// count, with their keys, and leaves out the ones you ignored.
+func TestRenderListsTheCarriedFindings(t *testing.T) {
+	review := testReview()
+	carried := reviewapp.CarriedFinding{Key: "F-00000000000a", Severity: "high", Category: "correctness", Title: "Division by zero", Path: "calc.go", StartLine: 3, EndLine: 4, State: "open"}
+	changed, ignored := carried, carried
+	changed.Key, changed.State = "F-00000000000b", "not_rechecked"
+	ignored.Key, ignored.State = "F-00000000000c", "ignored"
+	review.Since, review.Carried = testBase, []reviewapp.CarriedFinding{carried, changed, ignored}
+	got := string(Render(t.Context(), review, testOptions()))
+	for _, want := range []string{
+		"# Da Yu review: no new findings; findings carried from your last review to address\n",
+		"\n## Still open since 8f39c8f\n",
+		"- High, correctness: Division by zero (F-00000000000a), `calc.go` lines 3-4\n",
+		"\n## Not rechecked\n",
+		"(F-00000000000b)",
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("the brief lacks %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "F-00000000000c") {
+		t.Fatalf("the brief lists an ignored carried finding:\n%s", got)
+	}
+}
+
+// A brief leaves out the carried findings the checker no longer found, says
+// how many it left out with the recheck line, and has nothing to address when
+// those are all.
+func TestRenderLeavesOutFindingsNoLongerFound(t *testing.T) {
+	review := testReview()
+	gone := reviewapp.CarriedFinding{Key: "F-00000000000d", Severity: "high", Category: "correctness", Title: "Division by zero", Path: "calc.go", StartLine: 3, EndLine: 4, State: "no_longer_found"}
+	review.Since, review.Carried, review.Recheck = testBase, []reviewapp.CarriedFinding{gone}, "Rechecked 1 earlier finding: 1 no longer found."
+	got := string(Render(t.Context(), review, testOptions()))
+	for _, want := range []string{
+		"# Da Yu review: no findings to address\n",
+		"\nRechecked 1 earlier finding: 1 no longer found.\n1 earlier finding the checker no longer found is left out; `yu findings` lists it.\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("the brief lacks %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "F-00000000000d") || strings.Contains(got, "## Not rechecked") {
+		t.Fatalf("the brief lists a finding no longer found:\n%s", got)
+	}
+}

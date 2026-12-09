@@ -38,7 +38,14 @@ import {
   VerdictBanner,
 } from "./parts";
 import { chatOf, type Talk } from "./turns";
-import type { Discussion, Finding, Home, Review, Turn } from "./types";
+import type {
+  CarriedFinding,
+  Discussion,
+  Finding,
+  Home,
+  Review,
+  Turn,
+} from "./types";
 
 // context is how many lines show around a finding's lines.
 const context = 3;
@@ -100,6 +107,45 @@ export function typing(target: EventTarget | null): boolean {
     (target.isContentEditable ||
       target.matches("input:not([type='checkbox']), textarea, select"))
   );
+}
+
+// CarriedSection is one list of the findings carried from your last review
+// of the branch.
+interface CarriedSection {
+  id: string;
+  title: string;
+  note: string;
+  findings: CarriedFinding[];
+}
+
+// carriedSections are the findings carried from your last review of the
+// branch: those still open since it, those not rechecked and those no longer
+// found.
+function carriedSections(review: Review): CarriedSection[] {
+  const carried = review.carried ?? [];
+  const sections: CarriedSection[] = [
+    {
+      id: "carried-open",
+      title: `Still open since ${shortCommit(review.since ?? "")}`,
+      note: "Carried from your last review of the branch; they count as if found now.",
+      findings: carried.filter(
+        (item) => item.state === "open" || item.state === "ignored",
+      ),
+    },
+    {
+      id: "carried-not-rechecked",
+      title: "Not rechecked",
+      note: "The commits since changed or deleted their lines and the checker did not confirm or rule them out, so they count as if found now; yu review --branch checks them again.",
+      findings: carried.filter((item) => item.state === "not_rechecked"),
+    },
+    {
+      id: "carried-no-longer-found",
+      title: "No longer found",
+      note: "The commits since changed or deleted their lines and the checker did not find them when it looked again, so they do not count. That is not proof they are fixed.",
+      findings: carried.filter((item) => item.state === "no_longer_found"),
+    },
+  ];
+  return sections.filter((section) => section.findings.length > 0);
 }
 
 function narrow(query = drillQuery): boolean {
@@ -460,6 +506,50 @@ export function Findings({
           {plural(review.omitted ?? 0, "source item was", "source items were")}{" "}
           left out of the review.
         </p>
+      )}
+      {carriedSections(review).map((section) => (
+        <section
+          key={section.id}
+          className="list-section"
+          aria-labelledby={`${section.id}-title`}
+        >
+          <h2
+            id={`${section.id}-title`}
+            className="label muted"
+            data-align="findings"
+          >
+            {section.title}
+          </h2>
+          <p className="caption muted">{section.note}</p>
+          <ul>
+            {section.findings.map((item) => (
+              <li key={item.key} className="caption">
+                {severityName(item.severity)}: {item.title}{" "}
+                <span className="mono-small">
+                  {item.path}:{item.start_line}-{item.end_line}
+                </span>{" "}
+                <span className="muted">
+                  {item.key}
+                  {item.state === "ignored" && " · ignored by you"}
+                  {item.pre_existing && " · pre-existing"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      {(review.carried_not_listed ?? 0) > 0 && (
+        <p className="caption muted list-section">
+          {plural(
+            review.carried_not_listed ?? 0,
+            "more carried finding is",
+            "more carried findings are",
+          )}{" "}
+          not listed; yu findings lists them.
+        </p>
+      )}
+      {review.recheck && (
+        <p className="caption muted list-section">{review.recheck}</p>
       )}
       {(excluded.length > 0 || (review.excluded_not_listed ?? 0) > 0) && (
         <section className="list-section" aria-labelledby="excluded-title">

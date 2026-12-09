@@ -331,9 +331,12 @@ type modelReviewObserver func(modelReviewOutcome) findingMarks
 // findingMarks are what the review state says of a review's findings, by
 // identity: keys is each tracked finding key, ignored the reason of each
 // finding that matches a finding you ignored, and resembles the key of the
-// ignored finding each reported finding resembles. Any may be nil.
+// ignored finding each reported finding resembles. incremental is what a
+// review since your last review of the branch carried from it. Any may be
+// nil.
 type findingMarks struct {
 	keys, ignored, resembles map[string]string
+	incremental              *localreview.Incremental
 }
 
 // modelReviewOutcome is what a finished review tells an in-process caller,
@@ -353,16 +356,20 @@ type modelReviewOutcome struct {
 	// unfinished names each reviewer of a set that ran but did not finish,
 	// with its failure.
 	unfinished []string
+	// recheck sends the recheck of a review since your last review of the
+	// branch (see review_recheck.go); nil for any other review.
+	recheck recheckRunner
 }
 
 // advisoryOutcomeNote follows the finished-review line of an advisory review.
 const advisoryOutcomeNote = " None of them blocks CI: each is low severity or on lines the change did not touch."
 
 // observeModelResult reports a single run's result, made with the routes of
-// inventory, to observe, when set, and returns the result with the findings
-// observe ignored marked, and its render options with the keys observe
-// returned. The outcome's view follows the marked result.
-func observeModelResult(observe modelReviewObserver, result localreview.Result, inventory runtimeconfig.RouteInventory, render localreview.RenderOptions) (localreview.Result, localreview.RenderOptions) {
+// inventory and with recheck, to observe, when set, and returns the result
+// with the findings observe ignored marked and the findings it carried added,
+// and its render options with the keys observe returned. The outcome's view
+// follows the marked result.
+func observeModelResult(observe modelReviewObserver, result localreview.Result, inventory runtimeconfig.RouteInventory, recheck recheckRunner, render localreview.RenderOptions) (localreview.Result, localreview.RenderOptions) {
 	if observe == nil {
 		return result, render
 	}
@@ -370,16 +377,16 @@ func observeModelResult(observe modelReviewObserver, result localreview.Result, 
 	if err != nil {
 		return result, render
 	}
-	outcome := modelReviewOutcome{status: report.Status, findings: len(report.Findings), advisory: report.Status == "findings" && report.CIDisposition == "inconclusive", view: singleReviewView(report)}
+	outcome := modelReviewOutcome{status: report.Status, findings: len(report.Findings), advisory: report.Status == "findings" && report.CIDisposition == "inconclusive", view: singleReviewView(report), recheck: recheck}
 	outcome.view.routes = inventoryRoutes(inventory)
 	if report.CheckRegressions != nil {
 		outcome.regressions = report.CheckRegressions.Count
 	}
 	marks := observe(outcome)
 	render.Keys, render.Resembles = marks.keys, marks.resembles
-	result = localreview.WithIgnoredFindings(result, marks.keys, marks.ignored)
+	result = localreview.WithCarriedFindings(localreview.WithIgnoredFindings(result, marks.keys, marks.ignored), marks.incremental)
 	if report, err := result.Report(); err == nil {
-		outcome.view.ci, outcome.view.ignored = report.CIDisposition, report.IgnoredReasons()
+		outcome.view.ci, outcome.view.ignored, outcome.view.incremental = report.CIDisposition, report.IgnoredReasons(), report.Incremental
 	}
 	return result, render
 }
@@ -409,7 +416,7 @@ func runLocalGitModelReviewObserved(ctx context.Context, args []string, stdout, 
 			return 1
 		}
 		result = localreview.WithDependencyAdvisories(localreview.WithReviewConfig(localreview.WithCheckRegressions(result, checks), reviewConfigOf(ctx)), advisories)
-		result, render := observeModelResult(observe, result, runtimeconfig.RouteInventory{}, options.renderOptions())
+		result, render := observeModelResult(observe, result, runtimeconfig.RouteInventory{}, nil, options.renderOptions())
 		return writeLocalModelResultWithOptions(options.format, options.exitPolicy, render, result, stdout, stderr)
 	}
 	if ctx == nil {
@@ -467,8 +474,9 @@ func runLocalGitModelReviewObserved(ctx context.Context, args []string, stdout, 
 	if member.partialCheckout {
 		fmt.Fprintln(stderr, partialCheckoutHint)
 	}
+	// The recheck runs in observe, so the spending lines follow it.
+	result, render := observeModelResult(observe, result, inputs.inventory, newRecheckRunner(execution, options, inputs), options.renderOptions())
 	inputs.spending.finish()
-	result, render := observeModelResult(observe, result, inputs.inventory, options.renderOptions())
 	return writeLocalModelResultWithOptions(options.format, options.exitPolicy, render, result, stdout, stderr)
 }
 
@@ -485,6 +493,9 @@ type localModelReviewInputs struct {
 	// enforced checks and style configuration from when it is not the base
 	// (see reviewPolicyTree), or zero.
 	policyTree evidence.RevisionIdentity
+	// sinceLast is set for a review of the commits since your last review of
+	// the branch, which classifies no finding as pre-existing.
+	sinceLast bool
 	// pathFilters are the paths.exclude globs, and pathInstructions the
 	// instructions, of the review config that yu review read from the
 	// policy tree; nil without one.
@@ -573,7 +584,15 @@ func prepareLocalModelReview(execution context.Context, options *localModelRevie
 		if err != nil {
 			return inputs, "incomplete"
 		}
-		if policy, _ := reviewPolicyTree(execution, options.checkout, source.base, source.head); policy != source.base {
+		policy, _ := reviewPolicyTree(execution, options.checkout, source.base, source.head)
+		// The base of a review since your last review is a commit of the
+		// branch, so the tree yu review chose must still be the one.
+		pinned := sinceLastPolicyTree(execution)
+		if pinned != "" && policy != pinned {
+			return inputs, "refused"
+		}
+		inputs.sinceLast = pinned != ""
+		if policy != source.base {
 			if inputs.policyTree, err = evidence.NewRevisionIdentity(evidence.RevisionKindGitCommit, evidence.RevisionAlgorithm(source.algorithm), policy); err != nil {
 				return inputs, "incomplete"
 			}
@@ -813,6 +832,7 @@ func memberSessionOptions(execution context.Context, options localModelReviewOpt
 	}
 	if options.investigation == "" {
 		sessionOptions.PolicyTree, sessionOptions.PathFilters, sessionOptions.PathInstructions = inputs.policyTree, inputs.pathFilters, inputs.pathInstructions
+		sessionOptions.NoPreExisting = inputs.sinceLast
 		sessionOptions.Learnings = inputs.learnings
 	}
 	if options.objectStoreProfile == scm.LocalGitObjectStoreProfileLooseAndPackIndexV1 {

@@ -71,7 +71,9 @@ func appHome(ctx context.Context) reviewapp.Home {
 }
 
 // appReviewChoice is what `yu review` would review in checkout without a
-// kind flag, and whether each kind can run now, as latestChange picks them.
+// kind flag, and whether each kind can run now, as latestChoice picks them.
+// The review since your last review of the branch is offered only when it
+// can run, or when HEAD has no commits since that review.
 func appReviewChoice(ctx context.Context, checkout string) *reviewapp.ReviewChoice {
 	quiet := latestReviewPrinter(ctx, io.Discard, checkout)
 	pick := func(options latestReviewOptions) (latestSelection, string) {
@@ -79,10 +81,23 @@ func appReviewChoice(ctx context.Context, checkout string) *reviewapp.ReviewChoi
 		return choice, firstSentence(problem)
 	}
 	out := &reviewapp.ReviewChoice{}
-	if choice, problem := pick(latestReviewOptions{}); problem == "" {
-		out.Auto, out.Summary, out.Reason = choice.kind, reviewKindSummary(ctx, checkout, choice), choice.reason
-	} else {
-		out.Problem = problem
+	var since *sinceLastReview
+	if repo, unusable := reviewSetup(ctx, checkout, discoverSetupDirectory(ctx, checkout)); unusable == nil {
+		since, _ = sinceLastChoice(ctx, checkout, repo, false)
+	}
+	switch {
+	case since != nil && since.head == since.entry.Head:
+		out.Problem = sinceLastNothingNew(since)
+		out.Kinds = append(out.Kinds, reviewapp.KindChoice{Kind: reviewKindSinceLast, Reason: out.Problem})
+	case since != nil:
+		out.Auto, out.Summary, out.Reason = reviewKindSinceLast, sinceLastSummary(since), sinceLastReason(since)
+		out.Kinds = append(out.Kinds, reviewapp.KindChoice{Kind: reviewKindSinceLast, Available: true, Summary: out.Summary})
+	default:
+		if choice, problem := pick(latestReviewOptions{}); problem == "" {
+			out.Auto, out.Summary, out.Reason = choice.kind, reviewKindSummary(ctx, checkout, choice), choice.reason
+		} else {
+			out.Problem = problem
+		}
 	}
 	for _, options := range []latestReviewOptions{{branch: true}, {lastCommit: true}} {
 		choice, problem := pick(options)

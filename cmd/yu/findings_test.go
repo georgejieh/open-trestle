@@ -84,25 +84,25 @@ func TestAnIgnoredFindingStaysIgnoredAndNeverBlocks(t *testing.T) {
 	}
 
 	for policy, want := range map[string]int{"default": 3, "findings": 0, "strict": 0, "always-zero": 0} {
-		code, stdout, stderr := runReviewCommand(t, checkout, "--exit-code-policy", policy)
+		code, stdout, stderr := runReviewCommand(t, checkout, "--branch", "--exit-code-policy", policy)
 		if code != want || findingKeyLine.MatchString(stdout) || !strings.Contains(stdout, "gnored by you") {
 			t.Fatalf("%s: exit=%d, want %d\nstdout:\n%s\nstderr:\n%s", policy, code, want, stdout, stderr)
 		}
 	}
-	if code, stdout, _ := runReviewCommand(t, checkout, "--all"); code != 3 || !strings.Contains(stdout, key[1]) || !strings.Contains(stdout, "test fixture") {
+	if code, stdout, _ := runReviewCommand(t, checkout, "--branch", "--all"); code != 3 || !strings.Contains(stdout, key[1]) || !strings.Contains(stdout, "test fixture") {
 		t.Fatalf("--all: exit=%d\n%s", code, stdout)
 	}
-	if code, stdout, _ := runReviewCommand(t, checkout, "--format", "json"); code != 3 || !strings.Contains(stdout, `"ignored_findings":{"count":1,`) || !strings.Contains(stdout, `"key":"`+key[1]+`"`) {
+	if code, stdout, _ := runReviewCommand(t, checkout, "--branch", "--format", "json"); code != 3 || !strings.Contains(stdout, `"ignored_findings":{"count":1,`) || !strings.Contains(stdout, `"key":"`+key[1]+`"`) {
 		t.Fatalf("JSON: exit=%d\n%s", code, stdout)
 	}
-	if code, stdout, _ := runReviewCommand(t, checkout, "--format", "sarif"); code != 3 || !strings.Contains(stdout, `"suppressions":[{"kind":"external","justification":"test fixture`) {
+	if code, stdout, _ := runReviewCommand(t, checkout, "--branch", "--format", "sarif"); code != 3 || !strings.Contains(stdout, `"suppressions":[{"kind":"external","justification":"test fixture`) {
 		t.Fatalf("SARIF: exit=%d\n%s", code, stdout)
 	}
 
 	if code, stdout, stderr := runFindingsCommand(t, checkout, "reopen", key[1]); code != 0 || !strings.Contains(stdout, "Reopened "+key[1]) {
 		t.Fatalf("reopen: exit=%d\n%s%s", code, stdout, stderr)
 	}
-	if code, stdout, stderr := runReviewCommand(t, checkout); code != 4 || !strings.Contains(stdout, "\nkey: "+key[1]+"\n") {
+	if code, stdout, stderr := runReviewCommand(t, checkout, "--branch"); code != 4 || !strings.Contains(stdout, "\nkey: "+key[1]+"\n") {
 		t.Fatalf("after the reopen: exit=%d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
 }

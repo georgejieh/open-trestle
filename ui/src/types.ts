@@ -89,6 +89,28 @@ export interface Review {
   risk?: Risk;
   reading_order?: string[];
   reading_order_more?: number;
+  // since, carried, carried_not_listed and recheck are set for a review of
+  // the commits since your last review of the branch; recheck is one line on
+  // the checker's second look at the carried findings whose lines changed.
+  since?: string;
+  carried?: CarriedFinding[];
+  carried_not_listed?: number;
+  recheck?: string;
+}
+
+// CarriedFinding is a finding carried from your last review of the branch.
+// Open and not rechecked ones count as if the review had found them; one no
+// longer found does not, and is never proven fixed.
+export interface CarriedFinding {
+  key: string;
+  severity: Finding["severity"];
+  category?: string;
+  title: string;
+  path: string;
+  start_line: number;
+  end_line: number;
+  pre_existing: boolean;
+  state: "open" | "ignored" | "not_rechecked" | "no_longer_found";
 }
 
 // Risk says how carefully to read a change; summary gives every reason.
@@ -168,7 +190,8 @@ export interface KeySpending {
   next: string;
 }
 
-export type ReviewKind = "branch" | "last_commit" | "uncommitted" | "commits";
+export type ReviewKind =
+  "since_last" | "branch" | "last_commit" | "uncommitted" | "commits";
 
 // KindChoice is one kind of review; reason says why it cannot run now.
 export interface KindChoice {

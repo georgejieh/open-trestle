@@ -713,6 +713,48 @@ describe("starting a review", () => {
     });
   });
 
+  it("offers the review since my last review and sends that kind", async () => {
+    const fetchMock = mockServer({
+      ...defaults(),
+      "GET /api/home": () => ({
+        ...home(),
+        review_choice: {
+          auto: "since_last",
+          summary:
+            "the 2 commits since your review of 3f2a9c1b0d4e (open findings carried: 3)",
+          kinds: [
+            {
+              kind: "since_last",
+              available: true,
+              summary:
+                "the 2 commits since your review of 3f2a9c1b0d4e (open findings carried: 3)",
+            },
+            { kind: "branch", available: true },
+            { kind: "last_commit", available: true },
+            { kind: "commits", available: true },
+          ],
+        },
+      }),
+      "POST /api/reviews": () => ({
+        status: 201,
+        body: { id: "0123456789abcdef" },
+      }),
+      "GET /api/reviews/0123456789abcdef/events": neverEnding,
+    });
+    render(<App hasToken />);
+    const startButton = await openStart();
+    fireEvent.click(
+      screen.getByRole("radio", { name: /^Since my last review/ }),
+    );
+    fireEvent.click(startButton);
+    await screen.findByText(/^Reviewing/);
+    expect(bodyOf(fetchMock, "POST /api/reviews")).toEqual({
+      kind: "since_last",
+      checks: "run",
+      model_checks: false,
+    });
+  });
+
   it("offers the uncommitted changes when there are some and sends that kind", async () => {
     const fetchMock = mockServer({
       ...defaults(),
@@ -1122,6 +1164,58 @@ describe("findings", () => {
     expect(
       screen.queryByRole("region", { name: "Read the files in this order" }),
     ).toBeNull();
+  });
+
+  it("lists the findings carried from the last review with their keys", async () => {
+    const carried = {
+      severity: "high" as const,
+      title: "Division by zero in Divide",
+      path: "ledger/round.go",
+      start_line: 3,
+      end_line: 4,
+      pre_existing: false,
+    };
+    mockServer({
+      ...defaults(),
+      "GET /api/home": () => ({
+        ...home(),
+        history: [
+          {
+            id: "r1",
+            recorded_at: new Date().toISOString(),
+            review: review({
+              since: "3f2a9c1b0d4e3f2a9c1b0d4e3f2a9c1b0d4e3f2a",
+              carried: [
+                { ...carried, key: "F-00000000000a", state: "open" },
+                { ...carried, key: "F-00000000000b", state: "not_rechecked" },
+                { ...carried, key: "F-00000000000d", state: "no_longer_found" },
+              ],
+              recheck:
+                "Rechecked 2 earlier findings: 1 not rechecked, 1 no longer found.",
+            }),
+          },
+          home().history[1],
+        ],
+      }),
+    });
+    render(<App hasToken />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Blocked/ }));
+    const open = await screen.findByRole("region", {
+      name: "Still open since 3f2a9c1",
+    });
+    expect(open).toHaveTextContent("F-00000000000a");
+    expect(open).not.toHaveTextContent("F-00000000000d");
+    expect(
+      screen.getByRole("region", { name: "Not rechecked" }),
+    ).toHaveTextContent("F-00000000000b");
+    const gone = screen.getByRole("region", { name: "No longer found" });
+    expect(gone).toHaveTextContent("F-00000000000d");
+    expect(gone).toHaveTextContent("That is not proof they are fixed.");
+    expect(
+      screen.getByText(
+        "Rechecked 2 earlier findings: 1 not rechecked, 1 no longer found.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("reads removed lines from the base commit", async () => {

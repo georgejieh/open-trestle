@@ -36,6 +36,7 @@ var findingsStates = []struct{ state, heading string }{
 	{findingtrack.StateIgnored, "Ignored by you"},
 	{findingtrack.StateGone, "Gone (their lines were deleted)"},
 	{findingtrack.StateNotReported, "Not reported again"},
+	{findingtrack.StateFixed, "No longer found (the checker looked again)"},
 }
 
 // runFindings is `yu findings`.

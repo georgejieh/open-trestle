@@ -140,6 +140,10 @@ type resultWire struct {
 	// WithIgnoredFindings). Only this process applies it to the CI
 	// disposition and exit policies.
 	Ignored *IgnoredFindings `json:"ignored_findings,omitempty"`
+	// Incremental is what yu review carried from your last review of
+	// the branch (see WithCarriedFindings). It only ever raises the CI
+	// disposition, and only this process applies it to exit policies.
+	Incremental *Incremental `json:"incremental,omitempty"`
 	// DependencyAdvisories are the known advisories of the package versions
 	// the change brings in (see WithDependencyAdvisories); they never change
 	// the status or disposition.
@@ -283,6 +287,10 @@ type Result struct {
 	// WithIgnoredFindings); a parsed result's list is never applied to exit
 	// policies.
 	ignored bool
+	// carried is set only when this process carried findings (see
+	// WithCarriedFindings); a parsed result's incremental list is never
+	// applied to exit policies.
+	carried CarriedCount
 }
 
 func emptyResult(status string) Result {
@@ -436,8 +444,9 @@ func (s *Session) readResult(ctx context.Context, p runtimecatalog.PreparedRevie
 	result := s.unstarted(p, "incomplete")
 	w := &result.wire
 	w.RunStatus = state.Status().String()
-	// A discussion run has no review result; Discuss reads its answer.
-	if s.discussing {
+	// A discussion or recheck run has no review result; Discuss or Recheck
+	// reads its answer.
+	if s.discussing || s.rechecking {
 		return result, nil
 	}
 	w.Output = state.OutputIdentity()
@@ -897,6 +906,8 @@ func (s *Session) readResult(ctx context.Context, p runtimecatalog.PreparedRevie
 		if s.investigation == nil && walk.analysis != nil {
 			declarations = walk.analysis.SemanticImpact().Declarations()
 			lines = lines.withImpact(walk.analysis.SemanticImpact(), walk.manifest)
+			// Lines unchanged since an earlier review may be the branch's own.
+			lines.isolated = lines.isolated && !s.options.NoPreExisting
 		}
 		if result, err = judgeResult(result, lines, declarations); err != nil {
 			return Result{}, err
@@ -1045,6 +1056,7 @@ func RenderResultWithOptions(writer io.Writer, r Result, options RenderOptions) 
 		buffer.WriteString(line)
 	}
 	buffer.WriteString(FindingsText(report.Ranked, options, nil))
+	buffer.WriteString(IncrementalText(report.Incremental))
 	for _, line := range ModelWrittenChecksText(report.ModelWrittenChecks, FindingName(report.Findings)) {
 		buffer.WriteString(line)
 	}

@@ -30,9 +30,10 @@ import (
 // findings.json in it tracks the findings of `yu review` under keys
 // that later reviews keep: each finding's title, claim, severity, category,
 // location and innermost declaration, as the review history keeps them,
-// never source, prompts, model replies or keys. One review writes it at a
-// time, under .lock. A store that cannot be used never stops a review: the
-// review gives its findings keys of its own and says so.
+// never source, prompts, model replies or keys. branches.json beside it
+// keeps the last review of each branch (see review_since_last.go). One review
+// writes them at a time, under .lock. A store that cannot be used never stops
+// a review: the review gives its findings keys of its own and says so.
 
 const (
 	findingsFileName    = "findings.json"
@@ -47,6 +48,9 @@ const (
 // reviewStateLockWait is how long a review waits for another review's
 // update of the store. Tests shorten it.
 var reviewStateLockWait = 10 * time.Second
+
+// writeStateFile writes a file of the store. Tests watch it.
+var writeStateFile = fileauthority.ReplaceProtectedFile
 
 // reviewStateDirectory is the review state folder of the repository that
 // the setup's identity labels name, and the folder's name, which keys derive
@@ -81,7 +85,9 @@ type findingTracker struct {
 	// unusable says why the store is not used for this review.
 	unusable error
 	lock     *filelock.Lock
-	at       time.Time
+	// at is when the review is tracked, and head its head commit.
+	at   time.Time
+	head string
 	// updated is the store to save, nil when there is nothing to save.
 	updated []findingtrack.Tracked
 	// ignored is your reason for each finding of the review, by identity,
@@ -92,6 +98,25 @@ type findingTracker struct {
 	// resembles is, by identity, the key of the finding you ignored that a
 	// reported finding resembles without meeting the rule an ignore needs.
 	resembles map[string]string
+	// keys are the review's finding keys by identity.
+	keys map[string]string
+	// since is set for a review since your last review of the branch,
+	// carried are the findings of that review it carried, and recheckLine
+	// says what came of the checker's second look at them (see recheck).
+	since       *sinceLastReview
+	carried     []findingtrack.Carried
+	recheckLine string
+	// branch, when set before save, is recorded as the branch's last review,
+	// unless the branch's recorded review is no longer started, the one that
+	// was recorded when this review started (nil for none; startedKnown is
+	// false when it could not be read). branchLine says why it was not.
+	branch       *findingtrack.BranchReview
+	started      *findingtrack.BranchReview
+	startedKnown bool
+	branchLine   string
+	// wholeBranch is set for a review of the branch against its merge base
+	// with the default branch.
+	wholeBranch bool
 }
 
 func newFindingTracker(repository evidence.RepositoryIdentity, checkout, setup string) *findingTracker {
@@ -100,26 +125,47 @@ func newFindingTracker(repository evidence.RepositoryIdentity, checkout, setup s
 }
 
 // assign gives the view's findings their keys by identity, and finds the
-// ones you ignored.
+// ones you ignored. A review since your last review of the branch closes
+// nothing it did not report and carries that review's findings; it carries
+// them from the findings read when it was chosen when the store cannot be
+// used now, and then keeps nothing. One that did not finish keeps the
+// carried findings where they were.
 func (t *findingTracker) assign(ctx context.Context, view *reviewView, head string) map[string]string {
-	t.at = spendingNow().UTC().Truncate(time.Second)
+	t.at, t.head = spendingNow().UTC().Truncate(time.Second), head
 	stored, err := t.load(ctx)
 	var source *trackingSource
 	if err != nil {
 		t.unusable = err
 		t.close()
-	} else {
+		if t.since != nil {
+			stored = t.since.findings
+		}
+	}
+	if err == nil || t.since != nil {
 		source = openTrackingSource(ctx, t.checkout, t.setup, head)
 		defer source.close()
+		if t.since != nil && source != nil {
+			source.tree(t.since.entry.Head)
+		}
 	}
 	files := reviewedFiles(view)
-	keys, updated, resembles := findingtrack.Track(stored, findingtrack.Review{
+	review := findingtrack.Review{
 		Repository: t.id, Head: head, At: t.at, Findings: trackedFindings(view, source),
 		Locate: source.locate, Declaration: source.declaration,
 		Covered: func(tracked findingtrack.Tracked, path string) bool {
-			return files[path] && source.descends(tracked.LastSeen.Commit)
+			return t.since == nil && files[path] && source.descends(tracked.LastSeen.Commit)
 		},
-	})
+		LinesHash:   source.linesHash,
+		WholeBranch: t.wholeBranch,
+	}
+	keys, updated, resembles := findingtrack.Track(stored, review)
+	switch {
+	case t.since != nil && view.finished:
+		t.carried = findingtrack.Carry(updated, t.since.entry.Open, keys, review)
+	case t.since != nil:
+		t.carried = findingtrack.Carry(slices.Clone(updated), t.since.entry.Open, keys, review)
+	}
+	t.keys = keys
 	if err == nil {
 		t.updated, t.resembles = updated, resembles
 		t.ignores(stored, keys)
@@ -167,25 +213,40 @@ func (t *findingTracker) load(ctx context.Context) ([]findingtrack.Tracked, erro
 	return readTrackedFindings(path)
 }
 
-// save keeps the tracked findings, naming the review's record in the
-// history, and lets the next review in.
+// save keeps the branch's last review when branch is set, then the tracked
+// findings, naming the review's record in the history, and lets the next
+// review in. Nothing is kept when the store could not be used. The branch
+// goes first: a review stopped between the two leaves a branch review whose
+// findings are not all kept, which the next review notices and then reviews
+// the whole branch.
 func (t *findingTracker) save(ctx context.Context, record string) error {
 	defer t.close()
-	if t.updated == nil {
+	if t.lock == nil {
 		return nil
 	}
-	for index := range t.updated {
-		for _, seen := range []*findingtrack.Seen{&t.updated[index].FirstSeen, &t.updated[index].LastSeen} {
-			if seen.At.Equal(t.at) && seen.Record == "" {
-				seen.Record = record
+	var encoded []byte
+	if t.updated != nil {
+		for index := range t.updated {
+			for _, seen := range []*findingtrack.Seen{&t.updated[index].FirstSeen, &t.updated[index].LastSeen} {
+				if seen.At.Equal(t.at) && seen.Record == "" {
+					seen.Record = record
+				}
 			}
 		}
+		var err error
+		if encoded, err = findingtrack.Encode(t.updated, t.at); err != nil {
+			return err
+		}
 	}
-	encoded, err := findingtrack.Encode(t.updated, t.at)
-	if err != nil {
-		return err
+	if t.branch != nil {
+		if err := t.saveBranch(ctx, encoded); err != nil {
+			return err
+		}
 	}
-	return fileauthority.ReplaceProtectedFile(context.WithoutCancel(ctx), filepath.Join(t.folder, findingsFileName), encoded, findingtrack.MaxBytes, nil)
+	if encoded == nil {
+		return nil
+	}
+	return writeStateFile(context.WithoutCancel(ctx), filepath.Join(t.folder, findingsFileName), encoded, findingtrack.MaxBytes, nil)
 }
 
 func (t *findingTracker) close() {
@@ -239,7 +300,7 @@ func trackedFindings(view *reviewView, source *trackingSource) []findingtrack.Fi
 	findings := []findingtrack.Finding{}
 	for _, group := range view.ranked {
 		finding := group.Finding
-		value := findingtrack.Finding{Identity: finding.Identity, Severity: appSeverity(finding), Category: finding.Category, Title: reviewViewText(finding.Title), Claim: appText(finding.Claim), Path: finding.Path, Side: finding.Side.String(), StartLine: finding.StartLine, EndLine: finding.EndLine}
+		value := findingtrack.Finding{Identity: finding.Identity, Severity: appSeverity(finding), Category: finding.Category, Title: reviewViewText(finding.Title), Claim: appText(finding.Claim), Path: finding.Path, Side: finding.Side.String(), StartLine: finding.StartLine, EndLine: finding.EndLine, PreExisting: group.PreExisting(), Finders: view.finders(group)}
 		if value.Side == findingtrack.SideHead {
 			value.LinesHash = source.linesHash(finding.Path, finding.StartLine, finding.EndLine)
 		}
@@ -252,7 +313,7 @@ func trackedFindings(view *reviewView, source *trackingSource) []findingtrack.Fi
 // files, when every one is listed and no source was left out.
 func reviewedFiles(view *reviewView) map[string]bool {
 	files := map[string]bool{}
-	if !view.finished || view.omitted > 0 || view.walkthrough == nil || view.walkthrough.FilesNotListed > 0 {
+	if !coversWholeChange(view) {
 		return files
 	}
 	for _, file := range view.walkthrough.Files {
@@ -366,11 +427,11 @@ func (s *trackingSource) locate(tracked findingtrack.Tracked) (findingtrack.Loca
 	if !ok {
 		return findingtrack.Location{}, false
 	}
-	start, end, ok := mapTrackedLines(*lines, tracked.StartLine, tracked.EndLine)
+	start, end, touched, ok := mapTrackedLines(*lines, tracked.StartLine, tracked.EndLine)
 	if !ok {
 		return findingtrack.Location{}, false
 	}
-	return findingtrack.Location{Path: path, StartLine: start, EndLine: end, Gone: start == 0}, true
+	return findingtrack.Location{Path: path, StartLine: start, EndLine: end, Gone: start == 0, Touched: touched}, true
 }
 
 // lineMap is the line map between two blobs of a file, from the diff that
@@ -398,14 +459,15 @@ func (s *trackingSource) lineMap(path, from, to string) (*evidence.LineMap, bool
 
 // mapTrackedLines maps the lines start to end of a base file to the head: an
 // unchanged line to its head line, an edited line to the head lines that
-// replace it. It returns 0 and 0 when every line was deleted, and false when
-// the lines are not in the file or too many.
-func mapTrackedLines(lines evidence.LineMap, start, end uint32) (uint32, uint32, bool) {
+// replace it. It returns 0 and 0 when every line was deleted, touched when a
+// line was edited or deleted, and false when the lines are not in the file or
+// too many.
+func mapTrackedLines(lines evidence.LineMap, start, end uint32) (uint32, uint32, bool, bool) {
 	if start < 1 || end < start || int(end) > lines.BaseLineCount() || end-start >= maxMappedLines {
-		return 0, 0, false
+		return 0, 0, false, false
 	}
 	hunks := lines.Hunks()
-	low, high := 0, 0
+	low, high, touched := 0, 0, false
 	keep := func(first, last int) {
 		if low == 0 || first < low {
 			low = first
@@ -415,19 +477,20 @@ func mapTrackedLines(lines evidence.LineMap, start, end uint32) (uint32, uint32,
 	for line := int(start); line <= int(end); line++ {
 		mapped, exact, err := lines.MapBaseLineToHead(line)
 		if err != nil {
-			return 0, 0, false
+			return 0, 0, false, false
 		}
 		if exact {
 			keep(mapped, mapped)
 			continue
 		}
+		touched = true
 		for _, hunk := range hunks {
 			if hunk.HeadLineCount() > 0 && line >= hunk.BaseStartLine() && line < hunk.BaseStartLine()+hunk.BaseLineCount() {
 				keep(hunk.HeadStartLine(), hunk.HeadStartLine()+hunk.HeadLineCount()-1)
 			}
 		}
 	}
-	return uint32(low), uint32(high), true
+	return uint32(low), uint32(high), touched, true
 }
 
 // linesHash is the hash of the head's lines start to end of path, or empty
@@ -530,6 +593,6 @@ func runState(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 	for _, value := range tracked {
 		counts[value.State]++
 	}
-	fmt.Fprintf(stdout, "Tracked findings: %d open, %d ignored, %d gone, %d not reported (%d in all)\n", counts[findingtrack.StateOpen], counts[findingtrack.StateIgnored], counts[findingtrack.StateGone], counts[findingtrack.StateNotReported], len(tracked))
+	fmt.Fprintf(stdout, "Tracked findings: %d open, %d ignored, %d gone, %d not reported, %d no longer found (%d in all)\n", counts[findingtrack.StateOpen], counts[findingtrack.StateIgnored], counts[findingtrack.StateGone], counts[findingtrack.StateNotReported], counts[findingtrack.StateFixed], len(tracked))
 	return 0
 }

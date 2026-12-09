@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -304,5 +305,35 @@ func TestRecordedFindingIsAdmittedOnItsSource(t *testing.T) {
 		if _, err := RecordedCandidateBatch(request.Payload(), snapshot, generation.EvidenceItems(), changed); !errors.Is(err, ErrRecordedFindingUnavailable) {
 			t.Fatalf("%s: %v", name, err)
 		}
+	}
+}
+
+// Saved findings are admitted together, in their order, each on the source
+// that holds its lines. One that no source holds, or that repeats one admitted
+// before it, is left out. The batch makes an ordinary verification request.
+func TestRecordedFindingsAreAdmittedTogether(t *testing.T) {
+	scope, memoryScope, snapshot, source, retrieval := contextPacketFixture(t, "line ten\nline eleven\n")
+	limits, _ := NewContextLimits(1<<20, 5)
+	generation, err := NewContextPacket(scope, memoryScope, snapshot, ContextTaskCandidateGeneration, []ContextSource{source}, retrieval, limits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request, _ := generation.ProviderRequest()
+	first, missing, second := discussionFinding(), discussionFinding(), discussionFinding()
+	missing.Path = "other.go"
+	second.Title, second.StartLine, second.EndLine = "Another candidate", 11, 11
+	batch, admitted, err := RecordedCandidates(request.Payload(), snapshot, generation.EvidenceItems(), []RecordedFinding{first, missing, second, first})
+	if err != nil || !slices.Equal(admitted, []int{0, 2}) || len(batch.Findings()) != 2 || batch.Findings()[0].Title() != "Candidate" || batch.Findings()[1].Title() != "Another candidate" {
+		t.Fatalf("admitted %v: %v", admitted, err)
+	}
+	verification, err := NewVerificationRequestContext(request.Payload(), generation.Identity(), scope.Identity(), generation.MemoryScopeIdentity(), generation.MemoryIdentity(), snapshot, generation.EvidenceItems(), batch)
+	if err != nil || verification.HasDiscussion() || verification.OutputSchemaIdentity() != ModelVerificationBatchSchemaIdentity || string(modelContractFields(t, verification.Payload())["task"]) != `"candidate_verification"` {
+		t.Fatalf("the verification request: %v", err)
+	}
+	if _, _, err := RecordedCandidates(request.Payload(), snapshot, generation.EvidenceItems(), []RecordedFinding{missing}); !errors.Is(err, ErrRecordedFindingUnavailable) {
+		t.Fatalf("no finding admitted: %v", err)
+	}
+	if _, _, err := RecordedCandidates(request.Payload(), snapshot, generation.EvidenceItems(), slices.Repeat([]RecordedFinding{first}, MaxRecordedCandidates+1)); err == nil {
+		t.Fatal("more than MaxRecordedCandidates findings were admitted")
 	}
 }

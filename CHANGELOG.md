@@ -6,6 +6,15 @@ All notable changes to released versions of Da Yu will be documented in this fil
 
 ### Added
 
+- A review of the commits since your last review of a branch now asks the checker once more about
+  the carried open findings whose lines those commits changed or deleted, at most 16 in one
+  ordinary verification request with its own run ID in `yu usage`. A finding the checker confirms
+  is still open at its new lines; one it does not find is listed as "no longer found", is stored
+  as `fixed` in `findings.json`, does not count and opens again when reported; the rest stay not
+  rechecked. One line says what came of it, also as `incremental.recheck` in the JSON result, and
+  a recheck that does not happen never fails the review. A carried finding whose lines changed now
+  moves to its new lines. The checker is never a model that reported the finding, by the routes
+  `findings.json` now keeps with each finding. See [review state](docs/review-state.md).
 - The checker now sets each finding's severity itself, by one rubric that defines critical, high,
   medium and low by impact and by how the defect is reached; the finder, the checker and finding
   discussions all receive it. The checker gives a short reason tied to its cited evidence and says
@@ -292,6 +301,15 @@ All notable changes to released versions of Da Yu will be documented in this fil
   that cannot run now is shown with the reason and does not start. `GET /api/home` returns the
   choices as `review_choice`, and `POST /api/reviews` takes `kind`, `base` and `head`. See the
   [terminal app](docs/terminal-app.md#starting-a-review) and the [web UI](docs/web-ui.md#screens).
+- After a finished review of a branch, `yu review` reviews only the commits since then and
+  carries that review's open findings, which still count as if found now. Findings whose lines
+  the new commits changed are listed as not rechecked and also count, and so are findings another
+  review closed meanwhile; findings you ignored stay ignored and never count. It runs only when
+  nothing but the commits changed and `findings.json` still holds every carried finding, and
+  otherwise reviews the whole branch. Branches are kept by their full name. `--since-last` asks
+  for it, `--branch` reviews the whole branch, and the terminal app and the web UI offer it. The
+  JSON result carries the carried findings as `incremental`. See
+  [review state](docs/review-state.md#reviewing-the-commits-since-your-last-review).
 - `yu learn` keeps learnings: short notes on how you want a repository reviewed, each scoped to
   path globs, up to 200 of them in the review state folder. The secret scanner masks each text
   before it is kept. A review sends the enabled ones that match a changed file, at most 16 and
@@ -373,6 +391,8 @@ All notable changes to released versions of Da Yu will be documented in this fil
 
 ### Fixed
 
+- `yu review --uncommitted` and `--staged` no longer miss an edit that keeps a file's size and is
+  made in the same second as the last `git add` or commit.
 - An upgrade of the packaged Linux install that stops because someone replaced an installed file
   while it ran now puts every other file back to the installed version and leaves the replaced
   file alone. Before, files already switched stayed on the new version and the old copy was left

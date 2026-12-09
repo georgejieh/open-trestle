@@ -43,16 +43,33 @@ type remoteModelTransport struct {
 	// verificationStatus, when set, answers every verification request with
 	// that HTTP status and no usage.
 	verificationStatus int
+	// verificationStatuses answers the verification requests in order with
+	// these HTTP statuses and no usage, the last one for every later request;
+	// 0 answers as usual.
+	verificationStatuses []int
 	// verificationSeverity, when set, is the severity every verdict reports
 	// instead of high.
 	verificationSeverity string
+	// verificationOutcomes, when set, is the outcome of each verdict by
+	// candidate, the last one for every later candidate, instead of verified.
+	// Each verdict then cites its candidate's evidence, and one that is not
+	// verified has severity none.
+	verificationOutcomes []string
 	// generation, when set, answers every generation request with no
 	// candidates ("empty") or with a document that is not valid JSON
-	// ("malformed").
-	generation string
+	// ("malformed"). generationHook runs while a generation request is in
+	// flight.
+	generation     string
+	generationHook func()
+	// otherFiles accepts requests that carry neither a.go nor caller.go, as a
+	// review of commits that changed only other files sends.
+	otherFiles bool
 	// invalidVerifications answers that many first verification requests
-	// with text that is not JSON.
-	invalidVerifications int
+	// with text that is not JSON, and invalidVerificationsFrom, when set,
+	// every one from that number on, counting every verification request the
+	// fixture received.
+	invalidVerifications     int
+	invalidVerificationsFrom int
 	// discussionOutcome, when set, is the outcome of every discussion verdict
 	// instead of verified.
 	discussionOutcome string
@@ -144,7 +161,7 @@ func (r *remoteModelTransport) RoundTrip(request *http.Request) (*http.Response,
 			caller = source
 		}
 	}
-	if changed.ID == "" || caller.ID == "" {
+	if (changed.ID == "" || caller.ID == "") && !r.otherFiles {
 		return nil, errors.New("remote request omitted changed code or caller")
 	}
 	evidenceIDs := []string{changed.ID, caller.ID}
@@ -164,8 +181,15 @@ func (r *remoteModelTransport) RoundTrip(request *http.Request) (*http.Response,
 		if r.verificationSeverity != "" {
 			severity = r.verificationSeverity
 		}
-		for _, candidate := range packet.Candidates {
-			verdicts = append(verdicts, map[string]any{"candidate_id": candidate.ID, "outcome": "verified", "severity": severity, "rationale": "The cited caller passes zero to the unguarded integer division.", "evidence_ids": evidenceIDs})
+		for index, candidate := range packet.Candidates {
+			outcome, verdictSeverity, cited := "verified", severity, evidenceIDs
+			if len(r.verificationOutcomes) > 0 {
+				outcome, cited = r.verificationOutcomes[min(index, len(r.verificationOutcomes)-1)], candidate.Evidence
+				if outcome != "verified" {
+					verdictSeverity = "none"
+				}
+			}
+			verdicts = append(verdicts, map[string]any{"candidate_id": candidate.ID, "outcome": outcome, "severity": verdictSeverity, "rationale": "The cited caller passes zero to the unguarded integer division.", "evidence_ids": cited})
 		}
 		output = map[string]any{"schema_version": 1, "verdicts": verdicts}
 	case "finding_discussion":
@@ -191,6 +215,13 @@ func (r *remoteModelTransport) RoundTrip(request *http.Request) (*http.Response,
 			verifications++
 		}
 	}
+	failure := 0
+	if packet.Task == "candidate_verification" && len(r.verificationStatuses) > 0 {
+		failure = r.verificationStatuses[0]
+		if len(r.verificationStatuses) > 1 {
+			r.verificationStatuses = r.verificationStatuses[1:]
+		}
+	}
 	r.mu.Unlock()
 	if packet.Task == "finding_discussion" {
 		if r.discussionHook != nil {
@@ -202,8 +233,14 @@ func (r *remoteModelTransport) RoundTrip(request *http.Request) (*http.Response,
 			return &http.Response{StatusCode: status, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("")), Request: request}, nil
 		}
 	}
+	if packet.Task == "candidate_generation" && r.generationHook != nil {
+		r.generationHook()
+	}
 	if packet.Task == "candidate_verification" && r.verificationStatus != 0 {
-		return &http.Response{StatusCode: r.verificationStatus, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("")), Request: request}, nil
+		failure = r.verificationStatus
+	}
+	if failure != 0 {
+		return &http.Response{StatusCode: failure, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("")), Request: request}, nil
 	}
 	if packet.Task == "candidate_generation" && r.generation == "empty" {
 		output = map[string]any{"schema_version": 2, "candidates": []any{}}
@@ -212,7 +249,7 @@ func (r *remoteModelTransport) RoundTrip(request *http.Request) (*http.Response,
 	if packet.Task == "candidate_generation" && r.generation == "malformed" {
 		text = []byte(`{"schema_version":2,"candidates":[`)
 	}
-	if packet.Task == "candidate_verification" && verifications <= r.invalidVerifications {
+	if packet.Task == "candidate_verification" && (verifications <= r.invalidVerifications || r.invalidVerificationsFrom > 0 && verifications >= r.invalidVerificationsFrom) {
 		text = append([]byte("<|message|>"), text...)
 	}
 	if packet.Task == "finding_discussion" && r.invalidDiscussions > 0 {

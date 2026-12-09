@@ -481,6 +481,9 @@ type modelReviewSetWire struct {
 	// Ignored lists the findings that match findings you ignored, when
 	// yu review found any.
 	Ignored *localreview.IgnoredFindings `json:"ignored_findings,omitempty"`
+	// Incremental is what yu review carried from your last review of
+	// the branch (see carry).
+	Incremental *localreview.Incremental `json:"incremental,omitempty"`
 	// DependencyAdvisories are the known advisories of the package versions
 	// the change brings in, once for the set.
 	DependencyAdvisories   *localreview.DependencyAdvisories `json:"dependency_advisories,omitempty"`
@@ -497,6 +500,8 @@ type modelReviewSetWire struct {
 	failure      string
 	runStatus    string
 	report       *localreview.Report
+	// carried is what the carried findings do to the exit status.
+	carried localreview.CarriedCount
 }
 
 // runLocalModelReviewSet runs the general review, then each selected
@@ -642,10 +647,12 @@ func runLocalModelReviewSet(ctx, execution context.Context, options localModelRe
 	if regressions := localreview.NewCheckRegressions(inputs.checks); regressions != nil {
 		set.CheckRegressions, set.CI = regressions, "blocked"
 	}
-	inputs.spending.finish()
 	render := options.renderOptions()
 	if observe != nil {
 		outcome := modelReviewOutcome{status: set.Status, findings: len(set.Findings), advisory: set.Status == "findings" && set.CI == "inconclusive", view: setReviewView(set)}
+		if preparedStatus == "" {
+			outcome.recheck = newRecheckRunner(execution, options, inputs)
+		}
 		outcome.view.routes = inventoryRoutes(inputs.inventory)
 		if set.CheckRegressions != nil {
 			outcome.regressions = set.CheckRegressions.Count
@@ -668,8 +675,11 @@ func runLocalModelReviewSet(ctx, execution context.Context, options localModelRe
 		if !set.fits() {
 			set = unmarked
 		}
-		outcome.view.ci, outcome.view.ignored = set.CI, set.ignoredReasons()
+		set.carry(marks.incremental)
+		outcome.view.ci, outcome.view.ignored, outcome.view.incremental = set.CI, set.ignoredReasons(), set.Incremental
 	}
+	// The recheck runs in observe, so the spending lines follow it.
+	inputs.spending.finish()
 	return writeModelReviewSet(options.format, options.exitPolicy, render, set, stdout, stderr)
 }
 
@@ -1033,6 +1043,9 @@ func (f setFindingWire) contributorLabels() []string {
 //   - always-zero: 0 when the general review completed, even if a specialist
 //     member was refused or failed; when the general review did not complete,
 //     the default code (so a refused general review exits 4).
+//
+// The open and not rechecked findings carried from your last review of the
+// branch count under each policy as if the set had found them (see carry).
 func (s modelReviewSetWire) exitCode(policy localreview.ExitPolicy) int {
 	code := 1
 	switch s.CI {
@@ -1047,11 +1060,11 @@ func (s modelReviewSetWire) exitCode(policy localreview.ExitPolicy) int {
 			return 0
 		}
 	case localreview.ExitPolicyFindings:
-		if s.Complete && !s.hasBlockingFinding() {
+		if s.Complete && !s.hasBlockingFinding() && !s.carried.High {
 			return 0
 		}
 	case localreview.ExitPolicyStrict:
-		if s.Complete && (s.Status == "no_candidates" || s.onlyIgnored()) && s.CheckRegressions == nil {
+		if s.Complete && (s.Status == "no_candidates" || s.onlyIgnored()) && s.CheckRegressions == nil && !s.carried.Any {
 			return 0
 		}
 	}
@@ -1097,6 +1110,30 @@ func (s *modelReviewSetWire) ignore(keys, reasons map[string]string) {
 	}
 	if s.Status == "findings" && s.CI == "blocked" && s.CheckRegressions == nil && !blocking {
 		s.CI = "inconclusive"
+	}
+}
+
+// carry adds what yu review carried from your last review of the
+// branch, as localreview.WithCarriedFindings adds it to a single result: a
+// complete set with a carried finding that blocks is blocked, and when the
+// whole list does not fit the set's bounds, fewer are listed.
+func (s *modelReviewSetWire) carry(incremental *localreview.Incremental) {
+	if incremental == nil {
+		return
+	}
+	s.carried = incremental.Count()
+	if s.Complete && s.carried.Blocking {
+		s.CI = "blocked"
+	}
+	for listed := len(incremental.Carried); ; listed /= 2 {
+		s.Incremental = incremental.Listed(listed)
+		if s.fits() {
+			return
+		}
+		if listed == 0 {
+			s.Incremental = nil
+			return
+		}
 	}
 }
 
@@ -1243,6 +1280,7 @@ func renderModelReviewSetText(set modelReviewSetWire, options localreview.Render
 		buffer.WriteString(line)
 	}
 	buffer.WriteString(localreview.FindingsText(set.rankedGroups(), options, setContributors))
+	buffer.WriteString(localreview.IncrementalText(set.Incremental))
 	if !set.Complete {
 		buffer.WriteString("incomplete: one or more reviewers did not finish; the findings come only from those that did, so this is not a clean result\n")
 	}
@@ -1381,6 +1419,7 @@ func renderModelReviewSetMarkdown(set modelReviewSetWire, options localreview.Re
 		buffer.WriteString("\n" + localreview.DependencyAdvisoriesMarkdown(set.DependencyAdvisories))
 	}
 	buffer.WriteString(localreview.FindingsMarkdown(set.rankedGroups(), options, setContributors))
+	buffer.WriteString(localreview.IncrementalMarkdown(set.Incremental))
 	if set.ModelWrittenChecks != nil {
 		buffer.WriteString("\n" + localreview.ModelWrittenChecksMarkdown(set.ModelWrittenChecks, set.findingName))
 	}

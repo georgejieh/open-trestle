@@ -108,8 +108,11 @@ flag picks the kind of review, it chooses one and says why:
   main. Others: --last-commit, --base A --head B
 ```
 
-It reviews the branch when `HEAD` has commits since its merge base with the
-default branch, and otherwise the last commit. When `HEAD` is the first commit
+After a finished review of the branch it reviews only the commits since then,
+when nothing but the commits changed (see [reviewing the commits since your
+last review](review-state.md#reviewing-the-commits-since-your-last-review)).
+Otherwise it reviews the branch when `HEAD` has commits since its merge base
+with the default branch, and otherwise the last commit. When `HEAD` is the first commit
 in the repository there is nothing to compare it with, so nothing is sent and
 it exits `3`. It never picks your uncommitted changes; when you have some, it
 says `You also have uncommitted changes; add --uncommitted to review them.`
@@ -119,6 +122,7 @@ It shows [progress](local-model-review.md#progress) on standard error and ends a
 | Flag | Meaning |
 | --- | --- |
 | `--branch` | Review `HEAD`, or `--head REF`, against its merge base with the default branch. |
+| `--since-last` | Review `HEAD` against the head of your last finished review of the branch, carrying that review's open findings. Exits `3`, sending nothing, with the reason when it cannot run. |
 | `--last-commit` | Review `HEAD` against its first parent. |
 | `--base REF`, `--head REF` | Review exactly these two commits. `--head` defaults to `HEAD`. With `--head` alone, that head against its merge base with the default branch. |
 | `--uncommitted` | Review your staged, unstaged and untracked changes against `HEAD`. Ignored files are left out. |
@@ -264,7 +268,7 @@ nothing.
 
 ```text
 Review state: /home/you/.local/state/da-yu/repositories/app-0123456789abcdef
-Tracked findings: 3 open, 1 ignored, 1 gone, 2 not reported (7 in all)
+Tracked findings: 3 open, 1 ignored, 1 gone, 2 not reported, 0 no longer found (7 in all)
 ```
 
 It exits `0`, or `1` when `findings.json` cannot be read, `2` outside a Git
@@ -278,7 +282,8 @@ yu findings ignore KEY --reason TEXT
 yu findings reopen KEY
 ```
 
-Without a subcommand, lists this repository's tracked findings by state: key,
+Without a subcommand, lists this repository's tracked findings by state (open,
+ignored by you, gone, not reported again, and no longer found): key,
 severity, last location and title, and for each one you ignored, when, at what
 severity and why. `ignore` ignores the finding with that key in later reviews,
 up to the severity it has now; `reopen` ends the ignore. See

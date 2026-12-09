@@ -17,6 +17,7 @@ type kindRow struct {
 
 // kindNames name the kinds of review the chooser offers.
 var kindNames = map[string]string{
+	reviewapp.KindSinceLast:   "Since review",
 	reviewapp.KindBranch:      "This branch",
 	reviewapp.KindLastCommit:  "Last commit",
 	reviewapp.KindUncommitted: "Uncommitted",

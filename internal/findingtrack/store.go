@@ -35,6 +35,10 @@ const (
 	maxTextBytes        = 8 << 10
 	maxPathBytes        = 4096
 	maxDeclarationBytes = 512
+	// maxFinders bounds the finder routes of a finding, and maxRouteBytes
+	// each name of a route.
+	maxFinders    = 32
+	maxRouteBytes = 256
 )
 
 var (
@@ -43,7 +47,7 @@ var (
 	labelPattern  = regexp.MustCompile(`^[a-z_]{0,32}$`)
 	hashPattern   = regexp.MustCompile(`^[0-9a-f]{64}$`)
 	severities    = []string{"critical", "high", "medium", "low", "hint"}
-	states        = []string{StateOpen, StateIgnored, StateGone, StateNotReported}
+	states        = []string{StateOpen, StateIgnored, StateGone, StateNotReported, StateFixed}
 )
 
 type storeFile struct {
@@ -174,8 +178,35 @@ func (t Tracked) valid() error {
 		return errors.New("only an ignored finding has an ignore, and it must have one")
 	case t.Ignore != nil && !validIgnore(*t.Ignore):
 		return errors.New("the ignore lacks a time or a lines_hash, has an unknown severity, or its reason is empty, too long or not one line of text")
+	case !validFinders(t.Finders):
+		return fmt.Errorf("finders lists more than %d routes, a route that is not complete, or routes out of order or twice", maxFinders)
 	}
 	return nil
+}
+
+// validFinders checks that finders are at most maxFinders valid routes in
+// order, each once.
+func validFinders(finders []reviewapp.Route) bool {
+	if len(finders) > maxFinders {
+		return false
+	}
+	for index, route := range finders {
+		if !validRoute(route) || index > 0 && compareRoutes(finders[index-1], route) >= 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// validRoute checks a route's record identity and that each of its names is
+// set, bounded and UTF-8; the model version may be empty.
+func validRoute(route reviewapp.Route) bool {
+	for _, name := range []string{route.Zone, route.Provider, route.Adapter, route.Connection, route.Model} {
+		if name == "" || !validText(name, maxRouteBytes) {
+			return false
+		}
+	}
+	return hashPattern.MatchString(route.Record) && validText(route.ModelVersion, maxRouteBytes)
 }
 
 func validIgnore(ignore Ignore) bool {

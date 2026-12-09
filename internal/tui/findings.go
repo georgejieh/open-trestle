@@ -491,6 +491,12 @@ func (a *app) reviewNotes(width int) []string {
 			lines = append(lines, a.paragraph(fmt.Sprintf("Ignored by you: %d. Press v for the all level to list them; they never block CI.", ignored), a.theme.muted, width)...)
 		}
 	}
+	if note := carriedNote(*review); note != "" {
+		lines = append(lines, a.paragraph(note, a.theme.warn, width)...)
+	}
+	if note := recheckNote(*review); note != "" {
+		lines = append(lines, a.paragraph(note, a.theme.muted, width)...)
+	}
 	if risk := review.Risk; risk != nil {
 		tone := a.theme.muted
 		switch risk.Level {
@@ -713,4 +719,42 @@ func (a *app) codeLines(finding reviewapp.Finding, width int) []string {
 		return a.paragraph("the lines are not in this commit's file", a.theme.muted, width)
 	}
 	return out
+}
+
+// carriedNote counts the findings carried from your last review of the
+// branch that count as if found now, or is empty.
+func carriedNote(review reviewapp.Review) string {
+	counted := 0
+	for _, value := range review.Carried {
+		if value.State != "ignored" && value.State != "no_longer_found" {
+			counted++
+		}
+	}
+	if counted == 0 && review.CarriedNotListed == 0 {
+		return ""
+	}
+	note := fmt.Sprintf("! Carried from your last review of the branch and counted as if found now: %d", counted)
+	if review.CarriedNotListed > 0 {
+		note += fmt.Sprintf(", and %d not listed", review.CarriedNotListed)
+	}
+	return note + ". yu findings lists them."
+}
+
+// recheckNote is the review's recheck line and the count of the carried
+// findings the checker no longer found, which do not count, or is empty.
+func recheckNote(review reviewapp.Review) string {
+	gone := 0
+	for _, value := range review.Carried {
+		if value.State == "no_longer_found" {
+			gone++
+		}
+	}
+	var parts []string
+	if review.Recheck != "" {
+		parts = append(parts, review.Recheck)
+	}
+	if gone > 0 {
+		parts = append(parts, fmt.Sprintf("No longer found by the checker, so not counted: %d. yu findings lists them.", gone))
+	}
+	return strings.Join(parts, " ")
 }

@@ -127,14 +127,16 @@ func TestReviewOnATerminalStartsWithTheVerdict(t *testing.T) {
 	}
 	initAssertWidth(t, stdout)
 	// --verbose keeps the full text, and every other format is unchanged.
-	if code, stdout, stderr = runReviewOnTerminal(t, checkout, "--verbose"); code != 4 || !strings.HasPrefix(stdout, "status: findings\n") || !initHas(stderr, "Review finished") {
+	// HEAD is now the head of the last review of the branch, so --branch
+	// reviews it again.
+	if code, stdout, stderr = runReviewOnTerminal(t, checkout, "--branch", "--verbose"); code != 4 || !strings.HasPrefix(stdout, "status: findings\n") || !initHas(stderr, "Review finished") {
 		t.Fatalf("--verbose: exit=%d\n%s\n%s", code, stdout, stderr)
 	}
 	var result map[string]any
-	if code, stdout, _ = runReviewOnTerminal(t, checkout, "--format", "json"); code != 4 || json.Unmarshal([]byte(stdout), &result) != nil {
+	if code, stdout, _ = runReviewOnTerminal(t, checkout, "--branch", "--format", "json"); code != 4 || json.Unmarshal([]byte(stdout), &result) != nil {
 		t.Fatalf("--format json: exit=%d %s", code, stdout)
 	}
-	if code, stdout, _ = runReviewOnTerminal(t, checkout, "--format", "markdown"); code != 4 || !strings.HasPrefix(stdout, "## Da Yu review\n") {
+	if code, stdout, _ = runReviewOnTerminal(t, checkout, "--branch", "--format", "markdown"); code != 4 || !strings.HasPrefix(stdout, "## Da Yu review\n") {
 		t.Fatalf("--format markdown: exit=%d %s", code, stdout)
 	}
 }

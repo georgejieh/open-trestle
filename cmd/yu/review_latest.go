@@ -40,8 +40,11 @@ import (
 //   - uncommitted (--uncommitted): HEAD against a commit built from the
 //     staged, unstaged and untracked changes; staged (--staged) the same with
 //     the staged changes only. See review_uncommitted.go.
+//   - since last (--since-last): HEAD against the head of your last finished
+//     review of the branch. See review_since_last.go.
 //
-// With no kind given it is the branch when HEAD has commits since that merge
+// With no kind given it is the review since your last review of the branch
+// when that can run, else the branch when HEAD has commits since that merge
 // base, and otherwise the last commit, when HEAD has a parent. Uncommitted
 // changes are reviewed only when asked for, and nothing is written into the
 // repository.
@@ -53,6 +56,7 @@ const (
 	reviewKindCommits     = reviewapp.KindCommits
 	reviewKindUncommitted = reviewapp.KindUncommitted
 	reviewKindStaged      = reviewapp.KindStaged
+	reviewKindSinceLast   = reviewapp.KindSinceLast
 )
 
 // defaultSetupDirectory is the setup folder `yu init` proposes for a
@@ -247,9 +251,9 @@ type latestReviewOptions struct {
 	profile, specialists  string
 	maxSpecialists        string
 	exitPolicy            string
-	// branch, lastCommit, uncommitted and staged pick the kind of review;
-	// with none of them and no base it is chosen automatically.
-	branch, lastCommit, uncommitted, staged bool
+	// branch, lastCommit, uncommitted, staged and sinceLast pick the kind of
+	// review; with none of them and no base it is chosen automatically.
+	branch, lastCommit, uncommitted, staged, sinceLast bool
 	// all is --all, the short form of --strictness all.
 	all bool
 	// strictness selects the confirmed findings text and Markdown output
@@ -370,14 +374,16 @@ func readReviewNote(text, path string) (string, error) {
 }
 
 func writeLatestReviewUsage(w io.Writer) {
-	fmt.Fprintln(w, "usage: yu review [--format text|json|sarif|markdown|brief] [--strictness serious|standard|all | --all] [--verbose] [--timeout DURATION] [--profile ID | --specialists auto|none|ID[,ID...] [--max-specialists N]] [--exit-code-policy default|findings|strict|always-zero] [--branch [--head REF] | --last-commit | --base REF [--head REF] | --uncommitted | --staged] [--checks|--no-checks] [--model-checks] [--note TEXT | --note-file PATH] [--ignore-config] [--directory PATH] [--stop-on-stdin-close]")
+	fmt.Fprintln(w, "usage: yu review [--format text|json|sarif|markdown|brief] [--strictness serious|standard|all | --all] [--verbose] [--timeout DURATION] [--profile ID | --specialists auto|none|ID[,ID...] [--max-specialists N]] [--exit-code-policy default|findings|strict|always-zero] [--branch [--head REF] | --since-last | --last-commit | --base REF [--head REF] | --uncommitted | --staged] [--checks|--no-checks] [--model-checks] [--note TEXT | --note-file PATH] [--ignore-config] [--directory PATH] [--stop-on-stdin-close]")
 	fmt.Fprintln(w, "       review the latest change with the setup yu init made; see docs/getting-started.md")
 	fmt.Fprintln(w, "       --ignore-config: use the defaults, without reading .da-yu/config.yaml; see docs/config.md")
 	fmt.Fprintln(w, "       --branch: HEAD against its merge base with the default branch")
+	fmt.Fprintln(w, "       --since-last: HEAD against the head of your last finished review of the branch")
 	fmt.Fprintln(w, "       --last-commit: HEAD against its first parent")
 	fmt.Fprintln(w, "       --base REF [--head REF]: exactly these two commits")
 	fmt.Fprintln(w, "       --uncommitted: your staged, unstaged and untracked changes against HEAD; --staged: only the staged ones")
-	fmt.Fprintln(w, "       with none of them: the branch when HEAD has commits since that merge base, else the last commit")
+	fmt.Fprintln(w, "       with none of them: the commits since your last review of the branch when nothing else changed,")
+	fmt.Fprintln(w, "       else the branch when HEAD has commits since that merge base, else the last commit")
 	fmt.Fprintln(w, "       yu review <path>   (review a local fixture file)")
 }
 
@@ -391,6 +397,7 @@ func parseLatestReviewFlags(args []string, stdout, stderr io.Writer) (latestRevi
 		flags.StringVar(target, name, "", name)
 	}
 	flags.BoolVar(&options.branch, "branch", false, "branch")
+	flags.BoolVar(&options.sinceLast, "since-last", false, "since-last")
 	flags.BoolVar(&options.lastCommit, "last-commit", false, "last-commit")
 	flags.BoolVar(&options.uncommitted, "uncommitted", false, "uncommitted")
 	flags.BoolVar(&options.staged, "staged", false, "staged")
@@ -426,17 +433,21 @@ func parseLatestReviewFlags(args []string, stdout, stderr io.Writer) (latestRevi
 		return options, 2, true
 	}
 	kinds := 0
-	for _, given := range []bool{options.branch, options.lastCommit, seen["base"], options.uncommitted, options.staged} {
+	for _, given := range []bool{options.branch, options.sinceLast, options.lastCommit, seen["base"], options.uncommitted, options.staged} {
 		if given {
 			kinds++
 		}
 	}
 	if kinds > 1 {
-		fmt.Fprintln(stderr, "yu review: give one of --branch, --last-commit, --base, --uncommitted or --staged, not more.")
+		fmt.Fprintln(stderr, "yu review: give one of --branch, --since-last, --last-commit, --base, --uncommitted or --staged, not more.")
 		return options, 2, true
 	}
-	if options.lastCommit && seen["head"] {
-		fmt.Fprintln(stderr, "yu review: --last-commit reviews HEAD, so it cannot be combined with --head.")
+	if (options.lastCommit || options.sinceLast) && seen["head"] {
+		name := "--last-commit"
+		if options.sinceLast {
+			name = "--since-last"
+		}
+		fmt.Fprintf(stderr, "yu review: %s reviews HEAD, so it cannot be combined with --head.\n", name)
 		return options, 2, true
 	}
 	if (options.uncommitted || options.staged) && seen["head"] {
@@ -499,12 +510,14 @@ func latestReviewPrinter(ctx context.Context, w io.Writer, checkout string) *ini
 // latestSelection is the change latestChange picked: the two commits, the
 // base's label for printSelection, and the kind of review. reason says why
 // the kind was chosen when no flag chose it. built is the commit built for a
-// review of uncommitted changes, which the review's caller removes.
+// review of uncommitted changes, which the review's caller removes, and since
+// the last review of the branch for a review since it.
 type latestSelection struct {
 	base, label, head string
 	source            localCheckoutSource
 	kind, reason      string
 	built             *uncommittedChange
+	since             *sinceLastReview
 }
 
 // latestChange picks the two commits of the latest change, or explains why
@@ -595,8 +608,11 @@ func (w *initWizard) sayReviewKind(choice latestSelection) {
 		return
 	}
 	others := "--branch, --base A --head B"
-	if choice.kind == reviewKindBranch {
+	switch choice.kind {
+	case reviewKindBranch:
 		others = "--last-commit, --base A --head B"
+	case reviewKindSinceLast:
+		others = "--branch, --last-commit, --base A --head B"
 	}
 	w.say("  %s Others: %s", choice.reason, others)
 }
@@ -617,13 +633,28 @@ func reviewKindSummary(ctx context.Context, checkout string, choice latestSelect
 		return "your staged, unstaged and untracked changes against HEAD"
 	case reviewKindStaged:
 		return "your staged changes against HEAD"
+	case reviewKindSinceLast:
+		if choice.since != nil {
+			return sinceLastSummary(choice.since)
+		}
 	}
 	return "exactly the two commits below"
 }
 
 // reviewedBranch names the branch that head, a selection of latestChange, is
-// the tip of, or is empty for a detached HEAD, a tag or a commit.
+// the tip of, as it is shown, or is empty for a detached HEAD, a tag or a
+// commit.
 func reviewedBranch(ctx context.Context, checkout, head string) string {
+	name := gitBranch(ctx, checkout, head)
+	if name == "" {
+		return ""
+	}
+	return terminalText(name, maxBranchCharacters)
+}
+
+// gitBranch is the full name, as Git gives it, of the branch that head is the
+// tip of, or is empty for a detached HEAD, a tag or a commit.
+func gitBranch(ctx context.Context, checkout, head string) string {
 	if head == "HEAD" {
 		value, _, err := initGit(ctx, checkout, "symbolic-ref", "--quiet", "HEAD")
 		if err != nil {
@@ -635,7 +666,7 @@ func reviewedBranch(ctx context.Context, checkout, head string) string {
 	if !ok {
 		return ""
 	}
-	return terminalText(name, maxBranchCharacters)
+	return name
 }
 
 func gitRevParse(ctx context.Context, checkout, ref string) string {
@@ -784,7 +815,7 @@ func runLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, o
 	if options.uncommitted || options.staged {
 		choice, code, problem = uncommittedSelection(ctx, w, repo.directory, options.staged)
 	} else {
-		choice, code, problem = latestChange(ctx, w, options)
+		choice, code, problem = latestChoice(ctx, w, repo, options)
 	}
 	if problem != "" {
 		w.say("  %s %s", w.wait, strings.ToUpper(problem[:1])+problem[1:])
@@ -796,7 +827,16 @@ func runLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, o
 		// Every later step reads the built commit through ctx.
 		run.uncommitted, ctx, branchHead = choice.built, choice.built.context(ctx), "HEAD"
 	}
-	run.branch, run.kind = reviewedBranch(ctx, w.checkout, branchHead), choice.kind
+	// The record of the branch is kept under its full name; run.branch is
+	// the name as it is shown.
+	branchName := gitBranch(ctx, w.checkout, branchHead)
+	if choice.since != nil {
+		branchName = choice.since.branch
+	}
+	run.branch, run.kind = "", choice.kind
+	if branchName != "" {
+		run.branch = terminalText(branchName, maxBranchCharacters)
+	}
 	w.sayReviewKind(choice)
 	summary := initSummarizeChange(ctx, w.checkout, source.base, source.head)
 	hint := summary.uncommitted && choice.built == nil
@@ -820,6 +860,9 @@ func runLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, o
 	}
 	run.strictness, run.configStrictness = options.strictness, config.strictness
 	ctx = withReviewConfig(ctx, config)
+	if choice.since != nil {
+		ctx = withSinceLast(ctx, choice.since.policyTree)
+	}
 	if missing := missingReviewKeys(repo.setup); len(missing) != 0 {
 		for _, name := range missing {
 			w.say("  %s No API key for %s: it is not set in this shell and no key is saved for it. Nothing was sent. Save it once (the input is hidden), or export it without showing it:", w.bad, name)
@@ -881,6 +924,12 @@ func runLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, o
 	}
 	// Keys are assigned after ranking, before the result is shown and kept.
 	tracker := newFindingTracker(repository, w.checkout, repo.directory)
+	tracker.since, tracker.wholeBranch = choice.since, choice.kind == reviewKindBranch && choice.label != ""
+	if choice.since != nil {
+		tracker.started, tracker.startedKnown = &choice.since.entry, true
+	} else {
+		tracker.started, tracker.startedKnown = tracker.branchRecorded(branchName)
+	}
 	defer tracker.close()
 	var outcome modelReviewOutcome
 	code = runLocalGitModelReviewObserved(ctx, command[3:], out, stderr, func(result modelReviewOutcome) findingMarks {
@@ -889,11 +938,15 @@ func runLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, o
 			return findingMarks{}
 		}
 		result.view.keys = tracker.assign(ctx, result.view, source.head)
+		if result.view.finished {
+			tracker.recheck(result.recheck)
+		}
 		result.view.resembles = tracker.resembles
-		return findingMarks{keys: result.view.keys, ignored: tracker.ignored, resembles: tracker.resembles}
+		return findingMarks{keys: result.view.keys, ignored: tracker.ignored, resembles: tracker.resembles, incremental: tracker.incremental()}
 	})
 	if outcome.view != nil {
-		// Ignored findings may have lifted the blocked disposition.
+		// Ignored findings may have lifted the blocked disposition, and
+		// carried findings raised it.
 		outcome.advisory = outcome.status == "findings" && outcome.view.ci == "inconclusive"
 		if len(tracker.ignored) > 0 && len(outcome.view.ignored) == 0 {
 			w.say("  %s This review's findings match findings you ignored, but the result had no room to mark them, so they are reported and count as usual.", w.wait)
@@ -918,8 +971,12 @@ func runLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, o
 				w.say("  %s The review could not be kept in this repository's review history (%v).", w.wait, err)
 			}
 			run.recordID = id
+			tracker.branch = branchEntry(ctx, repo, choice, branchName, outcome.view, config.digest)
 			if err := tracker.save(ctx, id); err != nil {
 				w.say("  %s The finding keys could not be kept for later reviews (%v).", w.wait, err)
+			}
+			if tracker.branchLine != "" {
+				w.say("  %s %s", w.wait, tracker.branchLine)
 			}
 		}
 		if line := tracker.unusableLine(); line != "" {
@@ -973,6 +1030,9 @@ func latestOutcomeLine(w *initWizard, outcome modelReviewOutcome) string {
 	case "no_candidates":
 		if outcome.regressions > 0 {
 			return fmt.Sprintf("  %s Review finished: the models confirmed no problem beyond the regressions above. It is not a complete audit.", w.wait)
+		}
+		if outcome.view != nil && outcome.view.incremental != nil && outcome.view.ci == "blocked" {
+			return fmt.Sprintf("  %s Review finished: no new problem was found and confirmed, but findings carried from your last review of the branch still block.", w.bad)
 		}
 		return fmt.Sprintf("  %s Review finished: no problems were found and confirmed for this change. That is not proof the change is correct; it is not a complete audit.", w.ok)
 	case "incomplete":
