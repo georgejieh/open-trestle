@@ -494,6 +494,9 @@ func (a *app) reviewNotes(width int) []string {
 	if note := carriedNote(*review); note != "" {
 		lines = append(lines, a.paragraph(note, a.theme.warn, width)...)
 	}
+	if note := recheckNote(*review); note != "" {
+		lines = append(lines, a.paragraph(note, a.theme.muted, width)...)
+	}
 	if risk := review.Risk; risk != nil {
 		tone := a.theme.muted
 		switch risk.Level {
@@ -723,7 +726,7 @@ func (a *app) codeLines(finding reviewapp.Finding, width int) []string {
 func carriedNote(review reviewapp.Review) string {
 	counted := 0
 	for _, value := range review.Carried {
-		if value.State != "ignored" {
+		if value.State != "ignored" && value.State != "no_longer_found" {
 			counted++
 		}
 	}
@@ -735,4 +738,23 @@ func carriedNote(review reviewapp.Review) string {
 		note += fmt.Sprintf(", and %d not listed", review.CarriedNotListed)
 	}
 	return note + ". yu findings lists them."
+}
+
+// recheckNote is the review's recheck line and the count of the carried
+// findings the checker no longer found, which do not count, or is empty.
+func recheckNote(review reviewapp.Review) string {
+	gone := 0
+	for _, value := range review.Carried {
+		if value.State == "no_longer_found" {
+			gone++
+		}
+	}
+	var parts []string
+	if review.Recheck != "" {
+		parts = append(parts, review.Recheck)
+	}
+	if gone > 0 {
+		parts = append(parts, fmt.Sprintf("No longer found by the checker, so not counted: %d. yu findings lists them.", gone))
+	}
+	return strings.Join(parts, " ")
 }

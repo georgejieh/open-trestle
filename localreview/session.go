@@ -175,8 +175,8 @@ type Session struct {
 	// requests.
 	checkWriter *modelhandler.CheckWriter
 	// discussing marks a finding discussion session, whose runs Discuss
-	// reads.
-	discussing bool
+	// reads, and rechecking a recheck session, whose runs Recheck reads.
+	discussing, rechecking bool
 }
 
 // NewSession transfers root ownership only on success and never starts work.
@@ -197,11 +197,12 @@ func NewSpecialistSession(o SessionOptions, specialist review.ContextSpecialist)
 }
 
 // discussionTurn is the saved finding and the discussion of a finding
-// discussion session.
+// discussion session, or the saved findings of a recheck session in recheck.
 type discussionTurn struct {
 	finding    review.RecordedFinding
 	finders    []gateway.RecordedRoute
 	discussion review.Discussion
+	recheck    []review.RecordedFinding
 }
 
 // NewDiscussionSession is NewSession for one turn of a finding's discussion.
@@ -218,6 +219,23 @@ func NewDiscussionSession(o SessionOptions, finding review.RecordedFinding, find
 		return nil, ErrInvalidSession
 	}
 	return newSession(o, nil, review.ContextSpecialist{}, &discussionTurn{finding: finding, finders: finders, discussion: discussion})
+}
+
+// NewRecheckSession is NewSession for the recheck of saved findings after a
+// review of the commits since an earlier review. Its run rebuilds the
+// review's whole context for the prepared commits as a review run does,
+// admits each finding that a source of that context holds as a candidate
+// (see review.RecordedCandidates), and sends the checker one ordinary
+// verification request of them. The checker's route is the one a review
+// would use, independent of the setup's finder and of each route in finders,
+// the routes whose models proposed the findings. The generation request is
+// never sent. Read the run with Recheck. It refuses check runs, no finding,
+// more than review.MaxRecordedCandidates, and findings without finders.
+func NewRecheckSession(o SessionOptions, findings []review.RecordedFinding, finders []gateway.RecordedRoute) (*Session, error) {
+	if len(findings) == 0 || len(findings) > review.MaxRecordedCandidates || len(finders) == 0 || o.CheckRuns != nil {
+		return nil, ErrInvalidSession
+	}
+	return newSession(o, nil, review.ContextSpecialist{}, &discussionTurn{finders: finders, recheck: slices.Clone(findings)})
 }
 
 func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolicy, specialist review.ContextSpecialist, turn *discussionTurn) (*Session, error) {
@@ -504,7 +522,7 @@ func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolic
 			return nil, ErrInvalidSession
 		}
 		// A discussion's context is narrowed to its finding.
-		if turn != nil {
+		if turn != nil && turn.recheck == nil {
 			if assembly, err = assembly.WithFindingFocus(turn.finding.Path, turn.finding.Evidence); err != nil {
 				return nil, ErrInvalidSession
 			}
@@ -531,14 +549,24 @@ func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolic
 			verificationSanitizer = review.NewFixedVerificationRequestSanitizer(o.Scanner)
 		}
 		if turn != nil {
-			// The saved finding stands in for the finder's answer, so the
-			// generation request is never sent; the checker's route is chosen
-			// independent of the route the context stage authorized for it.
-			candidates, err := modelhandler.NewRecordedCandidateHandler(store, o.Clock, turn.finding)
-			if err != nil {
-				return nil, ErrInvalidSession
+			// The saved finding, or a recheck's saved findings, stand in for
+			// the finder's answer, so the generation request is never sent;
+			// the checker's route is chosen independent of the route the
+			// context stage authorized for it.
+			authorizer := observedDiscussionAuthorizer{policyVerificationAuthority, routeFailures}
+			var candidates *modelhandler.RecordedCandidateHandler
+			var discussion *modelhandler.DiscussionHandler
+			if turn.recheck != nil {
+				candidates, err = modelhandler.NewRecordedCandidatesHandler(store, o.Clock, turn.recheck)
+				if err == nil {
+					discussion, err = modelhandler.NewRecheckHandler(store, dispatchers, ledger, authorizer, o.Clock, verificationSanitizer, turn.finders)
+				}
+			} else {
+				candidates, err = modelhandler.NewRecordedCandidateHandler(store, o.Clock, turn.finding)
+				if err == nil {
+					discussion, err = modelhandler.NewDiscussionHandler(store, dispatchers, ledger, authorizer, o.Clock, verificationSanitizer, turn.finders, turn.discussion)
+				}
 			}
-			discussion, err := modelhandler.NewDiscussionHandler(store, dispatchers, ledger, observedDiscussionAuthorizer{policyVerificationAuthority, routeFailures}, o.Clock, verificationSanitizer, turn.finders, turn.discussion)
 			if err != nil {
 				return nil, ErrInvalidSession
 			}
@@ -597,7 +625,7 @@ func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolic
 	}
 	// This nonce binds a live opened root capability, not a pathname or Git origin.
 	rootID := digest("da-yu/local-root-session/v1:" + hex.EncodeToString(nonce))
-	session := &Session{options: o, rootID: rootID, adapter: source.Identity(), objectStore: objects, classification: classification, catalog: catalog, store: store, diagnostics: diagnosticStore, ledger: ledger, journal: journal, coordinator: coordinator, finalizer: finalizer, issued: map[string]bool{}, admitted: map[string]bool{}, specialist: specialist, routeFailures: routeFailures, checkWriter: checkWriter, discussing: turn != nil}
+	session := &Session{options: o, rootID: rootID, adapter: source.Identity(), objectStore: objects, classification: classification, catalog: catalog, store: store, diagnostics: diagnosticStore, ledger: ledger, journal: journal, coordinator: coordinator, finalizer: finalizer, issued: map[string]bool{}, admitted: map[string]bool{}, specialist: specialist, routeFailures: routeFailures, checkWriter: checkWriter, discussing: turn != nil && turn.recheck == nil, rechecking: turn != nil && turn.recheck != nil}
 	if investigationPolicy != nil {
 		profile, err := runtimecatalog.NewInvestigationProfileFromRuntimePolicy(o.Policy, o.Inventory, *investigationPolicy, dispatchers.Identity())
 		if err != nil {

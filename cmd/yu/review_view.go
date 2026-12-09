@@ -229,18 +229,20 @@ func (v *reviewView) verdict(p outPrinter, code int) outRow {
 }
 
 // renderCarried lists the findings carried from your last review of the
-// branch: those still open since it, and those not rechecked.
+// branch: those still open since it, those not rechecked and those no longer
+// found, then the recheck line.
 func (v *reviewView) renderCarried(p outPrinter) {
 	if v.incremental == nil {
 		return
 	}
-	open, notRechecked := v.incremental.Sections()
+	open, notRechecked, noLongerFound := v.incremental.Sections()
 	for _, section := range []struct {
 		heading, note string
 		values        []localreview.CarriedFinding
 	}{
 		{"  Still open since " + initShort(v.incremental.Since), localreview.CarriedOpenNote, open},
 		{"  Not rechecked", localreview.CarriedNotRecheckedNote, notRechecked},
+		{"  No longer found", localreview.CarriedNoLongerFoundNote, noLongerFound},
 	} {
 		if len(section.values) == 0 {
 			continue
@@ -255,6 +257,10 @@ func (v *reviewView) renderCarried(p outPrinter) {
 	if note := localreview.CarriedUnlistedNote(v.incremental.Unlisted); note != "" {
 		p.sayVerbatim("")
 		p.aside(strings.ToUpper(note[:1]) + note[1:] + ".")
+	}
+	if v.incremental.Recheck != "" {
+		p.sayVerbatim("")
+		p.aside(reviewViewText(v.incremental.Recheck))
 	}
 }
 

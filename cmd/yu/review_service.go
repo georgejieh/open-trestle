@@ -150,7 +150,7 @@ func appReview(view *reviewView, base, head string) *reviewapp.Review {
 		}
 	}
 	if carried := view.incremental; carried != nil {
-		out.Since, out.CarriedNotListed = carried.Since, carried.Unlisted
+		out.Since, out.CarriedNotListed, out.Recheck = carried.Since, carried.Unlisted, reviewViewText(carried.Recheck)
 		for _, value := range carried.Carried {
 			value.Title, value.Path = reviewViewText(value.Title), reviewViewText(value.Path)
 			out.Carried = append(out.Carried, reviewapp.CarriedFinding(value))

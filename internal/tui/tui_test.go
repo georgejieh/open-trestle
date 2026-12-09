@@ -403,6 +403,28 @@ func TestFindingsCountTheCarriedFindings(t *testing.T) {
 	}
 }
 
+// A carried finding the checker no longer found is not counted; the screen
+// says how many there are, with the recheck line.
+func TestFindingsSayWhichCarriedFindingsAreNoLongerFound(t *testing.T) {
+	home := readyHome()
+	carried := reviewapp.CarriedFinding{Key: "F-3f9a2c71b0d6", Severity: "high", Title: "Division by zero", Path: "calc/calc.go", StartLine: 3, EndLine: 4, State: "not_rechecked"}
+	gone := carried
+	gone.Key, gone.State = "F-3f9a2c71b0d8", "no_longer_found"
+	home.History[0].Review.Since = strings.Repeat("3f", 20)
+	home.History[0].Review.Carried = []reviewapp.CarriedFinding{carried, gone}
+	home.History[0].Review.Recheck = "Rechecked 2 earlier findings: 1 no longer found."
+	a := newTestApp(t, &fakeBackend{home: home})
+	a.Update(tea.WindowSizeMsg{Width: 200, Height: 60})
+	a.Update(press("f"))
+	screen := view(a)
+	// The panel wraps the count onto the next line.
+	for _, want := range []string{"counted as if found now: 1.", "Rechecked 2 earlier findings: 1 no longer found.", "No longer found by the checker, so not counted:", "1. yu findings lists them."} {
+		if !strings.Contains(screen, want) {
+			t.Fatalf("the screen lacks %q:\n%s", want, screen)
+		}
+	}
+}
+
 // A finding that resembles one you ignored says so, and is reported.
 func TestAFindingThatResemblesAnIgnoredOneSaysSo(t *testing.T) {
 	home := readyHome()

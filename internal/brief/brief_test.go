@@ -435,3 +435,24 @@ func TestRenderListsTheCarriedFindings(t *testing.T) {
 		t.Fatalf("the brief lists an ignored carried finding:\n%s", got)
 	}
 }
+
+// A brief leaves out the carried findings the checker no longer found, says
+// how many it left out with the recheck line, and has nothing to address when
+// those are all.
+func TestRenderLeavesOutFindingsNoLongerFound(t *testing.T) {
+	review := testReview()
+	gone := reviewapp.CarriedFinding{Key: "F-00000000000d", Severity: "high", Category: "correctness", Title: "Division by zero", Path: "calc.go", StartLine: 3, EndLine: 4, State: "no_longer_found"}
+	review.Since, review.Carried, review.Recheck = testBase, []reviewapp.CarriedFinding{gone}, "Rechecked 1 earlier finding: 1 no longer found."
+	got := string(Render(t.Context(), review, testOptions()))
+	for _, want := range []string{
+		"# Da Yu review: no findings to address\n",
+		"\nRechecked 1 earlier finding: 1 no longer found.\n1 earlier finding the checker no longer found is left out; `yu findings` lists it.\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("the brief lacks %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "F-00000000000d") || strings.Contains(got, "## Not rechecked") {
+		t.Fatalf("the brief lists a finding no longer found:\n%s", got)
+	}
+}

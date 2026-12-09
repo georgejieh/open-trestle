@@ -7,9 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 
-	"github.com/georgejieh/da-yu/internal/fileauthority"
 	"github.com/georgejieh/da-yu/internal/findingtrack"
 	"github.com/georgejieh/da-yu/localreview"
 	"github.com/georgejieh/da-yu/runtimeconfig"
@@ -19,9 +17,10 @@ import (
 // commits: the head of that review, H0, against HEAD. It runs when nothing
 // about the review changed but the commits: the same branch, HEAD descends
 // from H0, the same merge base with the default branch, the same routes and
-// the same review config, and the review of H0 finished and covered the
-// whole change. The findings of that review that this one does not report
-// are carried (see findingtrack.Carry) and count as if found now.
+// the same review config, the review of H0 finished and covered the whole
+// change, and findings.json still holds every finding open after it. The
+// findings of that review that this one does not report are carried (see
+// findingtrack.Carry) and, unless you ignored them, count as if found now.
 //
 // H0 is a commit of the author's branch, so nothing that steers the review
 // is read from it: the policy tree is the merge base, pinned here and checked
@@ -31,10 +30,12 @@ import (
 // last review of each branch.
 const branchesFileName = "branches.json"
 
-// sinceLastReview is a review since the last review of a branch: that
-// review's entry, the tracked findings when it was chosen, the policy tree,
-// HEAD, how many commits it covers and how many open findings it carries.
+// sinceLastReview is a review since the last review of a branch: the
+// branch's full name, that review's entry, the tracked findings when it was
+// chosen, the policy tree, the commit HEAD was then, how many commits it
+// covers and how many open findings it carries.
 type sinceLastReview struct {
+	branch           string
 	entry            findingtrack.BranchReview
 	findings         []findingtrack.Tracked
 	policyTree, head string
@@ -45,9 +46,18 @@ type sinceLastReview struct {
 // HEAD is on, or says why there is none. HEAD at that review's head is not a
 // reason: the caller says there is nothing new.
 func sinceLastChoice(ctx context.Context, checkout string, repo repositorySetup, ignoreConfig bool) (*sinceLastReview, string) {
-	branch := reviewedBranch(ctx, checkout, "HEAD")
+	branch := gitBranch(ctx, checkout, "HEAD")
 	if branch == "" {
 		return nil, "HEAD is not on a branch"
+	}
+	shown := terminalText(branch, maxBranchCharacters)
+	if !findingtrack.ValidBranchName(branch) {
+		return nil, "the name of " + shown + " is too long to keep with a review"
+	}
+	// HEAD is read once, so the commits checked here are the ones reviewed.
+	head := gitRevParse(ctx, checkout, "HEAD")
+	if !lastReviewCommit.MatchString(head) {
+		return nil, "HEAD is not a commit"
 	}
 	mergeBase, label := initDefaultMergeBase(ctx, checkout, "HEAD")
 	if label == "" {
@@ -66,20 +76,27 @@ func sinceLastChoice(ctx context.Context, checkout string, repo repositorySetup,
 	}
 	branches, err := readBranchReviews(folder)
 	if errors.Is(err, os.ErrNotExist) {
-		return nil, "no finished review of " + branch + " is recorded"
+		return nil, "no finished review of " + shown + " is recorded"
 	}
 	if err != nil {
 		return nil, fmt.Sprintf("%s cannot be read (%v)", branchesFileName, err)
 	}
 	entry, ok := findingtrack.Branch(branches, branch)
 	if !ok {
-		return nil, "no finished review of " + branch + " is recorded"
+		return nil, "no finished review of " + shown + " is recorded"
 	}
 	var findings []findingtrack.Tracked
 	path := filepath.Join(folder, findingsFileName)
 	if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
 		if findings, err = readTrackedFindings(path); err != nil {
 			return nil, fmt.Sprintf("%s cannot be read (%v)", findingsFileName, err)
+		}
+	}
+	// A finding the store no longer holds cannot be carried, so the review
+	// would drop it.
+	for _, key := range entry.Open {
+		if _, ok := findingByKey(findings, key); !ok {
+			return nil, fmt.Sprintf("%s, a finding open after that review, is no longer in %s", key, findingsFileName)
 		}
 	}
 	if entry.MergeBase != mergeBase {
@@ -103,9 +120,9 @@ func sinceLastChoice(ctx context.Context, checkout string, repo repositorySetup,
 	if digest != entry.ConfigDigest {
 		return nil, "the review config changed since that review, or --ignore-config was given to only one of the two"
 	}
-	since := &sinceLastReview{entry: entry, findings: findings, policyTree: policy, head: gitRevParse(ctx, checkout, "HEAD")}
+	since := &sinceLastReview{branch: branch, entry: entry, findings: findings, policyTree: policy, head: head}
 	for _, key := range entry.Open {
-		if value, ok := findingByKey(findings, key); ok && value.State == findingtrack.StateOpen {
+		if value, _ := findingByKey(findings, key); value.State != findingtrack.StateIgnored {
 			since.carried++
 		}
 	}
@@ -139,7 +156,7 @@ func latestChoice(ctx context.Context, w *initWizard, repo repositorySetup, opti
 			choice.reason = sinceLastReason(since)
 		}
 		var problem string
-		if choice.source, problem = w.resolvePair(choice.base, choice.head); problem != "" {
+		if choice.source, problem = w.resolvePair(choice.base, since.head); problem != "" {
 			return latestSelection{}, 3, problem
 		}
 		return choice, 0, ""
@@ -221,12 +238,12 @@ func coversWholeChange(view *reviewView) bool {
 	return view.finished && view.omitted == 0 && view.walkthrough != nil && view.walkthrough.FilesNotListed == 0
 }
 
-// branchEntry is the review to record as the branch's last review, or nil:
-// only a review of the branch against its merge base with the default
-// branch, or since your last review of it, that ended with findings or none
-// and covered the whole change.
+// branchEntry is the review to record as the last review of branch, its full
+// name, or nil: only a review of the branch against its merge base with the
+// default branch, or since your last review of it, that ended with findings
+// or none and covered the whole change.
 func branchEntry(ctx context.Context, repo repositorySetup, choice latestSelection, branch string, view *reviewView, configDigest string) *findingtrack.BranchReview {
-	if branch == "" || choice.built != nil || configDigest == "" || !coversWholeChange(view) || view.status != "findings" && view.status != "no_candidates" {
+	if !findingtrack.ValidBranchName(branch) || choice.built != nil || configDigest == "" || !coversWholeChange(view) || view.status != "findings" && view.status != "no_candidates" {
 		return nil
 	}
 	var mergeBase string
@@ -253,9 +270,15 @@ func (t *findingTracker) incremental() *localreview.Incremental {
 	}
 	carried := make([]localreview.CarriedFinding, 0, len(t.carried))
 	for _, value := range t.carried {
-		carried = append(carried, localreview.CarriedFinding{Key: value.Key, Severity: value.Severity, Category: value.Category, Title: value.Title, Path: value.Path, StartLine: value.StartLine, EndLine: value.EndLine, PreExisting: value.PreExisting, State: value.Status})
+		state := value.Status
+		if state == findingtrack.StateFixed {
+			state = localreview.CarriedNoLongerFound
+		}
+		carried = append(carried, localreview.CarriedFinding{Key: value.Key, Severity: value.Severity, Category: value.Category, Title: value.Title, Path: value.Path, StartLine: value.StartLine, EndLine: value.EndLine, PreExisting: value.PreExisting, State: state})
 	}
-	return localreview.NewIncremental(t.since.entry.Head, carried)
+	incremental := localreview.NewIncremental(t.since.entry.Head, carried)
+	incremental.Recheck = t.recheckLine
+	return incremental
 }
 
 // openOnBranch are the keys of the findings open or ignored on the branch
@@ -277,10 +300,33 @@ func (t *findingTracker) openOnBranch() []string {
 	return open
 }
 
+// branchRecorded is the branch's recorded review when the review started, to
+// compare with the one recorded when it ends: nil when none was recorded, and
+// false when branches.json could not be read.
+func (t *findingTracker) branchRecorded(branch string) (*findingtrack.BranchReview, bool) {
+	if t.unusable != nil || !findingtrack.ValidBranchName(branch) {
+		return nil, false
+	}
+	branches, err := readBranchReviews(t.folder)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, true
+	}
+	if err != nil {
+		return nil, false
+	}
+	entry, ok := findingtrack.Branch(branches, branch)
+	if !ok {
+		return nil, true
+	}
+	return &entry, true
+}
+
 // saveBranch records the review as the branch's last review, under the
-// store's lock, and drops the reviews of branches that no longer exist.
-func (t *findingTracker) saveBranch(ctx context.Context, record string) error {
-	path := filepath.Join(t.folder, branchesFileName)
+// store's lock, before findings, the store file Encode wrote, is saved. It
+// records nothing, and says why in branchLine, when another review of the
+// branch was recorded since this one started, or when findings does not
+// hold every finding open on the branch, as a later review must find them.
+func (t *findingTracker) saveBranch(ctx context.Context, findings []byte) error {
 	branches, err := readBranchReviews(t.folder)
 	if errors.Is(err, os.ErrNotExist) {
 		branches, err = nil, nil
@@ -288,27 +334,47 @@ func (t *findingTracker) saveBranch(ctx context.Context, record string) error {
 	if err != nil {
 		return fmt.Errorf("%s cannot be read (%v)", branchesFileName, err)
 	}
+	stored, found := findingtrack.Branch(branches, t.branch.Branch)
+	started := t.started
+	switch {
+	case !t.startedKnown:
+		t.branchLine = fmt.Sprintf("%s could not be read when this review started, so this review is not recorded as the last review of the branch.", branchesFileName)
+		return nil
+	case found != (started != nil) || found && (stored.Head != started.Head || !stored.At.Equal(started.At)):
+		t.branchLine = "Another review of this branch finished while this one ran, so this review is not recorded as the branch's last review."
+		return nil
+	}
 	entry := *t.branch
-	entry.Record, entry.At, entry.Open = record, t.at, t.openOnBranch()
-	encoded, err := findingtrack.EncodeBranches(findingtrack.RecordBranch(branches, entry, localBranches(ctx, t.checkout)))
+	entry.At, entry.Open = t.at, t.openOnBranch()
+	if problem := openKept(entry.Open, findings); problem != "" {
+		t.branchLine = "This review is not recorded as the branch's last review: " + problem + "."
+		return nil
+	}
+	encoded, err := findingtrack.EncodeBranches(findingtrack.RecordBranch(branches, entry))
 	if err != nil {
 		return err
 	}
-	return fileauthority.ReplaceProtectedFile(context.WithoutCancel(ctx), path, encoded, findingtrack.MaxBranchBytes, nil)
+	return writeStateFile(context.WithoutCancel(ctx), filepath.Join(t.folder, branchesFileName), encoded, findingtrack.MaxBranchBytes, nil)
 }
 
-// localBranches reports whether a branch exists in checkout, as
-// reviewedBranch names it. When Git cannot list them, every branch exists.
-func localBranches(ctx context.Context, checkout string) func(string) bool {
-	listed, truncated, err := initGitLimit(ctx, checkout, 1<<20, "for-each-ref", "--format=%(refname)", "refs/heads/")
-	if err != nil || truncated {
-		return func(string) bool { return true }
+// openKept says why the keys open on the branch cannot be recorded with
+// findings, a store file Encode wrote, or is empty: there are more than a
+// branch file keeps, or findings does not hold one of them.
+func openKept(open []string, findings []byte) string {
+	if len(open) > findingtrack.MaxFindings {
+		return fmt.Sprintf("more than %d findings are open on it", findingtrack.MaxFindings)
 	}
-	names := map[string]bool{}
-	for _, ref := range strings.Split(listed, "\n") {
-		if name, ok := strings.CutPrefix(ref, "refs/heads/"); ok {
-			names[terminalText(name, maxBranchCharacters)] = true
+	if len(open) == 0 {
+		return ""
+	}
+	kept, err := findingtrack.Decode(findings)
+	if err != nil {
+		return findingsFileName + " cannot be written"
+	}
+	for _, key := range open {
+		if _, ok := findingByKey(kept, key); !ok {
+			return fmt.Sprintf("%s has no room for %s, a finding open on it", findingsFileName, key)
 		}
 	}
-	return func(branch string) bool { return names[branch] }
+	return ""
 }

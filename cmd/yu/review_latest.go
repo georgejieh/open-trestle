@@ -642,8 +642,19 @@ func reviewKindSummary(ctx context.Context, checkout string, choice latestSelect
 }
 
 // reviewedBranch names the branch that head, a selection of latestChange, is
-// the tip of, or is empty for a detached HEAD, a tag or a commit.
+// the tip of, as it is shown, or is empty for a detached HEAD, a tag or a
+// commit.
 func reviewedBranch(ctx context.Context, checkout, head string) string {
+	name := gitBranch(ctx, checkout, head)
+	if name == "" {
+		return ""
+	}
+	return terminalText(name, maxBranchCharacters)
+}
+
+// gitBranch is the full name, as Git gives it, of the branch that head is the
+// tip of, or is empty for a detached HEAD, a tag or a commit.
+func gitBranch(ctx context.Context, checkout, head string) string {
 	if head == "HEAD" {
 		value, _, err := initGit(ctx, checkout, "symbolic-ref", "--quiet", "HEAD")
 		if err != nil {
@@ -655,7 +666,7 @@ func reviewedBranch(ctx context.Context, checkout, head string) string {
 	if !ok {
 		return ""
 	}
-	return terminalText(name, maxBranchCharacters)
+	return name
 }
 
 func gitRevParse(ctx context.Context, checkout, ref string) string {
@@ -816,7 +827,16 @@ func runLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, o
 		// Every later step reads the built commit through ctx.
 		run.uncommitted, ctx, branchHead = choice.built, choice.built.context(ctx), "HEAD"
 	}
-	run.branch, run.kind = reviewedBranch(ctx, w.checkout, branchHead), choice.kind
+	// The record of the branch is kept under its full name; run.branch is
+	// the name as it is shown.
+	branchName := gitBranch(ctx, w.checkout, branchHead)
+	if choice.since != nil {
+		branchName = choice.since.branch
+	}
+	run.branch, run.kind = "", choice.kind
+	if branchName != "" {
+		run.branch = terminalText(branchName, maxBranchCharacters)
+	}
 	w.sayReviewKind(choice)
 	summary := initSummarizeChange(ctx, w.checkout, source.base, source.head)
 	hint := summary.uncommitted && choice.built == nil
@@ -895,7 +915,12 @@ func runLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, o
 	}
 	// Keys are assigned after ranking, before the result is shown and kept.
 	tracker := newFindingTracker(repository, w.checkout, repo.directory)
-	tracker.since = choice.since
+	tracker.since, tracker.wholeBranch = choice.since, choice.kind == reviewKindBranch && choice.label != ""
+	if choice.since != nil {
+		tracker.started, tracker.startedKnown = &choice.since.entry, true
+	} else {
+		tracker.started, tracker.startedKnown = tracker.branchRecorded(branchName)
+	}
 	defer tracker.close()
 	var outcome modelReviewOutcome
 	code = runLocalGitModelReviewObserved(ctx, command[3:], out, stderr, func(result modelReviewOutcome) findingMarks {
@@ -904,6 +929,9 @@ func runLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, o
 			return findingMarks{}
 		}
 		result.view.keys = tracker.assign(ctx, result.view, source.head)
+		if result.view.finished {
+			tracker.recheck(result.recheck)
+		}
 		result.view.resembles = tracker.resembles
 		return findingMarks{keys: result.view.keys, ignored: tracker.ignored, resembles: tracker.resembles, incremental: tracker.incremental()}
 	})
@@ -934,9 +962,12 @@ func runLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, o
 				w.say("  %s The review could not be kept in this repository's review history (%v).", w.wait, err)
 			}
 			run.recordID = id
-			tracker.branch = branchEntry(ctx, repo, choice, run.branch, outcome.view, config.digest)
+			tracker.branch = branchEntry(ctx, repo, choice, branchName, outcome.view, config.digest)
 			if err := tracker.save(ctx, id); err != nil {
 				w.say("  %s The finding keys could not be kept for later reviews (%v).", w.wait, err)
+			}
+			if tracker.branchLine != "" {
+				w.say("  %s %s", w.wait, tracker.branchLine)
 			}
 		}
 		if line := tracker.unusableLine(); line != "" {

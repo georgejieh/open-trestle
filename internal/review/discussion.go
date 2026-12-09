@@ -301,8 +301,73 @@ func RecordedCandidateBatch(contextPayload []byte, snapshot ReviewSnapshot, evid
 	if err != nil {
 		return CandidateBatch{}, ErrInvalidContextPacketRequest
 	}
+	document, err := recordedCandidateDocument(wire.Sources, finding)
+	if err != nil {
+		return CandidateBatch{}, err
+	}
+	batch, err := parseRecordedCandidates(contextPayload, snapshot, evidenceItems, []candidateFindingDocument{document})
+	if err != nil {
+		return CandidateBatch{}, err
+	}
+	if len(batch.Findings()) != 1 {
+		return CandidateBatch{}, ErrRecordedFindingUnavailable
+	}
+	return batch, nil
+}
+
+// MaxRecordedCandidates bounds the saved findings RecordedCandidates admits
+// into one batch.
+const MaxRecordedCandidates = maxCandidateFindings
+
+// RecordedCandidates admits saved findings as the candidates of one batch, in
+// their order, each as RecordedCandidateBatch admits it alone. A finding that
+// cannot be admitted that way, or that repeats one admitted before it, is left
+// out. admitted holds the index in findings of each candidate. It fails with
+// ErrRecordedFindingUnavailable when none is admitted, and refuses more than
+// MaxRecordedCandidates findings.
+func RecordedCandidates(contextPayload []byte, snapshot ReviewSnapshot, evidenceItems []evidence.EvidenceItem, findings []RecordedFinding) (CandidateBatch, []int, error) {
+	if len(findings) > MaxRecordedCandidates {
+		return CandidateBatch{}, nil, ErrTooManyCandidateFindings
+	}
+	wire, err := decodeGenerationContextWire(contextPayload)
+	if err != nil {
+		return CandidateBatch{}, nil, ErrInvalidContextPacketRequest
+	}
+	var documents []candidateFindingDocument
+	var admitted []int
+	seen := map[string]bool{}
+	for index, finding := range findings {
+		document, err := recordedCandidateDocument(wire.Sources, finding)
+		if err != nil {
+			continue
+		}
+		alone, err := parseRecordedCandidates(contextPayload, snapshot, evidenceItems, []candidateFindingDocument{document})
+		if err != nil || len(alone.Findings()) != 1 {
+			continue
+		}
+		if fingerprint := deriveCandidateContentFingerprint(alone.Findings()[0]); !seen[fingerprint] {
+			seen[fingerprint] = true
+			documents, admitted = append(documents, document), append(admitted, index)
+		}
+	}
+	if len(documents) == 0 {
+		return CandidateBatch{}, nil, ErrRecordedFindingUnavailable
+	}
+	batch, err := parseRecordedCandidates(contextPayload, snapshot, evidenceItems, documents)
+	if err != nil {
+		return CandidateBatch{}, nil, err
+	}
+	if len(batch.Findings()) != len(documents) {
+		return CandidateBatch{}, nil, ErrRecordedFindingUnavailable
+	}
+	return batch, admitted, nil
+}
+
+// recordedCandidateDocument is a saved finding as a candidate document,
+// located on the source of sources that RecordedCandidateBatch chooses.
+func recordedCandidateDocument(sources []contextSourceWire, finding RecordedFinding) (candidateFindingDocument, error) {
 	id, best := "", 4
-	for _, source := range wire.Sources {
+	for _, source := range sources {
 		if source.Path != finding.Path || source.StartLine > finding.StartLine || finding.StartLine > finding.EndLine || finding.EndLine > source.EndLine ||
 			(source.Stage == ContextStageRemovedLines.String()) != (finding.Side == LineSideBase) || source.Stage == ContextStageRepositoryContext.String() {
 			continue
@@ -319,19 +384,19 @@ func RecordedCandidateBatch(contextPayload []byte, snapshot ReviewSnapshot, evid
 		}
 	}
 	if id == "" {
-		return CandidateBatch{}, ErrRecordedFindingUnavailable
+		return candidateFindingDocument{}, ErrRecordedFindingUnavailable
 	}
 	evidenceIDs := []string{id}
 	for _, cited := range finding.Evidence {
-		if !slices.ContainsFunc(wire.Sources, func(source contextSourceWire) bool { return source.SourceID == cited }) {
-			return CandidateBatch{}, ErrRecordedFindingUnavailable
+		if !slices.ContainsFunc(sources, func(source contextSourceWire) bool { return source.SourceID == cited }) {
+			return candidateFindingDocument{}, ErrRecordedFindingUnavailable
 		}
 		if !slices.Contains(evidenceIDs, cited) {
 			evidenceIDs = append(evidenceIDs, cited)
 		}
 	}
 	if len(evidenceIDs) > maxCandidateEvidence {
-		return CandidateBatch{}, ErrRecordedFindingUnavailable
+		return candidateFindingDocument{}, ErrRecordedFindingUnavailable
 	}
 	category := CandidateCategory(finding.Category)
 	if category.Validate() != nil {
@@ -341,10 +406,16 @@ func RecordedCandidateBatch(contextPayload []byte, snapshot ReviewSnapshot, evid
 	if !validCandidateFix(fix) {
 		fix = ""
 	}
-	document, err := json.Marshal(candidateDocument{SchemaVersion: 2, Candidates: []candidateFindingDocument{{
+	return candidateFindingDocument{
 		Title: finding.Title, Claim: finding.Claim, Category: string(category), Fix: fix, SeverityHint: string(finding.Severity),
 		SourceRange: candidateSourceRangeDocument{SourceID: id, StartLine: finding.StartLine, EndLine: finding.EndLine}, EvidenceIDs: evidenceIDs,
-	}}})
+	}, nil
+}
+
+// parseRecordedCandidates admits candidate documents the host wrote against
+// the generation context, as ParseContextCandidateBatch admits a finder's.
+func parseRecordedCandidates(contextPayload []byte, snapshot ReviewSnapshot, evidenceItems []evidence.EvidenceItem, documents []candidateFindingDocument) (CandidateBatch, error) {
+	document, err := json.Marshal(candidateDocument{SchemaVersion: 2, Candidates: documents})
 	if err != nil {
 		return CandidateBatch{}, ErrInvalidCandidateDocumentJSON
 	}
@@ -356,12 +427,5 @@ func RecordedCandidateBatch(contextPayload []byte, snapshot ReviewSnapshot, evid
 	if err != nil {
 		return CandidateBatch{}, err
 	}
-	batch, err := ParseContextCandidateBatch(response, contextPayload, snapshot, evidenceItems)
-	if err != nil {
-		return CandidateBatch{}, err
-	}
-	if len(batch.Findings()) != 1 {
-		return CandidateBatch{}, ErrRecordedFindingUnavailable
-	}
-	return batch, nil
+	return ParseContextCandidateBatch(response, contextPayload, snapshot, evidenceItems)
 }

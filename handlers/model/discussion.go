@@ -27,7 +27,9 @@ import (
 // candidate, and the discussion handler sends the checker one verification
 // request of that candidate with the person's message. The rebuilt
 // generation request is never sent: its route authorization only names the
-// finder route the checker must be independent of.
+// finder route the checker must be independent of. A recheck run is the same
+// with up to 16 saved findings as the candidates and an ordinary verification
+// request, with no discussion object.
 
 const maximumDiscussionResultBytes = 1 << 20
 
@@ -53,12 +55,15 @@ type DiscussionAuthorizer interface {
 }
 
 // RecordedCandidateHandler admits a saved finding as the one candidate of a
-// discussion run, against the run's own context. It sends no request.
+// discussion run, or saved findings as the candidates of a recheck run,
+// against the run's own context. It sends no request.
 type RecordedCandidateHandler struct {
 	identity string
 	store    artifact.Store
 	clock    artifact.Clock
 	finding  review.RecordedFinding
+	// recheck, set for a recheck run, are its saved findings.
+	recheck []review.RecordedFinding
 }
 
 // NewRecordedCandidateHandler binds the saved finding a discussion run
@@ -79,6 +84,24 @@ func NewRecordedCandidateHandler(store artifact.Store, clock artifact.Clock, fin
 	return &RecordedCandidateHandler{identity: hex.EncodeToString(digest[:]), store: store, clock: clock, finding: finding}, nil
 }
 
+// NewRecordedCandidatesHandler binds the saved findings a recheck run admits,
+// at least one and at most review.MaxRecordedCandidates.
+func NewRecordedCandidatesHandler(store artifact.Store, clock artifact.Clock, findings []review.RecordedFinding) (*RecordedCandidateHandler, error) {
+	if nilInterface(store) || nilInterface(clock) || len(findings) == 0 || len(findings) > review.MaxRecordedCandidates {
+		return nil, ErrInvalidDiscussionHandler
+	}
+	encoded, err := json.Marshal(struct {
+		Contract string                   `json:"contract"`
+		Version  int                      `json:"version"`
+		Findings []review.RecordedFinding `json:"findings"`
+	}{"da-yu/recorded-candidates-handler", 1, findings})
+	if err != nil {
+		return nil, ErrInvalidDiscussionHandler
+	}
+	digest := sha256.Sum256(encoded)
+	return &RecordedCandidateHandler{identity: hex.EncodeToString(digest[:]), store: store, clock: clock, recheck: slices.Clone(findings)}, nil
+}
+
 func (h *RecordedCandidateHandler) HandlerIdentity() string {
 	if h == nil {
 		return ""
@@ -93,8 +116,10 @@ func (h *RecordedCandidateHandler) Kind() controlplane.TaskKind {
 }
 
 // Execute reads the context task's generation input and records the saved
-// finding as a host-origin candidate batch. A finding whose lines no source of
-// the context holds fails the task as invalid input.
+// finding, or the saved findings of a recheck run that it admits (see
+// review.RecordedCandidates), as a host-origin candidate batch. A finding
+// whose lines no source of the context holds, or a recheck run that admits
+// none, fails the task as invalid input.
 func (h *RecordedCandidateHandler) Execute(ctx context.Context, task controlplane.TaskExecutionRequest) controlplane.TaskCompletion {
 	if nilInterface(ctx) || h == nil || task.Validate() != nil || task.Task().Kind() != controlplane.TaskGenerateCandidates || task.Task().HandlerIdentity() != h.identity {
 		return generationFailure(controlplane.RunFailureInvalidInput)
@@ -114,7 +139,14 @@ func (h *RecordedCandidateHandler) Execute(ctx context.Context, task controlplan
 	if failure != 0 {
 		return generationFailure(failure)
 	}
-	candidates, err := review.RecordedCandidateBatch(contextArtifact.Payload(), input.Snapshot(), input.EvidenceItems(), h.finding)
+	var candidates review.CandidateBatch
+	var admitted []int
+	var err error
+	if h.recheck != nil {
+		candidates, admitted, err = review.RecordedCandidates(contextArtifact.Payload(), input.Snapshot(), input.EvidenceItems(), h.recheck)
+	} else {
+		candidates, err = review.RecordedCandidateBatch(contextArtifact.Payload(), input.Snapshot(), input.EvidenceItems(), h.finding)
+	}
 	if err != nil {
 		return generationFailure(controlplane.RunFailureInvalidInput)
 	}
@@ -122,7 +154,7 @@ func (h *RecordedCandidateHandler) Execute(ctx context.Context, task controlplan
 	if err != nil {
 		return generationFailure(controlplane.RunFailureInternal)
 	}
-	payload, err := json.Marshal(recordedCandidateWire{Contract: recordedCandidateContract, SchemaVersion: 1, InputArtifactIdentity: inputArtifact.Identity(), ContextArtifactIdentity: contextArtifact.Identity(), CandidateBatch: encoded})
+	payload, err := json.Marshal(recordedCandidateWire{Contract: recordedCandidateContract, SchemaVersion: 1, InputArtifactIdentity: inputArtifact.Identity(), ContextArtifactIdentity: contextArtifact.Identity(), CandidateBatch: encoded, Admitted: admitted})
 	if err != nil {
 		return generationFailure(controlplane.RunFailureResourceLimit)
 	}
@@ -152,14 +184,18 @@ func (h *RecordedCandidateHandler) Format(state fmt.State, verb rune) {
 const (
 	recordedCandidateContract = "da-yu/recorded-candidate"
 	discussionResultContract  = "da-yu/finding-discussion-result"
+	recheckResultContract     = "da-yu/finding-recheck-result"
 )
 
+// recordedCandidateWire is a recorded candidate batch; Admitted, for a
+// recheck run, holds the index of each candidate's saved finding.
 type recordedCandidateWire struct {
 	Contract                string          `json:"contract"`
 	SchemaVersion           int             `json:"schema_version"`
 	InputArtifactIdentity   string          `json:"input_artifact_identity"`
 	ContextArtifactIdentity string          `json:"context_artifact_identity"`
 	CandidateBatch          json.RawMessage `json:"candidate_batch"`
+	Admitted                []int           `json:"admitted,omitempty"`
 }
 
 // readDiscussionGenerationInput reads a context task's generation input and
@@ -191,7 +227,8 @@ func readDiscussionGenerationInput(ctx context.Context, store artifact.Store, sc
 }
 
 // DiscussionHandler sends the checker one finding discussion request and
-// records its verdict and answer.
+// records its verdict and answer, or for a recheck run one verification
+// request of the recorded candidates and records its verdicts.
 type DiscussionHandler struct {
 	identity          string
 	store             artifact.Store
@@ -207,13 +244,30 @@ type DiscussionHandler struct {
 	wait              routeWait
 	answerRejected    AnswerRejectionObserver
 	answerRetry       AnswerRetryGate
+	// recheck marks a recheck run, which carries no discussion.
+	recheck bool
 }
 
 // NewDiscussionHandler binds the checker's routing, dispatch, audit and
 // storage authority, the verification request sanitizer, the finder routes of
 // the review that confirmed the finding, and the turn's discussion.
 func NewDiscussionHandler(store artifact.Store, catalog gateway.RouteDispatcherCatalog, ledger audit.Ledger, authorizer DiscussionAuthorizer, clock artifact.Clock, sanitizer review.VerificationRequestSanitizer, finders []gateway.RecordedRoute, discussion review.Discussion) (*DiscussionHandler, error) {
-	if nilInterface(store) || catalog.Validate() != nil || nilInterface(ledger) || nilInterface(authorizer) || !validDigest(authorizer.Identity()) || nilInterface(clock) || nilInterface(sanitizer) || !validDigest(sanitizer.Identity()) || discussion.IsZero() || len(finders) == 0 {
+	if discussion.IsZero() {
+		return nil, ErrInvalidDiscussionHandler
+	}
+	return newDiscussionHandler(store, catalog, ledger, authorizer, clock, sanitizer, finders, discussion, false)
+}
+
+// NewRecheckHandler is NewDiscussionHandler for a recheck run: its request is
+// an ordinary verification request of the recorded candidates, with no
+// discussion, and its checker is independent of finders, the routes whose
+// models proposed any of them.
+func NewRecheckHandler(store artifact.Store, catalog gateway.RouteDispatcherCatalog, ledger audit.Ledger, authorizer DiscussionAuthorizer, clock artifact.Clock, sanitizer review.VerificationRequestSanitizer, finders []gateway.RecordedRoute) (*DiscussionHandler, error) {
+	return newDiscussionHandler(store, catalog, ledger, authorizer, clock, sanitizer, finders, review.Discussion{}, true)
+}
+
+func newDiscussionHandler(store artifact.Store, catalog gateway.RouteDispatcherCatalog, ledger audit.Ledger, authorizer DiscussionAuthorizer, clock artifact.Clock, sanitizer review.VerificationRequestSanitizer, finders []gateway.RecordedRoute, discussion review.Discussion, recheck bool) (*DiscussionHandler, error) {
+	if nilInterface(store) || catalog.Validate() != nil || nilInterface(ledger) || nilInterface(authorizer) || !validDigest(authorizer.Identity()) || nilInterface(clock) || nilInterface(sanitizer) || !validDigest(sanitizer.Identity()) || len(finders) == 0 {
 		return nil, ErrInvalidDiscussionHandler
 	}
 	for _, finder := range finders {
@@ -221,7 +275,7 @@ func NewDiscussionHandler(store artifact.Store, catalog gateway.RouteDispatcherC
 			return nil, ErrInvalidDiscussionHandler
 		}
 	}
-	h := &DiscussionHandler{store: store, catalog: catalog, ledger: ledger, authorizer: authorizer, clock: clock, sanitizer: sanitizer, sanitizerIdentity: sanitizer.Identity(), expected: sanitizer.ExpectedBinaryDigests(), discussion: discussion, finders: slices.Clone(finders)}
+	h := &DiscussionHandler{store: store, catalog: catalog, ledger: ledger, authorizer: authorizer, clock: clock, sanitizer: sanitizer, sanitizerIdentity: sanitizer.Identity(), expected: sanitizer.ExpectedBinaryDigests(), discussion: discussion, finders: slices.Clone(finders), recheck: recheck}
 	h.identity = h.deriveIdentity()
 	if h.identity == "" {
 		return nil, ErrInvalidDiscussionHandler
@@ -251,6 +305,12 @@ func (h *DiscussionHandler) deriveIdentity() string {
 		route := finder.Route
 		finders[index] = []string{finder.RecordIdentity, route.Zone().String(), route.ProviderID(), route.AdapterID(), route.ConnectionID(), route.ModelID(), route.ModelVersion()}
 	}
+	contract, discussion := "da-yu/finding-discussion-handler", h.discussion.Identity()
+	if h.recheck {
+		contract = "da-yu/finding-recheck-handler"
+	} else if discussion == "" {
+		return ""
+	}
 	encoded, err := json.Marshal(struct {
 		Contract     string     `json:"contract"`
 		Version      int        `json:"version"`
@@ -260,8 +320,8 @@ func (h *DiscussionHandler) deriveIdentity() string {
 		HelperSHA256 string     `json:"helper_sha256"`
 		Finders      [][]string `json:"finders"`
 		Discussion   string     `json:"discussion"`
-	}{"da-yu/finding-discussion-handler", 1, h.catalog.Identity(), h.authorizer.Identity(), h.sanitizerIdentity, h.expected.HelperSHA256, finders, h.discussion.Identity()})
-	if err != nil || h.discussion.Identity() == "" {
+	}{contract, 1, h.catalog.Identity(), h.authorizer.Identity(), h.sanitizerIdentity, h.expected.HelperSHA256, finders, discussion})
+	if err != nil || h.recheck != h.discussion.IsZero() {
 		return ""
 	}
 	digest := sha256.Sum256(encoded)
@@ -317,10 +377,16 @@ func (h *DiscussionHandler) Execute(ctx context.Context, task controlplane.TaskE
 	}
 	candidates, err := review.ParseEncodedCandidateBatch(wire.CandidateBatch)
 	if err != nil || wire.ContextArtifactIdentity != contextArtifact.Identity() || !hasProvenance(recorded.Provenance(), inputArtifact.Identity()) || !hasProvenance(recorded.Provenance(), candidates.Identity()) ||
-		candidates.SnapshotIdentity() != input.Snapshot().Identity() || !review.CandidateBatchMatchesContext(contextArtifact.Payload(), candidates) {
+		candidates.SnapshotIdentity() != input.Snapshot().Identity() || !review.CandidateBatchMatchesContext(contextArtifact.Payload(), candidates) ||
+		h.recheck != (wire.Admitted != nil) || h.recheck && !validAdmitted(wire.Admitted, len(candidates.Findings())) {
 		return generationFailure(controlplane.RunFailureInvalidInput)
 	}
-	requestContext, err := review.NewDiscussionRequestContext(contextArtifact.Payload(), input.ContextIdentity(), scope.Identity(), input.MemoryScopeIdentity(), input.MemoryIdentity(), input.Snapshot(), input.EvidenceItems(), candidates, h.discussion)
+	var requestContext review.VerificationRequestContext
+	if h.recheck {
+		requestContext, err = review.NewVerificationRequestContext(contextArtifact.Payload(), input.ContextIdentity(), scope.Identity(), input.MemoryScopeIdentity(), input.MemoryIdentity(), input.Snapshot(), input.EvidenceItems(), candidates)
+	} else {
+		requestContext, err = review.NewDiscussionRequestContext(contextArtifact.Payload(), input.ContextIdentity(), scope.Identity(), input.MemoryScopeIdentity(), input.MemoryIdentity(), input.Snapshot(), input.EvidenceItems(), candidates, h.discussion)
+	}
 	if err != nil {
 		return generationFailure(controlplane.RunFailureInvalidInput)
 	}
@@ -387,6 +453,10 @@ func (h *DiscussionHandler) Execute(ctx context.Context, task controlplane.TaskE
 	var answer string
 	parse := func(attempt routeAttempt) error {
 		var err error
+		if h.recheck {
+			verification, err = review.ParseContextVerificationBatch(attempt.result.Response(), candidates, requestContext)
+			return err
+		}
 		verification, answer, err = review.ParseDiscussionAnswer(attempt.result.Response(), candidates, requestContext)
 		return err
 	}
@@ -398,7 +468,12 @@ func (h *DiscussionHandler) Execute(ctx context.Context, task controlplane.TaskE
 	if err != nil {
 		return generationFailure(controlplane.RunFailureInternal)
 	}
-	payload, err := json.Marshal(discussionResultWire{Contract: discussionResultContract, SchemaVersion: 1, CandidatesArtifactIdentity: recorded.Identity(), RequestContextIdentity: requestContext.Identity(), DispatchRequestIdentity: dispatchRequest.Identity(), EgressReceiptArtifactIdentity: receiptArtifact.Identity(), RouteRecordIdentity: attempt.authorization.RouteRecordIdentity(), Verification: encodedVerification, Answer: answer})
+	var payload []byte
+	if h.recheck {
+		payload, err = json.Marshal(recheckResultWire{Contract: recheckResultContract, SchemaVersion: 1, CandidatesArtifactIdentity: recorded.Identity(), RequestContextIdentity: requestContext.Identity(), DispatchRequestIdentity: dispatchRequest.Identity(), EgressReceiptArtifactIdentity: receiptArtifact.Identity(), RouteRecordIdentity: attempt.authorization.RouteRecordIdentity(), Admitted: wire.Admitted, Verification: encodedVerification})
+	} else {
+		payload, err = json.Marshal(discussionResultWire{Contract: discussionResultContract, SchemaVersion: 1, CandidatesArtifactIdentity: recorded.Identity(), RequestContextIdentity: requestContext.Identity(), DispatchRequestIdentity: dispatchRequest.Identity(), EgressReceiptArtifactIdentity: receiptArtifact.Identity(), RouteRecordIdentity: attempt.authorization.RouteRecordIdentity(), Verification: encodedVerification, Answer: answer})
+	}
 	if err != nil || len(payload) > maximumDiscussionResultBytes {
 		return generationFailure(controlplane.RunFailureResourceLimit)
 	}
@@ -486,6 +561,55 @@ func ParseDiscussionResultArtifact(value artifact.Artifact) (DiscussionAnswer, e
 		return DiscussionAnswer{}, ErrInvalidDiscussionResult
 	}
 	return DiscussionAnswer{Outcome: results[0].Outcome(), Rationale: results[0].Rationale(), Answer: wire.Answer}, nil
+}
+
+type recheckResultWire struct {
+	Contract                      string          `json:"contract"`
+	SchemaVersion                 int             `json:"schema_version"`
+	CandidatesArtifactIdentity    string          `json:"candidates_artifact_identity"`
+	RequestContextIdentity        string          `json:"request_context_identity"`
+	DispatchRequestIdentity       string          `json:"dispatch_request_identity"`
+	EgressReceiptArtifactIdentity string          `json:"egress_receipt_artifact_identity"`
+	RouteRecordIdentity           string          `json:"route_record_identity"`
+	Admitted                      []int           `json:"admitted"`
+	Verification                  json.RawMessage `json:"verification"`
+}
+
+// ParseRecheckResultArtifact reads a recheck handler's output: the index of
+// each admitted saved finding and the checker's outcome for it, in the same
+// order.
+func ParseRecheckResultArtifact(value artifact.Artifact) ([]int, []review.VerificationOutcome, error) {
+	if value.Validate() != nil || value.Kind() != artifact.KindVerificationBatch || value.MediaType() != "application/json" || value.Origin() != artifact.OriginIndependentVerifier || len(value.Payload()) > maximumDiscussionResultBytes {
+		return nil, nil, ErrInvalidDiscussionResult
+	}
+	var wire recheckResultWire
+	if err := decodeExactJSON(value.Payload(), &wire); err != nil || wire.Contract != recheckResultContract || wire.SchemaVersion != 1 || !hasProvenance(value.Provenance(), wire.CandidatesArtifactIdentity) || !hasProvenance(value.Provenance(), wire.EgressReceiptArtifactIdentity) {
+		return nil, nil, ErrInvalidDiscussionResult
+	}
+	verification, err := review.ParseEncodedVerificationBatch(wire.Verification)
+	results := verification.Results()
+	if err != nil || !validAdmitted(wire.Admitted, len(results)) || !hasProvenance(value.Provenance(), verification.Identity()) {
+		return nil, nil, ErrInvalidDiscussionResult
+	}
+	outcomes := make([]review.VerificationOutcome, len(results))
+	for index, result := range results {
+		outcomes[index] = result.Outcome()
+	}
+	return wire.Admitted, outcomes, nil
+}
+
+// validAdmitted checks the indexes of count admitted saved findings: rising,
+// from 0, and below review.MaxRecordedCandidates.
+func validAdmitted(admitted []int, count int) bool {
+	if count == 0 || len(admitted) != count {
+		return false
+	}
+	for index, value := range admitted {
+		if value < 0 || value >= review.MaxRecordedCandidates || index > 0 && value <= admitted[index-1] {
+			return false
+		}
+	}
+	return true
 }
 
 // decodeExactJSON decodes one canonical JSON object with no unknown fields.

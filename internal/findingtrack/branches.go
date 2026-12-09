@@ -27,15 +27,14 @@ const (
 )
 
 // BranchReview is the last review of a branch that a later review can build
-// on: the head it reviewed, the merge base with the default branch, its
-// record in the review history, the digests of the routes and the review
+// on: the branch's full name as Git gives it, the head it reviewed, the merge
+// base with the default branch, the digests of the routes and the review
 // config it used, when it ran, and the keys of the findings open or ignored
 // on the branch after it.
 type BranchReview struct {
 	Branch       string    `json:"branch"`
 	Head         string    `json:"head"`
 	MergeBase    string    `json:"merge_base"`
-	Record       string    `json:"record,omitempty"`
 	RoutesDigest string    `json:"routes_digest"`
 	ConfigDigest string    `json:"config_digest"`
 	At           time.Time `json:"at"`
@@ -102,13 +101,17 @@ func EncodeBranches(branches []BranchReview) ([]byte, error) {
 	}
 }
 
-// RecordBranch replaces the branch's review with review and drops the
-// reviews of branches exists does not know.
-func RecordBranch(branches []BranchReview, review BranchReview, exists func(branch string) bool) []BranchReview {
-	kept := slices.DeleteFunc(slices.Clone(branches), func(value BranchReview) bool {
-		return value.Branch == review.Branch || !exists(value.Branch)
-	})
+// RecordBranch replaces the branch's review with review. The reviews of
+// other branches are kept, even of branches this checkout does not have, as
+// every clone of the repository shares the file; EncodeBranches bounds them.
+func RecordBranch(branches []BranchReview, review BranchReview) []BranchReview {
+	kept := slices.DeleteFunc(slices.Clone(branches), func(value BranchReview) bool { return value.Branch == review.Branch })
 	return append(kept, review)
+}
+
+// ValidBranchName reports whether the file can keep a branch's name.
+func ValidBranchName(name string) bool {
+	return name != "" && validText(name, maxBranchNameBytes)
 }
 
 // Branch is the review of branch, if one is kept.
@@ -123,12 +126,10 @@ func Branch(branches []BranchReview, branch string) (BranchReview, bool) {
 // valid checks a branch review against the bounds the file reads back.
 func (b BranchReview) valid() error {
 	switch {
-	case b.Branch == "" || !validText(b.Branch, maxBranchNameBytes):
+	case !ValidBranchName(b.Branch):
 		return errors.New("the branch name is empty, too long or not UTF-8")
 	case !commitPattern.MatchString(b.Head) || !commitPattern.MatchString(b.MergeBase):
 		return errors.New("head or merge_base is not a commit")
-	case b.Record != "" && !recordPattern.MatchString(b.Record):
-		return errors.New("record names no record")
 	case !hashPattern.MatchString(b.RoutesDigest) || !hashPattern.MatchString(b.ConfigDigest):
 		return errors.New("routes_digest or config_digest is not 64 lowercase hex digits")
 	case b.At.IsZero():

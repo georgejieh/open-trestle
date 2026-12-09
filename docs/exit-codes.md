@@ -45,7 +45,10 @@ under every policy, so exit `0` is only a decision about the CI step.
 For a `yu review` of the commits since your last review of the branch,
 each policy counts the findings it [carried](review-state.md#reviewing-the-commits-since-your-last-review)
 as still open or not rechecked as if the review had found them; carried
-findings you ignored, and pre-existing ones, count for nothing.
+findings you ignored and ones the checker no longer found count for nothing.
+A pre-existing carried finding never blocks CI but is counted, as a
+pre-existing finding of the review is: when nothing else blocks, under
+`default` and `strict` the review exits `3`, and under `findings` it exits `0`.
 
 Under `findings`, a run with no candidates, with only medium or low findings, or
 with coverage gaps also exits with `0`. Under `always-zero`, a passing step says
