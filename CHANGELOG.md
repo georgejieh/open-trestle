@@ -367,6 +367,8 @@ All notable changes to released versions of Da Yu will be documented in this fil
 
 ### Fixed
 
+- `yu review --uncommitted` and `--staged` no longer miss an edit that keeps a file's size and is
+  made in the same second as the last `git add` or commit.
 - An upgrade of the packaged Linux install that stops because someone replaced an installed file
   while it ran now puts every other file back to the installed version and leaves the replaced
   file alone. Before, files already switched stayed on the new version and the old copy was left
