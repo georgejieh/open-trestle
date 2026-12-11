@@ -157,7 +157,7 @@ func goBuild(ctx context.Context, directory string, target []string, arguments .
 	command := exec.CommandContext(ctx, "go", append([]string{"build"}, arguments...)...)
 	command.Dir = directory
 	command.Env = append(buildEnvironment(), target...)
-	command.Env = append(command.Env, "CGO_ENABLED=0", "GOWORK=off", "GOTOOLCHAIN=go1.26.11", "GOFLAGS=")
+	command.Env = append(command.Env, "CGO_ENABLED=0", "GOWORK=off", "GOTOOLCHAIN=go1.26.12", "GOFLAGS=")
 	output, err := command.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("go build in %s: %w: %s", directory, err, output)

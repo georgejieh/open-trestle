@@ -52,7 +52,7 @@ func TestFrozenBetterleaksIdentity(t *testing.T) {
 	if RulesetIdentity != "27ded783c81940d13c22cc46556a3f8184baf397bff08a69fcfae87991925f42" || RulesetRuleCount != 417 {
 		t.Fatal("unexpected ruleset identity")
 	}
-	if BuildProfile != "public_detect_run_re2_host_go1.26.11_wasip1_wasm_v1" {
+	if BuildProfile != "public_detect_run_re2_host_go1.26.12_wasip1_wasm_v1" {
 		t.Fatal("unexpected build profile")
 	}
 	if !bytes.Contains(readFixture(t, "response-v1.json"), []byte(`"build_profile":"`+BuildProfile+`"`)) {

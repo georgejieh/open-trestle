@@ -179,7 +179,7 @@ Artifact schemas:
 - `schemas/artifact/runtime-artifact-v1.schema.json`
 - `schemas/artifact/context-abstention-v1.schema.json`
 - `schemas/artifact/sanitized-model-request-v1.schema.json`
-- `schemas/artifact/sanitized-egress-receipt-v1.schema.json` (names the scanner with `build_profile` `public_detect_run_re2_host_go1.26.11_wasip1_wasm_v1`, the same on every system, and `helper_sha256`; a program accepts a receipt only for the helper digest it pins)
+- `schemas/artifact/sanitized-egress-receipt-v1.schema.json` (names the scanner with `build_profile` `public_detect_run_re2_host_go1.26.12_wasip1_wasm_v1`, the same on every system, and `helper_sha256`; a program accepts a receipt only for the helper digest it pins)
 - `schemas/artifact/source-acquisition-input-v1.schema.json`
 - `schemas/artifact/source-acquisition-input-v2.schema.json`
 - `schemas/artifact/source-acquisition-input-v3.schema.json`

@@ -19,7 +19,7 @@ concurrency:
 
 env:
   GOWORK: "off"
-  GOTOOLCHAIN: go1.26.11
+  GOTOOLCHAIN: go1.26.12
   RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
