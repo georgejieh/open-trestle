@@ -246,3 +246,76 @@ func TestCodebaseShowsBoundaryBreachesAndDirectionChanges(t *testing.T) {
 		t.Fatal("boundaries without --base was accepted")
 	}
 }
+
+// A Go program whose library names its functions in PascalCase, with a
+// flake8 configuration, an unreadable staticcheck configuration and an
+// ESLint configuration written in JavaScript.
+func TestCodebaseShowsConventions(t *testing.T) {
+	checkout := t.TempDir()
+	checkoutGit(t, checkout, "init", "-q", "-b", "main")
+	write := func(name, content string) {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(checkout, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(checkout, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("go.mod", "module example.com/app\n")
+	write("main.go", "package main\n\nimport (\n\t\"errors\"\n\t\"fmt\"\n\t\"log/slog\"\n\n\t\"example.com/app/lib\"\n)\n\nfunc main() {\n\terr := fmt.Errorf(\"run: %w\", errors.New(\"x\"))\n\tslog.Info(\"start\", \"err\", err)\n\tlib.Run()\n}\n")
+	write("lib/lib.go", "package lib\n\nfunc Run() {}\n\nfunc Stop() {}\n\nfunc Open() {}\n\nfunc Close() {}\n\nfunc New() {}\n")
+	write(".flake8", "[flake8]\nselect = E,W\n")
+	write("staticcheck.conf", "checks = \"all\"\n")
+	write("eslint.config.js", "export default []\n")
+	checkoutGit(t, checkout, "add", ".")
+	checkoutGit(t, checkout, "commit", "-q", "-m", "base")
+	t.Chdir(checkout)
+	directory := filepath.Join(t.TempDir(), "setup")
+
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"codebase", "--format", "json", "--directory", directory}, &stdout, &stderr); code != 0 {
+		t.Fatalf("codebase --format json: exit=%d\n%s\n%s", code, stdout.String(), stderr.String())
+	}
+	var report codebaseReport
+	if err := json.Unmarshal(stdout.Bytes(), &report); err != nil {
+		t.Fatalf("%v\n%s", err, stdout.String())
+	}
+	c := report.Conventions
+	if got, want := fmt.Sprint(c.Naming), "[{go function PascalCase 5 6 [{lib/lib.go 3} {lib/lib.go 5} {lib/lib.go 7}]}]"; got != want {
+		t.Errorf("naming = %s\nwant %s", got, want)
+	}
+	if got, want := fmt.Sprint(c.Libraries), "[{go errors errors 1 [{main.go 4}]} {go logging log/slog 1 [{main.go 6}]}]"; got != want {
+		t.Errorf("libraries = %s\nwant %s", got, want)
+	}
+	if got, want := fmt.Sprint(c.Markers), "[{go errors errors.New 1 [{main.go 12}]} {go errors fmt.Errorf 1 [{main.go 12}]} {go logging slog.Info 1 [{main.go 13}]}]"; got != want {
+		t.Errorf("markers = %s\nwant %s", got, want)
+	}
+	if got, want := fmt.Sprint(c.Linters), "[{.flake8 flake8 read [flake8:E flake8:W] 0} {eslint.config.js eslint not_parsed [] 0} {staticcheck.conf staticcheck not_read [] 0}]"; got != want {
+		t.Errorf("linters = %s\nwant %s", got, want)
+	}
+	for _, field := range []string{`"naming_not_listed": 0`, `"libraries_not_listed": 0`, `"markers_not_listed": 0`, `"rules_not_listed": 0`} {
+		if !bytes.Contains(stdout.Bytes(), []byte(field)) {
+			t.Errorf("the JSON lacks %s:\n%s", field, stdout.String())
+		}
+	}
+
+	stdout.Reset()
+	if code := run([]string{"codebase", "--directory", directory}, &stdout, &stderr); code != 0 {
+		t.Fatalf("codebase: exit=%d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, line := range []string{
+		"Conventions\n  Naming\n    go function: PascalCase, 5 of 6, at lib/lib.go:3,\n    lib/lib.go:5, lib/lib.go:7",
+		"  Libraries\n    go errors errors: 1 file, at main.go:4\n    go logging log/slog: 1 file, at main.go:6",
+		"  Call markers\n    go errors errors.New: 1 call, at main.go:12",
+		"    go logging slog.Info: 1 call, at main.go:13",
+		"  Linter rules\n    .flake8 (flake8): flake8:E, flake8:W",
+		"    eslint.config.js (eslint): present, not read: it is code",
+		"    staticcheck.conf (staticcheck): could not read",
+	} {
+		if !strings.Contains(text, line+"\n") {
+			t.Errorf("output lacks %q:\n%s", line, text)
+		}
+	}
+	initAssertWidth(t, text)
+}
