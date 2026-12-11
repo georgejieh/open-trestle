@@ -279,6 +279,10 @@ type latestReviewOptions struct {
 	// note is the reviewer's note from --note or --note-file, as
 	// review.ReviewerNoteText returns it; noteFile is the --note-file path.
 	note, noteFile string
+	// issues are the issues named with --issue, in order; noIssues is
+	// --no-issues, which reads none.
+	issues   []issueMention
+	noIssues bool
 }
 
 // latestReviewCommand is the saved review command with fresh commits and the
@@ -374,9 +378,10 @@ func readReviewNote(text, path string) (string, error) {
 }
 
 func writeLatestReviewUsage(w io.Writer) {
-	fmt.Fprintln(w, "usage: yu review [--format text|json|sarif|markdown|brief] [--strictness serious|standard|all | --all] [--verbose] [--timeout DURATION] [--profile ID | --specialists auto|none|ID[,ID...] [--max-specialists N]] [--exit-code-policy default|findings|strict|always-zero] [--branch [--head REF] | --since-last | --last-commit | --base REF [--head REF] | --uncommitted | --staged] [--checks|--no-checks] [--model-checks] [--note TEXT | --note-file PATH] [--ignore-config] [--directory PATH] [--stop-on-stdin-close]")
+	fmt.Fprintln(w, "usage: yu review [--format text|json|sarif|markdown|brief] [--strictness serious|standard|all | --all] [--verbose] [--timeout DURATION] [--profile ID | --specialists auto|none|ID[,ID...] [--max-specialists N]] [--exit-code-policy default|findings|strict|always-zero] [--branch [--head REF] | --since-last | --last-commit | --base REF [--head REF] | --uncommitted | --staged] [--checks|--no-checks] [--model-checks] [--note TEXT | --note-file PATH] [--issue N|OWNER/REPO#N|URL ... | --no-issues] [--ignore-config] [--directory PATH] [--stop-on-stdin-close]")
 	fmt.Fprintln(w, "       review the latest change with the setup yu init made; see docs/getting-started.md")
 	fmt.Fprintln(w, "       --ignore-config: use the defaults, without reading .da-yu/config.yaml; see docs/config.md")
+	fmt.Fprintln(w, "       --issue: also read this GitHub issue as stated intent; --no-issues: read no linked issue")
 	fmt.Fprintln(w, "       --branch: HEAD against its merge base with the default branch")
 	fmt.Fprintln(w, "       --since-last: HEAD against the head of your last finished review of the branch")
 	fmt.Fprintln(w, "       --last-commit: HEAD against its first parent")
@@ -387,7 +392,8 @@ func writeLatestReviewUsage(w io.Writer) {
 	fmt.Fprintln(w, "       yu review <path>   (review a local fixture file)")
 }
 
-// parseLatestReviewFlags reads `yu review` flags; each is allowed once.
+// parseLatestReviewFlags reads `yu review` flags; each but --issue is
+// allowed once.
 func parseLatestReviewFlags(args []string, stdout, stderr io.Writer) (latestReviewOptions, int, bool) {
 	var options latestReviewOptions
 	var strictness string
@@ -408,10 +414,20 @@ func parseLatestReviewFlags(args []string, stdout, stderr io.Writer) (latestRevi
 	flags.BoolVar(&options.modelChecks, "model-checks", false, "model-checks")
 	flags.BoolVar(&options.stopOnStdinClose, "stop-on-stdin-close", false, "stop-on-stdin-close")
 	flags.BoolVar(&options.ignoreConfig, "ignore-config", false, "ignore-config")
+	flags.BoolVar(&options.noIssues, "no-issues", false, "no-issues")
+	flags.Func("issue", "issue", func(value string) error {
+		mention, ok := parseIssueArgument(value)
+		if !ok {
+			return errors.New("give an issue number, OWNER/REPO#NUMBER or https://github.com/OWNER/REPO/issues/NUMBER")
+		}
+		options.issues = append(options.issues, mention)
+		return nil
+	})
 	seen := map[string]bool{}
 	for _, argument := range args {
 		if name := strings.TrimLeft(strings.SplitN(argument, "=", 2)[0], "-"); strings.HasPrefix(argument, "-") && name != "" {
-			if seen[name] {
+			// --issue is the one flag that may be given more than once.
+			if seen[name] && name != "issue" {
 				fmt.Fprintf(stderr, "yu review: --%s was given twice.\n", name)
 				return options, 2, true
 			}
@@ -496,6 +512,10 @@ func parseLatestReviewFlags(args []string, stdout, stderr io.Writer) (latestRevi
 		return options, 2, true
 	}
 	options.note = note
+	if options.noIssues && len(options.issues) > 0 {
+		fmt.Fprintln(stderr, "yu review: give --issue or --no-issues, not both.")
+		return options, 2, true
+	}
 	return options, 0, false
 }
 
@@ -765,6 +785,7 @@ func runLatestReview(ctx context.Context, args []string, stdout, stderr io.Write
 	if briefed && run.outcome.view != nil {
 		kept := appReview(run.outcome.view, run.base, run.head)
 		kept.Note, kept.Branch, kept.Kind = options.note, run.branch, run.kind
+		kept.LinkedIssues = recordedLinkedIssues(run.linkedIssues)
 		var ignored int
 		kept.Findings, ignored = withoutIgnored(kept.Findings)
 		if err := writeBrief(run.uncommitted.context(ctx), checkout, repo, *kept, run.strictness, ignored, false, stdout, stderr); err != nil {
@@ -800,6 +821,8 @@ type latestChangeRun struct {
 	// uncommitted is the commit built for a review of uncommitted changes,
 	// or nil. The caller removes it once it no longer reads the head.
 	uncommitted *uncommittedChange
+	// linkedIssues are the linked issues the review handled, read or not.
+	linkedIssues []localreview.LinkedIssue
 }
 
 // runLatestChange picks the latest change, says what will be reviewed and
@@ -913,6 +936,25 @@ func runLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, o
 	default:
 		ctx = withReviewLearnings(ctx, learnings)
 	}
+	switch {
+	case options.noIssues:
+	case config.linkedIssuesOff:
+		if len(options.issues) > 0 {
+			w.say("  %s No linked issue is read: %s sets intent.linked_issues: off.", w.wait, localreview.ReviewConfigPath)
+		}
+	case parsed.investigation != "":
+		if len(options.issues) > 0 {
+			w.say("  %s No linked issue is read: this setup's review runs as an investigation.", w.wait)
+		}
+	default:
+		// A commit built from uncommitted changes has no message to read.
+		linked, notListed := readReviewLinkedIssues(ctx, w.checkout, source.base, source.head, options.issues, choice.built == nil, !repo.setup.remote)
+		for _, line := range localreview.LinkedIssueLines(linked, notListed) {
+			w.say("  %s %s", w.wait, line)
+		}
+		run.linkedIssues = linked
+		ctx = withReviewLinkedIssues(ctx, linked, notListed)
+	}
 	w.say("  Running the review. This can take several minutes; press Ctrl-C to stop.")
 	// On a terminal a person reads the view, which starts with the verdict;
 	// --verbose and every other output keep the text document.
@@ -965,6 +1007,7 @@ func runLatestChange(ctx context.Context, w *initWizard, repo repositorySetup, o
 		if outcome.view != nil {
 			kept := appReview(outcome.view, source.base, source.head)
 			kept.Note, kept.Branch, kept.Kind = options.note, run.branch, run.kind
+			kept.LinkedIssues = recordedLinkedIssues(run.linkedIssues)
 			kept.Strictness = keptStrictness(config.strictness)
 			id, err := recordReviewHistory(ctx, repo.directory, kept)
 			if err != nil {

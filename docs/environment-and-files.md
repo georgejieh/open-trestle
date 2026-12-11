@@ -12,6 +12,7 @@ shell or a secret manager, never in a file in the repository.
 | Variable | Secret | Read by | Meaning |
 | --- | --- | --- | --- |
 | `DA_YU_PROVIDER_<NAME>` | yes | `yu review`, `init`, `keys`, `local-git model-review` | An API key for a remote provider. You choose the name, such as `DA_YU_PROVIDER_OPENROUTER`, and the setup records which variable each route uses. A key in the environment wins over a saved key. See [API keys](keys.md). |
+| `GITHUB_TOKEN`, then `GH_TOKEN` | yes | `yu review` | A GitHub token sent to api.github.com only, to read [linked issues](local-model-review.md#linked-issues) of private repositories and raise GitHub's rate limit. Without one, issues are read without a token, and GitHub allows 60 such requests an hour for each IP address. |
 | `DA_YU_UPDATE_CHECK` | no | the terminal app and `yu review` | `off`, `0`, `false` or `no` turns off the once-a-day update notice. See [updates](updates.md). |
 
 Other variables that change behavior:
@@ -25,7 +26,7 @@ Other variables that change behavior:
 | `USERPROFILE` | On Windows, the base for the scan cache when `XDG_CACHE_HOME` is unset or not absolute. |
 | `TMPDIR` | Where `yu update` makes its private working folder and the check sandbox keeps its scratch and Go seed folders. |
 | `NO_COLOR`, `TERM=dumb` | Turn color off. `TERM=dumb`, like a missing terminal, also turns the terminal app off. `COLORTERM=truecolor` or `24bit` selects 24-bit color. |
-| `HTTPS_PROXY` | Used by the update check and the update download. |
+| `HTTPS_PROXY` | Used by the update check, the update download and the linked issue requests. |
 
 ## For the daemon and operators
 
@@ -74,7 +75,7 @@ The setup folder holds:
 | `runs/setup/plan.json` and its `.lock`, `.receipts` and `.next` companions | The setup plan and its check receipts. |
 | `last-review.json` | The time, status, finding count and two commits of the last review, for `yu status`. |
 | `token-ratios.json` | For each route, the input tokens it reported and the bytes that were sent, so a review estimates its first request from them. It holds route IDs and two counts per route, no source, prompt or key. |
-| `reviews/` | The review history: one file for each of the 50 newest reviews that `yu review` ran. Each holds the review as you read it: its status, the reviewed branch's name, the confirmed findings with their titles, claims, fixes and locations, the test regressions, any kept model-written test, the cost, and the [reviewer note](local-model-review.md#the-reviewer-note) as you typed it, with the model route that proposed each finding and the IDs of the sources its verdict cites. It holds no source, prompt, model reply or key. Beside a review's file, `ID.discussion.json` keeps the [discussions](local-model-review.md#discussing-a-finding) of its findings: each message as you typed it, the checker's answer and verdict, the time and the cost. `.discussion.lock` runs the turns one at a time and keeps pruning away from a review that a turn is about; a turn prunes when it ends. A review that is dropped takes its discussions with it. |
+| `reviews/` | The review history: one file for each of the 50 newest reviews that `yu review` ran. Each holds the review as you read it: its status, the reviewed branch's name, the confirmed findings with their titles, claims, fixes and locations, the test regressions, any kept model-written test, the cost, the [reviewer note](local-model-review.md#the-reviewer-note) as you typed it, and each [linked issue](local-model-review.md#linked-issues) read, with its title and text as read from GitHub, cut to 256 bytes and 8 KiB, and when it was read (the models can receive less, with secrets masked), with the model route that proposed each finding and the IDs of the sources its verdict cites. It holds no source, prompt, model reply or key. Beside a review's file, `ID.discussion.json` keeps the [discussions](local-model-review.md#discussing-a-finding) of its findings: each message as you typed it, the checker's answer and verdict, the time and the cost. `.discussion.lock` runs the turns one at a time and keeps pruning away from a review that a turn is about; a turn prunes when it ends. A review that is dropped takes its discussions with it. |
 | `checks.json` | Whether reviews may run the [repository checks](repository-checks.md), and when that was answered. |
 | `NEXT-STEPS.txt` | The commands to run next. It never holds a key. |
 | `index/` | The [repository index](repository-index.md): its private segment and snapshot files and, on Linux, the compiled grammar modules. |

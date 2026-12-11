@@ -52,6 +52,10 @@ inputs:
     description: Folder inside the checkout to run in.
     required: false
     default: .
+  linked-issues:
+    description: When true, the review reads the issues the pull request closes (at most 3) and the pull request's title and description as stated intent, with the workflow's GITHUB_TOKEN. The permissions of examples/github-actions/da-yu-review.yml are enough for issues in the same repository. That token reaches only the workflow's own repository, so an issue in another private repository is not read and shows as not found. When false, no issue is read.
+    required: false
+    default: 'true'
 
 outputs:
   output-file:
@@ -86,6 +90,7 @@ runs:
         HEAD_INPUT: ${{ inputs.head }}
         FORMAT: ${{ inputs.format }}
         FAIL_ON_FINDINGS: ${{ inputs.fail-on-findings }}
+        LINKED_ISSUES: ${{ inputs.linked-issues }}
       run: |
         set -euo pipefail
         fail() { echo "::error::$*"; exit 2; }
@@ -112,6 +117,7 @@ runs:
         case "$SPECIALISTS" in ""|auto|none) ;; *) fail "specialists must be auto or none." ;; esac
         case "$REPOSITORY_CHECKS" in true|false) ;; *) fail "repository-checks must be true or false." ;; esac
         case "$FAIL_ON_FINDINGS" in true|false) ;; *) fail "fail-on-findings must be true or false." ;; esac
+        case "$LINKED_ISSUES" in true|false) ;; *) fail "linked-issues must be true or false." ;; esac
         case "$FORMAT" in sarif|markdown|json|text) ;; *) fail "format must be sarif, markdown, json or text." ;; esac
 
         git rev-parse --is-inside-work-tree > /dev/null 2>&1 || fail "working-directory is not inside a Git checkout. Run actions/checkout first."
@@ -220,6 +226,10 @@ runs:
         FORMAT: ${{ inputs.format }}
         OUTPUT_FILE: ${{ inputs.output-file }}
         REPOSITORY_CHECKS: ${{ inputs.repository-checks }}
+        LINKED_ISSUES: ${{ inputs.linked-issues }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        GITHUB_TOKEN: ${{ github.token }}
+        ACTION_PATH: ${{ github.action_path }}
         DA_YU_UPDATE_CHECK: 'off'
       run: |
         set -euo pipefail
@@ -232,12 +242,48 @@ runs:
         checks_flag=--no-checks
         if [ "$REPOSITORY_CHECKS" = true ]; then checks_flag=--checks; fi
 
+        # The pull request's title, description and closing issues are written
+        # by others: they reach yu through files and arguments, never through
+        # a shell line or a workflow expression.
+        intent_args=()
+        if yu review --help 2>&1 | grep -q -- '--issue '; then
+          if [ "$LINKED_ISSUES" != true ]; then
+            intent_args+=(--no-issues)
+          elif [ -n "$PR_NUMBER" ] && [[ "$PR_NUMBER" =~ ^[1-9][0-9]{0,8}$ ]]; then
+            command -v jq > /dev/null 2>&1 || fail "jq is required to read the pull request and was not found."
+            module_dir="$ACTION_PATH/action"
+            if [ "$RUNNER_OS" = Windows ]; then module_dir="$(cygpath -m "$module_dir")"; fi
+            jq -j -L "$module_dir" 'include "yu-pull-request"; yu_pull_request_note' "$GITHUB_EVENT_PATH" > "$YU_TMP/pull-request-note.txt"
+            if [ -s "$YU_TMP/pull-request-note.txt" ]; then
+              intent_args+=(--note-file "$YU_TMP/pull-request-note.txt")
+            fi
+            jq -n -L "$module_dir" --arg owner "${GITHUB_REPOSITORY%%/*}" --arg name "${GITHUB_REPOSITORY#*/}" --arg number "$PR_NUMBER" \
+              'include "yu-pull-request"; yu_pull_request_query' > "$YU_TMP/closing-issues-query.json"
+            ( umask 077; printf 'Authorization: bearer %s\n' "$GITHUB_TOKEN" > "$YU_TMP/github-header" )
+            if curl --silent --show-error --fail --proto =https --max-time 10 --max-filesize 1048576 \
+              -H @"$YU_TMP/github-header" -H 'Content-Type: application/json' \
+              --data-binary @"$YU_TMP/closing-issues-query.json" "$GITHUB_GRAPHQL_URL" \
+              > "$YU_TMP/closing-issues.json"; then
+              mapfile -t references < <(jq -r -L "$module_dir" 'include "yu-pull-request"; yu_issue_references' "$YU_TMP/closing-issues.json" | tr -d '\r')
+              for reference in "${references[@]}"; do intent_args+=(--issue "$reference"); done
+              if jq -e '.errors' "$YU_TMP/closing-issues.json" > /dev/null 2>&1; then
+                echo "::warning::GitHub did not list the issues this pull request closes. Check the job's permissions against examples/github-actions/da-yu-review.yml."
+              fi
+            else
+              echo "::warning::The issues this pull request closes could not be listed. The review goes on without them."
+            fi
+            rm -f "$YU_TMP/github-header"
+          fi
+        fi
+        if [ "$LINKED_ISSUES" != true ]; then unset GITHUB_TOKEN; fi
+
         # The review exits non-zero for a blocked or inconclusive result, so the
         # status is recorded here and the last step decides whether the job fails.
         set +e
         yu review --directory "$YU_TMP/yu-setup" \
           --base "$YU_BASE" --head "$YU_HEAD" \
           --format "$FORMAT" --exit-code-policy findings "$checks_flag" \
+          ${intent_args[@]+"${intent_args[@]}"} \
           < /dev/null > "$out" 2> "$YU_TMP/review.stderr"
         status=$?
         set -e

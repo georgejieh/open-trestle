@@ -15,12 +15,14 @@ var errCommitIntentScope = errors.New("commit intent outside the session reposit
 // base..head, from the session's own verified Git object store: the objects
 // source acquisition read. The text is untrusted repository data; the context
 // handler carries it as the packet's stated_intent, never as instructions,
-// with the reviewer's note when there is one. The head built from
-// uncommitted changes, when set, is left out: nobody wrote its message.
+// with the reviewer's note and the linked issues read when there are any.
+// The head built from uncommitted changes, when set, is left out: nobody
+// wrote its message.
 type commitIntentSource struct {
 	objects     *scm.LocalGitObjectStore
 	repository  evidence.RepositoryIdentity
 	note        string
+	issues      []review.LinkedIssue
 	uncommitted evidence.RevisionIdentity
 }
 
@@ -50,5 +52,8 @@ func (s commitIntentSource) StatedIntent(ctx context.Context, repository evidenc
 	if err != nil {
 		return review.StatedIntent{}, err
 	}
-	return intent.WithReviewerNote(s.note)
+	if intent, err = intent.WithReviewerNote(s.note); err != nil {
+		return review.StatedIntent{}, err
+	}
+	return intent.WithLinkedIssues(s.issues)
 }

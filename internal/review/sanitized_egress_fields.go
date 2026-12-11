@@ -17,8 +17,9 @@ import (
 // must be classified for scanning first. A removed_lines source's head_line is
 // a number, not text, and an index source's not_reviewed is a host-derived
 // boolean, so neither carries anything to scan. Each stated_intent commit
-// text and the reviewer note text are scanned as stated_intent_text; commit
-// IDs, authorities, sizes and markers are host-derived. pattern_hygiene carries only kinds, curated rule IDs,
+// text, the reviewer note text and each linked issue's title and text are
+// scanned as stated_intent_text; commit IDs, authorities, issue repositories,
+// numbers and states, sizes and markers are host-derived. pattern_hygiene carries only kinds, curated rule IDs,
 // host-issued source IDs and numbers, and context_manifest and
 // repository_checks carry only host-issued source IDs, closed tokens and
 // numbers, so they add no scanned field. Each check_runs run name, reason,
@@ -41,8 +42,8 @@ import (
 // severity, source IDs, line numbers, authorities and identities are
 // host-derived.
 const (
-	generationSanitizableWireShapeIdentity     = "3b0ef3f9f3a66e7952bb1d900124b3502c9bccad4d6de56bdaecdd46fff1311c"
-	verificationSanitizableWireShapeIdentity   = "dbd44f580f55d8c223a561d57fc270287b578ad47a2313a2712fee867bff672f"
+	generationSanitizableWireShapeIdentity     = "d78a1ffe3157a8b4ca8be13a19a7344be59c5f30223cd36b1d879204ebd1379a"
+	verificationSanitizableWireShapeIdentity   = "79e3d22ac9712d2a5439e1852d50d4b78bcdf7dde60f9d63799f75c1736c797b"
 	checkAuthoringSanitizableWireShapeIdentity = "e7071340dafd887136101e2c9a1ed9c36703cab349bb3cd6e89e7e83eda03e5d"
 )
 
@@ -195,9 +196,10 @@ func appendContextFieldReferences(fields []sanitizedFieldReference, sources *[]c
 }
 
 // appendStatedIntentFieldReferences adds one field per commit that has text,
-// then one for the reviewer note when it has text. Scanning can redact part
-// of a text; the redacted text then no longer matches its recorded risk
-// flags, which name what the host saw before egress.
+// then one for the reviewer note when it has text, then the title and the
+// text of each linked issue that has them. Scanning can redact part of a
+// text; the redacted text then no longer matches its recorded risk flags,
+// which name what the host saw before egress.
 func appendStatedIntentFieldReferences(fields []sanitizedFieldReference, intent *statedIntentWire) []sanitizedFieldReference {
 	if intent == nil {
 		return fields
@@ -209,6 +211,14 @@ func appendStatedIntentFieldReferences(fields []sanitizedFieldReference, intent 
 	}
 	if intent.ReviewerNote != nil && intent.ReviewerNote.Text != "" {
 		fields = append(fields, sanitizedFieldReference{FieldRoleStatedIntentText, &intent.ReviewerNote.Text})
+	}
+	for index := range intent.LinkedIssues {
+		if intent.LinkedIssues[index].Title != "" {
+			fields = append(fields, sanitizedFieldReference{FieldRoleStatedIntentText, &intent.LinkedIssues[index].Title})
+		}
+		if intent.LinkedIssues[index].Text != "" {
+			fields = append(fields, sanitizedFieldReference{FieldRoleStatedIntentText, &intent.LinkedIssues[index].Text})
+		}
 	}
 	return fields
 }

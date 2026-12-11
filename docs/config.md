@@ -17,7 +17,7 @@ instructions:                    # review preferences for matching files
     text: |
       Handlers must read the tenant from the request context before any query.
 intent:
-  linked_issues: auto            # auto | off; checked, not applied yet
+  linked_issues: auto            # auto | off
 ```
 
 ## What applies today
@@ -29,10 +29,7 @@ intent:
 | `paths.exclude` | 0 to 32 globs | The review leaves out the changed files they match, in every language. [Protected files](#protected-files) are always reviewed. |
 | `instructions` | 0 to 16 items, each with `paths` (1 to 16 globs) and `text` (at most 1 KiB) | Sent to both models with the reviewed changed files the globs match. See [instructions](#instructions). |
 | `checks` | 0 to 16 items with `name`, `paths`, `mode` (`error` or `warning`) and `text` (at most 2 KiB) | Refused. This version does not run custom checks yet, so a config that lists any stops the review with exit `2` instead of skipping a check that should block. |
-| `intent.linked_issues` | `auto`, `off` | Checked, not applied. |
-
-When the config sets `intent.linked_issues` other than `auto`, the review
-prints one line on standard error that names it.
+| `intent.linked_issues` | `auto`, `off` | `auto` reads the GitHub issues the change closes, and those named with `--issue`, as stated intent. `off` reads none, not even what `--issue` names, and the review says so. See [linked issues](local-model-review.md#linked-issues). Default: `auto`. |
 
 ## Instructions
 

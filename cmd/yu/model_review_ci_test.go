@@ -472,7 +472,7 @@ func TestExampleGitHubWorkflowIsWellFormed(t *testing.T) {
 	}
 	text := string(data)
 	for _, want := range []string{
-		"pull_request:", "fetch-depth: 0", "contents: read", "pull-requests: write", "security-events: write", "reviewdog/action-setup@",
+		"pull_request:", "fetch-depth: 0", "contents: read", "issues: read", "pull-requests: write", "security-events: write", "reviewdog/action-setup@",
 		"uses: georgejieh/da-yu@", "steps.review.outputs.run-succeeded", "github.event.pull_request.head.sha",
 		"github/codeql-action/upload-sarif@", "DA_YU_PROVIDER_OLLAMA_CLOUD", "OLLAMA_API_KEY", "PLACEHOLDER",
 	} {
@@ -524,7 +524,7 @@ func TestActionManifestIsWellFormed(t *testing.T) {
 		"using: composite", "branding:", "set -euo pipefail", "pull_request_target",
 		"output-file:", "exit-code:", "finding-count:", "run-succeeded:", "reviewdog-file:",
 		"--exit-code-policy findings", "install.sh", "install.ps1", "DA_YU_PROVIDER_OLLAMA_CLOUD",
-		"DA_YU_PROVIDER_OPENROUTER", "fetch-depth: 0",
+		"DA_YU_PROVIDER_OPENROUTER", "fetch-depth: 0", "linked-issues:", "--no-issues", `-H @"$YU_TMP/github-header"`,
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("action.yml lacks %q", want)

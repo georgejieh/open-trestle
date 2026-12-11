@@ -52,7 +52,7 @@ func TestRecordedInvestigationTurnTransportBytesMeasureTheRequestContract(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	earlierVerification := bytes.Replace(rawVerification.Payload(), []byte(`"schema_version":17`), []byte(`"schema_version":16`), 1)
+	earlierVerification := bytes.Replace(rawVerification.Payload(), []byte(`"schema_version":18`), []byte(`"schema_version":17`), 1)
 	earlierInvestigation := bytes.Replace(investigation.Payload(), []byte(`"schema_version":8`), []byte(`"schema_version":7`), 1)
 	cases := []struct {
 		name           string

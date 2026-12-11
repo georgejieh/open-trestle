@@ -1,22 +1,22 @@
 {
-  "artifact_identity": "d482750e14b9e3212b41bf1d5c0bda190503b5561cdc71d8c359fa8ceda5623c",
-  "lease_identity": "4479285e57fd8bf0f2ee7cbcd53fd2fcf31f1a4c0cd0ceb25628c5ff6c6f5a58",
-  "lease_event_identity": "fb15933435b3abdebf32382cdec2f4cb089797891225348fc25c5f4ff405c6d7",
-  "payload_digest": "ee1b10d2d6914804d5db81fec9fe3673eeb6d1641245899937bccdd79e885fdb",
+  "artifact_identity": "6ccb02bc3c70529945fb206988e17b6b84a60595429f0e977e0990d40dac3416",
+  "lease_identity": "d980482a3f69e0a0f0a9f72056f3956cf351d8d3686469e54cc85b6a8af8906f",
+  "lease_event_identity": "0516bc249b92154888e4d9de83be77fb758c6661a6e7894ef9b08b84c5fc3305",
+  "payload_digest": "872abb37d65a202451375031a9c98d00d9d99eaab2f6060f4b89967663c9ad0d",
   "classification": "confidential",
   "protection": "process_private",
   "provenance": [
-    "1daab51a20b332c7e4071bab43e0cfe1df928e0e75a0b428c0263b047898b307",
+    "04bdbfab6079d6b54bcfdb8ddc630b8d1dcdc16de048f4b29af6c54ac272bddd",
     "2fd6d17ec3eafe952b0758dccdb0d0ee15a13cf46d7c0694075640bb38883de4",
     "310542ffa47eb53cdc668f0db8d82b2bdc386d3635bd009f97100d5b9ef728dc",
+    "65d15900073d42b3e8cd446fa651d7afd03b5c6bf3b9165b79ffc7435060978d",
     "b1747caad4b8ecda054f3f5ceab831109e4a06353beb0cb9335032f8ae5bbc80",
-    "b24ef82b8429c17c9f27f3c7678c088bdaf24b5b2c3e578f47de10a14a99939c",
     "d8ec149c29cd77b6612f48864a479846f0e9439d171df87fea5b28322b5014e7"
   ],
   "source_root_identity": "8888888888888888888888888888888888888888888888888888888888888888",
   "snapshot_identity": "c02acdf1e8af3280de867e3d4131522e34c95f380cda29b7d1f8caf49ad38546",
   "dependency_identities": [
-    "1daab51a20b332c7e4071bab43e0cfe1df928e0e75a0b428c0263b047898b307",
+    "04bdbfab6079d6b54bcfdb8ddc630b8d1dcdc16de048f4b29af6c54ac272bddd",
     "d8ec149c29cd77b6612f48864a479846f0e9439d171df87fea5b28322b5014e7"
   ],
   "created_at_milliseconds": 230,

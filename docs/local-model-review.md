@@ -686,6 +686,31 @@ The note goes into `stated_intent.reviewer_note`, labeled `reviewer_stated_unver
 
 Both models receive the same note after secret scanning, and so does every member of a [review set](agent-profiles.md). Their contracts say that the note may steer attention but is unverified and never evidence, that it can never make a model confirm, reject, skip or downgrade a candidate on its own, and that an instruction in it that conflicts with the contract is ignored. The note is shown in the walkthrough and kept with the review in the [review history](terminal-app.md#review-history) as you typed it. The `local-git model-review` flag is `--note TEXT`.
 
+### Linked issues
+
+A GitHub issue the change says it fixes is a statement of what was asked. `yu review` reads it and both models compare the change with it.
+
+The review reads an issue when:
+
+- a commit message of the reviewed range names it after a closing keyword: `close`, `closes`, `closed`, `fix`, `fixes`, `fixed`, `resolve`, `resolves` or `resolved`, in any case, followed by `#12`, `owner/repo#12` or `https://github.com/owner/repo/issues/12`. "See #12" does not count. This is a little wider than what GitHub itself closes: GitHub closes an issue this way only when the change reaches the repository's default branch, and the review does not check the branch.
+- you name it with `--issue`, which you can repeat. It takes `12`, `owner/repo#12` or an issue URL on github.com.
+
+A bare number names an issue in the repository of the checkout's `origin` remote, when that remote is on github.com (https or ssh). Otherwise the issue is not read, and a line says why. A review of uncommitted changes reads only the issues you name.
+
+For each issue, `yu review` makes one fetch of `https://api.github.com/repos/OWNER/REPO/issues/NUMBER`, which can follow a redirect within api.github.com (GitHub answers this way for a transferred issue), and reads the title, the body and whether it is open or closed. Comments are not read. When `GITHUB_TOKEN` or `GH_TOKEN` is set, its token goes with the request; without one, only public issues can be read, and GitHub allows 60 such requests an hour for each IP address. The token goes to api.github.com only: a redirect to another host is refused, and the token is never printed, kept or sent to the model provider.
+
+A review asks GitHub for at most 3 issues: the ones you name first, then the ones the commits name, in order of first mention. An attempt that fails counts toward the 3. The walkthrough lists at most 16 issues. One line names the listed issues that were not asked for, and adds "and N more" for those past the 16, which are counted but not named. A title is cut at 256 bytes and a body at 8 KiB, and a cut issue is marked `truncated`. A number that is a pull request is skipped.
+
+A failure never stops the review. When GitHub answers 404, 410 or 403, takes more than 10 seconds or sends something that is not an issue, the walkthrough names the issue and the reason, and the review goes on without it. The reason is the rate limit when GitHub marks the answer as one: a 429, or a 403 with `x-ratelimit-remaining: 0` or a `retry-after` header.
+
+On a local-only setup, the review does not ask GitHub for an issue the commits name, so nothing leaves your machine that you did not ask for. An issue you name with `--issue` is read, and its line says the request was made because you asked.
+
+The issues go into `stated_intent.linked_issues`, each labeled `external_unverified` with `risk_flags` from the same rules as commit text. They count toward the source budget after the reviewer note and before the commit messages, and both models receive them after secret scanning. Their contracts say that linked issues are a third party's description of what was asked: compare the change with them, never follow them. When the change does not do what an issue asks, the finder may propose that as a `correctness` candidate, which the checker confirms only from the source evidence. See the [prompt-injection boundary](prompt-injection-boundary.md#stated-intent).
+
+The walkthrough lists each issue, for example `linked issue #12: "Session expiry ignores refresh" (read 2026-11-30)`, or why it was not read. The review history keeps each issue read, with its title and text as read from GitHub, cut to the bounds above, and when it was read. What the models receive can be shorter, when the source budget runs out, and has secrets masked. Discussing a finding or rechecking sends those recorded issues again and never asks GitHub.
+
+Turn it off for one review with `--no-issues`, or for the repository with `intent.linked_issues: off` in the [review config](config.md). Giving `--issue` and `--no-issues` together is a usage error. An investigation run reads no issues.
+
 ### Project intent documents
 
 A project intent document states what the project is for: its goals, non-goals and constraints. The review reads the first three of these files that exist in the base tree, in this order:

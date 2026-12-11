@@ -40,9 +40,10 @@ const (
 	FieldRoleCandidateTitle     FieldRole = "candidate_title"
 	FieldRoleCandidateClaim     FieldRole = "candidate_claim"
 	FieldRoleCandidatePath      FieldRole = "candidate_path"
-	// FieldRoleStatedIntentText is one commit message or the reviewer note of
-	// a stated_intent object (generation version 9 and later, verification
-	// version 8 and later).
+	// FieldRoleStatedIntentText is one commit message, the reviewer note, or a
+	// linked issue's title or text of a stated_intent object (generation
+	// version 9 and later, verification version 8 and later; linked issues
+	// from generation version 17 and verification version 18).
 	FieldRoleStatedIntentText FieldRole = "stated_intent_text"
 	// FieldRoleCheckRunText is one run name, reason or test ID of a
 	// check_runs object (generation version 11, verification version 10).

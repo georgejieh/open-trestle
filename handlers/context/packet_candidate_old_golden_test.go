@@ -157,15 +157,15 @@ func TestOldCodePacketCandidateGoldenWithIndexedMemory(t *testing.T) {
 	}
 	// The fixtures are rewritten only from this producer's own output.
 	if *updateIndexGolden {
-		if os.WriteFile("testdata/v16_packet_candidate_envelope.json", encoded, 0o644) != nil || os.WriteFile("testdata/v16_packet_candidate_descriptor.json", append(descriptor, '\n'), 0o644) != nil {
+		if os.WriteFile("testdata/v17_packet_candidate_envelope.json", encoded, 0o644) != nil || os.WriteFile("testdata/v17_packet_candidate_descriptor.json", append(descriptor, '\n'), 0o644) != nil {
 			t.Fatal("could not rewrite the packet candidate fixtures")
 		}
 	}
-	golden, err := os.ReadFile("testdata/v16_packet_candidate_envelope.json")
+	golden, err := os.ReadFile("testdata/v17_packet_candidate_envelope.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	expectedDescriptor, err := os.ReadFile("testdata/v16_packet_candidate_descriptor.json")
+	expectedDescriptor, err := os.ReadFile("testdata/v17_packet_candidate_descriptor.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -246,7 +246,7 @@ func TestOldCodePacketCandidateGoldenWithZeroHitMemory(t *testing.T) {
 	if err := json.Unmarshal(value.Payload(), &packet); err != nil {
 		t.Fatal(err)
 	}
-	if packet.SchemaVersion != 16 || len(packet.Memory.Items) != 0 || bytes.Contains(value.Payload(), []byte("<redacted>")) {
+	if packet.SchemaVersion != 17 || len(packet.Memory.Items) != 0 || bytes.Contains(value.Payload(), []byte("<redacted>")) {
 		t.Fatal("wrong v16 or memory/redaction branch")
 	}
 	for _, retrieval := range packet.AdditionalMemory {
@@ -350,7 +350,7 @@ func TestOldCodePacketCandidateGoldenWithZeroHitMemory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for path, actual := range map[string][]byte{"testdata/v16_packet_candidate_zero_hit_envelope.json": encoded, "testdata/v16_packet_candidate_zero_hit_descriptor.json": append(descriptor, '\n')} {
+	for path, actual := range map[string][]byte{"testdata/v17_packet_candidate_zero_hit_envelope.json": encoded, "testdata/v17_packet_candidate_zero_hit_descriptor.json": append(descriptor, '\n')} {
 		// The fixtures are rewritten only from this producer's own output.
 		if *updateIndexGolden && os.WriteFile(path, actual, 0o644) != nil {
 			t.Fatalf("could not rewrite %s", path)

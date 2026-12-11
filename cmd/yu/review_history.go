@@ -20,8 +20,9 @@ import (
 // The review history of a setup is the reviews folder in the setup folder:
 // one protected 0600 file per finished review, holding the review as a
 // person reads it (the findings' titles, claims, fixes and locations, the
-// test regressions, any kept model-written test and the reviewer's note as
-// typed), never source, prompts, model replies or keys. Beside a record, its
+// test regressions, any kept model-written test, the reviewer's note as
+// typed and the linked issues as the review sent them), never source,
+// prompts, model replies or keys. Beside a record, its
 // discussion file keeps the discussions of its findings: each message as
 // typed, the checker's answer and verdict, and the turn's cost. The newest
 // maxReviewHistory reviews are kept, with their discussions.

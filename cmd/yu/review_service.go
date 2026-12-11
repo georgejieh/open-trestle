@@ -58,6 +58,7 @@ func serviceReview(ctx context.Context, checkout string, request reviewapp.Revie
 	}
 	result.Review = appReview(latest.outcome.view, latest.base, latest.head)
 	result.Review.Note, result.Review.Branch, result.Review.Kind = note, latest.branch, latest.kind
+	result.Review.LinkedIssues = recordedLinkedIssues(latest.linkedIssues)
 	result.Review.Strictness = keptStrictness(latest.configStrictness)
 	return result
 }

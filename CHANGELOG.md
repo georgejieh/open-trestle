@@ -6,6 +6,15 @@ All notable changes to released versions of Da Yu will be documented in this fil
 
 ### Added
 
+- `yu review` reads the GitHub issues the change closes as stated intent: those a commit message
+  names after a closing keyword such as `Fixes #12`, and those named with `--issue`, at most 3.
+  Both models compare the change with each issue's title and body, labeled `external_unverified`,
+  and never follow them. The token in `GITHUB_TOKEN` or `GH_TOKEN` goes to api.github.com only.
+  A failure is one line in the walkthrough and never stops the review. A local-only setup reads
+  only the issues named with `--issue`. `--no-issues` or `intent.linked_issues: off` turns it off.
+  The action reads the issues a pull request closes and its description, with the new
+  `linked-issues` input. Context versions move to 17 and 18. See
+  [linked issues](docs/local-model-review.md#linked-issues).
 - A review of the commits since your last review of a branch now asks the checker once more about
   the carried open findings whose lines those commits changed or deleted, at most 16 in one
   ordinary verification request with its own run ID in `yu usage`. A finding the checker confirms
@@ -145,7 +154,7 @@ All notable changes to released versions of Da Yu will be documented in this fil
   the head with the default branch. `review.strictness` sets the default level of the output, the
   terminal app and `yu brief`; `--strictness` still wins. An invalid file stops the review with
   exit 2 and the file, line and reason, and so does a file that lists `checks`, which this version
-  does not run yet. `intent.linked_issues` is checked but not applied yet.
+  does not run yet. `intent.linked_issues: off` turns linked issues off.
   `--ignore-config` runs with the defaults, and the result says so in text and in a
   `review_config` field of the JSON result, which also says which version was used when the change
   edits the file. `yu config check [--file PATH | --ref REF]` checks a config and prints what it

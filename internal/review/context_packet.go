@@ -832,7 +832,8 @@ func (p ContextPacket) WithSpecialist(specialist ContextSpecialist) (ContextPack
 func (p ContextPacket) StatedIntent() StatedIntent { return p.statedIntent }
 
 // WithStatedIntent returns a copy that carries the change author's commit
-// messages, and any reviewer note, as the stated_intent object. The text counts
+// messages, any reviewer note and any linked issues, as the stated_intent
+// object. The text counts
 // toward the source byte budget: the caller fits it to the budget the
 // selected sources left, and a copy that would exceed it is refused.
 func (p ContextPacket) WithStatedIntent(intent StatedIntent) (ContextPacket, error) {

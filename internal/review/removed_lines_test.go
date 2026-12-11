@@ -114,7 +114,7 @@ func requireRemovedLinesSource(t *testing.T, name string, payload []byte, remove
 
 func TestRemovedLinesReachTheGenerationRequestAsBaseEvidence(t *testing.T) {
 	packet, snapshot, payload, window, removed := removedGuardPacket(t, removedGuardText)
-	if string(modelContractFields(t, payload)["schema_version"]) != "16" {
+	if string(modelContractFields(t, payload)["schema_version"]) != "17" {
 		t.Fatal("removed_lines packet is not generation context version 10")
 	}
 	requireRemovedLinesSource(t, "generation", payload, removed, []string{})
@@ -212,7 +212,7 @@ func TestVerifierReceivesRemovedLinesAtADeletionPoint(t *testing.T) {
 		t.Fatal(err)
 	}
 	verifier := request.Payload()
-	if string(modelContractFields(t, verifier)["schema_version"]) != "17" {
+	if string(modelContractFields(t, verifier)["schema_version"]) != "18" {
 		t.Fatal("verifier request for a removed_lines context is not version 9")
 	}
 	requireRemovedLinesSource(t, "verification", verifier, removed, []string{})

@@ -37,8 +37,10 @@ reasons and the names of failing tests. When you give a
 secret scan as the rest of the request. The [learnings](learnings.md) that
 match a changed file are sent to the provider of the finding model only, after
 the same scan; the secret scanner also masks each one before `yu learn`
-keeps it. A review sends no API key and no
-environment variable value. Da Yu reads commits from the repository's
+keeps it. The title and body of each [linked issue](local-model-review.md#linked-issues)
+the review read are sent to the providers of both models, after the same scan,
+and can be cut to fit the request.
+A review sends no API key and no environment variable value. Da Yu reads commits from the repository's
 stored objects and reads uncommitted changes only for
 [`yu review --uncommitted` or `--staged`](commands.md#uncommitted-changes).
 
@@ -73,7 +75,8 @@ commits:
 - the code around them in the head commit: enclosing definitions, and the direct
   references and related tests that use them, which can be in other files;
 - the instruction files, the review config's instructions and intent
-  documents, the commit messages and the review's note, as in the review.
+  documents, the commit messages, the review's note and the linked issues it
+  recorded, as in the review. GitHub is not asked again.
 
 It holds nothing else of the change. It also holds your message and the earlier
 messages and answers of that finding's discussion, at most 8 of them. The finder
@@ -117,6 +120,7 @@ line saying so. See
 | `yu init`, Ollama | One GET `/api/tags` to your local Ollama, and with your agreement one fixed test message | Loopback only. |
 | The terminal app and `yu review`, packaged install | One GET `https://api.github.com/repos/georgejieh/da-yu/releases?per_page=20`, at most once a day, cached in the state folder | No credential or identifier, and a fixed `User-Agent: da-yu-update`. GitHub sees your address. Turn it off with `DA_YU_UPDATE_CHECK=off`. |
 | `yu update` | The same release list, then the build you choose from GitHub's asset hosts | Nothing about you. |
+| `yu review`, for each [linked issue](local-model-review.md#linked-issues) it asks for, at most 3 | One fetch of `https://api.github.com/repos/OWNER/REPO/issues/NUMBER`, limited to 1 MiB and 10 seconds. It can follow a redirect within api.github.com, which GitHub sends for a transferred issue, and never one to another host. A local-only setup sends it only for an issue you name with `--issue`. Turn it off with `--no-issues` or `intent.linked_issues: off`. | The owner, repository and issue number, and the token of `GITHUB_TOKEN` or `GH_TOKEN` as a bearer credential when one is set; `User-Agent: da-yu` with the version. GitHub sees your address and, with a token, your account. Without a token, GitHub allows 60 requests an hour for each IP address. |
 
 On a development install, the update check reads only a local folder and makes
 no request, and it says nothing when it cannot tell. See [updates](updates.md).

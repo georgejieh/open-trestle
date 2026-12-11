@@ -111,8 +111,7 @@ func TestReviewRefusesANewerConfigAndChecks(t *testing.T) {
 }
 
 // review.strictness is the default level of the output; --strictness wins.
-// Keys that are checked but not applied yet are named on standard error, and
-// the kept review records the level for the terminal app and yu brief.
+// The kept review records the level for the terminal app and yu brief.
 func TestReviewConfigStrictnessIsTheDefaultLevel(t *testing.T) {
 	config := "version: 1\nreview:\n  strictness: serious\nintent:\n  linked_issues: off\n"
 	checkout := configCheckout(t, map[string]string{".da-yu/config.yaml": config}, nil)
@@ -121,7 +120,7 @@ func TestReviewConfigStrictnessIsTheDefaultLevel(t *testing.T) {
 	remoteModelClient(t, transport)
 	const hidden = "hidden: 1 lower-severity finding not shown"
 	code, stdout, stderr := runReviewCommand(t, checkout, "--no-checks")
-	if code != 3 || !strings.Contains(stdout, hidden) || !initHas(stderr, ".da-yu/config.yaml sets intent.linked_issues, which this version of Da Yu checks but does not apply yet.") {
+	if code != 3 || !strings.Contains(stdout, hidden) || strings.Contains(stderr, "does not apply yet") {
 		t.Fatalf("config strictness: exit=%d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
 	if records := readReviewHistory(dir); len(records) != 1 || records[0].Review.Strictness != "serious" {
@@ -307,7 +306,6 @@ func TestConfigCheckPrintsTheConfigAsUnderstood(t *testing.T) {
 		"instructions:\n  line 9, 22 bytes of text, for internal/api/**; matches 1 changed file: internal/api/h.go\n  line 11, 5 bytes of text, for docs/**; matches no changed file\n",
 		"checks: none\n",
 		"intent.linked_issues: off\n",
-		".da-yu/config.yaml sets intent.linked_issues, which this version of Da Yu checks but does not apply yet.\n",
 		"Reviews of this branch read the version at " + mergeBase + " (merge base with main); your working copy differs, so edits apply once merged.\n",
 	} {
 		if code != 0 || stderr != "" || !strings.Contains(stdout, want) {
@@ -351,21 +349,6 @@ func TestConfigCheckRefusesInvalidConfigs(t *testing.T) {
 		if code, stdout, _ := runConfigCheckCommand(t, checkout, args...); code != 2 || stdout != "" {
 			t.Fatalf("%v: exit=%d %s", args, code, stdout)
 		}
-	}
-}
-
-func TestConfigNotYetAppliedNoteNamesOnlyTheKeysSet(t *testing.T) {
-	if note := configNotYetAppliedNote(repoconfig.Default()); note != "" {
-		t.Fatalf("defaults: %q", note)
-	}
-	config := repoconfig.Default()
-	config.Instructions = []repoconfig.Instruction{{Paths: []string{"a/**"}, Text: "x", Line: 2}}
-	if note := configNotYetAppliedNote(config); note != "" {
-		t.Fatalf("instructions are applied, but the note names them: %q", note)
-	}
-	config.Intent.LinkedIssues = repoconfig.LinkedIssuesOff
-	if note := configNotYetAppliedNote(config); note != ".da-yu/config.yaml sets intent.linked_issues, which this version of Da Yu checks but does not apply yet." {
-		t.Fatalf("intent.linked_issues: %q", note)
 	}
 }
 
