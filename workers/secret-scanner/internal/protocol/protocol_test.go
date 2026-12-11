@@ -251,7 +251,7 @@ func TestResponseProtocolRejectsInvalidMetadataMatchesAndSpans(t *testing.T) {
 		response.BuildProfile = "public_detect_run_re2_purego_go1.26.8_linux_amd64_v1"
 	})
 	set("unreviewed later Go patch profile", func(response *Response) {
-		response.BuildProfile = "public_detect_run_re2_purego_go1.26.12_linux_amd64_v1"
+		response.BuildProfile = "public_detect_run_re2_purego_go1.26.13_linux_amd64_v1"
 	})
 	set("retired build profile", func(response *Response) { response.BuildProfile = "pure_go_" + "linux_amd64_v1" })
 	set("nil matches", func(response *Response) { response.Matches = nil })
