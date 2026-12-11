@@ -4,15 +4,15 @@ This page is for operators who build, package, install and recover Da Yu and who
 
 ## Build
 
-The root module declares Go 1.26.7 and the isolated secret-scanner module Go 1.25.0, and both are built with Go 1.26.12. Keep the two toolchains separate, and turn off workspace discovery for both:
+The root module declares Go 1.26.7 and the isolated secret-scanner module Go 1.25.0, and both are built with Go 1.27.5. Keep the two toolchains separate, and turn off workspace discovery for both:
 
 ```sh
-GOWORK=off GOTOOLCHAIN=go1.26.12 go mod verify
-GOWORK=off GOTOOLCHAIN=go1.26.12 go test ./...
+GOWORK=off GOTOOLCHAIN=go1.27.5 go mod verify
+GOWORK=off GOTOOLCHAIN=go1.27.5 go test ./...
 (
   cd workers/secret-scanner
-  GOWORK=off GOTOOLCHAIN=go1.26.12 go mod verify
-  GOWORK=off GOTOOLCHAIN=go1.26.12 go test ./...
+  GOWORK=off GOTOOLCHAIN=go1.27.5 go mod verify
+  GOWORK=off GOTOOLCHAIN=go1.27.5 go test ./...
 )
 ```
 
@@ -24,7 +24,7 @@ Protected packaging requires clean, committed source. It derives the revision an
 
 ## Package the secret scanner
 
-A plain root `go build` pins no scan helper, so the resulting `yu` or `wenming` refuses every review that sends a request to a model, with `this build pins no secret scan helper; build yu with its helper by python3 tools/package_secret_scanner.py --development DIR`. To build a working copy on Linux or Windows, which needs Go 1.26.12 and Python 3, use development mode:
+A plain root `go build` pins no scan helper, so the resulting `yu` or `wenming` refuses every review that sends a request to a model, with `this build pins no secret scan helper; build yu with its helper by python3 tools/package_secret_scanner.py --development DIR`. To build a working copy on Linux or Windows, which needs Go 1.27.5 and Python 3, use development mode:
 
 ```sh
 python3 tools/package_secret_scanner.py --development DIR [--target GOOS/GOARCH]
@@ -36,7 +36,7 @@ The default target is the machine you run the tool on. The output layout is desc
 
 ### Build the release archives
 
-`tools/release_archives.py` makes the files that the [install scripts](install.md#install-with-one-command) download. It needs clean committed source, Go 1.26.12 and Python 3:
+`tools/release_archives.py` makes the files that the [install scripts](install.md#install-with-one-command) download. It needs clean committed source, Go 1.27.5 and Python 3:
 
 ```sh
 python3 tools/release_archives.py --version 0.1.0-alpha.1 --output DIR [--target GOOS/GOARCH ...]

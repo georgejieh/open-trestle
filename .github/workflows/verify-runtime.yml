@@ -91,13 +91,13 @@ jobs:
           go-version-file: go.mod
           cache: false
       - name: Verify root module sums
-        run: GOWORK=off GOTOOLCHAIN=go1.26.12 go mod verify
+        run: GOWORK=off GOTOOLCHAIN=go1.27.5 go mod verify
       - name: Verify committed syntax modules
         run: python3 tools/build_syntax_modules.py --committed
       - name: Run tests
         run: |
           umask 022
-          GOWORK=off GOTOOLCHAIN=go1.26.12 go test -p=1 -timeout=30m ./...
+          GOWORK=off GOTOOLCHAIN=go1.27.5 go test -p=1 -timeout=30m ./...
       # Ubuntu's AppArmor restricts unprivileged user namespaces by default,
       # so the escape tests above skip. Lifting the restriction for this step
       # makes them run for real; a skip then fails the job.
@@ -105,16 +105,16 @@ jobs:
         run: |
           set -o pipefail
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          GOWORK=off GOTOOLCHAIN=go1.26.12 go test -count=1 -v -run='Escape|Sandbox' ./internal/checksandbox/ | tee "$RUNNER_TEMP/escape-tests"
+          GOWORK=off GOTOOLCHAIN=go1.27.5 go test -count=1 -v -run='Escape|Sandbox' ./internal/checksandbox/ | tee "$RUNNER_TEMP/escape-tests"
           ! grep -- '--- SKIP' "$RUNNER_TEMP/escape-tests"
-          GOWORK=off GOTOOLCHAIN=go1.26.12 go test -count=1 -v -run='Toolchains|EndToEnd' ./internal/checksandbox/ ./internal/repochecks/
+          GOWORK=off GOTOOLCHAIN=go1.27.5 go test -count=1 -v -run='Toolchains|EndToEnd' ./internal/checksandbox/ ./internal/repochecks/
       - name: Verify static-debug evaluation evidence
         run: |
-          GOWORK=off GOTOOLCHAIN=go1.26.12 go run ./cmd/yu evaluate static-debug > "$RUNNER_TEMP/da-yu-static-debug-evaluation.json"
+          GOWORK=off GOTOOLCHAIN=go1.27.5 go run ./cmd/yu evaluate static-debug > "$RUNNER_TEMP/da-yu-static-debug-evaluation.json"
           cmp evaluation/testdata/static-debug-report-v1.json "$RUNNER_TEMP/da-yu-static-debug-evaluation.json"
       - name: Verify pending deterministic-corpus candidate tooling
         run: |
-          GOWORK=off GOTOOLCHAIN=go1.26.12 go build -o "$RUNNER_TEMP/yu" ./cmd/yu
+          GOWORK=off GOTOOLCHAIN=go1.27.5 go build -o "$RUNNER_TEMP/yu" ./cmd/yu
           set +e
           "$RUNNER_TEMP/yu" evaluate deterministic-corpus-candidate > "$RUNNER_TEMP/corpus-candidate-a.json"
           FIRST_STATUS=$?
@@ -128,14 +128,14 @@ jobs:
       - name: Run evaluation-helper tests
         run: PYTHONPATH=python/yugong/src python3 -m unittest discover -s python/yugong/tests -p "test_*.py"
       - name: Run race tests
-        run: GOWORK=off GOTOOLCHAIN=go1.26.12 go test -race -p=1 -timeout=30m ./...
+        run: GOWORK=off GOTOOLCHAIN=go1.27.5 go test -race -p=1 -timeout=30m ./...
       - name: Run vet
-        run: GOWORK=off GOTOOLCHAIN=go1.26.12 go vet ./...
+        run: GOWORK=off GOTOOLCHAIN=go1.27.5 go vet ./...
       - name: Cross-compile root packages
         run: |
-          GOWORK=off GOTOOLCHAIN=go1.26.12 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test -run='^$' -exec=true ./...
-          GOWORK=off GOTOOLCHAIN=go1.26.12 CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go test -run='^$' -exec=true ./...
-          GOWORK=off GOTOOLCHAIN=go1.26.12 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go test -run='^$' -exec=true ./...
+          GOWORK=off GOTOOLCHAIN=go1.27.5 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test -run='^$' -exec=true ./...
+          GOWORK=off GOTOOLCHAIN=go1.27.5 CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go test -run='^$' -exec=true ./...
+          GOWORK=off GOTOOLCHAIN=go1.27.5 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go test -run='^$' -exec=true ./...
       - name: Run release-tool tests
         run: python3 -m unittest discover -s tools -p "test_*.py"
       - name: Verify Linux candidate SIGKILL recovery matrix
@@ -147,40 +147,40 @@ jobs:
           cache: false
       - name: Verify secret-scanner module sums
         working-directory: workers/secret-scanner
-        run: GOWORK=off GOTOOLCHAIN=go1.26.12 go mod verify
+        run: GOWORK=off GOTOOLCHAIN=go1.27.5 go mod verify
       - name: Run secret-scanner tests
         working-directory: workers/secret-scanner
-        run: GOWORK=off GOTOOLCHAIN=go1.26.12 go test -timeout=15m ./...
+        run: GOWORK=off GOTOOLCHAIN=go1.27.5 go test -timeout=15m ./...
       - name: Run secret-scanner race tests
         working-directory: workers/secret-scanner
-        run: GOWORK=off GOTOOLCHAIN=go1.26.12 go test -race -p=1 -timeout=30m ./...
+        run: GOWORK=off GOTOOLCHAIN=go1.27.5 go test -race -p=1 -timeout=30m ./...
       - name: Run secret-scanner vet
         working-directory: workers/secret-scanner
-        run: GOWORK=off GOTOOLCHAIN=go1.26.12 go vet ./...
+        run: GOWORK=off GOTOOLCHAIN=go1.27.5 go vet ./...
       - name: Cross-compile secret-scanner packages
         working-directory: workers/secret-scanner
         run: |
-          GOWORK=off GOTOOLCHAIN=go1.26.12 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test -run='^$' -exec=true ./...
-          GOWORK=off GOTOOLCHAIN=go1.26.12 CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go test -run='^$' -exec=true ./...
-          GOWORK=off GOTOOLCHAIN=go1.26.12 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go test -run='^$' -exec=true ./...
+          GOWORK=off GOTOOLCHAIN=go1.27.5 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test -run='^$' -exec=true ./...
+          GOWORK=off GOTOOLCHAIN=go1.27.5 CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go test -run='^$' -exec=true ./...
+          GOWORK=off GOTOOLCHAIN=go1.27.5 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go test -run='^$' -exec=true ./...
       - name: Verify secret-scanner guest module sums
         working-directory: workers/secret-scanner/guest
-        run: GOWORK=off GOTOOLCHAIN=go1.26.12 go mod verify
+        run: GOWORK=off GOTOOLCHAIN=go1.27.5 go mod verify
       - name: Run secret-scanner guest tests
         working-directory: workers/secret-scanner/guest
-        run: GOWORK=off GOTOOLCHAIN=go1.26.12 go test -timeout=15m ./...
+        run: GOWORK=off GOTOOLCHAIN=go1.27.5 go test -timeout=15m ./...
       - name: Run secret-scanner guest vet
         working-directory: workers/secret-scanner/guest
         run: |
-          GOWORK=off GOTOOLCHAIN=go1.26.12 go vet ./...
-          GOWORK=off GOTOOLCHAIN=go1.26.12 CGO_ENABLED=0 GOOS=wasip1 GOARCH=wasm go vet ./...
+          GOWORK=off GOTOOLCHAIN=go1.27.5 go vet ./...
+          GOWORK=off GOTOOLCHAIN=go1.27.5 CGO_ENABLED=0 GOOS=wasip1 GOARCH=wasm go vet ./...
       - name: Cross-compile secret-scanner guest packages
         working-directory: workers/secret-scanner/guest
         run: |
-          GOWORK=off GOTOOLCHAIN=go1.26.12 CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go test -run='^$' -exec=true ./...
-          GOWORK=off GOTOOLCHAIN=go1.26.12 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go test -run='^$' -exec=true ./...
+          GOWORK=off GOTOOLCHAIN=go1.27.5 CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go test -run='^$' -exec=true ./...
+          GOWORK=off GOTOOLCHAIN=go1.27.5 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go test -run='^$' -exec=true ./...
       - name: Run scan helper session and review integration tests
-        run: DA_YU_SCAN_HELPER_INTEGRATION=1 GOWORK=off GOTOOLCHAIN=go1.26.12 go test -count=1 -timeout=20m -run='^(TestScanHelper|TestRemoteReviewScansThroughTheScanHelper)' ./internal/secretscan/ ./cmd/yu/
+        run: DA_YU_SCAN_HELPER_INTEGRATION=1 GOWORK=off GOTOOLCHAIN=go1.27.5 go test -count=1 -timeout=20m -run='^(TestScanHelper|TestRemoteReviewScansThroughTheScanHelper)' ./internal/secretscan/ ./cmd/yu/
       - name: Build a development yu with its scan helper
         run: |
           python3 tools/package_secret_scanner.py --development "$RUNNER_TEMP/da-yu-development"
@@ -191,7 +191,7 @@ jobs:
           python3 tools/package_secret_scanner.py --verify .container
       - name: Run passive dependency vulnerability gate
         run: |
-          (cd tools/govulncheck && GOWORK=off GOTOOLCHAIN=go1.26.12 go mod verify)
+          (cd tools/govulncheck && GOWORK=off GOTOOLCHAIN=go1.27.5 go mod verify)
           python3 tools/vulnerability_gate.py --staging .container
       - name: Upload npm audit reports
         if: failure()
@@ -345,7 +345,7 @@ jobs:
           python3 -c 'import json,struct,sys; body=json.dumps({"schema_version":1,"request_id":"f"*64,"sources":[{"ordinal":0,"content_base64":"eg=="}]},separators=(",",":")).encode(); sys.stdout.buffer.write(struct.pack(">I",len(body))+body)' > "$RUNNER_TEMP/scanner-request"
           docker run --rm --network=none --read-only --cap-drop=ALL --pids-limit=64 --memory=1g --security-opt=no-new-privileges=true --tmpfs /scan-cache:rw,nosuid,nodev,size=256m,mode=0700,uid=65532,gid=65532 --workdir /scan-cache -i --entrypoint /usr/local/libexec/da-yu/da-yu-scan-helper da-yu:verify --stdio-v1 < "$RUNNER_TEMP/scanner-request" > "$RUNNER_TEMP/scanner-response" 2> "$RUNNER_TEMP/scanner-stderr"
           test ! -s "$RUNNER_TEMP/scanner-stderr"
-          python3 -c 'import json,struct,sys; data=open(sys.argv[1],"rb").read(); size=struct.unpack(">I",data[:4])[0]; doc=json.loads(data[4:]); assert size==len(data)-4 and doc["status"]=="complete" and doc["matches"]==[] and doc["scanner"]=="betterleaks" and doc["scanner_version"]=="v1.8.1" and doc["build_profile"]=="public_detect_run_re2_host_go1.26.12_wasip1_wasm_v1"' "$RUNNER_TEMP/scanner-response"
+          python3 -c 'import json,struct,sys; data=open(sys.argv[1],"rb").read(); size=struct.unpack(">I",data[:4])[0]; doc=json.loads(data[4:]); assert size==len(data)-4 and doc["status"]=="complete" and doc["matches"]==[] and doc["scanner"]=="betterleaks" and doc["scanner_version"]=="v1.8.1" and doc["build_profile"]=="public_detect_run_re2_host_go1.27.5_wasip1_wasm_v1"' "$RUNNER_TEMP/scanner-response"
           DA_YU_API_TOKEN="$(head -c 32 /dev/urandom | base64)" docker run --detach --name da-yu-daemon --network=none --read-only --cap-drop=ALL --pids-limit=64 --memory=1g --security-opt=no-new-privileges=true --tmpfs /var/lib/da-yu:rw,nosuid,nodev,size=256m,mode=0700,uid=65532,gid=65532 --env DA_YU_API_TOKEN da-yu:verify --tenant tenant-a --repository repository-a --state-dir /var/lib/da-yu/state
           for attempt in $(seq 1 90); do
             if docker logs da-yu-daemon 2>&1 | grep -q "wenming listening on"; then break; fi
@@ -366,7 +366,7 @@ jobs:
         shell: pwsh
     env:
       GOWORK: "off"
-      GOTOOLCHAIN: go1.26.12
+      GOTOOLCHAIN: go1.27.5
     steps:
       - name: Keep line endings as committed
         run: git config --global core.autocrlf false
