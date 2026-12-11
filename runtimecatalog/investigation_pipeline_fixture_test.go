@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -41,9 +42,14 @@ func bridgeDeletionMode(mode string) bool { return strings.HasPrefix(mode, "remo
 
 var errBridgeInjected = errors.New("injected operation failure")
 
-type bridgeClock struct{}
+// bridgeClock reads the system clock moved by an offset that a test steps,
+// as an adjustment of the wall clock does.
+type bridgeClock struct{ offset atomic.Int64 }
 
-func (bridgeClock) Now() time.Time { return time.Now().UTC() }
+func (c *bridgeClock) Now() time.Time {
+	return time.Now().UTC().Add(time.Duration(c.offset.Load()))
+}
+func (c *bridgeClock) step(d time.Duration) { c.offset.Add(int64(d)) }
 
 type bridgeRunKey struct{}
 
@@ -553,7 +559,8 @@ type bridgeFixture struct {
 	t             *testing.T
 	ctx           context.Context
 	cancel        context.CancelFunc
-	clock         bridgeClock
+	clock         *bridgeClock
+	workerClock   *bridgeClock
 	trace         *bridgeTrace
 	gate          *bridgeGate
 	underlying    *artifact.MemoryStore
@@ -579,7 +586,7 @@ func newBridgeFixture(t *testing.T, mode string) *bridgeFixture {
 func newBridgeFixtureWithScanner(t *testing.T, mode string, scanner review.PublicationContentScanner) *bridgeFixture {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.WithValue(context.Background(), bridgeRunKey{}, "foreground"), 30*time.Second)
-	f := &bridgeFixture{t: t, ctx: ctx, cancel: cancel, trace: newBridgeTrace(), gate: newBridgeGate(), clock: bridgeClock{}}
+	f := &bridgeFixture{t: t, ctx: ctx, cancel: cancel, trace: newBridgeTrace(), gate: newBridgeGate(), clock: &bridgeClock{}, workerClock: &bridgeClock{}}
 	t.Cleanup(func() {
 		f.cancel()
 		f.gate.unblock()
@@ -658,7 +665,8 @@ func newBridgeFixtureWithScanner(t *testing.T, mode string, scanner review.Publi
 	}
 	_, err = f.coordinator.Open(ctx, f.prepared.Plan(), f.clock.Now())
 	requiredCheck(t, err)
-	local, err := worker.NewLocalControl(f.journal, f.clock, "bridge-worker")
+	// The worker's clock is not stepped, so a test moves only the clock of the handlers.
+	local, err := worker.NewLocalControl(f.journal, f.workerClock, "bridge-worker")
 	requiredCheck(t, err)
 	f.control = &bridgeControl{Control: local, trace: f.trace}
 	switch mode {
@@ -693,10 +701,10 @@ func (f *bridgeFixture) settle() controlplane.ReviewRunState {
 	f.t.Helper()
 	cleanup, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	state, _, err := f.finalizer.ReconcileRun(cleanup, f.prepared.Plan().Scope(), f.clock.Now())
+	state, _, err := f.finalizer.ReconcileRun(cleanup, f.prepared.Plan().Scope(), f.workerClock.Now())
 	requiredCheck(f.t, err)
 	if state.Status() == controlplane.ReviewRunActive {
-		state, err = f.coordinator.CancelRun(cleanup, f.prepared.Plan(), f.clock.Now())
+		state, err = f.coordinator.CancelRun(cleanup, f.prepared.Plan(), f.workerClock.Now())
 		requiredCheck(f.t, err)
 	}
 	return state
