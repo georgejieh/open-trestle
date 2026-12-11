@@ -48,7 +48,9 @@ func TestToolchainsRunInSandbox(t *testing.T) {
 			if err != nil {
 				t.Skipf("%s is not installed here", tool.program)
 			}
-			host, _ = filepath.EvalSymlinks(host)
+			if resolved, err := filepath.EvalSymlinks(host); err == nil {
+				host = resolved
+			}
 			bin := filepath.Dir(host)
 			root := bin
 			if filepath.Base(bin) == "bin" {

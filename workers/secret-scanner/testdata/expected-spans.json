@@ -9,7 +9,7 @@
     "ruleset_rule_count": 417,
     "build_profile": "public_detect_run_re2_host_go1.26.12_wasip1_wasm_v1"
   },
-  "coverage_manifest_sha256": "9e8a701d5b3bd6ebb3ed43da1791e45a8c4e85473551add9722d33e13bcd2a29",
+  "coverage_manifest_sha256": "4148231ab894b248fb3f8aa4b62e0c7404a180b139605970c276963e8da4b00a",
   "fixtures": [
     {
       "id": "github-pat",
