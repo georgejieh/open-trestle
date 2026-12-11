@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/georgejieh/da-yu/internal/pathglob"
 )
 
 var createdAt = time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
@@ -168,5 +170,18 @@ func TestSelectBounds(t *testing.T) {
 	got, notListed = Select(large, []string{"a.go"})
 	if len(got) != 8 || notListed != 2 || got[7].ID != "L-00000007" {
 		t.Fatalf("selected %v", selectedIDs(got))
+	}
+}
+
+// A file's glob matches that file alone, whatever characters its name holds.
+func TestFileGlobMatchesTheFileAlone(t *testing.T) {
+	for _, filePath := range []string{"calc/calc.go", "web/[id]/page.tsx", "notes/why?.md", "a*b.txt"} {
+		glob := FileGlob(filePath)
+		if Paths([]string{glob}) != nil || !pathglob.Match(glob, filePath) {
+			t.Fatalf("%q gives %q", filePath, glob)
+		}
+	}
+	if glob := FileGlob("web/[id]/page.tsx"); pathglob.Match(glob, "web/i/page.tsx") {
+		t.Fatalf("%q matches another file", glob)
 	}
 }

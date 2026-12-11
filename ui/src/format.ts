@@ -251,3 +251,14 @@ export function commitOf(review: Review, finding: Finding): string {
 export function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
+
+// fileGlob is the glob that matches path alone: each character a glob gives a
+// meaning to goes in brackets.
+export function fileGlob(path: string): string {
+  return path.replace(/[*?[]/g, (character) => `[${character}]`);
+}
+
+// learningScope names the files a learning applies to.
+export function learningScope(paths: string[] | null): string {
+  return paths && paths.length > 0 ? paths.join(", ") : "the whole repository";
+}

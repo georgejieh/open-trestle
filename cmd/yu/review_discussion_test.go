@@ -4,17 +4,22 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"math"
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/georgejieh/da-yu/internal/brief"
 	"github.com/georgejieh/da-yu/internal/fileauthority"
+	"github.com/georgejieh/da-yu/internal/learning"
 	"github.com/georgejieh/da-yu/internal/review"
 	"github.com/georgejieh/da-yu/internal/reviewapp"
 	"github.com/georgejieh/da-yu/internal/webui"
@@ -550,5 +555,112 @@ func TestReviewViewNamesEveryFinder(t *testing.T) {
 	single := &reviewView{routes: routes, generationRoutes: map[string]string{"": "r2"}}
 	if finders := single.finders(group); !slices.Equal(finders, routes[1:]) {
 		t.Fatalf("single review: %+v", finders)
+	}
+}
+
+var savedDiscussionLearning = regexp.MustCompile(`Saved your message as learning (L-[0-9a-f]{8})\.`)
+
+// --learn keeps the message, once the checker answered it, as a learning from
+// the review and the finding: for the finding's file, or for the globs of
+// --learn-paths. The output names the learning and how to change it; with
+// --format json it goes to standard error.
+func TestDiscussLearnKeepsTheMessage(t *testing.T) {
+	checkout, _, transport, record := reviewedChange(t)
+	fakeBriefMasker(t)
+	finding := record.Review.Findings[0]
+	if finding.Key == "" {
+		t.Fatal("the review gave its finding no key")
+	}
+	code, stdout, stderr := runDiscussCommand(t, checkout, "--finding", "1", "--learn", "Callers never pass zero.")
+	saved := savedDiscussionLearning.FindStringSubmatch(stdout)
+	if code != 0 || saved == nil || !strings.HasPrefix(stdout, remoteDiscussionAnswer) || !strings.Contains(stdout, "Later reviews give it to the finder for files matching "+learning.FileGlob(finding.Path)+". To change it: yu learn edit "+saved[1]+"\n") {
+		t.Fatalf("yu discuss --learn: exit=%d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+	}
+	code, stdout, stderr = runDiscussCommand(t, checkout, "--finding", "1", "--learn", "--learn-paths", "*.go", "--learn-paths", "cmd/**", "Prefer early returns.")
+	if code != 0 || !strings.Contains(stdout, "for files matching *.go, cmd/**.") {
+		t.Fatalf("--learn-paths: exit=%d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+	}
+	code, stdout, stderr = runDiscussCommand(t, checkout, "--finding", "1", "--learn", "--format", "json", "Name the caller.")
+	if code != 0 || strings.Count(stdout, "\n") != 1 || strings.Contains(stdout, "Saved your message") || !savedDiscussionLearning.MatchString(stderr) {
+		t.Fatalf("--format json: exit=%d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+	}
+	learnings, err := readLearnings(filepath.Join(reviewStateFolderFor(t, checkout), learningsFileName))
+	from := learning.From{Record: record.ID, Key: finding.Key}
+	if err != nil || len(learnings) != 3 || learnings[0].ID != saved[1] || learnings[0].Text != "Callers never pass zero." || !slices.Equal(learnings[0].Paths, []string{learning.FileGlob(finding.Path)}) ||
+		!slices.Equal(learnings[1].Paths, []string{"*.go", "cmd/**"}) || learnings[2].Text != "Name the caller." {
+		t.Fatalf("learnings %+v: %v", learnings, err)
+	}
+	for _, value := range learnings {
+		if value.From == nil || *value.From != from || strings.Contains(value.Text, remoteDiscussionAnswer) {
+			t.Fatalf("learning %+v", value)
+		}
+	}
+	sent := len(transport.payloads)
+	for _, args := range [][]string{
+		{"--finding", "1", "--learn-paths", "*.go", "why?"},
+		{"--finding", "1", "--learn", "--learn-paths", "../a", "why?"},
+	} {
+		if code, _, stderr := runDiscussCommand(t, checkout, args...); code != 2 || !strings.Contains(stderr, "--learn-paths") {
+			t.Fatalf("%q: exit=%d\n%s", args, code, stderr)
+		}
+	}
+	if len(transport.payloads) != sent {
+		t.Fatal("a usage error sent the message")
+	}
+}
+
+// A message that cannot be kept as a learning still prints its answer, with
+// one line on why and the next step, and exits as the discussion did.
+func TestDiscussLearnFailureStillPrintsTheAnswer(t *testing.T) {
+	checkout, _, transport, _ := reviewedChange(t)
+	previous := briefMasker
+	briefMasker = func(io.Writer) brief.Masker { return nil }
+	t.Cleanup(func() { briefMasker = previous })
+	code, stdout, stderr := runDiscussCommand(t, checkout, "--finding", "1", "--learn", "Callers never pass zero.")
+	if code != 0 || !strings.HasPrefix(stdout, remoteDiscussionAnswer) || len(transport.payloads) != 3 ||
+		!strings.Contains(stderr, "yu discuss: your message was not saved as a learning: the secret scanner is not installed, so the text cannot be checked for secrets. Next: yu doctor\n") {
+		t.Fatalf("without the scanner: exit=%d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+	}
+	fakeBriefMasker(t)
+	code, stdout, stderr = runDiscussCommand(t, checkout, "--finding", "1", "--learn", strings.Repeat("x", learning.MaxTextBytes+1))
+	if code != 0 || !strings.HasPrefix(stdout, remoteDiscussionAnswer) || !strings.Contains(stderr, "the message is longer than 500 bytes, the most a learning holds. Next: yu learn add \"SHORTER TEXT\"\n") {
+		t.Fatalf("a long message: exit=%d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+	}
+	if _, err := os.Lstat(filepath.Join(reviewStateFolderFor(t, checkout), learningsFileName)); !os.IsNotExist(err) {
+		t.Fatalf("a learning was kept: %v", err)
+	}
+}
+
+// The terminal app and the web UI keep a learning from a finding of a saved
+// review with the review and the finding's key, list them, and turn one off
+// or remove it; a finding the review does not have keeps nothing.
+func TestServiceLearningsKeepWhereTheyCameFrom(t *testing.T) {
+	checkout, _, _, record := reviewedChange(t)
+	fakeBriefMasker(t)
+	resolved, err := filepath.EvalSymlinks(checkout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	finding := record.Review.Findings[0]
+	request := reviewapp.LearningRequest{RecordID: record.ID, Finding: finding.Identity, Text: " Prefer early returns. ", Paths: []string{"*.go"}}
+	saved, err := serviceSaveLearning(t.Context(), resolved, request)
+	if err != nil || saved.Text != "Prefer early returns." || saved.From == nil || *saved.From != (learning.From{Record: record.ID, Key: finding.Key}) {
+		t.Fatalf("saved %+v: %v", saved, err)
+	}
+	request.Finding = "nope"
+	if _, err := serviceSaveLearning(t.Context(), resolved, request); err == nil || !strings.Contains(err.Error(), `has no finding "nope"`) {
+		t.Fatalf("an unknown finding: %v", err)
+	}
+	if err := serviceChangeLearning(t.Context(), resolved, saved.ID, "disable"); err != nil {
+		t.Fatal(err)
+	}
+	if learnings, err := serviceLearnings(t.Context(), resolved); err != nil || len(learnings) != 1 || learnings[0].Enabled {
+		t.Fatalf("learnings %+v: %v", learnings, err)
+	}
+	if err := serviceChangeLearning(t.Context(), resolved, saved.ID, "remove"); err != nil {
+		t.Fatal(err)
+	}
+	if err := serviceChangeLearning(t.Context(), resolved, saved.ID, "remove"); !errors.Is(err, learning.ErrUnknown) {
+		t.Fatalf("a removed learning: %v", err)
 	}
 }

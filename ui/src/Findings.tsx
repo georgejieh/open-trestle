@@ -14,6 +14,7 @@ import {
   isUnauthorized,
   maxIgnoreReasonBytes,
   reopenFinding,
+  saveLearning,
 } from "./api";
 import { Chat } from "./Chat";
 import {
@@ -43,6 +44,7 @@ import type {
   Discussion,
   Finding,
   Home,
+  LearningRequest,
   Review,
   Turn,
 } from "./types";
@@ -276,6 +278,18 @@ export function Findings({
   const brief = async (identity = "") => {
     try {
       return await getBrief(recordId, identity);
+    } catch (error) {
+      if (isUnauthorized(error)) {
+        onUnauthorized();
+      }
+      throw error;
+    }
+  };
+
+  // keepLearning saves text you wrote in a discussion as a learning.
+  const keepLearning = async (request: LearningRequest) => {
+    try {
+      return await saveLearning(request);
     } catch (error) {
       if (isUnauthorized(error)) {
         onUnauthorized();
@@ -742,6 +756,7 @@ export function Findings({
                 open={chatting}
                 onBack={closeChat}
                 onOpenTurn={onOpenTurn}
+                onSaveLearning={keepLearning}
               />
             </div>
           )}

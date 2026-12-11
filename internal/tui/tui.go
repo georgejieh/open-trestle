@@ -16,6 +16,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/georgejieh/da-yu/internal/learning"
 	"github.com/georgejieh/da-yu/internal/reviewapp"
 )
 
@@ -39,6 +40,9 @@ type Backend interface {
 	// reviews, and Reopen lifts the ignore.
 	Ignore(ctx context.Context, request reviewapp.IgnoreRequest) error
 	Reopen(ctx context.Context, key string) error
+	// SaveLearning keeps text you wrote in a finding's discussion as a
+	// learning, as `yu learn add` does.
+	SaveLearning(ctx context.Context, request reviewapp.LearningRequest) (learning.Learning, error)
 	// Doctor runs the checks of `yu doctor`.
 	Doctor(ctx context.Context) []reviewapp.Section
 	// Editor is the command that opens path at line in the user's editor.

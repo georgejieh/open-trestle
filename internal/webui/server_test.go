@@ -12,6 +12,7 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/georgejieh/da-yu/internal/learning"
 	"github.com/georgejieh/da-yu/internal/reviewapp"
 )
 
@@ -23,6 +24,9 @@ type fakeBackend struct {
 	discuss  func(context.Context, reviewapp.DiscussionRequest) reviewapp.DiscussionResult
 	// ignored holds the keys ignored, with their reasons.
 	ignored map[string]string
+	// learnings are the learnings kept; full refuses another.
+	learnings []learning.Learning
+	full      bool
 }
 
 func (f *fakeBackend) Home(context.Context) reviewapp.Home {
@@ -90,6 +94,35 @@ func (f *fakeBackend) Reopen(_ context.Context, key string) error {
 		return reviewapp.ErrUnknownFinding
 	}
 	delete(f.ignored, key)
+	return nil
+}
+
+// testLearning is the ID the fake backend gives a learning.
+const testLearning = "L-1a2b3c4d"
+
+func (f *fakeBackend) SaveLearning(_ context.Context, request reviewapp.LearningRequest) (learning.Learning, error) {
+	if f.full {
+		return learning.Learning{}, learning.ErrFull
+	}
+	value := learning.Learning{ID: testLearning, Text: request.Text, Paths: request.Paths, CreatedAt: time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC), Enabled: true}
+	f.learnings = append(f.learnings, value)
+	return value, nil
+}
+
+func (f *fakeBackend) Learnings(context.Context) ([]learning.Learning, error) {
+	return f.learnings, nil
+}
+
+func (f *fakeBackend) ChangeLearning(_ context.Context, id, command string) error {
+	index := learning.Find(f.learnings, id)
+	if index < 0 {
+		return learning.ErrUnknown
+	}
+	if command == "remove" {
+		f.learnings = append(f.learnings[:index], f.learnings[index+1:]...)
+		return nil
+	}
+	f.learnings[index].Enabled = command == "enable"
 	return nil
 }
 
@@ -315,6 +348,99 @@ func TestAFindingIsIgnoredAndReopenedFromTheUIsOwnPageOnly(t *testing.T) {
 	}
 	if got := do(t, server, http.MethodPost, "/api/findings/reopen", token, reopen, nil); got.Code != http.StatusOK || len(backend.ignored) != 0 {
 		t.Fatalf("reopen: %d %v", got.Code, backend.ignored)
+	}
+}
+
+// Adding a learning takes the token and the UI's own page, a bounded body
+// with a saved review, a finding, a text and valid globs, and POST only.
+func TestALearningIsAddedFromTheUIsOwnPageOnly(t *testing.T) {
+	server, backend, token := newTestServer(t)
+	add := `{"record_id":"` + testRecord + `","finding":"f1","text":"Prefer early returns.","paths":["calc/*.go"]}`
+	if got := do(t, server, http.MethodPost, "/api/learnings/add", "", add, nil); got.Code != http.StatusUnauthorized {
+		t.Fatalf("without a token: %d", got.Code)
+	}
+	foreign := do(t, server, http.MethodPost, "/api/learnings/add", token, add, func(r *http.Request) { r.Header.Set("Origin", "https://attacker.example") })
+	if foreign.Code != http.StatusUnauthorized || len(backend.learnings) != 0 {
+		t.Fatalf("a request from another origin: %d", foreign.Code)
+	}
+	for _, method := range []string{http.MethodGet, http.MethodPut, http.MethodDelete} {
+		if got := do(t, server, method, "/api/learnings/add", token, add, nil); got.Code != http.StatusMethodNotAllowed {
+			t.Fatalf("%s: %d", method, got.Code)
+		}
+	}
+	for _, body := range []string{
+		`not json`,
+		`{"record_id":"` + testRecord + `","finding":"f1","paths":[]}`,
+		`{"record_id":"` + testRecord + `","finding":"f1","text":"   ","paths":[]}`,
+		`{"record_id":"` + testRecord + `","finding":"f1","text":"a\u0007bell","paths":[]}`,
+		`{"record_id":"` + testRecord + `","finding":"f1","text":"` + strings.Repeat("a", learning.MaxTextBytes+1) + `","paths":[]}`,
+		`{"record_id":"` + testRecord + `","finding":"f1","text":"x","paths":["../calc.go"]}`,
+		`{"record_id":"r1","finding":"f1","text":"x","paths":[]}`,
+		`{"record_id":"` + testRecord + `","finding":"","text":"x","paths":[]}`,
+		`{"record_id":"` + testRecord + `","finding":"f1","text":"x","paths":[],"extra":1}`,
+		`{"record_id":"` + testRecord + `","finding":"f1","text":"` + strings.Repeat(" ", maxLearningRequestBytes) + `x","paths":[]}`,
+	} {
+		if got := do(t, server, http.MethodPost, "/api/learnings/add", token, body, nil); got.Code != http.StatusBadRequest {
+			t.Fatalf("%.80s: %d %s", body, got.Code, got.Body.String())
+		}
+	}
+	if len(backend.learnings) != 0 {
+		t.Fatalf("a bad request reached the backend: %+v", backend.learnings)
+	}
+	added := do(t, server, http.MethodPost, "/api/learnings/add", token, add, func(r *http.Request) { r.Header.Set("Origin", "http://"+server.host) })
+	var saved learning.Learning
+	if added.Code != http.StatusCreated || json.Unmarshal(added.Body.Bytes(), &saved) != nil || saved.ID != testLearning || saved.Text != "Prefer early returns." || len(saved.Paths) != 1 || saved.Paths[0] != "calc/*.go" {
+		t.Fatalf("add: %d %s", added.Code, added.Body.String())
+	}
+	backend.full = true
+	if got := do(t, server, http.MethodPost, "/api/learnings/add", token, add, nil); got.Code != http.StatusConflict || !strings.Contains(got.Body.String(), "200 learnings are kept already") {
+		t.Fatalf("a full store: %d %s", got.Code, got.Body.String())
+	}
+}
+
+// The learnings are listed, turned on or off and removed with the token, from
+// the UI's own page, by a POST that names one learning.
+func TestLearningsAreListedAndChanged(t *testing.T) {
+	server, backend, token := newTestServer(t)
+	backend.learnings = []learning.Learning{{ID: testLearning, Text: "Prefer early returns.", Paths: []string{}, CreatedAt: time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC), Enabled: true}}
+	if got := do(t, server, http.MethodGet, "/api/learnings", "", "", nil); got.Code != http.StatusUnauthorized {
+		t.Fatalf("without a token: %d", got.Code)
+	}
+	listed := do(t, server, http.MethodGet, "/api/learnings", token, "", nil)
+	if listed.Code != http.StatusOK || !strings.Contains(listed.Body.String(), `"learnings":[{"id":"`+testLearning+`","text":"Prefer early returns."`) || listed.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("list: %d %s", listed.Code, listed.Body.String())
+	}
+	body := `{"id":"` + testLearning + `"}`
+	for _, path := range []string{"/api/learnings/enable", "/api/learnings/disable", "/api/learnings/remove"} {
+		if got := do(t, server, http.MethodPost, path, "", body, nil); got.Code != http.StatusUnauthorized {
+			t.Fatalf("%s without a token: %d", path, got.Code)
+		}
+		if got := do(t, server, http.MethodPost, path, token, body, func(r *http.Request) { r.Header.Set("Origin", "https://attacker.example") }); got.Code != http.StatusUnauthorized {
+			t.Fatalf("%s from another origin: %d", path, got.Code)
+		}
+		if got := do(t, server, http.MethodGet, path, token, body, nil); got.Code != http.StatusMethodNotAllowed {
+			t.Fatalf("GET %s: %d", path, got.Code)
+		}
+		for _, bad := range []string{`not json`, `{"id":"L-1A2B3C4D"}`, `{"id":"../learnings"}`, `{"id":"` + testLearning + `","extra":1}`, `{"id":"` + testLearning + `"` + strings.Repeat(" ", maxIgnoreRequestBytes) + `}`} {
+			if got := do(t, server, http.MethodPost, path, token, bad, nil); got.Code != http.StatusBadRequest {
+				t.Fatalf("%s %.40s: %d", path, bad, got.Code)
+			}
+		}
+	}
+	if got := do(t, server, http.MethodPost, "/api/learnings", token, body, nil); got.Code != http.StatusNotFound {
+		t.Fatalf("a POST to the list: %d", got.Code)
+	}
+	if got := do(t, server, http.MethodPost, "/api/learnings/disable", token, body, nil); got.Code != http.StatusOK || backend.learnings[0].Enabled {
+		t.Fatalf("disable: %d %+v", got.Code, backend.learnings)
+	}
+	if got := do(t, server, http.MethodPost, "/api/learnings/enable", token, body, nil); got.Code != http.StatusOK || !backend.learnings[0].Enabled {
+		t.Fatalf("enable: %d %+v", got.Code, backend.learnings)
+	}
+	if got := do(t, server, http.MethodPost, "/api/learnings/remove", token, body, func(r *http.Request) { r.Header.Set("Origin", "http://"+server.host) }); got.Code != http.StatusOK || len(backend.learnings) != 0 {
+		t.Fatalf("remove: %d %+v", got.Code, backend.learnings)
+	}
+	if got := do(t, server, http.MethodPost, "/api/learnings/remove", token, body, nil); got.Code != http.StatusNotFound || !strings.Contains(got.Body.String(), "no learning has this id") {
+		t.Fatalf("an unknown id: %d %s", got.Code, got.Body.String())
 	}
 }
 

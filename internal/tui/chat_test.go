@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -64,6 +65,8 @@ func wantAll(t *testing.T, screen string, wants ...string) {
 var ctrlR = tea.KeyPressMsg{Code: 'r', Mod: tea.ModCtrl}
 var ctrlC = tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl}
 var ctrlJ = tea.KeyPressMsg{Code: 'j', Mod: tea.ModCtrl}
+var ctrlL = tea.KeyPressMsg{Code: 'l', Mod: tea.ModCtrl}
+var ctrlU = tea.KeyPressMsg{Code: 'u', Mod: tea.ModCtrl}
 
 // A message goes to the checker with the review's record and the finding;
 // the screen says where it goes first, waits without blocking, and shows the
@@ -352,4 +355,83 @@ func TestTextBoxEditsWholeCharacters(t *testing.T) {
 			}
 		}
 	}
+}
+
+// Ctrl-L saves your last message as a learning: its text is edited first,
+// then where it applies is chosen, this file first. The footer says what it
+// was saved as, or why not; the checker's answer is never saved.
+func TestDiscussionSavesYourMessageAsALearning(t *testing.T) {
+	backend := &fakeBackend{home: readyHome()}
+	a := openedChat(t, backend)
+	a.Update(ctrlL)
+	if a.chat.learn != nil || !strings.Contains(a.status, "send a message first") {
+		t.Fatalf("a learning without a message: %q", a.status)
+	}
+	typeText(a, "Why q?")
+	ask := startTurn(t, a, press("enter"))
+	turn := answered("Why q?", false, "stands")
+	backend.discuss = func(context.Context, reviewapp.DiscussionRequest) reviewapp.DiscussionResult {
+		return reviewapp.DiscussionResult{Turn: &turn, Discussion: &reviewapp.Discussion{Finding: "f1", Turns: []reviewapp.DiscussionTurn{turn}}}
+	}
+	a.Update(ask())
+	wantAll(t, view(a), "ctrl+l learning")
+	save := func() {
+		t.Helper()
+		_, cmd := a.Update(press("enter"))
+		if cmd == nil {
+			t.Fatalf("enter did not save: %q", a.status)
+		}
+		run(a, cmd)
+	}
+
+	a.Update(ctrlL)
+	wantAll(t, view(a), "Save as a learning: edit the text", "Why q?", "6 of 500 bytes", "enter where it applies", "esc cancel")
+	a.Update(press("enter"))
+	wantAll(t, view(a), "Save as a learning: where it applies", "This file: calc/calc.go", "A path pattern:", "The whole repository", "enter save")
+	save()
+	record := "20261127T091200Z-222222222222"
+	want := reviewapp.LearningRequest{RecordID: record, Finding: "f1", Text: "Why q?", Paths: []string{"calc/calc.go"}}
+	if len(backend.learned) != 1 || !reflect.DeepEqual(backend.learned[0], want) || a.chat.learn != nil {
+		t.Fatalf("learned %+v", backend.learned)
+	}
+	wantAll(t, view(a), "Saved as L-1a2b3c4d for calc/calc.go")
+
+	a.Update(ctrlL)
+	a.Update(ctrlU)
+	typeText(a, "Divide returns an error for zero.")
+	a.Update(press("enter"))
+	a.Update(press("down"))
+	if _, cmd := a.Update(press("enter")); cmd != nil || a.status != "type a path pattern, such as internal/**" {
+		t.Fatalf("an empty pattern: %q", a.status)
+	}
+	typeText(a, "calc/**")
+	save()
+	want = reviewapp.LearningRequest{RecordID: record, Finding: "f1", Text: "Divide returns an error for zero.", Paths: []string{"calc/**"}}
+	if len(backend.learned) != 2 || !reflect.DeepEqual(backend.learned[1], want) || a.status != "Saved as L-1a2b3c4d for calc/**" {
+		t.Fatalf("learned %+v, status %q", backend.learned, a.status)
+	}
+
+	a.Update(ctrlL)
+	a.Update(press("enter"))
+	a.Update(press("down"))
+	a.Update(press("down"))
+	save()
+	if len(backend.learned) != 3 || backend.learned[2].Paths != nil || backend.learned[2].Text != "Why q?" || a.status != "Saved as L-1a2b3c4d for the whole repository" {
+		t.Fatalf("learned %+v, status %q", backend.learned, a.status)
+	}
+
+	a.Update(ctrlL)
+	a.Update(press("esc"))
+	if a.chat.learn != nil || a.current != screenChat || len(backend.learned) != 3 {
+		t.Fatalf("esc: screen %d, learned %+v", a.current, backend.learned)
+	}
+
+	backend.learnErr = errors.New("the secret scanner is not installed")
+	a.Update(ctrlL)
+	a.Update(press("enter"))
+	save()
+	if a.chat.learn == nil || !a.chat.learn.scoping {
+		t.Fatal("a learning that was not saved closed its form")
+	}
+	wantAll(t, view(a), "not saved: the secret scanner is not installed")
 }

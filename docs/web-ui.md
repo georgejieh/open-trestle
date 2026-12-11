@@ -78,7 +78,10 @@ setup may be missing.
   without the live network checks.
 - **Settings:** the findings you ignore in this repository, newest first, each
   with where a review last reported it, when you ignored it, at what severity,
-  your reason and Reopen.
+  your reason and Reopen. Below them, the repository's
+  [learnings](learnings.md), each with its ID, whether it is on, where it
+  applies and its text. A switch turns one on or off, and Remove deletes one
+  after you confirm. `yu learn edit` changes the text.
 - **Setup:** the setup rows, and the [setup](#setup) itself.
 
 In a narrow window the places move to a tab bar at the bottom, and a
@@ -204,6 +207,13 @@ back to the box. An answer that could not be kept in the review history is shown
 and marked as not kept while `yu ui` runs. One message is answered at a time;
 while one is, the sidebar shows it and opens its discussion. The answer keeps
 coming when you leave the screen or reload the page.
+
+Each of your messages has **Save as learning**; the checker's answers do not.
+It opens a form with the message to edit and a choice of where the
+[learning](learnings.md#save-one-from-a-discussion) applies: this file (the
+default), a path pattern you type, or the whole repository. **Save** keeps it
+and shows its ID and where it applies; **Cancel** closes the form. When it
+cannot be saved, the form stays open and says why.
 
 ## How it is protected
 

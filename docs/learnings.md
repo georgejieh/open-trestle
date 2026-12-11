@@ -34,6 +34,35 @@ secret in the text with `*` before it is kept. Any command that stores text
 needs the scanner, and stops without it; `yu doctor` shows how to install it.
 An `edit` that changes only the globs does not need it.
 
+## Save one from a discussion
+
+When you explain something about a finding in its
+[discussion](commands.md#yu-discuss), you can keep your own message as a
+learning. Only text you wrote is saved, never the checker's answer. The saved
+learning records the review and the finding it came from, and follows the
+same rules as `yu learn add`: the 500-byte and 200-learning limits, the secret
+scanner, and the refusal without it.
+
+- **Command line:** add `--learn` to `yu discuss`. Once the checker has
+  answered, your message is saved for the finding's file. Give
+  `--learn-paths GLOB`, once per glob, to choose other files instead. The
+  output names the new learning, where it applies and `yu learn edit ID` to
+  change it. If the learning cannot be saved, the answer still prints, one
+  line says why and what to do next, and the exit code is the discussion's.
+- **Terminal app:** in a discussion, `ctrl+l` opens your last message for
+  editing. Enter moves on to where it applies: this file (the default), a
+  path pattern you type, or the whole repository. Enter saves and Esc
+  cancels. The footer shows the saved ID and where it applies, or why it was
+  not saved.
+- **Web UI:** each of your messages in a discussion has **Save as learning**.
+  It opens a form with the message to edit and the same three choices of
+  where it applies. Settings lists every learning with its ID, whether it is
+  on, where it applies and its text. There you can turn a learning on or off
+  or remove it; `yu learn edit` changes its text.
+
+A learning for a file matches that path only; characters such as `*` or `[`
+in the file name are matched as they are.
+
 ## Move learnings between machines
 
 ```text

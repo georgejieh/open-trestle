@@ -798,6 +798,27 @@ func TestARecheckIsSentOnce(t *testing.T) {
 	}
 }
 
+// A recheck sends no learnings: the review's own finder request carries the
+// kept learning, and the recheck of the changed carried finding does not.
+func TestARecheckSendsNoLearnings(t *testing.T) {
+	f := sinceLastCheckout(t)
+	fakeBriefMasker(t)
+	addLearning(t, f.checkout, "Prefer early returns.")
+	commitFiles(t, f.checkout, map[string]string{"a.go": changedLine})
+	f.transport.generation, f.transport.verificationOutcomes = "empty", []string{"verified"}
+	sent := len(f.transport.requests)
+	code, stdout, stderr := runReviewCommand(t, f.checkout)
+	if code != 4 || !strings.Contains(stdout, "recheck: Rechecked 1 earlier finding whose lines changed: 1 still open") || !slices.Equal(f.transport.requests[sent:], []string{"candidate_generation:gemma4:31b", "candidate_verification:qwen3.5:397b", "candidate_verification:qwen3.5:397b"}) {
+		t.Fatalf("exit=%d requests=%v\nstdout:\n%s\nstderr:\n%s", code, f.transport.requests[sent:], stdout, stderr)
+	}
+	if generation := f.transport.payloads[sent]; !strings.Contains(generation, `"learnings":{"authority":"reviewer_stated_unverified"`) {
+		t.Fatalf("the finder's request lacks the learning:\n%s", generation)
+	}
+	if recheck := f.transport.payloads[sent+2]; strings.Contains(recheck, `"learnings"`) || strings.Contains(recheck, "Prefer early returns.") {
+		t.Fatalf("the recheck carries the learning:\n%s", recheck)
+	}
+}
+
 // Reviews of other kinds leave the branch's record as it was.
 func TestOtherReviewsLeaveTheBranchRecord(t *testing.T) {
 	f := sinceLastCheckout(t)
