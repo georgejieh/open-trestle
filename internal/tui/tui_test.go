@@ -13,6 +13,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/georgejieh/da-yu/diagnostics"
+	"github.com/georgejieh/da-yu/internal/learning"
 	"github.com/georgejieh/da-yu/internal/reviewapp"
 )
 
@@ -33,6 +34,16 @@ type fakeBackend struct {
 	briefErr error
 	ignores  []reviewapp.IgnoreRequest
 	reopened []string
+	learned  []reviewapp.LearningRequest
+	learnErr error
+}
+
+func (f *fakeBackend) SaveLearning(_ context.Context, request reviewapp.LearningRequest) (learning.Learning, error) {
+	f.learned = append(f.learned, request)
+	if f.learnErr != nil {
+		return learning.Learning{}, f.learnErr
+	}
+	return learning.Learning{ID: "L-1a2b3c4d", Text: request.Text, Paths: request.Paths, Enabled: true}, nil
 }
 
 func (f *fakeBackend) Ignore(_ context.Context, request reviewapp.IgnoreRequest) error {

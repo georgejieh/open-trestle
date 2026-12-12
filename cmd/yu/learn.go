@@ -8,12 +8,14 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/georgejieh/da-yu/internal/evidence"
 	"github.com/georgejieh/da-yu/internal/fileauthority"
 	"github.com/georgejieh/da-yu/internal/learning"
+	"github.com/georgejieh/da-yu/internal/reviewapp"
 )
 
 // `yu learn` keeps the learnings of the repository: notes on how you want it
@@ -22,6 +24,9 @@ import (
 // and each text is masked by the secret scanner before it is kept.
 
 const learningsFileName = "learnings.json"
+
+// learningMaskedLine says that the secret scanner masked a secret in a text.
+const learningMaskedLine = "The secret scanner found a secret in the text; it is kept masked with *."
 
 // learnTerminal reports whether stdin is a terminal a person answers at.
 // Tests replace it.
@@ -80,6 +85,16 @@ func runLearn(ctx context.Context, args []string, stdin io.Reader, stdout, stder
 		return 0
 	case "import":
 		return importLearnings(ctx, folder, parsed, stdin, stdout, stderr)
+	case "add":
+		added, masked, err := saveLearning(ctx, folder, parsed.text, parsed.paths, nil, stderr)
+		if err != nil {
+			return learnFailed(stderr, "", err)
+		}
+		if masked {
+			fmt.Fprintln(stdout, learningMaskedLine)
+		}
+		fmt.Fprintf(stdout, "Added %s. Later reviews give it to the finder for %s.\n", added.ID, learningScope(added.Paths))
+		return 0
 	}
 	var masked string
 	if parsed.textSet {
@@ -87,36 +102,23 @@ func runLearn(ctx context.Context, args []string, stdin io.Reader, stdout, stder
 			return learnFailed(stderr, parsed.id, err)
 		}
 	}
-	var added learning.Learning
 	err = changeLearnings(ctx, folder, func(learnings []learning.Learning) ([]learning.Learning, error) {
-		if parsed.command == "add" {
-			value, err := learning.New(masked, parsed.paths, spendingNow())
-			if err != nil {
-				return nil, err
-			}
-			added = value
-			return learning.Add(learnings, value)
+		if parsed.command != "edit" {
+			return changeLearning(learnings, parsed.id, parsed.command)
 		}
 		index := learning.Find(learnings, parsed.id)
 		if index < 0 {
 			return nil, learning.ErrUnknown
 		}
-		switch parsed.command {
-		case "remove":
-			return append(learnings[:index], learnings[index+1:]...), nil
-		case "enable", "disable":
-			learnings[index].Enabled = parsed.command == "enable"
-		case "edit":
-			if parsed.textSet {
-				text, err := learning.Text(masked)
-				if err != nil {
-					return nil, err
-				}
-				learnings[index].Text = text
+		if parsed.textSet {
+			text, err := learning.Text(masked)
+			if err != nil {
+				return nil, err
 			}
-			if parsed.paths != nil {
-				learnings[index].Paths = parsed.paths
-			}
+			learnings[index].Text = text
+		}
+		if parsed.paths != nil {
+			learnings[index].Paths = parsed.paths
 		}
 		return learnings, nil
 	})
@@ -124,11 +126,9 @@ func runLearn(ctx context.Context, args []string, stdin io.Reader, stdout, stder
 		return learnFailed(stderr, parsed.id, err)
 	}
 	if parsed.textSet && masked != parsed.text {
-		fmt.Fprintln(stdout, "The secret scanner found a secret in the text; it is kept masked with *.")
+		fmt.Fprintln(stdout, learningMaskedLine)
 	}
 	switch parsed.command {
-	case "add":
-		fmt.Fprintf(stdout, "Added %s. Later reviews give it to the finder for %s.\n", added.ID, learningScope(added.Paths))
 	case "edit":
 		fmt.Fprintf(stdout, "Changed %s.\n", parsed.id)
 	case "enable":
@@ -311,6 +311,136 @@ func changeLearnings(ctx context.Context, folder string, change func([]learning.
 		return err
 	}
 	return fileauthority.ReplaceProtectedFile(context.WithoutCancel(ctx), path, encoded, learning.MaxBytes, nil)
+}
+
+// saveLearning masks text with the secret scanner and keeps it in folder as a
+// new learning for paths, or for every file without them, from the finding
+// that from names, if any. yu learn add, yu discuss --learn, the terminal app
+// and the web UI keep a learning through it. masked reports that the scanner
+// masked a secret in the text.
+func saveLearning(ctx context.Context, folder, text string, paths []string, from *learning.From, stderr io.Writer) (saved learning.Learning, masked bool, err error) {
+	if _, err := learning.Text(text); err != nil {
+		return learning.Learning{}, false, err
+	}
+	if err := learning.Paths(paths); err != nil {
+		return learning.Learning{}, false, err
+	}
+	kept, err := maskLearningText(ctx, text, stderr)
+	if err != nil {
+		return learning.Learning{}, false, err
+	}
+	err = changeLearnings(ctx, folder, func(learnings []learning.Learning) ([]learning.Learning, error) {
+		value, err := learning.New(kept, paths, spendingNow())
+		if err != nil {
+			return nil, err
+		}
+		value.From = from
+		if err := value.Validate(); err != nil {
+			return nil, err
+		}
+		saved = value
+		return learning.Add(learnings, value)
+	})
+	if err != nil {
+		return learning.Learning{}, false, err
+	}
+	return saved, kept != text, nil
+}
+
+// changeLearning enables, disables or removes the learning id.
+func changeLearning(learnings []learning.Learning, id, command string) ([]learning.Learning, error) {
+	index := learning.Find(learnings, id)
+	if index < 0 {
+		return nil, learning.ErrUnknown
+	}
+	switch command {
+	case "remove":
+		return slices.Delete(learnings, index, index+1), nil
+	case "enable", "disable":
+		learnings[index].Enabled = command == "enable"
+		return learnings, nil
+	}
+	return nil, fmt.Errorf("%q is not enable, disable or remove", command)
+}
+
+// findingFrom names the saved review recordID and the key of its finding, or
+// is nil for a finding without a key.
+func findingFrom(recordID string, finding reviewapp.Finding) *learning.From {
+	if !reviewapp.ValidFindingKey(finding.Key) {
+		return nil
+	}
+	return &learning.From{Record: recordID, Key: finding.Key}
+}
+
+// learningError words why the terminal app or the web UI could not keep a
+// learning, with the next step, and wraps err.
+func learningError(err error) error {
+	switch {
+	case errors.Is(err, errScannerMissing):
+		return fmt.Errorf("%w, so the text cannot be checked for secrets before it is kept; yu doctor shows how to install it", err)
+	case errors.Is(err, learning.ErrFull):
+		return fmt.Errorf("%w, the most a repository keeps; remove one first", err)
+	}
+	return err
+}
+
+// serviceLearningsFolder is the review state folder that keeps the
+// learnings of the repository at checkout.
+func serviceLearningsFolder(ctx context.Context, checkout string) (string, error) {
+	if checkout == "" {
+		return "", errors.New("this folder is not inside a Git checkout")
+	}
+	folder, problem := findingsFolder(ctx, checkout)
+	if problem != nil {
+		return "", errors.New(problem.text)
+	}
+	return folder, nil
+}
+
+// serviceSaveLearning keeps the text of the request as a learning for the
+// terminal app and the web UI, as yu discuss --learn does, from the finding
+// of the saved review it names.
+func serviceSaveLearning(ctx context.Context, checkout string, request reviewapp.LearningRequest) (learning.Learning, error) {
+	folder, err := serviceLearningsFolder(ctx, checkout)
+	if err != nil {
+		return learning.Learning{}, err
+	}
+	record, ok := findReviewRecord(discoverSetupDirectory(ctx, checkout), request.RecordID)
+	if !ok {
+		return learning.Learning{}, fmt.Errorf("no saved review %q is in this repository's review history", request.RecordID)
+	}
+	index := slices.IndexFunc(record.Review.Findings, func(finding reviewapp.Finding) bool { return finding.Identity == request.Finding })
+	if index < 0 {
+		return learning.Learning{}, fmt.Errorf("review %s has no finding %q", record.ID, request.Finding)
+	}
+	saved, _, err := saveLearning(ctx, folder, request.Text, request.Paths, findingFrom(record.ID, record.Review.Findings[index]), io.Discard)
+	return saved, learningError(err)
+}
+
+// serviceLearnings are the learnings of the repository, for the web UI.
+func serviceLearnings(ctx context.Context, checkout string) ([]learning.Learning, error) {
+	folder, err := serviceLearningsFolder(ctx, checkout)
+	if err != nil {
+		return nil, err
+	}
+	path := filepath.Join(folder, learningsFileName)
+	learnings, err := readLearnings(path)
+	if err != nil {
+		return nil, fmt.Errorf("%s cannot be read (%v); reviews run without learnings until you fix or delete it", initDisplayPath(path), err)
+	}
+	return learnings, nil
+}
+
+// serviceChangeLearning enables, disables or removes the learning id for the
+// web UI, as yu learn does.
+func serviceChangeLearning(ctx context.Context, checkout, id, command string) error {
+	folder, err := serviceLearningsFolder(ctx, checkout)
+	if err != nil {
+		return err
+	}
+	return changeLearnings(ctx, folder, func(learnings []learning.Learning) ([]learning.Learning, error) {
+		return changeLearning(learnings, id, command)
+	})
 }
 
 // listLearnings prints the learnings, each with its state, its paths and its

@@ -330,6 +330,24 @@ const ignores = [
   },
 ];
 
+// learnings are two learnings of the repository, one of them off.
+const learnings = [
+  {
+    id: "L-1a2b3c4d",
+    text: "Totals add the last page in Close, so do not report it missing.",
+    paths: ["ledger/totals.go"],
+    created_at: "2026-11-28T10:30:00Z",
+    enabled: true,
+  },
+  {
+    id: "L-9f8e7d6c",
+    text: "Fixtures under testdata are never deployed.",
+    paths: null,
+    created_at: "2026-11-20T08:10:00Z",
+    enabled: false,
+  },
+];
+
 const scenarios = {
   standard: { home: home(history) },
   ignored: {
@@ -337,6 +355,7 @@ const scenarios = {
       ...home([{ ...history[0], review: keyedReview }, ...history.slice(1)]),
       ignores,
     },
+    learnings,
   },
   first: { home: home([]) },
   "no-spending": {
@@ -633,6 +652,9 @@ createServer((request, response) => {
   }
   if (path === "/api/setup" || path.startsWith("/api/setup/")) {
     return json(response, 200, { setup: scenario.setup ?? null });
+  }
+  if (path === "/api/learnings") {
+    return json(response, 200, { learnings: scenario.learnings ?? [] });
   }
   if (path === "/api/discussions" && request.method === "GET") {
     return json(response, 200, { turns: scenario.turns ?? [] });

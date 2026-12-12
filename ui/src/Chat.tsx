@@ -1,5 +1,12 @@
-import { useEffect, useId, useRef } from "react";
-import { duration, modifierName, sentence } from "./format";
+import { useEffect, useId, useRef, useState } from "react";
+import { errorText, maxLearningBytes } from "./api";
+import {
+  duration,
+  fileGlob,
+  learningScope,
+  modifierName,
+  sentence,
+} from "./format";
 import {
   AlertIcon,
   ArrowLeftIcon,
@@ -17,7 +24,14 @@ import {
   type ChatTurn,
   type Talk,
 } from "./turns";
-import type { DiscussionTurn, Finding, Home, Turn } from "./types";
+import type {
+  DiscussionTurn,
+  Finding,
+  Home,
+  Learning,
+  LearningRequest,
+  Turn,
+} from "./types";
 
 interface Props {
   recordId: string;
@@ -29,6 +43,7 @@ interface Props {
   open: boolean;
   onBack: () => void;
   onOpenTurn: (turn: Turn) => void;
+  onSaveLearning: (request: LearningRequest) => Promise<Learning>;
 }
 
 const verdicts = {
@@ -63,6 +78,172 @@ function Asked({ message, recheck }: { message: string; recheck: boolean }) {
       <p className="caption">{recheck ? "You · re-check" : "You"}</p>
       <p className="chat-message prewrap">{message}</p>
     </div>
+  );
+}
+
+type Scope = "file" | "pattern" | "repository";
+
+// SaveLearning keeps a message you sent, as you edit it, as a learning for
+// the finding's file, a path pattern or the whole repository.
+function SaveLearning({
+  message,
+  path,
+  onSave,
+}: {
+  message: string;
+  path: string;
+  onSave: (text: string, paths: string[]) => Promise<Learning>;
+}) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [scope, setScope] = useState<Scope>("file");
+  const [pattern, setPattern] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState("");
+  const bytes = new TextEncoder().encode(text.trim()).length;
+  const ready =
+    text.trim() !== "" &&
+    bytes <= maxLearningBytes &&
+    (scope !== "pattern" || pattern.trim() !== "");
+  const save = async () => {
+    setBusy(true);
+    setError("");
+    const paths = {
+      file: [fileGlob(path)],
+      pattern: [pattern.trim()],
+      repository: [],
+    }[scope];
+    try {
+      const learning = await onSave(text, paths);
+      setSaved(
+        `Saved as ${learning.id} for ${learningScope(learning.paths)}. yu learn edit ${learning.id} changes it.`,
+      );
+      setOpen(false);
+    } catch (failure) {
+      setError(errorText(failure));
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!open) {
+    return (
+      <div className="pills">
+        <button
+          type="button"
+          className="link-button"
+          onClick={() => {
+            setText(message);
+            setScope("file");
+            setPattern("");
+            setError("");
+            setSaved("");
+            setOpen(true);
+          }}
+        >
+          Save as learning
+        </button>
+        {saved !== "" && (
+          <span className="caption" role="status">
+            {saved}
+          </span>
+        )}
+      </div>
+    );
+  }
+  const scopes: { value: Scope; name: string; detail: string }[] = [
+    { value: "file", name: "This file", detail: path },
+    {
+      value: "pattern",
+      name: "A path pattern",
+      detail: "Such as internal/** or *.go",
+    },
+    { value: "repository", name: "The whole repository", detail: "" },
+  ];
+  return (
+    <form
+      className="detail-section"
+      aria-label="Save as learning"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (ready && !busy) {
+          void save();
+        }
+      }}
+    >
+      <label htmlFor={`${id}-text`} className="label">
+        Learning
+      </label>
+      <textarea
+        id={`${id}-text`}
+        className="note"
+        rows={3}
+        value={text}
+        aria-describedby={`${id}-help`}
+        aria-invalid={bytes > maxLearningBytes || undefined}
+        onChange={(event) => setText(event.target.value)}
+      />
+      <p id={`${id}-help`} className="caption muted">
+        {bytes} of {maxLearningBytes} bytes. A secret in it is masked before it
+        is kept. Later reviews give it to the finder, never to the checker.
+      </p>
+      <fieldset className="kind-group">
+        <legend className="label">Where it applies</legend>
+        <div className="options">
+          {scopes.map((row) => (
+            <label key={row.value} className="option">
+              <input
+                type="radio"
+                name={`${id}-scope`}
+                checked={scope === row.value}
+                onChange={() => setScope(row.value)}
+              />
+              <span className="option-text">
+                <span className="strong">{row.name}</span>
+                {row.detail !== "" && (
+                  <span className="caption">{row.detail}</span>
+                )}
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      {scope === "pattern" && (
+        <div className="field">
+          <label htmlFor={`${id}-pattern`} className="label">
+            Path pattern
+          </label>
+          <input
+            id={`${id}-pattern`}
+            className="input"
+            type="text"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="internal/**"
+            value={pattern}
+            onChange={(event) => setPattern(event.target.value)}
+          />
+        </div>
+      )}
+      <div className="pills">
+        <button type="submit" className="button" disabled={busy || !ready}>
+          Save
+        </button>
+        <button
+          type="button"
+          className="link-button"
+          onClick={() => setOpen(false)}
+        >
+          Cancel
+        </button>
+      </div>
+      {error !== "" && (
+        <p className="caption tone-high" role="alert">
+          {sentence(error)}
+        </p>
+      )}
+    </form>
   );
 }
 
@@ -119,6 +300,7 @@ export function Chat({
   open,
   onBack,
   onOpenTurn,
+  onSaveLearning,
 }: Props) {
   const titleId = useId();
   const messageId = useId();
@@ -218,6 +400,20 @@ export function Chat({
         {chat.turns.map((turn, index) => (
           <div className="chat-turn" key={`${turn.at}-${index}`}>
             <Asked message={turn.message} recheck={turn.recheck ?? false} />
+            {recordId !== "" && (
+              <SaveLearning
+                message={turn.message}
+                path={finding.path}
+                onSave={(text, paths) =>
+                  onSaveLearning({
+                    record_id: recordId,
+                    finding: finding.identity,
+                    text,
+                    paths,
+                  })
+                }
+              />
+            )}
             <Answered turn={turn} />
           </div>
         ))}

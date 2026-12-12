@@ -21,4 +21,4 @@
   Sending gives the checker's provider your message, the earlier ones, the
   finding, its code and related source of this review, after the secret scan.
   Runs on: OpenRouter, zero data retention required on every request.
- enter send  ctrl+r re-check  ctrl+j new line  pgup scroll  esc back
+ enter send  ctrl+r re-check  ctrl+j new line  ctrl+l learning  esc back

@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/georgejieh/da-yu/internal/learning"
 	"github.com/georgejieh/da-yu/internal/reviewapp"
 	"github.com/georgejieh/da-yu/spending"
 )
@@ -259,6 +260,18 @@ func (b terminalBackend) Ignore(ctx context.Context, request reviewapp.IgnoreReq
 
 func (b terminalBackend) Reopen(ctx context.Context, key string) error {
 	return serviceReopen(ctx, b.checkout, key)
+}
+
+func (b terminalBackend) SaveLearning(ctx context.Context, request reviewapp.LearningRequest) (learning.Learning, error) {
+	return serviceSaveLearning(ctx, b.checkout, request)
+}
+
+func (b terminalBackend) Learnings(ctx context.Context) ([]learning.Learning, error) {
+	return serviceLearnings(ctx, b.checkout)
+}
+
+func (b terminalBackend) ChangeLearning(ctx context.Context, id, command string) error {
+	return serviceChangeLearning(ctx, b.checkout, id, command)
 }
 
 func (b terminalBackend) Doctor(ctx context.Context) []reviewapp.Section {

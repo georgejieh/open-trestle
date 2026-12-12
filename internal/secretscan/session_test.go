@@ -230,7 +230,7 @@ func respondSessionTestRequest(request Request, atClose *sessionHelperClose) int
 		case "session:wrong-id":
 			response.RequestID = strings.Repeat("0", 64)
 		case "session:native-profile":
-			response.BuildProfile = "public_detect_run_re2_purego_go1.26.11_linux_amd64_v1"
+			response.BuildProfile = "public_detect_run_re2_purego_go1.27.5_linux_amd64_v1"
 		case "session:unknown-rule":
 			match := Match{SourceOrdinal: 0, RuleID: "not-a-pinned-rule", StartByte: 0, EndByteExclusive: 1}
 			match.OccurrenceID = OccurrenceID(match)

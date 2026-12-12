@@ -10,7 +10,7 @@ import (
 	"github.com/georgejieh/da-yu/internal/secretscan"
 )
 
-const nativeWorkerBuildProfile = "public_detect_run_re2_purego_go1.26.11_linux_amd64_v1"
+const nativeWorkerBuildProfile = "public_detect_run_re2_purego_go1.27.5_linux_amd64_v1"
 
 func TestLiveScanProjectionRequiresTheHelperProfileAndDigest(t *testing.T) {
 	expected := ScannerBinaryDigests{HelperSHA256: strings.Repeat("a", 64)}

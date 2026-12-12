@@ -18,7 +18,7 @@ GUEST = package_secret_scanner.GUEST_DIRECTORY
 PATCHED_PATH = "workers/secret-scanner/third_party/example"
 PATCH_FILE = "workers/secret-scanner/third_party/example-v1.0.0.patch"
 HELPER_INFO = (
-    "helper: go1.26.11\n"
+    "helper: go1.27.5\n"
     f"\tpath\t{package_secret_scanner.HELPER_PACKAGE}\n"
     f"\tmod\t{package_secret_scanner.SCANNER_MODULE}\t(devel)\t\n"
     "\tdep\texample.org/runtime\tv1.2.3\th1:runtime\n"
@@ -201,7 +201,7 @@ class BuildInfoTest(unittest.TestCase):
         package_secret_scanner.verify_build_settings(HELPER_INFO, package_secret_scanner.HELPER_PACKAGE, ("linux", "amd64"))
         package_secret_scanner.verify_build_settings(GUEST_INFO, package_secret_scanner.GUEST_PACKAGE, ("wasip1", "wasm"))
         with self.assertRaisesRegex(ValueError, "scan helper Go toolchain metadata mismatch"):
-            package_secret_scanner.verify_go_toolchain(HELPER_INFO.replace("go1.26.11", "go1.26.10"), "scan helper")
+            package_secret_scanner.verify_go_toolchain(HELPER_INFO.replace("go1.27.5", "go1.27.4"), "scan helper")
         for changed in (
             HELPER_INFO.replace("CGO_ENABLED=0", "CGO_ENABLED=1"),
             HELPER_INFO.replace("-trimpath=true", "-trimpath=false"),
@@ -251,7 +251,7 @@ class _FakeGo:
         name = Path(arguments[-1]).name
         if name.startswith(package_secret_scanner.HELPER_NAME):
             return HELPER_INFO.replace("GOARCH=amd64\n\tbuild\tGOOS=linux", self.helper_target)
-        version = "go1.26.10" if name == self.wrong_toolchain else "go1.26.11"
+        version = "go1.27.4" if name == self.wrong_toolchain else "go1.27.5"
         return f"{name}: {version}\n"
 
     helper_target = "GOARCH=amd64\n\tbuild\tGOOS=linux"
@@ -291,7 +291,7 @@ class ReleasePackageTest(unittest.TestCase):
             changed = changed_source and len(source_calls) > 1
             return {**self.binding, "verified_source": "changed" if changed else "stable"}
 
-        go_mod = b"module example.org/test\n\ngo 1.25.0\ntoolchain go1.26.11\n"
+        go_mod = b"module example.org/test\n\ngo 1.25.0\ntoolchain go1.27.5\n"
         _write(root, "go.mod", go_mod.replace(b"go 1.25.0", b"go 1.26.7"))
         for relative in (f"{SCANNER}/go.mod", f"{GUEST}/go.mod"):
             _write(root, relative, go_mod)
@@ -362,7 +362,7 @@ class DevelopmentBuildTest(unittest.TestCase):
     def test_development_build_pins_the_helper_for_another_target(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            go_mod = b"module example.org/test\n\ngo 1.25.0\ntoolchain go1.26.11\n"
+            go_mod = b"module example.org/test\n\ngo 1.25.0\ntoolchain go1.27.5\n"
             _write(root, "go.mod", go_mod.replace(b"go 1.25.0", b"go 1.26.7"))
             for relative in (f"{SCANNER}/go.mod", f"{GUEST}/go.mod"):
                 _write(root, relative, go_mod)
@@ -404,7 +404,7 @@ class DevelopmentBuildTest(unittest.TestCase):
         binding = {"source_revision": "a" * 40, "source_tree": "b" * 40}
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            go_mod = b"module example.org/test\n\ngo 1.25.0\ntoolchain go1.26.11\n"
+            go_mod = b"module example.org/test\n\ngo 1.25.0\ntoolchain go1.27.5\n"
             _write(root, "go.mod", go_mod.replace(b"go 1.25.0", b"go 1.26.7"))
             for relative in (f"{SCANNER}/go.mod", f"{GUEST}/go.mod"):
                 _write(root, relative, go_mod)
@@ -428,7 +428,7 @@ class DevelopmentBuildTest(unittest.TestCase):
     def test_development_build_rejects_a_helper_for_another_target(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            go_mod = b"module example.org/test\n\ngo 1.25.0\ntoolchain go1.26.11\n"
+            go_mod = b"module example.org/test\n\ngo 1.25.0\ntoolchain go1.27.5\n"
             _write(root, "go.mod", go_mod.replace(b"go 1.25.0", b"go 1.26.7"))
             for relative in (f"{SCANNER}/go.mod", f"{GUEST}/go.mod"):
                 _write(root, relative, go_mod)
@@ -563,7 +563,7 @@ class ReleaseEvidenceTest(unittest.TestCase):
         document = json.loads(evidence)
         sbom = json.loads(spdx)
 
-        self.assertEqual(document["build_profile"], "public_detect_run_re2_host_go1.26.11_wasip1_wasm_v1")
+        self.assertEqual(document["build_profile"], "public_detect_run_re2_host_go1.27.5_wasip1_wasm_v1")
         self.assertEqual(document["helper"]["sha256"], helper)
         self.assertEqual(document["helper"]["path"], "libexec/da-yu/da-yu-scan-helper")
         self.assertEqual((document["helper"]["goos"], document["helper"]["goarch"]), ("linux", "amd64"))
@@ -571,7 +571,7 @@ class ReleaseEvidenceTest(unittest.TestCase):
         self.assertEqual(document["guest"]["sha256"], guest)
         self.assertEqual((document["guest"]["goos"], document["guest"]["goarch"]), ("wasip1", "wasm"))
         self.assertEqual(document["root_client"], {
-            "go_toolchain": "go1.26.11", "helper_sha256": helper,
+            "go_toolchain": "go1.27.5", "helper_sha256": helper,
             "helper_pin": "github.com/georgejieh/da-yu/internal/secretscan.expectedHelperSHA256",
         })
         self.assertEqual(document["modules"], modules)
@@ -617,7 +617,7 @@ class ReleaseContractTest(unittest.TestCase):
     def test_root_go_dependency_and_legal_closure_is_pinned(self):
         go_mod = (REPOSITORY / "go.mod").read_text()
         self.assertIn("\ngo 1.26.7\n", go_mod)
-        self.assertIn("\ntoolchain go1.26.11\n", go_mod)
+        self.assertIn("\ntoolchain go1.27.5\n", go_mod)
         for dependency in (
             "github.com/tetratelabs/wazero v1.12.0",
             "golang.org/x/sys v0.47.0",
@@ -675,13 +675,13 @@ class ReleaseContractTest(unittest.TestCase):
         self.assertIn("go-version-file: go.mod", workflow)
         self.assertIn("go-version-file: workers/secret-scanner/go.mod", workflow)
         for command in (
-            "GOWORK=off GOTOOLCHAIN=go1.26.11 go mod verify",
-            "GOWORK=off GOTOOLCHAIN=go1.26.11 go test -p=1 -timeout=30m ./...",
-            "GOWORK=off GOTOOLCHAIN=go1.26.11 go test -race -p=1 -timeout=30m ./...",
-            "GOWORK=off GOTOOLCHAIN=go1.26.11 go vet ./...",
-            "GOWORK=off GOTOOLCHAIN=go1.26.11 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test -run='^$' -exec=true ./...",
-            "GOWORK=off GOTOOLCHAIN=go1.26.11 CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go test -run='^$' -exec=true ./...",
-            "GOWORK=off GOTOOLCHAIN=go1.26.11 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go test -run='^$' -exec=true ./...",
+            "GOWORK=off GOTOOLCHAIN=go1.27.5 go mod verify",
+            "GOWORK=off GOTOOLCHAIN=go1.27.5 go test -p=1 -timeout=30m ./...",
+            "GOWORK=off GOTOOLCHAIN=go1.27.5 go test -race -p=1 -timeout=30m ./...",
+            "GOWORK=off GOTOOLCHAIN=go1.27.5 go vet ./...",
+            "GOWORK=off GOTOOLCHAIN=go1.27.5 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test -run='^$' -exec=true ./...",
+            "GOWORK=off GOTOOLCHAIN=go1.27.5 CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go test -run='^$' -exec=true ./...",
+            "GOWORK=off GOTOOLCHAIN=go1.27.5 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go test -run='^$' -exec=true ./...",
             "python3 tools/package_secret_scanner.py --output .container",
             "python3 tools/package_secret_scanner.py --verify .container",
             "umask 022",
@@ -695,7 +695,7 @@ class ReleaseContractTest(unittest.TestCase):
             "--workdir /scan-cache",
             "--entrypoint /usr/local/libexec/da-yu/da-yu-scan-helper",
             'test ! -s "$RUNNER_TEMP/scanner-stderr"',
-            'doc["build_profile"]=="public_detect_run_re2_host_go1.26.11_wasip1_wasm_v1"',
+            'doc["build_profile"]=="public_detect_run_re2_host_go1.27.5_wasip1_wasm_v1"',
             "-run='^(TestScanHelper|TestRemoteReviewScansThroughTheScanHelper)' ./internal/secretscan/ ./cmd/yu/",
         ):
             with self.subTest(command=command):

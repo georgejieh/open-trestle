@@ -25,6 +25,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/georgejieh/da-yu/internal/learning"
 	"github.com/georgejieh/da-yu/internal/reviewapp"
 )
 
@@ -47,6 +48,15 @@ type Backend interface {
 	// Reopen with reviewapp.ErrNotIgnored for one that is not ignored.
 	Ignore(ctx context.Context, request reviewapp.IgnoreRequest) error
 	Reopen(ctx context.Context, key string) error
+	// SaveLearning keeps the request's text as a learning, as `yu learn add`
+	// does, and returns it. Learnings lists the learnings of the repository,
+	// and ChangeLearning enables, disables or removes one: command is
+	// "enable", "disable" or "remove". They fail with learning.ErrUnknown for
+	// an ID no learning has, learning.ErrFull past learning.MaxLearnings, and
+	// the text and path errors of package learning for what it refuses.
+	SaveLearning(ctx context.Context, request reviewapp.LearningRequest) (learning.Learning, error)
+	Learnings(ctx context.Context) ([]learning.Learning, error)
+	ChangeLearning(ctx context.Context, id, command string) error
 	Doctor(ctx context.Context) []reviewapp.Section
 	// OpenSetup starts a setup session, which ends with ctx.
 	OpenSetup(ctx context.Context) reviewapp.SetupSession
@@ -198,6 +208,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.start(w, r)
 	case r.URL.Path == "/api/findings/ignore" || r.URL.Path == "/api/findings/reopen":
 		s.changeFinding(w, r)
+	case r.URL.Path == "/api/learnings" && r.Method == http.MethodGet:
+		s.listLearnings(w, r)
+	case r.URL.Path == "/api/learnings/add":
+		s.addLearning(w, r)
+	case r.URL.Path == "/api/learnings/enable" || r.URL.Path == "/api/learnings/disable" || r.URL.Path == "/api/learnings/remove":
+		s.changeLearning(w, r)
 	case r.URL.Path == "/api/reviews/current" && r.Method == http.MethodGet:
 		s.mu.Lock()
 		id := s.current
@@ -436,6 +452,81 @@ func (s *Server) changeFinding(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 	default:
 		writeJSON(w, http.StatusOK, map[string]bool{"ignored": ignore})
+	}
+}
+
+// maxLearningRequestBytes bounds a request that adds a learning: a review, a
+// finding, a text of at most learning.MaxTextBytes and at most
+// learning.MaxPaths globs of pathglob.MaxBytes, which JSON escapes can make six
+// times longer.
+const maxLearningRequestBytes = 32 << 10
+
+func (s *Server) listLearnings(w http.ResponseWriter, r *http.Request) {
+	learnings, err := s.backend.Learnings(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string][]learning.Learning{"learnings": learnings})
+}
+
+// addLearning keeps the text you wrote in a finding's discussion as a
+// learning.
+func (s *Server) addLearning(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var request reviewapp.LearningRequest
+	valid := readBody(r, maxLearningRequestBytes, &request) && recordName.MatchString(request.RecordID) && request.Finding != "" && len(request.Finding) <= maxFindingBytes && learning.Paths(request.Paths) == nil
+	if _, err := learning.Text(request.Text); err != nil {
+		valid = false
+	}
+	if !valid {
+		writeError(w, http.StatusBadRequest, "the request needs a saved review, a finding, a text of at most "+strconv.Itoa(learning.MaxTextBytes)+" bytes and at most "+strconv.Itoa(learning.MaxPaths)+" relative path globs")
+		return
+	}
+	saved, err := s.backend.SaveLearning(r.Context(), request)
+	if err != nil {
+		writeLearningError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, saved)
+}
+
+// changeLearning enables, disables or removes the learning the request
+// names.
+func (s *Server) changeLearning(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var request struct {
+		ID string `json:"id"`
+	}
+	if !readBody(r, maxIgnoreRequestBytes, &request) || !learning.ValidID(request.ID) {
+		writeError(w, http.StatusBadRequest, "the request needs a learning id, L- and 8 hex digits")
+		return
+	}
+	command := strings.TrimPrefix(r.URL.Path, "/api/learnings/")
+	if err := s.backend.ChangeLearning(r.Context(), request.ID, command); err != nil {
+		writeLearningError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"id": request.ID})
+}
+
+// writeLearningError answers a change to the learnings that failed.
+func writeLearningError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, learning.ErrUnknown):
+		writeError(w, http.StatusNotFound, err.Error())
+	case errors.Is(err, learning.ErrFull), errors.Is(err, learning.ErrIDUsed):
+		writeError(w, http.StatusConflict, err.Error())
+	case errors.Is(err, learning.ErrTextEmpty), errors.Is(err, learning.ErrTextLong), errors.Is(err, learning.ErrTextNotText), errors.Is(err, learning.ErrPaths):
+		writeError(w, http.StatusBadRequest, err.Error())
+	default:
+		writeError(w, http.StatusInternalServerError, err.Error())
 	}
 }
 

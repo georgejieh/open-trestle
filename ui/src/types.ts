@@ -138,6 +138,24 @@ export interface DiscussionRequest {
   recheck?: boolean;
 }
 
+export interface LearningRequest {
+  record_id: string;
+  finding: string;
+  text: string;
+  paths: string[];
+}
+
+// Learning is a note kept for later reviews; paths empty or null means every
+// file.
+export interface Learning {
+  id: string;
+  text: string;
+  paths: string[] | null;
+  created_at: string;
+  from?: { record: string; key: string };
+  enabled: boolean;
+}
+
 export interface DiscussionTurn {
   at: string;
   message: string;

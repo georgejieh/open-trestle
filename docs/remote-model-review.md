@@ -37,7 +37,7 @@ Da Yu sends source to a remote provider only if every request passes two
 Betterleaks scans in the secret scan helper. A plain `go build` pins no helper,
 so it refuses every review. Use one of the two builds below.
 
-On Linux or Windows (with Go 1.26.11 and Python 3), make a development build
+On Linux or Windows (with Go 1.27.5 and Python 3), make a development build
 and run `DIR/bin/yu` (see [install](install.md#build-from-source) for what
 it writes):
 

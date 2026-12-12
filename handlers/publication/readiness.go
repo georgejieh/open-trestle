@@ -237,6 +237,10 @@ func (h *ReadinessHandler) Execute(ctx context.Context, request controlplane.Tas
 	if at.UnixMilli() <= 0 || at.After(request.Lease().ExpiresAt()) {
 		return failure(controlplane.RunFailureCanceled)
 	}
+	if h.pipeline != nil {
+		// An investigation run's artifacts are read and stamped on its run clock.
+		at = h.pipeline.Now().UTC()
+	}
 	verificationDependency, ok := request.DependencyOutput("verification")
 	if !ok || !verificationDependency.Available() {
 		return failure(controlplane.RunFailureInvalidInput)
@@ -291,6 +295,9 @@ func (h *ReadinessHandler) Execute(ctx context.Context, request controlplane.Tas
 	if h.pipeline != nil {
 		view, err := h.pipeline.ForReadiness(ctx, request)
 		if err != nil {
+			if h.pipeline.BudgetEnded() {
+				return failure(controlplane.RunFailureCanceled)
+			}
 			return failure(readFailure(ctx, err))
 		}
 		if view.PlanIdentity() != request.Plan().Identity() || view.ScopeIdentity() != request.Plan().Scope().Identity() || view.AnalysisArtifactIdentity() != analysisArtifact.Identity() || view.ChangeArtifactIdentity() != changeArtifact.Identity() || view.HeadSnapshotArtifactIdentity() != headSnapshotArtifact.Identity() || view.VerificationArtifact().Identity() != verificationArtifact.Identity() {

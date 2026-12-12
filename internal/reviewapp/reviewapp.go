@@ -416,6 +416,17 @@ type IgnoreRequest struct {
 	Reason string `json:"reason"`
 }
 
+// LearningRequest asks to keep Text, which you wrote or edited in the
+// discussion of the finding with identity Finding of the saved review
+// RecordID, as a learning for the path globs Paths, or for every file without
+// them.
+type LearningRequest struct {
+	RecordID string   `json:"record_id"`
+	Finding  string   `json:"finding"`
+	Text     string   `json:"text"`
+	Paths    []string `json:"paths"`
+}
+
 // Route names a model route a review used, as the setup declared it. Record
 // is the identity of the route's registry record.
 type Route struct {

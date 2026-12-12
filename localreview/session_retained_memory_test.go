@@ -25,7 +25,13 @@ import (
 	"github.com/georgejieh/da-yu/runtimeconfig"
 )
 
-func rmNewClock() *rmClock { return &rmClock{at: time.Now().UTC().Truncate(time.Millisecond)} }
+var rmClockStart = time.Now()
+
+// rmNewClock measures from one start, so a later clock never reads before an
+// earlier one when the wall clock steps back.
+func rmNewClock() *rmClock {
+	return &rmClock{at: rmClockStart.Add(time.Since(rmClockStart)).UTC().Truncate(time.Millisecond)}
+}
 func rmOpted(t *testing.T, f *rmModelFixture, c *rmClock, paths []string) (SessionOptions, rmEnvelopeWire, string) {
 	t.Helper()
 	o := rmOptions(t, f, c)
