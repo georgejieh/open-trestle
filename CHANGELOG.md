@@ -7,8 +7,8 @@ All notable changes to released versions of Da Yu will be documented in this fil
 ### Added
 
 - You can save your own message in a finding's discussion as a learning: `yu discuss --learn`
-  (with `--learn-paths` for other globs), `ctrl+l` in the terminal app's discussion, and
-  **Save as learning** on your messages in the web UI. It applies to the finding's file unless
+  (with `--learn-paths` for other globs), `ctrl+l` in the terminal app's discussion, and the
+  web UI's **Save as learning** on your messages. It applies to the finding's file unless
   you choose a path pattern or the whole repository, records the review and finding it came from,
   and follows the rules of `yu learn add`. The web UI's Settings now list the learnings, turn
   them on or off and remove them. See [learnings](docs/learnings.md#save-one-from-a-discussion).
