@@ -619,7 +619,7 @@ func (s *Session) readResult(ctx context.Context, p runtimecatalog.PreparedRevie
 		}
 	}
 	get := func(id string) (artifact.Artifact, error) {
-		value, err := s.store.Get(ctx, p.Plan().Scope(), id, s.options.Clock.Now())
+		value, err := s.store.Get(ctx, p.Plan().Scope(), id, s.artifactTime())
 		if err != nil || value.Validate() != nil || value.Scope().Identity() != w.Scope || value.Protection() != artifact.ProtectionProcessPrivate || value.Classification() != s.classification {
 			return artifact.Artifact{}, ErrInvalidResult
 		}

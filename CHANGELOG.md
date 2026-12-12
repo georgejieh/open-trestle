@@ -397,6 +397,7 @@ All notable changes to released versions of Da Yu will be documented in this fil
 
 ### Fixed
 
+- An investigation review no longer fails when the system clock is adjusted while it runs.
 - `yu review --uncommitted` and `--staged` no longer miss an edit that keeps a file's size and is
   made in the same second as the last `git add` or commit.
 - An upgrade of the packaged Linux install that stops because someone replaced an installed file
@@ -454,6 +455,11 @@ All notable changes to released versions of Da Yu will be documented in this fil
   state folder that another account can read is refused before anything is written to it. Review of
   a local Git repository and the GitHub source broker still run only on Linux. See
   [platforms](docs/platforms.md#what-works-today).
+
+### Security
+
+- The Go toolchain is 1.27.5, which fixes GO-2026-7049, GO-2026-7051 and GO-2026-7052 in
+  `net/http` and GO-2026-7038 in `encoding/json/v2`.
 
 ## 0.1.0-alpha.1 - 2026-11-26
 

@@ -260,6 +260,18 @@ func (s *Session) finishInvestigationRun(result *Result, resultErr *error) {
 	s.mu.Unlock()
 }
 
+// artifactTime is the reading used to read a run's stored artifacts: the run
+// clock of an active investigation, the session clock otherwise.
+func (s *Session) artifactTime() time.Time {
+	s.mu.Lock()
+	runtime := s.activeInvestigation
+	s.mu.Unlock()
+	if runtime != nil {
+		return runtime.Now()
+	}
+	return s.options.Clock.Now()
+}
+
 func (s *Session) closeInvestigationResources(ctx context.Context) error {
 	if s.investigation == nil {
 		return nil
@@ -347,7 +359,7 @@ func (s *Session) omittedSourcesRead(ctx context.Context, scope audit.ReviewScop
 	}
 	var read []toolSlice
 	for _, identity := range toolResults {
-		value, err := s.store.Get(ctx, scope, identity, s.options.Clock.Now())
+		value, err := s.store.Get(ctx, scope, identity, s.artifactTime())
 		var result struct {
 			Sources []toolSlice `json:"sources"`
 		}
