@@ -2,6 +2,8 @@ import type {
   DiscussionRequest,
   EventsPage,
   Home,
+  Learning,
+  LearningRequest,
   ReviewRequest,
   Section,
   SetupState,
@@ -262,6 +264,30 @@ export async function reopenFinding(key: string): Promise<void> {
   await request<unknown>("/api/findings/reopen", {
     method: "POST",
     body: { key },
+  });
+}
+
+// maxLearningBytes bounds the text of a learning.
+export const maxLearningBytes = 500;
+
+// saveLearning keeps text you wrote in a finding's discussion as a learning.
+export function saveLearning(body: LearningRequest): Promise<Learning> {
+  return request<Learning>("/api/learnings/add", { method: "POST", body });
+}
+
+export async function listLearnings(): Promise<Learning[]> {
+  const answer = await request<{ learnings: Learning[] }>("/api/learnings");
+  return answer.learnings;
+}
+
+// changeLearning turns the learning id on or off, or removes it.
+export async function changeLearning(
+  id: string,
+  change: "enable" | "disable" | "remove",
+): Promise<void> {
+  await request<unknown>(`/api/learnings/${change}`, {
+    method: "POST",
+    body: { id },
   });
 }
 

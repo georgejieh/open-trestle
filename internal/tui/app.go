@@ -155,6 +155,9 @@ func (a *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a, a.briefCopied(msg)
 	case ignoreMsg:
 		return a, a.ignoreEnded(msg)
+	case learnMsg:
+		a.learnSaved(msg)
+		return a, nil
 	case tea.PasteMsg:
 		if a.current == screenStart && a.editing != nil {
 			a.addText(msg.Content)
@@ -162,7 +165,11 @@ func (a *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if a.current == screenFindings && a.findings.ignoring {
 			a.addReason(msg.Content)
 		}
-		if a.current == screenChat && (a.turn == nil || a.turn.chat != a.chat) {
+		switch {
+		case a.current != screenChat || a.turn != nil && a.turn.chat == a.chat:
+		case a.chat.learn != nil:
+			a.addToLearn(msg.Content)
+		default:
 			a.addToMessage(msg.Content)
 		}
 		return a, nil

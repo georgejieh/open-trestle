@@ -196,8 +196,16 @@ and marked as not kept. One message is answered at a time.
 | `Shift-Enter`, `Alt-Enter`, `Ctrl-J` | Start a new line. A terminal that does not tell `Shift-Enter` from `Enter` needs one of the other two. |
 | Arrows, `Home`, `End`, `Backspace`, `Delete`, `Ctrl-W`, `Ctrl-U` | Edit the message; `Ctrl-W` deletes a word and `Ctrl-U` clears the box. Pasting works too. |
 | `PgUp` `PgDn` | Scroll the discussion. |
+| `Ctrl-L` | Save your last message as a [learning](learnings.md#save-one-from-a-discussion). |
 | `Ctrl-C` | Stop the answer. A request already sent is still counted. |
 | `Esc` | Go back to the findings. The checker keeps answering. |
+
+`Ctrl-L` opens your last sent message in the box for editing; the checker's
+answer is never saved. `Enter` moves on to where the learning applies: this
+file (the default), a path pattern you type, or the whole repository; the
+arrows choose. `Enter` then saves it and `Esc` cancels at either step. The
+footer shows the saved ID and where it applies, such as
+`Saved as L-1a2b3c4d for calc/calc.go`, or why it was not saved.
 
 ## Doctor
 

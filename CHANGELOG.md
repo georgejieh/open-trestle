@@ -6,6 +6,12 @@ All notable changes to released versions of Da Yu will be documented in this fil
 
 ### Added
 
+- You can save your own message in a finding's discussion as a learning: `yu discuss --learn`
+  (with `--learn-paths` for other globs), `ctrl+l` in the terminal app's discussion, and the
+  web UI's **Save as learning** on your messages. It applies to the finding's file unless
+  you choose a path pattern or the whole repository, records the review and finding it came from,
+  and follows the rules of `yu learn add`. The web UI's Settings now list the learnings, turn
+  them on or off and remove them. See [learnings](docs/learnings.md#save-one-from-a-discussion).
 - A review of the commits since your last review of a branch now asks the checker once more about
   the carried open findings whose lines those commits changed or deleted, at most 16 in one
   ordinary verification request with its own run ID in `yu usage`. A finding the checker confirms

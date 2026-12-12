@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -164,6 +165,63 @@ func TestLearnRefusesThe201st(t *testing.T) {
 	code, _, stderr := runLearnCommand(t, checkout, "", "add", "one more")
 	if code != 2 || !strings.Contains(stderr, "200 learnings are kept already") || !strings.Contains(stderr, "-> yu learn remove ID") {
 		t.Fatalf("exit=%d\n%s", code, stderr)
+	}
+}
+
+// saveLearning keeps a learning for yu learn add, yu discuss --learn, the
+// terminal app and the web UI alike: it masks a secret, keeps the review and
+// finding the learning came from, and refuses a long text, a text it cannot
+// scan and the 201st learning without changing the store.
+func TestSaveLearningIsTheSameForEverySurface(t *testing.T) {
+	checkout := latestChangeCheckout(t)
+	latestChangeSetup(t, checkout)
+	fakeBriefMasker(t)
+	folder := reviewStateFolderFor(t, checkout)
+	path := filepath.Join(folder, learningsFileName)
+	from := &learning.From{Record: "20261201T100000Z-0123456789ab", Key: "F-0123456789ab"}
+	saved, masked, err := saveLearning(t.Context(), folder, "  Never log "+localModelSecret+".  ", []string{"calc/*.go"}, from, io.Discard)
+	if err != nil || !masked || saved.Text != "Never log "+strings.Repeat("*", len(localModelSecret))+"." || saved.From == nil || *saved.From != *from || len(saved.Paths) != 1 || !saved.Enabled {
+		t.Fatalf("saved %+v, masked %t: %v", saved, masked, err)
+	}
+	learnings, err := readLearnings(path)
+	if err != nil || len(learnings) != 1 || learnings[0].ID != saved.ID || learnings[0].Text != saved.Text || *learnings[0].From != *from {
+		t.Fatalf("the store: %+v %v", learnings, err)
+	}
+	if _, masked, err := saveLearning(t.Context(), folder, "Prefer early returns.", nil, nil, io.Discard); err != nil || masked {
+		t.Fatalf("a learning without a secret or a finding: masked %t: %v", masked, err)
+	}
+	if _, _, err := saveLearning(t.Context(), folder, strings.Repeat("x", learning.MaxTextBytes+1), nil, nil, io.Discard); !errors.Is(err, learning.ErrTextLong) {
+		t.Fatalf("a long text: %v", err)
+	}
+	if _, _, err := saveLearning(t.Context(), folder, "x", nil, &learning.From{Record: "r1", Key: "F-0123456789ab"}, io.Discard); err == nil {
+		t.Fatal("a learning from no saved review was kept")
+	}
+	previous := briefMasker
+	briefMasker = func(io.Writer) brief.Masker { return nil }
+	_, _, err = saveLearning(t.Context(), folder, "Name the caller.", nil, nil, io.Discard)
+	briefMasker = previous
+	if !errors.Is(err, errScannerMissing) {
+		t.Fatalf("without the scanner: %v", err)
+	}
+	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	err = changeLearnings(t.Context(), folder, func(learnings []learning.Learning) ([]learning.Learning, error) {
+		for index := len(learnings); index < learning.MaxLearnings; index++ {
+			value, err := learning.New(fmt.Sprintf("learning %d", index), nil, at)
+			if err != nil {
+				return nil, err
+			}
+			learnings = append(learnings, value)
+		}
+		return learnings, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := saveLearning(t.Context(), folder, "one more", nil, nil, io.Discard); !errors.Is(err, learning.ErrFull) {
+		t.Fatalf("the 201st: %v", err)
+	}
+	if learnings, err := readLearnings(path); err != nil || len(learnings) != learning.MaxLearnings {
+		t.Fatalf("the store holds %d: %v", len(learnings), err)
 	}
 }
 

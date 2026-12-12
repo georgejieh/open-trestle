@@ -9,6 +9,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/georgejieh/da-yu/internal/learning"
+	"github.com/georgejieh/da-yu/internal/pathglob"
 	"github.com/georgejieh/da-yu/internal/reviewapp"
 )
 
@@ -34,6 +36,37 @@ type chat struct {
 	notices       []string
 	// scroll is how many lines the conversation is scrolled up from its end.
 	scroll int
+	// learn is the form that saves your last message as a learning, while it
+	// is open.
+	learn *learnForm
+}
+
+// The places a learning saved from a discussion applies to, in the order the
+// form lists them.
+const (
+	scopeFile = iota
+	scopePattern
+	scopeRepository
+)
+
+// learnRows is how many lines the learning form shows.
+const learnRows = 3
+
+// learnForm saves your last message as a learning: its text is edited first,
+// then scoping is set while where it applies is chosen.
+type learnForm struct {
+	text    textBox
+	scoping bool
+	scope   int
+	pattern textBox
+}
+
+// learnMsg is the end of saving the learning of form, opened in chat.
+type learnMsg struct {
+	chat  *chat
+	form  *learnForm
+	saved learning.Learning
+	err   error
 }
 
 // chatTurn is an answered turn; kept is false when it is not in the review
@@ -143,6 +176,9 @@ func (a *app) chatKey(msg tea.KeyPressMsg) tea.Cmd {
 	if pressed != "ctrl+c" {
 		a.confirmQuit = false
 	}
+	if c.learn != nil && pressed != "ctrl+c" {
+		return a.learnKey(msg)
+	}
 	switch pressed {
 	case "ctrl+c":
 		if a.turn != nil && a.turn.chat == c && !a.turn.stopping {
@@ -168,6 +204,8 @@ func (a *app) chatKey(msg tea.KeyPressMsg) tea.Cmd {
 		return a.sendTurn(false)
 	case "ctrl+r":
 		return a.sendTurn(true)
+	case "ctrl+l":
+		a.openLearn()
 	case "shift+enter", "alt+enter", "ctrl+j":
 		a.addToMessage("\n")
 	default:
@@ -176,6 +214,136 @@ func (a *app) chatKey(msg tea.KeyPressMsg) tea.Cmd {
 		}
 	}
 	return nil
+}
+
+// openLearn opens your last sent message, to edit and save as a learning.
+func (a *app) openLearn() {
+	c := a.chat
+	if len(c.turns) == 0 {
+		a.status = "send a message first; ctrl+l saves your last one as a learning"
+		return
+	}
+	c.learn = &learnForm{text: textBox{limit: learning.MaxTextBytes}, pattern: textBox{limit: pathglob.MaxBytes}}
+	if !c.learn.text.insert(c.turns[len(c.turns)-1].Message) {
+		a.status = fmt.Sprintf("a learning is at most %d bytes, so the message was cut", learning.MaxTextBytes)
+	}
+}
+
+// learnKey handles a key press in the learning form: Enter moves from its
+// text to where it applies, and there saves it; Esc closes it unsaved.
+func (a *app) learnKey(msg tea.KeyPressMsg) tea.Cmd {
+	form := a.chat.learn
+	pressed := msg.String()
+	switch {
+	case pressed == "esc":
+		a.chat.learn = nil
+	case pressed == "enter" && !form.scoping:
+		if strings.TrimSpace(form.text.text) == "" {
+			a.status = "write the learning, or press esc"
+			return nil
+		}
+		form.scoping = true
+	case pressed == "enter":
+		return a.saveLearn()
+	case !form.scoping && (pressed == "shift+enter" || pressed == "alt+enter" || pressed == "ctrl+j"):
+		a.addToLearn("\n")
+	case !form.scoping:
+		if !form.text.key(msg, a.inner()-4) {
+			a.addToLearn(msg.Key().Text)
+		}
+	case pressed == "up":
+		form.scope = max(form.scope-1, scopeFile)
+	case pressed == "down":
+		form.scope = min(form.scope+1, scopeRepository)
+	case form.scope == scopePattern:
+		if !form.pattern.key(msg, a.inner()-4) {
+			a.addToLearn(msg.Key().Text)
+		}
+	}
+	return nil
+}
+
+// addToLearn adds typed or pasted text to the learning's text, or to its path
+// pattern on one line, up to their limits.
+func (a *app) addToLearn(text string) {
+	form := a.chat.learn
+	switch {
+	case !form.scoping:
+		if !form.text.insert(text) {
+			a.status = fmt.Sprintf("a learning is at most %d bytes", learning.MaxTextBytes)
+		}
+	case form.scope == scopePattern:
+		if !form.pattern.insert(oneLine.Replace(text)) {
+			a.status = fmt.Sprintf("a path pattern is at most %d bytes", pathglob.MaxBytes)
+		}
+	}
+}
+
+// saveLearn saves the form's learning; how that went arrives as a learnMsg.
+func (a *app) saveLearn() tea.Cmd {
+	c, form := a.chat, a.chat.learn
+	var paths []string
+	switch form.scope {
+	case scopeFile:
+		paths = []string{learning.FileGlob(c.finding.Path)}
+	case scopePattern:
+		pattern := strings.TrimSpace(form.pattern.text)
+		if pattern == "" {
+			a.status = "type a path pattern, such as internal/**"
+			return nil
+		}
+		paths = []string{pattern}
+	}
+	request := reviewapp.LearningRequest{RecordID: c.key.record, Finding: c.key.finding, Text: form.text.text, Paths: paths}
+	c.learn = nil
+	a.status = "saving the learning"
+	return func() tea.Msg {
+		saved, err := a.backend.SaveLearning(a.ctx, request)
+		return learnMsg{chat: c, form: form, saved: saved, err: err}
+	}
+}
+
+// learnSaved says what the learning was saved as, or why it was not and
+// opens its form again.
+func (a *app) learnSaved(msg learnMsg) {
+	if msg.err != nil {
+		a.status = "not saved: " + msg.err.Error()
+		if msg.chat.learn == nil {
+			msg.chat.learn = msg.form
+		}
+		return
+	}
+	scope := "the whole repository"
+	if len(msg.saved.Paths) > 0 {
+		scope = strings.Join(msg.saved.Paths, ", ")
+	}
+	a.status = "Saved as " + msg.saved.ID + " for " + scope
+}
+
+// learnBox is the title, note and lines of the learning form, width cells
+// wide, and where typing goes in those lines, if anywhere.
+func (a *app) learnBox(c *chat, width int) (title, note string, lines []string, caret *tea.Position) {
+	form := c.learn
+	if !form.scoping {
+		text, row, column := form.text.view(width)
+		top := max(row-learnRows+1, 0)
+		return "Save as a learning: edit the text", fmt.Sprintf("%d of %d bytes", len(form.text.text), form.text.limit), text[top:], &tea.Position{X: column, Y: row - top}
+	}
+	file, label := "This file: ", "A path pattern: "
+	pattern, row, column := form.pattern.view(width - 2 - len(label))
+	value := span{pattern[row], a.theme.text, false}
+	if form.pattern.text == "" && form.scope != scopePattern {
+		value = span{"such as internal/**", a.theme.muted, false}
+	}
+	lines = []string{
+		a.row(form.scope == scopeFile, width, span{file, a.theme.text, false}, span{truncateLeft(c.finding.Path, width-2-len(file)), a.theme.muted, false}),
+		a.row(form.scope == scopePattern, width, span{label, a.theme.text, false}, value),
+		a.row(form.scope == scopeRepository, width, span{"The whole repository", a.theme.text, false}),
+	}
+	if form.scope == scopePattern {
+		caret = &tea.Position{X: 2 + len(label) + column, Y: 1}
+	}
+	return "Save as a learning: where it applies", "", lines, caret
 }
 
 // addToMessage adds typed or pasted text, up to the message's limit.
@@ -268,14 +436,19 @@ func (a *app) chatView() string {
 	about := []string{a.theme.severityLabel(c.finding) + "  " + a.theme.bold(a.theme.text).Render(c.finding.Title), a.muted(place)}
 
 	sent := a.sentLines(inner)
+	title := "Your message"
 	text, row, column := c.message.view(inner - 4)
 	boxRows := min(max(len(text), 2), max(a.rows()/5, 2))
 	top := max(row-boxRows+1, 0)
 	text = text[top:]
 	count := fmt.Sprintf("%d of %d bytes", len(c.message.text), c.message.limit)
+	caret := &tea.Position{X: column, Y: row - top}
 	switch {
 	case waiting:
-		text, count = []string{a.muted("You can write again when the answer is here.")}, ""
+		text, count, caret = []string{a.muted("You can write again when the answer is here.")}, "", nil
+	case c.learn != nil:
+		boxRows = learnRows
+		title, count, text, caret = a.learnBox(c, inner-4)
 	case c.message.text == "":
 		text = []string{a.muted("Ask about this finding, or add context for the checker.")}
 	}
@@ -290,20 +463,25 @@ func (a *app) chatView() string {
 	body := strings.Join([]string{
 		a.box(fmt.Sprintf("Finding %d", c.finding.Rank), "", about, inner, aboutHeight, false),
 		a.box("Discussion with the checker", note, shown, inner, conversation, false),
-		a.box("Your message", count, text, inner, boxHeight, !waiting),
+		a.box(title, count, text, inner, boxHeight, !waiting),
 		strings.Join(sent, "\n"),
 	}, "\n")
-	if !waiting {
-		a.caret = &tea.Position{X: 3 + column, Y: 1 + aboutHeight + conversation + 1 + row - top}
+	if caret != nil {
+		a.caret = &tea.Position{X: 3 + caret.X, Y: 1 + aboutHeight + conversation + 1 + caret.Y}
 	}
 
 	newLine := "ctrl+j"
 	if a.shiftEnter {
 		newLine = "shift+enter"
 	}
-	keys := []key{{"enter", "send"}, {"ctrl+r", "re-check"}, {newLine, "new line"}, {"pgup", "scroll"}, {"esc", "back"}}
-	if waiting {
+	keys := []key{{"enter", "send"}, {"ctrl+r", "re-check"}, {newLine, "new line"}, {"ctrl+l", "learning"}, {"pgup", "scroll"}, {"esc", "back"}}
+	switch {
+	case waiting:
 		keys = []key{{"ctrl+c", "stop the answer"}, {"pgup", "scroll"}, {"esc", "back (the checker keeps answering)"}}
+	case c.learn != nil && c.learn.scoping:
+		keys = []key{{"↑↓", "where it applies"}, {"enter", "save"}, {"esc", "cancel"}}
+	case c.learn != nil:
+		keys = []key{{"enter", "where it applies"}, {newLine, "new line"}, {"ctrl+u", "clear"}, {"esc", "cancel"}}
 	}
 	return a.screen(a.header("Discussion", "review of "+c.review), body, a.footer(keys, a.status))
 }

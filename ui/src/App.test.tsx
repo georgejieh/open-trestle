@@ -140,6 +140,7 @@ function defaults(): Record<string, Handler> {
     "GET /api/source": () => ({ lines: sourceLines }),
     "GET /api/doctor": () => [],
     "GET /api/discussions": () => ({ turns: [] }),
+    "GET /api/learnings": () => ({ learnings: [] }),
   };
 }
 
@@ -1674,6 +1675,315 @@ function write(chat: HTMLElement, text: string) {
     { target: { value: text } },
   );
 }
+
+// discussed is the home whose newest review has these turns about its
+// finding.
+function discussed(...turns: DiscussionTurn[]): Home {
+  const value = home();
+  value.history[0] = {
+    ...value.history[0]!,
+    discussions: [{ finding: "f1", turns }],
+  };
+  return value;
+}
+
+// keptLearning answers a request to save a learning as yu ui does.
+const keptLearning = (_: string, init: RequestInit) => {
+  const body = JSON.parse(String(init.body)) as {
+    text: string;
+    paths: string[];
+  };
+  return {
+    status: 201,
+    body: {
+      id: "L-1a2b3c4d",
+      text: body.text.trim(),
+      paths: body.paths,
+      created_at: "2026-12-09T10:00:00Z",
+      enabled: true,
+    },
+  };
+};
+
+describe("saving a learning from a discussion", () => {
+  it("offers it on your messages only, never on an answer", async () => {
+    mockServer({
+      ...defaults(),
+      "GET /api/home": () =>
+        discussed(answer(), answer({ message: "And callers?" })),
+    });
+    render(<App hasToken />);
+    const chat = await openDiscussion();
+    const buttons = within(chat).getAllByRole("button", {
+      name: "Save as learning",
+    });
+    expect(buttons).toHaveLength(2);
+    for (const button of buttons) {
+      expect(button.closest(".chat-answer")).toBeNull();
+      expect(button.closest(".chat-turn")).not.toBeNull();
+    }
+    expect(within(chat).getAllByRole("textbox")).toHaveLength(1);
+  });
+
+  it("saves the message as you edit it, for the file by default", async () => {
+    const fetchMock = mockServer({
+      ...defaults(),
+      "GET /api/home": () =>
+        discussed(answer({ message: "Callers never pass zero." })),
+      "POST /api/learnings/add": keptLearning,
+    });
+    render(<App hasToken />);
+    const chat = await openDiscussion();
+    fireEvent.click(
+      within(chat).getByRole("button", { name: "Save as learning" }),
+    );
+    const form = within(chat).getByRole("form", { name: "Save as learning" });
+    const text = within(form).getByRole("textbox", { name: "Learning" });
+    expect(text).toHaveValue("Callers never pass zero.");
+    expect(
+      within(form).getByRole("radio", { name: /^This file/ }),
+    ).toBeChecked();
+    expect(form).toHaveTextContent("ledger/round.go");
+    fireEvent.change(text, {
+      target: { value: "Callers of Round never pass NaN." },
+    });
+    expect(form).toHaveTextContent("32 of 500 bytes");
+    await act(async () => {
+      fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+    });
+    expect(bodyOf(fetchMock, "POST /api/learnings/add")).toEqual({
+      record_id: "r1",
+      finding: "f1",
+      text: "Callers of Round never pass NaN.",
+      paths: ["ledger/round.go"],
+    });
+    expect(
+      await within(chat).findByText(
+        "Saved as L-1a2b3c4d for ledger/round.go. yu learn edit L-1a2b3c4d changes it.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(chat).queryByRole("form", { name: "Save as learning" }),
+    ).toBeNull();
+  });
+
+  it("saves for a path pattern or the whole repository", async () => {
+    const fetchMock = mockServer({
+      ...defaults(),
+      "GET /api/home": () => discussed(answer()),
+      "POST /api/learnings/add": keptLearning,
+    });
+    render(<App hasToken />);
+    const chat = await openDiscussion();
+    const open = () => {
+      fireEvent.click(
+        within(chat).getByRole("button", { name: "Save as learning" }),
+      );
+      return within(chat).getByRole("form", { name: "Save as learning" });
+    };
+    let form = open();
+    fireEvent.click(
+      within(form).getByRole("radio", { name: /^A path pattern/ }),
+    );
+    expect(within(form).getByRole("button", { name: "Save" })).toBeDisabled();
+    fireEvent.change(
+      within(form).getByRole("textbox", { name: "Path pattern" }),
+      { target: { value: " ledger/** " } },
+    );
+    await act(async () => {
+      fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+    });
+    expect(bodyOf(fetchMock, "POST /api/learnings/add")).toEqual({
+      record_id: "r1",
+      finding: "f1",
+      text: "Why?",
+      paths: ["ledger/**"],
+    });
+    expect(
+      await within(chat).findByText(/^Saved as L-1a2b3c4d for ledger\/\*\*\./),
+    ).toBeInTheDocument();
+    form = open();
+    fireEvent.click(
+      within(form).getByRole("radio", { name: /^The whole repository/ }),
+    );
+    await act(async () => {
+      fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+    });
+    const calls = fetchMock.mock.calls.filter(
+      ([url, init]) =>
+        String(url) === "/api/learnings/add" &&
+        (init as RequestInit).method === "POST",
+    );
+    expect(JSON.parse(String((calls[1]![1] as RequestInit).body))).toEqual({
+      record_id: "r1",
+      finding: "f1",
+      text: "Why?",
+      paths: [],
+    });
+    expect(
+      await within(chat).findByText(
+        /^Saved as L-1a2b3c4d for the whole repository\./,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("shows why a learning was not saved and keeps the form", async () => {
+    mockServer({
+      ...defaults(),
+      "GET /api/home": () => discussed(answer()),
+      "POST /api/learnings/add": () => ({
+        status: 409,
+        body: {
+          error:
+            "200 learnings are kept already, the most a repository keeps; remove one first",
+        },
+      }),
+    });
+    render(<App hasToken />);
+    const chat = await openDiscussion();
+    fireEvent.click(
+      within(chat).getByRole("button", { name: "Save as learning" }),
+    );
+    const form = within(chat).getByRole("form", { name: "Save as learning" });
+    fireEvent.change(within(form).getByRole("textbox", { name: "Learning" }), {
+      target: { value: "é".repeat(251) },
+    });
+    expect(within(form).getByRole("button", { name: "Save" })).toBeDisabled();
+    fireEvent.change(within(form).getByRole("textbox", { name: "Learning" }), {
+      target: { value: "Why?" },
+    });
+    await act(async () => {
+      fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+    });
+    expect(await within(form).findByRole("alert")).toHaveTextContent(
+      "200 learnings are kept already, the most a repository keeps; remove one first",
+    );
+    fireEvent.click(within(form).getByRole("button", { name: "Cancel" }));
+    expect(
+      within(chat).queryByRole("form", { name: "Save as learning" }),
+    ).toBeNull();
+    expect(within(chat).queryByRole("status")).toBeNull();
+  });
+});
+
+describe("learnings in Settings", () => {
+  it("lists them, turns one off and removes one after asking", async () => {
+    const learnings = [
+      {
+        id: "L-1a2b3c4d",
+        text: "Prefer <b>early</b> returns.",
+        paths: ["*.go"],
+        created_at: "2026-12-01T10:00:00Z",
+        enabled: true,
+      },
+      {
+        id: "L-9f8e7d6c",
+        text: "Name the caller.",
+        paths: null,
+        created_at: "2026-12-02T10:00:00Z",
+        enabled: false,
+      },
+    ];
+    const fetchMock = mockServer({
+      ...defaults(),
+      "GET /api/learnings": () => ({ learnings }),
+      "POST /api/learnings/disable": () => ({ id: "L-1a2b3c4d" }),
+      "POST /api/learnings/remove": () => ({ id: "L-9f8e7d6c" }),
+    });
+    const { container } = render(<App hasToken />);
+    fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
+    const section = await screen.findByRole("region", { name: "Learnings" });
+    expect(
+      await within(section).findByText("Prefer <b>early</b> returns."),
+    ).toBeInTheDocument();
+    expect(container.querySelector("b")).toBeNull();
+    expect(section).toHaveTextContent("L-1a2b3c4d (On · *.go)");
+    expect(section).toHaveTextContent(
+      "L-9f8e7d6c (Off · the whole repository)",
+    );
+    expect(within(section).queryByRole("button", { name: /^Edit/ })).toBeNull();
+    const first = within(section).getByRole("switch", {
+      name: "Use L-1a2b3c4d",
+    });
+    expect(first).toBeChecked();
+    await act(async () => {
+      fireEvent.click(first);
+    });
+    expect(bodyOf(fetchMock, "POST /api/learnings/disable")).toEqual({
+      id: "L-1a2b3c4d",
+    });
+    expect(first).not.toBeChecked();
+    expect(section).toHaveTextContent("L-1a2b3c4d (Off · *.go)");
+    fireEvent.click(
+      within(section).getByRole("button", { name: "Remove L-9f8e7d6c" }),
+    );
+    expect(bodyOf(fetchMock, "POST /api/learnings/remove")).toBeUndefined();
+    const dialog = within(section).getByRole("alertdialog", {
+      name: "Remove L-9f8e7d6c?",
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Keep it" }));
+    expect(within(section).queryByRole("alertdialog")).toBeNull();
+    fireEvent.click(
+      within(section).getByRole("button", { name: "Remove L-9f8e7d6c" }),
+    );
+    await act(async () => {
+      fireEvent.click(
+        within(section).getByRole("button", { name: "Remove it" }),
+      );
+    });
+    expect(bodyOf(fetchMock, "POST /api/learnings/remove")).toEqual({
+      id: "L-9f8e7d6c",
+    });
+    expect(section).not.toHaveTextContent("Name the caller.");
+  });
+
+  it("says why a change failed", async () => {
+    mockServer({
+      ...defaults(),
+      "GET /api/learnings": () => ({
+        learnings: [
+          {
+            id: "L-1a2b3c4d",
+            text: "Prefer early returns.",
+            paths: [],
+            created_at: "2026-12-01T10:00:00Z",
+            enabled: false,
+          },
+        ],
+      }),
+      "POST /api/learnings/enable": () => ({
+        status: 404,
+        body: { error: "no learning has this id" },
+      }),
+    });
+    render(<App hasToken />);
+    fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
+    const section = await screen.findByRole("region", { name: "Learnings" });
+    await act(async () => {
+      fireEvent.click(
+        await within(section).findByRole("switch", {
+          name: "Use L-1a2b3c4d",
+        }),
+      );
+    });
+    expect(await within(section).findByRole("alert")).toHaveTextContent(
+      "no learning has this id",
+    );
+    expect(
+      within(section).getByRole("switch", { name: "Use L-1a2b3c4d" }),
+    ).not.toBeChecked();
+  });
+
+  it("says when there are no learnings", async () => {
+    mockServer(defaults());
+    render(<App hasToken />);
+    fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
+    const section = await screen.findByRole("region", { name: "Learnings" });
+    expect(
+      await within(section).findByText("This repository has no learnings yet."),
+    ).toBeInTheDocument();
+  });
+});
 
 describe("the discussion of a finding", () => {
   it("says what is sent and where, and sends nothing on its own", async () => {

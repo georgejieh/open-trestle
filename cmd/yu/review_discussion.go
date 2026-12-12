@@ -17,6 +17,7 @@ import (
 	"github.com/georgejieh/da-yu/internal/fileauthority"
 	"github.com/georgejieh/da-yu/internal/filelock"
 	"github.com/georgejieh/da-yu/internal/gateway"
+	"github.com/georgejieh/da-yu/internal/learning"
 	"github.com/georgejieh/da-yu/internal/provider"
 	"github.com/georgejieh/da-yu/internal/review"
 	"github.com/georgejieh/da-yu/internal/reviewapp"
@@ -411,9 +412,41 @@ func serviceDiscussion(ctx context.Context, checkout string, request reviewapp.D
 }
 
 func writeDiscussUsage(w io.Writer) {
-	fmt.Fprintln(w, "usage: yu discuss [--review RECORD_ID] --finding RANK [--recheck] [--format text|json] [--directory PATH] MESSAGE")
+	fmt.Fprintln(w, "usage: yu discuss [--review RECORD_ID] --finding RANK [--recheck] [--learn [--learn-paths GLOB]...] [--format text|json] [--directory PATH] MESSAGE")
 	fmt.Fprintln(w, "       ask the checker about a confirmed finding of a saved review (default: the newest), or give it context and ask it to check the finding again (--recheck)")
 	fmt.Fprintln(w, "       MESSAGE is at most 2 KiB; it is unverified context and never evidence, and it is secret-scanned before it is sent")
+	fmt.Fprintln(w, "       --learn saves MESSAGE as a learning once it is answered, for the finding's file or the --learn-paths globs; see docs/learnings.md")
+}
+
+// keepDiscussedLearning keeps message, which a discussion turn sent about
+// finding of the saved review recordID, as a learning for paths, for yu
+// discuss --learn. It prints the learning to out, or in one line to stderr
+// why it was not kept.
+func keepDiscussedLearning(ctx context.Context, checkout, recordID string, finding reviewapp.Finding, message string, paths []string, out, stderr io.Writer) {
+	fail := func(problem, next string) {
+		fmt.Fprintf(stderr, "yu discuss: your message was not saved as a learning: %s Next: %s\n", problem, next)
+	}
+	folder, problem := findingsFolder(ctx, checkout)
+	if problem != nil {
+		fail(problem.text, "yu doctor")
+		return
+	}
+	saved, masked, err := saveLearning(ctx, folder, message, paths, findingFrom(recordID, finding), stderr)
+	switch {
+	case errors.Is(err, errScannerMissing):
+		fail("the secret scanner is not installed, so the text cannot be checked for secrets.", "yu doctor")
+	case errors.Is(err, learning.ErrFull):
+		fail(fmt.Sprintf("%d learnings are kept already, the most a repository keeps.", learning.MaxLearnings), "yu learn remove ID")
+	case errors.Is(err, learning.ErrTextLong):
+		fail(fmt.Sprintf("the message is longer than %d bytes, the most a learning holds.", learning.MaxTextBytes), `yu learn add "SHORTER TEXT"`)
+	case err != nil:
+		fail(fmt.Sprintf("the learnings could not be changed (%v).", err), "yu learn list")
+	default:
+		if masked {
+			fmt.Fprintln(out, learningMaskedLine)
+		}
+		fmt.Fprintf(out, "Saved your message as learning %s. Later reviews give it to the finder for %s. To change it: yu learn edit %s\n", saved.ID, learningScope(saved.Paths), saved.ID)
+	}
 }
 
 // discussionAnswerDocument is what `yu discuss --format json` prints.
@@ -440,12 +473,18 @@ func runDiscuss(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	var recordID, directory string
 	format := "text"
 	var rank int
-	var recheck bool
+	var recheck, learn bool
+	var learnPaths []string
 	flags := flag.NewFlagSet("yu discuss", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	flags.StringVar(&recordID, "review", "", "review")
 	flags.IntVar(&rank, "finding", 0, "finding")
 	flags.BoolVar(&recheck, "recheck", false, "recheck")
+	flags.BoolVar(&learn, "learn", false, "learn")
+	flags.Func("learn-paths", "glob", func(value string) error {
+		learnPaths = append(learnPaths, value)
+		return nil
+	})
 	flags.StringVar(&format, "format", "text", "format")
 	flags.StringVar(&directory, "directory", "", "directory")
 	if err := flags.Parse(args); err != nil {
@@ -464,6 +503,14 @@ func runDiscuss(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	}
 	if format != "text" && format != "json" {
 		fmt.Fprintln(stderr, "yu discuss: --format must be text or json.")
+		return 2
+	}
+	if learnPaths != nil && !learn {
+		fmt.Fprintln(stderr, "yu discuss: --learn-paths needs --learn.")
+		return 2
+	}
+	if learning.Paths(learnPaths) != nil {
+		fmt.Fprintln(stderr, "yu discuss: --learn-paths: "+learning.ErrPaths.Error()+".")
 		return 2
 	}
 	checkout, err := findRepositoryCheckout(ctx)
@@ -507,6 +554,16 @@ func runDiscuss(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		fmt.Fprintf(stdout, "%s\n", encoded)
 	} else if result.Turn != nil {
 		fmt.Fprintf(stdout, "%s\n\n%s\n%s\n", result.Turn.Answer, discussionVerdictLine(result.Turn.Verdict), discussionCostLine(*result.Turn))
+	}
+	if learn && result.Turn != nil {
+		paths, out := learnPaths, stdout
+		if paths == nil {
+			paths = []string{learning.FileGlob(finding.Path)}
+		}
+		if format == "json" {
+			out = stderr
+		}
+		keepDiscussedLearning(ctx, checkout, record.ID, finding, result.Turn.Message, paths, out, stderr)
 	}
 	if result.Code != 0 {
 		var next []string

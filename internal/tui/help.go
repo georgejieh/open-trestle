@@ -34,6 +34,7 @@ var screenKeys = map[screenID][]key{
 		{"↑ ↓, j k", "choose a finding"},
 		{"pgup, pgdn", "scroll the finding"},
 		{"a", "discuss the finding with the checker"},
+		{"a, then ctrl+l", "save your last message there as a learning"},
 		{"o", "open the file in your editor"},
 		{"c", "copy the suggested fix"},
 		{"b", "copy the finding as a brief for a coding agent"},

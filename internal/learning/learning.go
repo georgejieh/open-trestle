@@ -123,6 +123,12 @@ func Paths(globs []string) error {
 	return nil
 }
 
+// globCharacters puts each character a glob gives a meaning to in brackets.
+var globCharacters = strings.NewReplacer("*", "[*]", "?", "[?]", "[", "[[]")
+
+// FileGlob is the glob that matches filePath alone.
+func FileGlob(filePath string) string { return globCharacters.Replace(filePath) }
+
 // New is an enabled learning created at createdAt, whose ID derives from
 // that time and its text.
 func New(raw string, paths []string, createdAt time.Time) (Learning, error) {
