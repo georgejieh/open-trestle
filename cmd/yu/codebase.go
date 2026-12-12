@@ -12,6 +12,7 @@ import (
 
 	"github.com/georgejieh/da-yu/repoarch"
 	"github.com/georgejieh/da-yu/repoindex"
+	"github.com/georgejieh/da-yu/repoprofile"
 	"github.com/georgejieh/da-yu/syntaxanalysis"
 )
 
@@ -19,9 +20,9 @@ import (
 // the current directory: its modules and their packages, the imports
 // between them with levels and cycles, the imports that cross a boundary
 // their language defines, its generated, vendored and ignored areas, its
-// owners, its features and its public API. It reads the commit through the
-// repository index
-// from the Git object store, never from the working tree, and runs nothing.
+// owners, its features, its public API and its conventions. It reads the
+// commit through the repository index from the Git object store, never from
+// the working tree, and runs nothing.
 
 const codebaseContract = "da-yu/codebase"
 
@@ -30,10 +31,11 @@ type codebaseReport struct {
 	Contract      string `json:"contract"`
 	SchemaVersion int    `json:"schema_version"`
 	repoarch.Map
+	Conventions repoprofile.Conventions `json:"conventions"`
 }
 
 func writeCodebaseUsage(w io.Writer) {
-	fmt.Fprintln(w, "usage: yu codebase [--commit REF] [--format text|json] [--directory PATH]   (modules, the imports between them, generated, vendored and ignored areas, owners, features and public API; see docs/codebase.md)")
+	fmt.Fprintln(w, "usage: yu codebase [--commit REF] [--format text|json] [--directory PATH]   (modules, the imports between them, generated, vendored and ignored areas, owners, features, public API and conventions; see docs/codebase.md)")
 }
 
 func runCodebase(ctx context.Context, args []string, stdout, stderr io.Writer) int {
@@ -72,10 +74,14 @@ func runCodebase(ctx context.Context, args []string, stdout, stderr io.Writer) i
 	if err != nil {
 		return codebaseFail(stderr, 1, "a file of the commit could not be read: %v", err)
 	}
-	if format == "json" {
-		return writeIndexJSON(stdout, stderr, codebaseReport{Contract: codebaseContract, SchemaVersion: 1, Map: m})
+	conventions, err := commitConventions(ctx, s, graph)
+	if err != nil {
+		return codebaseFail(stderr, 1, "a file of the commit could not be read: %v", err)
 	}
-	writeCodebaseText(newOutPrinter(ctx, stdout), m)
+	if format == "json" {
+		return writeIndexJSON(stdout, stderr, codebaseReport{Contract: codebaseContract, SchemaVersion: 1, Map: m, Conventions: conventions})
+	}
+	writeCodebaseText(newOutPrinter(ctx, stdout), m, conventions)
 	return 0
 }
 
@@ -90,12 +96,24 @@ func commitMap(ctx context.Context, s *indexSession, graph *repoindex.Graph) (re
 	return repoarch.Build(repoarch.GraphInput(graph, contents), limits), nil
 }
 
+// commitConventions measures the conventions of an indexed commit,
+// reading its linter configuration files from the commit.
+func commitConventions(ctx context.Context, s *indexSession, graph *repoindex.Graph) (repoprofile.Conventions, error) {
+	files := graph.Files()
+	contents, err := readCommitFiles(ctx, s, graph, repoprofile.LinterConfigPaths(files), repoprofile.MaxFileBytes)
+	if err != nil {
+		return repoprofile.Conventions{}, err
+	}
+	return repoprofile.DetectConventions(repoprofile.ConventionInput{Files: files, Imports: graph.EachImport, Definitions: graph.EachDefinition,
+		References: graph.EachQualifiedReference, Contents: contents}), nil
+}
+
 func codebaseFail(stderr io.Writer, code int, format string, values ...any) int {
 	fmt.Fprintf(stderr, "yu codebase: "+format+"\n", values...)
 	return code
 }
 
-func writeCodebaseText(p outPrinter, m repoarch.Map) {
+func writeCodebaseText(p outPrinter, m repoarch.Map, c repoprofile.Conventions) {
 	line := func(text string) { p.say("%s", text) }
 	count := func(n int, noun string) string { return fmt.Sprintf("%d %s%s", n, noun, initPlural(n)) }
 	edge := func(e repoarch.Edge) string {
@@ -199,6 +217,9 @@ func writeCodebaseText(p outPrinter, m repoarch.Map) {
 	}
 
 	p.sayVerbatim("")
+	writeConventionsText(p, c)
+
+	p.sayVerbatim("")
 	p.heading("Owners")
 	if m.Owners.File == "" {
 		line("  no CODEOWNERS file")
@@ -212,6 +233,67 @@ func writeCodebaseText(p outPrinter, m repoarch.Map) {
 		}
 		line(fmt.Sprintf("  line %d: %s %s", rule.Line, codebaseText(rule.Pattern.Untrusted()), owners))
 	}
+}
+
+// writeConventionsText prints the conventions section: naming styles,
+// libraries, call markers and linter rules, each with what a bound left
+// out.
+func writeConventionsText(p outPrinter, c repoprofile.Conventions) {
+	line := func(text string) { p.say("%s", text) }
+	group := func(title string, lines []string, notListed int) {
+		line("  " + title)
+		for _, l := range lines {
+			line("    " + l)
+		}
+		if len(lines) == 0 {
+			line("    none")
+		}
+		if notListed > 0 {
+			line(fmt.Sprintf("    and %d more not listed", notListed))
+		}
+	}
+	p.heading("Conventions")
+	var naming []string
+	for _, n := range c.Naming {
+		naming = append(naming, fmt.Sprintf("%s %s: %s, %d of %d, at %s", n.Language, n.Kind, n.Style, n.Count, n.Of, codebaseAt(n.Examples)))
+	}
+	group("Naming", naming, c.NamingNotListed)
+	var libraries []string
+	for _, u := range c.Libraries {
+		libraries = append(libraries, fmt.Sprintf("%s %s %s: %d file%s, at %s", u.Language, u.Purpose, u.Name, u.Count, initPlural(u.Count), codebaseAt(u.Examples)))
+	}
+	group("Libraries", libraries, c.LibrariesNotListed)
+	var markers []string
+	for _, u := range c.Markers {
+		markers = append(markers, fmt.Sprintf("%s %s %s: %d call%s, at %s", u.Language, u.Purpose, u.Name, u.Count, initPlural(u.Count), codebaseAt(u.Examples)))
+	}
+	group("Call markers", markers, c.MarkersNotListed)
+	var linters []string
+	for _, l := range c.Linters {
+		rules := "no rules enabled"
+		switch {
+		case l.Status == repoprofile.LinterNotRead:
+			rules = "could not read"
+		case l.Status == repoprofile.LinterNotParsed:
+			rules = "present, not read: it is code"
+		case len(l.Rules) > 0:
+			rules = codebaseList(l.Rules)
+		}
+		if l.RulesNotListed > 0 {
+			rules += fmt.Sprintf(" and %d more", l.RulesNotListed)
+		}
+		linters = append(linters, fmt.Sprintf("%s (%s): %s", codebaseText(l.Path), l.Tool, rules))
+	}
+	group("Linter rules", linters, 0)
+}
+
+// codebaseAt lists example locations as path:line.
+func codebaseAt(examples []repoprofile.Location) string {
+	at := make([]string, len(examples))
+	for i, e := range examples {
+		at[i] = fmt.Sprintf("%s:%d", codebaseText(e.Path), e.Line)
+	}
+	return strings.Join(at, ", ")
 }
 
 // codebaseFeature is a feature as one line: its kind, method and name, its

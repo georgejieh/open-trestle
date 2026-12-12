@@ -47,6 +47,42 @@ func (g *Graph) EachTopLevelDefinition(visit func(Symbol) bool) {
 	}
 }
 
+// EachDefinition calls visit with every definition of the graph, in tree
+// order and in file order within a file, until visit returns false.
+func (g *Graph) EachDefinition(visit func(Symbol) bool) {
+	for i := range g.defs {
+		if !visit(g.symbol(int32(i))) {
+			return
+		}
+	}
+}
+
+// QualifiedReference is a reference written with a qualifier, such as the
+// package of a Go call, at the first line of its range. Qualifier and Name
+// are repository text.
+type QualifiedReference struct {
+	Path      string
+	Line      int
+	Kind      syntaxanalysis.ReferenceKind
+	Qualifier syntaxanalysis.Text
+	Name      syntaxanalysis.Text
+}
+
+// EachQualifiedReference calls visit with every reference of the graph
+// that has a qualifier, in tree order and in file order within a file,
+// until visit returns false.
+func (g *Graph) EachQualifiedReference(visit func(QualifiedReference) bool) {
+	for _, r := range g.refs {
+		if r.qualifier == 0 {
+			continue
+		}
+		ref := QualifiedReference{Path: g.files[r.file].entry.Path, Line: int(r.rng.startLine), Kind: r.kind, Qualifier: g.names[r.qualifier], Name: g.names[r.name]}
+		if !visit(ref) {
+			return
+		}
+	}
+}
+
 func (g *Graph) topLevel(i int32) bool {
 	for p, depth := g.defs[i].parent, 0; p >= 0; p, depth = g.defs[p].parent, depth+1 {
 		if depth == 256 || g.defs[p].kind != syntaxanalysis.KindModule {

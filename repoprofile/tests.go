@@ -41,11 +41,10 @@ var (
 	rustLanguages   = []syntaxanalysis.Language{syntaxanalysis.LanguageRust}
 	swiftLanguages  = []syntaxanalysis.Language{syntaxanalysis.LanguageSwift}
 
-	// frameworkRules name a test framework from an import source: the source,
-	// without the angle brackets of a system include, equals the rule's or
-	// continues it after a slash, a dot or a backslash. A rule without a
-	// source names the built-in framework of its languages, which every test
-	// file of those languages uses.
+	// frameworkRules name a test framework from an import source, as
+	// sourceMatches matches it. A rule without a source names the built-in
+	// framework of its languages, which every test file of those languages
+	// uses.
 	frameworkRules = []frameworkRule{
 		{goLanguages, "testing", "go_testing"},
 		{goLanguages, "github.com/stretchr/testify", "testify"},
@@ -85,9 +84,7 @@ var (
 )
 
 func (r frameworkRule) matches(language syntaxanalysis.Language, source string) bool {
-	source = strings.TrimSuffix(strings.TrimPrefix(source, "<"), ">")
-	return r.source != "" && slices.Contains(r.languages, language) &&
-		(source == r.source || strings.HasPrefix(source, r.source+"/") || strings.HasPrefix(source, r.source+".") || strings.HasPrefix(source, r.source+"\\"))
+	return slices.Contains(r.languages, language) && sourceMatches(source, r.source)
 }
 
 func detectTests(files []repoindex.FileEntry, imports func(path string) []string) Tests {
