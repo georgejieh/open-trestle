@@ -2,7 +2,7 @@ module github.com/georgejieh/da-yu/workers/secret-scanner
 
 go 1.25.0
 
-toolchain go1.26.11
+toolchain go1.27.5
 
 require (
 	github.com/betterleaks/betterleaks v1.8.1
