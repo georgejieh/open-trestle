@@ -153,16 +153,6 @@ func configRefusal(name string, err error) string {
 // configChecksRefusal is why a config that lists checks stops a review.
 const configChecksRefusal = "lists checks, and this version of Da Yu does not run custom checks yet, so a blocking check would be skipped"
 
-// configNotYetAppliedNote names the keys a config sets that this version
-// reads and checks but does not apply yet, in one line, or is empty.
-// intent.linked_issues counts as set when it is not the default.
-func configNotYetAppliedNote(config repoconfig.Config) string {
-	if config.Intent.LinkedIssues == repoconfig.Default().Intent.LinkedIssues {
-		return ""
-	}
-	return fmt.Sprintf("%s sets intent.linked_issues, which this version of Da Yu checks but does not apply yet.", localreview.ReviewConfigPath)
-}
-
 // excludedChanges splits the changed files that any of globs matches: left
 // are the files a review leaves out, and kept the protected files it still
 // reads.
@@ -222,14 +212,16 @@ func keptStrictness(level diagnostics.Strictness) string {
 
 // reviewConfigUse is what a review takes from the config file: the default
 // strictness of its output, the globs of the changed files it leaves out,
-// the path instructions it gives the models, what its result records about
-// the file, and the digest of what it read (see reviewConfigDigest).
+// the path instructions it gives the models, whether it reads linked issues,
+// what its result records about the file, and the digest of what it read
+// (see reviewConfigDigest).
 type reviewConfigUse struct {
-	strictness   diagnostics.Strictness
-	exclude      []string
-	instructions []review.PathInstruction
-	record       *localreview.ReviewConfig
-	digest       string
+	strictness      diagnostics.Strictness
+	exclude         []string
+	instructions    []review.PathInstruction
+	linkedIssuesOff bool
+	record          *localreview.ReviewConfig
+	digest          string
 }
 
 // reviewConfigDigest names the config a review used: the file's content, that
@@ -274,10 +266,8 @@ func loadReviewConfig(ctx context.Context, w *initWizard, base, head string, ign
 		w.say("  %s %s (version at %s) %s. Nothing was sent. Remove the checks, or run yu review --ignore-config.", w.bad, localreview.ReviewConfigPath, where, configChecksRefusal)
 		return use, 2
 	}
-	if note := configNotYetAppliedNote(config); note != "" {
-		w.say("  %s %s", w.wait, note)
-	}
 	use.digest = reviewConfigDigest(data, found, false)
+	use.linkedIssuesOff = config.Intent.LinkedIssues == repoconfig.LinkedIssuesOff
 	use.strictness, _ = diagnostics.ParseStrictness(string(config.Review.Strictness))
 	for _, instruction := range config.Instructions {
 		use.instructions = append(use.instructions, review.PathInstruction{Paths: instruction.Paths, Text: instruction.Text})

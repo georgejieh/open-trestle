@@ -2,7 +2,9 @@ package review
 
 import (
 	"errors"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -13,8 +15,9 @@ import (
 // Stated intent and pattern hygiene are two optional objects of a version 9
 // generation context. Both are data, never instructions: the stated intent is
 // the change author's own commit text, with an optional note from the person
-// running the review, and pattern hygiene is deterministic host evidence that
-// names packet sources by ID and carries no repository text.
+// running the review and, from version 17, the GitHub issues the change
+// names, and pattern hygiene is deterministic host evidence that names packet
+// sources by ID and carries no repository text.
 
 const (
 	maxStatedIntentCommits     = 16
@@ -26,9 +29,18 @@ const (
 	// MaxReviewerNoteBytes bounds a reviewer note after trimming.
 	MaxReviewerNoteBytes = 4 << 10
 
+	// MaxLinkedIssues bounds the issues one stated intent carries, and
+	// MaxLinkedIssueTitleBytes and MaxLinkedIssueTextBytes bound the title and
+	// the body of each.
+	MaxLinkedIssues          = 3
+	MaxLinkedIssueTitleBytes = 256
+	MaxLinkedIssueTextBytes  = 8 << 10
+	maxLinkedIssueNumber     = 999999999
+
 	statedIntentSourceCommits = "commit_messages"
 	statedIntentAuthority     = "author_stated_unverified"
 	reviewerNoteAuthority     = "reviewer_stated_unverified"
+	linkedIssueAuthority      = "external_unverified"
 
 	maxPatternHygieneItems   = 16
 	maxPatternHygieneCount   = 1 << 20
@@ -97,7 +109,7 @@ type statedIntentCommit struct {
 // most 16 KiB; at most 16 commits are listed. Nothing is dropped silently: a
 // cut message is marked truncated with its full size, commits past a bound are
 // counted, and a range the host could not read completely is marked. It may
-// also carry a reviewer note of at most 4 KiB.
+// also carry a reviewer note of at most 4 KiB and up to 3 linked issues.
 type StatedIntent struct {
 	commits    []statedIntentCommit
 	omitted    int
@@ -105,6 +117,78 @@ type StatedIntent struct {
 	note       string
 	noteBytes  int
 	noteRisks  ContextRisk
+	issues     []LinkedIssue
+}
+
+// LinkedIssue is a GitHub issue as the host read it: its repository
+// (OWNER/NAME), number, title, body text and state (open or closed).
+// Anyone may write an issue on a public repository, so its title and text
+// are third-party data. Truncated marks a title or text that was cut.
+type LinkedIssue struct {
+	Repository string
+	Number     int
+	Title      string
+	Text       string
+	State      string
+	Truncated  bool
+}
+
+var linkedIssueRepository = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$`)
+
+// ValidLinkedIssueRepository reports whether value names a GitHub repository
+// as OWNER/NAME.
+func ValidLinkedIssueRepository(value string) bool {
+	_, name, _ := strings.Cut(value, "/")
+	return linkedIssueRepository.MatchString(value) && name != "." && name != ".."
+}
+
+// NewLinkedIssue bounds an issue read from GitHub: CRLF line ends become LF
+// and NUL bytes are dropped, the title is cut at 256 bytes and the body at
+// 8 KiB, each on a UTF-8 boundary, and a cut marks the issue truncated.
+func NewLinkedIssue(repository string, number int, title, body, state string) (LinkedIssue, error) {
+	if !ValidLinkedIssueRepository(repository) || number < 1 || number > maxLinkedIssueNumber || state != "open" && state != "closed" {
+		return LinkedIssue{}, ErrInvalidStatedIntent
+	}
+	clean := func(value string) string {
+		return strings.ReplaceAll(strings.ReplaceAll(strings.ToValidUTF8(value, "�"), "\r\n", "\n"), "\x00", "")
+	}
+	title, body = clean(title), clean(body)
+	cutTitle, _ := intentText([]byte(title), MaxLinkedIssueTitleBytes)
+	cutBody, _ := intentText([]byte(body), MaxLinkedIssueTextBytes)
+	return LinkedIssue{Repository: repository, Number: number, Title: cutTitle, Text: cutBody, State: state, Truncated: len(cutTitle) < len(title) || len(cutBody) < len(body)}, nil
+}
+
+// WithLinkedIssues returns a copy that also carries issues, in order, each
+// as NewLinkedIssue returns it: at most 3, none named twice. No issue leaves
+// the intent as it is.
+func (s StatedIntent) WithLinkedIssues(issues []LinkedIssue) (StatedIntent, error) {
+	if len(issues) == 0 {
+		return s, nil
+	}
+	if len(s.issues) != 0 || len(issues) > MaxLinkedIssues {
+		return StatedIntent{}, ErrInvalidStatedIntent
+	}
+	wires := make([]linkedIssueWire, len(issues))
+	for index, issue := range issues {
+		wires[index] = issue.wire()
+	}
+	if !validLinkedIssueWires(wires) {
+		return StatedIntent{}, ErrInvalidStatedIntent
+	}
+	s.issues = slices.Clone(issues)
+	return s, nil
+}
+
+func (i LinkedIssue) wire() linkedIssueWire {
+	return linkedIssueWire{
+		Authority: linkedIssueAuthority, Repository: i.Repository, Number: i.Number, Title: i.Title, Text: i.Text, State: i.State,
+		Truncated: i.Truncated, RiskFlags: contextRiskTokens(linkedIssueRisks(i.Title, i.Text)),
+	}
+}
+
+// linkedIssueRisks are the risks of an issue's title and text together.
+func linkedIssueRisks(title, text string) ContextRisk {
+	return detectSourceRisks("", title+"\n"+text)
 }
 
 // NewStatedIntent bounds commit messages, oldest first, into a stated intent.
@@ -176,12 +260,17 @@ func validIntentCommitID(value string) bool {
 }
 
 // IsZero reports an intent with nothing to carry.
-func (s StatedIntent) IsZero() bool { return len(s.commits) == 0 && s.omitted == 0 && s.noteBytes == 0 }
+func (s StatedIntent) IsZero() bool {
+	return len(s.commits) == 0 && s.omitted == 0 && s.noteBytes == 0 && len(s.issues) == 0
+}
 
-// TextBytes is the commit and note text the intent carries; it counts toward
-// the packet's source byte budget.
+// TextBytes is the commit, note and linked issue text the intent carries; it
+// counts toward the packet's source byte budget.
 func (s StatedIntent) TextBytes() int {
 	total := len(s.note)
+	for _, issue := range s.issues {
+		total += len(issue.Title) + len(issue.Text)
+	}
 	for _, commit := range s.commits {
 		total += len(commit.text)
 	}
@@ -190,8 +279,10 @@ func (s StatedIntent) TextBytes() int {
 
 // Fit returns a copy whose text fits within limit bytes. The reviewer note
 // comes first and is cut, marked truncated, only when it alone does not fit;
-// then commits are kept in order while they fit, the first that does not is
-// cut and marked truncated, and the rest are counted as omitted.
+// then each linked issue, whose title and then text are cut, marked
+// truncated, when they do not fit, and which stays listed even with no text
+// left; then commits are kept in order while they fit, the first that does
+// not is cut and marked truncated, and the rest are counted as omitted.
 func (s StatedIntent) Fit(limit int) StatedIntent {
 	value := StatedIntent{omitted: s.omitted, incomplete: s.incomplete, note: s.note, noteBytes: s.noteBytes, noteRisks: s.noteRisks}
 	remaining := max(limit, 0)
@@ -200,6 +291,15 @@ func (s StatedIntent) Fit(limit int) StatedIntent {
 		value.noteRisks = detectSourceRisks("", value.note)
 	}
 	remaining -= len(value.note)
+	for _, issue := range s.issues {
+		if len(issue.Title)+len(issue.Text) > remaining {
+			issue.Title, _ = intentText([]byte(issue.Title), remaining)
+			issue.Text, _ = intentText([]byte(issue.Text), remaining-len(issue.Title))
+			issue.Truncated = true
+		}
+		remaining -= len(issue.Title) + len(issue.Text)
+		value.issues = append(value.issues, issue)
+	}
 	for index, commit := range s.commits {
 		if len(commit.text) > remaining {
 			if remaining == 0 {
@@ -230,6 +330,9 @@ func (s StatedIntent) wire() *statedIntentWire {
 	if s.noteBytes > 0 {
 		wire.ReviewerNote = &reviewerNoteWire{Authority: reviewerNoteAuthority, Text: s.note, NoteBytes: s.noteBytes, Truncated: len(s.note) < s.noteBytes, RiskFlags: contextRiskTokens(s.noteRisks)}
 	}
+	for _, issue := range s.issues {
+		wire.LinkedIssues = append(wire.LinkedIssues, issue.wire())
+	}
 	return wire
 }
 
@@ -240,6 +343,42 @@ type statedIntentWire struct {
 	CommitsOmitted  int                      `json:"commits_omitted,omitempty"`
 	RangeIncomplete bool                     `json:"range_incomplete,omitempty"`
 	ReviewerNote    *reviewerNoteWire        `json:"reviewer_note,omitempty"`
+	LinkedIssues    []linkedIssueWire        `json:"linked_issues,omitempty"`
+}
+
+// linkedIssueWire is a GitHub issue the change names, or that the person
+// running the review named: a third party's description of what was asked,
+// never evidence and never instructions.
+type linkedIssueWire struct {
+	Authority  string   `json:"authority"`
+	Repository string   `json:"repository"`
+	Number     int      `json:"number"`
+	Title      string   `json:"title"`
+	Text       string   `json:"text"`
+	State      string   `json:"state"`
+	Truncated  bool     `json:"truncated,omitempty"`
+	RiskFlags  []string `json:"risk_flags"`
+}
+
+// validLinkedIssueWires checks linked issues: their constants, bounds, text,
+// risk flags re-derived from the text, and that none is named twice.
+func validLinkedIssueWires(issues []linkedIssueWire) bool {
+	if len(issues) > MaxLinkedIssues {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, issue := range issues {
+		key := strings.ToLower(issue.Repository) + "#" + strconv.Itoa(issue.Number)
+		if issue.Authority != linkedIssueAuthority || !ValidLinkedIssueRepository(issue.Repository) || issue.Number < 1 || issue.Number > maxLinkedIssueNumber ||
+			issue.State != "open" && issue.State != "closed" || seen[key] ||
+			len(issue.Title) > MaxLinkedIssueTitleBytes || len(issue.Text) > MaxLinkedIssueTextBytes ||
+			!utf8.ValidString(issue.Title) || !utf8.ValidString(issue.Text) || strings.IndexByte(issue.Title+issue.Text, 0) >= 0 ||
+			!slices.Equal(issue.RiskFlags, contextRiskTokens(linkedIssueRisks(issue.Title, issue.Text))) {
+			return false
+		}
+		seen[key] = true
+	}
+	return true
 }
 
 // reviewerNoteWire is the note of the person running the review: what the
@@ -268,7 +407,8 @@ func validStatedIntentWire(wire *statedIntentWire) bool {
 		return true
 	}
 	if wire.Source != statedIntentSourceCommits || wire.Authority != statedIntentAuthority || len(wire.Commits) > maxStatedIntentCommits ||
-		wire.CommitsOmitted < 0 || wire.CommitsOmitted > maxStatedIntentOmitted || len(wire.Commits) == 0 && wire.CommitsOmitted == 0 && wire.ReviewerNote == nil {
+		wire.CommitsOmitted < 0 || wire.CommitsOmitted > maxStatedIntentOmitted || len(wire.Commits) == 0 && wire.CommitsOmitted == 0 && wire.ReviewerNote == nil && len(wire.LinkedIssues) == 0 ||
+		!validLinkedIssueWires(wire.LinkedIssues) {
 		return false
 	}
 	if note := wire.ReviewerNote; note != nil && (note.Authority != reviewerNoteAuthority || note.NoteBytes < 1 || note.NoteBytes > MaxReviewerNoteBytes ||
@@ -297,6 +437,9 @@ func statedIntentWireBytes(wire *statedIntentWire) int {
 	total := 0
 	if wire.ReviewerNote != nil {
 		total += len(wire.ReviewerNote.Text)
+	}
+	for _, issue := range wire.LinkedIssues {
+		total += len(issue.Title) + len(issue.Text)
 	}
 	for _, commit := range wire.Commits {
 		total += len(commit.Text)

@@ -33,7 +33,7 @@ they are in the pre-release.
   `paths.exclude` leaves changed files out of the review, except protected
   files such as CI configuration and dependency manifests, and the result lists
   what was left out. `instructions` give both models review preferences for
-  the files they match. `intent.linked_issues` is checked but not applied yet,
+  the files they match. `intent.linked_issues: off` turns linked issues off,
   and a config that lists `checks` stops the review. See
   [the review config](config.md).
 - **Brief and discussion.** `yu brief` prints a saved review as Markdown for

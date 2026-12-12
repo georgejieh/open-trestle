@@ -11,9 +11,12 @@ concurrency:
   cancel-in-progress: true
 
 # Minimal token scope. security-events is needed only for upload-sarif;
-# pull-requests is needed only for reviewdog's inline review comments.
+# pull-requests write is needed only for reviewdog's inline review comments.
+# issues read lets the review read the issues the pull request closes; drop it
+# with linked-issues: false.
 permissions:
   contents: read
+  issues: read
   pull-requests: write
   security-events: write
 

@@ -330,6 +330,9 @@ func walkthroughText(w *Walkthrough, set *setScanCounts) []string {
 			lines = append(lines, text+"\n")
 		}
 	}
+	for _, text := range linkedIssueTexts(w.LinkedIssues, w.LinkedIssuesNotListed, strconv.Quote) {
+		lines = append(lines, text+"\n")
+	}
 	notListed := w.FilesNotListed
 	for index, file := range w.Files {
 		if index == maxWalkthroughTextFiles {
@@ -589,24 +592,29 @@ func walkthroughMarkdown(w *Walkthrough, set *setScanCounts) string {
 	for _, text := range walkthroughVerifiedTexts(w, MarkdownCode, set) {
 		buffer.WriteString("- " + strings.ToUpper(text[:1]) + text[1:] + ".\n")
 	}
-	if intent := w.StatedIntent; intent != nil {
+	if intent := w.StatedIntent; intent != nil || len(w.LinkedIssues) > 0 {
 		buffer.WriteString("\n### Stated intent\n\n")
-		if intent.Commits > 0 {
-			buffer.WriteString("Author-stated and unverified: what the commit messages say the change does, not evidence.\n\n")
+		if intent != nil {
+			if intent.Commits > 0 {
+				buffer.WriteString("Author-stated and unverified: what the commit messages say the change does, not evidence.\n\n")
+			}
+			for _, subject := range intent.Subjects {
+				buffer.WriteString("- " + MarkdownCode(subject) + "\n")
+			}
+			if intent.SubjectsNotListed > 0 {
+				fmt.Fprintf(&buffer, "- %d more commit%s, not listed.\n", intent.SubjectsNotListed, plural(intent.SubjectsNotListed))
+			}
+			if intent.RangeIncomplete {
+				buffer.WriteString("- Older commits of the range could not be read.\n")
+			}
+			if intent.InstructionLike > 0 {
+				fmt.Fprintf(&buffer, "- %d flagged as instruction-like text and treated as data.\n", intent.InstructionLike)
+			}
+			if text := reviewerNoteText(intent, MarkdownCode); text != "" {
+				buffer.WriteString("- " + strings.ToUpper(text[:1]) + text[1:] + ".\n")
+			}
 		}
-		for _, subject := range intent.Subjects {
-			buffer.WriteString("- " + MarkdownCode(subject) + "\n")
-		}
-		if intent.SubjectsNotListed > 0 {
-			fmt.Fprintf(&buffer, "- %d more commit%s, not listed.\n", intent.SubjectsNotListed, plural(intent.SubjectsNotListed))
-		}
-		if intent.RangeIncomplete {
-			buffer.WriteString("- Older commits of the range could not be read.\n")
-		}
-		if intent.InstructionLike > 0 {
-			fmt.Fprintf(&buffer, "- %d flagged as instruction-like text and treated as data.\n", intent.InstructionLike)
-		}
-		if text := reviewerNoteText(intent, MarkdownCode); text != "" {
+		for _, text := range linkedIssueTexts(w.LinkedIssues, w.LinkedIssuesNotListed, MarkdownCode) {
 			buffer.WriteString("- " + strings.ToUpper(text[:1]) + text[1:] + ".\n")
 		}
 	}

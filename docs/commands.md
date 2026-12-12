@@ -141,6 +141,8 @@ It shows [progress](local-model-review.md#progress) on standard error and ends a
 | `--model-checks` | Ask the checker, in one more request per finding, to write a test for each of the 3 highest-ranked confirmed findings that a test framework can check (at most 3 for a whole review set), and keep the tests that fail on head and pass, or cannot be built, on base. Needs the repository checks and never changes the status. See [model-written checks](repository-checks.md#model-written-checks). |
 | `--stop-on-stdin-close` | Stop the review, as Ctrl-C does, when standard input reaches end of file, so a program can cancel it by closing its input. The checks question is not asked. |
 | `--note TEXT`, `--note-file PATH` | Give both models a short note: what the change must do, or what to focus on. At most 4 KiB of UTF-8 text after trimming, with no control characters other than newline and tab. See [the reviewer note](local-model-review.md#the-reviewer-note). |
+| `--issue N\|OWNER/REPO#N\|URL` | Also read this GitHub issue as stated intent. Repeat it for more; a review reads at most 3 issues. Read before the issues the commit messages close. See [linked issues](local-model-review.md#linked-issues). |
+| `--no-issues` | Read no linked issue, not even the ones the commit messages close. It cannot be combined with `--issue`. |
 | `--ignore-config` | Use the defaults and do not read `.da-yu/config.yaml`. The result says so. See [the review config](config.md). |
 
 A review reads `.da-yu/config.yaml` from the merge base of the head with the

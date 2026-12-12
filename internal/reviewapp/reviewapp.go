@@ -171,6 +171,9 @@ type Review struct {
 	CostKnown    bool   `json:"cost_known"`
 	// Note is the reviewer's note the review sent, if any.
 	Note string `json:"note,omitempty"`
+	// LinkedIssues are the GitHub issues the review read and sent as stated
+	// intent, as it sent them.
+	LinkedIssues []LinkedIssue `json:"linked_issues,omitempty"`
 	// Strictness is the level the repository's config set as the default
 	// for listing the findings: serious or all, or empty for standard.
 	Strictness string `json:"strictness,omitempty"`
@@ -191,6 +194,20 @@ type Review struct {
 	Carried          []CarriedFinding `json:"carried,omitempty"`
 	CarriedNotListed int              `json:"carried_not_listed,omitempty"`
 	Recheck          string           `json:"recheck,omitempty"`
+}
+
+// LinkedIssue is a GitHub issue a review read: its repository (OWNER/NAME),
+// number, title and text as the review sent them, at most 256 bytes and
+// 8 KiB, its state, whether either was cut, and when it was read. A
+// discussion of the review sends it again from here; it is never read again.
+type LinkedIssue struct {
+	Repository string    `json:"repository"`
+	Number     int       `json:"number"`
+	Title      string    `json:"title"`
+	Text       string    `json:"text,omitempty"`
+	State      string    `json:"state"`
+	Truncated  bool      `json:"truncated,omitempty"`
+	ReadAt     time.Time `json:"read_at"`
 }
 
 // CarriedFinding is a finding carried from your last review of the branch:

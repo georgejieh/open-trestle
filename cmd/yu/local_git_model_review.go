@@ -504,6 +504,11 @@ type localModelReviewInputs struct {
 	// learnings are the enabled learnings yu review read from the review
 	// state; nil without any.
 	learnings []learning.Learning
+	// linkedIssues are the linked issues yu review read, or a discussion
+	// took from the review's record; nil without any. linkedIssuesNotListed
+	// counts those past the listed ones.
+	linkedIssues          []localreview.LinkedIssue
+	linkedIssuesNotListed int
 	// spending checks and records the spend of each member run; nil when no
 	// route uses an API key.
 	spending *reviewSpending
@@ -601,6 +606,7 @@ func prepareLocalModelReview(execution context.Context, options *localModelRevie
 	inputs.base, inputs.head = base, head
 	if options.investigation == "" {
 		inputs.pathFilters, inputs.pathInstructions, inputs.learnings = reviewPathFiltersOf(execution), reviewPathInstructionsOf(execution), reviewLearningsOf(execution)
+		inputs.linkedIssues, inputs.linkedIssuesNotListed = reviewLinkedIssuesOf(execution)
 		inputs.index = prepareReviewIndex(execution, openReviewIndexSession(execution, *options, base), base, head, inputs.policyTree, stderr)
 	}
 	if options.repositoryChecks && options.objects != "" {
@@ -834,6 +840,7 @@ func memberSessionOptions(execution context.Context, options localModelReviewOpt
 		sessionOptions.PolicyTree, sessionOptions.PathFilters, sessionOptions.PathInstructions = inputs.policyTree, inputs.pathFilters, inputs.pathInstructions
 		sessionOptions.NoPreExisting = inputs.sinceLast
 		sessionOptions.Learnings = inputs.learnings
+		sessionOptions.LinkedIssues, sessionOptions.LinkedIssuesNotListed = inputs.linkedIssues, inputs.linkedIssuesNotListed
 	}
 	if options.objectStoreProfile == scm.LocalGitObjectStoreProfileLooseAndPackIndexV1 {
 		sessionOptions.ObjectAlgorithm = inputs.base.Algorithm()

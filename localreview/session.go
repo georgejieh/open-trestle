@@ -101,6 +101,15 @@ type SessionOptions struct {
 	// it in the context's stated_intent object. Empty means none. An
 	// investigation session refuses it.
 	ReviewerNote string
+	// LinkedIssues are the GitHub issues the change names or the person
+	// running the review named, read or not; the finder and the verifier
+	// receive the ones read in the context's stated_intent object, and the
+	// walkthrough lists them all. The session never reads an issue itself.
+	// An investigation session refuses them.
+	LinkedIssues []LinkedIssue
+	// LinkedIssuesNotListed counts the issues named past the
+	// MaxLinkedIssueMentions listed, which the walkthrough counts.
+	LinkedIssuesNotListed int
 	// AnswerRetry, when set, lets the finder and the verifier send their
 	// request once more after an answer that was not usable, when it allows
 	// the retry's reservation. Nil sends no such retry. An investigation
@@ -267,6 +276,12 @@ func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolic
 		if text, err := review.ReviewerNoteText(o.ReviewerNote); err != nil || text != o.ReviewerNote || investigationPolicy != nil {
 			return nil, ErrInvalidSession
 		}
+	}
+	if o.LinkedIssues != nil || o.LinkedIssuesNotListed != 0 {
+		if investigationPolicy != nil || !validLinkedIssues(o.LinkedIssues, o.LinkedIssuesNotListed) {
+			return nil, ErrInvalidSession
+		}
+		o.LinkedIssues = slices.Clone(o.LinkedIssues)
 	}
 	if o.ModelCheckFrameworks != nil {
 		frameworks, err := review.CheckFrameworks(o.ModelCheckFrameworks)
@@ -508,8 +523,8 @@ func newSession(o SessionOptions, investigationPolicy *review.InvestigationPolic
 		}
 		// The finder and the verifier see the range's commit messages as
 		// untrusted stated intent, read from the same verified objects, and
-		// the reviewer's note with them.
-		assembly, err = assembly.WithChangeIntent(commitIntentSource{objects: objects, repository: o.Repository, note: o.ReviewerNote, uncommitted: o.UncommittedHead})
+		// the reviewer's note and the linked issues read with them.
+		assembly, err = assembly.WithChangeIntent(commitIntentSource{objects: objects, repository: o.Repository, note: o.ReviewerNote, issues: readLinkedIssues(o.LinkedIssues), uncommitted: o.UncommittedHead})
 		if err != nil {
 			return nil, ErrInvalidSession
 		}

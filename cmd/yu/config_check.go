@@ -110,8 +110,8 @@ func runConfigCheck(ctx context.Context, args []string, stdout, stderr io.Writer
 
 // writeConfigSections prints each setting of a valid config: the strictness,
 // then each exclude glob, instruction and check with the changed files of
-// the branch it matches, then the linked issues setting and the keys not
-// applied yet. changedNote says why changed is empty, when it is.
+// the branch it matches, then the linked issues setting. changedNote says why
+// changed is empty, when it is.
 func writeConfigSections(w io.Writer, name string, config repoconfig.Config, changed []string, changedNote string) {
 	fmt.Fprintf(w, "%s is valid.\n", name)
 	fmt.Fprintf(w, "review.strictness: %s\n", config.Review.Strictness)
@@ -167,9 +167,6 @@ func writeConfigSections(w io.Writer, name string, config repoconfig.Config, cha
 		}
 	}
 	fmt.Fprintf(w, "intent.linked_issues: %s\n", config.Intent.LinkedIssues)
-	if note := configNotYetAppliedNote(config); note != "" {
-		fmt.Fprintln(w, note)
-	}
 }
 
 // configMatches says which of changed any of globs matches.

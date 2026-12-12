@@ -74,6 +74,13 @@ type Walkthrough struct {
 	// its commit messages. It is author-stated and unverified, never evidence;
 	// absent when the run recorded no stated intent.
 	StatedIntent *WalkthroughStatedIntent `json:"stated_intent,omitempty"`
+	// LinkedIssues are the GitHub issues the change names or the person
+	// running the review named: those read, a third party's description of
+	// what was asked, and those not read with why. Absent when there were
+	// none.
+	LinkedIssues []WalkthroughLinkedIssue `json:"linked_issues,omitempty"`
+	// LinkedIssuesNotListed counts the issues named past the listed ones.
+	LinkedIssuesNotListed int `json:"linked_issues_not_listed,omitempty"`
 	// Risk rates how carefully a person should read the change, and
 	// ReadingOrder lists the listed files in the order to read them. Both
 	// are absent in walkthroughs recorded before they existed.
@@ -273,6 +280,9 @@ type walkthroughInputs struct {
 
 	learnings          []string
 	learningsNotListed int
+	// linkedIssues and linkedIssuesNotListed come from the session's options.
+	linkedIssues          []WalkthroughLinkedIssue
+	linkedIssuesNotListed int
 	// tokens and specialist come from the result; confirmed counts its
 	// confirmed findings and evidenceNotSent those whose verdict cites a
 	// source the checker's request did not carry.
@@ -400,6 +410,7 @@ func buildWalkthrough(in walkthroughInputs, readReceipt func(string) (review.Sca
 	w.Verified.PatternHygiene = patternHygieneWalkthrough(in.hygiene)
 	w.Verified.CheckRuns = checkRunsWalkthrough(in.checkRuns)
 	w.StatedIntent = statedIntentWalkthrough(in.intent)
+	w.LinkedIssues, w.LinkedIssuesNotListed = in.linkedIssues, in.linkedIssuesNotListed
 	w.Risk = walkthroughRisk(in, w)
 	paths := make([]string, 0, len(w.Files))
 	for _, file := range w.Files {
@@ -601,6 +612,7 @@ func (s *Session) withWalkthrough(ctx context.Context, scope audit.ReviewScope, 
 		return receipt.Initial(), receipt.RedactedByteCount(), nil
 	}
 	walk.tokens = result.wire.TokenUsage
+	walk.linkedIssues, walk.linkedIssuesNotListed = linkedIssuesWalkthrough(s.options.LinkedIssues), s.options.LinkedIssuesNotListed
 	if result.wire.Specialist != nil {
 		walk.specialist = result.wire.Specialist.ProfileID
 	}
@@ -663,6 +675,7 @@ func (w *Walkthrough) clone() *Walkthrough {
 		intent.Subjects = append([]string{}, intent.Subjects...)
 		value.StatedIntent = &intent
 	}
+	value.LinkedIssues = slices.Clone(w.LinkedIssues)
 	value.Verified.Context = w.Verified.Context.clone()
 	value.Verified.CheckRuns = w.Verified.CheckRuns.clone()
 	value.Verified.Tokens = w.Verified.Tokens.clone()
@@ -715,7 +728,7 @@ func (w *Walkthrough) validate() error {
 			return errInvalidWalkthrough
 		}
 	}
-	if declarations > maxWalkthroughDeclarations || excluded > w.FilesExcluded || !validHygieneWalkthrough(w.Verified.PatternHygiene, text) || !validIntentWalkthrough(w.StatedIntent) || !w.Risk.valid() || !validReadingOrder(w.ReadingOrder, w.Files) {
+	if declarations > maxWalkthroughDeclarations || excluded > w.FilesExcluded || !validHygieneWalkthrough(w.Verified.PatternHygiene, text) || !validIntentWalkthrough(w.StatedIntent) || !validLinkedIssuesWalkthrough(w.LinkedIssues, w.LinkedIssuesNotListed) || !w.Risk.valid() || !validReadingOrder(w.ReadingOrder, w.Files) {
 		return errInvalidWalkthrough
 	}
 	return nil

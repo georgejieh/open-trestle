@@ -33,8 +33,17 @@ GitHub-hosted `ubuntu-24.04` runner. See
 5. Check code scanning. `upload-sarif` needs code scanning to be enabled (free
    for public repositories; GitHub Code Security for private ones). Delete that
    step and the `security-events: write` permission if you do not use it.
-   Delete the two reviewdog steps and `pull-requests: write` if you do not want
-   inline comments.
+   Delete the two reviewdog steps if you do not want inline comments. If you
+   then lower `pull-requests: write` to `pull-requests: read`, check that the
+   issues the pull request closes are still listed.
+6. Keep `issues: read`. The review reads the issues the pull request closes
+   with the workflow's `GITHUB_TOKEN`. The permissions the example grants
+   (`contents: read`, `issues: read`, `pull-requests: write`) are enough for
+   issues in the same repository. That token reaches only the workflow's own
+   repository, so an issue in another private repository is not read and shows
+   as not found; `issues: read` does not change that. Set
+   `linked-issues: false` and delete `issues: read` if you do not want issues
+   read.
 
 ## Inputs
 
@@ -51,6 +60,7 @@ GitHub-hosted `ubuntu-24.04` runner. See
 | `output-file` | a file in the runner's temporary folder | Where to write the output. |
 | `fail-on-findings` | `true` | `true` fails the job unless the review exits 0. `false` fails it only when the review did not run to completion. |
 | `working-directory` | `.` | The folder in the checkout to run in. |
+| `linked-issues` | `true` | Reads the issues the pull request closes (at most 3) and its title and description, and gives them to both models as stated intent. `false` reads no issue. See [linked issues](../../docs/local-model-review.md#linked-issues). |
 
 ## Outputs
 
@@ -79,6 +89,17 @@ GitHub-hosted `ubuntu-24.04` runner. See
   `yu review --format FORMAT --exit-code-policy findings`. The key is read
   from the environment variable. It is never an input and is never on a command
   line.
+- With `linked-issues` on, before the review it asks GitHub's GraphQL API for
+  the first 3 issues the pull request closes, with the workflow's
+  `GITHUB_TOKEN` in a header file, and passes each as `--issue OWNER/REPO#N`.
+  It writes the pull request's title and description, with control characters
+  removed and cut to 4 KiB, to a file passed as `--note-file`. This text comes
+  from the pull request author, so it never goes into a shell line or a
+  workflow expression, and `action/yu-pull-request.jq` keeps only well-formed
+  issue references. When the list cannot be read, the job logs a warning and
+  the review goes on. `yu review` then reads each issue itself with the same
+  token. With `linked-issues: false`, it passes `--no-issues` and drops the
+  token.
 - It writes the job summary. For SARIF, `action/yu-markdown.jq` escapes
   finding text, fix guidance and paths, so model output cannot open a link,
   mention anyone or inject HTML. A repository test checks the module against

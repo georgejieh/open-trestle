@@ -60,6 +60,10 @@ func cleanSanitizedRequest(raw provider.Request, scopeIdentity string, expected 
 			ReviewerNote *struct {
 				Text string `json:"text"`
 			} `json:"reviewer_note"`
+			LinkedIssues []struct {
+				Title string `json:"title"`
+				Text  string `json:"text"`
+			} `json:"linked_issues"`
 		} `json:"stated_intent"`
 		PathInstructions []struct {
 			Paths []string `json:"paths"`
@@ -158,6 +162,14 @@ func cleanSanitizedRequest(raw provider.Request, scopeIdentity string, expected 
 		}
 		if note := wire.StatedIntent.ReviewerNote; note != nil && note.Text != "" {
 			appendField(review.FieldRoleStatedIntentText, note.Text)
+		}
+		for _, issue := range wire.StatedIntent.LinkedIssues {
+			if issue.Title != "" {
+				appendField(review.FieldRoleStatedIntentText, issue.Title)
+			}
+			if issue.Text != "" {
+				appendField(review.FieldRoleStatedIntentText, issue.Text)
+			}
 		}
 	}
 	for _, instruction := range wire.PathInstructions {
