@@ -2,7 +2,7 @@ module github.com/georgejieh/da-yu
 
 go 1.26.7
 
-toolchain go1.26.11
+toolchain go1.27.5
 
 require (
 	charm.land/bubbletea/v2 v2.1.1

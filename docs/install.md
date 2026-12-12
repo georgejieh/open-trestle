@@ -79,7 +79,7 @@ from source. See [platforms](platforms.md).
 
 ## Build from source
 
-You need a clone of this repository, Go 1.26.11 and Python 3, on Linux or
+You need a clone of this repository, Go 1.27.5 and Python 3, on Linux or
 Windows.
 
 ```sh

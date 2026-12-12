@@ -24,7 +24,7 @@ const (
 	// wasip1 WebAssembly guest of the scan helper, with RE2 evaluated by the
 	// helper through the host regex interface. It is the same on every
 	// system the helper runs on.
-	BuildProfile = "public_detect_run_re2_host_go1.26.11_wasip1_wasm_v1"
+	BuildProfile = "public_detect_run_re2_host_go1.27.5_wasip1_wasm_v1"
 
 	StatusComplete          = "complete"
 	StatusInputRejected     = "input_rejected"

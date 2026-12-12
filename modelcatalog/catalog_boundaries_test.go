@@ -115,6 +115,23 @@ func TestSelectorsRejectUnpairedSurrogatesAndPreserveUnicode(t *testing.T) {
 // so the fetch admits only model objects that still fit the complete-document
 // depth bound once stored. A deeper list is that source's failure: the other
 // sources still refresh, and the proposal applies.
+func TestStoredDocumentsKeepLineSeparatorsRaw(t *testing.T) {
+	const ls, ps = "\u2028", "\u2029"
+	entry := Entry{SourceID: "s", Selector: "a" + ls + "b" + ps + "c", Metadata: json.RawMessage(`{"note":"d\u2028e","text":"\\u2028"}`)}
+	stored, err := encodeDocument(entry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"source_id":"s","selector":"a` + ls + "b" + ps + `c","metadata":{"note":"d` + ls + `e","text":"\\u2028"}}` + "\n"
+	if string(stored) != want {
+		t.Fatalf("stored = %q, want %q", stored, want)
+	}
+	var decoded Entry
+	if err := json.Unmarshal(stored, &decoded); err != nil || decoded.Selector != entry.Selector {
+		t.Fatalf("decoded = %+v, %v", decoded, err)
+	}
+}
+
 func TestRefreshDepthBoundIsPerSource(t *testing.T) {
 	deep := func(depth int) []byte {
 		return []byte(`{"data":[{"id":"exact","details":` + strings.Repeat("[", depth) + `0` + strings.Repeat("]", depth) + `}]}`)

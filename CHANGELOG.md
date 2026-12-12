@@ -450,6 +450,11 @@ All notable changes to released versions of Da Yu will be documented in this fil
   a local Git repository and the GitHub source broker still run only on Linux. See
   [platforms](docs/platforms.md#what-works-today).
 
+### Security
+
+- The Go toolchain is 1.27.5, which fixes GO-2026-7049, GO-2026-7051 and GO-2026-7052 in
+  `net/http` and GO-2026-7038 in `encoding/json/v2`.
+
 ## 0.1.0-alpha.1 - 2026-11-26
 
 First pre-release, unsigned, for Linux and Windows (amd64).

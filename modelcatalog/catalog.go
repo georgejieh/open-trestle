@@ -412,7 +412,33 @@ func encodeDocument(value any) ([]byte, error) {
 	if encoder.Encode(value) != nil {
 		return nil, ErrInvalid
 	}
-	return encoded.Bytes(), nil
+	return unescapeLineSeparators(encoded.Bytes()), nil
+}
+
+// unescapeLineSeparators writes U+2028 and U+2029 as themselves. The encoder
+// escapes them even with HTML escaping off, which would let a selector of line
+// separators double in size and break the bound above; JSON allows them raw.
+func unescapeLineSeparators(data []byte) []byte {
+	out := make([]byte, 0, len(data))
+	quoted := false
+	for index := 0; index < len(data); index++ {
+		c := data[index]
+		switch {
+		case c == '"':
+			quoted = !quoted
+		case quoted && c == '\\' && index+1 < len(data):
+			if index+5 < len(data) && data[index+1] == 'u' && data[index+2] == '2' && data[index+3] == '0' && data[index+4] == '2' && (data[index+5] == '8' || data[index+5] == '9') {
+				out = append(out, 0xe2, 0x80, 0xa8+data[index+5]-'8')
+				index += 5
+				continue
+			}
+			out = append(out, c, data[index+1])
+			index++
+			continue
+		}
+		out = append(out, c)
+	}
+	return out
 }
 
 func validateManifest(manifest Manifest, allowRemote bool) error {
