@@ -384,6 +384,9 @@ func (h *Handler) Execute(ctx context.Context, request controlplane.TaskExecutio
 	if h.pipeline != nil {
 		intent, err := h.pipeline.PrepareContext(ctx, request, assembly)
 		if err != nil {
+			if h.pipeline.BudgetEnded() {
+				return failure(controlplane.RunFailureCanceled)
+			}
 			return failure(writeFailure(ctx, err))
 		}
 		completion, err := controlplane.NewTaskSuccess(intent.Identity())

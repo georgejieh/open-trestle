@@ -191,6 +191,7 @@ type InvestigationPipeline struct {
 	root                                                               context.Context
 	cancel                                                             context.CancelFunc
 	deadline, wallDeadline                                             time.Time
+	clock                                                              artifact.Clock
 	assembly                                                           InvestigationAssembly
 	initialStored, intent                                              artifact.Artifact
 	headHandle                                                         *InvestigationAcquisition
@@ -365,11 +366,46 @@ func (p *InvestigationPipeline) StartRun(ctx context.Context, plan controlplane.
 	p.plan = plan
 	p.root = root
 	p.cancel = cancel
-	p.deadline = time.UnixMilli(at.Add(span).UnixMilli()).UTC()
 	p.wallDeadline = time.Now().Add(span)
 	p.started = true
 	p.mu.Unlock()
 	return nil
+}
+
+// investigationRunClock reads a wall-clock time taken once plus the monotonic
+// time elapsed since, so a step of the wall clock does not move it.
+type investigationRunClock struct{ wall, mono time.Time }
+
+func (c investigationRunClock) Now() time.Time { return c.wall.Add(time.Since(c.mono)) }
+
+// Now reads the run clock once the context task has started it, and the wall
+// clock before that. Artifacts of the run are stamped and read with it.
+func (p *InvestigationPipeline) Now() time.Time {
+	p.mu.Lock()
+	clock := p.clock
+	p.mu.Unlock()
+	if clock == nil {
+		return p.options.Clock.Now()
+	}
+	return clock.Now()
+}
+
+// BudgetEnded reports whether the run's time budget has run out: on the
+// monotonic clock, or on the run clock at the deadline that the controller,
+// which ends up to a millisecond earlier, was given.
+func (p *InvestigationPipeline) BudgetEnded() bool {
+	if p == nil {
+		return false
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if !p.started {
+		return false
+	}
+	if !time.Now().Before(p.wallDeadline) || errors.Is(p.root.Err(), context.DeadlineExceeded) {
+		return true
+	}
+	return p.clock != nil && !p.deadline.IsZero() && !p.clock.Now().Before(p.deadline)
 }
 func (p *InvestigationPipeline) state(ctx context.Context) (controlplane.ReviewRunState, error) {
 	plan, state, err := p.coordinator.Resume(ctx, p.plan.Scope())
@@ -389,8 +425,9 @@ func (p *InvestigationPipeline) task(ctx context.Context, r controlplane.TaskExe
 	task, ok := s.Task(key)
 	expected, found := p.plan.Task(key)
 	lease := r.Lease()
+	// The lease is stamped on the wall clock; the run's budget is on the monotonic clock.
 	at := p.options.Clock.Now()
-	if !ok || !found || expected.Identity() != r.Task().Identity() || task.Status() != controlplane.TaskRuntimeLeased || !pipelineLeaseMatches(lease, task.LeaseTokenIdentity()) || task.Attempts() != lease.Attempt() || task.WorkerIdentity() != lease.WorkerIdentity() || !at.Before(task.LeaseExpiresAt()) || !at.Before(p.deadline) {
+	if !ok || !found || expected.Identity() != r.Task().Identity() || task.Status() != controlplane.TaskRuntimeLeased || !pipelineLeaseMatches(lease, task.LeaseTokenIdentity()) || task.Attempts() != lease.Attempt() || task.WorkerIdentity() != lease.WorkerIdentity() || !at.Before(task.LeaseExpiresAt()) || !time.Now().Before(p.wallDeadline) {
 		return controlplane.ReviewRunState{}, ErrInvestigationPipeline
 	}
 	for _, key := range expected.Dependencies() {
@@ -406,7 +443,7 @@ func (p *InvestigationPipeline) get(ctx context.Context, id string, kind artifac
 	if !validDigest(id) {
 		return artifact.Artifact{}, ErrInvestigationPipeline
 	}
-	value, err := p.options.Store.Get(ctx, p.plan.Scope(), id, p.options.Clock.Now())
+	value, err := p.options.Store.Get(ctx, p.plan.Scope(), id, p.Now())
 	if err != nil || value.Identity() != id || value.Kind() != kind || value.Scope() != p.plan.Scope() || value.Protection() != artifact.ProtectionProcessPrivate || value.Validate() != nil {
 		return artifact.Artifact{}, ErrInvestigationPipeline
 	}
@@ -681,9 +718,9 @@ func (h *InvestigationVerificationTaskHandler) Validate() error {
 	}
 	return h.pipeline.Validate()
 }
-func pipelineFailure(ctx context.Context, err error) controlplane.TaskCompletion {
+func pipelineFailure(ctx context.Context, p *InvestigationPipeline, err error) controlplane.TaskCompletion {
 	failure := controlplane.RunFailurePolicy
-	if ctx != nil && ctx.Err() != nil {
+	if ctx != nil && ctx.Err() != nil || p.BudgetEnded() {
 		failure = controlplane.RunFailureCanceled
 	} else if errors.Is(err, artifact.ErrStoreCapacity) {
 		failure = controlplane.RunFailureResourceLimit
@@ -692,16 +729,16 @@ func pipelineFailure(ctx context.Context, err error) controlplane.TaskCompletion
 }
 func (h *InvestigationSourceTaskHandler) Execute(ctx context.Context, r controlplane.TaskExecutionRequest) controlplane.TaskCompletion {
 	if h.Validate() != nil || r.Task().Kind() != h.Kind() || r.Task().HandlerIdentity() != h.HandlerIdentity() || (r.Task().Key() != "source-base" && r.Task().Key() != "source-head") {
-		return pipelineFailure(ctx, ErrInvestigationPipeline)
+		return pipelineFailure(ctx, nil, ErrInvestigationPipeline)
 	}
 	p := h.pipeline
 	work, end, err := p.begin(ctx, "source")
 	if err != nil {
-		return pipelineFailure(ctx, err)
+		return pipelineFailure(ctx, p, err)
 	}
 	defer end()
 	if _, err = p.task(work, r, r.Task().Key()); err != nil {
-		return pipelineFailure(ctx, err)
+		return pipelineFailure(ctx, p, err)
 	}
 	completion := p.acquisition.Execute(work, r)
 	if completion.Status() != controlplane.TaskCompletionSucceeded {
@@ -711,45 +748,45 @@ func (h *InvestigationSourceTaskHandler) Execute(ctx context.Context, r controlp
 }
 func (h *InvestigationGenerationTaskHandler) Execute(ctx context.Context, r controlplane.TaskExecutionRequest) controlplane.TaskCompletion {
 	if h.Validate() != nil || r.Task().Kind() != h.Kind() || r.Task().HandlerIdentity() != h.HandlerIdentity() {
-		return pipelineFailure(ctx, ErrInvestigationPipeline)
+		return pipelineFailure(ctx, nil, ErrInvestigationPipeline)
 	}
 	p := h.pipeline
 	work, end, err := p.begin(ctx, "generation")
 	if err != nil {
-		return pipelineFailure(ctx, err)
+		return pipelineFailure(ctx, p, err)
 	}
 	defer end()
 	output, err := p.generate(work, r)
 	if err != nil {
 		p.fail()
-		return pipelineFailure(ctx, err)
+		return pipelineFailure(ctx, p, err)
 	}
 	result, err := controlplane.NewTaskSuccess(output.Identity())
 	if err != nil {
 		p.fail()
-		return pipelineFailure(ctx, err)
+		return pipelineFailure(ctx, p, err)
 	}
 	return result
 }
 func (h *InvestigationVerificationTaskHandler) Execute(ctx context.Context, r controlplane.TaskExecutionRequest) controlplane.TaskCompletion {
 	if h.Validate() != nil || r.Task().Kind() != h.Kind() || r.Task().HandlerIdentity() != h.HandlerIdentity() {
-		return pipelineFailure(ctx, ErrInvestigationPipeline)
+		return pipelineFailure(ctx, nil, ErrInvestigationPipeline)
 	}
 	p := h.pipeline
 	work, end, err := p.begin(ctx, "verification")
 	if err != nil {
-		return pipelineFailure(ctx, err)
+		return pipelineFailure(ctx, p, err)
 	}
 	defer end()
 	output, err := p.verify(work, r)
 	if err != nil {
 		p.fail()
-		return pipelineFailure(ctx, err)
+		return pipelineFailure(ctx, p, err)
 	}
 	result, err := controlplane.NewTaskSuccess(output.Identity())
 	if err != nil {
 		p.fail()
-		return pipelineFailure(ctx, err)
+		return pipelineFailure(ctx, p, err)
 	}
 	return result
 }
@@ -763,7 +800,7 @@ func (p *InvestigationPipeline) headSlot(s controlplane.ReviewRunState) (*Invest
 	if !ok {
 		return nil, ErrInvestigationPipeline
 	}
-	at := p.options.Clock.Now()
+	at := p.Now()
 	h := p.acquisition
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -851,7 +888,7 @@ func (p *InvestigationPipeline) validateAssembly(ctx context.Context, s controlp
 		return nil, err
 	}
 	initial := a.InitialContextArtifact
-	now := p.options.Clock.Now()
+	now := p.Now()
 	if initial.PayloadSizeBytes() > 8<<20 || initial.Validate() != nil || initial.Scope() != p.plan.Scope() || initial.Kind() != artifact.KindContextPacket || initial.Origin() != artifact.OriginHost || initial.Protection() != artifact.ProtectionProcessPrivate || initial.Classification() != a.HeadSnapshotArtifact.Classification() || initial.MediaType() != "application/json" || initial.PayloadDigest() != a.Packet.Identity() || !bytes.Equal(initial.Payload(), request.Payload()) || now.Before(initial.CreatedAt()) || !now.Before(initial.ExpiresAt()) {
 		return nil, ErrInvestigationPipeline
 	}
@@ -947,6 +984,9 @@ func (p *InvestigationPipeline) prepareContext(ctx context.Context, r controlpla
 	if err != nil || p.intent.Identity() != "" || p.initialStored.Identity() != "" {
 		return artifact.Artifact{}, ErrInvestigationPipeline
 	}
+	p.mu.Lock()
+	p.clock = investigationRunClock{wall: p.options.Clock.Now().Round(0), mono: time.Now()}
+	p.mu.Unlock()
 	handle, err := p.validateAssembly(ctx, s, a)
 	if err != nil {
 		return artifact.Artifact{}, err
@@ -955,7 +995,7 @@ func (p *InvestigationPipeline) prepareContext(ctx context.Context, r controlpla
 	if err != nil || len(encoded) > 22<<20 {
 		return artifact.Artifact{}, ErrInvestigationPipeline
 	}
-	if _, err = p.capture.Put(ctx, a.InitialContextArtifact, p.options.Clock.Now()); err != nil {
+	if _, err = p.capture.Put(ctx, a.InitialContextArtifact, p.Now()); err != nil {
 		return artifact.Artifact{}, err
 	}
 	p.initialStored = a.InitialContextArtifact
@@ -963,11 +1003,19 @@ func (p *InvestigationPipeline) prepareContext(ctx context.Context, r controlpla
 		return artifact.Artifact{}, ErrInvestigationPipeline
 	}
 	p.headHandle = handle
-	expiry := p.deadline
+	// The deadline is the end of the budget read on the run clock, or an
+	// earlier input expiry. The intent is created and put at the same reading.
+	at := p.Now()
+	expiry := time.UnixMilli(at.Add(time.Until(p.wallDeadline)).UnixMilli()).UTC()
 	for _, v := range []artifact.Artifact{a.InitialContextArtifact, a.AnalysisArtifact, a.MemoryArtifact, a.ChangeArtifact, a.BaseSnapshotArtifact, a.HeadSnapshotArtifact} {
 		expiry = minInvestigationTime(expiry, v.ExpiresAt())
 	}
+	if !expiry.After(at) {
+		return artifact.Artifact{}, ErrInvestigationPipeline
+	}
+	p.mu.Lock()
 	p.deadline = expiry
+	p.mu.Unlock()
 	raw, err := p.intentPayload(a)
 	if err != nil {
 		return artifact.Artifact{}, err
@@ -977,7 +1025,7 @@ func (p *InvestigationPipeline) prepareContext(ctx context.Context, r controlpla
 	provenance := []string{p.options.Profile.Identity(), p.plan.Identity(), contextTask.Identity(), a.InitialContextArtifact.Identity(), a.AnalysisArtifact.Identity(), a.MemoryArtifact.Identity(), a.ChangeArtifact.Identity(), a.HeadSnapshotArtifact.Identity(), headTask.Identity(), p.plan.PolicyIdentity()}
 	sort.Strings(provenance)
 	provenance = slices.Compact(provenance)
-	intent, err := artifact.New(p.plan.Scope(), artifact.KindTaskInput, "application/json", a.HeadSnapshotArtifact.Classification(), artifact.OriginHost, artifact.ProtectionProcessPrivate, provenance, raw, p.options.Clock.Now(), expiry)
+	intent, err := artifact.New(p.plan.Scope(), artifact.KindTaskInput, "application/json", a.HeadSnapshotArtifact.Classification(), artifact.OriginHost, artifact.ProtectionProcessPrivate, provenance, raw, at, expiry)
 	if err != nil {
 		return artifact.Artifact{}, err
 	}
@@ -985,7 +1033,7 @@ func (p *InvestigationPipeline) prepareContext(ctx context.Context, r controlpla
 	if err != nil || len(encoded) > 22<<20 {
 		return artifact.Artifact{}, ErrInvestigationPipeline
 	}
-	if _, err = p.capture.Put(ctx, intent, p.options.Clock.Now()); err != nil {
+	if _, err = p.capture.Put(ctx, intent, at); err != nil {
 		return artifact.Artifact{}, err
 	}
 	if ctx.Err() != nil || p.root.Err() != nil {
@@ -1034,7 +1082,7 @@ func (p *InvestigationPipeline) generate(ctx context.Context, r controlplane.Tas
 	constructorCtx := context.WithValue(p.root, pipelineOperationKey{}, op)
 	stop := context.AfterFunc(ctx, p.fail)
 	defer stop()
-	c, err := NewInvestigation(constructorCtx, InvestigationOptions{Scope: p.plan.Scope(), MemoryScope: p.assembly.MemoryScope, SessionIdentity: host, Policy: p.options.Profile.Policy(), Routing: p.options.Profile.Routing(), Catalog: p.options.Catalog, Ledger: p.options.Ledger, Clock: p.options.Clock, Deadline: p.deadline, Store: p.capture, Acquisition: p.headHandle, HeadSnapshotArtifactIdentity: p.assembly.HeadSnapshotArtifact.Identity(), InitialContext: p.assembly.Packet, InitialSnapshot: p.assembly.Snapshot, OmittedSources: p.assembly.OmittedSources, OmittedSourcesNotListed: p.assembly.OmittedSourcesNotListed, PlanningRefusals: p.options.PlanningRefusals, Tokens: p.options.Tokens})
+	c, err := NewInvestigation(constructorCtx, InvestigationOptions{Scope: p.plan.Scope(), MemoryScope: p.assembly.MemoryScope, SessionIdentity: host, Policy: p.options.Profile.Policy(), Routing: p.options.Profile.Routing(), Catalog: p.options.Catalog, Ledger: p.options.Ledger, Clock: p.clock, Deadline: p.deadline, Store: p.capture, Acquisition: p.headHandle, HeadSnapshotArtifactIdentity: p.assembly.HeadSnapshotArtifact.Identity(), InitialContext: p.assembly.Packet, InitialSnapshot: p.assembly.Snapshot, OmittedSources: p.assembly.OmittedSources, OmittedSourcesNotListed: p.assembly.OmittedSourcesNotListed, PlanningRefusals: p.options.PlanningRefusals, Tokens: p.options.Tokens})
 	if err != nil {
 		return artifact.Artifact{}, err
 	}
@@ -1085,10 +1133,10 @@ func (p *InvestigationPipeline) checkGeneration(ctx context.Context) error {
 			return ErrInvestigationPipeline
 		}
 	}
-	if _, err := ParseAdmittedInvestigationGenerationInputArtifact(g.InputArtifact(), g.Custody(), p.options.Clock.Now()); err != nil {
+	if _, err := ParseAdmittedInvestigationGenerationInputArtifact(g.InputArtifact(), g.Custody(), p.Now()); err != nil {
 		return ErrInvestigationPipeline
 	}
-	if _, err := ParseAdmittedInvestigationGenerationResultArtifact(g.ResultArtifact(), g.InputArtifact(), g.TurnArtifact(), g.Custody(), p.options.Clock.Now()); err != nil {
+	if _, err := ParseAdmittedInvestigationGenerationResultArtifact(g.ResultArtifact(), g.InputArtifact(), g.TurnArtifact(), g.Custody(), p.Now()); err != nil {
 		return ErrInvestigationPipeline
 	}
 	return nil

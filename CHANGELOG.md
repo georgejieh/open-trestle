@@ -391,6 +391,7 @@ All notable changes to released versions of Da Yu will be documented in this fil
 
 ### Fixed
 
+- An investigation review no longer fails when the system clock is adjusted while it runs.
 - `yu review --uncommitted` and `--staged` no longer miss an edit that keeps a file's size and is
   made in the same second as the last `git add` or commit.
 - An upgrade of the packaged Linux install that stops because someone replaced an installed file
